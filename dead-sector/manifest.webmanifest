@@ -1,0 +1,16 @@
+{
+  "name": "Dead sector",
+  "short_name": "Dead sector",
+  "description": "Rebuilds a photo as a Canon raw file, wipes a block of it like a failing memory card, and decodes it anyway.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#121110",
+  "theme_color": "#121110",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
