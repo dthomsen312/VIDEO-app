@@ -266,6 +266,21 @@
     return { w, h, left, top, rawW, rawH, slices };
   }
 
+  // a million standard normal numbers, made once; each sensor row reads them
+  // from its own random starting point
+  let NORMALS = null;
+  function normals() {
+    if (NORMALS) return NORMALS;
+    const n = 1 << 20, t = new Float32Array(n), rnd = mulberry32(90210);
+    for (let i = 0; i < n; i += 2) {
+      let u, v, q;
+      do { u = rnd() * 2 - 1; v = rnd() * 2 - 1; q = u * u + v * v; } while (q >= 1 || q === 0);
+      const m = Math.sqrt(-2 * Math.log(q) / q);
+      t[i] = u * m; t[i + 1] = v * m;
+    }
+    return (NORMALS = t);
+  }
+
   // ---------- 1. photo -> raw mosaic ----------
   // exposure 1 = the T6's own JPEG rendering; noise 1 = ISO 1250 on a T6.
   function makeMosaic(rgba, g, opts) {
@@ -275,16 +290,10 @@
     const out = new Uint16Array(g.rawW * g.rawH);
     const scale = [0, 1, 2].map((c) => range * o.exposure / T6.wb[c]);
     const read2 = (T6.readNoise * o.noise) ** 2, shot = 2.0 * o.noise;
-    let spare = null;
-    function gauss() {
-      if (spare !== null) { const s = spare; spare = null; return s; }
-      let u, v, s;
-      do { u = rnd() * 2 - 1; v = rnd() * 2 - 1; s = u * u + v * v; } while (s >= 1 || s === 0);
-      const m = Math.sqrt(-2 * Math.log(s) / s);
-      spare = v * m; return u * m;
-    }
+    const N = normals(), MASK = N.length - 1;
     for (let y = 0; y < g.rawH; y++) {
       const py = y - g.top, inY = py >= 0 && py < g.h;
+      let ni = (rnd() * N.length) | 0;
       for (let x = 0; x < g.rawW; x++) {
         const px = x - g.left;
         let sig = 0;
@@ -292,7 +301,7 @@
           const c = cfa(x, y);
           sig = T6_CURVE[rgba[(py * g.w + px) * 4 + c]] * scale[c];
         }
-        if (o.noise > 0) sig += gauss() * Math.sqrt(read2 + shot * sig);
+        if (o.noise > 0) sig += N[ni++ & MASK] * Math.sqrt(read2 + shot * sig);
         const v = Math.round(T6.black + sig);
         out[y * g.rawW + x] = v < 0 ? 0 : v > T6.white ? T6.white : v;
       }
@@ -314,7 +323,7 @@
       const k = Math.min(ck.pos.length - 2, Math.floor(h.sample / codec.CK));
       const f = (h.sample - k * codec.CK) / codec.CK;
       const base = ck.pos[k] + f * ((ck.pos[k + 1] || end) - ck.pos[k]);
-      let at = Math.max(1, Math.min(end - 1, Math.floor(base + rnd() * 256)));
+      let at = Math.max(1, Math.min(end - 1, Math.floor(base + (h.exact ? 0 : rnd() * 256))));
       if (h.mode === 'flip') {
         if (out[at - 1] === 0xff) at++;           // don't hit a stuffing byte
         let b = out[at] ^ (1 << Math.floor(rnd() * 8));
@@ -338,8 +347,8 @@
   // numbers and clip white (what dcraw does).
   // Pixels whose raw data survived keep the source photo exactly.
   function render(decoded, clean, src, g, opts) {
-    const o = Object.assign({ look: 'black' }, opts);
-    const range = T6.white - T6.black, signed = o.look === 'black';
+    const o = Object.assign({ look: 'black', keep: 0 }, opts);
+    const range = T6.white - T6.black, signed = o.look === 'black', keep = o.keep;
     const L = [0, 1, 2].map((c) => {
       const t = new Float32Array(65536), k = T6.wb[c] / range;
       for (let v = 0; v < 65536; v++) {
@@ -384,9 +393,12 @@
           }
         }
         const p = (py * g.w + px) * 4;
-        out[p] = RAW_TO_PIC[(r * 4096) | 0];
-        out[p + 1] = RAW_TO_PIC[(gg * 4096) | 0];
-        out[p + 2] = RAW_TO_PIC[(b * 4096) | 0];
+        let R = RAW_TO_PIC[(r * 4096) | 0], Gc = RAW_TO_PIC[(gg * 4096) | 0], B = RAW_TO_PIC[(b * 4096) | 0];
+        if (keep > 0) {
+          const d = keep * ((0.2126 * src[p] + 0.7152 * src[p + 1] + 0.0722 * src[p + 2]) - (0.2126 * R + 0.7152 * Gc + 0.0722 * B));
+          R += d; Gc += d; B += d;
+        }
+        out[p] = R; out[p + 1] = Gc; out[p + 2] = B;
         out[p + 3] = 255;
       }
     }
@@ -417,6 +429,33 @@
     return { rgba: render(decoded, mosaic, prep.src, g, o), first: dmg.first, from: k, decoded };
   }
 
+  // Breaks spread through the whole file: the first at its very first byte, so
+  // nothing survives, the rest evenly spaced with a little randomness.
+  function hitsFor(g, o) {
+    const total = g.rawW * g.rawH, rnd = mulberry32(o.seed * 31 + 7);
+    const hits = [{ sample: 0, bytes: o.bytes, mode: o.mode, exact: true }];
+    for (let k = 1; k < o.count; k++) {
+      hits.push({ sample: Math.min(total - 1, Math.floor((k + rnd() * 0.8) / o.count * total)), bytes: o.bytes, mode: o.mode });
+    }
+    return hits;
+  }
+
+  // average 2 x 2 blocks: the picture is worked on at twice the size it is
+  // shown, so single-pixel sensor stripes blend the way a full camera file does
+  function shrink2(rgba, w, h) {
+    const W = w >> 1, H = h >> 1, out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      let i = (2 * y) * w * 4, j = i + w * 4, q = y * W * 4;
+      for (let x = 0; x < W; x++, i += 8, j += 8, q += 4) {
+        out[q] = (rgba[i] + rgba[i + 4] + rgba[j] + rgba[j + 4] + 2) >> 2;
+        out[q + 1] = (rgba[i + 1] + rgba[i + 5] + rgba[j + 1] + rgba[j + 5] + 2) >> 2;
+        out[q + 2] = (rgba[i + 2] + rgba[i + 6] + rgba[j + 2] + rgba[j + 6] + 2) >> 2;
+        out[q + 3] = 255;
+      }
+    }
+    return { rgba: out, w: W, h: H };
+  }
+
   // stream position of a point in the picture
   function sampleAt(prep, px, py) {
     const g = prep.g;
@@ -425,16 +464,108 @@
     return codec.streamOf(y * g.rawW + x, g.rawW, g.rawH, g.slices);
   }
 
-  const api = { T6, T6_CURVE, cfa, geometry, makeMosaic, damage, render, prepare, apply, sampleAt, mulberry32 };
+  const api = { T6, T6_CURVE, cfa, geometry, makeMosaic, damage, render, prepare, apply, sampleAt, hitsFor, shrink2, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CR2Glitch = api;
 })(typeof self !== 'undefined' ? self : this);
-// Message handler: runs in a Web Worker (or on the page as a fallback).
+// Steady damage for video. A real decode of one frame shows where the decoder
+// lost its place after each break and by how many samples it slipped. Later
+// frames replay that same slip, with the same per-row errors, on their own
+// clean data: the picture moves underneath a damage pattern that holds still,
+// instead of every frame landing differently.
 (function (root) {
   'use strict';
-  const G = root.CR2Glitch;
-  let orig = null;   // { rgba, w, h } as displayed
-  let prep = null, turns = 0;
+  const codec = (typeof module !== 'undefined' && module.exports) ? require('./codec.js') : root.CR2Codec;
+
+  // stream index -> raster index, for a sensor geometry
+  function streamMap(g) {
+    const n = g.rawW * g.rawH, map = new Uint32Array(n);
+    const [ns, sw, lw] = codec.normSlices(g.rawW, g.slices);
+    let j = 0;
+    for (let s = 0; s <= ns; s++) {
+      const w = s < ns ? sw : lw, x0 = s * sw;
+      if (!w) continue;
+      for (let y = 0; y < g.rawH; y++) for (let x = 0; x < w; x++) map[j++] = y * g.rawW + x0 + x;
+    }
+    return map;
+  }
+
+  // Learn the slip after each break from a real damaged decode.
+  // starts: stream positions of the breaks, ascending. zbytes: bytes lost per break.
+  function learn(clean, decoded, g, map, starts, zbytes) {
+    const n = map.length, rowLen = g.rawW;
+    const S = new Uint16Array(n), D = new Uint16Array(n);
+    for (let j = 0; j < n; j++) { S[j] = clean[map[j]]; D[j] = decoded[map[j]]; }
+    let first = 0;
+    while (first < n && S[first] === D[first]) first++;
+    if (first >= n) return null;
+    const regions = [];
+    let k = 0;
+    const WIN = 768;
+    for (let b = 0; b < starts.length; b++) {
+      // the decoder reaches break b at about original sample starts[b] + k
+      const begin = b === 0 ? first : Math.max(first, Math.min(n - 1, starts[b] + k));
+      const end = b + 1 < starts.length ? Math.min(n, starts[b + 1] + k) : n;
+      if (end <= begin) continue;
+      // look for the resync a little past the lost bytes
+      const z = zbytes;
+      const lo = k - 4 * z - 96, hi = k + z + 96;
+      let j0 = begin + Math.min(Math.floor((end - begin) / 3), 512 + 2 * z), best = null, bestBad = Infinity;
+      if (j0 + WIN > end) j0 = Math.max(begin, end - WIN);
+      const j1 = Math.min(end, j0 + WIN);
+      for (let kk = lo; kk <= hi; kk++) {
+        let bad = 0, cnt = 0;
+        for (let j = j0; j < j1; j++) {
+          const o = j - kk;
+          if (o < 4 || o >= n || (j % rowLen) < 4 || (o % rowLen) < 4) continue;
+          cnt++;
+          if (((D[j] - D[j - 4]) & 0xffff) !== ((S[o] - S[o - 4]) & 0xffff)) { if (++bad >= bestBad) break; }
+        }
+        if (cnt > 32 && bad < bestBad) { bestBad = bad; best = kk; if (!bad) break; }
+      }
+      const ok = best !== null && bestBad <= (j1 - j0) * 0.08;
+      if (ok) k = best;
+      regions.push({ start: begin, k: ok ? k : 0, frozen: !ok });
+      if (!ok) break; // the decoder never found its place again: the rest holds still
+    }
+    // per-sample error against the slipped clean data
+    const E = new Uint16Array(n - first);
+    let r = 0;
+    for (let j = first; j < n; j++) {
+      while (r + 1 < regions.length && j >= regions[r + 1].start) r++;
+      const R = regions[r];
+      if (R.frozen) E[j - first] = D[j];
+      else { const o = Math.min(n - 1, Math.max(0, j - R.k)); E[j - first] = (D[j] - S[o]) & 0xffff; }
+    }
+    return { first, regions, E };
+  }
+
+  // Decode a later frame with the learned damage: out[raster] for that frame.
+  function replay(clean, map, L, out) {
+    out.set(clean);
+    if (!L) return out;
+    const n = map.length, { first, regions, E } = L;
+    let r = 0;
+    for (let j = first; j < n; j++) {
+      while (r + 1 < regions.length && j >= regions[r + 1].start) r++;
+      const R = regions[r];
+      if (R.frozen) out[map[j]] = E[j - first];
+      else { const o = Math.min(n - 1, Math.max(0, j - R.k)); out[map[j]] = (clean[map[o]] + E[j - first]) & 0xffff; }
+    }
+    return out;
+  }
+
+  const api = { streamMap, learn, replay };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.CR2Steady = api;
+})(typeof self !== 'undefined' ? self : this);
+// Message handler: runs in a Web Worker (or on the page as a fallback).
+// Photos: 'load' once, then 'apply' for every change of settings.
+// Video: 'vframe' jobs, each one frame; the damage is read for real once from a
+// key frame and replayed on the others (or read for real on every frame).
+(function (root) {
+  'use strict';
+  const G = root.CR2Glitch, St = root.CR2Steady;
 
   // rotate an RGBA image by q clockwise quarter turns
   function rotate(img, q) {
@@ -451,46 +582,88 @@
     }
     return { rgba: out, w: W, h: H };
   }
-  // a point in the displayed picture -> processing frame
-  function rotPoint(x, y, w, h, q) {
-    for (let i = 0; i < q; i++) { const nx = h - 1 - y; y = x; x = nx; const t = w; w = h; h = t; }
-    return [x, y];
+  // streaks run along the file's rows: 'across' keeps them horizontal,
+  // 'down' turns the picture a quarter before it becomes a raw file
+  const turnsOf = (dir) => (dir === 'down' ? 1 : 0);
+  // back to the picture's own orientation, at the size it is shown
+  function finish(rgba, g, turns, scale) {
+    let img = rotate({ rgba, w: g.w, h: g.h }, 4 - turns);
+    if (scale === 2) img = G.shrink2(img.rgba, img.w, img.h);
+    return img;
   }
+  const damageOf = (o) => ({ seed: o.seed, count: o.count, bytes: o.bytes, mode: o.mode });
+
+  // ---------- photos ----------
+  let photo = null;   // { rgba, w, h, scale } at working size
+  let prep = null, turns = 0;
 
   function configure(msg, post) {
-    turns = { right: 0, top: 1, left: 2, bottom: 3 }[msg.side] || 0;
-    post({ type: 'stage', text: 'Turning your photo into a raw file' });
-    const p = rotate(orig, turns);
+    turns = turnsOf(msg.dir);
+    post({ type: 'stage', text: 'Turning it into a raw file' });
+    const p = rotate(photo, turns);
     const t = Date.now();
     prep = G.prepare(p.rgba, p.w, p.h, { layout: msg.layout, seed: 1 });
-    post({ type: 'ready', ms: Date.now() - t, bytes: prep.enc.bytes.length, rawW: prep.g.rawW, rawH: prep.g.rawH });
+    post({ type: 'ready', ms: Date.now() - t, bytes: prep.enc.bytes.length });
   }
 
   function apply(msg, post) {
-    const g = prep.g, t = Date.now();
-    const [x, y] = rotPoint(msg.u * (orig.w - 1), msg.v * (orig.h - 1), orig.w, orig.h, turns);
-    const first = G.sampleAt(prep, x, y), total = g.rawW * g.rawH;
-    const rnd = G.mulberry32(msg.seed * 31 + 7);
-    const hits = [{ sample: first, bytes: msg.bytes, mode: msg.mode }];
-    for (let i = 1; i < msg.count; i++) {
-      hits.push({ sample: Math.floor(first + rnd() * (total - first)), bytes: msg.bytes, mode: msg.mode });
-    }
-    const r = G.apply(prep, hits, { seed: msg.seed, look: msg.look });
-    const out = rotate({ rgba: r.rgba, w: g.w, h: g.h }, 4 - turns);
+    const t = Date.now();
+    const hits = G.hitsFor(prep.g, damageOf(msg));
+    const r = G.apply(prep, hits, { seed: msg.seed, look: msg.look, keep: msg.keep });
+    const out = finish(r.rgba, prep.g, turns, photo.scale);
     post({ type: 'image', id: msg.id, buffer: out.rgba.buffer, w: out.w, h: out.h, ms: Date.now() - t,
-      first: r.first, bytes: prep.enc.bytes.length }, [out.rgba.buffer]);
+      bytes: prep.enc.bytes.length }, [out.rgba.buffer]);
+  }
+
+  // ---------- video frames ----------
+  // key: { id, g, map, L } learned from a key frame and replayed on the rest
+  let key = null, mapCache = null;
+  function streamMap(g) {
+    if (mapCache && mapCache.w === g.rawW && mapCache.h === g.rawH && mapCache.s === g.slices.join()) return mapCache.map;
+    mapCache = { w: g.rawW, h: g.rawH, s: g.slices.join(), map: St.streamMap(g) };
+    return mapCache.map;
+  }
+  function learnKey(id, buffer, w, h, o) {
+    const img = rotate({ rgba: new Uint8ClampedArray(buffer), w, h }, turnsOf(o.dir));
+    const p = G.prepare(img.rgba, img.w, img.h, { layout: o.layout, seed: 1 });
+    const hits = G.hitsFor(p.g, damageOf(o));
+    const r = G.apply(p, hits, { seed: o.seed, look: o.look, keep: o.keep });
+    const map = streamMap(p.g);
+    const L = St.learn(p.mosaic, r.decoded, p.g, map, hits.map((x) => x.sample), o.mode === 'flip' ? 0 : o.bytes);
+    key = { id, g: p.g, map, L };
+  }
+  function vframe(msg, post) {
+    const o = msg.opts, t = Date.now(), q = turnsOf(o.dir);
+    const img = rotate({ rgba: new Uint8ClampedArray(msg.buffer), w: msg.w, h: msg.h }, q);
+    let rgba, g;
+    if (o.live) {
+      // every frame read for real: the damage lands differently each time
+      const p = G.prepare(img.rgba, img.w, img.h, { layout: o.layout, seed: msg.idx + 1 });
+      const r = G.apply(p, G.hitsFor(p.g, damageOf(o)), { seed: o.seed, look: o.look, keep: o.keep });
+      rgba = r.rgba; g = p.g;
+    } else {
+      if (msg.key) learnKey(msg.keyId, msg.key, msg.w, msg.h, Object.assign({}, o, { seed: msg.keySeed }));
+      if (!key || key.id !== msg.keyId) throw new Error('missing key frame');
+      g = key.g;
+      const mosaic = G.makeMosaic(img.rgba, g, { seed: msg.idx + 1 });
+      const decoded = St.replay(mosaic, key.map, key.L, new Uint16Array(mosaic.length));
+      rgba = G.render(decoded, mosaic, img.rgba, g, { look: o.look, keep: o.keep });
+    }
+    const out = finish(rgba, g, q, o.scale);
+    post({ type: 'vframe', idx: msg.idx, buffer: out.rgba.buffer, w: out.w, h: out.h, ms: Date.now() - t }, [out.rgba.buffer]);
   }
 
   function handle(msg, post) {
     try {
       if (msg.type === 'load') {
-        orig = { rgba: new Uint8ClampedArray(msg.buffer), w: msg.w, h: msg.h };
+        photo = { rgba: new Uint8ClampedArray(msg.buffer), w: msg.w, h: msg.h, scale: msg.scale || 1 };
         prep = null;
         configure(msg, post);
       } else if (msg.type === 'config') configure(msg, post);
       else if (msg.type === 'apply' && prep) apply(msg, post);
+      else if (msg.type === 'vframe') vframe(msg, post);
     } catch (e) {
-      post({ type: 'error', text: String(e && e.message || e) });
+      post({ type: 'error', idx: msg.idx, text: String(e && e.message || e) });
     }
   }
 
