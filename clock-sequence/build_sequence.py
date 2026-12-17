@@ -3,19 +3,22 @@
 
 Each image is scaled to fit a 1080x1920 frame and centered on a background
 that matches the image's own edge color, so light screenshots sit on light
-and dark ones on dark. Images are shown in filename order.
+and dark ones on dark. Images are shown in filename order, with a synthesized
+clock tick (alternating tick / tock) on every cut.
 
 Usage:
-    python3 build_sequence.py [--seconds 1.0] [--width 1080] [--height 1920]
+    python3 build_sequence.py [--seconds 0.5] [--width 1080] [--height 1920] [--no-ticks]
 """
 
 import argparse
 import shutil
 import subprocess
 import tempfile
+import wave
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageChops, ImageFilter
 
 HERE = Path(__file__).resolve().parent
@@ -77,14 +80,51 @@ def feather_mask(size: tuple, px: int = 28) -> Image.Image:
     return mask
 
 
+SAMPLE_RATE = 48000
+
+
+def make_tick(f_high: float, f_low: float, seed: int) -> np.ndarray:
+    """A short mechanical clock click: noise transient plus two damped tones."""
+    t = np.arange(int(0.06 * SAMPLE_RATE)) / SAMPLE_RATE
+    rng = np.random.default_rng(seed)
+    noise = np.diff(rng.standard_normal(len(t) + 1)) * np.exp(-t / 0.0012)
+    body = (np.sin(2 * np.pi * f_high * t) * np.exp(-t / 0.0045)
+            + 0.55 * np.sin(2 * np.pi * f_low * t) * np.exp(-t / 0.011))
+    click = 0.35 * noise + body
+    click[:24] *= np.linspace(0, 1, 24)              # avoid a DC pop at the onset
+    return 0.6 * click / np.abs(click).max()
+
+
+def tick_track(n: int, step: float, total: float) -> np.ndarray:
+    """Audio with a tick at the start of every image, alternating tick / tock."""
+    track = np.zeros(int(round(total * SAMPLE_RATE)) + 1, dtype=np.float64)
+    tick, tock = make_tick(3300, 1650, seed=1), make_tick(2600, 1250, seed=2)
+    for i in range(n):
+        s = tick if i % 2 == 0 else tock
+        start = int(round(i * step * SAMPLE_RATE))
+        end = min(len(track), start + len(s))
+        track[start:end] += s[: end - start]
+    return track
+
+
+def write_wav(path: Path, samples: np.ndarray) -> None:
+    pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2")
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SAMPLE_RATE)
+        w.writeframes(pcm.tobytes())
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", type=Path, default=HERE / "source")
     ap.add_argument("--out", type=Path, default=HERE / "clock-sequence.mp4")
-    ap.add_argument("--seconds", type=float, default=1.0, help="time per image")
+    ap.add_argument("--seconds", type=float, default=0.5, help="time per image")
     ap.add_argument("--width", type=int, default=1080)
     ap.add_argument("--height", type=int, default=1920)
     ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--no-ticks", action="store_true", help="make a silent video")
     args = ap.parse_args()
 
     images = sorted(p for p in args.source.iterdir()
@@ -98,19 +138,27 @@ def main() -> None:
             render_frame(src, tmp / f"f{i:03d}.png", args.width, args.height)
 
         frames_per_image = round(args.seconds * args.fps)
-        subprocess.run([
-            "ffmpeg", "-y", "-loglevel", "error",
-            "-framerate", f"{args.fps}/{frames_per_image}",
-            "-i", str(tmp / "f%03d.png"),
-            "-r", str(args.fps),
-            "-c:v", "libx264", "-preset", "slow", "-crf", "18",
-            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-            str(args.out),
-        ], check=True)
+        step = frames_per_image / args.fps          # exact on-screen time per image
+        total = len(images) * step
+
+        cmd = ["ffmpeg", "-y", "-loglevel", "error",
+               "-framerate", f"{args.fps}/{frames_per_image}",
+               "-i", str(tmp / "f%03d.png")]
+        audio = []
+        if not args.no_ticks:
+            write_wav(tmp / "ticks.wav", tick_track(len(images), step, total))
+            cmd += ["-i", str(tmp / "ticks.wav")]
+            audio = ["-c:a", "aac", "-b:a", "192k"]
+        cmd += ["-r", str(args.fps), "-t", f"{total:.3f}",
+                "-c:v", "libx264", "-preset", "slow", "-crf", "18",
+                "-pix_fmt", "yuv420p", *audio, "-movflags", "+faststart",
+                str(args.out)]
+        subprocess.run(cmd, check=True)
     finally:
         shutil.rmtree(tmp)
 
-    print(f"Wrote {args.out} ({len(images)} images x {args.seconds}s)")
+    sound = "silent" if args.no_ticks else "tick on each cut"
+    print(f"Wrote {args.out} ({len(images)} images x {step:g}s, {sound})")
 
 
 if __name__ == "__main__":
