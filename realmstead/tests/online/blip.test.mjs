@@ -65,3 +65,30 @@ test('what a guest does while its line is down reaches the others when it is bac
   assert.deepEqual(errs(A), []);
   assert.deepEqual(errs(B), []);
 });
+
+// (from play: every wifi hiccup told the others "Bea has left the world." and then "Bea has entered the world.")
+// the notes A is shown from now on, as they appear
+const listen = p => go(p, () => { window.__said = new Set(); const el = document.getElementById('notes'); window.__obs = new MutationObserver(() => { for (const d of el.querySelectorAll('div.new')) window.__said.add(d.textContent); }); window.__obs.observe(el, { childList: true, subtree: true }); });
+const said = p => ev(p, () => [...window.__said].join(' | '));
+
+test("a moment's drop is not told to the others", T, async () => {
+  await listen(A);
+  await offline(B);
+  await until(A, u => !realmstead.mp.avByUid(u), { arg: uB, timeout: 15000 });
+  await new Promise(r => setTimeout(r, 2000));
+  await online(B);
+  await until(A, u => !!realmstead.mp.avByUid(u), { arg: uB, timeout: 30000 });
+  // past the ten seconds after which someone gone is said to have left
+  await new Promise(r => setTimeout(r, 12000));
+  const s = await said(A);
+  assert.ok(!/Bea has (left|entered) the world/.test(s), 'A was told: ' + s);
+});
+
+// (last: B goes for good)
+test('leaving for good is told, once the ten seconds are over', T, async () => {
+  await listen(A);
+  await closePlayer(B); B = null;
+  await until(A, u => !realmstead.mp.avByUid(u), { arg: uB, timeout: 30000 });
+  assert.ok(!/Bea has left the world/.test(await said(A)), 'not at once');
+  await until(A, () => [...window.__said].some(t => /Bea has left the world/.test(t)), { timeout: 20000 });
+});

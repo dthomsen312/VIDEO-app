@@ -7819,7 +7819,7 @@ const net={active:false,isHost:true,avatars:[],
 };
 const MP={room:null,db:null,user:null,world:'main',peer:null,since:0,inWorld:false,hostPeer:null,avatars:new Map(),pups:new Map(),names:new Map(),online:new Set(),
   chat:[],gone:[],sent:new Map(),facSent:new Map(),offers:[],roadsSent:0,roadSeen:new Set(),buffer:[],roll:0,
-  presT:0,mobT:0,slowT:0,stT:0,saveT:60,gcT:1,hiddenFor:0,yield:false,outbox:[],held:[],heldT:0};
+  presT:0,mobT:0,slowT:0,stT:0,saveT:60,gcT:1,hiddenFor:0,yield:false,outbox:[],held:[],heldT:0,leftAt:new Map()};
 let time=0.1, timeSpeed=1, running=false, paused=false;
 let player=null, spawnPt={x:0,z:0};
 let weather={kind:'clear',until:0.3,amt:0};
@@ -15788,10 +15788,13 @@ function refreshPeers(){
     const uid=p.by||pr.u||null; if(uid) MP.online.add(uid);
     seen.add(p.peer);
     let a=MP.avatars.get(p.peer);
-    if(!a){ a=makeAvatar(p.peer,uid); MP.avatars.set(p.peer,a); if(net.active&&player){ nameOf(uid); setTimeout(()=>{ if(net.active&&MP.avatars.has(p.peer)) note(nameOf(uid)+' has entered the world.','#d8ae57'); },1500); } }
+    if(!a){ a=makeAvatar(p.peer,uid); MP.avatars.set(p.peer,a); const back=!!uid&&MP.leftAt.delete(uid); if(net.active&&player&&!back){ nameOf(uid); setTimeout(()=>{ if(net.active&&MP.avatars.has(p.peer)) note(nameOf(uid)+' has entered the world.','#d8ae57'); },1500); } }
     applyPresence(a,pr);
   }
-  for(const [peer,a] of MP.avatars) if(!seen.has(peer)){ removeAvatar(a); MP.avatars.delete(peer); if(net.active) note(nameOf(a.uid)+' has left the world.','#a59d8c'); }
+  for(const [peer,a] of MP.avatars) if(!seen.has(peer)){ removeAvatar(a); MP.avatars.delete(peer); if(!net.active) continue;
+    const u=a.uid; if(!u){ note(nameOf(u)+' has left the world.','#a59d8c'); continue; }
+    const at=performance.now(); MP.leftAt.set(u,at);
+    setTimeout(()=>{ if(MP.leftAt.get(u)!==at) return; MP.leftAt.delete(u); if(net.active&&!avByUid(u)) note(nameOf(u)+' has left the world.','#a59d8c'); },AWAY_GRACE); }
   net.avatars=[...MP.avatars.values()];
   if(MP.deposed){ const d=ps.find(p=>p.peer===MP.deposed.peer); if(!d||(+(d.presence||{}).s||0)!==MP.deposed.s) MP.deposed=null; }
   const prev=MP.hostPeer, hp=electHost(), now=performance.now();

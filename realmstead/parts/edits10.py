@@ -84,3 +84,14 @@ r("""out.push([-w/2+(two?1.5:0.55),two?d/2-2.2:RW.z+1.7,0.3,0.8,undefined,1.0]);
 r("""obsL.push([two?d/2-2.2:RW.z+1.7,0.8]);""","""obsL.push([two?settle2Z(h):RW.z+1.7,0.8]);""")
 r("""const cz=two?-0.65:RW.z+1.25, sz=two?d/2-2.2:RW.z+1.7;""","""const cz=two?-0.65:RW.z+1.25, sz=two?settle2Z(h):RW.z+1.7;""")
 r("""cz=two?-0.65:rz+1.25, sz=two?h.d/2-2.2:rz+1.7;""","""cz=two?-0.65:rz+1.25, sz=two?settle2Z(h):rz+1.7;""")
+# (from play: every wifi hiccup told the others "Bea has left the world." and then "Bea has entered the world.") a
+# player who drops out is said to have left only once they have been gone the ten seconds after which they are away;
+# one back before that is not said to have come back either
+r("""presT:0,mobT:0,slowT:0,stT:0,saveT:60,gcT:1,hiddenFor:0,yield:false,outbox:[],held:[],heldT:0};""","""presT:0,mobT:0,slowT:0,stT:0,saveT:60,gcT:1,hiddenFor:0,yield:false,outbox:[],held:[],heldT:0,leftAt:new Map()};""")
+r("""if(!a){ a=makeAvatar(p.peer,uid); MP.avatars.set(p.peer,a); if(net.active&&player){ nameOf(uid); setTimeout(()=>{ if(net.active&&MP.avatars.has(p.peer)) note(nameOf(uid)+' has entered the world.','#d8ae57'); },1500); } }""",
+  """if(!a){ a=makeAvatar(p.peer,uid); MP.avatars.set(p.peer,a); const back=!!uid&&MP.leftAt.delete(uid); if(net.active&&player&&!back){ nameOf(uid); setTimeout(()=>{ if(net.active&&MP.avatars.has(p.peer)) note(nameOf(uid)+' has entered the world.','#d8ae57'); },1500); } }""")
+r("""for(const [peer,a] of MP.avatars) if(!seen.has(peer)){ removeAvatar(a); MP.avatars.delete(peer); if(net.active) note(nameOf(a.uid)+' has left the world.','#a59d8c'); }""",
+  """for(const [peer,a] of MP.avatars) if(!seen.has(peer)){ removeAvatar(a); MP.avatars.delete(peer); if(!net.active) continue;
+    const u=a.uid; if(!u){ note(nameOf(u)+' has left the world.','#a59d8c'); continue; }
+    const at=performance.now(); MP.leftAt.set(u,at);
+    setTimeout(()=>{ if(MP.leftAt.get(u)!==at) return; MP.leftAt.delete(u); if(net.active&&!avByUid(u)) note(nameOf(u)+' has left the world.','#a59d8c'); },AWAY_GRACE); }""")
