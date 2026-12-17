@@ -82,7 +82,7 @@ kbd{font:600 12px var(--body);background:rgba(237,229,211,.1);border:1px solid v
 .witem .cost{font-size:11px;color:var(--muted);line-height:1.25;font-variant-numeric:tabular-nums}
 .witem .short{color:var(--bad)}
 .witem:hover:not(:disabled),.witem:focus-visible{border-color:var(--gold)}
-.witem:disabled{opacity:.5;cursor:not-allowed}
+.witem:disabled{opacity:.5;cursor:not-allowed}.witem.new{border-color:var(--gold)!important}
 .witem.owned{opacity:.45}
 
 /* realm */
@@ -429,7 +429,7 @@ input[type=range]{accent-color:var(--gold);border:none!important}
   <div id="vitals" class="card">
     <div class="bar" title="Health"><svg viewBox="0 0 24 24"><path d="M12 21C4 15 2 11 2 8a5 5 0 0 1 10-1.5A5 5 0 0 1 22 8c0 3-2 7-10 13z" fill="#ff5a4d"/></svg><div class="track"><div class="ghost" id="g-hp"></div><div class="fill" id="b-hp" style="background:#f04438"></div></div><span class="val" id="v-hp">100</span></div>
     <div class="bar" title="Hunger"><svg viewBox="0 0 24 24"><path d="M14 3c4 0 7 3 7 7s-3 6-6 6l-4 4-3-3 3-4c0-4 0-10 3-10z" fill="#ffb13d"/><circle cx="7" cy="20" r="2.2" fill="#fff0d6"/><circle cx="4.6" cy="17.6" r="2" fill="#fff0d6"/></svg><div class="track"><div class="ghost" id="g-food"></div><div class="fill" id="b-food" style="background:#f39a24"></div></div><span class="val" id="v-food">100</span></div>
-    <div class="bar" title="Warmth"><svg viewBox="0 0 24 24"><path d="M12 2c4 5 7 8 7 12a7 7 0 0 1-14 0c0-3 2-5 3-8 2 1 3 3 3 4 2-2 1-5 1-8z" fill="#5cc0ff"/></svg><div class="track"><div class="ghost" id="g-warm"></div><div class="fill" id="b-warm" style="background:#3ba4f0"></div></div><span class="val" id="v-warm">100</span></div>
+    <div class="bar" title="Warmth"><svg viewBox="0 0 24 24"><path d="M9.6 4.8a2.4 2.4 0 0 1 4.8 0v8.7a4.6 4.6 0 1 1-4.8 0z" fill="#dff3ff"/><path d="M11.1 7.6h1.8v7.3a2.6 2.6 0 1 1-1.8 0z" fill="#3ba4f0"/></svg><div class="track"><div class="ghost" id="g-warm"></div><div class="fill" id="b-warm" style="background:#3ba4f0"></div></div><span class="val" id="v-warm">100</span></div>
     <div id="res"></div>
   </div>
   <div id="hotbar"></div>
@@ -3774,6 +3774,7 @@ const tallWallGeo=merge([
 const stepGeo=(()=>{ const g=new THREE.BoxGeometry(1,1,1), n=g.attributes.position.count; g.setAttribute("color",new THREE.Float32BufferAttribute(new Array(n*3).fill(1),3)); g.setAttribute("surf",new THREE.Float32BufferAttribute(new Array(n).fill(1),1)); return g; })();
 const postGeo=merge([{g:new THREE.BoxGeometry(0.95,3.3,0.95),m:T(0,1.25,0),c:'#8b867c'},{g:new THREE.BoxGeometry(1.15,0.3,1.15),m:T(0,2.95,0),c:'#9b968c'},{g:new THREE.ConeGeometry(0.62,0.6,4),m:RT(0,Math.PI/4,0,0,3.4,0),c:'#7d786f'}]);
 // a border stone: a rough standing stone, knee to waist high, a little of its realm's colour in it
+const markBandGeo=merge([{g:new THREE.CylinderGeometry(0.236,0.25,0.15,5),m:new THREE.Matrix4().makeTranslation(0,0.56,0),c:'#ffffff'}]), BAND_NONE=new THREE.Color('#d8d2c4');
 const markGeo=merge([{g:new THREE.CylinderGeometry(0.2,0.31,0.8,5),m:T(0,0.4,0),c:'#a39e94'},{g:new THREE.ConeGeometry(0.215,0.2,5),m:T(0,0.9,0),c:'#8f8a80'},{g:new THREE.CylinderGeometry(0.36,0.4,0.12,6),m:T(0,0.06,0),c:'#8b867c'}]);
 const gateFlagGeo=(()=>{ const g=new THREE.PlaneGeometry(0.9,1.3); g.translate(0,-0.65,0); return g; })();
 const wallMat=toonMat({vertexColors:true}), postMat=toonMat({vertexColors:true}), gateFlagMat=toonMat({side:THREE.DoubleSide});
@@ -3926,7 +3927,9 @@ function* wallsGen(){ const _t0=performance.now();
   shadeW(mk(wallGeo,wallMat,segs,w=>{ dummy.position.set(w.x,w.y-0.35,w.z); dummy.rotation.set(0,w.rot,0); dummy.scale.set(w.sx,1,1); }),segs);
   shadeW(mk(tallWallGeo,wallMat,tall,w=>{ dummy.position.set(w.x,w.y,w.z); dummy.rotation.set(0,w.rot,0); dummy.scale.set(w.sx,Math.max(0.6,(w.hi-w.y)/TALL_WALL),1); }),tall);
   { const sm=mk(markGeo,wallMat,stones,p=>{ dummy.position.set(p.x,p.y-0.12,p.z); dummy.rotation.set(0,p.rot,0); dummy.scale.set(p.k,p.k,p.k); });
-    if(sm){ stones.forEach((p,i)=>sm.setColorAt(i,tmpC.setRGB(p.v,p.v,p.v).lerp(facById[p.fac]?facById[p.fac].col3:tmpC,0.16))); sm.instanceColor.needsUpdate=true; } }
+    if(sm){ sm.name='claim-stones'; stones.forEach((p,i)=>sm.setColorAt(i,tmpC.setRGB(p.v,p.v,p.v).lerp(facById[p.fac]?facById[p.fac].col3:tmpC,0.16))); sm.instanceColor.needsUpdate=true; } }
+  { const bm=mk(markBandGeo,wallMat,stones,p=>{ dummy.position.set(p.x,p.y-0.12,p.z); dummy.rotation.set(0,p.rot,0); dummy.scale.set(p.k,p.k,p.k); });
+    if(bm){ bm.name='claim-bands'; stones.forEach((p,i)=>bm.setColorAt(i,tmpC.copy(facById[p.fac]?facById[p.fac].col3:BAND_NONE))); bm.instanceColor.needsUpdate=true; } }
   mk(postGeo,postMat,posts,p=>{ dummy.position.set(p.x,p.y-0.3,p.z); dummy.rotation.set(0,p.rot,0); const k=p.big?1.5:1; dummy.scale.set(k,k*(p.big?1.25:1),k); });
   // each flight of stairs: a run of stone steps, one box per step
   const stepList=[]; for(const s of steps){ const n=Math.max(4,Math.round((s.y1-s.y0)/0.42)); for(let k=0;k<n;k++){ const f=(k+0.5)/n, lx=-s.hx+f*2*s.hx, c=Math.cos(s.rot), sn=Math.sin(s.rot), top=s.y0+(s.y1-s.y0)*(k+1)/n; stepList.push({x:s.x+lx*c,z:s.z-lx*sn,rot:s.rot,w:2*s.hx/n+0.02,top,d:s.hz*2,base:Math.min(s.y0,s.y1)-1}); } }
@@ -10520,6 +10523,7 @@ const TOWN_KIND={coach:{icon:'🚌',name:'Coach house · travel to towns you kno
 // what a job has out in the world right now (its outlaws, its camp): kept apart so saves stay small
 const JOBRT=new Map(), JR=j=>{ let r=JOBRT.get(j.id); if(!r) JOBRT.set(j.id,r={}); return r; };
 function outlawFac(){ if(!facById[OUT]) facById[OUT]={id:OUT,name:'Outlaws',color:'#4a3e34',res:{},stock:{},tech:{},garrison:0,standing:0,grudges:{},outlaw:true}; return facById[OUT]; }
+const HUNT_ICON={wolf:'🐺',bear:'🐻',tiger:'🐅',lion:'🦁',snake:'🐍',boar:'🐗'};
 const JOB_ICON={deliver:'📦',hunt:'🐺',bandits:'⚔',bounty:'🎯',gather:'🧺',tourney:'🏆',race:'🐎',envoy:'✉',joust:'🛡',rescue:'🔓',escort:'🛒',lost:'✨'};
 const GOODS=['wood','stone','iron','coal','grain','fiber','meat','bread','planks','bricks','silver','gold','fish'];
 const GOOD_ICON={fish:'🐟',wood:'🪵',stone:'🪨',iron:'⛓',coal:'⚫',grain:'🌾',fiber:'🧵',meat:'🥩',bread:'🍞',planks:'🪚',bricks:'🧱',silver:'🥈',gold:'🥇',coins:'🪙'};
@@ -10580,6 +10584,7 @@ function jobsFor(c){
     else if(kind==='rescue'){ const own=c.t&&c.t.fac; if(own&&own!=='outlaws'){ const keeps=towers.filter(t=>t.fac&&t.fac!==own&&t.fac!=='outlaws'&&(t.stations||[]).some(s=>s.kind==='cell')).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z)), t=keeps[Math.floor(R(70)*Math.min(2,keeps.length))];
       if(t){ const who=['Sergeant ','Squire ','Captain ','Master '][Math.floor(R(71)*4)]+['Alden','Brena','Cole','Dunstan','Edda','Fenwick','Gerda','Hale','Ivo','Maud'][Math.floor(R(72)*10)], d=Math.hypot(t.x-c.x,t.z-c.z);
         j.keep=t.id; j.home=own; j.to={x:t.x,z:t.z}; j.who=who; j.exp=day+5; j.reward=Math.round(45+d*0.03); j.title='Free '+who+' from the dungeon of '+facById[t.fac].name; } } }
+    if(j.kind==='hunt'&&HUNT_ICON[j.what]) j.icon=HUNT_ICON[j.what];
     if(j.title) c.jobs.push(j);
   });
   return c.jobs;
@@ -13890,21 +13895,32 @@ const WSEC={land:[['Fire',['torch','campfire','woodstore','gaswell','windmill']]
   work:[['Gather',['lumber','mine','cavemine','claypit','farm','icecut']],['Make',['sawmill','kiln','watermill','forge','mint']],['People',['market','school','healer','yard','barracks']]],
   craft:[['Tools',['hatchet','pickaxe','shovel','sword','gear','glider']],['Food',['cook','bread','stew']],['People',['levy']]]};
 const WNAME={land:'Land',work:'Work',craft:'Craft'};
+const FIRST_CARDS=new Set(['torch','hatchet','pickaxe']), GOAL_CARD={house:'hut',lumber:'lumber',farm:'farm',school:'school',barracks:'barracks',sword:'sword',cook:'cook'};
+function cardShown(it){
+  if(pth().vet||FIRST_CARDS.has(it.id)||(it.tool&&inv[it.id]>0)) return true;
+  { const G=skills&&curGoal(); if(G&&GOAL_CARD[G.g.id]===it.id) return true; }   // (the card the path is asking for)
+  for(const k in it.cost) if(!((inv[k]||0)>0||cnt('got_'+k)>0)) return false;
+  return true;
+}
 function renderWheel(){
   if($('wheel').hidden) return;
   for(const t of ['land','work','craft']) $('tab-'+t).classList.toggle('on',wheelTab===t);
   const all=wheelTab==='land'?BUILD:wheelTab==='work'?WORK:CRAFT, box=$('w-items'), top=box.scrollTop; box.innerHTML=''; $('w-info').innerHTML='';
   const col=player.fac?facById[player.fac].color:'#ffd24d', ruler=!!player.fac&&playerRules();
   if(wheelTab==='work'&&!ruler) $('w-info').innerHTML='<b>'+resIc('wood')+'</b>Needs a realm';
-  for(const [name,ids] of WSEC[wheelTab]){ const hd=document.createElement('div'); hd.className='sec'; hd.textContent=name; box.appendChild(hd);
-    for(const id of ids){ const it=all.find(q=>q.id===id); if(!it) continue;
+  const seenC=skills?(pth().cards||(pth().cards={})):{};
+  for(const [name,ids] of WSEC[wheelTab]){ const hd=document.createElement('div'); hd.className='sec'; hd.textContent=name; let shownN=0;
+    for(const id of ids){ const it=all.find(q=>q.id===id); if(!it||!cardShown(it)) continue;
+      if(!shownN++) box.appendChild(hd);
+      const fresh=!pth().vet&&!FIRST_CARDS.has(it.id)&&!seenC[it.id]; seenC[it.id]=1;
       let lock=lockReason(it); if(lock==='Found or rule a realm first') lock='-'; if(!lock&&it.tech&&!colony.tech[it.tech]) lock=TECHS.find(t=>t.id===it.tech).name;
-      const owned=it.tool&&inv[it.id]>0, cost=wheelTab==='craft'?it.cost:effCost(it.cost), can=!owned&&!lock&&hasCost(cost), b=document.createElement('button'); b.className='witem'+(owned?' owned':''); b.id='w-'+it.id; b.style.color=col; b.disabled=!can;
+      const owned=it.tool&&inv[it.id]>0, cost=wheelTab==='craft'?it.cost:effCost(it.cost), can=!owned&&!lock&&hasCost(cost), b=document.createElement('button'); b.className='witem'+(owned?' owned':'')+(fresh?' new':''); b.id='w-'+it.id; b.style.color=col; b.disabled=!can;
       b.innerHTML=(ICONS[it.id]||'')+'<span style="color:#fff">'+esc(it.name)+'</span>'+(owned?'<span class="ok">✓</span>':'')+(owned?'':lock&&lock!=='-'?'<span class="lock">🔒 '+esc(lock.replace('Research ',''))+'</span>':'<span class="cost">'+costChips(cost)+'</span>');
       const info=()=>{ $('w-info').innerHTML='<b>'+esc(it.name)+'</b>'+esc(it.desc.split('. ')[0].replace(/\.$/,''))+(it.needs?' · '+({fire:'🔥 at a fire',anvil:'⚒ at an anvil',bench:'🪚 at a workbench',land:'on your land'})[it.needs]:''); };
       b.addEventListener('mouseenter',info); b.addEventListener('focus',info);
       b.addEventListener('click',()=>{ if(wheelTab!=='craft'){ player.build=it.id; hideOverlay('wheel'); buildHotbar(); requestLock(); } else craft(it); });
       box.appendChild(b); } }
+  if(wheelTab==='land'&&!player.fac&&!$('w-info').innerHTML){ const t=BUILD.find(q=>q.id==='torch'); if(t) $('w-info').innerHTML='<b>'+esc(t.name)+'</b>'+esc(t.desc.split('. ')[0].replace(/\.$/,'')); }
   box.scrollTop=top;
 }
 function stanceOf(f){
@@ -16525,7 +16541,7 @@ const gift=id=>(skills&&skills.path&&skills.path.b&&skills.path.b[id])||0;
 const cnt=k=>pth().c[k]||0;
 function tally(k,n){ if(!skills) return; const c=pth().c; c[k]=(c[k]||0)+(n===undefined?1:n); PT.due=0; }
 // a save from before the path: the goals it has met count as met, and its skills give it a fair level
-function pthMeet(p){ const worn=SKILLS.reduce((s,k)=>s+(skills[k.id]||0),0); if(worn<30||!player) return; PT.old=true;
+function pthMeet(p){ const worn=SKILLS.reduce((s,k)=>s+(skills[k.id]||0),0); if(worn<30||!player) return; PT.old=true; p.vet=1;
   let x=worn; while(x>=lvNeed(p.l)&&p.l<12){ x-=lvNeed(p.l); p.l++; } p.xp=Math.min(x,lvNeed(p.l)-1); p.pk=Math.min(3,p.l-1); }
 
 function renown(n){ if(!skills||!player||!running) return; const p=pth(); p.xp+=n; let up=false; while(p.xp>=lvNeed(p.l)){ p.xp-=lvNeed(p.l); p.l++; p.pk++; up=true; } if(up) levelUp(p); PT.hud=''; }
@@ -17432,7 +17448,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};
 })();
-window.realmstead={tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

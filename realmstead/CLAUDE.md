@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -24,6 +24,9 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   heavy work is done a few ms a frame as jobs: a chunk's ground (`terrainGen`/`colorGen`, `gJob`), the realms' walls
   (`wallsGen`, `wallJob`, worked out on the side and swapped in whole), the inns and landing stages (`innJob`). The
   chunks right round the player, and everything behind the loading card, are still built at once.
+- `edits9.py` is the critic's last teaching notes: the build and craft menus grow with you (`cardShown`: a card
+  shows once everything it is made of has been held, counted on the path as `got_<material>`), the torch's line shown
+  without a hover, a realm-coloured band on the standing stones, a thermometer for warmth, the beast on a hunt's card.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.

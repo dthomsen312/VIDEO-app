@@ -32,6 +32,63 @@ after(async () => { if (browser) await browser.close(); });
 // turns the player round until the thing fits ahead of them; how many were built
 const PLACE = `(id, tries) => { const R = realmstead, n0 = R.structs.length; for (let a = 0; a < tries && R.structs.length === n0; a++) { R.cam.yaw = a * Math.PI / 8; R.player.build = id; R.tryPlace(id); } return R.structs.length - n0; }`;
 
+// F7: on minute 2 the menus showed the whole game (gas well, windmill, dragon roost, siege works, climbing gear,
+// paraglider). A card now shows once you have held everything it is made of, so its coming is the lesson; the torch
+// and the first two tools are there from the start. F2: the torch's meaning showed only on hover
+// (runs first: the player here is new, with nothing held and no realm)
+test('the menus grow with you: a card comes the first time you hold what it is made of', { timeout: 120000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, inv = R.inv, shown = tab => { R.toggleWheel(tab); const L = [...document.querySelectorAll('#w-items .witem')].map(b => b.id.slice(2) + (b.classList.contains('new') ? '*' : '')); R.toggleWheel(tab); return L; };
+    for (const k in inv) inv[k] = 0;
+    const out = { fac: !!R.player.fac, land0: shown('land'), craft0: shown('craft') };
+    R.toggleWheel('land'); out.info0 = document.getElementById('w-info').textContent; R.toggleWheel('land');
+    R.give('wood', 3); out.land1 = shown('land'); out.land1b = shown('land');
+    R.give('stone', 3); R.give('fiber', 3); R.give('iron', 3); out.craft2 = shown('craft');
+    for (const k in inv) inv[k] = 0; out.craft3 = shown('craft'); out.land3 = shown('land');
+    return out;
+  });
+  const info = JSON.stringify(r);
+  assert.equal(r.fac, false, 'a new player: ' + info);
+  assert.deepEqual(r.land0, ['torch'], 'at first the land menu holds the torch alone: ' + info);
+  assert.deepEqual(r.craft0, ['hatchet', 'pickaxe'], 'and the craft menu the first two tools: ' + info);
+  assert.match(r.info0, /fire your realm grows from/, 'the torch says what it is without a hover: ' + info);
+  for (const id of ['wall*', 'block_wood*', 'ladder*']) assert.ok(r.land1.includes(id), id + ' comes, marked new, with the first wood: ' + info);
+  for (const id of ['hut', 'gaswell', 'roost', 'ram', 'trebuchet']) assert.ok(!r.land1.some(s => s.startsWith(id)), id + ' waits for its makings: ' + info);
+  assert.ok(r.land1b.includes('wall') && !r.land1b.some(s => s.endsWith('*')), 'a card is new only the first time the menu shows it: ' + info);
+  for (const id of ['gear', 'glider', 'shovel', 'sword']) assert.ok(r.craft2.some(s => s.startsWith(id)), id + ' comes with fiber, stone and iron: ' + info);
+  assert.ok(!r.craft2.some(s => s.startsWith('bread')), 'bread waits for flour: ' + info);
+  assert.deepEqual(r.craft3.map(s => s.replace('*', '')), r.craft2.map(s => s.replace('*', '')), 'a card once come stays when its makings are spent: ' + info);
+  assert.ok(r.land3.some(s => s.startsWith('gaswell')) && r.land3.some(s => s.startsWith('hut')), 'iron and stone, once held, show what they make: ' + info);
+  assert.deepEqual(errors, []);
+});
+
+test('a player from before the path (a seasoned save) sees every card, none marked new', { timeout: 60000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, p = R.pth(); p.vet = 1;
+    try { R.toggleWheel('land'); return [...document.querySelectorAll('#w-items .witem')].map(b => b.id.slice(2) + (b.classList.contains('new') ? '*' : '')); }
+    finally { R.toggleWheel('land'); delete p.vet; }
+  });
+  assert.equal(r.length, 14, JSON.stringify(r));
+  assert.ok(!r.some(s => s.endsWith('*')), JSON.stringify(r));
+});
+
+test('the card the path asks for is there before its makings are held', { timeout: 60000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, p = R.pth(), done0 = Object.assign({}, p.done);
+    const craft = () => { R.toggleWheel('craft'); const L = [...document.querySelectorAll('#w-items .witem')].map(b => b.id.slice(2).replace('*', '')); R.toggleWheel('craft'); return L; };
+    try {
+      const before = craft();   // (no meat held yet)
+      outer: for (const C of R.CHAPTERS) for (const g of C.g) { if (g.id === 'cook') break outer; p.done[g.id] = 1; }
+      delete p.done.cook;
+      const G = R.curGoal();
+      return { before, goal: G && G.g.id, during: craft() };
+    } finally { for (const k in p.done) delete p.done[k]; Object.assign(p.done, done0); }
+  });
+  assert.ok(!r.before.includes('cook'), 'cooking waits for meat: ' + JSON.stringify(r));
+  assert.equal(r.goal, 'cook');
+  assert.ok(r.during.includes('cook'), 'but shows while the path asks for it: ' + JSON.stringify(r));
+});
+
 // F3: with wood for two torches, placing the first one left build mode on, and the next click at a rock tried to
 // place a second torch ("Something is in the way") instead of mining
 test('placing a torch puts the build away, so the next click mines again', { timeout: 120000 }, async () => {
@@ -52,6 +109,22 @@ test('holding Shift keeps any build in hand', { timeout: 120000 }, async () => {
   assert.equal(r.n, 1, 'a campfire was placed');
   assert.equal(r.build, 'campfire');
   assert.deepEqual(errors, []);
+});
+
+// F2: the stones that mark a small realm's edge were short grey pillars that read as gravestones; each now wears a
+// band of its realm's colour
+test("the stones round a realm's edge wear a band of its colour", { timeout: 120000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead; R.rebuildWalls();
+    const M = R.wallsState().meshes, st = M.find(m => m.name === 'claim-stones'), bd = M.find(m => m.name === 'claim-bands');
+    if (!st || !bd) return { st: st && st.count, bd: !!bd };
+    const c3 = R.mp.facById[R.player.fac].col3, A = bd.instanceColor.array; let mine = 0;
+    for (let i = 0; i < bd.count; i++) if (Math.abs(A[i * 3] - c3.r) + Math.abs(A[i * 3 + 1] - c3.g) + Math.abs(A[i * 3 + 2] - c3.b) < 0.01) mine++;
+    return { st: st.count, bd: bd.count, mine };
+  });
+  assert.ok(r.st > 0, 'a realm has standing stones: ' + JSON.stringify(r));
+  assert.equal(r.bd, r.st, 'every stone has its band: ' + JSON.stringify(r));
+  assert.ok(r.mine > 0, "the player's own stones wear the player's colour: " + JSON.stringify(r));
 });
 
 // F5: on five of eight seeds the first chest lies in a cave, and its marker pointed at the chest itself: 62 m
@@ -103,4 +176,16 @@ test("a hunt job's marker is on the nearest animal of the kind wanted", { timeou
   });
   assert.equal(r.marked, true, 'the marker shows (it was missing for hunt jobs)');
   assert.equal(r.onNearest, true, 'on the nearest ' + r.kind);
+});
+
+// F8: "Hunt 3 Wild boars" showed a wolf: a hunt's card shows the beast it asks for
+test('a hunt shows the beast it asks for', { timeout: 60000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, out = [];
+    for (const c of R.cities) for (const j of R.jobsFor(c) || []) if (j.kind === 'hunt') out.push([j.what, j.icon]);
+    return out;
+  });
+  const ICON = { wolf: '🐺', bear: '🐻', tiger: '🐅', lion: '🦁', snake: '🐍', boar: '🐗' };
+  assert.ok(r.length > 0, 'the towns have hunts on their boards');
+  for (const [what, icon] of r) assert.equal(icon, ICON[what], 'a hunt for ' + what);
 });
