@@ -2,7 +2,7 @@
 // Run: node --test --test-concurrency=1 realmstead/tests/online/join.test.mjs   (builds nothing: run python3 build.py first)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, launch, openPlayer, closePlayer, playWithFriends, inWorld, until, fakeClient, sleep, newUid } from './harness.mjs';
+import { startServer, launch, openPlayer, closePlayer, playWithFriends, inWorld, until, fakeClient, sleep, newUid, go } from './harness.mjs';
 
 let srv, browser, A, B;
 const T = { timeout: 400000 };
@@ -40,6 +40,35 @@ test('chat both ways', T, async () => {
   await until(B, u => realmstead.mp.MP.chat.some(c => c.uid === u && c.text === 'hello from Ann'), { arg: uA, timeout: 15000 });
   await say(B, 'hello from Bea');
   await until(A, u => realmstead.mp.MP.chat.some(c => c.uid === u && c.text === 'hello from Bea'), { arg: uB, timeout: 15000 });
+});
+
+test('a road the host lays reaches the guest as it is', T, async () => {
+  // a long winding road whose points fall between whole metres
+  const at = await mp(A, () => { const P = realmstead.player; return { x: P.x + 40.37, z: P.z + 30.61 }; });
+  await go(A, s => { const pts = []; for (let i = 0; i < 600; i++) pts.push([s.x + i * 0.37, s.z + Math.sin(i / 9) * 6.13]); realmstead.addRoad(pts, null); }, at);
+  const find = s => { const r = realmstead.roads.find(r => r.pts.length > 1 && Math.hypot(r.pts[0][0] - s.x, r.pts[0][1] - s.z) < 1.5); return r ? r.pts.map(p => [p[0], p[1]]) : null; };
+  const theirs = await until(B, find, { arg: at, timeout: 20000 });
+  const ours = await mp(A, find, at);
+  assert.equal(theirs.length, ours.length, 'every point arrives');
+  const off = Math.max(...theirs.map((p, i) => Math.hypot(p[0] - ours[i][0], p[1] - ours[i][1])));
+  assert.ok(off < 0.01, 'to the centimetre (off by ' + off.toFixed(3) + ' m)');
+});
+
+test("a host cannot slip script into a guest's page through a realm's colour or name", T, async () => {
+  await mp(B, () => { document.getElementById('realm').hidden = false; });   // the Kingdoms panel is open on B
+  const bad = '#000"><img src=x onerror="window.__pwned=1">';
+  const was = await mp(A, () => { const F = realmstead.factions.find(F => !F.fallen); return { id: F.id, color: F.color }; });
+  await go(A, ([bad, id]) => {
+    const m = realmstead.mp; m.hostReq({ op: 'realm', id: 'p_evil', name: 'Evil', color: '#123456' }, 'u_evilevilevilevil');
+    const E = m.facById.p_evil; E.color = bad; E.name = 'Evil"><img src=x onerror="window.__pwned=2">';
+    m.facById[id].color = bad;
+  }, [bad, was.id]);
+  await until(B, () => !!realmstead.mp.facById.p_evil, { timeout: 20000 });
+  await sleep(2500);
+  assert.equal(await mp(B, () => window.__pwned), undefined, 'no script ran');
+  assert.ok(await mp(B, () => realmstead.factions.every(F => /^#[0-9a-f]{6}$/i.test(F.color) && !/[<>"]/.test(F.name))), 'every realm on B has a plain colour and name');
+  await mp(B, () => { document.getElementById('realm').hidden = true; });
+  await go(A, w => { const m = realmstead.mp; m.facById[w.id].color = w.color; m.facById.p_evil.color = '#123456'; m.facById.p_evil.name = 'Evil'; }, was);
 });
 
 test('invite control copies the link', T, async () => {

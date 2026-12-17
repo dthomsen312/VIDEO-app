@@ -87,6 +87,27 @@ test('an absent realm fights back', T, async () => {
   assert.equal(c.held, true);
 });
 
+test('an absent realm fights back in front of a player', T, async () => {
+  const before = (await capOf(A, RB)).guard;
+  // the army sets down outside the fire unseen, then A walks up and watches from 80 m (inside the 110 m at which a
+  // fire's guards walk out, and the 170 m at which an army is fought)
+  await farAway(A);
+  await attack(6);
+  // A fell at the start (B's host stood beside it when the war began), so it rises again first, as a player would
+  await go(A, () => { if (!realmstead.player.alive) document.getElementById('respawn').click(); });
+  await until(A, () => realmstead.player.alive, { timeout: 5000 });
+  await go(A, id => { const t = realmstead.structById.get(id), P = realmstead.player; P.x = t.x - 80; P.z = t.z; P.y = realmstead.groundAt(P.x, P.z) + 0.5; }, fireB);
+  // both sides are on the field as soldiers, not reckoned
+  await until(A, ([f, id, rb]) => realmstead.armies.some(a => a.fac === f && !a.gone && a.vis.length > 0) && realmstead.mobs.some(m => !m.dead && m.kind === 'soldier' && m.fac === rb && m.guardOf === id), { arg: [RA, fireB, RB], timeout: 20000 });
+  await until(A, f => !realmstead.armies.some(a => a.fac === f && !a.gone && a.state !== 'home'), { arg: RA, timeout: 120000 });
+  const c = await capOf(A, RB);
+  assert.equal(c.fac, RB, 'the fire is still B\'s');
+  assert.equal(c.held, true);
+  assert.ok(c.guard <= before, 'guards ' + before + ' -> ' + c.guard);
+  assert.equal(await ev(A, () => realmstead.player.alive), true, 'the watcher was left alone');
+  await farAway(A);
+});
+
 test('the ruler returns to their troops', T, async () => {
   const g = (await capOf(A, RB)).guard;
   // on another computer: nothing of B's is kept there but who B is

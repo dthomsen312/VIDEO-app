@@ -85,3 +85,110 @@ r("  {id:'paid',ic:'coins',t:'Get paid',ok:()=>cnt('jobdone')>0,at:()=>{ const j
   " const h=S.jobs.find(j=>j.kind==='hunt'&&(j.got||0)<j.n); if(h) return near(mobs,m=>!m.dead&&!m.tamed&&m.kind===h.what);"
   " const g=S.jobs.find(j=>j.kind==='gather'&&(inv[j.what]||0)>=j.n), C=g&&CITIES[g.city]; return C&&C.anchor?C.anchor:null; },rw:[20,70]},\n"
   "  {id:'ally',ic:'flag',key:'R',t:'Make an ally',when:()=>ownsRealm()&&!net.active,ok:()=>factions.some(f=>allied(player.fac,f.id)),rw:[25,80]},\n")
+
+# ---- final review fixes (docs/superpowers/plans/2026-12-17-realmstead-online.md, final review) ----
+# (test handles: the court's levy, and laying a road)
+r("window.realmstead={tryPlace,keys,", "window.realmstead={tryPlace,keys,courtDo,courtState,addRoad,")
+# 1. A host whose line drops, or whose computer sleeps, while a friend keeps the world going. It stops claiming to host
+# (its reconnect carries h:0, and it saves nothing), and once back it either finds someone else hosting, or a save made
+# after its own, and joins the world afresh; or finds neither and hosts on. Guests wait a few seconds before taking
+# over from a host whose line vanished (a short blip changes nothing), and put a host that stays silent out of the
+# running (if their own line answers a ping), telling the others in their presence (dp).
+r("function electHost(){\n  const list=[];\n  for(const p of MP.room.peers()){\n    if(p.kind!=='viewer') continue;",
+  "function hosting(){ return net.active&&net.isHost&&!MP.cut; }\n"
+  "function deposedSet(ps){ const s=new Set(); if(MP.deposed) s.add(MP.deposed.peer); for(const p of ps){ const pr=p.presence||{}; if(!p.sameTab&&pr.w===MP.world&&typeof pr.dp==='string') s.add(pr.dp); } return s; }\n"
+  "function electHost(){\n  const list=[], ps=MP.room.peers(), out=deposedSet(ps);\n  for(const p of ps){\n    if(p.kind!=='viewer'||out.has(p.peer)) continue;")
+r("    if(p.sameTab){ if(MP.inWorld) list.push({peer:p.peer,h:net.active&&net.isHost?1:0,s:MP.since,y:MP.yield?1:0}); continue; }",
+  "    if(p.sameTab){ if(MP.inWorld) list.push({peer:p.peer,h:hosting()?1:0,s:MP.since,y:MP.yield?1:0}); continue; }")
+r("  const p=player, pr={w:MP.world,s:MP.since,h:net.active&&net.isHost?1:0,yd:MP.yield?1:0,u:MY_ID};",
+  "  const p=player, pr={w:MP.world,s:MP.since,h:hosting()?1:0,yd:MP.yield?1:0,u:MY_ID,dp:MP.deposed?MP.deposed.peer:null};")
+r("  const hp=electHost(); MP.hostPeer=hp;\n  if(net.active&&!MP.loading){ if(hp===MP.peer&&!net.isHost) becomeHost(); else if(hp!==MP.peer&&net.isHost) becomeGuest(); }\n  renderPlayers();\n}",
+  "  if(MP.deposed){ const d=ps.find(p=>p.peer===MP.deposed.peer); if(!d||(+(d.presence||{}).s||0)!==MP.deposed.s) MP.deposed=null; }\n"
+  "  const prev=MP.hostPeer, hp=electHost(), now=performance.now();\n"
+  "  // the host's line went dead without a goodbye: it may be back in a moment, so wait a little before taking over\n"
+  "  const vanished=net.active&&!net.isHost&&hp===MP.peer&&prev&&prev!==MP.peer&&!ps.some(p=>p.peer===prev);\n"
+  "  if(vanished&&!MP.waitHost){ MP.waitHost=now+4000; setTimeout(()=>{ if(MP.inWorld) refreshPeers(); },4100); }\n"
+  "  if(!(vanished&&now<MP.waitHost)){\n"
+  "    MP.waitHost=0; if(hp!==prev) MP.heard=Date.now(); MP.hostPeer=hp;\n"
+  "    // a host the others put out of the running does not just step down: what it runs is no longer the world (cutTick)\n"
+  "    if(net.active&&net.isHost&&!MP.cut&&deposedSet(ps).has(MP.peer)) cutOff(0);\n"
+  "    // and roles change only on a live line, never for a host that was cut off\n"
+  "    if(net.active&&!MP.loading&&!MP.cut&&MP.room.connected()){ if(hp===MP.peer&&!net.isHost) becomeHost(); else if(hp!==MP.peer&&net.isHost) becomeGuest(); }\n"
+  "  }\n  renderPlayers();\n}\n"
+  "function cutOff(ms){ if(!net.active||!net.isHost) return; if(!MP.cut) MP.roadsAtCut=MP.roadsSent; MP.cut=true; MP.cutCheck=performance.now()+ms; sendPresence(true); }\n"
+  "function cutTick(){\n"
+  "  if(!MP.cut||MP.rejoining||MP.cutBusy||!MP.room||!MP.room.connected()||performance.now()<MP.cutCheck) return;\n"
+  "  MP.cutBusy=true;\n"
+  "  (async()=>{\n"
+  "    const ps=MP.room.peers();\n"
+  "    let other=deposedSet(ps).has(MP.peer)||ps.some(p=>{ const pr=p.presence||{}; return !p.sameTab&&p.kind==='viewer'&&pr.w===MP.world&&(pr.h|0)&&!(pr.yd|0); });\n"
+  "    // nobody else hosts: unless someone saved the world after this host did, it hosts on\n"
+  "    if(!other){ try{ const m=await MP.db.doc('world/meta').get(); other=m.exists&&(m.data()||{}).ver!==MP.savedVer; }catch(e){ MP.cutCheck=performance.now()+2500; return; } }\n"
+  "    if(other) rejoinShared();\n"
+  "    else { MP.cut=false; MP.sent=new Map(); MP.facSent=new Map(); MP.roadsSent=Math.min(MP.roadsSent,MP.roadsAtCut||0); sendPresence(true); refreshPeers(); }\n"
+  "  })().finally(()=>{ MP.cutBusy=false; });\n"
+  "}\n"
+  "// what this computer ran while cut off is not the shared world: it is let go unsaved, and the world joined afresh\n"
+  "// (your own things, where you stand and what you carry, are kept)\n"
+  "async function rejoinShared(){\n"
+  "  if(MP.rejoining) return; MP.rejoining=true;\n"
+  "  try{\n"
+  "    net.isHost=false; MP.cut=false; leaveShared();\n"
+  "    running=false; $('loading').hidden=false;\n"
+  "    await joinShared();\n"
+  "    if(!net.active){ $('loading').hidden=true; $('hud').hidden=true; showOverlay('title'); }\n"
+  "  } finally { MP.rejoining=false; }\n"
+  "}\n"
+  "// a guest that has heard nothing from its host for a while, though its own line answers a ping, puts the host out\n"
+  "function silentHost(){\n"
+  "  if(MP.loading||!MP.room.connected()||!MP.hostPeer||MP.hostPeer===MP.peer||(MP.deposed&&MP.deposed.peer===MP.hostPeer)) return;\n"
+  "  const now=Date.now(); if(!MP.heard) MP.heard=now;\n"
+  "  if(now-MP.heard<12000){ MP.pingAt=0; return; }\n"
+  "  if(!MP.pingAt||now-MP.pingAt>6000){ MP.pingAt=now; MP.room.ping(); return; }\n"
+  "  if(MP.room.heard()<=MP.pingAt) return;\n"
+  "  const h=MP.room.peers().find(p=>p.peer===MP.hostPeer);\n"
+  "  MP.deposed={peer:MP.hostPeer,s:h?+(h.presence||{}).s||0:0}; MP.pingAt=0;\n"
+  "  sendPresence(true); refreshPeers();\n"
+  "}")
+r("  if(!MP.db||!net.active||!net.isHost) return MP.savedVer;", "  if(!MP.db||!net.active||!net.isHost||MP.cut) return MP.savedVer;")
+r("    if(MP.hostPeer&&msg.peer!==MP.hostPeer) return;\n    if(MP.loading){ if(MP.buffer.length<400) MP.buffer.push(['h',d]); return; }",
+  "    if(MP.hostPeer&&msg.peer!==MP.hostPeer) return;\n    MP.heard=Date.now();\n    if(MP.loading){ if(MP.buffer.length<400) MP.buffer.push(['h',d]); return; }")
+r("  R.onConnection(()=>{ if(net.active) renderPlayers(); },()=>{});",
+  "  R.onConnection(()=>{ if(net.active) renderPlayers(); },()=>{});\n"
+  "  R.onConnection(up=>{ if(!net.active) return; if(!up){ if(net.isHost) cutOff(Infinity); } else if(MP.cut) MP.cutCheck=performance.now()+2500; },()=>{});")
+r("function mpTick(dt){\n  if(!net.active) return;",
+  "function mpTick(dt){\n  if(!net.active) return;\n"
+  "  // the computer slept, or the page stood frozen: time jumped (a host was as good as cut off)\n"
+  "  const wall=Date.now(); if(MP.wall&&wall-MP.wall>10000){ MP.heard=wall; if(net.isHost) cutOff(2500); } MP.wall=wall;\n"
+  "  cutTick();")
+r("    if(MP.gcT<=0){ MP.gcT=1; const now=performance.now(); for(const m of mobs) if(m.pup&&!m.dead&&now-m.seen>7000&&player.riding!==m){ m.dead=true; scene.remove(m.rig.g); MP.pups.delete(m.id); } }\n  }\n}",
+  "    if(MP.gcT<=0){ MP.gcT=1; const now=performance.now(); for(const m of mobs) if(m.pup&&!m.dead&&now-m.seen>7000&&player.riding!==m){ m.dead=true; scene.remove(m.rig.g); MP.pups.delete(m.id); } }\n    silentHost();\n  }\n}")
+r("    refreshPeers(); sendPresence(true);\n    if(net.isHost){ MP.saveT=fresh?2:30; }",
+  "    MP.heard=Date.now(); refreshPeers(); sendPresence(true);\n    if(net.isHost){ MP.saveT=fresh?2:30; }")
+# 2. A host still loading its own world holds requests until the world is in (a join answered meanwhile saved a world
+# not yet loaded, or warned that it could not)
+r("  R.on('q',msg=>{ if(!net.active||!net.isHost||msg.sameTab) return; const a=MP.avatars.get(msg.peer); const uid=msg.by||(a&&a.uid); if(uid) hostReq(msg.data||{},uid); },()=>{});",
+  "  R.on('q',msg=>{ if(!net.active||!net.isHost||msg.sameTab) return; const a=MP.avatars.get(msg.peer); const uid=msg.by||(a&&a.uid); if(!uid) return;\n"
+  "    if(MP.loading){ if(MP.buffer.length<400) MP.buffer.push(['q',{d:msg.data||{},uid}]); return; }\n"
+  "    hostReq(msg.data||{},uid); },()=>{});")
+r("    for(const [k,d] of MP.buffer.splice(0)){ if(k==='h') onHostMsg(d); else onWorldEv(d); }",
+  "    for(const [k,d] of MP.buffer.splice(0)){ if(k==='h') onHostMsg(d); else if(k==='q'){ if(net.isHost) hostReq(d.d,d.uid); } else onWorldEv(d); }")
+# 3. Men levied at a guest's court go to its realm's pool on the host (they were added to the guest's copy, which the
+# host's next state message overwrote)
+r("{ const P=troopsOf(player.fac); P.army=(P.army||0)+h.power; }",
+  "if(net.active) net.req({op:'men',n:h.power}); else { const P=troopsOf(player.fac); P.army=(P.army||0)+h.power; }")
+r("    case 'recruit': { if(!mine) return;",
+  "    case 'men': if(mine){ const P=troopsOf(fac); P.army=(P.army||0)+clamp(+d.n|0,0,20); } return;\n    case 'recruit': { if(!mine) return;")
+# 4. Roads reach guests to the centimetre and whole (they went rounded to the metre and thinned to 420 points)
+r("    let pts=r.pts; while(pts.length>420) pts=pts.filter((p,k)=>k%2===0||k===pts.length-1);", "    const pts=r.pts;")
+r("mpSend('h',{t:'rd',i,p:pts.flat().map(v=>Math.round(v)),f:r.from});", "mpSend('h',{t:'rd',i,p:pts.flat().map(r2),f:r.from});")
+# 5. A realm's colour and name are plain wherever they come from (a saved world, or another player's page): a colour
+# went into style="..." as it came, so a crafted one could run script on everyone's page
+r("  const f=Object.assign({res:30,grudge:-1,fallen:false,fallenAt:0,lastOffer:-1,standing:0,ruler:'ai',aggression:0.2,maxOut:2,kingDeadAt:-9},d);",
+  "  const f=Object.assign({res:30,grudge:-1,fallen:false,fallenAt:0,lastOffer:-1,standing:0,ruler:'ai',aggression:0.2,maxOut:2,kingDeadAt:-9},d);\n  f.color=plainColor(f.color); f.name=plainName(f.name);")
+r("function makeFaction(d){",
+  "function plainColor(c){ return typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:'#8a8a86'; }\n"
+  "function plainName(s){ return String(s==null?'':s).replace(/[\\u0000-\\u001f<>\"]/g,'').trim().slice(0,40)||'A Realm'; }\n"
+  "function makeFaction(d){")
+r("    else { const col=F.color, mineName=F.id===MY_REALM?F.name:null; Object.assign(F,fd);",
+  "    else { const col=F.color, mineName=F.id===MY_REALM?F.name:null; if('color' in fd) fd.color=plainColor(fd.color); if('name' in fd) fd.name=plainName(fd.name); Object.assign(F,fd);")

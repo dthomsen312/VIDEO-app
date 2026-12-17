@@ -96,6 +96,15 @@ test('a fallen troop is one fewer in the pool', T, async () => {
   assert.deepEqual(B.errors.filter(e => !/WebSocket|ERR_CONNECTION|net::/.test(e)), []);
 });
 
+test("men levied at a guest's court join its realm's pool on the host", T, async () => {
+  const before = (await poolOn(A, RB)).army;
+  const n = await ev(B, () => realmstead.courtState().houses[0].power);
+  await go(B, () => realmstead.courtDo('levy', 0));
+  await until(A, ([f, k]) => Math.floor(realmstead.mp.troopsOf(f).army) === k, { arg: [RB, before + n], timeout: 20000 });
+  await sleep(2500);   // a state message or two later, the guest still has them
+  assert.equal((await poolOn(B, RB)).army, before + n);
+});
+
 test('the pools are saved with the world', T, async () => {
   const n = (await poolOn(A, RB)).army;
   const saved = await ev(A, async f => { await realmstead.mp.saveWorld(); const d = await realmstead.mp.loadWorld(); return d.factions.find(x => x.id === f).tp; }, RB);

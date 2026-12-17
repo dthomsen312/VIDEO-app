@@ -139,6 +139,9 @@ function connect(opts){
       peers,
       onPeers(fn){ peerH.push(fn); setTimeout(()=>safe(fn,{peers:peers(),joined:[],left:[],updated:[]}),0); return ()=>{ const i=peerH.indexOf(fn); if(i>=0) peerH.splice(i,1); }; },
       connected:()=>up,
+      // when anything last came in on this line (Date.now()), and a ping the server answers at once
+      heard:()=>lastRx,
+      ping(){ const s=ws; if(up&&s&&s.readyState===1) try{ s.send('ping'); }catch(e){} },
       onConnection(fn){ connH.push(fn); setTimeout(()=>safe(fn,up),0); return ()=>{ const i=connH.indexOf(fn); if(i>=0) connH.splice(i,1); }; },
       _sock:()=>ws,
       _close:end,

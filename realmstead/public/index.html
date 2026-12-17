@@ -665,6 +665,9 @@ function connect(opts){
       peers,
       onPeers(fn){ peerH.push(fn); setTimeout(()=>safe(fn,{peers:peers(),joined:[],left:[],updated:[]}),0); return ()=>{ const i=peerH.indexOf(fn); if(i>=0) peerH.splice(i,1); }; },
       connected:()=>up,
+      // when anything last came in on this line (Date.now()), and a ping the server answers at once
+      heard:()=>lastRx,
+      ping(){ const s=ws; if(up&&s&&s.readyState===1) try{ s.send('ping'); }catch(e){} },
       onConnection(fn){ connH.push(fn); setTimeout(()=>safe(fn,up),0); return ()=>{ const i=connH.indexOf(fn); if(i>=0) connH.splice(i,1); }; },
       _sock:()=>ws,
       _close:end,
@@ -2954,8 +2957,11 @@ const atWar=(a,b)=>!!(a&&b&&a!==b&&(a==='outlaws'||b==='outlaws'||rel[relKey(a,b
 // alliances (pacts) and closed markets (embargoes) between kingdoms, kept beside the wars
 let pacts={}, embargo={};
 const allied=(a,b)=>!!(a&&b&&a!==b&&pacts[relKey(a,b)]), embargoed=(a,b)=>!!(a&&b&&a!==b&&embargo[relKey(a,b)]);
+function plainColor(c){ return typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:'#8a8a86'; }
+function plainName(s){ return String(s==null?'':s).replace(/[\u0000-\u001f<>"]/g,'').trim().slice(0,40)||'A Realm'; }
 function makeFaction(d){
   const f=Object.assign({res:30,grudge:-1,fallen:false,fallenAt:0,lastOffer:-1,standing:0,ruler:'ai',aggression:0.2,maxOut:2,kingDeadAt:-9},d);
+  f.color=plainColor(f.color); f.name=plainName(f.name);
   f.col3=new THREE.Color(f.color);
   factions.push(f); facById[f.id]=f; return f;
 }
@@ -11144,7 +11150,7 @@ function townDefects(){
 function courtDo(op,i,arg){
   const C=courtState(); if(!C) return; const h=C.houses[i];
   if(op==='gift'){ if((inv.coins||0)<20){ floatText('A fit gift costs 20 🪙'); return; } inv.coins-=20; h.loyal=clamp(h.loyal+(h.trait==='greedy'?24:14),0,100); h.plot=0; floatText('🎁 '+h.name+' is pleased'); }
-  else if(op==='levy'){ if(h.loyal<35){ floatText(h.name+' refuses'); return; } { const P=troopsOf(player.fac); P.army=(P.army||0)+h.power; } h.loyal-=15; floatText('⚔ '+h.name+' sends '+h.power+' men'); }
+  else if(op==='levy'){ if(h.loyal<35){ floatText(h.name+' refuses'); return; } if(net.active) net.req({op:'men',n:h.power}); else { const P=troopsOf(player.fac); P.army=(P.army||0)+h.power; } h.loyal-=15; floatText('⚔ '+h.name+' sends '+h.power+' men'); }
   else if(op==='jail'){ h.jail=!h.jail; if(h.jail){ for(const k in C.seats) if(C.seats[k]===i) delete C.seats[k]; C.houses.forEach((o,j)=>{ if(j!==i&&!o.jail) o.loyal=clamp(o.loyal-8,0,100); }); h.plot=0; floatText('⛓ '+h.name+' is in chains'); } else { h.loyal=30; floatText(h.name+' is set free'); } }
   else if(op==='seat'){ const prev=C.seats[arg]; C.seats[arg]=i; h.loyal=clamp(h.loyal+(h.trait==='proud'?20:14),0,100); C.houses.forEach((o,j)=>{ if(j!==i&&j!==prev) o.loyal=clamp(o.loyal-2,0,100); }); if(prev!==undefined&&prev!==i) C.houses[prev].loyal=clamp(C.houses[prev].loyal-12,0,100); floatText(SEATS[arg].icon+' '+h.name+' takes the seat of '+SEATS[arg].name); }
   else if(op==='feast'){ if((inv.coins||0)<40){ floatText('A feast costs 40 🪙'); return; } inv.coins-=40; C.houses.forEach(o=>{ if(!o.jail) o.loyal=clamp(o.loyal+(o.trait==='proud'?14:8),0,100); }); C.mood=clamp(C.mood+5,0,100); floatText('🍗 A great feast in your hall'); }
@@ -15342,16 +15348,63 @@ function refreshPeers(){
   }
   for(const [peer,a] of MP.avatars) if(!seen.has(peer)){ removeAvatar(a); MP.avatars.delete(peer); if(net.active) note(nameOf(a.uid)+' has left the world.','#a59d8c'); }
   net.avatars=[...MP.avatars.values()];
-  const hp=electHost(); MP.hostPeer=hp;
-  if(net.active&&!MP.loading){ if(hp===MP.peer&&!net.isHost) becomeHost(); else if(hp!==MP.peer&&net.isHost) becomeGuest(); }
+  if(MP.deposed){ const d=ps.find(p=>p.peer===MP.deposed.peer); if(!d||(+(d.presence||{}).s||0)!==MP.deposed.s) MP.deposed=null; }
+  const prev=MP.hostPeer, hp=electHost(), now=performance.now();
+  // the host's line went dead without a goodbye: it may be back in a moment, so wait a little before taking over
+  const vanished=net.active&&!net.isHost&&hp===MP.peer&&prev&&prev!==MP.peer&&!ps.some(p=>p.peer===prev);
+  if(vanished&&!MP.waitHost){ MP.waitHost=now+4000; setTimeout(()=>{ if(MP.inWorld) refreshPeers(); },4100); }
+  if(!(vanished&&now<MP.waitHost)){
+    MP.waitHost=0; if(hp!==prev) MP.heard=Date.now(); MP.hostPeer=hp;
+    // a host the others put out of the running does not just step down: what it runs is no longer the world (cutTick)
+    if(net.active&&net.isHost&&!MP.cut&&deposedSet(ps).has(MP.peer)) cutOff(0);
+    // and roles change only on a live line, never for a host that was cut off
+    if(net.active&&!MP.loading&&!MP.cut&&MP.room.connected()){ if(hp===MP.peer&&!net.isHost) becomeHost(); else if(hp!==MP.peer&&net.isHost) becomeGuest(); }
+  }
   renderPlayers();
 }
+function cutOff(ms){ if(!net.active||!net.isHost) return; if(!MP.cut) MP.roadsAtCut=MP.roadsSent; MP.cut=true; MP.cutCheck=performance.now()+ms; sendPresence(true); }
+function cutTick(){
+  if(!MP.cut||MP.rejoining||MP.cutBusy||!MP.room||!MP.room.connected()||performance.now()<MP.cutCheck) return;
+  MP.cutBusy=true;
+  (async()=>{
+    const ps=MP.room.peers();
+    let other=deposedSet(ps).has(MP.peer)||ps.some(p=>{ const pr=p.presence||{}; return !p.sameTab&&p.kind==='viewer'&&pr.w===MP.world&&(pr.h|0)&&!(pr.yd|0); });
+    // nobody else hosts: unless someone saved the world after this host did, it hosts on
+    if(!other){ try{ const m=await MP.db.doc('world/meta').get(); other=m.exists&&(m.data()||{}).ver!==MP.savedVer; }catch(e){ MP.cutCheck=performance.now()+2500; return; } }
+    if(other) rejoinShared();
+    else { MP.cut=false; MP.sent=new Map(); MP.facSent=new Map(); MP.roadsSent=Math.min(MP.roadsSent,MP.roadsAtCut||0); sendPresence(true); refreshPeers(); }
+  })().finally(()=>{ MP.cutBusy=false; });
+}
+// what this computer ran while cut off is not the shared world: it is let go unsaved, and the world joined afresh
+// (your own things, where you stand and what you carry, are kept)
+async function rejoinShared(){
+  if(MP.rejoining) return; MP.rejoining=true;
+  try{
+    net.isHost=false; MP.cut=false; leaveShared();
+    running=false; $('loading').hidden=false;
+    await joinShared();
+    if(!net.active){ $('loading').hidden=true; $('hud').hidden=true; showOverlay('title'); }
+  } finally { MP.rejoining=false; }
+}
+// a guest that has heard nothing from its host for a while, though its own line answers a ping, puts the host out
+function silentHost(){
+  if(MP.loading||!MP.room.connected()||!MP.hostPeer||MP.hostPeer===MP.peer||(MP.deposed&&MP.deposed.peer===MP.hostPeer)) return;
+  const now=Date.now(); if(!MP.heard) MP.heard=now;
+  if(now-MP.heard<12000){ MP.pingAt=0; return; }
+  if(!MP.pingAt||now-MP.pingAt>6000){ MP.pingAt=now; MP.room.ping(); return; }
+  if(MP.room.heard()<=MP.pingAt) return;
+  const h=MP.room.peers().find(p=>p.peer===MP.hostPeer);
+  MP.deposed={peer:MP.hostPeer,s:h?+(h.presence||{}).s||0:0}; MP.pingAt=0;
+  sendPresence(true); refreshPeers();
+}
 // the host is whoever already hosts; failing that, whoever has been here longest (skipping hidden tabs)
+function hosting(){ return net.active&&net.isHost&&!MP.cut; }
+function deposedSet(ps){ const s=new Set(); if(MP.deposed) s.add(MP.deposed.peer); for(const p of ps){ const pr=p.presence||{}; if(!p.sameTab&&pr.w===MP.world&&typeof pr.dp==='string') s.add(pr.dp); } return s; }
 function electHost(){
-  const list=[];
-  for(const p of MP.room.peers()){
-    if(p.kind!=='viewer') continue;
-    if(p.sameTab){ if(MP.inWorld) list.push({peer:p.peer,h:net.active&&net.isHost?1:0,s:MP.since,y:MP.yield?1:0}); continue; }
+  const list=[], ps=MP.room.peers(), out=deposedSet(ps);
+  for(const p of ps){
+    if(p.kind!=='viewer'||out.has(p.peer)) continue;
+    if(p.sameTab){ if(MP.inWorld) list.push({peer:p.peer,h:hosting()?1:0,s:MP.since,y:MP.yield?1:0}); continue; }
     const pr=p.presence||{}; if(pr.w!==MP.world) continue;
     list.push({peer:p.peer,h:pr.h|0,s:+pr.s||9e15,y:pr.yd|0});
   }
@@ -15362,7 +15415,7 @@ function electHost(){
 }
 function sendPresence(force){
   if(!MP.room||!MP.inWorld) return;
-  const p=player, pr={w:MP.world,s:MP.since,h:net.active&&net.isHost?1:0,yd:MP.yield?1:0,u:MY_ID};
+  const p=player, pr={w:MP.world,s:MP.since,h:hosting()?1:0,yd:MP.yield?1:0,u:MY_ID,dp:MP.deposed?MP.deposed.peer:null};
   if(net.active&&p&&running){
     const tool=curTool();
     Object.assign(pr,{x:r1(p.x),py:r1(p.y),z:r1(p.z),f:r2(p.faceS||0),a:(p.moving?1:0)|(p.swing>0?2:0)|(p.riding?4:0)|(p.swimming?8:0)|(p.climbing?16:0)|(p.alive?0:32)|((keys.ShiftLeft||keys.ShiftRight)&&p.moving?64:0),fc:p.fac||'',hp:Math.round(p.hp),rd:p.riding?p.riding.id:0,tl:tool!=='hand'&&!p.build?tool:''});
@@ -15463,14 +15516,14 @@ function hostSendState(){
 function hostSendRoads(){
   while(MP.roadsSent<roads.length){
     const i=MP.roadsSent++, r=roads[i];
-    let pts=r.pts; while(pts.length>420) pts=pts.filter((p,k)=>k%2===0||k===pts.length-1);
+    const pts=r.pts;
     if(!MP.avatars.size) continue;
-    if(r.pk) mpSend('h',{t:'rd',i,m:1,pk:r.pk}); else mpSend('h',{t:'rd',i,p:pts.flat().map(v=>Math.round(v)),f:r.from});
+    if(r.pk) mpSend('h',{t:'rd',i,m:1,pk:r.pk}); else mpSend('h',{t:'rd',i,p:pts.flat().map(r2),f:r.from});
   }
 }
 function worldData(){ const d=serialize(); delete d.player; delete d.inv; delete d.colony; delete d.skills; delete d.disc; d.realm=null; d.label='Shared world'; d.offers=MP.offers||[]; return d; }
 async function saveWorld(){
-  if(!MP.db||!net.active||!net.isHost) return MP.savedVer;
+  if(!MP.db||!net.active||!net.isHost||MP.cut) return MP.savedVer;
   if(MP.saving){ MP.saveAgain=true; return MP.saving; }
   MP.saving=(async()=>{
     try{
@@ -15531,6 +15584,7 @@ function hostReq(d,uid){
       if(h&&R.ruler===uid) h.fac=R.id; return; }
     case 'rename': { const R=facById[d.id]; if(R&&R.ruler===uid) R.name=cleanName(d.name); return; }
     case 'levy': if(mine) spawnUnit('soldier',fac,+d.x||h.x,+d.z||h.z,'guard'); return;
+    case 'men': if(mine){ const P=troopsOf(fac); P.army=(P.army||0)+clamp(+d.n|0,0,20); } return;
     case 'recruit': { if(!mine) return; const P=troopsOf(fac), cap=structs.filter(s=>s.type==='barracks'&&s.fac===fac).length*30, k=Math.min(clamp(+d.n|0,0,60),Math.max(0,cap-Math.floor(P.army||0)));
       if(k>0){ P.army=(P.army||0)+k; if(d.arch) P.archers=(P.archers||0)+k; } return; }
     case 'guard': { const t=S(d.id), P=troopsOf(fac), k=Math.min(clamp(+d.n|0,0,60),Math.floor(P.army||0)); if(!mine||!t||t.type!=='tower'||t.fac!==fac||k<=0) return;
@@ -15620,7 +15674,7 @@ function applyState(d){
     if(!fd||typeof fd.id!=='string') continue;
     let F=facById[fd.id];
     if(!F){ makeFaction(fd); MP.newFac=true; }
-    else { const col=F.color, mineName=F.id===MY_REALM?F.name:null; Object.assign(F,fd); if(mineName&&MP.renameT) F.name=mineName; if(col!==F.color) F.col3.set(F.color); }
+    else { const col=F.color, mineName=F.id===MY_REALM?F.name:null; if('color' in fd) fd.color=plainColor(fd.color); if('name' in fd) fd.name=plainName(fd.name); Object.assign(F,fd); if(mineName&&MP.renameT) F.name=mineName; if(col!==F.color) F.col3.set(F.color); }
   }
   if(d.rel){ rel={}; for(const k of d.rel) rel[k]=1; }
   if(d.off) MP.offers=d.off;
@@ -15774,6 +15828,9 @@ function duelActions(acts){
 // ---- every frame ----
 function mpTick(dt){
   if(!net.active) return;
+  // the computer slept, or the page stood frozen: time jumped (a host was as good as cut off)
+  const wall=Date.now(); if(MP.wall&&wall-MP.wall>10000){ MP.heard=wall; if(net.isHost) cutOff(2500); } MP.wall=wall;
+  cutTick();
   if(player&&player.alive) duelTick();
   MP.presT-=dt; if(MP.presT<=0){ MP.presT=0.1; sendPresence(); }
   if(document.hidden){ MP.hiddenFor+=dt; if(net.isHost&&MP.hiddenFor>15&&MP.avatars.size&&!MP.yield){ MP.yield=true; sendPresence(true); refreshPeers(); } }
@@ -15790,6 +15847,7 @@ function mpTick(dt){
   } else {
     MP.gcT-=dt;
     if(MP.gcT<=0){ MP.gcT=1; const now=performance.now(); for(const m of mobs) if(m.pup&&!m.dead&&now-m.seen>7000&&player.riding!==m){ m.dead=true; scene.remove(m.rig.g); MP.pups.delete(m.id); } }
+    silentHost();
   }
 }
 const tagV=new THREE.Vector3();
@@ -15860,15 +15918,19 @@ function wireRoom(){
   MP.wired=true; const R=MP.room;
   R.onPeers(()=>{ if(MP.inWorld) refreshPeers(); },()=>{});
   R.onConnection(()=>{ if(net.active) renderPlayers(); },()=>{});
+  R.onConnection(up=>{ if(!net.active) return; if(!up){ if(net.isHost) cutOff(Infinity); } else if(MP.cut) MP.cutCheck=performance.now()+2500; },()=>{});
   R.on('h',msg=>{
     if(!MP.inWorld||msg.sameTab) return; const d=msg.data; if(!d||typeof d!=='object') return;
     if(d.t==='snap'){ if(MP.snapWait) MP.snapWait(d.ver); return; }
     if(!net.active||net.isHost) return;
     if(MP.hostPeer&&msg.peer!==MP.hostPeer) return;
+    MP.heard=Date.now();
     if(MP.loading){ if(MP.buffer.length<400) MP.buffer.push(['h',d]); return; }
     onHostMsg(d);
   },()=>{});
-  R.on('q',msg=>{ if(!net.active||!net.isHost||msg.sameTab) return; const a=MP.avatars.get(msg.peer); const uid=msg.by||(a&&a.uid); if(uid) hostReq(msg.data||{},uid); },()=>{});
+  R.on('q',msg=>{ if(!net.active||!net.isHost||msg.sameTab) return; const a=MP.avatars.get(msg.peer); const uid=msg.by||(a&&a.uid); if(!uid) return;
+    if(MP.loading){ if(MP.buffer.length<400) MP.buffer.push(['q',{d:msg.data||{},uid}]); return; }
+    hostReq(msg.data||{},uid); },()=>{});
   R.on('w',msg=>{ if(!MP.inWorld||msg.sameTab) return; const d=msg.data||{}; if(MP.loading){ if(MP.buffer.length<400) MP.buffer.push(['w',d]); return; } if(net.active) onWorldEv(d); },()=>{});
   R.on('p',msg=>{ if(!net.active||msg.sameTab) return; const d=msg.data||{}; if(d.to!==MY_ID) return; onPeerMsg(d,msg); },()=>{});
   R.on('chat',msg=>{ if(!MP.inWorld) return; const a=MP.avatars.get(msg.peer); addChat(msg.sameTab?MY_ID:(msg.by||(a&&a.uid)||''),String((msg.data&&msg.data.text)||'').slice(0,240)); },()=>{});
@@ -15929,9 +15991,9 @@ async function joinShared(o){
     },others?'You join the shared world. Press Enter to talk to the others.':fresh?'You founded a shared world. Anyone with its link joins you here.':'You return to the shared world. You are hosting it until someone who has been here longer arrives.');
     MP.loading=false;
     try{ localStorage.setItem('realmstead.lastWorld',MP.world); }catch(e){}
-    for(const [k,d] of MP.buffer.splice(0)){ if(k==='h') onHostMsg(d); else onWorldEv(d); }
+    for(const [k,d] of MP.buffer.splice(0)){ if(k==='h') onHostMsg(d); else if(k==='q'){ if(net.isHost) hostReq(d.d,d.uid); } else onWorldEv(d); }
     for(const a of MP.avatars.values()){ a.fac=null; a.hp=100; }
-    refreshPeers(); sendPresence(true);
+    MP.heard=Date.now(); refreshPeers(); sendPresence(true);
     if(net.isHost){ MP.saveT=fresh?2:30; }
     renderPlayers(); renderChat();
     say('');
@@ -16967,7 +17029,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};
 })();
-window.realmstead={tryPlace,keys,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,
