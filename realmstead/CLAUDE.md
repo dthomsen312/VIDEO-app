@@ -28,7 +28,11 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   shows once everything it is made of has been held, counted on the path as `got_<material>`), the torch's line shown
   without a hover, a realm-coloured band on the standing stones, a thermometer for warmth, the beast on a hunt's card.
 - `edits10.py` is what playing it over and over turned up: a ruler whose line drops for under ten seconds is not
-  away (no troops sent out, no "While you were away"), and the art is asked for again when a file fails to come.
+  away (no troops sent out, no "While you were away"), the art is asked for again when a file fails to come, and a
+  dropped line loses nothing: requests, world changes and messages to one player wait (`MP.outbox`) and go when it is
+  back; the host holds a request from someone it does not see yet (`MP.held`). In two-storey homes the settle stands
+  against the stair's high half (`settle2Z`), so the stair's low end is open to the room. The bots' reports of a walk
+  that stalled or a door they could not pass list what stood round them (`inWay`).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -65,7 +69,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   frame may take long, and the sliced walls and ground must come out as built at once).
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):
-  `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `pvp`).
+  `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`).
 - Server alone: `cd server && npm test`.
 - The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.
@@ -73,7 +77,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 
 ## Deploy
 `cd server && CLOUDFLARE_API_TOKEN=<token> ./deploy.sh` uploads `public/` to KV under a new version and deploys the
-Worker pointing at it (older versions' files are removed). Build and test first.
+Worker pointing at it (older versions' files are removed, but for the one that was live until then: pages still
+loading it keep their pictures). Build and test first.
 
 ## Art
 All free CC0 packs: Quaternius (people, plants, animals, some surfaces) and photo textures, baked by the scripts in `art-tools/`.

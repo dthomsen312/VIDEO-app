@@ -26,3 +26,61 @@ function artGet(u,take,k=0){
 }
 function artLoad(){""")
 r("""const beastFetch=()=>fetch('art/beasts.json').then(r=>r.json()).then(j=>{""","""const beastFetch=()=>artGet('beasts.json',r=>r.json()).then(j=>{""")
+# a bot that could not get through a door says what stood round it (walls of a realm, buildings, things built,
+# trees, people), where it ended up in the house's own frame, and whether it was riding
+r("""  // ---- the tests ----
+  const T={};""","""  // what a walker could bump into within r of (x,z): for a bot's report when it could not get somewhere
+  const inWay=(x,z,r)=>{ const out=[], far=w=>Math.hypot(w.x-x,w.z-z)-(w.post?(w.pr||0.55):Math.max(w.hx||0,w.hz||0)), kx=Math.floor(x/WG), kz=Math.floor(z/WG);
+    for(let ix=kx-1;ix<=kx+1;ix++) for(let iz=kz-1;iz<=kz+1;iz++){ const L=wallGrid.get((ix+5000)*10007+(iz+5000)); if(L) for(const w of L) if(far(w)<r) out.push('realm wall'+(w.gate?' gate':'')); }
+    const C=CITIES.length?cityColsAt(x,z):null; if(C) for(const w of C) if(far(w)<r) out.push((w.house?'house':w.gate?'gate':w.wall?'town wall':w.post?'post':'piece')+(w.door?' door':'')+' '+far(w).toFixed(1));
+    if(innGrid.size){ const L=innGrid.get((Math.floor(x/WG)+5000)*10007+(Math.floor(z/WG)+5000)); if(L) for(const w of L) if(far(w)<r) out.push('inn'); }
+    for(const s of structs) if(Math.hypot(s.x-x,s.z-z)<r+3) out.push('built '+s.type+(s.fac?' of '+s.fac:''));
+    for(const o of objsNear(x,z,r+1)) if(OBJ[o.t]&&OBJ[o.t].col&&o.alive!==false) out.push(o.t);
+    for(const m of mobs) if(!m.dead&&Math.hypot(m.x-x,m.z-z)<r) out.push('person '+(m.kind||'?'));
+    if(player.riding) out.push('riding');
+    return [...new Set(out)].slice(0,16); };
+  // ---- the tests ----
+  const T={};""")
+r("""log('door',{at:nm,x:Math.round(h.x),z:Math.round(h.z),style:h.style,shop:h.shop||null}); continue; }""",
+  """log('door',{at:nm,x:Math.round(h.x),z:Math.round(h.z),style:h.style,shop:h.shop||null,lx:+lx.toFixed(2),lz:+lz.toFixed(2),w:h.w,d:h.d,doorX:h.doorX||0,by:inWay(player.x,player.z,1.4)}); continue; }""")
+r("""slope:+slopeAt(player.x,player.z).toFixed(2)});""","""slope:+slopeAt(player.x,player.z).toFixed(2),near:inWay(player.x,player.z,1.4)});""")
+r("""log('stairs',{at:nm,x:Math.round(h.x),z:Math.round(h.z)}); }""","""log('stairs',{at:nm,x:Math.round(h.x),z:Math.round(h.z),y:+player.y.toFixed(2),hy:+h.y.toFixed(2),me:[+player.x.toFixed(2),+player.z.toFixed(2)],near:inWay(player.x,player.z,1.4)}); }""")
+# a dropped line loses nothing: what a page asks of the host, changes in the world or sends one player while its line
+# is down waits, and goes a moment after the line is back (a guest has already paid for a building or a soldier it
+# asked for). A blow struck meanwhile is not kept. The host holds a request from someone it does not see yet (a
+# guest whose line has just come back is seen again a moment later) instead of dropping it.
+r("""presT:0,mobT:0,slowT:0,stT:0,saveT:60,gcT:1,hiddenFor:0,yield:false};""","""presT:0,mobT:0,slowT:0,stT:0,saveT:60,gcT:1,hiddenFor:0,yield:false,outbox:[],held:[],heldT:0};""")
+r("""function mpSend(topic,data){ if(!MP.room||!MP.room.connected()) return; MP.room.emit(topic,data).catch(()=>{}); }""",
+  """function mpSend(topic,data){
+  if(!MP.room) return;
+  if(!MP.room.connected()){ if(net.active&&(topic==='q'||topic==='w'||(topic==='p'&&data&&data.t!=='hurt'))&&MP.outbox.length<300) MP.outbox.push([topic,data]); return; }
+  MP.room.emit(topic,data).catch(()=>{});
+}
+function mpFlush(){
+  if(!net.active||!MP.room||!MP.room.connected()) return;
+  const L=MP.outbox; MP.outbox=[];
+  for(const [topic,d] of L){ if(topic==='q'&&net.isHost) hostReq(d,MY_ID); else mpSend(topic,d); }
+}
+function heldReqs(){
+  MP.heldT=0; if(!net.active||!net.isHost){ MP.held=[]; return; }
+  const now=performance.now(), L=MP.held; MP.held=[];
+  for(const it of L){ if(avByUid(it[1])) hostReq(it[0],it[1]); else if(now-it[2]<15000) MP.held.push(it); }
+  if(MP.held.length) MP.heldT=setTimeout(heldReqs,500);
+}""")
+r("""R.onConnection(up=>{ if(!net.active) return; if(!up){ if(net.isHost) cutOff(Infinity); } else if(MP.cut) MP.cutCheck=performance.now()+2500; },()=>{});""",
+  """R.onConnection(up=>{ if(!net.active) return; if(!up){ if(net.isHost) cutOff(Infinity); } else { if(MP.cut) MP.cutCheck=performance.now()+2500; if(MP.outbox.length) setTimeout(mpFlush,1200); } },()=>{});""")
+r("""    hostReq(msg.data||{},uid); },()=>{});""","""    const d=msg.data||{}; if(d.op!=='hello'&&!avByUid(uid)){ if(MP.held.length<200) MP.held.push([d,uid,performance.now()]); if(!MP.heldT) MP.heldT=setTimeout(heldReqs,300); return; }
+    hostReq(d,uid); },()=>{});""")
+r("""net.active=false; net.isHost=true; MP.inWorld=false; MY_ID='player'; MY_REALM='you';""","""net.active=false; net.isHost=true; MP.inWorld=false; MY_ID='player'; MY_REALM='you'; MP.outbox=[]; MP.held=[];""")
+# (for tests) where a home's stair runs
+r("""window.realmstead={tryPlace,""","""window.realmstead={stairOf,HOUSE_G,tryPlace,""")
+# (from play: the tour bot could not get up the stairs of homes in its own town) in a two-storey home the settle
+# stood against the low end of the stair, the only part low enough to step onto from the room, leaving a 30 cm gap by
+# the front wall. It now stands against the stair's high half, so the whole low end is open to the room.
+r("""const stairOf=h=>({x0:-h.w/2+HT,x1:-h.w/2+HT+0.9,zb:h.d/2-0.45,zt:-h.d/2+1.3});""",
+  """const stairOf=h=>({x0:-h.w/2+HT,x1:-h.w/2+HT+0.9,zb:h.d/2-0.45,zt:-h.d/2+1.3});
+const settle2Z=h=>{ const S=stairOf(h); return S.zt+(S.zb-S.zt)/2; };""")
+r("""out.push([-w/2+(two?1.5:0.55),two?d/2-2.2:RW.z+1.7,0.3,0.8,undefined,1.0]);""","""out.push([-w/2+(two?1.5:0.55),two?settle2Z(h):RW.z+1.7,0.3,0.8,undefined,1.0]);""")
+r("""obsL.push([two?d/2-2.2:RW.z+1.7,0.8]);""","""obsL.push([two?settle2Z(h):RW.z+1.7,0.8]);""")
+r("""const cz=two?-0.65:RW.z+1.25, sz=two?d/2-2.2:RW.z+1.7;""","""const cz=two?-0.65:RW.z+1.25, sz=two?settle2Z(h):RW.z+1.7;""")
+r("""cz=two?-0.65:rz+1.25, sz=two?h.d/2-2.2:rz+1.7;""","""cz=two?-0.65:rz+1.25, sz=two?settle2Z(h):rz+1.7;""")

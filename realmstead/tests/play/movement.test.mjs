@@ -91,3 +91,33 @@ test('walking straight into it turns you along it', async () => {
   assert.ok(r.steep > 10, 'the walk meets the steep face (' + JSON.stringify(r) + ')');
   assert.ok(r.along > 2, `moved only ${r.along.toFixed(2)} m along the face (${JSON.stringify(r)})`);
 });
+
+// (from play: the tour bot could not get up the stairs of homes in its own town) a two-storey home's stair is climbed
+// from the room. Beside its lowest quarter, where the steps are knee-high or less, there is room to stand all along
+// (the settle used to stand there, leaving a 30 cm gap by the front wall), and from there you step on and go up.
+test("a two-storey home's stair can be stepped onto from the room and climbed", async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, G = R.HOUSE_G, homes = [], out = [], drew = window.__noDraw;
+    window.__noDraw = true;
+    for (const c of R.cities) for (const h of c.houses || []) if (h.kind === 'house' && h.fl === 2 && h.rooms) homes.push(h);
+    const walk = (to, secs, done) => { R.keys.KeyW = true; for (let i = 0; i < secs * 30 && !done(); i++) { R.cam.yaw = Math.atan2(to.x - P.x, to.z - P.z); R.step(1, 1 / 30); } R.keys.KeyW = false; };
+    for (const h of homes.slice(0, 10)) {
+      const cs = Math.cos(h.ry), sn = Math.sin(h.ry), w = (lx, lz) => ({ x: h.x + lx * cs + lz * sn, z: h.z - lx * sn + lz * cs });
+      const S = R.stairOf(h), L = S.zb - S.zt, mid = (S.x0 + S.x1) / 2;
+      // room to stand beside the low end of the stair, all along it
+      let blocked = 0;
+      for (let lz = S.zb - L / 4; lz <= S.zb - 0.5; lz += 0.2) { const p = w(S.x1 + 0.45, lz), e = { x: p.x, z: p.z, y: h.y + 0.13, r: P.r || 0.4 }; R.pushOut(e, true); if (Math.hypot(e.x - p.x, e.z - p.z) > 0.05) blocked++; }
+      // and from beside it: step on sideways, then up to the top
+      const A = w(S.x1 + 0.45, S.zb - L / 6); P.x = A.x; P.z = A.z; P.y = h.y + 0.13; P.vx = P.vz = P.vy = 0; P.hp = 100; P.food = 100;
+      R.step(3, 1 / 30);
+      walk(w(mid, S.zb - L / 6), 1.2, () => { const dx = P.x - h.x, dz = P.z - h.z; return dx * cs - dz * sn < S.x1 - 0.3; });
+      walk(w(mid, S.zt + 0.4), 6, () => P.y >= h.y + G - 0.3);
+      out.push({ at: [Math.round(h.x), Math.round(h.z)], blocked, up: P.y >= h.y + G - 0.3 });
+    }
+    window.__noDraw = drew;
+    return { n: homes.length, out };
+  });
+  assert.ok(r.n >= 3, 'two-storey homes with rooms in the towns about (' + r.n + ')');
+  const bad = r.out.filter(o => o.blocked || !o.up);
+  assert.deepEqual(bad, [], 'homes where the stair could not be reached or climbed: ' + JSON.stringify(bad));
+});
