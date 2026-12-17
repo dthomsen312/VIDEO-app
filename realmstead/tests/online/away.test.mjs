@@ -61,10 +61,33 @@ before(async () => {
 });
 after(async () => { for (const p of [A, B, C]) await closePlayer(p); if (browser) await browser.close(); if (srv) srv.stop(); });
 
+// the page keeps running, but no line gets through: the open one closes and no new one can be made
+const offline = p => go(p, () => { window.__WS = window.WebSocket; window.WebSocket = function () { throw new Error('offline'); }; realmstead.mp.MP.room._sock().close(); });
+const online = p => go(p, () => { window.WebSocket = window.__WS; });
+
+// (from play: a ruler on patchy wifi was told "While you were away…" after every two-second drop)
+test("a ruler's line dropping for a moment sends no troops out, and says nothing", T, async () => {
+  assert.equal(await poolOn(A, RB), POOL);
+  await go(A, u => { window.__sawGone = false; window.__goneWatch = setInterval(() => { if (!realmstead.mp.MP.online.has(u)) window.__sawGone = true; }, 50); }, uB);
+  await offline(B);
+  await until(A, () => window.__sawGone, { timeout: 10000 });
+  await new Promise(r => setTimeout(r, 2000));
+  await online(B);
+  await until(A, u => realmstead.mp.MP.online.has(u) && !!realmstead.mp.avByUid(u), { arg: uB, timeout: 30000 });
+  await new Promise(r => setTimeout(r, 4000));
+  await go(A, () => clearInterval(window.__goneWatch));
+  const c = await capOf(A, RB);
+  assert.equal(c.reserve, 0, 'no reserves were posted');
+  assert.equal(await poolOn(A, RB), POOL, 'the troops stayed with the ruler');
+  assert.equal(await ev(B, () => /while you were away/i.test(document.getElementById('notes').textContent)), false, 'no "while you were away" note');
+  assert.deepEqual(errs(A), []);
+});
+
 test('reserves posted when the ruler leaves', T, async () => {
   assert.equal(await poolOn(A, RB), POOL);
   await closePlayer(B); await left(A, uB);
-  await until(A, ([f, n]) => { const t = realmstead.mp.capitalOf(f); return !!t && t.reserve === n && (t.guard || 0) >= n && Math.floor(realmstead.mp.troopsOf(f).army || 0) === 0; }, { arg: [RB, POOL], timeout: 3000 });
+  // (after ten seconds without them: a moment's drop is not leaving)
+  await until(A, ([f, n]) => { const t = realmstead.mp.capitalOf(f); return !!t && t.reserve === n && (t.guard || 0) >= n && Math.floor(realmstead.mp.troopsOf(f).army || 0) === 0; }, { arg: [RB, POOL], timeout: 16000 });
   const c = await capOf(A, RB);
   assert.equal(c.id, fireB);
   assert.equal(c.held, true, 'the fire is held');
@@ -126,8 +149,8 @@ test('a world reloaded with its ruler away posts the reserves again', T, async (
   const n = await poolOn(A, RB);
   assert.ok(n > 0);
   await closePlayer(B); await left(A, uB);
-  // (the host posts them on its next round; 5 s was too tight on a loaded machine)
-  await until(A, ([f, n]) => realmstead.mp.capitalOf(f).reserve === n, { arg: [RB, n], timeout: 15000 });
+  // (the host posts them ten seconds after the ruler goes; 5 s past that was too tight on a loaded machine)
+  await until(A, ([f, n]) => realmstead.mp.capitalOf(f).reserve === n, { arg: [RB, n], timeout: 30000 });
   await ev(A, async () => { await realmstead.mp.saveWorld(); });
   await closePlayer(A);
   A = await openPlayer(browser, srv.url, { context: A.ctx, path: '/?w=' + W });

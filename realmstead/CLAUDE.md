@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -27,6 +27,8 @@ Change the game by editing the files in `parts/` or adding replacements at the e
 - `edits9.py` is the critic's last teaching notes: the build and craft menus grow with you (`cardShown`: a card
   shows once everything it is made of has been held, counted on the path as `got_<material>`), the torch's line shown
   without a hover, a realm-coloured band on the standing stones, a thermometer for warmth, the beast on a hunt's card.
+- `edits10.py` is what playing it over and over turned up: a ruler whose line drops for under ten seconds is not
+  away (no troops sent out, no "While you were away"), and the art is asked for again when a file fails to come.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -61,6 +63,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`,
   `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
+- Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):
   `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `pvp`).
 - Server alone: `cd server && npm test`.

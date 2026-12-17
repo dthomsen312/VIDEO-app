@@ -732,9 +732,15 @@ function texArr(d,w,h,n,o){ const t=new THREE.DataTexture2DArray(d,w,h,n); t.for
 { const one=(n,f)=>{ const d=new Uint8Array(n*4); for(let i=0;i<n;i++) d.set(f(i),i*4); return texArr(d,1,1,n); };
   TEXU.tA.value=one(14,i=>TMEAN[i].map(v=>Math.round(Math.sqrt(v)*255)).concat(255)); TEXU.tN.value=one(14,()=>[128,128,128,255]); TEXU.tL.value=one(13,()=>[200,200,200,255]); TEXU.tB.value=one(5,()=>[110,85,65,255]); TEXU.tBn.value=one(5,()=>[128,128,255,255]);
   const flat2=(r,g,b)=>{ const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1,THREE.RGBAFormat); t.needsUpdate=true; return t; }; TEXU.tW.value=flat2(128,128,128); TEXU.tC.value=flat2(200,0,0); }
+// a file of the art, asked for again after 1.5, 3, 4.5 and 6 s if it does not come (a new query each time, so nothing
+// on the way hands back the failure again)
+function artGet(u,take,k=0){
+  return fetch('art/'+u+(k?'?again='+k:'')).then(r=>{ if(!r.ok) throw new Error(u+' '+r.status); return take(r); })
+    .catch(e=>{ if(k>=4) throw e; return new Promise(ok=>setTimeout(ok,1500*(k+1))).then(()=>artGet(u,take,k+1)); });
+}
 function artLoad(){
   const small=(navigator.deviceMemory&&navigator.deviceMemory<4)||renderer.capabilities.maxTextureSize<4096, G=small?512:1024;
-  const pic=u=>fetch('art/'+u).then(r=>{ if(!r.ok) throw new Error(u+' '+r.status); return r.blob(); }).then(b=>createImageBitmap(b)).then(b=>{ ART.n++; artBar(); return b; });
+  const pic=u=>artGet(u,r=>r.blob()).then(b=>createImageBitmap(b)).then(b=>{ ART.n++; artBar(); return b; });
   const cut=(b,w,n,out,at,ch)=>{ const c=document.createElement('canvas'); c.width=c.height=w; const g=c.getContext('2d',{willReadFrequently:true}), sh=b.height/n; for(let i=0;i<n;i++){ g.drawImage(b,0,i*sh,b.width,sh,0,0,w,w); const d=g.getImageData(0,0,w,w).data, o=(at+i)*w*w*4; if(ch) for(let k=0;k<d.length;k+=4) out[o+k+3]=d[k]; else out.set(d,o); } };
   const strip=(u,w,n)=>pic(u).then(b=>{ const o=new Uint8Array(w*w*4*n); cut(b,w,n,o,0); return texArr(o,w,w,n); });
   const flat=(u,clampV)=>pic(u).then(b=>{ const c=document.createElement('canvas'); c.width=b.width; c.height=b.height; c.getContext('2d').drawImage(b,0,0); const t=new THREE.CanvasTexture(c); t.wrapS=THREE.RepeatWrapping; t.wrapT=clampV?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping; t.anisotropy=8; return t; });
@@ -7967,7 +7973,7 @@ const BCOAT={
   dog:[{k:'dog',s:0.24},{k:'dog',s:0.24,c:{'Material':'#8a5a34'}}]};
 // ---- lent to the creatures near you ----
 const BNEAR=62, BFAR=78, BMAX=30, BGRAZE=new Set(['deer','sheep','cow','goat','horse','mule','pig','boar']), bHide=new THREE.MeshBasicMaterial({visible:false,skinning:true});
-const beastFetch=()=>fetch('art/beasts.json').then(r=>r.json()).then(j=>{ const s=atob(j.b), n=s.length, u=new Uint8Array(n); for(let i=0;i<n;i++) u[i]=s.charCodeAt(i); beastLoad(u.buffer); }).catch(e=>console.warn('beasts',e));
+const beastFetch=()=>artGet('beasts.json',r=>r.json()).then(j=>{ const s=atob(j.b), n=s.length, u=new Uint8Array(n); for(let i=0;i<n;i++) u[i]=s.charCodeAt(i); beastLoad(u.buffer); }).catch(e=>console.warn('beasts',e));
 function beastTake(R,m){ const L=BCOAT[R.kind], b=L[(R.v|0)%L.length]; let c=b.c, key=R.kind+(R.v|0); if(R.kind==='horse'&&(m.coat||R.coatC)){ const k=m.coat||R.coatC, pale=new THREE.Color(k).getHSL({h:0,s:0,l:0}).l>0.68; c={Main:k,Main_Dark:shade(k,0.72),Main_Light:shade(k,1.25),Hair:pale?'#cfc6b4':shade(k,0.36)}; key='horse'+k; }
   const B=makeBeast(b.k,key,c,b.f,b.s); B.gr=BGRAZE.has(R.kind); B.hy=b.s; B.lx=m.x; B.lz=m.z;
   if(R.saddle){ B.g.updateMatrixWorld(true); const t=B.bones[BEASTS.meta[b.k].names.indexOf('Torso2')]||B.bones[0], S=new THREE.Group(); const a=new THREE.Mesh(G.box,matOf('#5a3a24')), q=new THREE.Mesh(G.box,matOf('#7a2f24')); a.scale.set(0.5,0.12,0.62); a.position.y=0.05; q.scale.set(0.72,0.05,0.8); for(const o of [a,q]){ o.castShadow=true; S.add(o); } const bx=new THREE.Box3().setFromObject(B.mesh); const M=new THREE.Matrix4().copy(t.matrixWorld).invert().multiply(new THREE.Matrix4().makeTranslation(0,1.63,0)); M.decompose(S.position,S.quaternion,S.scale); t.add(S); B.saddle=S; }
@@ -9264,9 +9270,13 @@ function recallReserves(F){
   P.archers=Math.min(P.archers||0,Math.floor(P.army||0));
   if(at&&(back||lost)) noteFac(F.id,'While you were away your troops held '+fireLabel(at)+(lost?': '+back+' rejoin you, '+lost+' fell.':'. All '+back+' rejoin you.'),F.color,true);
 }
+const AWAY_GRACE=10000, awaySince=new Map();
 function absentTick(){
   if(!net.active||!net.isHost) return;
-  for(const F of factions){ if(F.fallen||!isFounded(F)||!F.ruler||F.ruler==='ai') continue; if(rulerHere(F)) recallReserves(F); else postReserves(F); }
+  const now=performance.now();
+  for(const F of factions){ if(F.fallen||!isFounded(F)||!F.ruler||F.ruler==='ai') continue;
+    if(rulerHere(F)){ awaySince.delete(F.id); recallReserves(F); }
+    else { if(!awaySince.has(F.id)) awaySince.set(F.id,now); if(now-awaySince.get(F.id)>=AWAY_GRACE) postReserves(F); } }
 }
 // is this fire still defended? (its guards, or for a capital its garrison and its ruler)
 function towerHeld(t){

@@ -6,16 +6,19 @@ cd "$(dirname "$0")"
 : "${CLOUDFLARE_ACCOUNT_ID:=4e5dd7e5a5fb156b1cf547852d64824b}"; export CLOUDFLARE_ACCOUNT_ID WRANGLER_HIDE_BANNER=true
 NS=871d3dd9c7174d019495940d6acfc740
 VER=$(cd ../public && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12)
-echo "version $VER"
+# the version the site serves now (its pages carry it as their tag): its files are kept until the next deploy, since
+# for a few seconds after a deploy some places still run the old Worker (a page loaded there got a 404 for a picture)
+PREV=$(curl -sI --max-time 20 https://realmstead.realmstead-server.workers.dev/ | tr -d '\r' | awk -F'"' 'tolower($0) ~ /^etag:/ {print $2}' || true)
+echo "version $VER (live now: ${PREV:-unknown})"
 (cd ../public && find . -type f | sed 's#^\./##' | sort) | while read -r f; do
   echo "  upload $f"
   npx wrangler kv key put --namespace-id "$NS" --remote "$VER/$f" --path "../public/$f" >/dev/null
 done
-npx wrangler deploy -c wrangler.live.jsonc --var "SITE_VER:$VER"
+npx wrangler deploy -c wrangler.live.jsonc --var "SITE_VER:$VER" --var "SITE_TIME:$(date +%s)"
 # the Worker now reads only this version (pages loaded earlier fetch their files by path, so they get this one too):
-# every other version's files are removed
+# every other version's files are removed, but for the one that was live until now
 OLD=$(npx wrangler kv key list --namespace-id "$NS" --remote | node -e '
-  const ks=JSON.parse(require("fs").readFileSync(0,"utf8")).map(k=>k.name), cur=process.argv[1];
-  console.log(ks.filter(k=>k.split("/")[0]!==cur).join("\n"));' "$VER")
+  const ks=JSON.parse(require("fs").readFileSync(0,"utf8")).map(k=>k.name), cur=process.argv[1], prev=process.argv[2]||"";
+  console.log(ks.filter(k=>{ const v=k.split("/")[0]; return v!==cur&&v!==prev; }).join("\n"));' "$VER" "$PREV")
 for k in $OLD; do npx wrangler kv key delete --namespace-id "$NS" --remote "$k" >/dev/null || true; done
 echo "live: version $VER"

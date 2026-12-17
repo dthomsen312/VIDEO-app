@@ -18,8 +18,12 @@ export async function fromKV(req, env, url) {
     // (the edge makes the tag weak when it compresses, so the W/ is left out of the comparison)
     etag: 'W/"' + env.SITE_VER + '"',
   };
-  const asked = (req.headers.get('if-none-match') || '').split(',').map(t => t.trim().replace(/^W\//, ''));
-  if (asked.includes('"' + env.SITE_VER + '"')) return new Response(null, { status: 304, headers });
+  // the time of the deploy too: the edge drops the tag from the page (it may rewrite HTML), but leaves this date
+  const at = Number(env.SITE_TIME) * 1000;
+  if (at) headers['last-modified'] = new Date(at).toUTCString();
+  const inm = req.headers.get('if-none-match'), ims = Date.parse(req.headers.get('if-modified-since') || '');
+  const asked = (inm || '').split(',').map(t => t.trim().replace(/^W\//, ''));
+  if (inm ? asked.includes('"' + env.SITE_VER + '"') : at && ims >= Math.floor(at / 1000) * 1000) return new Response(null, { status: 304, headers });
   const body = await env.SITE.get(env.SITE_VER + '/' + path, { type: 'stream', cacheTtl: 3600 });
   if (!body) return new Response('not found', { status: 404 });
   return new Response(req.method === 'HEAD' ? null : body, { headers });

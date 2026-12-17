@@ -53,3 +53,20 @@ test('a malformed or missing path is a 404, not a crash', async () => {
   assert.equal((await get(env, '/nope.html')).status, 404);
   assert.equal((await get(env, '/a/../../secret')).status, 404);
 });
+
+// (on the live site the edge drops the tag from the page, so a returning player downloaded all 8 MB on every visit:
+// the page also carries the time of its deploy, and a browser that asks with it is told it has the page already)
+test('the page carries the time of its deploy, and a browser that has it gets a 304', async () => {
+  const env = site('abc123', { 'abc123/index.html': '<!doctype html>' }); env.SITE_TIME = '1766001865';
+  const lm = (await get(env, '/')).headers.get('last-modified');
+  assert.equal(lm, new Date(1766001865000).toUTCString());
+  const before = env.reads;
+  const r = await get(env, '/', { 'if-modified-since': lm });
+  assert.equal(r.status, 304);
+  assert.equal(env.reads, before, 'nothing read from the store');
+  // a page from an earlier deploy is sent in full
+  const old = await get(env, '/', { 'if-modified-since': new Date(1766001865000 - 3600000).toUTCString() });
+  assert.equal(old.status, 200);
+  // a tag that does not match wins over the date (the browser holds another version)
+  assert.equal((await get(env, '/', { 'if-none-match': 'W/"zzz"', 'if-modified-since': lm })).status, 200);
+});
