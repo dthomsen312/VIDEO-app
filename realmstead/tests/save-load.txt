@@ -1,0 +1,18 @@
+# save, load, and see that the same world comes back
+page.add_init_script(open('/home/claude/rs/init.js').read())
+page.goto('http://127.0.0.1:8123/',wait_until='load',timeout=180000); page.wait_for_timeout(1500)
+page.evaluate(open('/home/claude/rs/chk.js').read()+';0')
+ev("()=>{ window.R=realmstead; R.newWorld(909); }")
+for i in range(60):
+    if not ev("()=>{const t=performance.now(); while(performance.now()-t<3000&&(R.roadQueue.length||!R.roadsSmoothed)) R.processRoads(50); return R.roadQueue.length||!R.roadsSmoothed}"): break
+SIG="""()=>{ const s=JSON.stringify; let h=0; const add=v=>{ h=(h*31+Math.round(v*100))|0; }; const out={}; out.cities=R.cities.map(c=>[c.kind,c.houses.length,c.gates.length,c.cols.length,c.nodes.length,c.outsk.length]); h=0; for(const c of R.cities) for(const q of c.houses){ add(q.x); add(q.z); add(q.ry); add(q.w); add(q.fl); } out.houses=h; h=0; for(const c of R.cities) for(const q of c.gates){ add(q.x); add(q.z); } out.gates=h; out.roads=[R.roads.length,R.roads.reduce((s,r)=>s+r.pts.length,0)]; h=0; for(let i=0;i<4000;i++){ const x=R.spawn.x+Math.cos(i*2.4)*(i*.35), z=R.spawn.z+Math.sin(i*2.4)*(i*.35); add(R.groundAt(x,z)); } out.ground=0; window.GH0=window.GH; window.GH=[]; for(let i=0;i<9000;i++){ const x=R.spawn.x+Math.cos(i*2.4)*(i*.17), z=R.spawn.z+Math.sin(i*2.4)*(i*.17); GH.push(R.groundAt(x,z)); } for(let x=-1200;x<=1200;x+=190) for(let z=-1200;z<=1200;z+=190) R.ensureReg(R.spawn.x+x,R.spawn.z+z); const F=R.features.filter(f=>f.deep&&Math.hypot(f.mouth.x-R.spawn.x,f.mouth.z-R.spawn.z)<1200).map(f=>f.id+':'+f.S.length+':'+f.ores.length).sort(); out.caves=[F.length,F.join(' ').length]; return s(out); }"""
+a=ev(SIG); print(a)
+t=time.time(); ev("()=>{ window.SV=JSON.parse(JSON.stringify(R.serialize())); window.SV0=SV; R.newWorld(5); R.loadGame(SV); }"); print('loaded',round(time.time()-t,1),ev("()=>[SV.v,JSON.stringify(SV).length]"))
+for i in range(60):
+    if not ev("()=>{const t=performance.now(); while(performance.now()-t<3000&&(R.roadQueue.length||!R.roadsSmoothed)) R.processRoads(50); return R.roadQueue.length||!R.roadsSmoothed}"): break
+b=ev(SIG); print(ev('()=>{ let n=0,w=0; for(let i=0;i<GH.length;i++){ const d=Math.abs(GH[i]-GH0[i]); if(d>.05) n++; w=Math.max(w,d);} return "ground differs at "+n+" of "+GH.length+", most "+w.toFixed(2); }')); print('same' if a==b else 'DIFFERENT '+b)
+for o in ev("()=>R.cities.map(c=>CHK(c))"):
+    bad={k:v for k,v in o.items() if k in('houseWall','houseHouse','houseStreet','houseStair','houseDecor','castleHouse','doorShut','gateShut') and v}
+    if bad: print(o['kind'],bad)
+# a capital that rises
+print(ev("""()=>{ const c=R.cities[0], k=s=>c.houses.slice(0,200).map(h=>Math.round(h.x*10)+','+Math.round(h.z*10)).sort().join(';'); const n0=c.houses.length, set=new Set(c.houses.map(h=>Math.round(h.x*10)+','+Math.round(h.z*10))), g0=JSON.stringify(c.gates.map(g=>[g.x,g.z])); for(let i=0;i<5;i++) R.setTierFn(c.t,c.t.tier+1); R.growCity(c); const now=new Set(c.houses.map(h=>Math.round(h.x*10)+','+Math.round(h.z*10))); let kept=0; for(const q of set) if(now.has(q)) kept++; return JSON.stringify({before:n0,after:c.houses.length,kept,gatesSame:g0===JSON.stringify(c.gates.map(g=>[g.x,g.z])),tier:c.t.tier,chk:CHK(c)}); }"""))

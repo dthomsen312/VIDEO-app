@@ -1,0 +1,8 @@
+import os
+P=lambda n: ev("(n)=>{__pump(n)}",n)
+ev("()=>{window.R=realmstead; document.getElementById('hud').style.opacity=0; R.setTime(Math.floor(R.time)+(+'%s'))}"%os.environ.get('HR','.4'))
+for spec in os.environ['A'].split(';'):
+    nm,ci,dx,dz,yaw,pitch,dist=spec.split(','); 
+    ev("([ci,dx,dz,yaw,pitch,dist])=>{const c=ci==='p'?R.player:R.cities[+ci], p=R.player; p.hp=100; p.x=c.x+dx; p.z=c.z+dz; p.y=R.groundAt(p.x,p.z)+.1; R.cam.yaw=yaw; R.cam.pitch=pitch; R.cam.dist=dist}",[ci,float(dx),float(dz),float(yaw),float(pitch),float(dist)])
+    for i in range(int(os.environ.get('N','10'))): P(8); ev("([y,p,d])=>{R.cam.yaw=y;R.cam.pitch=p;R.cam.dist=d}",[float(yaw),float(pitch),float(dist)])
+    shot(nm)

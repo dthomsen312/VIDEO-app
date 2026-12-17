@@ -1,0 +1,12 @@
+import os
+page.add_init_script(open('/home/claude/rs/init.js').read())
+page.goto('http://127.0.0.1:8123/',wait_until='load',timeout=180000); page.wait_for_timeout(1500)
+for sd in [int(s) for s in os.environ.get('SEEDS','4242').split(',')]:
+    ev("(s)=>{ window.R=realmstead; R.newWorld(s); }",sd)
+    print(sd,ev("""()=>{ const C=R.features.filter(f=>f.deep); let pts=0,low=0,step=0,ends=0,bad=0,deep=0,wet=0; const ex=[];
+      for(const f of C.slice(0,14)){ const Y=new Map([[0,R.floorAt(f.S[0].a[0],f.S[0].a[2]+.5,f.S[0].a[1])]]);
+        for(const s of f.S){ let y=Y.get(s.n0); if(y===undefined) continue; const L=Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]), n=Math.ceil(L/.5); let ok=true;
+          for(let i=0;i<=n;i++){ const t=i/n, x=s.a[0]+(s.b[0]-s.a[0])*t, z=s.a[1]+(s.b[1]-s.a[1])*t, fl=R.floorAt(x,y,z); pts++; if(Math.abs(fl-y)>.95&&i){ step++; ok=false; if(ex.length<6) ex.push([f.id,s.n0,i,n,+(fl-y).toFixed(2),+(fl-(s.a[2]+(s.b[2]-s.a[2])*t)).toFixed(2)]); } if(R.sField(x,fl+2,z)>0){ low++; } y=fl; }
+          if(ok) Y.set(s.n1,y); }
+        for(const e of f.ends){ ends++; } for(const s of f.S) if(!Y.has(s.n1)) bad++; deep=Math.max(deep,f.mouth.y-Math.min(...f.ends.map(e=>e.y))); }
+      return JSON.stringify({caves:C.length,pts,tooLow:low,bigSteps:step,stretchesCutOff:bad,deepest:Math.round(deep),ex}) }"""))

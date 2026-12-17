@@ -1,0 +1,18 @@
+page.add_init_script(open('/home/claude/rs/init.js').read())
+page.goto('http://127.0.0.1:8123/',wait_until='load',timeout=180000)
+for i in range(60):
+    page.wait_for_timeout(500)
+    if ev("()=>window.realmstead&&realmstead.ART.ready"): break
+print('art',ev("()=>window.realmstead?JSON.stringify([realmstead.ART.ready,realmstead.ART.n,String(realmstead.ART.err)]):'no game'"))
+import os
+sd=os.environ.get('SEED','4242')
+ev("(s)=>{document.getElementById('seed').value=s; document.getElementById('seed').dispatchEvent(new Event('change'))}",sd)
+for i in range(10): ev("()=>{__pump(8)}")
+if os.environ.get('T0'): shot('w0')
+ev("()=>document.getElementById('start').click()")
+for i in range(90):
+    page.wait_for_timeout(500)
+    if not ev("document.getElementById('hud').hidden"): break
+ev("()=>{window.R=realmstead; R.INTRO.on=false; R.cam.dist=8; R.cam.pitch=.32; document.getElementById('hud').classList.remove('wait')}")
+for i in range(8): ev("()=>{__pump(8)}")
+shot('w1')

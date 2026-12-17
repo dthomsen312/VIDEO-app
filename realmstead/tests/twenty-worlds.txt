@@ -1,0 +1,15 @@
+page.add_init_script(open('/home/claude/rs/init.js').read())
+page.goto('http://127.0.0.1:8123/',wait_until='load',timeout=180000); page.wait_for_timeout(1500)
+page.evaluate(open('/home/claude/rs/chk.js').read()+';0')
+T={}; towns=0; worlds=0; mn=1e9; slow=0; split=0; ex=[]
+for sd in [1,2,3,5,8,13,21,34,55,89,144,233,377,610,987,1597,2584,4181,6765,10946]:
+    t=time.time(); ev("(s)=>{ window.R=realmstead; R.newWorld(s); }",sd); slow=max(slow,time.time()-t)
+    for i in range(60):
+        if not ev("()=>{const t=performance.now(); while(performance.now()-t<3000&&(R.roadQueue.length||!R.roadsSmoothed)) R.processRoads(50); return R.roadQueue.length||!R.roadsSmoothed}"): break
+    worlds+=1
+    for o in ev("()=>R.cities.map(c=>CHK(c,1))"):
+        towns+=1
+        for k in ('n','houseWall','houseHouse','houseStreet','houseStair','houseDecor','castleHouse','doorShut','gateShut','gates','gateNoRoad'): T[k]=T.get(k,0)+o[k]
+        if o['ex']: ex.append([sd,o['kind'],o['ex'][:2]])
+    g,m=ev("()=>{const C=R.cities; let m=1e9; for(let i=0;i<C.length;i++) for(let j=0;j<i;j++) m=Math.min(m,Math.hypot(C[i].x-C[j].x,C[i].z-C[j].z)-C[i].R-C[j].R); return [new Set(R.roadComponents()).size,m]}"); mn=min(mn,m); split+=g>1; (g>1) and ex.append([sd,'cut off'])
+print(worlds,'worlds',towns,'towns',T,'nearest pair',round(mn),'worlds with a cut-off town',split,'slowest world',round(slow,1)); print(ex[:8])

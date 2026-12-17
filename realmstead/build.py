@@ -1,0 +1,19 @@
+import os
+HERE=os.path.dirname(os.path.abspath(__file__))
+import re
+src=open(HERE+'/parts/orig.html',encoding='utf8',newline='').read()
+L=src.split('\n'); pack=L[401]; assert pack.startswith('<script id="people-pack">'); L[401]='@@PACK@@'; s='\n'.join(L)
+def r(a,b,n=1):
+    global s
+    c=s.count(a)
+    assert c==n,(c,a[:110])
+    s=s.replace(a,b)
+def cut(a,b,new):   # replace from a up to (not including) b
+    global s
+    assert s.count(a)==1,(s.count(a),a[:90]); i=s.index(a); j=s.index(b,i); s=s[:i]+new+s[j:]
+rd=lambda f:open(HERE+'/parts/'+f,encoding='utf8').read()
+exec(rd('edits.py'))
+exec(rd('edits2.py'))
+exec(rd('edits3.py'))
+s=s.replace('@@PACK@@',pack)
+open(HERE+'/public/index.html','w',encoding='utf8',newline='').write(s); print('built',len(s.encode()))

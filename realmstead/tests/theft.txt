@@ -1,0 +1,17 @@
+P=lambda n: ev("(n)=>{__pump(n)}",n)
+ev("""()=>{ window.R=realmstead; const p=R.player; R.give('coins',50); const c=R.cities[3]; window.CC2=c; p.x=c.anchor.x; p.z=c.anchor.z; p.y=R.groundAt(p.x,p.z)+.1; p.hp=100; R.cam.dist=5; }""")
+for i in range(8): P(8)
+ev("()=>{ const S=R.cityStations(CC2).filter(s=>s.kind==='chest'&&R.homeGoods(s)); window.S1=S[0]; window.S2=S[1]; window.R=realmstead; }")
+P=lambda n: ev("(n)=>{__pump(n)}",n)
+# now with somebody in the room
+ev("""()=>{ const p=R.player, h=S2.h; p.x=S2.x; p.z=S2.z; p.y=S2.y+.15; p.vy=0; const m=CC2.folk.find(m=>m.job!=='child'&&!m.hidden)||CC2.folk[0]; window.WM=m; m.pose=null; m.hidden=false; let q=null; for(let a=0;a<6.28&&!q;a+=.4) for(const r of [1.6,1.2,2]){ const x=S2.x+Math.cos(a)*r, z=S2.z+Math.sin(a)*r; if(!R.wallBetween(x,S2.y+1.6,z,S2.x,S2.y+1.3,S2.z)){ q=[x,z]; break; } } window.HM=()=>{ m.x=q[0]; m.z=q[1]; m.y=S2.y+.1; m.path=null; m.waitT=9; m.face=m.faceS=Math.atan2(p.x-m.x,p.z-m.z); m.rig.g.visible=true; }; R.cam.yaw=h.ry; R.cam.pitch=.1; }""")
+for i in range(4): ev("()=>{for(let i=0;i<8;i++){HM();__pump(1)}}")
+print('watched by',ev("()=>JSON.stringify([R.watchers().map(m=>m.kind+':'+m.job), document.getElementById('eye23').className, R.getActions().length])"))
+ev("()=>{ const a=R.getActions().find(a=>a.bad); if(a) a.run(); }"); P(6); shot('th3')
+print('seen',ev("()=>JSON.stringify([R.HEAT.on,R.HEAT.tell&&R.HEAT.tell.t.toFixed(1),R.HEAT.fac])"))
+for i in range(40):
+    P(16)
+    s=ev("()=>JSON.stringify([R.HEAT.on,R.HEAT.cool.toFixed(1),R.mobs.filter(m=>m.enemy===R.player&&!m.dead).length,Math.round(Math.min(...R.mobs.filter(m=>m.hunt23&&!m.dead).map(m=>Math.hypot(m.x-R.player.x,m.z-R.player.z)))),Math.round(R.player.hp),R.inv.coins])")
+    if i%4==0: print(i,s)
+    if i==12: shot('th4')
+    if not ev("()=>R.HEAT.on||!!R.HEAT.tell"): print('over',i,s,ev("()=>JSON.stringify([Math.round(Math.hypot(R.player.x-CC2.x,R.player.z-CC2.z)),CC2.R,R.inv,R.player.hp])")[:400]); break

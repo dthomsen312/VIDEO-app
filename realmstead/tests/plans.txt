@@ -1,0 +1,16 @@
+import base64,os
+page.add_init_script(open('/home/claude/rs/init.js').read()+';0')
+sd=int(os.environ.get('SEED','4242')); tag=os.environ.get('TAG','p')
+page.goto('http://127.0.0.1:8123'+os.environ.get('U','/'),wait_until='load',timeout=180000); page.wait_for_timeout(1500)
+page.evaluate(open('/home/claude/rs/planlib.js').read()+';0')
+ev('()=>{window.MX=1900}'); t=time.time(); ev("(s)=>{ const R=window.R=realmstead; if(R.spawn===undefined||1) R.newWorld(s); }",sd); print('world made in',round(time.time()-t,1))
+# finish the roads
+for i in range(40):
+    n=ev("()=>{const R=realmstead; const t=performance.now(); while(performance.now()-t<4000&&R.roadQueue&&R.roadQueue.length) R.processRoads(50); return R.roadQueue?R.roadQueue.length:-1}")
+    if n<=0: break
+print('roads left',n)
+def save(name,url): open('/home/claude/rs/shots/'+name,'wb').write(base64.b64decode(url.split(',')[1]))
+save(tag+'_map.jpg',ev("()=>MAPV(+(window.MX||1100),1000)"))
+cs=ev("()=>R.cities.map((c,i)=>[i,c.kind,Math.round(c.x),Math.round(c.z),Math.round(c.R),c.houses.length,c.gates.length])"); print(cs)
+for c in cs: save(f'{tag}_{c[0]}.jpg',ev("(i)=>PLAN(R.cities[i],1000,40)",c[0]))
+

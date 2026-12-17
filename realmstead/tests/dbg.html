@@ -1,0 +1,8 @@
+<!doctype html><body style="margin:0;background:#9fb7c9"><script src="/three.js"></script><script>
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)); const toonMat=o=>new THREE.MeshPhongMaterial(Object.assign({shininess:5,specular:0x0b0a09},o)); let player=null;
+</script><script src="/art/_beast.js"></script><script>
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); R.outputEncoding=THREE.LinearEncoding; document.body.appendChild(R.domElement);
+const S=new THREE.Scene(); S.background=new THREE.Color('#a9bfcd'); S.add(new THREE.HemisphereLight(0xffffff,0x7a7a6a,.75)); const L=new THREE.DirectionalLight(0xfff2dd,.75); L.position.set(4,8,6); S.add(L); const fl=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshLambertMaterial({color:'#7d9a5a'})); fl.rotation.x=-Math.PI/2; S.add(fl);
+window.go=async(kinds,W,H,clip,t,yaw)=>{ if(!BEASTS.ready) beastLoad(await (await fetch('/art/beasts.bin')).arrayBuffer()); R.setSize(W,H); const cs=[]; for(const g of S.children.slice()) if(g.isB) S.remove(g); let L=[]; for(const k of kinds){ const [a,v]=k.split(':'); (v!==undefined?[BCOAT[a][v]]:BCOAT[a]).forEach((b,i)=>L.push([a+(v||i),b])); } const n=L.length, cols=Math.min(5,n), rows=Math.ceil(n/cols); L.forEach(([k,b],i)=>{ const B=makeBeast(b.k,k,b.c,b.f,b.s); B.g.isB=1; B.g.position.set((i%cols-(cols-1)/2)*3,0,-Math.floor(i/cols)*3.4); B.g.rotation.y=yaw===undefined?.9:yaw; S.add(B.g); B.base=null; beastPlay(B,clip||'Idle',1,0); B.cur.time=t||0; beastPlay(B,clip||'Idle',1,0); });
+ const C=new THREE.PerspectiveCamera(32,W/H,.1,200); C.position.set(0,5.2,8+rows*3.2); C.lookAt(0,.4,-(rows-1)*1.7); S.updateMatrixWorld(true); R.render(S,C); return R.domElement.toDataURL('image/jpeg',.9); };
+</script>

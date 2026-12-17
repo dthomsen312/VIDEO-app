@@ -1,0 +1,12 @@
+import os
+P=lambda n: ev("(n)=>{__pump(n)}",n)
+ev("()=>{window.R=realmstead; document.getElementById('hud').style.opacity=0; R.setTime(Math.floor(R.time)+.4); const C=R.features.filter(f=>f.deep&&f.ends.some(e=>e.great)).sort((a,b)=>Math.hypot(a.mouth.x-R.player.x,a.mouth.z-R.player.z)-Math.hypot(b.mouth.x-R.player.x,b.mouth.z-R.player.z)); window.CF=C[0]; }")
+def go(nm,js,dist,n=6):
+    ev("([js,dist])=>{const q=eval('('+js+')')(CF), p=R.player; p.hp=100; p.x=q[0]; p.z=q[2]; p.y=R.floorAt(q[0],q[1]+.6,q[2])+.05; window._q=q; R.cam.yaw=q[3]; R.cam.pitch=q[4]||.12; R.cam.dist=dist}",[js,dist])
+    for i in range(n): P(8); ev("(d)=>{R.cam.yaw=_q[3];R.cam.pitch=_q[4]||.12;R.cam.dist=d}",dist)
+    print(nm,ev("()=>[R.player.y.toFixed(1),R.player.under,R.groundAt(R.player.x,R.player.z).toFixed(1)]")); shot(nm)
+for s in os.environ.get('W','c1,c2,c3,c4').split(','):
+    if s=='c1': go('c1',"f=>{const m=f.mouth, a=m.face; return [m.x+Math.sin(a)*13,m.y,m.z+Math.cos(a)*13,a+Math.PI]}",7)
+    if s=='c2': go('c2',"f=>{const s=f.S[2]; return [s.a[0],s.a[2],s.a[1],Math.atan2(s.b[0]-s.a[0],s.b[1]-s.a[1])]}",5)
+    if s=='c3': go('c3',"f=>{const s=f.S.filter(s=>s.v>1)[0]||f.S[8]; return [s.a[0],s.a[2],s.a[1],Math.atan2(s.b[0]-s.a[0],s.b[1]-s.a[1])]}",5)
+    if s=='c4': go('c4',"f=>{const h=f.halls.find(h=>h.great), s=f.S.find(s=>Math.hypot(s.b[0]-h.x,s.b[1]-h.z)<1); const a=Math.atan2(s.b[0]-s.a[0],s.b[1]-s.a[1]); return [h.x-Math.sin(a)*h.rx*.55,h.f,h.z-Math.cos(a)*h.rx*.55,a,.05]}",6)

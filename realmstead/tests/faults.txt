@@ -1,0 +1,16 @@
+import os
+page.add_init_script(open('/home/claude/rs/init.js').read()+';0')
+page.goto('http://127.0.0.1:8123/',wait_until='load',timeout=180000); page.wait_for_timeout(1500)
+page.evaluate(open('/home/claude/rs/planlib.js').read()+';0'); page.evaluate(open('/home/claude/rs/chk.js').read()+';0')
+for sd in [int(s) for s in os.environ.get('SEEDS','4242,77,9001').split(',')]:
+    ev("(s)=>{ window.R=realmstead; R.newWorld(s); }",sd)
+    for i in range(60):
+        n=ev("()=>{const t=performance.now(); while(performance.now()-t<3000&&(R.roadQueue.length||!R.roadsSmoothed)) R.processRoads(50); return R.roadQueue.length||!R.roadsSmoothed}")
+        if not n: break
+    tot={}
+    for o in ev("()=>R.cities.map(c=>CHK(c))"):
+        for k,v in o.items():
+            if isinstance(v,(int,float)): tot[k]=max(tot.get(k,0),v) if k=='steepStreet' else tot.get(k,0)+v
+        if os.environ.get('V'): print(sd,o)
+    print(sd,tot)
+    print('   ',ev("()=>{const C=R.cities, rc=R.roadComponents(); let m=1e9; for(let i=0;i<C.length;i++) for(let j=0;j<i;j++) m=Math.min(m,Math.hypot(C[i].x-C[j].x,C[i].z-C[j].z)-C[i].R-C[j].R); let st=0,n=0,worst=0; for(const r of R.roads){ if(r.mtn) continue; for(let k=1;k<r.pts.length;k++){ const a=r.pts[k-1], b=r.pts[k], s=Math.abs(R.groundAt(a[0],a[1])-R.groundAt(b[0],b[1]))/Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])); n++; if(s>.6) st++; worst=Math.max(worst,s);} } return JSON.stringify({towns:C.length,groups:new Set(rc).size,nearest:Math.round(m),roadKm:Math.round(n*4/100)/10,steepBits:st,worst:Math.round(worst*100)/100,planMs:R.world23&&R.world23.ms})}"))

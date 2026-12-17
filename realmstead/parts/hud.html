@@ -1,0 +1,50 @@
+<div id="hud" hidden>
+  <div id="hpbars"></div><div id="mark"><i></i><span></span></div><div id="fx"></div><div id="hurtfx"></div>
+  <canvas id="compass"></canvas>
+  <div id="tl">
+    <div id="lvrow"><div id="lv"><span><b>1</b></span></div><div id="goals" class="card" hidden></div></div>
+    <button id="giftbtn" hidden><kbd>N</kbd>Choose a gift</button>
+    <div id="chips"><div id="clock" class="card"><span id="c-ic">☀</span><span class="season" id="c-season">Spring</span><span class="sub" id="c-time">08:00</span><span class="sub" id="c-sub">Day 1</span></div><div id="moodchip" hidden></div></div>
+    <div id="leftcol"><div id="notes"></div></div>
+  </div>
+  <div id="mini-wrap"><canvas id="mini" width="176" height="176"></canvas><div id="where" class="card"></div></div>
+  <div id="sqchip" hidden></div>
+  <div id="jobchip" hidden></div>
+  <div id="owheel" hidden></div>
+  <div id="bmap" hidden><canvas id="bmap-ov"></canvas><div id="bmap-title">Battle map</div><div id="bmap-bar"></div></div>
+  <div id="cross"></div>
+  <div id="target"></div>
+  <div id="feed"></div>
+  <div id="look" class="card" hidden>Click to play</div>
+  <div id="prompt"></div>
+  <div id="vitals" class="card">
+    <div class="bar" title="Health"><svg viewBox="0 0 24 24"><path d="M12 21C4 15 2 11 2 8a5 5 0 0 1 10-1.5A5 5 0 0 1 22 8c0 3-2 7-10 13z" fill="#ff5a4d"/></svg><div class="track"><div class="ghost" id="g-hp"></div><div class="fill" id="b-hp" style="background:#f04438"></div></div><span class="val" id="v-hp">100</span></div>
+    <div class="bar" title="Hunger"><svg viewBox="0 0 24 24"><path d="M14 3c4 0 7 3 7 7s-3 6-6 6l-4 4-3-3 3-4c0-4 0-10 3-10z" fill="#ffb13d"/><circle cx="7" cy="20" r="2.2" fill="#fff0d6"/><circle cx="4.6" cy="17.6" r="2" fill="#fff0d6"/></svg><div class="track"><div class="ghost" id="g-food"></div><div class="fill" id="b-food" style="background:#f39a24"></div></div><span class="val" id="v-food">100</span></div>
+    <div class="bar" title="Warmth"><svg viewBox="0 0 24 24"><path d="M12 2c4 5 7 8 7 12a7 7 0 0 1-14 0c0-3 2-5 3-8 2 1 3 3 3 4 2-2 1-5 1-8z" fill="#5cc0ff"/></svg><div class="track"><div class="ghost" id="g-warm"></div><div class="fill" id="b-warm" style="background:#3ba4f0"></div></div><span class="val" id="v-warm">100</span></div>
+    <div id="res"></div>
+  </div>
+  <div id="hotbar"></div>
+  <div id="menubar"></div>
+  <div id="tags"></div>
+  <div id="mp-list" class="card" hidden></div>
+  <div id="chat" hidden><div id="chat-log"></div><input id="chat-in" maxlength="240" placeholder="Say something" autocomplete="off" spellcheck="false" aria-label="Chat message" hidden></div>
+  <div id="flashfx"></div><div id="banner"></div>
+  <div id="fade" style="position:fixed;inset:0;background:#060504;opacity:0;pointer-events:none;transition:opacity .4s;z-index:40"></div>
+</div>
+<div id="loading" hidden style="position:fixed;inset:0;z-index:60;display:grid;place-items:center;text-align:center"><div class="lw">Realmstead</div></div>
+
+<section id="title" class="overlay">
+  <div class="sheet title-sheet">
+    <h1>Realmstead</h1>
+    <div class="t-main">
+      <div id="saves-wrap"><div class="label" id="saves-label" hidden></div><div id="saves"></div></div>
+      <button id="start" class="btn primary">New world</button>
+      <button id="mp-join" class="btn">Play with friends</button>
+      <div class="muted" id="mp-status"></div>
+    </div>
+    <div class="t-foot"><label for="seed" class="muted" style="font-size:14px;font-weight:700">Seed</label><input id="seed" inputmode="numeric" autocomplete="off" spellcheck="false"><button id="reroll" class="btn" aria-label="Another seed">🎲</button><button id="title-guide" class="btn">Guide</button><button id="botwatch" class="btn">Watch</button></div>
+  </div>
+</section>
+
+<section id="gift" class="overlay" hidden><div class="giftbox"><h2 id="gift-title">Choose a gift</h2><div id="gift-cards"></div></div></section>
+

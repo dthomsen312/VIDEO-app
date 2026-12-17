@@ -1,0 +1,15 @@
+import os,json
+u=os.environ['U']; page.goto('http://127.0.0.1:8123'+u,wait_until='load',timeout=180000); page.wait_for_timeout(2000)
+for i in range(60):
+    if ev("()=>!realmstead.ART||realmstead.ART.ready"): break
+    page.wait_for_timeout(500)
+ev("(T)=>{window.BR=null; const R=realmstead; R.bots.run({seed:4242,tests:T}).then(r=>{window.BR=JSON.stringify({p:r.passed,t:r.total,r:r.results.map(x=>(x.ok?'ok ':'NO ')+x.test+' '+x.ms+'ms '+x.info)})},e=>{window.BR='ERR '+e.stack})}",os.environ['T'].split(','))
+for i in range(540):
+    page.wait_for_timeout(1000)
+    r=ev("()=>window.BR")
+    if r: break
+else: r=ev("()=>JSON.stringify(realmstead.bots.last&&realmstead.bots.last.results.map(x=>(x.ok?'ok ':'NO ')+x.test+' '+x.info))")
+print(u); 
+try:
+    d=json.loads(r); print(d['p'],d['t']); print('\n'.join(x[:260] for x in d['r']))
+except Exception: print(str(r)[:3000])
