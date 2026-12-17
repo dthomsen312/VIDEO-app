@@ -212,3 +212,51 @@ r("if(d.type==='tower') Object.assign(o,{tier:d.tier,fuel:d.fuel,isCapital:!!d.i
 r("  rigLOD();\n  if(net.guest()) return;\n  trafficT-=1.5;", "  rigLOD();\n  if(net.guest()){ squadIndex(); renderSquadChip(); return; }\n  trafficT-=1.5;")
 # for the tests
 r("joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost}; }", "joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; }}; }")
+
+# ======================= Task 5: realms defend themselves while their ruler is away =======================
+# for the tests
+r("get lords(){ return MP.lords; }}; }", "get lords(){ return MP.lords; },capitalOf,towerHeld}; }")
+# An absent ruler's host stands guard at its first fire (as guards, counted in `reserve`) and goes back to the ruler
+# when it returns. Host only; the fighting is the guards' as always: they appear when someone comes near, a siege
+# far from everyone is reckoned against them, and a fire falls only when none are left.
+r("// is this fire still defended? (its guards, or for a capital its garrison and its ruler)\nfunction towerHeld(t){",
+  """// ---- a realm whose ruler is away defends itself: its host stands guard at its first fire until the ruler returns ----
+// (back means in the world and wearing the realm, so a ruler still loading is not yet counted)
+function rulerHere(F){ return !!F&&!!F.ruler&&(F.ruler===MY_ID||net.avatars.some(a=>a.uid===F.ruler&&!a.gone&&a.fac===F.id)); }
+function postReserves(F){
+  const P=troopsOf(F.id), n=Math.floor(P.army||0); if(n<=0) return;
+  const t=capitalOf(F.id); if(!t) return;
+  t.guard=(t.guard||0)+n; t.reserve=(t.reserve||0)+n; P.army-=n;
+}
+function recallReserves(F){
+  const P=troopsOf(F.id); let back=0, lost=0, at=null;
+  for(const t of facTowers(F.id)){ if(!t.reserve) continue; const b=Math.min(t.reserve,Math.floor(t.guard||0)); t.guard=(t.guard||0)-b; P.army=(P.army||0)+b; back+=b; lost+=t.reserve-b; at=at||t; t.reserve=0; }
+  P.archers=Math.min(P.archers||0,Math.floor(P.army||0));
+  if(at&&(back||lost)) noteFac(F.id,'While you were away your troops held '+fireLabel(at)+(lost?': '+back+' rejoin you, '+lost+' fell.':'. All '+back+' rejoin you.'),F.color,true);
+}
+function absentTick(){
+  if(!net.active||!net.isHost) return;
+  for(const F of factions){ if(F.fallen||!isFounded(F)||!F.ruler||F.ruler==='ai') continue; if(rulerHere(F)) recallReserves(F); else postReserves(F); }
+}
+// is this fire still defended? (its guards, or for a capital its garrison and its ruler)
+function towerHeld(t){""")
+r("  garrisonTick(); followTick(); siegeTick();", "  absentTick(); garrisonTick(); followTick(); siegeTick();")
+# a fire that changes hands owes its old ruler nothing
+r("  t.fac=fid; t.hp=t.maxHp*0.4;", "  t.fac=fid; t.reserve=0; t.hp=t.maxHp*0.4;")
+# the reserves are saved, and every player knows them (so a new host can give them back)
+r("guard:s.guard!==undefined?Math.round(s.guard):undefined", "guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined")
+r("aditZ:s.aditZ,guard:s.guard,seg:s.seg", "aditZ:s.aditZ,guard:s.guard,reserve:s.reserve,seg:s.seg")
+r("+'|'+(s.guard?Math.round(s.guard):''); }", "+'|'+(s.guard?Math.round(s.guard):'')+'|'+(s.reserve||''); }")
+r("owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined}; }", "owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined,reserve:s.reserve||undefined}; }")
+r("  if(s.type==='tower') s.guard=d.guard||0;", "  if(s.type==='tower'){ s.guard=d.guard||0; s.reserve=d.reserve||0; }")
+r("ruinName:d.ruinName,guard:d.guard||0});", "ruinName:d.ruinName,guard:d.guard||0,reserve:d.reserve||0});")
+# A save cut short (the last player closes the tab while the world is being written) left parts of two versions,
+# and the world could never be loaded again ("busy"). The world now keeps two sets of parts (p0… and p500…): a save
+# writes the set the world is not read from, then points the world at it, so the last whole save always survives.
+# Worlds saved before this read from p0… as before.
+r("      for(let i=0;i<N;i++) await MP.db.doc('world/p'+i).set({ver,s:json.slice(i*PART,(i+1)*PART)});\n      await MP.db.doc('world/meta').set({seed:SEED,ver,parts:N,savedAt:Date.now(),v:5});",
+  "      const cur=await MP.db.doc('world/meta').get(), slot=cur.exists&&(cur.data()||{}).slot===1?0:1;\n      for(let i=0;i<N;i++) await MP.db.doc('world/p'+(slot*500+i)).set({ver,s:json.slice(i*PART,(i+1)*PART)});\n      await MP.db.doc('world/meta').set({seed:SEED,ver,parts:N,savedAt:Date.now(),v:5,slot});")
+r("for(let i=0;i<M.parts;i++){ const p=await get('world/p'+i),", "for(let i=0;i<M.parts;i++){ const p=await get('world/p'+((M.slot===1?500:0)+i)),")
+# your realm is yours on any computer: a ruler whose own copy of the world is missing still wears its realm
+r("  if(player.fac&&!(facById[player.fac]&&facById[player.fac].ruler===MY_ID)) player.fac=null;\n",
+  "  if(player.fac&&!(facById[player.fac]&&facById[player.fac].ruler===MY_ID)) player.fac=null;\n  if(!player.fac){ const F=factions.find(f=>f.ruler===MY_ID&&!f.fallen&&isFounded(f)); if(F) player.fac=F.id; }\n")

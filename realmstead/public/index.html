@@ -9102,7 +9102,7 @@ function damageStruct(s,dmg,byFac){
 }
 function captureTower(t,fid){
   const old=t.fac; const nf=facById[fid];
-  t.fac=fid; t.hp=t.maxHp*0.4; t.fuel=Math.max(t.fuel,TIERS[t.tier].cap*0.3); buildTowerMesh(t); updateClaim(t,true);
+  t.fac=fid; t.reserve=0; t.hp=t.maxHp*0.4; t.fuel=Math.max(t.fuel,TIERS[t.tier].cap*0.3); buildTowerMesh(t); updateClaim(t,true);
   if(!old) return;
   const of=facById[old];
   if(t.isCapital){ t.isCapital=false; conquer(of,nf); return; }
@@ -9159,6 +9159,24 @@ function initMilitary(F){
   const cap=capitalOf(F.id);
   if(F.garrison===undefined) F.garrison=cap&&cap.city?GARRISON_OF[cap.city.kind]:12;
   for(const t of facTowers(F.id)) if(t.guard===undefined&&!t.isCapital) t.guard=guardsFor(t);
+}
+// ---- a realm whose ruler is away defends itself: its host stands guard at its first fire until the ruler returns ----
+// (back means in the world and wearing the realm, so a ruler still loading is not yet counted)
+function rulerHere(F){ return !!F&&!!F.ruler&&(F.ruler===MY_ID||net.avatars.some(a=>a.uid===F.ruler&&!a.gone&&a.fac===F.id)); }
+function postReserves(F){
+  const P=troopsOf(F.id), n=Math.floor(P.army||0); if(n<=0) return;
+  const t=capitalOf(F.id); if(!t) return;
+  t.guard=(t.guard||0)+n; t.reserve=(t.reserve||0)+n; P.army-=n;
+}
+function recallReserves(F){
+  const P=troopsOf(F.id); let back=0, lost=0, at=null;
+  for(const t of facTowers(F.id)){ if(!t.reserve) continue; const b=Math.min(t.reserve,Math.floor(t.guard||0)); t.guard=(t.guard||0)-b; P.army=(P.army||0)+b; back+=b; lost+=t.reserve-b; at=at||t; t.reserve=0; }
+  P.archers=Math.min(P.archers||0,Math.floor(P.army||0));
+  if(at&&(back||lost)) noteFac(F.id,'While you were away your troops held '+fireLabel(at)+(lost?': '+back+' rejoin you, '+lost+' fell.':'. All '+back+' rejoin you.'),F.color,true);
+}
+function absentTick(){
+  if(!net.active||!net.isHost) return;
+  for(const F of factions){ if(F.fallen||!isFounded(F)||!F.ruler||F.ruler==='ai') continue; if(rulerHere(F)) recallReserves(F); else postReserves(F); }
 }
 // is this fire still defended? (its guards, or for a capital its garrison and its ruler)
 function towerHeld(t){
@@ -14263,7 +14281,7 @@ function serialize(){
     inv:Object.assign({},inv), stash:Object.assign({},stash), spawn:spawnPt, far:FAR, great:GREAT, union:UNION,
     factions:factions.map(f=>({id:f.id,name:f.name,color:f.color,res:r2(f.res),grudge:r2(f.grudge),grudges:f.grudges,fallen:f.fallen,fallenAt:r2(f.fallenAt),standing:r2(f.standing||0),away:f.away||undefined,keyHeld:f.keyHeld||undefined,ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,lastOffer:f.lastOffer,kingDeadAt:r2(f.kingDeadAt),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,r2(v)])):undefined,tech:f.tech,foodDebt:r2(f.foodDebt||0),garrison:f.garrison===undefined?undefined:r2(f.garrison+(f.tp?0:armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0))),tp:f.tp?{army:r2((f.tp.army||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0)),archers:f.tp.archers||0}:undefined,turned:f.turned,claim:f.claim,heirSince:f.heirSince})),
     rel:Object.keys(rel), pacts:Object.keys(pacts), embargo:Object.keys(embargo), chron:chronicle.slice(-120),
-    structs:structs.map(s=>({id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs})),
+    structs:structs.map(s=>({id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs})),
     cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
     mobs:mobs.filter(m=>!m.dead&&!m.traffic&&!m.jailed&&!m.captive&&!m.yielded&&m.kind!=='citizen'&&(m.fac||m.tamed)).map(m=>({coat:m.coat,tamed:m.tamed,owner:m.owner,kind:m.kind,fac:m.fac,x:r2(m.x),z:r2(m.z),hp:r2(m.hp),role:m.role,swayed:!!m.swayed,roll:r2(m.roll),hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom,route:m.kind==='caravan'?m.route.slice(m.idx).flat().map(v=>Math.round(v)):undefined,cargo:m.cargo,dest:m.dest,dg:m.kind==='dragon'?{col:m.col,age:r2(m.age),sex:m.sex,name:m.name,hunger:r2(m.hunger),roost:m.roost,lastLay:r2(m.lastLay),hp:r2(m.hp)}:undefined})),
     harvested, clear:clearZones.map(c=>[c.x,c.z,c.r]),
@@ -14291,7 +14309,7 @@ function loadGame(d){
   for(const f of d.factions){ const F=makeFaction(f); if(!isFounded(F)&&F.ruler==='ai'){ if(!F.stock) F.stock={wood:60,stone:40,grain:60,iron:10}; if(!F.tech) F.tech=aiTechFor(3,F.id); } }
   for(const k of d.rel||[]) rel[k]=1; pacts={}; embargo={}; for(const k of d.pacts||[]) pacts[k]=1; for(const k of d.embargo||[]) embargo[k]=1; chronicle=Array.isArray(d.chron)?d.chron.slice(-120):[];
   for(const s of d.structs){
-    const o={id:s.id,rot:s.rot,fac:s.fac,owner:s.owner,hp:s.hp,noClear:true,face:s.face,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:!!s.adit,aditZ:s.aditZ,guard:s.guard,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs};
+    const o={id:s.id,rot:s.rot,fac:s.fac,owner:s.owner,hp:s.hp,noClear:true,face:s.face,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:!!s.adit,aditZ:s.aditZ,guard:s.guard,reserve:s.reserve,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs};
     if(WORK_IDS.has(s.type)) o.workers=[];
     if(s.type==='tower') Object.assign(o,{tier:s.tier,fuel:s.fuel,isCapital:s.isCapital,ruinName:s.ruinName||undefined});
     if(s.type==='woodstore') o.store=s.store||0;
@@ -14689,7 +14707,7 @@ function updateAnimals(){
   rigLOD();
   if(net.guest()){ squadIndex(); renderSquadChip(); return; }
   trafficT-=1.5; if(trafficT<=0){ trafficT=4; trafficTick(); }
-  garrisonTick(); followTick(); siegeTick(); nestTick(); roostTick();
+  absentTick(); garrisonTick(); followTick(); siegeTick(); nestTick(); roostTick();
   // wildlife lives around every player in the world, not only you
   const hs=[player,...net.avatars.filter(a=>!a.gone)], nH=hs.length;
   const P=hs[(Math.random()*nH)|0];
@@ -15414,8 +15432,8 @@ function hostSendMobs(slow){
   }
   sendChunks({t:'mobs'},{g:gone,a});
 }
-function structSig(s){ return (s.egg===undefined?'':s.egg)+'|'+(s.fac||'')+'|'+(s.tier===undefined?'':s.tier)+'|'+Math.round(s.hp)+'|'+(s.fuel===undefined?'':Math.round(s.fuel))+'|'+(s.isCapital?1:0)+'|'+(s.store===undefined?'':Math.round(s.store))+'|'+(s.rich===undefined?'':Math.round(s.rich))+'|'+(s.owner||'')+'|'+(s.guard?Math.round(s.guard):''); }
-function structUpd(s){ return {id:s.id,egg:s.egg,fac:s.fac||null,tier:s.tier,hp:Math.round(s.hp),fuel:s.fuel!==undefined?Math.round(s.fuel):undefined,isCapital:s.isCapital?1:0,store:s.store!==undefined?Math.round(s.store):undefined,rich:s.rich!==undefined?Math.round(s.rich):undefined,owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined}; }
+function structSig(s){ return (s.egg===undefined?'':s.egg)+'|'+(s.fac||'')+'|'+(s.tier===undefined?'':s.tier)+'|'+Math.round(s.hp)+'|'+(s.fuel===undefined?'':Math.round(s.fuel))+'|'+(s.isCapital?1:0)+'|'+(s.store===undefined?'':Math.round(s.store))+'|'+(s.rich===undefined?'':Math.round(s.rich))+'|'+(s.owner||'')+'|'+(s.guard?Math.round(s.guard):'')+'|'+(s.reserve||''); }
+function structUpd(s){ return {id:s.id,egg:s.egg,fac:s.fac||null,tier:s.tier,hp:Math.round(s.hp),fuel:s.fuel!==undefined?Math.round(s.fuel):undefined,isCapital:s.isCapital?1:0,store:s.store!==undefined?Math.round(s.store):undefined,rich:s.rich!==undefined?Math.round(s.rich):undefined,owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined,reserve:s.reserve||undefined}; }
 function structFull(s){ return Object.assign(structUpd(s),{type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,ruinName:s.ruinName||undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,current:s.current,ores:s.ores,field:s.field,adit:s.adit?1:undefined,aditZ:s.aditZ}); }
 function hostSendStructs(){
   const add=[],upd=[],rm=[],cur=new Set();
@@ -15452,8 +15470,9 @@ async function saveWorld(){
   MP.saving=(async()=>{
     try{
       const json=JSON.stringify(worldData()), PART=500000, N=Math.max(1,Math.ceil(json.length/PART)), ver=Date.now();
-      for(let i=0;i<N;i++) await MP.db.doc('world/p'+i).set({ver,s:json.slice(i*PART,(i+1)*PART)});
-      await MP.db.doc('world/meta').set({seed:SEED,ver,parts:N,savedAt:Date.now(),v:5});
+      const cur=await MP.db.doc('world/meta').get(), slot=cur.exists&&(cur.data()||{}).slot===1?0:1;
+      for(let i=0;i<N;i++) await MP.db.doc('world/p'+(slot*500+i)).set({ver,s:json.slice(i*PART,(i+1)*PART)});
+      await MP.db.doc('world/meta').set({seed:SEED,ver,parts:N,savedAt:Date.now(),v:5,slot});
       MP.savedVer=ver; MP.lastSave=performance.now();
     }catch(e){ if(!MP.saveWarned){ MP.saveWarned=true; note('The shared world could not be saved from this computer'+(e&&e.code?' ('+e.code+')':'')+'.','#d0614f'); } }
     return MP.savedVer;
@@ -15467,7 +15486,7 @@ async function loadWorld(){
   for(let attempt=0;attempt<4;attempt++){
     const meta=await get('world/meta'); if(!meta.exists) return null;
     const M=meta.data(); let s='', ok=true;
-    for(let i=0;i<M.parts;i++){ const p=await get('world/p'+i), P=p.exists?p.data():null; if(!P||P.ver!==M.ver){ ok=false; break; } s+=P.s; }
+    for(let i=0;i<M.parts;i++){ const p=await get('world/p'+((M.slot===1?500:0)+i)), P=p.exists?p.data():null; if(!P||P.ver!==M.ver){ ok=false; break; } s+=P.s; }
     if(ok){ MP.savedVer=M.ver; return JSON.parse(s); }
     await sleep(1500);
   }
@@ -15555,7 +15574,7 @@ function applyStructFull(d){
   if(!d.type||!(d.type==='tower'||STRUCT[d.type])) return;
   const o={id:d.id,rot:d.rot,fac:d.fac,owner:d.owner,hp:d.hp,face:d.face,rich:d.rich,current:d.current,ores:d.ores,field:d.field,adit:!!d.adit,aditZ:+d.aditZ||undefined,egg:d.egg};
   if(WORK_IDS.has(d.type)) o.workers=[];
-  if(d.type==='tower') Object.assign(o,{tier:d.tier,fuel:d.fuel,isCapital:!!d.isCapital,ruinName:d.ruinName,guard:d.guard||0});
+  if(d.type==='tower') Object.assign(o,{tier:d.tier,fuel:d.fuel,isCapital:!!d.isCapital,ruinName:d.ruinName,guard:d.guard||0,reserve:d.reserve||0});
   if(d.type==='woodstore') o.store=d.store||0;
   if(d.type==='ruin'){ o.len=d.len; o.h=d.h; o.noClear=true; }
   if(d.type==='treehouse'){ o.len=d.len; o.h=d.h; }
@@ -15567,7 +15586,7 @@ function applyStructUpd(d){
   if(d.fac&&!facById[d.fac]){ MP.waitFac=(MP.waitFac||[]).filter(x=>x.id!==d.id).concat([Object.assign(structFull(s),d)]).slice(-200); return; }
   if(d.hp!==undefined) s.hp=d.hp; if(d.owner!==undefined) s.owner=d.owner; if(d.store!==undefined) s.store=d.store; if(d.rich!==undefined) s.rich=d.rich;
   if(d.egg!==undefined) s.egg=d.egg;
-  if(s.type==='tower') s.guard=d.guard||0;
+  if(s.type==='tower'){ s.guard=d.guard||0; s.reserve=d.reserve||0; }
   const fac=d.fac&&facById[d.fac]?d.fac:null;
   if(s.type==='tower'){
     let rebuild=false;
@@ -15912,6 +15931,7 @@ function loadShared(world,mine,guest){
   if(!P){ player.y=groundAt(player.x,player.z)+0.5; inv.wood=0; }
   // in a shared world you rule your own realm or none
   if(player.fac&&!(facById[player.fac]&&facById[player.fac].ruler===MY_ID)) player.fac=null;
+  if(!player.fac){ const F=factions.find(f=>f.ruler===MY_ID&&!f.fallen&&isFounded(f)); if(F) player.fac=F.id; }
   setRigColors(player.rig,player.fac);
   MP.offers=world.offers||[];
   MP.sent=new Map(); MP.facSent=new Map(); MP.roadsSent=roads.length; MP.roadSeen=new Set(roads.map((r,i)=>i)); MP.pups.clear(); MP.gone=[];
@@ -16928,7 +16948,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};
 })();
-window.realmstead={get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; }}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,
