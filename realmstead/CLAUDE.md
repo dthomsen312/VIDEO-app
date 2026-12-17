@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -20,6 +20,10 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   `docs/superpowers/specs/2026-12-17-river-towns-design.md`).
 - `edits7.py` is world version 25: hillside villages (`parts/hill25.js`, design in
   `docs/superpowers/specs/2026-12-17-hill-villages-design.md`).
+- `edits8.py` is smooth frames (changes no world): the land's heights kept in tiles (`HCache`), and while playing the
+  heavy work is done a few ms a frame as jobs: a chunk's ground (`terrainGen`/`colorGen`, `gJob`), the realms' walls
+  (`wallsGen`, `wallJob`, worked out on the side and swapped in whole), the inns and landing stages (`innJob`). The
+  chunks right round the player, and everything behind the loading card, are still built at once.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -52,7 +56,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 `__pump(n,dt)`; `window.__noDraw=true` skips drawing). Run them one file at a time (`--test-concurrency=1`):
 - Single player: serve a build (`python3 -m http.server 8125 -d public`), then
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`,
-  `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`).
+  `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, and `smooth.test.mjs`: a sprint through two towns where no
+  frame may take long, and the sliced walls and ground must come out as built at once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):
   `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `pvp`).
 - Server alone: `cd server && npm test`.

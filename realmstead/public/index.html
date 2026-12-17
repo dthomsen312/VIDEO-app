@@ -1122,11 +1122,21 @@ function biomeAt(x,z,h,m,sl){
 const terra=new Map(), paths=new Set();
 const gk=(i,j)=>(i+50000)*100003+(j+50000);
 const gkDecode=k=>{ const i=Math.floor(k/100003)-50000; return [i,k-(i+50000)*100003-50000]; };
-let hcache=new Map();
+class HCache{
+  constructor(){ this.t=new Map(); this.k=NaN; this.a=null; this.n=0; }
+  clear(){ this.t.clear(); this.k=NaN; this.a=null; }
+  // (a copy for a town's growth, worked out on the side: see growCity)
+  clone(){ const o=new HCache(); for(const [k,e] of this.t) o.t.set(k,{a:e.a.slice(),u:e.u}); o.n=this.n; return o; }
+  tile(tk){ let e=this.t.get(tk); if(!e){ if(this.t.size>=HC_MAX) this.drop(); e={a:new Float64Array(256).fill(NaN),u:0}; this.t.set(tk,e); } e.u=++this.n; this.k=tk; return this.a=e.a; }
+  // the eighth of the tiles least lately used
+  drop(){ const u=[...this.t.values()].map(e=>e.u).sort((a,b)=>a-b)[this.t.size>>3]; for(const [k,e] of this.t) if(e.u<=u) this.t.delete(k); this.k=NaN; this.a=null; }
+}
+const HC_MAX=4000;
+let hcache=new HCache();
 function gridH(i,j){
-  const k=gk(i,j);
-  let h=hcache.get(k);
-  if(h===undefined){ if(hcache.size>90000) hcache.clear(); h=heightAt(i*CELL,j*CELL); hcache.set(k,h); }
+  const k=gk(i,j), tk=(i>>4)*65536+(j>>4), T=tk===hcache.k?hcache.a:hcache.tile(tk), o=((j&15)<<4)|(i&15);
+  let h=T[o];
+  if(h!==h){ h=heightAt(i*CELL,j*CELL); T[o]=h; }
   // roads are levelled flat across their whole width
   if(roadH.size){ const r=roadH.get(k); if(r) h+=(r[0]-h)*r[1]; }
   return terra.size?h+(terra.get(k)||0):h;
@@ -2276,11 +2286,18 @@ function smoothNormals(geo){
   geo.attributes.normal.needsUpdate=true;
 }
 function buildTerrain(c){
+  const g=terrainGen(c); let r; while(!(r=g.next()).done); const T=r.value, key=SB.key+'|'+claimVersion; colorRun(c,T);
+  c.terrain=T.terrain; c.info=T.info; c.fcell=T.fcell; c.nf=T.nf; c.center=T.center; c.radius=T.radius; c.colorKey=key;
+  return T.terrain;
+}
+// the ground of a chunk, worked out a row at a time (and a reshaped cell at a time where caves and arches are)
+function* terrainGen(c){
   const N=CS, i0=c.cx*N, j0=c.cz*N;
   const pos=[], info=[], fcell=[];
   let hmax=-99, hmin=1e9;
   const P=[0,0,0,0,0,0,0,0,0,0,0,0], S=[0,0,0,0], E=[];
   for(let j=0;j<N;j++) for(let i=0;i<N;i++){
+    if(!i&&j) yield;
     const gi=i0+i, gj=j0+j;
     const h00=gridH(gi,gj), h10=gridH(gi+1,gj), h01=gridH(gi,gj+1), h11=gridH(gi+1,gj+1);
     const X0=gi*CELL, Z0=gj*CELL, X1=X0+CELL, Z1=Z0+CELL;
@@ -2296,6 +2313,7 @@ function buildTerrain(c){
       continue;
     }
     // a reshaped cell: march its tetrahedra through every layer the rock can reach
+    yield;
     let lo=Math.min(h00,h10,h01,h11), hi=Math.max(h00,h10,h01,h11); const sl=lo, sh=hi; let dl=1e9, dh=-1e9;
     for(const [a,b] of [[0,0],[1,0],[0,1],[1,1]]){
       const K=gk(gi+a,gj+b), F=featCols.get(K), ec=editCols.get(K);
@@ -2340,15 +2358,12 @@ function buildTerrain(c){
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
   geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(nf*9),3)); geo.setAttribute('pave',new THREE.BufferAttribute(new Float32Array(nf*3),1));   // (v118) pave: 1 where a town's streets and squares are, for the cobbles
-  geo.computeVertexNormals(); smoothNormals(geo); geo.computeBoundingSphere();
+  geo.computeVertexNormals(); yield; smoothNormals(geo); geo.computeBoundingSphere();
   const mesh=new THREE.Mesh(geo,terrainMat); mesh.receiveShadow=true; mesh.castShadow=true;
-  c.terrain=mesh; c.info=info; c.fcell=fcell; c.nf=nf; c.colorKey='';
-  c.center=new THREE.Vector3(c.cx*CHUNK+CHUNK/2,(hmax+hmin)/2,c.cz*CHUNK+CHUNK/2);
-  c.radius=CHUNK*0.75+Math.max(10,(hmax-hmin)/2+4);
-  colorChunk(c);
-  return mesh;
+  return {terrain:mesh,info,fcell,nf,center:new THREE.Vector3(c.cx*CHUNK+CHUNK/2,(hmax+hmin)/2,c.cz*CHUNK+CHUNK/2),radius:CHUNK*0.75+Math.max(10,(hmax-hmin)/2+4)};
 }
 function buildChunk(c){
+  c.terrainDirty=false;
   const group=new THREE.Group(); group.add(buildTerrain(c));
   c.group=group; buildObjMeshes(c); scene.add(group);
 }
@@ -2357,6 +2372,10 @@ function rebuildTerrain(c){
   c.terrainDirty=false;
   const old=c.terrain; c.group.remove(old); old.geometry.dispose();
   c.group.add(buildTerrain(c));
+  settleObjs(c);
+}
+// the trees, rocks and ore of a chunk settle onto its new ground (and what the ground now covers is gone)
+function settleObjs(c){
   for(const o of c.objs){
     if(o.ore){ if(o.alive&&featAt(o.x,o.z)&&floorAt(o.x,o.y+0.4,o.z)<o.y-0.8){ o.alive=false; o.cleared=true; writeObj(o); } continue; }
     const ny=groundAt(o.x,o.z);
@@ -2424,20 +2443,23 @@ function rockColor(reg,depth,r,out){
   if(depth<0) out.multiplyScalar(clamp(1+depth*0.035,0.6,1));
   return out.multiplyScalar(0.9+r*0.16);
 }
-function colorChunk(c){
-  const info=c.info, a=c.terrain.geometry.attributes.color.array, pos=c.terrain.geometry.attributes.position.array;
+function colorChunk(c){ const key=SB.key+'|'+claimVersion; colorRun(c,c); c.colorKey=key; }
+function colorRun(c,T){ const g=colorGen(c,T); while(!g.next().done); }
+function* colorGen(c,T){
+  const info=T.info, a=T.terrain.geometry.attributes.color.array, pos=T.terrain.geometry.attributes.position.array;
   const x0=c.cx*CHUNK, z0=c.cz*CHUNK;
   const near=claimCircles().filter(t=>{ const r=t.r+2; return t.x+r>x0&&t.x-r<x0+CHUNK&&t.z+r>z0&&t.z-r<z0+CHUNK; });
   const cityNear=CITIES.filter(cc=>{ const r=cc.R+14; return cc.x+r>x0&&cc.x-r<x0+CHUNK&&cc.z+r>z0&&cc.z-r<z0+CHUNK; });
   // (v124) the houses that stand on or beside this piece of land, for the trodden earth at their walls
   const hsNear=[]; for(const cc of cityNear) for(const hh of cc.houses||[]) if(hh.x+12>x0&&hh.x-12<x0+CHUNK&&hh.z+12>z0&&hh.z-12<z0+CHUNK) hsNear.push(hh);
-  const N=c.nf, trailF=c._trailF&&c._trailF.length===N?c._trailF:(c._trailF=new Uint8Array(N)); trailF.fill(0);
+  const N=T.nf, trailF=new Uint8Array(N);
   for(let f=0;f<N;f++){
+    if((f&255)===255) yield;
     const o=f*6, kind=info[o+5];
     if(kind===1){ rockColor(info[o+4],info[o],info[o+3],tmpC); }
     else if(kind===2){ tmpC.copy(EARTH_C).multiplyScalar(0.9+info[o+3]*0.18); }
     else {
-      const pk=c.fcell[f];
+      const pk=T.fcell[f];
       let isPath=paths.size>0&&paths.has(pk)?1:trails.size>0&&trails.has(pk)?2:0;
       // city streets are cobbled; worn trails stop at the walls
       if(cityNear.length){
@@ -2469,6 +2491,7 @@ function colorChunk(c){
     }
     for(let v=0;v<3;v++){ a[f*9+v*3]=tmpC.r; a[f*9+v*3+1]=tmpC.g; a[f*9+v*3+2]=tmpC.b; }
   }
+  yield;
   // soft ground: each corner takes mostly the average of the triangles that meet there, so the land shades in
   // gentle gradients instead of a patchwork of triangles
   { const n=N*3, acc=new Map(), ks=new Int32Array(n);
@@ -2478,7 +2501,8 @@ function colorChunk(c){
   // way the colours are, so the setts thin out into the grass instead of stopping on a triangle's edge
   // (v157, backlog (f) DIRT ROADS: "a flat tan band") a dirt road or worn path is marked below nought (-1), so the same
   // softened value tells the shader where trodden earth is, for its damp patches, grit, pebbles and grassy edges
-  { const pa=c.terrain.geometry.attributes.pave; if(pa){ const pv=pa.array; pv.fill(0);
+  yield;
+  { const pa=T.terrain.geometry.attributes.pave; if(pa){ const pv=pa.array; pv.fill(0);
       { let any=false;
         if(cityNear.length) for(let f=0;f<N;f++){ if(info[f*6+5]) continue; const px=(pos[f*9]+pos[f*9+3]+pos[f*9+6])/3, pz=(pos[f*9+2]+pos[f*9+5]+pos[f*9+8])/3; for(const cc of cityNear) if(paveOne(cc,px,pz)){ pv[f*3]=pv[f*3+1]=pv[f*3+2]=1; any=true; break; } }
         for(let f=0;f<N;f++) if(trailF[f]&&!pv[f*3]){ pv[f*3]=pv[f*3+1]=pv[f*3+2]=-1; any=true; }
@@ -2487,8 +2511,7 @@ function colorChunk(c){
           // (v125) wholly the average: when each triangle kept a quarter of its own value the paving's edge jumped at every triangle's side, and the critic saw "straight mesh-triangle lines" along every path
           for(let i=0;i<n;i++){ const s=acc.get(ks[i]); pv[i]=s[0]/s[1]; } } }
       pa.needsUpdate=true; } }
-  c.terrain.geometry.attributes.color.needsUpdate=true;
-  c.colorKey=SB.key+'|'+claimVersion;
+  T.terrain.geometry.attributes.color.needsUpdate=true;
 }
 const dummy=new THREE.Object3D(), ZERO=new THREE.Matrix4().makeScale(0,0,0);
 const MESH_KEYS=['trunk','dec','decB','decC','pine','rock','bush','fiber','shroom','log','clay','wheat','palm','jungle','cactus','willow','acacia','ice'];
@@ -2778,6 +2801,31 @@ function farLandTick(px,pz){
   FARL.maskTex.needsUpdate=true; FARL.U.maskO.value.set(pcx*CHUNK,pcz*CHUNK);
 }
 function farLandReset(){ if(FARL.mesh){ scene.remove(FARL.mesh); FARL.mesh.geometry.dispose(); FARL.mesh=null; } FARL.job=null; FARL.cx=FARL.cz=1e9; }
+let gJob=null;
+function groundJob(c,kind){
+  const J={c,kind,key:SB.key+'|'+claimVersion,terrain:c.terrain,T:null};
+  if(kind==='color'){ J.T=c; J.g=colorGen(c,c); return J; }
+  c.terrainDirty=false;   // (what is built is the ground as it is now: a change made meanwhile marks it again)
+  J.g=(function*(){ J.T=yield* terrainGen(c); yield; yield* colorGen(c,J.T); })();
+  return J;
+}
+function groundDone(J){
+  const c=J.c, T=J.T;
+  if(J.kind==='color'){ if(c.terrain===J.terrain) c.colorKey=J.key; return; }
+  const fresh=chunks.get(ck(c.cx,c.cz))===c&&(J.kind==='build'?!c.group:c.group&&c.terrain===J.terrain);
+  if(!fresh){ T.terrain.geometry.dispose(); return; }
+  if(J.kind==='build'){ c.group=new THREE.Group(); c.group.add(T.terrain); }
+  else { c.group.remove(J.terrain); J.terrain.geometry.dispose(); c.group.add(T.terrain); }
+  c.terrain=T.terrain; c.info=T.info; c.fcell=T.fcell; c.nf=T.nf; c.center=T.center; c.radius=T.radius; c.colorKey=J.key;
+  if(J.kind==='build'){ buildObjMeshes(c); scene.add(c.group); } else settleObjs(c);
+}
+// a few ms of the job a frame (more for the ground right round the player, where a change should show at once)
+function groundRun(pcx,pcz){
+  const J=gJob, dx=J.c.cx-pcx, dz=J.c.cz-pcz, d2=dx*dx+dz*dz;
+  if(d2>(LOAD_R+1)*(LOAD_R+1)){ gJob=null; if(J.kind!=='color'){ if(J.T) J.T.terrain.geometry.dispose(); if(J.kind==='rebuild') J.c.terrainDirty=true; } return; }
+  const ms=d2<=2?12:d2<=8?8:5, t0=performance.now();   // (more when the land being built is near: it has fallen behind)
+  for(;;){ const r=J.g.next(); if(r.done){ gJob=null; groundDone(J); return; } if(performance.now()-t0>=ms) return; }
+}
 function streamChunks(px,pz,budget){
   const pcx=Math.floor(px/CHUNK), pcz=Math.floor(pz/CHUNK);
   const want=[];
@@ -2786,8 +2834,10 @@ function streamChunks(px,pz,budget){
   let built=0;
   for(const w of want){
     const c=chunkAt(w[1],w[2]);
-    if(!c.group){ if(built>=budget) break; buildChunk(c); built++; }
-    if(!c.decor&&w[0]<=DECOR_R*DECOR_R&&built<budget+1){ const _t=performance.now(); buildDecor(c); const _d=performance.now()-_t; PROF.decorN=(PROF.decorN||0)+1; PROF.decorMs=(PROF.decorMs||0)+_d; if(_d>(PROF.decorMax||0)) PROF.decorMax=_d; built++; }   // (v125) timed: realmstead.prof.decorMax should stay well under the 100 ms rule
+    if(!c.group){
+      if(budget<=1&&w[0]>2){ if(!gJob) gJob=groundJob(c,'build'); break; }
+      if(built>=budget) break; buildChunk(c); built++; }
+    if(!c.decor&&w[0]<=DECOR_R*DECOR_R&&built<(budget<=1?1:budget+1)){ const _t=performance.now(); buildDecor(c); const _d=performance.now()-_t; PROF.decorN=(PROF.decorN||0)+1; PROF.decorMs=(PROF.decorMs||0)+_d; if(_d>(PROF.decorMax||0)) PROF.decorMax=_d; built++; }   // (v125) timed: realmstead.prof.decorMax should stay well under the 100 ms rule
   }
   for(const c of chunks.values()){
     const dx=c.cx-pcx, dz=c.cz-pcz, d2=dx*dx+dz*dz;
@@ -2797,11 +2847,18 @@ function streamChunks(px,pz,budget){
   let rc=0; const keyNow=SB.key+'|'+claimVersion;
   for(const w of want){
     const c=chunks.get(ck(w[1],w[2])); if(!c||!c.group) continue;
-    if(c.terrainDirty){ rebuildTerrain(c); rc++; }
-    if(c.colorKey!==keyNow){ colorChunk(c); rc++; }
+    if(budget<=1){ if(!gJob&&c.terrainDirty) gJob=groundJob(c,'rebuild'); }
+    else {
+      if(c.terrainDirty){ if(built>=budget) continue; rebuildTerrain(c); built++; rc++; }
+      if(c.colorKey!==keyNow){ colorChunk(c); rc+=2; }
+    }
     if(c.objKey!==SB.key){ colorObjs(c); rc++; }
     if(c.decor&&c.decorKey!==SB.key){ colorDecor(c); rc++; }
     if(rc>=4) break;
+  }
+  if(budget<=1){
+    if(!gJob) for(const w of want){ const c=chunks.get(ck(w[1],w[2])); if(c&&c.group&&c.colorKey!==keyNow){ gJob=groundJob(c,'color'); break; } }
+    if(gJob) groundRun(pcx,pcz);
   }
 }
 function cullChunks(){
@@ -3746,9 +3803,20 @@ function rampAt(e,ey){
 }
 // the fire whose claim a circle belongs to: its tier sets how strong the wall is
 const circleTier=t=>t.t?t.t.tier:Math.max(0,...towers.filter(o=>o.fac===t.fac&&o.r>0&&Math.hypot(o.x-t.x,o.z-t.z)<NEIGHBOURHOOD).map(o=>o.tier));
-function rebuildWalls(){ const _t0=performance.now();
-  for(const m of wallMeshes){ scene.remove(m); if(m.dispose) m.dispose(); }
-  wallMeshes=[]; wallGrid=new Map(); rampGrid=new Map(); gates=[];
+let wallJob=null;
+function rebuildWalls(){ const J=wallJobNew(); while(!wallRun(J,1e9)); wallsFor=J.v; }
+function wallJobNew(){ wallJob=null; wallsFor=-2; return {g:wallsGen(),st:[[],new Map(),new Map(),[]],v:claimVersion}; }
+// a slice of the work: the new walls are in place only while it runs (and for good once they are whole)
+function wallRun(J,ms){
+  const old=[wallMeshes,wallGrid,rampGrid,gates]; [wallMeshes,wallGrid,rampGrid,gates]=J.st; let done=false;
+  try{ const t0=performance.now(); do{ if(J.g.next().done){ done=true; break; } } while(performance.now()-t0<ms); }
+  catch(e){ if(wallJob===J) wallJob=null; throw e; }
+  finally{ J.st=[wallMeshes,wallGrid,rampGrid,gates]; if(!done) [wallMeshes,wallGrid,rampGrid,gates]=old; }
+  if(!done) return false;
+  for(const m of old[0]){ scene.remove(m); if(m.dispose) m.dispose(); }
+  return true;
+}
+function* wallsGen(){ const _t0=performance.now();
   for(const c of CITIES) for(const r of (c.ramps||[])) gridAdd(rampGrid,r,r.hx+1);
   const segs=[], tall=[], posts=[], flags=[], steps=[], rails=[], stones=[];
   const add=w=>{ const k=(Math.floor(w.x/WG)+5000)*10007+(Math.floor(w.z/WG)+5000); let L=wallGrid.get(k); if(!L){ L=[]; wallGrid.set(k,L); } L.push(w); };
@@ -3757,6 +3825,7 @@ function rebuildWalls(){ const _t0=performance.now();
     const big=circleTier(t)>=3, r=t.r-(big?1.1:0.8), n=Math.max(12,Math.ceil(Math.PI*2*r/2.2)), da=6.2832/n, segLen=6.2832*r/n+0.3;
     const ng=t.t?2+Math.floor(Math.min(t.t.tier,8)/2):1, g0=hash2(Math.round(t.x),Math.round(t.z),61)*6.283, gapHalf=2.3/r;
     const gateA=[]; for(let i=0;i<ng;i++) gateA.push(g0+i*6.283/ng);
+    yield;
     let run=0; const ring=new Map(), stairReq=[];
     // no loose walls in open country: only a fire's own circle is walled (not the land its farms and works add), and
     // a stretch shorter than about 15 m, left over where claims meet, is not built at all
@@ -3838,7 +3907,7 @@ function rebuildWalls(){ const _t0=performance.now();
       return y>=s.y1-0.4; };
     // (each stair is tried once: the answer is kept for later rebuilds, as claims grow during play)
     const climbs=s=>{ const k=Math.round(s.x*2)+","+Math.round(s.z*2)+","+Math.round(s.y1*2); let v=stairOK.get(k); if(v===undefined){ v=climbs0(s); stairOK.set(k,v); } return v; };
-    const _tc=performance.now(); const gone=new Set(); for(const s of steps) if(s.rail&&!climbs(s)) gone.add(s); wallDebugClimb=performance.now()-_tc;
+    const _tc=performance.now(); const gone=new Set(); for(const s of steps) if(s.rail){ if(!climbs(s)) gone.add(s); yield; } wallDebugClimb=performance.now()-_tc;
     if(gone.size){
       for(const L of rampGrid.values()) for(let i=L.length-1;i>=0;i--) if(gone.has(L[i])) L.splice(i,1);
       const cols=new Set(); for(const s of gone) for(const w of s.cols||[]) cols.add(w);
@@ -3869,7 +3938,7 @@ function rebuildWalls(){ const _t0=performance.now();
   if(rm){ railList.forEach((q,i)=>rm.setColorAt(i,tmpC.set(i%2?'#7a5a3e':'#6b4f37'))); rm.instanceColor.needsUpdate=true; }
   const fm=mk(gateFlagGeo,gateFlagMat,flags,f=>{ dummy.position.set(f.x,f.y,f.z); dummy.rotation.set(0,f.rot,0); dummy.scale.set(1,1,1); });
   if(fm){ flags.forEach((f,i)=>fm.setColorAt(i,tmpC.set(facById[f.fac].color))); fm.instanceColor.needsUpdate=true; }
-  wallsFor=claimVersion; wallDebug={tall,steps,ms:performance.now()-_t0,climbMs:wallDebugClimb};
+  wallDebug={tall,steps,ms:performance.now()-_t0,climbMs:wallDebugClimb};
 }
 function nearestGate(m,fac,gx,gz){
   let best=null,bs=1e12;
@@ -4625,7 +4694,7 @@ function growCity(c){ if(growJob) growStep(1e9); c.capNow=true; if(GEN>=14) mtnB
   // during play the new town is laid out a few milliseconds each frame on a copy of the city (its own colliders and
   // height cache, put in place only while it is being worked on), and swapped in whole once it is done
   if(running&&GEN>=9&&CITIES.includes(c)){ const grid=new Map(); for(const [k,L] of cityGrid) grid.set(k,L.slice()); const n=Object.create(c);
-    growJob={c,n,idx:CITIES.indexOf(c),G:cityLayoutGen(n),grid,cache:new Map(hcache),t0:performance.now(),slices:0,maxMs:0,work:0}; return; }
+    growJob={c,n,idx:CITIES.indexOf(c),G:cityLayoutGen(n),grid,cache:hcache.clone(),t0:performance.now(),slices:0,maxMs:0,work:0}; return; }
   const G=PROF.grow={}, t0=performance.now(); let t=t0; const lap=k=>{ const n=performance.now(); G[k]=Math.round(n-t); t=n; };
   cityLayout(c); lap("layout"); growRest(c,lap); G.total=Math.round(performance.now()-t0); }
 // (world version 14 on) when a town grows, the slope it eases into the land moves out with it, and a road that ran over
@@ -8116,18 +8185,18 @@ function baseReset(seed){
   for(const o of [...faded]) unfade(o);
   for(const c of chunks.values()) disposeChunk(c);
   for(const sc of superChunks.values()) for(const k in sc.meshes) scDrop(k,sc.meshes[k]); superChunks.clear();
-  chunks.clear(); hcache.clear(); clearZones=[]; pendingHarvest=new Map(); respawnList.length=0;
+  chunks.clear(); gJob=null; hcache.clear(); clearZones=[]; pendingHarvest=new Map(); respawnList.length=0;
   for(const s of structs) if(s.group) scene.remove(s.group);
   for(const m of mobs) if(m.rig) scene.remove(m.rig.g);
   for(const fl of flocks) for(const b of fl.birds) scene.remove(b.g);
   if(player&&player.rig) scene.remove(player.rig.g);
   structs=[]; towers=[]; mobs=[]; vents=[]; flocks=[]; factions=[]; facById={}; rel={}; pacts={}; embargo={}; chronicle=[]; notesList=[]; claimVersion++; duel=null; structSeq=0; structById.clear();
-  for(const m of wallMeshes) scene.remove(m); wallMeshes=[]; wallGrid=new Map(); gates=[]; wallsFor=-1; stairOK.clear(); if(signGroup){ scene.remove(signGroup); signGroup=null; } signFor=-1; lastTown=null; if(bobber){ bobber.visible=false; if(bobber.line) bobber.line.visible=false; } OLD_BIAS=false; GEN=25; fieldGen();
+  for(const m of wallMeshes) scene.remove(m); wallMeshes=[]; wallGrid=new Map(); gates=[]; wallsFor=-1; wallJob=null; stairOK.clear(); if(signGroup){ scene.remove(signGroup); signGroup=null; } signFor=-1; lastTown=null; if(bobber){ bobber.visible=false; if(bobber.line) bobber.line.visible=false; } OLD_BIAS=false; GEN=25; fieldGen();
   edits.clear(); editCols.clear(); featCols.clear(); regGen.clear(); regReady.clear(); psCache.clear(); features=[]; NOFEAT=[]; blocks.clear(); blocksDirty=true; roadH.clear(); claimCache.v=-1;
   clearCities(); caves23Clear();
   colony=newColony(); skills=newSkills(); terra.clear(); paths.clear(); flowCache.clear(); foam.length=0;
   roads=[]; trails.clear(); roadQueue=[]; relayJob=null; crownFac=null; discReset(); BIGMAP.roadKey=''; caravanQueue=[]; routeCache.clear(); peaks=[]; roadJoinRounds=0; roadSpurs=false; roadsSmoothed=false; smoothJob=null; smoothFull=true; smoothZ=null; roadJoinTried=new Set(); FAR=[]; GREAT=null; UNION=null;
-  for(const n of [...INNS,...DOCKS]) if(n.mesh) scene.remove(n.mesh); INNS=[]; DOCKS=[]; innGrid=new Map(); if(player&&player.boat){ player.boat=null; } if(boatMesh) boatMesh.visible=false; JOBRT.clear();
+  for(const n of [...INNS,...DOCKS]) if(n.mesh) scene.remove(n.mesh); INNS=[]; DOCKS=[]; innJob=null; innGrid=new Map(); if(player&&player.boat){ player.boat=null; } if(boatMesh) boatMesh.visible=false; JOBRT.clear();
   time=0.1; timeSpeed=1; SB.key='';
   weather={kind:'clear',until:0.3,amt:0};
   for(const r of RES) inv[r]=0; for(const k in stash) delete stash[k];
@@ -10822,13 +10891,19 @@ let INNS=[], DOCKS=[], innScanT=0;
 const INN_A=['Green','Red','Golden','Laughing','Sleeping','Crooked','Silver','Old','Wandering','Drowned','Black','Merry'];
 const INN_B=['Boar','Stag','Goose','Lantern','Wheel','Crown','Fox','Anvil','Ferryman','Hound','Kettle','Harp'];
 const TRAVEL_KIND={inn:{icon:'🍺',name:'Inn'},stable:{icon:'🐴',name:'Stable'},coach:{icon:'🚌',name:'Coach house'},dock:{icon:'⛵',name:'Landing stage'}};
-function innScan(){
+let innJob=null;
+function innScan(){ if(innJob){ while(!innJob.next().done); innJob=null; } const g=innScanGen(); while(!g.next().done); }
+function innStep(ms){ if(!innJob) innJob=innScanGen(); const t0=performance.now(), n0=INNS.length; let done=false;
+  do{ if(innJob.next().done){ done=true; break; } } while(performance.now()-t0<ms);
+  if(done) innJob=null; if(INNS.length!==n0) innGridBuild(); return done; }
+function* innScanGen(){
   for(const r of roads){
     if(r.innDone||!r.pts||r.pts.length<2||r.mtn) continue; r.innDone=true;
     let acc=0;
     for(let k=1;k<r.pts.length;k++){
       const [ax,az]=r.pts[k-1], [bx,bz]=r.pts[k], L=Math.hypot(bx-ax,bz-az); acc+=L; if(acc<300) continue;
       if(CITIES.some(c=>Math.hypot(c.x-bx,c.z-bz)<c.R+110)||INNS.some(n=>Math.hypot(n.x-bx,n.z-bz)<240)) continue;
+      yield;
       const dirx=(bx-ax)/L, dirz=(bz-az)/L;
       for(const side of [1,-1]){
         const x=bx+dirz*side*12, z=bz-dirx*side*12; let ok=true;
@@ -10853,14 +10928,14 @@ function innScan(){
   // landing stages: a shore near a town or an inn
   const near=[...CITIES.map(c=>({x:c.anchor.x,z:c.anchor.z,R:c.R+60,city:c})),...INNS.map(n=>({x:n.x,z:n.z,R:70,inn:n}))];
   for(const s of near){
-    if(s.dockDone) continue; const key=s.city||s.inn; if(key.dockDone) continue; key.dockDone=true;
-    let best=null;
+    if(s.dockDone) continue; const key=s.city||s.inn; if(key.dockDone) continue; key.dockDone=true; yield;
+    let best=null, q=0;
     // (owner, 14 Nov: "Yes, a harbour") a far realm's town that no road could reach looks much further for a shore: its
     // landing stage is its harbour, with a road laid down to it from the town, so it is reached by boat
     const C=s.city, lone=GEN>=15&&C&&C.t&&String(C.t.fac).startsWith('far')&&!roads.some(r=>!r.mtn&&r.pts.some(p=>Math.hypot(p[0]-C.x,p[1]-C.z)<C.R+12)), RS=lone?C.R+520:s.R;
     // a harbour found before (kept in the save) stands where it stood: the road since laid to it must not move it
     if(C&&C.harbour){ const x=C.harbour.x, z=C.harbour.z; let face=Math.atan2(x-C.x,z-C.z); for(let b=0;b<6.283;b+=0.52) if(groundAt(x+Math.cos(b)*3.5,z+Math.sin(b)*3.5)<-1.4&&groundAt(x+Math.cos(b)*9,z+Math.sin(b)*9)<-1.4){ face=Math.atan2(Math.cos(b),Math.sin(b)); break; } best={x,z,y:Math.max(0.05,groundAt(x,z)),face,old:true}; }
-    for(let r=8;r<RS&&!best;r+=r>s.R?8:4) for(let a=0;a<6.283&&!best;a+=r>s.R?0.09:0.2){ const x=s.x+Math.cos(a)*r, z=s.z+Math.sin(a)*r, g=groundAt(x,z);
+    for(let r=8;r<RS&&!best;r+=r>s.R?8:4) for(let a=0;a<6.283&&!best;a+=r>s.R?0.09:0.2){ if((++q&7)===0) yield; const x=s.x+Math.cos(a)*r, z=s.z+Math.sin(a)*r, g=groundAt(x,z);
       if(g<0.05||g>2.5||slopeAt(x,z)>0.5||cityOf(x,z,-3)) continue;
       for(let b=0;b<6.283;b+=0.52){ const wx=x+Math.cos(b)*3.5, wz=z+Math.sin(b)*3.5; if(groundAt(wx,wz)<-1.4&&groundAt(x+Math.cos(b)*9,z+Math.sin(b)*9)<-1.4){ best={x,z,y:g,face:Math.atan2(wx-x,wz-z)}; break; } } }
     if(best){ DOCKS.push({x:best.x,z:best.z,y:best.y,face:best.face,harbour:lone||best.old?C:undefined,stations:[{kind:'dock',x:best.x,z:best.z,y:best.y,dock:true}]});
@@ -10919,9 +10994,11 @@ function dockMesh(d){
 }
 let travelT=0;
 function travelTick(dt){
-  travelT+=dt; if(travelT<1) return; travelT=0;
   // inns are raised once the roads are all laid and eased: a road laid later beside one would move the ground under it
-  if(net.guest()||(!roadQueue.length&&roadsSmoothed)){ const nInn=INNS.length; innScan(); if(INNS.length!==nInn) innGridBuild(); }
+  const innOK=net.guest()||(!roadQueue.length&&roadsSmoothed);
+  if(innJob&&innOK) innStep(3);
+  travelT+=dt; if(travelT<1) return; travelT=0;
+  if(!innJob&&innOK) innStep(3);
   for(const n of INNS) if(!n.mesh&&Math.abs(n.x-player.x)+Math.abs(n.z-player.z)<260) innMesh(n);
   for(const d of DOCKS) if(!d.mesh&&Math.abs(d.x-player.x)+Math.abs(d.z-player.z)<220) dockMesh(d);
   // a hired horse goes home when its day is up and you are off it
@@ -15364,8 +15441,10 @@ function render(dt){ rtMark(); introTick(dt);
     if(h&&FPON){ SEE.cutY.value=1e6; SEE.cutN.value.set(-1,-1,-1); cutDress(null); cutRings([]); } }
   rtMark('camera');   // (v123) a clean cut, and a smaller one: the speckled rim showed as a dotted patch on any wall the lens passed close to
   const focusX=running?player.x:TV.fx, focusZ=running?player.z:TV.fz;
-  TEXU.uWin.value=SB.w; farForest(focusX,focusZ,running?1.2:3); streamChunks(focusX,focusZ,running?2:3); rtMark('chunks');
-  wallTimer-=dt; if(wallsFor!==claimVersion&&wallTimer<=0){ wallTimer=0.5; rebuildWalls(); }
+  TEXU.uWin.value=SB.w; farForest(focusX,focusZ,running?1.2:3); streamChunks(focusX,focusZ,running?1:3); rtMark('chunks');
+  wallTimer-=dt;
+  if(wallJob){ const J=wallJob; if(wallRun(J,running?3:12)){ wallJob=null; if(wallsFor===-2) wallsFor=J.v; } }
+  else if(wallsFor!==claimVersion&&wallTimer<=0){ wallTimer=0.5; wallJob=wallJobNew(); }
   rtMark('walls'); growStep(6); rtMark('grow'); meshJobsTick(); townBannerTick(); signpostTick(dt); cityDetailTick(dt); fishingTick(dt); rtMark('towns');
   if(!net.active||net.isHost){ processRoads(running?4:12); processCaravans(3); } rtMark('roads');
   if(player){ discTick(dt); stepMap(minimap,10); mapPrewarm(); } rtMark('maps');
@@ -16783,7 +16862,7 @@ function startGame(setup,msg){
   // building a new world takes some seconds: a loading card shows meanwhile (the world is made just after it paints)
   requestLock(); $("loading").hidden=false;
   return new Promise(done=>
-  setTimeout(()=>{ const _ts=performance.now(); try{ setup(); } finally { $('loading').hidden=true; PROF.total=performance.now()-_ts; }
+  setTimeout(()=>{ const _ts=performance.now(); try{ setup(); try{ rebuildWalls(); }catch(e){ console.error(e); } } finally { $('loading').hidden=true; PROF.total=performance.now()-_ts; }
     hideOverlay('title'); $('hud').hidden=false; running=true; paused=false; autosaveTimer=120;
     QUAL.clock=0; QUAL.slow=QUAL.easy=0; QUAL.chk=0;   // (v124) a fresh start for the drawing-size steps: no verdict in a world's first seconds (see qualityTick)
     if(msg) note(msg,'#d8ae57',true);
@@ -17353,7 +17432,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};
 })();
-window.realmstead={tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,
