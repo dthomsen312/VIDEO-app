@@ -1,0 +1,11 @@
+// The live site. Same Worker and worlds as wrangler.jsonc, but the game's files come from KV (deploy.sh uploads
+// them and passes SITE_VER), because static-asset uploads don't get through this project's network setup.
+{
+  "name": "realmstead",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "kv_namespaces": [{ "binding": "SITE", "id": "871d3dd9c7174d019495940d6acfc740" }],
+  "durable_objects": { "bindings": [{ "name": "WORLDS", "class_name": "World" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }],
+  "observability": { "enabled": true }
+}
