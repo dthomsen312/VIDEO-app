@@ -1,0 +1,11 @@
+{
+  // Realmstead: the game page and its art, plus one Durable Object per shared world
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "realmstead",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "../public", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "WORLDS", "class_name": "World" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }],
+  "observability": { "enabled": true }
+}
