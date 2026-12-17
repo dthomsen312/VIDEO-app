@@ -40,7 +40,7 @@ function world23(base){
   const S=spawnPt, sites=[], links=[]; TAKEN23=sites; const t0=performance.now();
   const free=(x,z,R,gap)=>sites.every(s=>Math.hypot(s.x-x,s.z-z)>s.R+R+gap);
   const H=heightAt, avoidOf=(a,b)=>(x,z)=>{ for(const s of sites) if(s!==a&&s!==b&&(s.x-x)*(s.x-x)+(s.z-z)*(s.z-z)<(s.R+26)*(s.R+26)) return true; return false; };
-  const tryAt=(kind,x,z,from,gap,lim)=>{ const c=findCitySite(x,z,kind,S); if(!c||!free(c.x,c.z,cityK(kind).R,gap)||(c.h>58&&gap>200)) return null; const s={x:c.x,z:c.z,h:c.h,kind,R:cityK(kind).R,an:[]}; if(from){ sites.push(s); const w=way23(from.x,from.z,s.x,s.z,H,avoidOf(from,s),lim||16000); sites.pop(); if(!w) return null; s.way=w; } return s; };
+  const tryAt=(kind,x,z,from,gap,lim,find)=>{ const c=(find||findCitySite)(x,z,kind,S); if(!c||!free(c.x,c.z,cityK(kind).R,gap)||(c.h>58&&gap>200)) return null; const s={x:c.x,z:c.z,h:c.h,kind,R:cityK(kind).R,an:[]}; if(c.rv) s.rv=1; if(from){ sites.push(s); const w=way23(from.x,from.z,s.x,s.z,H,avoidOf(from,s),lim||16000); sites.pop(); if(!w) return null; s.way=w; } return s; };
   // the four seats, each in its own quarter of the land
   const caps=FACTION_DEFS.map((d,i)=>{ const kind=d.id==='dom'?'empire':cityKindFor(d.tier), a0=base+i*1.5+(hash2(i,5,7)-0.5)*0.6, D=SPREAD23[d.id]+hash2(i,9,9)*120; let s=null;
     for(let q=0;q<9&&!s;q++){ const a=a0+(q%2?1:-1)*Math.ceil(q/2)*0.28, dd=D*(1+(q>4?0.12:0)); s=tryAt(kind,S.x+Math.cos(a)*dd,S.z+Math.sin(a)*dd,q<7&&sites.length?sites.slice().sort((m,n)=>Math.hypot(m.x-S.x-Math.cos(a)*dd,m.z-S.z-Math.sin(a)*dd)-Math.hypot(n.x-S.x-Math.cos(a)*dd,n.z-S.z-Math.sin(a)*dd))[0]:S,q<6?300:140,70000); }
@@ -48,7 +48,10 @@ function world23(base){
   // each realm's own towns, on the far side of its country as often as the near
   const plan={dom:['town','village'],vael:['town','village'],sun:['village'],hollow:['village']}, rest=[];
   FACTION_DEFS.forEach((d,i)=>{ const cap=caps[i]; if(!cap) return; plan[d.id].forEach((kind,k)=>{ const K=cityK(kind), out=Math.atan2(cap.z-S.z,cap.x-S.x); let s=null;
-    for(let q=0;q<10&&!s;q++){ const a=out+(k?1:-1)*(0.7+hash2(i,k+q*7,61)*1.2)+q*1.1*(k?1:-1), dd=cap.R+K.R+330+hash2(i,k+q*7,62)*230-q*8; s=tryAt(kind,cap.x+Math.cos(a)*dd,cap.z+Math.sin(a)*dd,cap,q<7?270:170); }
+    const at=q=>{ const a=out+(k?1:-1)*(0.7+hash2(i,k+q*7,61)*1.2)+q*1.1*(k?1:-1), dd=cap.R+K.R+330+hash2(i,k+q*7,62)*230-q*8; return [cap.x+Math.cos(a)*dd,cap.z+Math.sin(a)*dd]; };
+    // (world version 24) first, near the places it would be looked for, a river running past: a town is set astride it
+    if(GEN>=24&&d.id!=='sun'&&RIV24[kind]) for(let q=0;q<4&&!s;q++) s=tryAt(kind,...at(q),cap,270,undefined,findRiverSite24);
+    for(let q=0;q<10&&!s;q++) s=tryAt(kind,...at(q),cap,q<7?270:170);
     if(s){ s.fac=d.id; s.grid=d.id==='sun'; sites.push(s); rest.push(s); } }); });
   // which towns a road joins: neighbours with no third town between them; every town gets two ways out where the land lets it
   const N=sites.length, D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z), E=[]; for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){ const d=D(sites[i],sites[j]); if(!sites.some((s,k)=>k!==i&&k!==j&&Math.max(D(s,sites[i]),D(s,sites[j]))<d*0.94)) E.push([d,i,j]); } E.sort((a,b)=>a[0]-b[0]);
@@ -65,6 +68,7 @@ function world23(base){
     else { if(cas&&B.length){ const b=B.slice().sort((p,q)=>angd23(p.a,Math.PI/2)-angd23(q.a,Math.PI/2))[0]; if(angd23(b.a,Math.PI/2)<1.25) b.g=Math.PI/2; }
       for(const b of B){ if(b.g!==undefined) continue; let n=null, nd=9; for(const a of A){ const d=angd23(a,b.a); if(d<nd){ nd=d; n=a; } } if(nd<sep) b.g=n; else { A.push(b.a); b.g=b.a; } }
       if(A.length<2&&s.kind!=='village') A.push(ang23(A[0]+Math.PI+(hash2(Math.round(s.x),3,9)-0.5)*0.8)); }
+    if(s.rv) riverGates24(s,A,B);
     s.an=A.map(a=>Math.round(a*1e4)/1e4); for(const b of B) if(b.l.i===i) b.l.gi=b.g; else b.l.gj=b.g; });
   TAKEN23=null; world23.ms=Math.round(performance.now()-t0); for(const l of links) delete l.w;
   return {caps,rest,sites,links};
@@ -144,7 +148,7 @@ function cutRoads23(c){
 // the realms' towns, raised where the plan put them
 function towns23(W){
   for(const s of W.rest){ const d=FACTION_DEFS.find(f=>f.id===s.fac);
-    const city=makeCity(s.x,s.z,s.kind,s.h,null,0,{an:s.an,grid:s.grid}); barCity(city); hcache.clear(); clearCityGround(city);
+    const city=makeCity(s.x,s.z,s.kind,s.h,null,0,{an:s.an,grid:s.grid,rv:s.rv}); barCity(city); hcache.clear(); clearCityGround(city);
     const t=addStruct('tower',s.x,s.z,{fac:d.id,tier:s.kind==='town'?3:2,city}); city.t=t; s.city=city; cityLayout(city); buildCityMesh(city); updateClaim(t,true);
     const at=()=>city.nodes.length?city.nodes[(Math.random()*city.nodes.length)|0]:city;
     for(let n=0;n<(s.kind==='town'?4:2);n++){ const p=at(); spawnUnit('soldier',d.id,p.x,p.z,'patrol'); }

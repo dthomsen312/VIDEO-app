@@ -7,8 +7,8 @@ Design and plan: `docs/superpowers/specs/2026-12-17-realmstead-online-design.md`
 The critic's notes on the first hour, collision and towns: `docs/critique/2026-12-17-critic-playthrough.md`.
 
 ## Build
-`python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py` in
-order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
+`edits6.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -16,9 +16,12 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   `window.claude` room/db/user), joining by link, troops for every player, realms that defend themselves while
   their ruler is away, war, duels and host handover.
 - `edits5.py` is the critic's fixes (movement through walls, steep faces) and save fixes.
+- `edits6.py` is world version 24: river towns (`parts/river24.js`, design in
+  `docs/superpowers/specs/2026-12-17-river-towns-design.md`).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
+- `river24.js` river towns: where a town may stand astride a river, its channel, quays, bridge and water gates.
 - `caves23.js` caves. `theft.js` home chests, witnesses, guards. `beast.js` animals.
 - `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
 - `online.js` the connection to a world on the site. `server/` the Worker (`src/index.js`) and the world (`src/world.js`).
@@ -32,7 +35,8 @@ through `net.req` → `hostReq`. The world is saved in the Durable Object as `wo
 
 ## Rules to keep
 - `GEN` is the world version. Anything that changes how land is generated must only apply from a new version
-  (now 23), so saved and shared worlds load exactly as they were. Saves write `v`.
+  (now 24), so saved and shared worlds load exactly as they were. Saves write `v`.
+  `tests/play/river.test.mjs` loads a saved version-23 world (`tests/play/fixtures/`) and checks nothing moved.
 - A world is made only from its seed. Towns save their gate angles (`an`); everything else about them is worked out
   again. Roads are saved to the centimetre (a whole-metre save moved their verges).
 - Nothing is placed in a town without passing `fits23`. Streets and walls never move as a town grows; more plots fill.
@@ -43,7 +47,8 @@ through `net.req` → `hostReq`. The world is saved in the Durable Object as `wo
 Tests need Node 22, Playwright and Chromium. They serve a build and drive real pages (`tests/init.js` gives
 `__pump(n,dt)`; `window.__noDraw=true` skips drawing). Run them one file at a time (`--test-concurrency=1`):
 - Single player: serve a build (`python3 -m http.server 8125 -d public`), then
-  `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`).
+  `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`,
+  `teach.test.mjs`, `river.test.mjs`).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):
   `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `pvp`).
 - Server alone: `cd server && npm test`.

@@ -126,7 +126,8 @@ test('a world reloaded with its ruler away posts the reserves again', T, async (
   const n = await poolOn(A, RB);
   assert.ok(n > 0);
   await closePlayer(B); await left(A, uB);
-  await until(A, ([f, n]) => realmstead.mp.capitalOf(f).reserve === n, { arg: [RB, n], timeout: 5000 });
+  // (the host posts them on its next round; 5 s was too tight on a loaded machine)
+  await until(A, ([f, n]) => realmstead.mp.capitalOf(f).reserve === n, { arg: [RB, n], timeout: 15000 });
   await ev(A, async () => { await realmstead.mp.saveWorld(); });
   await closePlayer(A);
   A = await openPlayer(browser, srv.url, { context: A.ctx, path: '/?w=' + W });

@@ -59,6 +59,7 @@ function plan23(c){
     const r0=c.castle?c.ring:c.ring-2, bump=(d,a,b)=>{ if(d<=a||d>=b) return 0; const u=Math.sin(Math.PI*(d-a)/(b-a)); return u*u; };
     const legs=c.innerR?[[r0+6,c.innerR-15],[c.innerR+15,R-24]]:[[r0+6,R-24]];
     const bends=A.map((a,i)=>legs.map(()=>(c.castle&&i===0?0:(r()<0.5?-1:1)*(3+r()*(c.kind==='village'?4:6)))));
+    if(c.rv24) A.forEach((a,i)=>{ if(angd23(a,c.rv24.an)<1e-3) bends[i]=bends[i].map(()=>0); });   // (world version 24: the bridge street runs straight)
     const wayA=(i,d)=>{ let off=0; legs.forEach((l,k)=>{ off+=bends[i][k]*bump(d,l[0],l[1]); }); return A[i]+off/Math.max(20,d); };
     const END=hasWall?R+12:R+10;
     A.forEach((a,i)=>{ const p=[], s0=c.castle&&i===0?c.castle+1:r0; for(let d=s0;d<END+3;d+=3) p.push(pol(wayA(i,Math.min(d,END)),Math.min(d,END))); street(p,c.castle&&i===0?wMain+2.4:wMain,'main',{a,out:true,i}); });
@@ -80,6 +81,7 @@ function plan23(c){
     if(c.kind==='village'&&N){ const a0=S2[0], a1=N>1?S2[1]:S2[0]+6.2832, wide=S2.map((a,i)=>[a,(i+1<N?S2[i+1]:S2[0]+6.2832)-a]).sort((p,q)=>q[1]-p[1])[0];
       const a=wide[0]+wide[1]*0.5, sg=r()<0.5?-1:1, p=[]; for(let j=0;j<=12;j++){ const t=j/12; p.push(pol(a+sg*0.5*t*t,r0+(R-14-r0)*t)); } street(p,wLane,'lane'); }
   }
+  if(c.rv24) riverPlan24(c,st);   // (world version 24: a river town's streets stop at its quays, but for the bridge street)
   // the chart: metres from each spot to the nearest street's edge (below nought: on the street)
   const L=Math.ceil(R+17), n=2*L+1, sd=new Float32Array(n*n).fill(9);
   for(const s of st){ const hw=s.w/2, M=hw+8.5; for(let q=0;q<s.p.length-1;q++){ const [ax,az]=s.p[q], [bx,bz]=s.p[q+1], dx=bx-ax, dz=bz-az, l2=dx*dx+dz*dz||1;
@@ -105,6 +107,7 @@ function fits23(c,p,G,b,m,st){
   for(let i=0;i<=nx;i++) for(let j=0;j<=nz;j++){ const lx=-b.hx+2*b.hx*i/nx, lz=-b.hz+2*b.hz*j/nz, x=b.x+lx*cs+lz*sn, z=b.z-lx*sn+lz*cs;
     if(sd23(p,x,z)<st) return false;
     const d=Math.hypot(x,z);
+    if(c.rv24&&Math.abs(x*c.rv24.nx+z*c.rv24.nz-c.rv24.p0)<c.rv24.S+0.6) return false;   // (nothing on a river town's quays or in its river)
     if(c.grid?Math.max(Math.abs(x),Math.abs(z))>c.gS-wall:d>(c.Rf?c.Rf(Math.atan2(z,x)):R)-wall) return false;
     if(c.innerR&&Math.abs(d-c.innerR)<WALL23) return false;
     if(sq?Math.hypot(x+c.x-sq.x,z+c.z-sq.z)<sq.r+0.6:d<c.ring+0.6) return false;
@@ -142,7 +145,9 @@ function plots23(c){
       const b=spot(f,s+w/2,w,d,vil?1.6+r()*1.2:0.75+r()*0.5); if(!fits23(c,p,G,b,vil?2.6:1.95,0.5)){ s+=1.3; continue; }
       put(b,{zone,fr:f.k}); s+=w+gap; } }
   // built from the middle outward as the town rises
-  plots.forEach(q=>{ q.o=q.sp?-1:q.dist+((q.sd>>>5)%100)*0.12*(vil?1.6:1); }); plots.sort((a,b)=>a.o-b.o);
+  // (world version 24) a river town grows across its bridge too: its far bank is built from the bridge's foot outward
+  const rv=c.rv24, dO=q=>{ if(!rv||q.x*rv.nx+q.z*rv.nz<rv.p0) return q.dist; const e=rv.p0+rv.S; return Math.min(q.dist,Math.hypot(q.x-rv.nx*e,q.z-rv.nz*e)+10); };
+  plots.forEach(q=>{ q.o=q.sp?-1:dO(q)+((q.sd>>>5)%100)*0.12*(vil?1.6:1); }); plots.sort((a,b)=>a.o-b.o);
   p.G=G; p.plots=plots; return p;
 }
 function cap23(c){ const p=plots23(c), n=p.plots.reduce((s,q)=>s+(q.sp?0:1),0), t=c.t?c.t.tier:5, b=c.kind==='village'?2:c.kind==='town'?3:c.kind==='city'?4:5; return Math.min(c.K.houses*1.5|0,Math.round(n*clamp(0.74+(t-b)*0.045,0.45,1))); }
@@ -154,7 +159,8 @@ function* yards23(c,col){
   const free=(x,z,q)=>!colsHit(x,z,q)&&!footHit(c,x,z,q)&&groundAt(x,z)>0.8;
   const clear=(b,m,st)=>fits23(c,p,G,b,m,st);
   const town=c.t?TIERS[c.t.tier].col+2:0, off=(x,z,q)=>!LTW.some(s=>Math.hypot(s.x-x,s.z-z)<TIERS[s.tier].col+q)&&!structsNear(x,z,3).some(s=>s!==c.t&&Math.hypot(s.x-x,s.z-z)<q+(footR(s.type)||1));
-  const lamp=(x,z)=>{ if(free(x,z,0.5)&&off(x,z,1)&&!c.decor.some(o=>o.k==='lamp'&&Math.hypot(o.x-x,o.z-z)<9)){ c.decor.push({k:'lamp',x,z}); col({x,z,post:true,pr:0.16,house:true}); } };
+  const lamp=(x,z)=>{ if(c.rv24&&Math.abs((x-c.x)*c.rv24.nx+(z-c.z)*c.rv24.nz-c.rv24.p0)<c.rv24.S) return;   // (world version 24: none on a bridge or a quay)
+    if(free(x,z,0.5)&&off(x,z,1)&&!c.decor.some(o=>o.k==='lamp'&&Math.hypot(o.x-x,o.z-z)<9)){ c.decor.push({k:'lamp',x,z}); col({x,z,post:true,pr:0.16,house:true}); } };
   for(const s of p.st){ if(s.k==='lane'&&vil) continue; let acc=5, sd=1; for(let i=1;i<s.p.length;i++){ const a=s.p[i-1], b=s.p[i], l=Math.hypot(b[0]-a[0],b[1]-a[1])||1; acc+=l; if(acc<(vil?22:13)) continue; acc=0; sd=-sd; const nx=-(b[1]-a[1])/l*sd, nz=(b[0]-a[0])/l*sd, o=s.w/2+0.15, x=b[0]+nx*o, z=b[1]+nz*o;
       if(Math.hypot(x,z)>c.R-(c.K.wallH?6:2)||sd23(p,x,z)<-0.05||(c.grid&&Math.max(Math.abs(x),Math.abs(z))>c.gS-5)||(c.square&&Math.hypot(x+c.x-c.square.x,z+c.z-c.square.z)<c.square.r+1)) continue; lamp(c.x+x,c.z+z); } }
   yield;

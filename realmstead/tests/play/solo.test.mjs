@@ -46,6 +46,18 @@ test('recruiting fills your own host, and a save has no shared-world pool in it'
   assert.deepEqual(errors, []);
 });
 
+// a town is laid out again whenever it grows a stage: it then has one of each thing in its yards and outskirts, not
+// another copy laid over the last (found 17 Dec: every stage added a whole second set, drawn on top of the first)
+test('a town laid out again keeps one of each yard piece', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead; R.newWorld(2024);
+    return R.cities.map(c => { const a = c.outsk.length, d = c.decor.length; R.cityLayout(c); R.cityLayout(c); return [c.kind, a, c.outsk.length, d, c.decor.length]; });
+  });
+  for (const [kind, a, b, d, e] of r) { assert.equal(b, a, kind + ': ' + a + ' pieces became ' + b); assert.equal(e, d, kind + ': ' + d + ' lamps and trees became ' + e); }
+  assert.ok(r.some(q => q[1] > 0), 'no town had any pieces to check');
+  assert.deepEqual(errors, []);
+});
+
 // (ported from tests/save-load.txt) a world saved and loaded again is the same world: towns, houses, gates, roads,
 // the caves within 1.2 km, and the ground around spawn to within 5 cm (a town's level is kept to the centimetre)
 test('a saved world loads back the same', { timeout: 900000 }, async () => {

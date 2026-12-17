@@ -4017,6 +4017,7 @@ function plan23(c){
     const r0=c.castle?c.ring:c.ring-2, bump=(d,a,b)=>{ if(d<=a||d>=b) return 0; const u=Math.sin(Math.PI*(d-a)/(b-a)); return u*u; };
     const legs=c.innerR?[[r0+6,c.innerR-15],[c.innerR+15,R-24]]:[[r0+6,R-24]];
     const bends=A.map((a,i)=>legs.map(()=>(c.castle&&i===0?0:(r()<0.5?-1:1)*(3+r()*(c.kind==='village'?4:6)))));
+    if(c.rv24) A.forEach((a,i)=>{ if(angd23(a,c.rv24.an)<1e-3) bends[i]=bends[i].map(()=>0); });   // (world version 24: the bridge street runs straight)
     const wayA=(i,d)=>{ let off=0; legs.forEach((l,k)=>{ off+=bends[i][k]*bump(d,l[0],l[1]); }); return A[i]+off/Math.max(20,d); };
     const END=hasWall?R+12:R+10;
     A.forEach((a,i)=>{ const p=[], s0=c.castle&&i===0?c.castle+1:r0; for(let d=s0;d<END+3;d+=3) p.push(pol(wayA(i,Math.min(d,END)),Math.min(d,END))); street(p,c.castle&&i===0?wMain+2.4:wMain,'main',{a,out:true,i}); });
@@ -4038,6 +4039,7 @@ function plan23(c){
     if(c.kind==='village'&&N){ const a0=S2[0], a1=N>1?S2[1]:S2[0]+6.2832, wide=S2.map((a,i)=>[a,(i+1<N?S2[i+1]:S2[0]+6.2832)-a]).sort((p,q)=>q[1]-p[1])[0];
       const a=wide[0]+wide[1]*0.5, sg=r()<0.5?-1:1, p=[]; for(let j=0;j<=12;j++){ const t=j/12; p.push(pol(a+sg*0.5*t*t,r0+(R-14-r0)*t)); } street(p,wLane,'lane'); }
   }
+  if(c.rv24) riverPlan24(c,st);   // (world version 24: a river town's streets stop at its quays, but for the bridge street)
   // the chart: metres from each spot to the nearest street's edge (below nought: on the street)
   const L=Math.ceil(R+17), n=2*L+1, sd=new Float32Array(n*n).fill(9);
   for(const s of st){ const hw=s.w/2, M=hw+8.5; for(let q=0;q<s.p.length-1;q++){ const [ax,az]=s.p[q], [bx,bz]=s.p[q+1], dx=bx-ax, dz=bz-az, l2=dx*dx+dz*dz||1;
@@ -4063,6 +4065,7 @@ function fits23(c,p,G,b,m,st){
   for(let i=0;i<=nx;i++) for(let j=0;j<=nz;j++){ const lx=-b.hx+2*b.hx*i/nx, lz=-b.hz+2*b.hz*j/nz, x=b.x+lx*cs+lz*sn, z=b.z-lx*sn+lz*cs;
     if(sd23(p,x,z)<st) return false;
     const d=Math.hypot(x,z);
+    if(c.rv24&&Math.abs(x*c.rv24.nx+z*c.rv24.nz-c.rv24.p0)<c.rv24.S+0.6) return false;   // (nothing on a river town's quays or in its river)
     if(c.grid?Math.max(Math.abs(x),Math.abs(z))>c.gS-wall:d>(c.Rf?c.Rf(Math.atan2(z,x)):R)-wall) return false;
     if(c.innerR&&Math.abs(d-c.innerR)<WALL23) return false;
     if(sq?Math.hypot(x+c.x-sq.x,z+c.z-sq.z)<sq.r+0.6:d<c.ring+0.6) return false;
@@ -4100,7 +4103,9 @@ function plots23(c){
       const b=spot(f,s+w/2,w,d,vil?1.6+r()*1.2:0.75+r()*0.5); if(!fits23(c,p,G,b,vil?2.6:1.95,0.5)){ s+=1.3; continue; }
       put(b,{zone,fr:f.k}); s+=w+gap; } }
   // built from the middle outward as the town rises
-  plots.forEach(q=>{ q.o=q.sp?-1:q.dist+((q.sd>>>5)%100)*0.12*(vil?1.6:1); }); plots.sort((a,b)=>a.o-b.o);
+  // (world version 24) a river town grows across its bridge too: its far bank is built from the bridge's foot outward
+  const rv=c.rv24, dO=q=>{ if(!rv||q.x*rv.nx+q.z*rv.nz<rv.p0) return q.dist; const e=rv.p0+rv.S; return Math.min(q.dist,Math.hypot(q.x-rv.nx*e,q.z-rv.nz*e)+10); };
+  plots.forEach(q=>{ q.o=q.sp?-1:dO(q)+((q.sd>>>5)%100)*0.12*(vil?1.6:1); }); plots.sort((a,b)=>a.o-b.o);
   p.G=G; p.plots=plots; return p;
 }
 function cap23(c){ const p=plots23(c), n=p.plots.reduce((s,q)=>s+(q.sp?0:1),0), t=c.t?c.t.tier:5, b=c.kind==='village'?2:c.kind==='town'?3:c.kind==='city'?4:5; return Math.min(c.K.houses*1.5|0,Math.round(n*clamp(0.74+(t-b)*0.045,0.45,1))); }
@@ -4112,7 +4117,8 @@ function* yards23(c,col){
   const free=(x,z,q)=>!colsHit(x,z,q)&&!footHit(c,x,z,q)&&groundAt(x,z)>0.8;
   const clear=(b,m,st)=>fits23(c,p,G,b,m,st);
   const town=c.t?TIERS[c.t.tier].col+2:0, off=(x,z,q)=>!LTW.some(s=>Math.hypot(s.x-x,s.z-z)<TIERS[s.tier].col+q)&&!structsNear(x,z,3).some(s=>s!==c.t&&Math.hypot(s.x-x,s.z-z)<q+(footR(s.type)||1));
-  const lamp=(x,z)=>{ if(free(x,z,0.5)&&off(x,z,1)&&!c.decor.some(o=>o.k==='lamp'&&Math.hypot(o.x-x,o.z-z)<9)){ c.decor.push({k:'lamp',x,z}); col({x,z,post:true,pr:0.16,house:true}); } };
+  const lamp=(x,z)=>{ if(c.rv24&&Math.abs((x-c.x)*c.rv24.nx+(z-c.z)*c.rv24.nz-c.rv24.p0)<c.rv24.S) return;   // (world version 24: none on a bridge or a quay)
+    if(free(x,z,0.5)&&off(x,z,1)&&!c.decor.some(o=>o.k==='lamp'&&Math.hypot(o.x-x,o.z-z)<9)){ c.decor.push({k:'lamp',x,z}); col({x,z,post:true,pr:0.16,house:true}); } };
   for(const s of p.st){ if(s.k==='lane'&&vil) continue; let acc=5, sd=1; for(let i=1;i<s.p.length;i++){ const a=s.p[i-1], b=s.p[i], l=Math.hypot(b[0]-a[0],b[1]-a[1])||1; acc+=l; if(acc<(vil?22:13)) continue; acc=0; sd=-sd; const nx=-(b[1]-a[1])/l*sd, nz=(b[0]-a[0])/l*sd, o=s.w/2+0.15, x=b[0]+nx*o, z=b[1]+nz*o;
       if(Math.hypot(x,z)>c.R-(c.K.wallH?6:2)||sd23(p,x,z)<-0.05||(c.grid&&Math.max(Math.abs(x),Math.abs(z))>c.gS-5)||(c.square&&Math.hypot(x+c.x-c.square.x,z+c.z-c.square.z)<c.square.r+1)) continue; lamp(c.x+x,c.z+z); } }
   yield;
@@ -4192,7 +4198,7 @@ function makeCity(x,z,kind,h,site,cwi,o23){
   const c={x,z,kind,K,h:Math.max(2.5,h),R:K.R,ring:K.ring,mid:K.mid,outer:K.outer||0,castle:K.castle,seed:(Math.round(x)*73856093^Math.round(z)*19349663)>>>0,t:null,folk:[],houses:[],stalls:[],nodes:[],cols:[],gates:[],mesh:null,builtFac:undefined,spawned:false};
   c.core=c.castle?c.castle*1.45+3:c.ring+3;
   c.angles=[]; for(let i=0;i<K.streets;i++) c.angles.push(Math.PI/2+i*6.2832/K.streets+(i?(hash2(c.seed%9973,i,302)-0.5)*0.3:0));
-  if(GEN>=23){ c.v23=true; c.grid=!!(o23&&o23.grid); c.angles=gates23(c,o23).map(a=>Math.round(a*1e4)/1e4); size23(c); wallLine23(c); }
+  if(GEN>=23){ c.v23=true; c.grid=!!(o23&&o23.grid); if(GEN>=24&&o23&&o23.rv) c.rv24=river24Geo(c.x,c.z,kind,false); c.angles=gates23(c,o23).map(a=>Math.round(a*1e4)/1e4); size23(c); wallLine23(c); }
   // an island town in a lake, or a town in a high valley ringed by mountains: two ways in, along two of its streets
   if(site){ c.site=site; c.cwi=cwi||0; c.cw=[c.angles[c.cwi%K.streets],c.angles[(c.cwi+Math.floor(K.streets/2))%K.streets]]; c.rh=46+hash2(c.seed%9973,7,915)*26; if(site==='lake') c.h=Math.min(c.h,4); }
   if(!c.v23){ c.square=c.castle?{x,z:z+c.ring+1,r:7.5}:null;
@@ -4300,6 +4306,7 @@ function cityFlatten(x,z,h){
     const oM=c.R+(GEN>=14?125:34); if(d2>oM*oM) continue;
     const d=Math.sqrt(d2); let o=c.R+34; if(GEN>=14&&d>c.R+3){ o=c.R+citySkirt(c,dx,dz); if(d>=o) continue; }
     const w=1-smooth(c.R+3,o,d), k=GEN>=8?1:1-0.12*smooth(c.core,c.core+10,d);
+    if(c.rv24){ h=riverFlat24(c,dx,dz,d,h,w*k); continue; }
     h+=(c.h-h)*w*k;
     // a water castle's moat: a broad ditch round its walls (gentle-sided, so you can wade out), left whole where the bridge crosses
     if(c.cstyle==="water"&&c.castle){ const q=Math.max(Math.abs(dx),Math.abs(dz))-c.castle, gw=3*c.castle/15+0.6; if(q>2.5&&q<11&&!(dz>0&&Math.abs(dx)<gw+2.2)){ const dep=2.3*smooth(2.5,5.6,q)*(1-smooth(7.6,11,q)); if(dep>0) h=Math.min(h,c.h)-dep; } }
@@ -4717,7 +4724,7 @@ function* cityLayoutGen(c){
   LSG=new Map(); for(const s of structs){ if(s.type==="vent") continue; const k=Math.floor(s.x/16)*100003+Math.floor(s.z/16); let L=LSG.get(k); if(!L){ L=[]; LSG.set(k,L); } L.push(s); } LTW=structs.filter(s=>s.type==="tower");
   const K=c.K, R=c.R; let rnd=mulberry(c.seed); const pick=a=>a[(rnd()*a.length)|0]; const LT=PROF.lay={}; let _lt=performance.now(); const llap=k=>{ const n=performance.now(); LT[k]=Math.round(n-_lt); _lt=n; };
   if(c.cols.length){ const old=new Set(c.cols); for(const [k,L] of cityGrid){ let n=0; for(let i=0;i<L.length;i++) if(!old.has(L[i])) L[n++]=L[i]; L.length=n; } }
-  Object.assign(c,{_tav:false,decor:[],houses:[],foot:[],stalls:[],well:null,chapel:null,smithy:null,segs:[],wtowers:[],arches:[],gates:[],guardPosts:[],nodes:[],cols:[],gateOut:[],southIn:undefined,ramps:[],stations:null});
+  Object.assign(c,{_tav:false,decor:[],outsk:[],houses:[],foot:[],stalls:[],well:null,chapel:null,smithy:null,segs:[],wtowers:[],arches:[],gates:[],guardPosts:[],nodes:[],cols:[],gateOut:[],southIn:undefined,ramps:[],stations:null});
   const col=w=>addCol(c,w);
   // the market: stalls round a square (or round the tower in smaller towns) and a well
   const stall=(x,z,fx,fz)=>{ const ry=Math.atan2(fx-x,fz-z), s={x,z,ry,y:groundAt(x,z),col:pick(['#c4473a','#e0a52e','#3f86e0','#5a9a4a','#b05a9a','#d9d2c0'])}; s.work={x:x+Math.sin(ry)*1.5,z:z+Math.cos(ry)*1.5,face:ry+Math.PI}; c.stalls.push(s); col({x,z,rot:ry,hx:1.2,hz:0.6,house:true}); };
@@ -4833,6 +4840,7 @@ function* cityLayoutGen(c){
     // the inner curtain: between the middle and outer ring roads, gated on every street
     if(c.v23){ if(c.innerR) curtain(c.innerR,c.angles.concat(c.ia23),null,'inner'); } else if(K.inner&&c.mid&&c.outer){ c.innerR=r2((c.mid+c.outer)/2); curtain(c.innerR,c.angles,null,"inner"); }
   }
+  if(c.rv24) river24Build(c,col);
   llap("walls"); yield;
   // houses line every street, facing it
   const inner=c.grid?(c.square?c.square.r+1.5:8):c.castle?Math.max(c.castle*1.42+2.5,c.ring-6):c.ring+1.9, cands=[];
@@ -6126,6 +6134,7 @@ function outskirtParts(o,B,put,fc){
   // a flat board standing in the piece's own upright plane, from one point to another (windmill sails, a dragon's wings)
   const vane=(x0,y0,x1,y1,z,w,d,col)=>put(B,box,(x0+x1)/2,(y0+y1)/2,z,Math.PI/2,d,Math.hypot(x1-x0,y1-y0),w,col,0,Math.atan2(x1-x0,y1-y0));
   switch(o.t){
+    case 'quay': case 'bridge': case 'wgate': riverParts24(o,B,put); break;
     case 'statue': statueParts(B,put,k); break;
     case 'tree': { const s=o.s||1, lc=OS.leaf[k%3], fr=['#b8392b','#e0b13a','#7a3a6a'][o.f||0];
       put(B,cyl,0,0.8*s,0,0,0.13*s,1.6*s,0.13*s,'#6b4f37'); put(B,ball,0,2.15*s,0,0,1.3*s,1.0*s,1.3*s,lc); put(B,ball,0.3*s,2.65*s,0.2*s,0,0.85*s,0.7*s,0.85*s,shade(lc,1.12));
@@ -8111,7 +8120,7 @@ function baseReset(seed){
   for(const fl of flocks) for(const b of fl.birds) scene.remove(b.g);
   if(player&&player.rig) scene.remove(player.rig.g);
   structs=[]; towers=[]; mobs=[]; vents=[]; flocks=[]; factions=[]; facById={}; rel={}; pacts={}; embargo={}; chronicle=[]; notesList=[]; claimVersion++; duel=null; structSeq=0; structById.clear();
-  for(const m of wallMeshes) scene.remove(m); wallMeshes=[]; wallGrid=new Map(); gates=[]; wallsFor=-1; stairOK.clear(); if(signGroup){ scene.remove(signGroup); signGroup=null; } signFor=-1; lastTown=null; if(bobber){ bobber.visible=false; if(bobber.line) bobber.line.visible=false; } OLD_BIAS=false; GEN=23; fieldGen();
+  for(const m of wallMeshes) scene.remove(m); wallMeshes=[]; wallGrid=new Map(); gates=[]; wallsFor=-1; stairOK.clear(); if(signGroup){ scene.remove(signGroup); signGroup=null; } signFor=-1; lastTown=null; if(bobber){ bobber.visible=false; if(bobber.line) bobber.line.visible=false; } OLD_BIAS=false; GEN=24; fieldGen();
   edits.clear(); editCols.clear(); featCols.clear(); regGen.clear(); regReady.clear(); psCache.clear(); features=[]; NOFEAT=[]; blocks.clear(); blocksDirty=true; roadH.clear(); claimCache.v=-1;
   clearCities(); caves23Clear();
   colony=newColony(); skills=newSkills(); terra.clear(); paths.clear(); flowCache.clear(); foam.length=0;
@@ -11472,7 +11481,7 @@ function world23(base){
   const S=spawnPt, sites=[], links=[]; TAKEN23=sites; const t0=performance.now();
   const free=(x,z,R,gap)=>sites.every(s=>Math.hypot(s.x-x,s.z-z)>s.R+R+gap);
   const H=heightAt, avoidOf=(a,b)=>(x,z)=>{ for(const s of sites) if(s!==a&&s!==b&&(s.x-x)*(s.x-x)+(s.z-z)*(s.z-z)<(s.R+26)*(s.R+26)) return true; return false; };
-  const tryAt=(kind,x,z,from,gap,lim)=>{ const c=findCitySite(x,z,kind,S); if(!c||!free(c.x,c.z,cityK(kind).R,gap)||(c.h>58&&gap>200)) return null; const s={x:c.x,z:c.z,h:c.h,kind,R:cityK(kind).R,an:[]}; if(from){ sites.push(s); const w=way23(from.x,from.z,s.x,s.z,H,avoidOf(from,s),lim||16000); sites.pop(); if(!w) return null; s.way=w; } return s; };
+  const tryAt=(kind,x,z,from,gap,lim,find)=>{ const c=(find||findCitySite)(x,z,kind,S); if(!c||!free(c.x,c.z,cityK(kind).R,gap)||(c.h>58&&gap>200)) return null; const s={x:c.x,z:c.z,h:c.h,kind,R:cityK(kind).R,an:[]}; if(c.rv) s.rv=1; if(from){ sites.push(s); const w=way23(from.x,from.z,s.x,s.z,H,avoidOf(from,s),lim||16000); sites.pop(); if(!w) return null; s.way=w; } return s; };
   // the four seats, each in its own quarter of the land
   const caps=FACTION_DEFS.map((d,i)=>{ const kind=d.id==='dom'?'empire':cityKindFor(d.tier), a0=base+i*1.5+(hash2(i,5,7)-0.5)*0.6, D=SPREAD23[d.id]+hash2(i,9,9)*120; let s=null;
     for(let q=0;q<9&&!s;q++){ const a=a0+(q%2?1:-1)*Math.ceil(q/2)*0.28, dd=D*(1+(q>4?0.12:0)); s=tryAt(kind,S.x+Math.cos(a)*dd,S.z+Math.sin(a)*dd,q<7&&sites.length?sites.slice().sort((m,n)=>Math.hypot(m.x-S.x-Math.cos(a)*dd,m.z-S.z-Math.sin(a)*dd)-Math.hypot(n.x-S.x-Math.cos(a)*dd,n.z-S.z-Math.sin(a)*dd))[0]:S,q<6?300:140,70000); }
@@ -11480,7 +11489,10 @@ function world23(base){
   // each realm's own towns, on the far side of its country as often as the near
   const plan={dom:['town','village'],vael:['town','village'],sun:['village'],hollow:['village']}, rest=[];
   FACTION_DEFS.forEach((d,i)=>{ const cap=caps[i]; if(!cap) return; plan[d.id].forEach((kind,k)=>{ const K=cityK(kind), out=Math.atan2(cap.z-S.z,cap.x-S.x); let s=null;
-    for(let q=0;q<10&&!s;q++){ const a=out+(k?1:-1)*(0.7+hash2(i,k+q*7,61)*1.2)+q*1.1*(k?1:-1), dd=cap.R+K.R+330+hash2(i,k+q*7,62)*230-q*8; s=tryAt(kind,cap.x+Math.cos(a)*dd,cap.z+Math.sin(a)*dd,cap,q<7?270:170); }
+    const at=q=>{ const a=out+(k?1:-1)*(0.7+hash2(i,k+q*7,61)*1.2)+q*1.1*(k?1:-1), dd=cap.R+K.R+330+hash2(i,k+q*7,62)*230-q*8; return [cap.x+Math.cos(a)*dd,cap.z+Math.sin(a)*dd]; };
+    // (world version 24) first, near the places it would be looked for, a river running past: a town is set astride it
+    if(GEN>=24&&d.id!=='sun'&&RIV24[kind]) for(let q=0;q<4&&!s;q++) s=tryAt(kind,...at(q),cap,270,undefined,findRiverSite24);
+    for(let q=0;q<10&&!s;q++) s=tryAt(kind,...at(q),cap,q<7?270:170);
     if(s){ s.fac=d.id; s.grid=d.id==='sun'; sites.push(s); rest.push(s); } }); });
   // which towns a road joins: neighbours with no third town between them; every town gets two ways out where the land lets it
   const N=sites.length, D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z), E=[]; for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){ const d=D(sites[i],sites[j]); if(!sites.some((s,k)=>k!==i&&k!==j&&Math.max(D(s,sites[i]),D(s,sites[j]))<d*0.94)) E.push([d,i,j]); } E.sort((a,b)=>a[0]-b[0]);
@@ -11497,6 +11509,7 @@ function world23(base){
     else { if(cas&&B.length){ const b=B.slice().sort((p,q)=>angd23(p.a,Math.PI/2)-angd23(q.a,Math.PI/2))[0]; if(angd23(b.a,Math.PI/2)<1.25) b.g=Math.PI/2; }
       for(const b of B){ if(b.g!==undefined) continue; let n=null, nd=9; for(const a of A){ const d=angd23(a,b.a); if(d<nd){ nd=d; n=a; } } if(nd<sep) b.g=n; else { A.push(b.a); b.g=b.a; } }
       if(A.length<2&&s.kind!=='village') A.push(ang23(A[0]+Math.PI+(hash2(Math.round(s.x),3,9)-0.5)*0.8)); }
+    if(s.rv) riverGates24(s,A,B);
     s.an=A.map(a=>Math.round(a*1e4)/1e4); for(const b of B) if(b.l.i===i) b.l.gi=b.g; else b.l.gj=b.g; });
   TAKEN23=null; world23.ms=Math.round(performance.now()-t0); for(const l of links) delete l.w;
   return {caps,rest,sites,links};
@@ -11576,11 +11589,223 @@ function cutRoads23(c){
 // the realms' towns, raised where the plan put them
 function towns23(W){
   for(const s of W.rest){ const d=FACTION_DEFS.find(f=>f.id===s.fac);
-    const city=makeCity(s.x,s.z,s.kind,s.h,null,0,{an:s.an,grid:s.grid}); barCity(city); hcache.clear(); clearCityGround(city);
+    const city=makeCity(s.x,s.z,s.kind,s.h,null,0,{an:s.an,grid:s.grid,rv:s.rv}); barCity(city); hcache.clear(); clearCityGround(city);
     const t=addStruct('tower',s.x,s.z,{fac:d.id,tier:s.kind==='town'?3:2,city}); city.t=t; s.city=city; cityLayout(city); buildCityMesh(city); updateClaim(t,true);
     const at=()=>city.nodes.length?city.nodes[(Math.random()*city.nodes.length)|0]:city;
     for(let n=0;n<(s.kind==='town'?4:2);n++){ const p=at(); spawnUnit('soldier',d.id,p.x,p.z,'patrol'); }
     for(let n=0;n<3;n++){ const p=at(); spawnUnit('villager',d.id,p.x,p.z); } }
+}
+
+// ================= river towns (world version 24) =================
+// (the owner, 17 Dec: towns that fit their land, and "a river through a town with a bridge and gates on either side")
+// Where a river runs straight past a place planned for a village or a town, the town is set beside it so that the
+// river runs through its outer part: the square and the fire stand on one bank, more homes on the far bank. Inside the
+// town the river runs in a straight channel between stone quays, with stairs down to the water; a stone bridge carries
+// a street from the square across to a gate on the far bank; and where a town wall crosses the river it stands on an
+// arched water gate. Outside the town the channel bends back into the river's own bed. What crosses the river stands
+// on ground of its own (a causeway inside the bridge, a dam inside each water gate), so people, carts and armies walk
+// over it as they walk anywhere. Only the fact that a town is a river town is saved: where its river runs is worked
+// out again from the land's noise and the town's place, the same every time.
+// The sizes of each kind: p, how far the town's middle stands from the river's middle line; Wq, half the water's
+// breadth between the quays; Bd, half the causeway's breadth; n, the bridge's arches
+const RIV24={village:{p:[24.5,27],Wq:4.5,Bd:1.8,n:2},town:{p:[28.5,34],Wq:5.5,Bd:2.2,n:3}};
+const rf24=(x,z)=>fbm(x/560,z/560,7,4)-0.5;   // nought along a river's middle line (see rawH6, the rivers)
+const grad24=(x,z)=>[(rf24(x+1,z)-rf24(x-1,z))*0.5,(rf24(x,z+1)-rf24(x,z-1))*0.5];
+// the nearest point of a river's middle line, found by stepping down the noise (null if none is near)
+function onRiver24(x,z){
+  for(let k=0;k<14;k++){ const f=rf24(x,z), [gx,gz]=grad24(x,z), g2=gx*gx+gz*gz; if(g2<1e-14) return null;
+    let sx=-f*gx/g2, sz=-f*gz/g2; const L=Math.hypot(sx,sz); if(L>60){ sx*=60/L; sz*=60/L; } x+=sx; z+=sz;
+    if(L<0.01) return {x,z,gx,gz}; }
+  return null;
+}
+// where a river crosses a circle round (cx, cz): the angles at which the noise that carves it changes sign
+function ring24(cx,cz,r,n){ const X=[]; let a0=0, f0=rf24(cx+r,cz);
+  for(let i=1;i<=n;i++){ const a=i/n*6.2832, f=rf24(cx+Math.cos(a)*r,cz+Math.sin(a)*r);
+    if((f0<0)!==(f<0)){ let lo=a0, hi=a, fl=f0; for(let k=0;k<8;k++){ const m=(lo+hi)/2, fm=rf24(cx+Math.cos(m)*r,cz+Math.sin(m)*r); if((fm<0)===(fl<0)){ lo=m; fl=fm; } else hi=m; } X.push((lo+hi)/2); }
+    a0=a; f0=f; }
+  return X; }
+// a town's river: the straight line it runs on through the town, from where the river comes in at the town's edge to
+// where it leaves (n: across it, away from the town's middle; u: along it; p0: how far off the middle it runs), and
+// its sizes. With check: null unless this is a good place for a river town of this kind (the river comes in and goes
+// out once each, runs on along the same line beyond, through dry land that lies low and level)
+function river24Geo(cx,cz,kind,check){
+  const Q=RIV24[kind]; if(!Q) return null; const R=cityK(kind).R, re=R+10, X=ring24(cx,cz,re,72); if(X.length!==2) return null;
+  const E=X.map(a=>[cx+Math.cos(a)*re,cz+Math.sin(a)*re]); let ux=E[1][0]-E[0][0], uz=E[1][1]-E[0][1]; const L=Math.hypot(ux,uz); if(L<1) return null; ux/=L; uz/=L;
+  let an=Math.atan2(-ux,uz); if((E[0][0]-cx)*Math.cos(an)+(E[0][1]-cz)*Math.sin(an)<0) an+=Math.PI;
+  an=Math.round(ang23(an)*1e5)/1e5; const nx=Math.cos(an), nz=Math.sin(an), p0=Math.round(((E[0][0]+E[1][0]-2*cx)*nx+(E[0][1]+E[1][1]-2*cz)*nz)*50)/100;
+  const sg=rf24(cx,cz)<0?1:-1, gE=E.map(e=>{ const [gx,gz]=grad24(e[0],e[1]); return Math.hypot(gx,gz)||1e-3; }), Wq=Q.Wq, Wc=Wq+2, S=Wc+2.85;
+  // W: the water's half-breadth (the quays' faces); Wc: the channel's; S: the quays' back edge; Pc: the quay lane's
+  // middle; F (and B): the bridge's half-breadth; Dd: the dam's under a wall; bed: the channel's floor; g0, g1: how
+  // fast the noise rises across the river where it leaves the town on either side (t below and above nought)
+  const v={an,nx,nz,ux:-nz,uz:nx,p0,sg,W:Wq,Wc,S,Pc:S+2.6,Bd:Q.Bd,F:Q.Bd+2.6,B:Q.Bd+2.6,Dd:2.5,bed:-2.4,n:Q.n};
+  const tE=E.map(e=>(e[0]-cx)*v.ux+(e[1]-cz)*v.uz); v.g0=tE[0]<tE[1]?gE[0]:gE[1]; v.g1=tE[0]<tE[1]?gE[1]:gE[0];
+  if(!check) return v;
+  if(p0<Q.p[0]||p0>Q.p[1]) return null;
+  // further out the river runs on along the same line, once each way
+  const Y=ring24(cx,cz,R+34,96); if(Y.length!==2) return null; let side=0;
+  for(const a of Y){ const dx=Math.cos(a)*(R+34), dz=Math.sin(a)*(R+34); if(Math.abs(dx*nx+dz*nz-p0)>16) return null; side+=Math.sign(dx*v.ux+dz*v.uz); }
+  if(side!==0) return null;
+  // a river through dry land, not an arm of a lake or the sea: both banks stand above the water
+  let wet=0; for(const f of [-0.8,-0.4,0,0.4,0.8]) for(const sd of [-1,1]){ const p=p0+sd*(S+10); if(rawH(cx+nx*p+v.ux*f*R,cz+nz*p+v.uz*f*R)<0.4) wet++; }
+  if(wet>2) return null;
+  // the lie of the land the town stands on (leaving out the river and its low banks): low, level enough, and the river
+  // not wandering far into either bank inside the town
+  let s1=0,s2=0,m=0;
+  for(const rr of [0,0.35,0.7,1]){ const k=rr?14:1; for(let i=0;i<k;i++){ const a=i/k*6.2832+rr, dx=Math.cos(a)*rr*R, dz=Math.sin(a)*rr*R, f=rf24(cx+dx,cz+dz), P=dx*nx+dz*nz-p0;
+    if(Math.abs(P)>20&&Math.sign(f*sg)!==Math.sign(P)) return null;
+    if(Math.abs(f)<0.03) continue; const h=rawH(cx+dx,cz+dz); s1+=h; s2+=h*h; m++; } }
+  if(m<20) return null; const mean=s1/m, sd=Math.sqrt(Math.max(0,s2/m-mean*mean)); if(mean>10||mean<0.8||sd>4) return null;
+  v.mean=mean; v.sd=sd; return v;
+}
+// (world23) a place for a river town near (x, z): beside a river, at the town's distance from it, on whichever bank
+// suits best. Searched like findCitySite, in rings round the place asked for: each point is moved onto the river it is
+// near, then out from it to where the town's middle would stand
+function findRiverSite24(x,z,kind,avoid){
+  const K=cityK(kind), Q=RIV24[kind]; if(!Q) return null; const pm=(Q.p[0]+Q.p[1])/2, seen=new Set(); let best=null;
+  for(let r=0;r<=240;r+=30){ const n=r?Math.round(r/15):1;
+    for(let k=0;k<n;k++){ const a=k/n*6.2832+r*0.13, o=onRiver24(x+Math.cos(a)*r,z+Math.sin(a)*r); if(!o) continue; const g=Math.hypot(o.gx,o.gz);
+      for(const sd of [-1,1]){ let cx=o.x+sd*o.gx/g*pm, cz=o.z+sd*o.gz/g*pm;
+        for(let q=0;q<3;q++){ const v=river24Geo(cx,cz,kind,false); if(!v) break; cx-=v.nx*(pm-v.p0); cz-=v.nz*(pm-v.p0); }
+        cx=r2(cx); cz=r2(cz); const key=Math.round(cx/10)*100003+Math.round(cz/10); if(seen.has(key)) continue; seen.add(key);
+        if(Math.hypot(cx-x,cz-z)>300||rawH(cx,cz)<1) continue;
+        if(TAKEN23&&TAKEN23.some(c=>Math.hypot(c.x-cx,c.z-cz)<c.R+K.R+270)) continue;   // (as far from the other towns as world23 asks)
+        if(CITIES.some(c=>Math.hypot(c.x-cx,c.z-cz)<c.R+K.R+70)||(avoid&&Math.hypot(avoid.x-cx,avoid.z-cz)<K.R+50)) continue;
+        const v=river24Geo(cx,cz,kind,true); if(!v) continue;
+        const h=r2(clamp(v.mean,2.2,2.8)), score=v.sd+Math.abs(v.mean-h)*0.6+Math.hypot(cx-x,cz-z)*0.012;   // (a river town lies low, its quays a man's height or so above the water)
+        if(!best||score<best.score) best={x:cx,z:cz,h,score,rv:1}; } } }
+  return best;
+}
+// (world23, the gates) a river town's ways in: no gate where the river crosses its edge (nor so near that the stairs
+// up its wall would reach the water gate); one on the far bank where the bridge street leaves (the way that comes in
+// nearest moves there); and a walled town's on the near bank too. The ways that used a gate that moved go with it
+function riverGates24(s,A,B){
+  const v=river24Geo(s.x,s.z,s.kind,false); if(!v) return; const R=s.R, an=v.an, walled=!!cityK(s.kind).wallH, lim=v.S+(walled?22:8), Pg=g=>R*Math.cos(g-an)-v.p0, map=new Map();
+  for(let i=0;i<A.length;i++){ if(Math.abs(Pg(A[i]))>=lim) continue; let best=null;
+    for(const dir of [-1,1]) for(let k=1;k<320;k++){ const g=ang23(A[i]+dir*k*0.01); if(Math.abs(Pg(g))>=lim){ if(!best||k<best[1]) best=[g,k]; break; } }
+    if(best){ map.set(A[i],best[0]); A[i]=best[0]; } }
+  let j=-1, jd=0.45; A.forEach((g,i)=>{ const d=angd23(g,an); if(d<jd){ jd=d; j=i; } }); if(j>=0){ map.set(A[j],an); A[j]=an; } else A.push(an);
+  if(walled&&!A.some(g=>Pg(g)<-lim)) A.push(ang23(an+Math.PI));
+  // gates that have come close together are one (the bridge street's is kept)
+  const out=[]; for(const g of A.slice().sort((a,b)=>(b===an)-(a===an))){ const q=out.find(o=>angd23(o,g)<0.3); if(q!==undefined) map.set(g,q); else out.push(g); }
+  A.length=0; A.push(...out);
+  for(const b of B){ let g=b.g; for(let q=0;q<6&&map.has(g)&&map.get(g)!==g;q++) g=map.get(g); b.g=g; }
+}
+// (cityFlatten) the ground of a river town: levelled to the town's height, but for the channel, carved down to the
+// river's bed (and left whole under the bridge and the water gates). Beyond the town's edge the channel bends back
+// into the river's own bed, which is left as it lies, banks and all
+function riverFlat24(c,dx,dz,d,h,w){
+  const v=c.rv24, R=c.R, p=dx*v.nx+dz*v.nz-v.p0;
+  let rf=0, m=0; if(d>R+2){ rf=rf24(c.x+dx,c.z+dz); m=(1-smooth(0.004,0.03,Math.abs(rf)))*smooth(R+2,R+10,d); }
+  let H=h+(c.h-h)*w*(1-m);
+  if(d<R+26){
+    const t=dx*v.ux+dz*v.uz, q=d>R+2?lerp(p,v.sg*rf/(t<0?v.g0:v.g1),smooth(R+2,R+18,d)):p, aq=Math.abs(q);
+    if(aq<v.Wc+6){
+      if(Math.abs(t)<v.Bd||(c.Rf&&Math.abs(d-c.Rf(Math.atan2(dz,dx)))<v.Dd)) return H;
+      // (a sheer edge inside the town, where the quays stand; out past its edge, a sloping bank)
+      const k=smooth(R-4,R+10,d)*5, e=k<0.05?(aq<v.Wc?1:0):1-smooth(v.Wc-1,v.Wc+k,aq), cw=e*(1-smooth(R+16,R+26,d));
+      if(cw>0) H=lerp(H,Math.min(H,v.bed),cw); } }
+  return H;
+}
+// (plan23) a river town's streets: the bridge street runs on across the river; every other street stops at the lane
+// along its bank; and on each bank a lane runs behind the quay, as far as the town goes
+function riverPlan24(c,st){
+  const v=c.rv24, Pc=v.Pc, P=q=>q[0]*v.nx+q[1]*v.nz-v.p0, out=[];
+  for(const s of st){
+    if(s.k==='main'&&s.out&&angd23(s.a,v.an)<1e-3){ out.push(s); continue; }
+    const runs=[]; let cur=[];
+    for(let i=0;i<s.p.length;i++){ const q=s.p[i], pq=P(q);
+      if(i){ const r=s.p[i-1], pr=P(r); for(const b of [-Pc,Pc]) if((pr-b)*(pq-b)<0){ const f=(b-pr)/(pq-pr), m=[r[0]+(q[0]-r[0])*f,r[1]+(q[1]-r[1])*f]; if(Math.abs(pr)>=Pc){ cur.push(m); runs.push(cur); cur=[]; } else cur=[m]; } }
+      if(Math.abs(pq)>=Pc) cur.push(q); }
+    if(cur.length) runs.push(cur);
+    if(s.loop&&runs.length>1&&Math.abs(P(s.p[0]))>=Pc){ const last=runs.pop(); runs[0]=last.concat(runs[0].slice(1)); }
+    for(const p of runs){ let L=0; for(let i=1;i<p.length;i++) L+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]); if(L<3) continue;
+      const o=Object.assign({},s,{p}); delete o.loop; o.out=!!s.out&&p[p.length-1]===s.p[s.p.length-1]; out.push(o); }
+  }
+  const lim=a=>c.K.wallH&&c.Rf?c.Rf(a)-7.5:c.R-3;
+  for(const sd of [-1,1]){ const pp=v.p0+sd*Pc; let run=[]; const end=()=>{ if(run.length>1) out.push({p:run,w:4.4,k:'quay'}); run=[]; };
+    for(let t=-c.R-12;t<=c.R+12;t+=3){ const x=v.nx*pp+v.ux*t, z=v.nz*pp+v.uz*t; if(Math.hypot(x,z)<lim(Math.atan2(z,x))) run.push([r2(x),r2(z)]); else end(); } end(); }
+  st.length=0; st.push(...out);
+}
+// (cityLayoutGen, after the walls) the river's stonework: the quays, with stairs down to the water, the bridge and the
+// water gates. Their tops are level with the town and can be walked on; their faces keep swimmers out of the stone
+function river24Build(c,col){
+  const v=c.rv24, top=r2(c.h+0.06), R=c.R, walled=!!c.K.wallH&&!!c.Rf, Wq=v.W, S=v.S, F=v.F, wq=S-Wq, bed=v.bed;
+  const at=(p,t)=>[c.x+v.nx*(v.p0+p)+v.ux*t,c.z+v.nz*(v.p0+p)+v.uz*t];
+  const ryQ=Math.atan2(v.uz,-v.ux), ryB=Math.atan2(-v.nz,v.nx);   // (a quay's own x runs along the river, the bridge's across it)
+  const put=(o,x,z)=>{ c.outsk.push(Object.assign(o,{x:r2(x),z:r2(z),cx:r2(x),cz:r2(z),top,bed})); };
+  // where the wall crosses the river: a water gate, and the quays stop at its inner face
+  const wg=[]; if(walled) for(const sd of [-1,1]){ let t=sd*Math.sqrt(Math.max(1,R*R-v.p0*v.p0));
+    for(let k=0;k<5;k++){ const [x,z]=at(0,t), r=c.Rf(Math.atan2(z-c.z,x-c.x)); t=sd*Math.sqrt(Math.max(1,r*r-v.p0*v.p0)); }
+    const [x,z]=at(0,t), a=Math.atan2(z-c.z,x-c.x), sn=Math.max(0.3,Math.abs(-Math.sin(a)*v.nx+Math.cos(a)*v.nz)); wg.push({t,a,x,z,sn}); }
+  const inside=(p,t)=>{ const [x,z]=at(p,t), d=Math.hypot(x-c.x,z-c.z); return walled?d<c.Rf(Math.atan2(z-c.z,x-c.x))-(v.Dd+2.7):d<R-2; };
+  // the quays, in lengths of about four metres from the bridge outward, along both banks
+  const stairs=c.kind==='village'?[[-1,-1],[1,1]]:[[-1,-1],[-1,1],[1,1],[1,-1]], Ls=(top+0.4)/0.6;
+  for(const ps of [-1,1]) for(const ts of [-1,1]){
+    let tm=F; while(tm<R+30&&inside(ps*Wq,ts*(tm+0.25))&&inside(ps*S,ts*(tm+0.25))) tm+=0.25; if(tm-F<2) continue;
+    const st=stairs.some(q=>q[0]===ps&&q[1]===ts)&&tm-F>4.2+Ls+2, cuts=[];
+    if(st){ cuts.push([F,F+4.2,0],[F+4.2,F+4.2+Ls,1]); const r0=F+4.2+Ls, n=Math.max(1,Math.round((tm-r0)/4.2)); for(let i=0;i<n;i++) cuts.push([r0+(tm-r0)*i/n,r0+(tm-r0)*(i+1)/n,0]); }
+    else { const n=Math.max(1,Math.round((tm-F)/4.2)); for(let i=0;i<n;i++) cuts.push([F+(tm-F)*i/n,F+(tm-F)*(i+1)/n,0]); }
+    cuts.forEach(([t0,t1,s],i)=>{ const L=t1-t0, tc=ts*(t0+t1)/2, pc=ps*(Wq+S)/2, [x,z]=at(pc,tc);
+      put({t:'quay',ry:r2(ryQ),L:r2(L),w:r2(wq),ps,st:s,sd:s?ts:0,k:i},x,z);
+      if(!s){ col({x,z,rot:ryQ,hx:L/2+0.02,hz:wq/2,hi:top,walk:true,house:true}); return; }
+      // a stair down to the water, let into the quay's face: it climbs toward the bridge
+      const [bx,bz]=at(ps*(Wq+1.7+S)/2,tc), [rx,rz]=at(ps*(Wq+0.85),tc);
+      col({x:bx,z:bz,rot:ryQ,hx:L/2+0.02,hz:(wq-1.7)/2,hi:top,walk:true,house:true});
+      c.ramps.push({x:rx,z:rz,rot:ryQ,hx:L/2,hz:0.85,y0:ts>0?-0.4:top,y1:ts>0?top:-0.4,flat:true,qs:1}); });
+  }
+  // the bridge: its deck, level with the quays from bank to bank; parapets along its sides over the water
+  { const [x,z]=at(0,0); put({t:'bridge',ry:r2(ryB),W:Wq,S,F,n:v.n},x,z);
+    c.ramps.push({x,z,rot:ryB,hx:S,hz:F,y0:top,y1:top,flat:true});
+    for(const sz of [-1,1]){ const [fx,fz]=at(0,sz*F), [qx,qz]=at(0,sz*(F-0.25));
+      col({x:fx,z:fz,rot:ryB,hx:Wq+0.3,hz:0.3,hi:top-1,house:true});   // (the arches' faces, to a swimmer)
+      col({x:qx,z:qz,rot:ryB,hx:Wq+0.4,hz:0.25,hi:top+1.05,house:true}); } }
+  // the water gates: the wall carried over the river on arches, with iron grilles to the outside
+  for(const g of wg){ const ry=Math.atan2(-Math.cos(g.a),-Math.sin(g.a)), hx=S/g.sn+0.6, hz=v.Dd+2.6;
+    put({t:'wgate',ry:r2(ry),hx:r2(hx),hz,Wx:r2(Wq/g.sn),n:v.n},g.x,g.z); col({x:g.x,z:g.z,rot:ry,hx,hz,hi:top,walk:true,house:true});
+    // a battlement along its outer edge, a balustrade along the inner over the water (local z runs inward)
+    const sn=Math.sin(ry), cs=Math.cos(ry), W=Math.min(Wq/g.sn,hx-0.8);
+    col({x:g.x-sn*(hz-0.3),z:g.z-cs*(hz-0.3),rot:ry,hx,hz:0.3,hi:top+1.4,house:true});
+    col({x:g.x+sn*(hz-0.25),z:g.z+cs*(hz-0.25),rot:ry,hx:W+0.4,hz:0.25,hi:top+1.05,house:true}); }
+}
+// how the river's stonework is drawn (from outskirtParts): heights are the river's own (o.top, o.bed), not the ground's
+function riverParts24(o,B,put){
+  const box=CGEO.box, arch=CGEO.arch, y0=B.elements[13], Y=y=>y-y0, top=o.top, bed=o.bed-0.7, S1='#9d978c', S2='#aaa499', S3='#8f8a80', DK='#24211e', WL='#5f6650', IRON='#2e2e33';
+  const P0=PSURF; PSURF=1;
+  // a face of arches across a span (x from -W to W), its front at z, facing the way of sz: openings springing just
+  // under the water and a solid band from their crown to the top. With dark: the dark that fills every opening, from
+  // this face through to the one opposite (in front of the ground the bridge or the dam stands on)
+  const arches=(W,n,z,sz,dark,grille)=>{ const aw=2*W/n, ab=-0.3, ah=top-0.55-ab, T=0.7;
+    put(B,box,0,Y((bed+ab)/2),z-sz*T/2,0,2*W,ab-bed,T,S3);
+    for(let i=0;i<n;i++){ const x=-W+aw*(i+0.5); put(B,arch,x,Y(ab),z-sz*T/2,0,aw+0.01,ah,T,S1);
+      PSURF=0; if(dark) put(B,box,x,Y(ab+0.39*ah),0,0,aw*0.88,0.8*ah,2*(Math.abs(z)-T-0.02),DK);
+      if(grille){ const nb=Math.max(3,Math.round(aw*0.86/0.42)); for(let q=0;q<nb;q++){ const bx=x-aw*0.43+aw*0.86*(q+0.5)/nb, hh=ah*0.78*Math.sqrt(Math.max(0.05,1-Math.pow((bx-x)/(aw*0.43),2)))*0.94; put(B,box,bx,Y(ab+hh/2),z-sz*0.3,0,0.07,hh,0.07,IRON); }
+        for(const f of [0.3,0.55]) put(B,box,x,Y(ab+ah*f),z-sz*0.3,0,aw*0.84,0.07,0.07,IRON); }
+      PSURF=1; }
+    for(let i=1;i<n;i++){ const x=-W+aw*i; put(B,box,x,Y((bed+1.1)/2),z+sz*0.05,Math.PI/4,1.05,1.1-bed,1.05,S3); }   // cutwaters between the arches
+  };
+  if(o.t==='quay'){ const L=o.L, w=o.w, ps=o.ps, zw=-ps*w/2, stw=o.st?1.7:0;
+    put(B,box,0,Y((bed+top)/2),(zw+ps*stw+ps*w/2)/2,0,L+0.02,top-bed,w-stw,S1);
+    put(B,box,0,Y(top+0.04),zw+ps*(stw+0.23),0,L+0.03,0.14,0.62,S2);   // the coping along the edge
+    PSURF=0; put(B,box,0,Y(0.2),zw+ps*(stw-0.015),0,L,0.7,0.04,WL); PSURF=1;   // the weed line at the water
+    if(o.st){ const n=Math.max(4,Math.round((top+0.4)/0.3)), run=L/n;
+      for(let q=0;q<n;q++){ const yk=-0.4+(top+0.4)*(q+1)/n, xk=o.sd*(-L/2+run*(q+0.5)); put(B,box,xk,Y((bed+yk)/2),zw+ps*0.85,0,run+0.01,yk-bed,1.7,S2); } }
+    else if(o.k%2===0) put(B,CGEO.cyl,0,Y(top+0.38),zw+ps*0.55,0,0.17,0.62,0.17,'#3a3630');   // a mooring post
+  }
+  else if(o.t==='bridge'){ const W=o.W, S=o.S, F=o.F;
+    put(B,box,0,Y(top-0.3),0,0,2*S,0.6,2*F,S2);   // the deck
+    for(const sz of [-1,1]){ arches(W,o.n,sz*F,sz,sz>0,false);
+      put(B,box,0,Y(top+0.5),sz*(F-0.25),0,2*W+0.8,1.0,0.5,S1); put(B,box,0,Y(top+1.06),sz*(F-0.25),0,2*W+0.95,0.12,0.64,S2);   // the parapet and its coping
+      for(const ex of [-1,1]){ put(B,box,ex*(W+0.75),Y(top+0.66),sz*(F-0.25),0,0.72,1.32,0.72,S3); put(B,CGEO.ball,ex*(W+0.75),Y(top+1.46),sz*(F-0.25),0,0.26,0.26,0.26,S2); } } }
+  else if(o.t==='wgate'){ const hx=o.hx, hz=o.hz, W=Math.min(o.Wx,hx-0.8);
+    put(B,box,0,Y(top-0.3),0,0,2*hx,0.6,2*hz,S2);   // the platform the wall stands on
+    for(const sz of [-1,1]){ arches(W,o.n,sz*hz,sz,sz>0,sz<0);
+      for(const ex of [-1,1]) put(B,box,ex*(W+hx)/2,Y((bed+top-0.6)/2),sz*(hz-0.35),0,hx-W,top-0.6-bed,0.7,S1); }
+    for(const ex of [-1,1]) put(B,box,ex*(hx-0.6),Y((bed+top-0.6)/2),0,0,1.2,top-0.6-bed,2*hz-1.4,S1);
+    // the battlement to the outside (merlons every 1.6 metres), the balustrade to the inside
+    put(B,box,0,Y(top+0.5),-(hz-0.3),0,2*hx,1.0,0.6,S1); put(B,box,0,Y(top+1.04),-(hz-0.3),0,2*hx+0.06,0.1,0.7,S2);
+    const nm=Math.max(2,Math.round(2*hx/1.6)); for(let q=0;q<nm;q++) put(B,box,-hx+2*hx*(q+0.5)/nm,Y(top+1.42),-(hz-0.3),0,0.82,0.66,0.6,S1);
+    put(B,box,0,Y(top+0.5),hz-0.25,0,2*W+0.8,1.0,0.5,S1); put(B,box,0,Y(top+1.06),hz-0.25,0,2*W+0.95,0.12,0.64,S2); }
+  PSURF=P0;
 }
 
 // ================= trails and caravans =================
@@ -14276,7 +14501,7 @@ function serialize(){
   for(const c of chunks.values()){ if(!c.objs) continue; const list=[]; c.objs.forEach((o,i)=>{ if(!o.alive&&!o.cleared) list.push([i,r2(o.respawnAt||0)]); }); if(list.length) harvested.push([c.cx,c.cz,list]); }
   for(const ph of pendingHarvest.values()) harvested.push([ph.cx,ph.cz,ph.list]);
   return {
-    v:GEN>=23?23:OLD_BIAS?2:GEN<5?4:GEN<6?5:GEN<7?6:GEN<8?7:GEN<9?8:GEN<10?9:GEN<11?10:GEN<12?11:GEN<13?12:GEN<14?13:GEN<15?14:GEN<16?15:GEN<17?16:GEN<18?17:GEN<19?18:GEN<20?19:GEN<21?20:GEN<22?21:22, seed:SEED,
+    v:GEN>=24?24:GEN>=23?23:OLD_BIAS?2:GEN<5?4:GEN<6?5:GEN<7?6:GEN<8?7:GEN<9?8:GEN<10?9:GEN<11?10:GEN<12?11:GEN<13?12:GEN<14?13:GEN<15?14:GEN<16?15:GEN<17?16:GEN<18?17:GEN<19?18:GEN<20?19:GEN<21?20:GEN<22?21:22, seed:SEED,
     colony, skills, disc:discSave(),
     terra:[...terra].map(([k,v])=>[...gkDecode(k),r2(v)]), paths:[...paths].map(k=>gkDecode(k)),
     dig:[...edits].map(([k,v])=>{ const g=Math.floor(k/1024), ij=gkDecode(g); return [ij[0],k-g*1024-512,ij[1],v]; }),
@@ -14289,7 +14514,7 @@ function serialize(){
     factions:factions.map(f=>({id:f.id,name:f.name,color:f.color,res:r2(f.res),grudge:r2(f.grudge),grudges:f.grudges,fallen:f.fallen,fallenAt:r2(f.fallenAt),standing:r2(f.standing||0),away:f.away||undefined,keyHeld:f.keyHeld||undefined,ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,lastOffer:f.lastOffer,kingDeadAt:r2(f.kingDeadAt),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,r2(v)])):undefined,tech:f.tech,foodDebt:r2(f.foodDebt||0),garrison:f.garrison===undefined?undefined:r2(f.garrison+(f.tp?0:armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0))),tp:f.tp?{army:r2((f.tp.army||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0)),archers:f.tp.archers||0}:undefined,turned:f.turned,claim:f.claim,heirSince:f.heirSince})),
     rel:Object.keys(rel), pacts:Object.keys(pacts), embargo:Object.keys(embargo), chron:chronicle.slice(-120),
     structs:structs.map(s=>({id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs})),
-    cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
+    cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,rv:c.rv24?1:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
     mobs:mobs.filter(m=>!m.dead&&!m.traffic&&!m.jailed&&!m.captive&&!m.yielded&&m.kind!=='citizen'&&(m.fac||m.tamed)).map(m=>({coat:m.coat,tamed:m.tamed,owner:m.owner,kind:m.kind,fac:m.fac,x:r2(m.x),z:r2(m.z),hp:r2(m.hp),role:m.role,swayed:!!m.swayed,roll:r2(m.roll),hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom,route:m.kind==='caravan'?m.route.slice(m.idx).flat().map(v=>Math.round(v)):undefined,cargo:m.cargo,dest:m.dest,dg:m.kind==='dragon'?{col:m.col,age:r2(m.age),sex:m.sex,name:m.name,hunger:r2(m.hunger),roost:m.roost,lastLay:r2(m.lastLay),hp:r2(m.hp)}:undefined})),
     harvested, clear:clearZones.map(c=>[c.x,c.z,c.r]),
   };
@@ -14297,12 +14522,12 @@ function serialize(){
 function saveGame(id){ if(!player||!running||botOn) return; if(net.active){ saveMine(); if(net.isHost) saveWorld(); return; } try{ writeSlot(id,JSON.parse(JSON.stringify(serialize()))); }catch(e){ note('Could not save the world.','#d0614f'); } }
 function loadGame(d){
   baseReset(d.seed);
-  OLD_BIAS=(d.v||2)<3; GEN=(d.v||2)>=23?23:(d.v||2)>=22?22:(d.v||2)>=21?21:(d.v||2)>=20?20:(d.v||2)>=19?19:(d.v||2)>=18?18:(d.v||2)>=17?17:(d.v||2)>=16?16:(d.v||2)>=15?15:(d.v||2)>=14?14:(d.v||2)>=13?13:(d.v||2)>=12?12:(d.v||2)>=11?11:(d.v||2)>=10?10:(d.v||2)>=9?9:(d.v||2)>=8?8:(d.v||2)>=7?7:(d.v||2)>=6?6:(d.v||2)>=5?5:4; fieldGen(); hcache.clear();
+  OLD_BIAS=(d.v||2)<3; GEN=(d.v||2)>=24?24:(d.v||2)>=23?23:(d.v||2)>=22?22:(d.v||2)>=21?21:(d.v||2)>=20?20:(d.v||2)>=19?19:(d.v||2)>=18?18:(d.v||2)>=17?17:(d.v||2)>=16?16:(d.v||2)>=15?15:(d.v||2)>=14?14:(d.v||2)>=13?13:(d.v||2)>=12?12:(d.v||2)>=11?11:(d.v||2)>=10?10:(d.v||2)>=9?9:(d.v||2)>=8?8:(d.v||2)>=7?7:(d.v||2)>=6?6:(d.v||2)>=5?5:4; fieldGen(); hcache.clear();
   spawnPt=d.spawn||{x:0,z:0};
   for(const e of d.dig||[]) if(e.length===4) setEdit(e[0],e[1],e[2],e[3]);
   // cities level their ground before anything is placed; saves from before cities grow them round each capital
   const cdefs=d.cities||(d.structs||[]).filter(s=>s.type==='tower'&&s.isCapital&&s.fac&&cityKindFor(s.tier)).map(s=>({x:s.x,z:s.z,kind:cityKindFor(s.tier),h:heightAt(s.x,s.z)}));
-  for(const cd of cdefs){ const c=makeCity(cd.x,cd.z,cd.kind,cd.h,cd.site,cd.cwi,{an:cd.an,grid:!!cd.gd}); if(cd.rc) c.Rcap=cd.rc; if(cd.qr) c.quarrel=cd.qr; barCity(c); siteFeatures(c); }
+  for(const cd of cdefs){ const c=makeCity(cd.x,cd.z,cd.kind,cd.h,cd.site,cd.cwi,{an:cd.an,grid:!!cd.gd,rv:!!cd.rv}); if(cd.rc) c.Rcap=cd.rc; if(cd.qr) c.quarrel=cd.qr; barCity(c); siteFeatures(c); }
   hcache.clear();
   colony=Object.assign(newColony(),d.colony||{}); skills=Object.assign(newSkills(),d.skills||{}); discLoad(d.disc);
   for(const [i,j,v] of d.terra||[]) terra.set(gk(i,j),v);
@@ -14436,7 +14661,8 @@ function updatePlayer(dt){
   const steepAt=(x,z)=>!featAt(x,z)&&slopeAt(x,z)>MAX_WALK&&!onRoad(x,z,0.4);
   // (a low bank by the water is never too steep: you scramble up it rather than slide back in)
   const lowBank=g0<2.4&&g0>-1.6;
-  const steepHere=steepAt(player.x,player.z)&&!inv.gear&&!player.riding&&!swimming&&!lowBank;
+  const onBuilt=player.standTop>-1e8&&player.standTop>=g0-0.05;
+  const steepHere=steepAt(player.x,player.z)&&!inv.gear&&!player.riding&&!swimming&&!lowBank&&!onBuilt;
   // time spent in or by the water without getting out: after a while a way out is offered (E)
   if((g0<-0.2||(g0<3&&(player.blockedSteep||0)>0))&&!frozen()) player.wetT=(player.wetT||0)+dt; else if(g0>1.6) player.wetT=Math.max(0,(player.wetT||0)-dt*3);
   if(len>0){ mx/=len; mz/=len; }
@@ -14463,9 +14689,9 @@ function updatePlayer(dt){
     const in3d=featAt(nx,nz)||featAt(player.x,player.z)||blocks.size>0;
     if(in3d){ const f1=mobFloor(nx,player.y,nz,0.42); if(f1>player.y+0.62||headBlocked(nx,Math.max(f1,player.y),nz,1.8)||blockHead(nx,Math.max(f1,player.y),nz,0.42)) blocked=true; }
     if(in3d&&(featAt(nx,nz)||featAt(player.x,player.z))){}
-    else if(player.riding&&up&&sl>MAX_RIDE){ blocked=true; player.blockedSteep=1.5; }
+    else if(player.riding&&up&&sl>MAX_RIDE&&!(onBuilt&&g1<=player.y+0.4)){ blocked=true; player.blockedSteep=1.5; }
     // a steep face can't be walked or jumped up: only climbing gear (slowly) or a path gets you higher
-    else if(up&&sl>MAX_WALK&&!swimming&&!(g1<2.4&&g0<0.8)&&!onRoad(nx,nz,0.3)&&g1>player.y-0.3&&faceAhead(player.x,player.z,player.vx,player.vz)){ if(inv.gear>0&&player.grounded){ player.vx*=0.3; player.vz*=0.3; nx=player.x+player.vx*dt; nz=player.z+player.vz*dt; player.climbing=true; player.food-=dt*0.25; } else { const sv=slideAlong(player.x,player.z,player.vx,player.vz,Math.hypot(wantX,wantZ)); player.blockedSteep=1.5; if(sv){ player.vx=sv.vx; player.vz=sv.vz; nx=player.x+sv.vx*dt; nz=player.z+sv.vz*dt; } else blocked=true; } }
+    else if(up&&sl>MAX_WALK&&!swimming&&!(g1<2.4&&g0<0.8)&&!onRoad(nx,nz,0.3)&&g1>player.y+(onBuilt?0.4:-0.3)&&faceAhead(player.x,player.z,player.vx,player.vz)){ if(inv.gear>0&&player.grounded){ player.vx*=0.3; player.vz*=0.3; nx=player.x+player.vx*dt; nz=player.z+player.vz*dt; player.climbing=true; player.food-=dt*0.25; } else { const sv=slideAlong(player.x,player.z,player.vx,player.vz,Math.hypot(wantX,wantZ)); player.blockedSteep=1.5; if(sv){ player.vx=sv.vx; player.vz=sv.vz; nx=player.x+sv.vx*dt; nz=player.z+sv.vz*dt; } else blocked=true; } }
     if(!blocked){ sweepTo(player,nx,nz); player.walk+=sp*dt*0.55; }
     else { const kb=player.grounded?0.2:0.75; player.vx*=kb; player.vz*=kb; }
     player.face=Math.atan2(player.vx,player.vz); player.moving=!blocked&&sp>0.6;
@@ -17029,7 +17255,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};
 })();
-window.realmstead={tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,
