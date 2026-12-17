@@ -107,3 +107,43 @@ r("""  note("🛡 +"+(arch?n+" archers":n+" soldiers")+" · V orders: follow, ho
 r("""  player.order=o; player.holdAt={x:player.x,z:player.z};
   if(net.guest()){""","""  player.order=o; player.holdAt={x:player.x,z:player.z}; tally('order');
   if(net.guest()){""")
+# (from timing the boot: the title builds the world of the seed in its box to stand behind it, and Start built that
+# same world again behind the loading card, about four seconds) Start plays the title's own world when its seed is the
+# one in the box and nothing has been played on it; anything that makes or loads a world, and every start, clears that
+r("""function baseReset(seed){
+  farLandReset();""","""function baseReset(seed){
+  titleFresh=false; farLandReset();""")
+r("""function newSeed(){ return (Math.random()*999999)|0; }""","""function newSeed(){ return (Math.random()*999999)|0; }
+var titleFresh=false;""")
+r("""newWorld(+seedIn.value);
+$('title-guide')""","""newWorld(+seedIn.value); titleFresh=true;
+$('title-guide')""")
+r("""$('reroll').addEventListener('click',()=>{ seedIn.value=newSeed(); newWorld(+seedIn.value); });
+seedIn.addEventListener('change',()=>{ const v=parseInt(seedIn.value,10); if(!isNaN(v)) newWorld(v); });""",
+  """$('reroll').addEventListener('click',()=>{ seedIn.value=newSeed(); newWorld(+seedIn.value); titleFresh=true; });
+seedIn.addEventListener('change',()=>{ const v=parseInt(seedIn.value,10); if(!isNaN(v)){ newWorld(v); titleFresh=true; } });""")
+r("""  setTimeout(()=>{ const _ts=performance.now(); try{ setup(); try{ rebuildWalls(); }catch(e){ console.error(e); } } finally { $('loading').hidden=true; PROF.total=performance.now()-_ts; }""",
+  """  setTimeout(()=>{ const _ts=performance.now(); try{ setup(); try{ rebuildWalls(); }catch(e){ console.error(e); } } finally { titleFresh=false; $('loading').hidden=true; PROF.total=performance.now()-_ts; }""")
+r("""  startGame(()=>{ newWorld(isNaN(v)?newSeed():v); cam.dist=8; cam.pitch=0.32; },'');""",
+  """  startGame(()=>{ if(titleFresh&&v===SEED) streamChunks(player.x,player.z,14); else newWorld(isNaN(v)?newSeed():v); cam.dist=8; cam.pitch=0.32; },'');""")
+# (for tests) dying and rising again
+r("""window.realmstead={stairOf,HOUSE_G,tryPlace,""","""window.realmstead={die,respawn,stairOf,HOUSE_G,tryPlace,""")
+# (from two friends at war for eight minutes: the fire nearest where you fell was the one the other's soldiers stood
+# round, and one of them rose into those soldiers fifteen times in three minutes) you rise at the nearest of your fires
+# with no enemy soldier within 60 m (as far as a soldier in battle looks); failing that on clear dry ground beyond
+# them round the nearest fire; failing that where the world began, if no one waits there
+r("""function respawn(){
+  let pt=spawnPt;
+  if(player.fac){ const own=facTowers(player.fac); if(own.length){ let b=own[0],bd=1e12; for(const o of own){ const d=Math.hypot(o.x-player.x,o.z-player.z); if(d<bd){bd=d;b=o;} } pt={x:b.x+TIERS[b.tier].col+2,z:b.z+TIERS[b.tier].col+2}; } }""",
+  """function foesNear(x,z,r){ let n=0; for(const m of mobs){ if(m.dead||!m.fac||(m.kind!=='soldier'&&m.kind!=='king')||m.swayed||m.captive||m.jailed||m.yielded) continue; const dx=m.x-x, dz=m.z-z; if(dx*dx+dz*dz<r*r&&hostileToPlayer(m.fac,m)) n++; } return n; }
+function riseAt(){
+  const R=60, own=player.fac?facTowers(player.fac).slice():[], at=t=>({x:t.x+TIERS[t.tier].col+2,z:t.z+TIERS[t.tier].col+2});
+  own.sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));
+  const pts=own.length?own.map(at):[spawnPt];
+  for(const p of pts) if(!foesNear(p.x,p.z,R)) return p;
+  const c=pts[0];
+  for(let r=R+10;r<=R+190;r+=30) for(let k=0;k<16;k++){ const a=k/16*6.2832, x=c.x+Math.cos(a)*r, z=c.z+Math.sin(a)*r; if(groundAt(x,z)>1&&slopeAt(x,z)<0.5&&!cityOf(x,z,4)&&!foesNear(x,z,R)) return {x,z}; }
+  return foesNear(spawnPt.x,spawnPt.z,R)?c:spawnPt;
+}
+function respawn(){
+  let pt=riseAt();""")

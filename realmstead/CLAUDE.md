@@ -33,7 +33,9 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   back; the host holds a request from someone it does not see yet (`MP.held`); someone whose line drops is said to
   have left only after those ten seconds (`MP.leftAt`), and nothing is said if they are back sooner. In two-storey
   homes the settle stands against the stair's high half (`settle2Z`), so the stair's low end is open to the room. The
-  bots' reports of a walk that stalled or a door they could not pass list what stood round them (`inWay`).
+  bots' reports of a walk that stalled or a door they could not pass list what stood round them (`inWay`). The orders
+  key is told with the first soldiers only. Start plays the title's own world when nothing has been played on it
+  (`titleFresh`). You rise again at the nearest of your fires with no enemy soldiers at it (`riseAt`).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -66,7 +68,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 `__pump(n,dt)`; `window.__noDraw=true` skips drawing). Run them one file at a time (`--test-concurrency=1`):
 - Single player: serve a build (`python3 -m http.server 8125 -d public`), then
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`,
-  `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, and `smooth.test.mjs`: a sprint through two towns where no
+  `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, `boot.test.mjs` (from the title into a world),
+  `death.test.mjs` (where you rise again), and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):
