@@ -6,7 +6,7 @@ that matches the image's own edge color, so light screenshots sit on light
 and dark ones on dark. Images are shown in filename order.
 
 Usage:
-    python3 build_sequence.py [--seconds 1.5] [--width 1080] [--height 1920]
+    python3 build_sequence.py [--seconds 1.0] [--width 1080] [--height 1920]
 """
 
 import argparse
@@ -81,7 +81,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", type=Path, default=HERE / "source")
     ap.add_argument("--out", type=Path, default=HERE / "clock-sequence.mp4")
-    ap.add_argument("--seconds", type=float, default=1.5, help="time per image")
+    ap.add_argument("--seconds", type=float, default=1.0, help="time per image")
     ap.add_argument("--width", type=int, default=1080)
     ap.add_argument("--height", type=int, default=1920)
     ap.add_argument("--fps", type=int, default=30)
