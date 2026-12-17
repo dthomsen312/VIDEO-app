@@ -1,4 +1,5 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>.mp-row{display:flex;gap:8px}.mp-row #mp-join{flex:1}.t-main #mp-new{flex:none;justify-content:center;width:52px;padding:0;font-size:24px}#mp-name{background:rgba(10,9,7,.78);border:1px solid var(--rule);border-radius:18px;padding:12px 20px;color:var(--bone);font:600 17px var(--body)}#mp-name:focus{outline:none;border-color:var(--gold)}#mp-list .h{display:flex;align-items:center;gap:6px}#mp-list .mp-link{pointer-events:auto;margin-left:auto;background:none;border:0;padding:0 2px;cursor:pointer;font-size:14px;line-height:1;opacity:.8}#mp-list .mp-link:hover{opacity:1}</style>
+</head><body>
 <title>Realmstead</title>
 <meta name="claude:search" content="Realmstead is a 3D open-world kingdom game played in the browser with keyboard and mouse. You gather, build, fight, level up, open treasure chests, follow a path of goals from a first torch to the crown, visit towns, ride horses and dragons, and rule a realm, alone or with friends in a shared world. Black and gold menus over a bright, low-poly, hand-painted landscape. Similar to a survival sandbox, a medieval life sim or a kingdom builder.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -447,7 +448,8 @@ input[type=range]{accent-color:var(--gold);border:none!important}
     <div class="t-main">
       <div id="saves-wrap"><div class="label" id="saves-label" hidden></div><div id="saves"></div></div>
       <button id="start" class="btn primary">New world</button>
-      <button id="mp-join" class="btn">Play with friends</button>
+      <div class="mp-row"><button id="mp-join" class="btn">Play with friends</button><button id="mp-new" class="btn" title="New world" aria-label="New world">+</button></div>
+      <input id="mp-name" maxlength="28" autocomplete="off" spellcheck="false" placeholder="Your name" aria-label="Your name" hidden>
       <div class="muted" id="mp-status"></div>
     </div>
     <div class="t-foot"><label for="seed" class="muted" style="font-size:14px;font-weight:700">Seed</label><input id="seed" inputmode="numeric" autocomplete="off" spellcheck="false"><button id="reroll" class="btn" aria-label="Another seed">🎲</button><button id="title-guide" class="btn">Guide</button><button id="botwatch" class="btn">Watch</button></div>
@@ -548,7 +550,7 @@ function setName(s){ const o=me(); o.name=cleanName(s); writeMe(o); return o.nam
 
 // join a world; resolves once the server has welcomed us, with {room, db, user}
 function connect(opts){
-  const url=opts.url, uid=opts.uid, tab=opts.tab||rand(10,B36), name=cleanName(opts.name), timeout=opts.timeout||8000;
+  const url=opts.url, uid=opts.uid, tab=opts.tab||rand(10,B36), name=cleanName(opts.name), timeout=opts.timeout||20000;
   let ws=null, peer=null, up=false, ended=false, tries=0, retryT=null, staleT=null, peersT=null, openedAt=0, lastRx=0, pingAt=0, seq=0;
   let myPres={}, others=new Map();   // others: peer -> {peer, by, name, p}
   const topicH=Object.create(null), peerH=[], connH=[], pending=new Map(), names=new Map([[uid,name]]);
@@ -1620,6 +1622,7 @@ function postTargets(){
 const _sunP=new THREE.Vector3(), _vp=new THREE.Matrix4(), _prevVP=new THREE.Matrix4(), _prevCam=new THREE.Vector3(1e9,0,0), HALT=[[0.5,0.333],[0.25,0.667],[0.75,0.111],[0.125,0.444],[0.625,0.778],[0.375,0.222],[0.875,0.556],[0.0625,0.889]];
 function fxPass(m,to){ postQuad.material=m; renderer.setRenderTarget(to); renderer.render(postScene,postCam); }
 function renderFrame(dl,dusk){
+  if(window.__noDraw) return;
   water.visible=!POST.on; if(!POST.on){ renderer.setRenderTarget(null); renderer.render(scene,camera); return; }
   postTargets(); const N=POST.n=(POST.n||0)+1, taa=QUAL.lvl<3, PM=camera.projectionMatrix.elements, e8=PM[8], e9=PM[9]; TEXU.uFrame.value=N%64;
   camera.updateMatrixWorld(); _vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); if(_prevCam.distanceTo(camera.position)>12) POST.reset=true; _prevCam.copy(camera.position);
@@ -13130,7 +13133,7 @@ const GUIDE=[
   <p>Every third blow in a row lands heavy. Right click (or <b>X</b>) to dash: nothing can touch you while it lasts.</p>`},
  {id:'friends',name:'Friends',html:()=>`
   <h3>The shared world</h3>
-  <p>Share this page from claude.ai. Each of you opens it signed in and presses Play with friends. Everyone meets in one world. Light a torch to found your realm, then make peace or war on the Kingdoms page (R). The strongest realm wears the crown.</p>`},
+  <p>Press Play with friends, then send your friends the link (🔗 by the list of players). Whoever opens it and presses Play with friends meets you in that world. Light a torch to found your realm, then make peace or war on the Kingdoms page (R). The strongest realm wears the crown.</p>`},
  {id:'land',name:'Fire and land',html:()=>`
   <h3>One fire for each neighbourhood</h3>
   <p>Your realm grows from a single fire. You don't light more torches beside it: you <b>raise</b> it (U) and it grows, with a bigger flame and wider land each time:</p>
@@ -14298,6 +14301,42 @@ function renderSaves(){
 // ================= main update =================
 let lodFrame=0, miniTick=0, navBudget=1, sqTick=0, animalTimer=0, respawnTimer=0, powerTimer=0, autosaveTimer=120, lowFuelWarned=new Set();
 // a real face of rock rises on and on; a knee-high hump you just step over (rise over the next 2.2 steps)
+function sweepTo(e,nx,nz){
+  const dx=nx-e.x, dz=nz-e.z, n=Math.min(12,Math.ceil(Math.hypot(dx,dz)/0.2));
+  if(n<=1){ e.x=nx; e.z=nz; return; }
+  for(let i=0;i<n;i++){ e.x+=dx/n; e.z+=dz/n; if(i<n-1) pushOut(e,true); }
+}
+// M2: a slope too steep to climb turns you along it (the part of your step that goes up it is taken away). Walking
+// straight into it, you are turned toward the side where it gives way sooner; only when neither side goes on do you stop
+function slideAlong(x,z,vx,vz,want){
+  const v=Math.hypot(vx,vz)||1, l=Math.max(v,want||0)||1, dx=vx/v, dz=vz/v, fx=x+dx*0.9, fz=z+dz*0.9, e=0.7;
+  const gx=(groundAt(fx+e,fz)-groundAt(fx-e,fz))/(2*e), gz=(groundAt(fx,fz+e)-groundAt(fx,fz-e))/(2*e), gl=Math.hypot(gx,gz);
+  if(gl<1e-3) return null;
+  const ux=gx/gl, uz=gz/gl, d=dx*ux+dz*uz; if(d<=0) return null;
+  const g0=groundAt(x,z);
+  // along a face you traverse it: a step there is fine while it climbs gently, however steep the face itself is
+  const along=(tx,tz,from,dist)=>groundAt(tx,tz)-from<=Math.min(0.55,dist*0.4);
+  // ...and the way you wanted to go is open again once a step that way is an ordinary one
+  const open=(tx,tz,from)=>{ const h=groundAt(tx,tz); return onRoad(tx,tz,0.3)||(h-from<=0.55&&!(h>from+0.01&&slopeAt(tx,tz)>MAX_WALK)); };
+  // already at an angle to it: carry on the way you lean, at the part of your speed that runs along it
+  const tx=dx-d*ux, tz=dz-d*uz, s=Math.hypot(tx,tz);
+  if(s>=0.3&&along(x+tx/s*1.1,z+tz/s*1.1,g0,1.1)){ player.slideSide=0; const k=l*Math.max(0.45,s)*0.9/s; return {vx:tx*k,vz:tz*k}; }
+  // head on (or that way is shut): which way along it opens up first, looked for up to 12 m each way
+  const tryS=sd=>{ const ax=-uz*sd, az=ux*sd; return along(x+ax*1.1,z+az*1.1,g0,1.1)?{vx:ax*l*0.7,vz:az*l*0.7}:null; };
+  let side=player.slideSide&&time-player.slideT<1/DAY_SEC?player.slideSide:0;   // (time counts days)
+  if(!side){
+    let best=0, bestK=1e9; const far={1:0,'-1':0};
+    for(const sd of [1,-1]){ let ph=g0;
+      for(let k=1;k<=12;k++){ const px=x-uz*sd*k, pz=z+ux*sd*k; if(!along(px,pz,ph,1)) break; far[sd]=k; ph=groundAt(px,pz);
+        if(open(px+dx*1.5,pz+dz*1.5,ph)){ if(k<bestK){ bestK=k; best=sd; } break; } } }
+    side=best||(far[1]>=far[-1]?1:-1); player.slideFlips=0;
+  }
+  // a pocket with no way on either side: one turn back, then you stop
+  let r=tryS(side);
+  if(!r&&(player.slideFlips||0)<1){ side=-side; r=tryS(side); player.slideFlips=(player.slideFlips||0)+1; }
+  if(r){ player.slideSide=side; player.slideT=time; }
+  return r;
+}
 function faceAhead(x,z,vx,vz){ const l=Math.hypot(vx,vz)||1, g0=groundAt(x,z); return groundAt(x+vx/l*2.2,z+vz/l*2.2)-g0>1.2||groundAt(x+vx/l*1.1,z+vz/l*1.1)-g0>0.75; }
 function updatePlayer(dt){
   // on dragonback the dragon does the moving
@@ -14356,8 +14395,8 @@ function updatePlayer(dt){
     if(in3d&&(featAt(nx,nz)||featAt(player.x,player.z))){}
     else if(player.riding&&up&&sl>MAX_RIDE){ blocked=true; player.blockedSteep=1.5; }
     // a steep face can't be walked or jumped up: only climbing gear (slowly) or a path gets you higher
-    else if(up&&sl>MAX_WALK&&!swimming&&!(g1<2.4&&g0<0.8)&&!onRoad(nx,nz,0.3)&&g1>player.y-0.3&&faceAhead(player.x,player.z,player.vx,player.vz)){ if(inv.gear>0&&player.grounded){ player.vx*=0.3; player.vz*=0.3; nx=player.x+player.vx*dt; nz=player.z+player.vz*dt; player.climbing=true; player.food-=dt*0.25; } else { blocked=true; player.blockedSteep=1.5; } }
-    if(!blocked){ player.x=nx; player.z=nz; player.walk+=sp*dt*0.55; }
+    else if(up&&sl>MAX_WALK&&!swimming&&!(g1<2.4&&g0<0.8)&&!onRoad(nx,nz,0.3)&&g1>player.y-0.3&&faceAhead(player.x,player.z,player.vx,player.vz)){ if(inv.gear>0&&player.grounded){ player.vx*=0.3; player.vz*=0.3; nx=player.x+player.vx*dt; nz=player.z+player.vz*dt; player.climbing=true; player.food-=dt*0.25; } else { const sv=slideAlong(player.x,player.z,player.vx,player.vz,Math.hypot(wantX,wantZ)); player.blockedSteep=1.5; if(sv){ player.vx=sv.vx; player.vz=sv.vz; nx=player.x+sv.vx*dt; nz=player.z+sv.vz*dt; } else blocked=true; } }
+    if(!blocked){ sweepTo(player,nx,nz); player.walk+=sp*dt*0.55; }
     else { const kb=player.grounded?0.2:0.75; player.vx*=kb; player.vz*=kb; }
     player.face=Math.atan2(player.vx,player.vz); player.moving=!blocked&&sp>0.6;
     if(!blocked&&((sprint&&len>0)||player.climbing||swimming)){ player.runDist+=sp*dt; if(player.runDist>40){ player.runDist=0; addXp('athletics',1); } }
@@ -15303,7 +15342,7 @@ function sendChunks(base,lists){
   const flush=()=>{ if(any||base.always) mpSend('h',msg); msg=Object.assign({},base); size=b; any=false; };
   for(const key in lists) for(const e of lists[key]){
     const s=JSON.stringify(e).length+1;
-    if(size+s+key.length+4>3600) flush();
+    if(size+s+key.length+4>60000) flush();
     (msg[key]||(msg[key]=[])).push(e); size+=s+key.length+4; any=true;
   }
   if(any||base.always) flush();
@@ -15366,11 +15405,11 @@ async function saveWorld(){
   if(MP.saving){ MP.saveAgain=true; return MP.saving; }
   MP.saving=(async()=>{
     try{
-      const json=JSON.stringify(worldData()), PART=150000, N=Math.max(1,Math.ceil(json.length/PART)), ver=Date.now();
+      const json=JSON.stringify(worldData()), PART=500000, N=Math.max(1,Math.ceil(json.length/PART)), ver=Date.now();
       for(let i=0;i<N;i++) await MP.db.doc('world/p'+i).set({ver,s:json.slice(i*PART,(i+1)*PART)});
       await MP.db.doc('world/meta').set({seed:SEED,ver,parts:N,savedAt:Date.now(),v:5});
       MP.savedVer=ver; MP.lastSave=performance.now();
-    }catch(e){ if(!MP.saveWarned){ MP.saveWarned=true; note('The shared world could not be saved from this computer'+(e&&e.code?' ('+e.code+')':'')+'. Someone with edit access needs to host.','#d0614f'); } }
+    }catch(e){ if(!MP.saveWarned){ MP.saveWarned=true; note('The shared world could not be saved from this computer'+(e&&e.code?' ('+e.code+')':'')+'.','#d0614f'); } }
     return MP.savedVer;
   })();
   const v=await MP.saving; MP.saving=null;
@@ -15390,7 +15429,7 @@ async function loadWorld(){
 }
 function saveMine(){
   if(!net.active||!player) return;
-  writeSlot('shared',{seed:SEED,world:MP.world,savedAt:Date.now(),label:'Shared world',player:{x:r2(player.x),z:r2(player.z),y:r2(player.y),hp:r2(Math.max(1,player.hp)),food:r2(player.food),warm:r2(player.warm),fac:player.fac,sel:player.sel,yaw:r2(cam.yaw)},inv:Object.assign({},inv),colony,skills,disc:discSave()});
+  writeSlot('shared:'+MP.world,{seed:SEED,world:MP.world,savedAt:Date.now(),label:'Shared world',player:{x:r2(player.x),z:r2(player.z),y:r2(player.y),hp:r2(Math.max(1,player.hp)),food:r2(player.food),warm:r2(player.warm),fac:player.fac,sel:player.sel,yaw:r2(cam.yaw)},inv:Object.assign({},inv),colony,skills,disc:discSave()});
 }
 // what another player asks the host to do
 function hostReq(d,uid){
@@ -15691,7 +15730,7 @@ function renderPlayers(){
   const rows=[{uid:MY_ID,fac:player&&player.fac,me:true,host:net.isHost}];
   for(const a of MP.avatars.values()) rows.push({uid:a.uid,fac:a.fac,host:a.peer===MP.hostPeer});
   const pwr=r=>r.fac&&facById[r.fac]?powerOf(facById[r.fac]):0, best=Math.max(0,...rows.map(pwr));   // (the crown marks the strongest of the players here)
-  box.innerHTML='<div class="h">Shared world · '+rows.length+' here'+(MP.room&&!MP.room.connected()?' · reconnecting':'')+'</div>'+rows.map(r=>{ const F=r.fac&&facById[r.fac], pw=pwr(r); return '<div class="p"><i style="background:'+(F?F.color:'#7a6a5a')+'"></i><span>'+(pw&&pw===best&&rows.length>1?'👑 ':'')+esc(r.me?'You':nameOf(r.uid))+(F?' <span class="muted">· '+esc(F.name)+' · '+pw+'</span>':'')+(r.host?' <span class="muted">· hosting</span>':'')+'</span></div>'; }).join('');
+  box.innerHTML='<div class="h"><span>Shared world · '+rows.length+' here'+(MP.room&&!MP.room.connected()?' · reconnecting':'')+'</span><button class="mp-link" title="Copy invite link" aria-label="Copy invite link">🔗</button></div>'+rows.map(r=>{ const F=r.fac&&facById[r.fac], pw=pwr(r); return '<div class="p"><i style="background:'+(F?F.color:'#7a6a5a')+'"></i><span>'+(pw&&pw===best&&rows.length>1?'👑 ':'')+esc(r.me?'You':nameOf(r.uid))+(F?' <span class="muted">· '+esc(F.name)+' · '+pw+'</span>':'')+(r.host?' <span class="muted">· hosting</span>':'')+'</span></div>'; }).join('');
 }
 function addChat(uid,text){
   text=text.replace(/[\u0000-\u001f]/g,' ').trim(); if(!text) return;
@@ -15737,20 +15776,34 @@ function wireRoom(){
   R.on('p',msg=>{ if(!net.active||msg.sameTab) return; const d=msg.data||{}; if(d.to!==MY_ID) return; onPeerMsg(d,msg); },()=>{});
   R.on('chat',msg=>{ if(!MP.inWorld) return; const a=MP.avatars.get(msg.peer); addChat(msg.sameTab?MY_ID:(msg.by||(a&&a.uid)||''),String((msg.data&&msg.data.text)||'').slice(0,240)); },()=>{});
 }
-async function joinShared(){
+async function joinShared(o){
+  o=o||{};
   if(MP.joining||net.active) return;
+  // the first time, a name to go by; Enter or a second press goes on
+  const nm=$('mp-name');
+  if(!ONLINE.me().name&&nm.hidden){ MP.wantFresh=!!o.fresh; nm.hidden=false; nm.focus(); return; }
+  if(!nm.hidden){ ONLINE.setName(nm.value); nm.hidden=true; }
+  const newOne=!!(o.fresh||MP.wantFresh); MP.wantFresh=false;
   MP.joining=true; const btn=$('mp-join'), say=t=>{ $('mp-status').textContent=t; };
-  btn.disabled=true;
+  btn.disabled=true; $('mp-new').disabled=true;
   try{
-    if(!window.claude||!window.claude.use){ say('Shared worlds work when this page is opened on claude.ai while signed in.'); return; }
+    // the world: a fresh one, the one in the address (an invite link), the last one played, or a new one
+    const okc=c=>typeof c==='string'&&/^[a-z0-9]{4,16}$/.test(c), q=new URLSearchParams(location.search).get('w');
+    let last=null; try{ last=localStorage.getItem('realmstead.lastWorld'); }catch(e){}
+    const code=newOne?ONLINE.newCode():okc(q)?q:okc(last)?last:ONLINE.newCode();
+    try{ history.replaceState(null,'',location.pathname+'?w='+code); }catch(e){}
     say('Connecting…');
-    const [room,db,user]=await Promise.all(['room','db','user'].map(n=>Promise.resolve(window.claude.use(n)).catch(()=>null)));
-    if(!room||!db||!user){ say('Shared worlds need you signed in to claude.ai, with access to this page.'); return; }
-    const uid=await user.id(); if(!uid){ say('Sign in to claude.ai to join the shared world.'); return; }
-    MP.room=room; MP.db=db; MP.user=user;
+    const me=ONLINE.me(), uid=me.uid;
+    if(!(MP.room&&MP.conn===code&&MP.room.connected())){
+      if(MP.room&&MP.room._close) MP.room._close();
+      MP.room=null; MP.conn=null; MP.wired=false;
+      let c=null;
+      try{ c=await ONLINE.connect({url:ONLINE.wsUrl(code),uid,name:me.name}); }catch(e){ say('Could not reach the shared world. Try again in a moment.'); return; }
+      MP.room=c.room; MP.db=c.db; MP.user=c.user; MP.conn=code;
+    }
+    MP.world=code;
+    const room=MP.room;
     if(!MP.wired) wireRoom();
-    for(let i=0;i<80&&!room.connected();i++) await sleep(100);
-    if(!room.connected()){ say('Could not reach the shared world. Try again in a moment.'); return; }
     MY_ID=uid; MY_REALM='p_'+strHash(uid).toString(36);
     MP.since=Date.now(); MP.inWorld=true; MP.lastPres='';
     sendPresence(true);
@@ -15765,10 +15818,10 @@ async function joinShared(){
     }
     say('Loading the world…');
     let data=null;
-    try{ data=await loadWorld(); }catch(e){ say('The world could not be loaded ('+(e&&e.code||'error')+'). Try again.'); MP.inWorld=false; room.presence({w:null}).catch(()=>{}); MY_ID='player'; MY_REALM='you'; return; }
+    try{ data=await loadWorld(); for(const t0=Date.now();!data&&others&&Date.now()-t0<30000;){ await sleep(2000); data=await loadWorld(); } }catch(e){ say('The world could not be loaded ('+(e&&e.code||'error')+'). Try again.'); MP.inWorld=false; room.presence({w:null}).catch(()=>{}); MY_ID='player'; MY_REALM='you'; return; }
     const fresh=!data;
     if(fresh&&others){ say('The host has not saved the world yet. Try again in a minute.'); MP.inWorld=false; room.presence({w:null}).catch(()=>{}); MY_ID='player'; MY_REALM='you'; return; }
-    const mine=await readSlot('shared');
+    const mine=await readSlot('shared:'+MP.world);
     net.active=true; net.isHost=!others; MP.hostPeer=electHost();
     MP.loading=true; MP.buffer=[];
     MP.avatars.forEach(a=>{ a.fac=null; });
@@ -15776,8 +15829,9 @@ async function joinShared(){
       if(fresh){ const v=parseInt(seedIn.value,10); newWorld(isNaN(v)?newSeed():v); loadShared(worldData(),null,false); }
       else loadShared(data,mine,others);
       cam.dist=8; cam.pitch=0.32;
-    },others?'You join the shared world. Press Enter to talk to the others.':fresh?'You founded the shared world. Everyone who opens this page will join you here.':'You return to the shared world. You are hosting it until someone who has been here longer arrives.');
+    },others?'You join the shared world. Press Enter to talk to the others.':fresh?'You founded a shared world. Anyone with its link joins you here.':'You return to the shared world. You are hosting it until someone who has been here longer arrives.');
     MP.loading=false;
+    try{ localStorage.setItem('realmstead.lastWorld',MP.world); }catch(e){}
     for(const [k,d] of MP.buffer.splice(0)){ if(k==='h') onHostMsg(d); else onWorldEv(d); }
     for(const a of MP.avatars.values()){ a.fac=null; a.hp=100; }
     refreshPeers(); sendPresence(true);
@@ -15785,7 +15839,7 @@ async function joinShared(){
     renderPlayers(); renderChat();
     say('');
   } catch(e){ console.error(e); say('Something went wrong joining the shared world.'); }
-  finally{ MP.joining=false; btn.disabled=false; }
+  finally{ MP.joining=false; btn.disabled=false; $('mp-new').disabled=false; }
 }
 function loadShared(world,mine,guest){
   const d=Object.assign({},world);
@@ -15819,7 +15873,18 @@ setInterval(()=>{
   for(let k=0;k<60&&el>0.001;k++){ const d=Math.min(0.05,el); update(d); mpTick(d); el-=d; }
   if(net.isHost){ processRoads(4); processCaravans(3); }
 },250);
-$('mp-join').addEventListener('click',joinShared);
+$('mp-join').addEventListener('click',()=>joinShared());
+$('mp-new').addEventListener('click',()=>joinShared({fresh:true}));
+$('mp-name').addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter') joinShared(); });
+// the invite: this world's link, on the clipboard
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); return true; }catch(e){}
+  try{ const a=document.createElement('textarea'); a.value=t; a.style.cssText='position:fixed;opacity:0'; document.body.appendChild(a); a.select(); const ok=document.execCommand('copy'); a.remove(); return ok; }catch(e){ return false; }
+}
+$('mp-list').addEventListener('click',e=>{
+  if(!e.target.closest('.mp-link')) return;
+  copyText(location.origin+location.pathname+'?w='+MP.world).then(ok=>floatText(ok?'Link copied':'Copy failed'));
+});
 const fxLabel=()=>{ $('fx-toggle').textContent='Effects: '+(POST.on?'on':'off'); };
 $('fx-toggle').addEventListener('click',()=>{ setFx(!POST.on); fxLabel(); });
 const paintLabel=()=>{ $('paint-toggle').textContent='Painted look: '+(POST.paint?'on':'off'); }; paintLabel();
@@ -16803,7 +16868,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};
 })();
-window.realmstead={BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

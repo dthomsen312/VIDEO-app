@@ -24,7 +24,7 @@ function setName(s){ const o=me(); o.name=cleanName(s); writeMe(o); return o.nam
 
 // join a world; resolves once the server has welcomed us, with {room, db, user}
 function connect(opts){
-  const url=opts.url, uid=opts.uid, tab=opts.tab||rand(10,B36), name=cleanName(opts.name), timeout=opts.timeout||8000;
+  const url=opts.url, uid=opts.uid, tab=opts.tab||rand(10,B36), name=cleanName(opts.name), timeout=opts.timeout||20000;
   let ws=null, peer=null, up=false, ended=false, tries=0, retryT=null, staleT=null, peersT=null, openedAt=0, lastRx=0, pingAt=0, seq=0;
   let myPres={}, others=new Map();   // others: peer -> {peer, by, name, p}
   const topicH=Object.create(null), peerH=[], connH=[], pending=new Map(), names=new Map([[uid,name]]);
