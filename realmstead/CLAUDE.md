@@ -31,9 +31,9 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   away (no troops sent out, no "While you were away"), the art is asked for again when a file fails to come, and a
   dropped line loses nothing: requests, world changes and messages to one player wait (`MP.outbox`) and go when it is
   back; the host holds a request from someone it does not see yet (`MP.held`); someone whose line drops is said to
-  have left only after those ten seconds (`MP.leftAt`), and nothing is said if they are back sooner. In two-storey homes the settle stands
-  against the stair's high half (`settle2Z`), so the stair's low end is open to the room. The bots' reports of a walk
-  that stalled or a door they could not pass list what stood round them (`inWay`).
+  have left only after those ten seconds (`MP.leftAt`), and nothing is said if they are back sooner. In two-storey
+  homes the settle stands against the stair's high half (`settle2Z`), so the stair's low end is open to the room. The
+  bots' reports of a walk that stalled or a door they could not pass list what stood round them (`inWay`).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
