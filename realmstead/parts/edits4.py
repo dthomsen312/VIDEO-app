@@ -260,3 +260,40 @@ r("for(let i=0;i<M.parts;i++){ const p=await get('world/p'+i),", "for(let i=0;i<
 # your realm is yours on any computer: a ruler whose own copy of the world is missing still wears its realm
 r("  if(player.fac&&!(facById[player.fac]&&facById[player.fac].ruler===MY_ID)) player.fac=null;\n",
   "  if(player.fac&&!(facById[player.fac]&&facById[player.fac].ruler===MY_ID)) player.fac=null;\n  if(!player.fac){ const F=factions.find(f=>f.ruler===MY_ID&&!f.fallen&&isFounded(f)); if(F) player.fac=F.id; }\n")
+
+# ======================= Task 6: war, duels and handover, end to end =======================
+# for the tests
+r("get lords(){ return MP.lords; },capitalOf,towerHeld}; }", "get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; }")
+# a realm that a guest hears of only now: the players who wear it were seen before it was known (and a player standing
+# still sends no new presence), so look at everyone again
+r("    let F=facById[fd.id];\n    if(!F) makeFaction(fd);\n", "    let F=facById[fd.id];\n    if(!F){ makeFaction(fd); MP.newFac=true; }\n")
+r("  if(d.rel){ rel={}; for(const k of d.rel) rel[k]=1; }\n  if(d.off) MP.offers=d.off;\n",
+  "  if(d.rel){ rel={}; for(const k of d.rel) rel[k]=1; }\n  if(d.off) MP.offers=d.off;\n  if(MP.newFac){ MP.newFac=false; refreshPeers(); }\n")
+# Armies are run by the host alone, so a host whose tab closed took every army in the field with it, troops and all.
+# Every player now keeps a copy of the armies (sent with the realms each second), and a new host marches them on.
+r("  sendChunks({t:'fs',always:1,time:r4(time),wx:[weather.kind,r4(weather.until)],rel:Object.keys(rel),off:MP.offers||[]},{f:fl});",
+  "  sendChunks({t:'fs',always:1,time:r4(time),wx:[weather.kind,r4(weather.until)],rel:Object.keys(rel),off:MP.offers||[],ar:armies.filter(a=>!a.gone).map(a=>[a.id,a.fac,r2(a.n),a.arch|0,Math.round(a.x),Math.round(a.z),a.target||0,a.state,a.defend?1:0])},{f:fl});")
+r("  if(MP.newFac){ MP.newFac=false; refreshPeers(); }\n", "  if(MP.newFac){ MP.newFac=false; refreshPeers(); }\n  if(Array.isArray(d.ar)) mirrorArmies(d.ar);\n")
+r("function applyState(d){", """// a guest's copy of the armies in the field (only the host runs them)
+function mirrorArmies(L){
+  const by=new Map(armies.map(a=>[a.id,a])), next=[];
+  for(const e of L){
+    if(!Array.isArray(e)||!facById[e[1]]) continue;
+    const a=by.get(e[0])||{id:e[0],vis:[],route:null,idx:0,t:0,home:null};
+    Object.assign(a,{fac:e[1],n:+e[2]||0,arch:e[3]|0,x:+e[4]||0,z:+e[5]||0,target:e[6]||0,state:String(e[7]||'march'),defend:!!e[8],gone:false});
+    next.push(a);
+  }
+  armies=next;
+}
+function applyState(d){""")
+# soldiers the host raises and drops by itself (garrisons, fire guards, armies, a ruler's guard) are marked, so a new
+# host clears the old host's ones instead of keeping them beside its own
+r("|(m.swayed?128:0);\n  const e=[m.id,", "|(m.swayed?128:0)|(m.kind==='soldier'&&(m.garrOf||m.guardOf||m.army||m.kg)?256:0);\n  const e=[m.id,")
+r("m.swayed=!!(bits&128);", "m.swayed=!!(bits&128); m.managed=!!(bits&256);")
+r("  for(const m of mobs){\n    if(!m.pup) continue;\n    m.pup=false;",
+  "  for(const m of mobs){\n    if(!m.pup) continue;\n    if(m.managed&&!m.dead){ m.dead=true; scene.remove(m.rig.g); continue; }\n    m.pup=false;")
+r("  MP.pups.clear(); mobSeq=top+1000; structSeq+=100;",
+  """  MP.pups.clear(); mobSeq=top+1000; structSeq+=100;
+  // the armies in the field march on from where they were last seen
+  for(const a of armies){ a.vis=[]; a.t=0; a.home=a.home||{x:a.x,z:a.z}; if(!a.route){ const T=structById.get(a.target); if(a.state==='home'||!T) armyHome(a); else { a.route=astar(a.x,a.z,T.x,T.z,'caravan',45000)||[[a.x,a.z],[T.x,T.z]]; a.idx=0; } a.route=a.route||[[a.x,a.z]]; } }
+  for(const a of armies) armySeq=Math.max(armySeq,a.id);""")

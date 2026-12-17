@@ -43,3 +43,16 @@ function slideAlong(x,z,vx,vz,want){
 function faceAhead(x,z,vx,vz){''')
 r("player.climbing=true; player.food-=dt*0.25; } else { blocked=true; player.blockedSteep=1.5; } }",
   "player.climbing=true; player.food-=dt*0.25; } else { const sv=slideAlong(player.x,player.z,player.vx,player.vz,Math.hypot(wantX,wantZ)); player.blockedSteep=1.5; if(sv){ player.vx=sv.vx; player.vz=sv.vz; nx=player.x+sv.vx*dt; nz=player.z+sv.vz*dt; } else blocked=true; } }")
+
+# S1: a saved world comes back with the caves it had. On loading, a cave mouth looked for its cave before the land
+# round it had been made, found none, and cut a second, different cave over the first (five more caves within
+# 1.2 km of the start in seed 909, and the ground about them changed). The land is made first, so the mouth finds
+# its own cave; a guest is sent the same mouths and now sees the same caves as the host
+r("      let f=features.find(f=>f.kind==='cave'&&Math.hypot(f.mouth.x-x,f.mouth.z-z)<6);",
+  "      if(GEN>=6) ensureReg(x,z);\n      let f=features.find(f=>f.kind==='cave'&&Math.hypot(f.mouth.x-x,f.mouth.z-z)<6);")
+
+# S2: a saved world comes back with the ground along its roads as it was. Roads were saved to the whole metre, so on
+# loading each one lay up to half a metre off its old line and cut its verges anew: up to 9 m of difference beside
+# a mountain road in seed 909, and a guest (who is sent the save) walked on other ground than the host. Points are
+# kept to the centimetre (about 40 KB more in a large world)
+r("roads:roads.map(r=>({p:r.pts.flat().map(v=>Math.round(v)),", "roads:roads.map(r=>({p:r.pts.flat().map(r2),")

@@ -45,3 +45,31 @@ test('recruiting fills your own host, and a save has no shared-world pool in it'
   assert.equal(r.tp, false);
   assert.deepEqual(errors, []);
 });
+
+// (ported from tests/save-load.txt) a world saved and loaded again is the same world: towns, houses, gates, roads,
+// the caves within 1.2 km, and the ground around spawn to within 5 cm (a town's level is kept to the centimetre)
+test('a saved world loads back the same', { timeout: 900000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead;
+    const roadsDone = () => { const t = performance.now(); while (performance.now() - t < 120000 && (R.roadQueue.length || !R.roadsSmoothed)) R.processRoads(50); };
+    const SIG = () => {
+      let h = 0; const add = v => { h = (h * 31 + Math.round(v * 100)) | 0; }; const out = {};
+      out.cities = R.cities.map(c => [c.kind, c.houses.length, c.gates.length, c.cols.length, c.nodes.length, c.outsk.length]);
+      h = 0; for (const c of R.cities) for (const q of c.houses) { add(q.x); add(q.z); add(q.ry); add(q.w); add(q.fl); } out.houses = h;
+      h = 0; for (const c of R.cities) for (const q of c.gates) { add(q.x); add(q.z); } out.gates = h;
+      out.roads = [R.roads.length, R.roads.reduce((s, r) => s + r.pts.length, 0)];
+      const G = []; for (let i = 0; i < 9000; i++) { const x = R.spawn.x + Math.cos(i * 2.4) * (i * .17), z = R.spawn.z + Math.sin(i * 2.4) * (i * .17); G.push(R.groundAt(x, z)); }
+      for (let x = -1200; x <= 1200; x += 190) for (let z = -1200; z <= 1200; z += 190) R.ensureReg(R.spawn.x + x, R.spawn.z + z);
+      const F = R.features.filter(f => f.deep && Math.hypot(f.mouth.x - R.spawn.x, f.mouth.z - R.spawn.z) < 1200).map(f => f.id + ':' + f.S.length + ':' + f.ores.length).sort();
+      out.caves = [F.length, F.join(' ').length];
+      return { sig: JSON.stringify(out), G };
+    };
+    R.newWorld(909); roadsDone(); const a = SIG();
+    const SV = JSON.parse(JSON.stringify(R.serialize())); R.newWorld(5); R.loadGame(SV); roadsDone(); const b = SIG();
+    let n = 0, most = 0; for (let i = 0; i < a.G.length; i++) { const d = Math.abs(a.G[i] - b.G[i]); if (d > 0.05) n++; most = Math.max(most, d); }
+    return { a: a.sig, b: b.sig, ground: 'differs at ' + n + ' of ' + a.G.length + ', most ' + most.toFixed(2) + ' m', n };
+  });
+  assert.equal(r.b, r.a);
+  assert.equal(r.n, 0, 'ground ' + r.ground);
+  assert.deepEqual(errors, []);
+});
