@@ -40,7 +40,7 @@ function world23(base){
   const S=spawnPt, sites=[], links=[]; TAKEN23=sites; const t0=performance.now();
   const free=(x,z,R,gap)=>sites.every(s=>Math.hypot(s.x-x,s.z-z)>s.R+R+gap);
   const H=heightAt, avoidOf=(a,b)=>(x,z)=>{ for(const s of sites) if(s!==a&&s!==b&&(s.x-x)*(s.x-x)+(s.z-z)*(s.z-z)<(s.R+26)*(s.R+26)) return true; return false; };
-  const tryAt=(kind,x,z,from,gap,lim,find)=>{ const c=(find||findCitySite)(x,z,kind,S); if(!c||!free(c.x,c.z,cityK(kind).R,gap)||(c.h>58&&gap>200)) return null; const s={x:c.x,z:c.z,h:c.h,kind,R:cityK(kind).R,an:[]}; if(c.rv) s.rv=1; if(from){ sites.push(s); const w=way23(from.x,from.z,s.x,s.z,H,avoidOf(from,s),lim||16000); sites.pop(); if(!w) return null; s.way=w; } return s; };
+  const tryAt=(kind,x,z,from,gap,lim,find)=>{ const c=(find||findCitySite)(x,z,kind,S); if(!c||!free(c.x,c.z,cityK(kind).R,gap)||(c.h>58&&gap>200)) return null; const s={x:c.x,z:c.z,h:c.h,kind,R:cityK(kind).R,an:[]}; if(c.rv) s.rv=1; if(c.hl) s.hl=c.hl; if(from){ sites.push(s); const w=way23(from.x,from.z,s.x,s.z,H,avoidOf(from,s),lim||16000); sites.pop(); if(!w) return null; s.way=w; } return s; };
   // the four seats, each in its own quarter of the land
   const caps=FACTION_DEFS.map((d,i)=>{ const kind=d.id==='dom'?'empire':cityKindFor(d.tier), a0=base+i*1.5+(hash2(i,5,7)-0.5)*0.6, D=SPREAD23[d.id]+hash2(i,9,9)*120; let s=null;
     for(let q=0;q<9&&!s;q++){ const a=a0+(q%2?1:-1)*Math.ceil(q/2)*0.28, dd=D*(1+(q>4?0.12:0)); s=tryAt(kind,S.x+Math.cos(a)*dd,S.z+Math.sin(a)*dd,q<7&&sites.length?sites.slice().sort((m,n)=>Math.hypot(m.x-S.x-Math.cos(a)*dd,m.z-S.z-Math.sin(a)*dd)-Math.hypot(n.x-S.x-Math.cos(a)*dd,n.z-S.z-Math.sin(a)*dd))[0]:S,q<6?300:140,70000); }
@@ -51,6 +51,8 @@ function world23(base){
     const at=q=>{ const a=out+(k?1:-1)*(0.7+hash2(i,k+q*7,61)*1.2)+q*1.1*(k?1:-1), dd=cap.R+K.R+330+hash2(i,k+q*7,62)*230-q*8; return [cap.x+Math.cos(a)*dd,cap.z+Math.sin(a)*dd]; };
     // (world version 24) first, near the places it would be looked for, a river running past: a town is set astride it
     if(GEN>=24&&d.id!=='sun'&&RIV24[kind]) for(let q=0;q<4&&!s;q++) s=tryAt(kind,...at(q),cap,270,undefined,findRiverSite24);
+    // (world version 25) then, for a village, the side of a hill running evenly past: no more than two in a world
+    if(GEN>=25&&d.id!=='sun'&&kind==='village'&&sites.filter(o=>o.hl).length<2) for(let q=0;q<4&&!s;q++) s=tryAt(kind,...at(q),cap,270,undefined,findHillSite25);
     for(let q=0;q<10&&!s;q++) s=tryAt(kind,...at(q),cap,q<7?270:170);
     if(s){ s.fac=d.id; s.grid=d.id==='sun'; sites.push(s); rest.push(s); } }); });
   // which towns a road joins: neighbours with no third town between them; every town gets two ways out where the land lets it
@@ -148,7 +150,7 @@ function cutRoads23(c){
 // the realms' towns, raised where the plan put them
 function towns23(W){
   for(const s of W.rest){ const d=FACTION_DEFS.find(f=>f.id===s.fac);
-    const city=makeCity(s.x,s.z,s.kind,s.h,null,0,{an:s.an,grid:s.grid,rv:s.rv}); barCity(city); hcache.clear(); clearCityGround(city);
+    const city=makeCity(s.x,s.z,s.kind,s.h,null,0,{an:s.an,grid:s.grid,rv:s.rv,hl:s.hl}); barCity(city); hcache.clear(); clearCityGround(city);
     const t=addStruct('tower',s.x,s.z,{fac:d.id,tier:s.kind==='town'?3:2,city}); city.t=t; s.city=city; cityLayout(city); buildCityMesh(city); updateClaim(t,true);
     const at=()=>city.nodes.length?city.nodes[(Math.random()*city.nodes.length)|0]:city;
     for(let n=0;n<(s.kind==='town'?4:2);n++){ const p=at(); spawnUnit('soldier',d.id,p.x,p.z,'patrol'); }

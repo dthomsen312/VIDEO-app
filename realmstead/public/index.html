@@ -4125,6 +4125,7 @@ function* yards23(c,col){
   // a piece in a yard: kept off the streets, the houses and whatever else stands there
   const piece=(t,x,z,ry,hx,hz,extra,solid)=>{ const b=box23(x,z,ry,hx,hz); if(!clear(b,0.55,0.5)) return false;
     const cs=Math.cos(ry), sn=Math.sin(ry); for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){ const px=c.x+x+i*hx*cs+j*hz*sn, pz=c.z+z-i*hx*sn+j*hz*cs; if(!free(px,pz,0.3)||!off(px,pz,1)) return false; }
+    if(c.hl25&&FLAT25.has(t)&&!flat25(c.x+x,c.z+z,ry,hx,hz)) return false;   // (world version 25: on a hillside, a piece that stands flat goes only where the ground under it is near level)
     keep23(G,b); c.outsk.push(Object.assign({t,x:r2(c.x+x),z:r2(c.z+z),ry:r2(ry),cx:r2(c.x+x),cz:r2(c.z+z)},extra||{}));
     if(solid){ const w={x:c.x+x,z:c.z+z,house:true}; if(solid.pr) Object.assign(w,{post:true,pr:solid.pr}); else Object.assign(w,{rot:ry,hx:solid.hx,hz:solid.hz}); if(solid.hi) w.hi=groundAt(c.x+x,c.z+z)+solid.hi; col(w); } return true; };
   // behind each home, as far as its plot goes: a garden bed, a tree, a shed, hay, a bench by the wall
@@ -4198,7 +4199,7 @@ function makeCity(x,z,kind,h,site,cwi,o23){
   const c={x,z,kind,K,h:Math.max(2.5,h),R:K.R,ring:K.ring,mid:K.mid,outer:K.outer||0,castle:K.castle,seed:(Math.round(x)*73856093^Math.round(z)*19349663)>>>0,t:null,folk:[],houses:[],stalls:[],nodes:[],cols:[],gates:[],mesh:null,builtFac:undefined,spawned:false};
   c.core=c.castle?c.castle*1.45+3:c.ring+3;
   c.angles=[]; for(let i=0;i<K.streets;i++) c.angles.push(Math.PI/2+i*6.2832/K.streets+(i?(hash2(c.seed%9973,i,302)-0.5)*0.3:0));
-  if(GEN>=23){ c.v23=true; c.grid=!!(o23&&o23.grid); if(GEN>=24&&o23&&o23.rv) c.rv24=river24Geo(c.x,c.z,kind,false); c.angles=gates23(c,o23).map(a=>Math.round(a*1e4)/1e4); size23(c); wallLine23(c); }
+  if(GEN>=23){ c.v23=true; c.grid=!!(o23&&o23.grid); if(GEN>=24&&o23&&o23.rv) c.rv24=river24Geo(c.x,c.z,kind,false); if(GEN>=25&&o23&&o23.hl) hill25(c,o23.hl); c.angles=gates23(c,o23).map(a=>Math.round(a*1e4)/1e4); size23(c); wallLine23(c); }
   // an island town in a lake, or a town in a high valley ringed by mountains: two ways in, along two of its streets
   if(site){ c.site=site; c.cwi=cwi||0; c.cw=[c.angles[c.cwi%K.streets],c.angles[(c.cwi+Math.floor(K.streets/2))%K.streets]]; c.rh=46+hash2(c.seed%9973,7,915)*26; if(site==='lake') c.h=Math.min(c.h,4); }
   if(!c.v23){ c.square=c.castle?{x,z:z+c.ring+1,r:7.5}:null;
@@ -4294,7 +4295,7 @@ function citySkirt(c,dx,dz){
   // grows; older worlds measure from the town as founded, which is what their saves have loaded as
   const Rs=GEN>=16?c.R:c.K.R; let S=c.skR===Rs?c.sk:null;
   if(!S){ S=c.sk=new Float32Array(24); c.skR=Rs; const raw=[];
-    for(let q=0;q<24;q++){ const a=q/24*6.2832, ux=Math.cos(a), uz=Math.sin(a); let m=0; for(const rr of [20,50,85]) m=Math.max(m,Math.abs(rawH(c.x+ux*(Rs+rr),c.z+uz*(Rs+rr))-c.h)*(rr===20?1.6:1)); raw.push(clamp(m*3.4,34,125)); }
+    for(let q=0;q<24;q++){ const a=q/24*6.2832, ux=Math.cos(a), uz=Math.sin(a); let m=0; for(const rr of [20,50,85]) m=Math.max(m,Math.abs(rawH(c.x+ux*(Rs+rr),c.z+uz*(Rs+rr))-(c.hl25?hillAt25(c,ux*(Rs+rr),uz*(Rs+rr)):c.h))*(rr===20?1.6:1)); raw.push(clamp(m*3.4,34,125)); }
     for(let q=0;q<24;q++) S[q]=Math.max(raw[q],(raw[(q+1)%24]+raw[(q+23)%24])*0.5); }
   const t=((Math.atan2(dz,dx)/6.2832)%1+1)%1*24, q=Math.floor(t)%24, f=t-Math.floor(t);
   return S[q]+(S[(q+1)%24]-S[q])*f;
@@ -4307,6 +4308,7 @@ function cityFlatten(x,z,h){
     const d=Math.sqrt(d2); let o=c.R+34; if(GEN>=14&&d>c.R+3){ o=c.R+citySkirt(c,dx,dz); if(d>=o) continue; }
     const w=1-smooth(c.R+3,o,d), k=GEN>=8?1:1-0.12*smooth(c.core,c.core+10,d);
     if(c.rv24){ h=riverFlat24(c,dx,dz,d,h,w*k); continue; }
+    if(c.hl25){ h=hillFlat25(c,dx,dz,d,h,w*k); continue; }
     h+=(c.h-h)*w*k;
     // a water castle's moat: a broad ditch round its walls (gentle-sided, so you can wade out), left whole where the bridge crosses
     if(c.cstyle==="water"&&c.castle){ const q=Math.max(Math.abs(dx),Math.abs(dz))-c.castle, gw=3*c.castle/15+0.6; if(q>2.5&&q<11&&!(dz>0&&Math.abs(dx)<gw+2.2)){ const dep=2.3*smooth(2.5,5.6,q)*(1-smooth(7.6,11,q)); if(dep>0) h=Math.min(h,c.h)-dep; } }
@@ -4883,7 +4885,7 @@ function* cityLayoutGen(c){
     const cs=Math.cos(hs.ry), sn=Math.sin(hs.ry); let y=1e9, yMax=-1e9;
     for(const [lx,lz] of [[hs.w/2,hs.d/2],[-hs.w/2,hs.d/2],[hs.w/2,-hs.d/2],[-hs.w/2,-hs.d/2]]){ const g=groundAt(hs.x+lx*cs+lz*sn,hs.z-lx*sn+lz*cs); y=Math.min(y,g); yMax=Math.max(yMax,g); }
     // the floor sits level with the street at the door, so you always walk straight in (the foundation hides the low side)
-    if(GEN>=7){ const dx=(hs.doorX||0), dz=hs.d/2+0.6, gd=groundAt(hs.x+dx*cs+dz*sn,hs.z-dx*sn+dz*cs); y=clamp(gd,y,Math.min(yMax,y+2.4)); }
+    if(GEN>=7){ const dx=(hs.doorX||0), dz=hs.d/2+0.6, gd=groundAt(hs.x+dx*cs+dz*sn,hs.z-dx*sn+dz*cs); y=c.hl25?hillFloor25(hs,gd,y):clamp(gd,y,Math.min(yMax,y+2.4)); }
     hs.y=y-0.05; hs.door={x:hs.x+sn*(hs.d/2+1.3),z:hs.z+cs*(hs.d/2+1.3)}; hs.work={x:hs.door.x,z:hs.door.z,face:hs.ry+Math.PI};
     // every door opens onto clear ground: a home whose doorway something already stands in is not built, and the
     // patch before each door is kept free of anything built later
@@ -5310,7 +5312,7 @@ function ostairFits(c,hs){
   const cs=Math.cos(hs.ry), sn=Math.sin(hs.ry), O=ostairOf(hs);
   for(const lx of [O.x0-0.15,(O.x0+O.x1)/2,O.x1]) for(let lz=O.zl-0.2;lz<=O.zb+0.21;lz+=0.5){
     const x=hs.x+lx*cs+lz*sn, z=hs.z-lx*sn+lz*cs;
-    if(paveOne(c,x,z)||Math.abs(groundAt(x,z)-hs.y)>0.6) return false;
+    const gw=groundAt(x,z)-hs.y; if(paveOne(c,x,z)||Math.abs(gw)>0.6||(c.hl25&&(gw>0.05||gw<-0.3))) return false;
     if(colsHit(x,z,0.3)||footHit(c,x,z,0.3)) return false;
     if(structsNear(x,z,3).some(s=>Math.abs(s.x-x)+Math.abs(s.z-z)<3)) return false;
   }
@@ -5328,7 +5330,7 @@ function wingFits(c,hs){
   const cs=Math.cos(hs.ry), sn=Math.sin(hs.ry), Wg=wingOf(hs);
   for(const lx of [Wg.x0+0.45,Wg.x0+1.3,Wg.x1-0.1]) for(let lz=Wg.z0-0.1;lz<=Wg.z1+1.61;lz+=0.5){
     const x=hs.x+lx*cs+lz*sn, z=hs.z-lx*sn+lz*cs;
-    if(paveOne(c,x,z)||Math.abs(groundAt(x,z)-hs.y)>0.6) return false;
+    const gw=groundAt(x,z)-hs.y; if(paveOne(c,x,z)||Math.abs(gw)>0.6||(c.hl25&&(gw>0.05||gw<-0.3))) return false;
     if(colsHit(x,z,0.3)||footHit(c,x,z,0.3,o=>!(o.house&&o.h===hs))) return false;
     if(structsNear(x,z,3).some(s=>Math.abs(s.x-x)+Math.abs(s.z-z)<3)) return false;
   }
@@ -8120,7 +8122,7 @@ function baseReset(seed){
   for(const fl of flocks) for(const b of fl.birds) scene.remove(b.g);
   if(player&&player.rig) scene.remove(player.rig.g);
   structs=[]; towers=[]; mobs=[]; vents=[]; flocks=[]; factions=[]; facById={}; rel={}; pacts={}; embargo={}; chronicle=[]; notesList=[]; claimVersion++; duel=null; structSeq=0; structById.clear();
-  for(const m of wallMeshes) scene.remove(m); wallMeshes=[]; wallGrid=new Map(); gates=[]; wallsFor=-1; stairOK.clear(); if(signGroup){ scene.remove(signGroup); signGroup=null; } signFor=-1; lastTown=null; if(bobber){ bobber.visible=false; if(bobber.line) bobber.line.visible=false; } OLD_BIAS=false; GEN=24; fieldGen();
+  for(const m of wallMeshes) scene.remove(m); wallMeshes=[]; wallGrid=new Map(); gates=[]; wallsFor=-1; stairOK.clear(); if(signGroup){ scene.remove(signGroup); signGroup=null; } signFor=-1; lastTown=null; if(bobber){ bobber.visible=false; if(bobber.line) bobber.line.visible=false; } OLD_BIAS=false; GEN=25; fieldGen();
   edits.clear(); editCols.clear(); featCols.clear(); regGen.clear(); regReady.clear(); psCache.clear(); features=[]; NOFEAT=[]; blocks.clear(); blocksDirty=true; roadH.clear(); claimCache.v=-1;
   clearCities(); caves23Clear();
   colony=newColony(); skills=newSkills(); terra.clear(); paths.clear(); flowCache.clear(); foam.length=0;
@@ -11481,7 +11483,7 @@ function world23(base){
   const S=spawnPt, sites=[], links=[]; TAKEN23=sites; const t0=performance.now();
   const free=(x,z,R,gap)=>sites.every(s=>Math.hypot(s.x-x,s.z-z)>s.R+R+gap);
   const H=heightAt, avoidOf=(a,b)=>(x,z)=>{ for(const s of sites) if(s!==a&&s!==b&&(s.x-x)*(s.x-x)+(s.z-z)*(s.z-z)<(s.R+26)*(s.R+26)) return true; return false; };
-  const tryAt=(kind,x,z,from,gap,lim,find)=>{ const c=(find||findCitySite)(x,z,kind,S); if(!c||!free(c.x,c.z,cityK(kind).R,gap)||(c.h>58&&gap>200)) return null; const s={x:c.x,z:c.z,h:c.h,kind,R:cityK(kind).R,an:[]}; if(c.rv) s.rv=1; if(from){ sites.push(s); const w=way23(from.x,from.z,s.x,s.z,H,avoidOf(from,s),lim||16000); sites.pop(); if(!w) return null; s.way=w; } return s; };
+  const tryAt=(kind,x,z,from,gap,lim,find)=>{ const c=(find||findCitySite)(x,z,kind,S); if(!c||!free(c.x,c.z,cityK(kind).R,gap)||(c.h>58&&gap>200)) return null; const s={x:c.x,z:c.z,h:c.h,kind,R:cityK(kind).R,an:[]}; if(c.rv) s.rv=1; if(c.hl) s.hl=c.hl; if(from){ sites.push(s); const w=way23(from.x,from.z,s.x,s.z,H,avoidOf(from,s),lim||16000); sites.pop(); if(!w) return null; s.way=w; } return s; };
   // the four seats, each in its own quarter of the land
   const caps=FACTION_DEFS.map((d,i)=>{ const kind=d.id==='dom'?'empire':cityKindFor(d.tier), a0=base+i*1.5+(hash2(i,5,7)-0.5)*0.6, D=SPREAD23[d.id]+hash2(i,9,9)*120; let s=null;
     for(let q=0;q<9&&!s;q++){ const a=a0+(q%2?1:-1)*Math.ceil(q/2)*0.28, dd=D*(1+(q>4?0.12:0)); s=tryAt(kind,S.x+Math.cos(a)*dd,S.z+Math.sin(a)*dd,q<7&&sites.length?sites.slice().sort((m,n)=>Math.hypot(m.x-S.x-Math.cos(a)*dd,m.z-S.z-Math.sin(a)*dd)-Math.hypot(n.x-S.x-Math.cos(a)*dd,n.z-S.z-Math.sin(a)*dd))[0]:S,q<6?300:140,70000); }
@@ -11492,6 +11494,8 @@ function world23(base){
     const at=q=>{ const a=out+(k?1:-1)*(0.7+hash2(i,k+q*7,61)*1.2)+q*1.1*(k?1:-1), dd=cap.R+K.R+330+hash2(i,k+q*7,62)*230-q*8; return [cap.x+Math.cos(a)*dd,cap.z+Math.sin(a)*dd]; };
     // (world version 24) first, near the places it would be looked for, a river running past: a town is set astride it
     if(GEN>=24&&d.id!=='sun'&&RIV24[kind]) for(let q=0;q<4&&!s;q++) s=tryAt(kind,...at(q),cap,270,undefined,findRiverSite24);
+    // (world version 25) then, for a village, the side of a hill running evenly past: no more than two in a world
+    if(GEN>=25&&d.id!=='sun'&&kind==='village'&&sites.filter(o=>o.hl).length<2) for(let q=0;q<4&&!s;q++) s=tryAt(kind,...at(q),cap,270,undefined,findHillSite25);
     for(let q=0;q<10&&!s;q++) s=tryAt(kind,...at(q),cap,q<7?270:170);
     if(s){ s.fac=d.id; s.grid=d.id==='sun'; sites.push(s); rest.push(s); } }); });
   // which towns a road joins: neighbours with no third town between them; every town gets two ways out where the land lets it
@@ -11589,7 +11593,7 @@ function cutRoads23(c){
 // the realms' towns, raised where the plan put them
 function towns23(W){
   for(const s of W.rest){ const d=FACTION_DEFS.find(f=>f.id===s.fac);
-    const city=makeCity(s.x,s.z,s.kind,s.h,null,0,{an:s.an,grid:s.grid,rv:s.rv}); barCity(city); hcache.clear(); clearCityGround(city);
+    const city=makeCity(s.x,s.z,s.kind,s.h,null,0,{an:s.an,grid:s.grid,rv:s.rv,hl:s.hl}); barCity(city); hcache.clear(); clearCityGround(city);
     const t=addStruct('tower',s.x,s.z,{fac:d.id,tier:s.kind==='town'?3:2,city}); city.t=t; s.city=city; cityLayout(city); buildCityMesh(city); updateClaim(t,true);
     const at=()=>city.nodes.length?city.nodes[(Math.random()*city.nodes.length)|0]:city;
     for(let n=0;n<(s.kind==='town'?4:2);n++){ const p=at(); spawnUnit('soldier',d.id,p.x,p.z,'patrol'); }
@@ -11807,6 +11811,100 @@ function riverParts24(o,B,put){
     put(B,box,0,Y(top+0.5),hz-0.25,0,2*W+0.8,1.0,0.5,S1); put(B,box,0,Y(top+1.06),hz-0.25,0,2*W+0.95,0.12,0.64,S2); }
   PSURF=P0;
 }
+
+// ================= hillside villages (world version 25) =================
+// (the owner, 17 Dec: towns that adapt to their land, "houses staggered up mountainsides") Some villages are set on the
+// side of a hill instead of on levelled ground. The village keeps the hill's slope (eased to no more than about one in
+// four), but for its square, which is levelled, the slope rising from its edge on the uphill side and falling away on
+// the downhill. Each home stands at its own street's height, so the homes step up the hill one above another; the hill is
+// cut back under and behind each home's plot (never into a street or the square), so nothing of it comes up through a
+// floor, and the low side of a home stands on its stone footing. Only the slope is saved (two numbers, as found); the
+// rest is worked out again from it.
+// s: the slope looked for (the land's own, as a plane fits it), keep: the steepest a village is laid out at, sd: how
+// far the land may stray from that plane (it is planed to it inside the village), bank: the steepest a cut bank
+// stands, m: the level margin cut round a plot
+const HL25={s0:0.15,s1:0.38,keep:0.26,sd:4.5,bank:0.85,m:1.0};
+// a plane fitted to the land round (px, pz), out to a little beyond a village's edge: {h, gx, gz, s, sd}, or null where
+// the land is wet, too flat, too steep, too high or too uneven for one. The rings are evenly spaced, so the fit is
+// the mean and two weighted sums
+function hillFit25(px,pz,R){
+  const h0=rawH(px,pz); if(h0<3.5||h0>56) return null;
+  // (a quick look first: the fall across the village along two lines)
+  const ex=rawH(px+R,pz)-rawH(px-R,pz), ez=rawH(px,pz+R)-rawH(px,pz-R), s0=Math.hypot(ex,ez)/(2*R); if(s0<HL25.s0*0.6||s0>HL25.s1*1.5) return null;
+  let n=0, sh=0, sxh=0, szh=0, sxx=0, szz=0; const H=[];
+  for(const rr of [0,R*0.35,R*0.7,R,R+14]){ const m=rr?16:1; for(let i=0;i<m;i++){ const b=i/m*6.2832, dx=Math.cos(b)*rr, dz=Math.sin(b)*rr, h=rawH(px+dx,pz+dz); if(h<1.5) return null;
+    H.push(dx,dz,h); n++; sh+=h; sxh+=dx*h; szh+=dz*h; sxx+=dx*dx; szz+=dz*dz; } }
+  const h=sh/n, gx=sxh/sxx, gz=szh/szz, s=Math.hypot(gx,gz); if(s<HL25.s0||s>HL25.s1||h>56) return null;
+  let e=0; for(let i=0;i<H.length;i+=3){ const d=H[i+2]-h-gx*H[i]-gz*H[i+1]; e+=d*d; } const sd=Math.sqrt(e/n); if(sd>HL25.sd) return null;
+  return {h,gx,gz,s,sd};
+}
+// (world23) a place for a hillside village near (x, z): searched like findCitySite, in rings round the place asked for;
+// the evenest hillside of a good slope wins, the nearer the better
+function findHillSite25(x,z,kind,avoid){
+  const K=cityK(kind), R=K.R; let best=null;
+  for(let r=0;r<=180;r+=15){ const n=r?Math.round(r/10):1;
+    for(let k=0;k<n;k++){ const a=k/n*6.2832+r*0.13, px=r2(x+Math.cos(a)*r), pz=r2(z+Math.sin(a)*r);
+      if(TAKEN23&&TAKEN23.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+R+270)) continue;   // (as far from the other towns as world23 asks)
+      if(CITIES.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+R+70)||(avoid&&Math.hypot(avoid.x-px,avoid.z-pz)<R+50)) continue;
+      const f=hillFit25(px,pz,R); if(!f) continue;
+      const score=f.sd+Math.abs(f.s-0.22)*8+r*0.01;
+      if(!best||score<best.score){ const k2=Math.min(1,HL25.keep/f.s); best={x:px,z:pz,h:r2(f.h),score,hl:[Math.round(f.gx*k2*1e4)/1e4,Math.round(f.gz*k2*1e4)/1e4]}; } } }
+  return best;
+}
+// a hillside village's slope, from what was saved: uphill (ux, uz), how steep (s), and the edge of its level square (a)
+function hill25(c,hl){ const gx=hl[0], gz=hl[1], s=Math.hypot(gx,gz)||1e-6; c.hl25={gx,gz,s,ux:gx/s,uz:gz/s,a:c.ring+1}; }
+// the height of the village's own ground, before the cuts for its homes: level over the square, then rising (or
+// falling) with the slope from the square's edge in every direction as much as that direction climbs the hill, rounded
+// over 8 m at the edge. Nowhere steeper than the slope itself
+function hillAt25(c,dx,dz){ const g=c.hl25, d=Math.hypot(dx,dz), q=d-g.a; if(q<=-4||d<1e-6) return c.h; const e=q>=4?q:(q+4)*(q+4)/16; return c.h+(dx*g.ux+dz*g.uz)/d*e*g.s; }
+// the cuts: one for every plot that may ever be built on (as many as the village will ever hold), level with the
+// lowest point of the street before its front where a door may stand, with a level margin round it, then banks up to
+// the hill. Kept in 8 m squares of the village's own frame
+function hillPads25(c){
+  const p=plots23(c), G=new Map(), L=[], g=c.hl25; let homes=0;
+  for(const q of p.plots){ if(!q.sp&&++homes>(c.K.houses*1.5|0)) continue;
+    const cs=Math.cos(q.ry), sn=Math.sin(q.ry), hx=q.w/2, hz=q.d/2, at=(lx,lz)=>hillAt25(c,q.x+lx*cs+lz*sn,q.z-lx*sn+lz*cs);
+    // (a door stands anywhere from a fifth of the way left of the middle to a metre short of the right-hand corner)
+    const y=Math.min(at(-0.2*q.w,hz+0.6),at(Math.max(0.2*q.w,hx-1.1),hz+0.6),at(0,hz+0.6));
+    const top=Math.max(at(-hx,-hz),at(hx,-hz),at(-hx,hz),at(hx,hz)), r=HL25.m+(top-y+0.6)/(HL25.bank-g.s);
+    const o={x:q.x,z:q.z,cs,sn,hx,hz,y,r}; L.push(o);
+    const ext=Math.hypot(hx,hz)+r; for(let i=Math.floor((q.x-ext)/8);i<=Math.floor((q.x+ext)/8);i++) for(let j=Math.floor((q.z-ext)/8);j<=Math.floor((q.z+ext)/8);j++){ const k=i*4099+j; let B=G.get(k); if(!B){ B=[]; G.set(k,B); } B.push(o); } }
+  return c.hp25={L,G,plan:p};
+}
+// (cityFlatten) the ground of a hillside village: the village's slope, eased into the land round it as a levelled
+// town's is, and cut back for its homes
+function hillFlat25(c,dx,dz,d,h,w){
+  h+=(hillAt25(c,dx,dz)-h)*w;
+  if(d>c.R+12) return h;
+  const P=c.hp25||hillPads25(c), L=P.G.get(Math.floor(dx/8)*4099+Math.floor(dz/8)); if(!L) return h;
+  let cut=h;
+  for(const o of L){ const a=dx-o.x, b=dz-o.z, lx=a*o.cs-b*o.sn, lz=a*o.sn+b*o.cs, ex=Math.max(0,Math.abs(lx)-o.hx), ez=Math.max(0,Math.abs(lz)-o.hz), e=Math.hypot(ex,ez); if(e>o.r) continue;
+    const t=o.y+HL25.bank*Math.max(0,e-HL25.m); if(t<cut) cut=t; }
+  if(cut>=h||d<c.ring+0.5||sd23(P.plan,dx,dz)<0.4) return h;   // (never into a street or the square)
+  return cut;
+}
+// the highest the ground stands anywhere within a rectangle (centre, turn, half sizes): the ground is flat on each
+// triangle of its 2 m grid, so the highest point is a corner of the rectangle, a grid point inside it, or where its
+// edges cross the grid's lines (x = 2i, z = 2j, x + z = 2k)
+function maxGround25(cx,cz,ry,hx,hz){
+  const cs=Math.cos(ry), sn=Math.sin(ry), C=[[-hx,-hz],[hx,-hz],[hx,hz],[-hx,hz]].map(([lx,lz])=>[cx+lx*cs+lz*sn,cz-lx*sn+lz*cs]); let m=-1e9;
+  for(let k=0;k<4;k++){ const [ax,az]=C[k], [bx,bz]=C[(k+1)%4]; m=Math.max(m,groundAt(ax,az));
+    const cross=(f0,f1)=>{ if(Math.abs(f1-f0)<1e-9) return; const lo=Math.ceil(Math.min(f0,f1)/CELL), hi=Math.floor(Math.max(f0,f1)/CELL); for(let i=lo;i<=hi;i++){ const t=(i*CELL-f0)/(f1-f0); if(t>0&&t<1) m=Math.max(m,groundAt(ax+(bx-ax)*t,az+(bz-az)*t)); } };
+    cross(ax,bx); cross(az,bz); cross(ax+az,bx+bz); }
+  const xs=C.map(p=>p[0]), zs=C.map(p=>p[1]);
+  for(let i=Math.ceil(Math.min(...xs)/CELL);i<=Math.floor(Math.max(...xs)/CELL);i++) for(let j=Math.ceil(Math.min(...zs)/CELL);j<=Math.floor(Math.max(...zs)/CELL);j++){
+    const a=i*CELL-cx, b=j*CELL-cz, lx=a*cs-b*sn, lz=a*sn+b*cs; if(Math.abs(lx)<=hx&&Math.abs(lz)<=hz) m=Math.max(m,groundAt(i*CELL,j*CELL)); }
+  return m;
+}
+// (addHouse) a home on a hillside: its floor level with the street at its door, but never below the ground inside its
+// walls (where the cut behind it has left a little of the hill), and never so high its footing stops short of the ground
+function hillFloor25(hs,gd,low){ return Math.min(Math.max(gd,maxGround25(hs.x,hs.z,hs.ry,hs.w/2-0.25,hs.d/2-0.25)-0.06),low+2.75); }
+// (yards23) a piece that stands flat (a bed, a shed, a cart ...) is set on a hillside only where the ground under it is
+// near level: a shelf cut for a home, or a gentle spot
+const FLAT25=new Set(['bed','shed','trough','sacks','cart','bench']);
+function flat25(x,z,ry,hx,hz){ const cs=Math.cos(ry), sn=Math.sin(ry); let a=1e9, b=-1e9;
+  for(const sx of [-1,0,1]) for(const sz of [-1,0,1]){ const v=groundAt(x+sx*hx*cs+sz*hz*sn,z-sx*hx*sn+sz*hz*cs); a=Math.min(a,v); b=Math.max(b,v); }
+  return b-a<=0.26; }
 
 // ================= trails and caravans =================
 // trails are grid points marked as worn earth; roads are the polylines between towns
@@ -14501,7 +14599,7 @@ function serialize(){
   for(const c of chunks.values()){ if(!c.objs) continue; const list=[]; c.objs.forEach((o,i)=>{ if(!o.alive&&!o.cleared) list.push([i,r2(o.respawnAt||0)]); }); if(list.length) harvested.push([c.cx,c.cz,list]); }
   for(const ph of pendingHarvest.values()) harvested.push([ph.cx,ph.cz,ph.list]);
   return {
-    v:GEN>=24?24:GEN>=23?23:OLD_BIAS?2:GEN<5?4:GEN<6?5:GEN<7?6:GEN<8?7:GEN<9?8:GEN<10?9:GEN<11?10:GEN<12?11:GEN<13?12:GEN<14?13:GEN<15?14:GEN<16?15:GEN<17?16:GEN<18?17:GEN<19?18:GEN<20?19:GEN<21?20:GEN<22?21:22, seed:SEED,
+    v:GEN>=25?25:GEN>=24?24:GEN>=23?23:OLD_BIAS?2:GEN<5?4:GEN<6?5:GEN<7?6:GEN<8?7:GEN<9?8:GEN<10?9:GEN<11?10:GEN<12?11:GEN<13?12:GEN<14?13:GEN<15?14:GEN<16?15:GEN<17?16:GEN<18?17:GEN<19?18:GEN<20?19:GEN<21?20:GEN<22?21:22, seed:SEED,
     colony, skills, disc:discSave(),
     terra:[...terra].map(([k,v])=>[...gkDecode(k),r2(v)]), paths:[...paths].map(k=>gkDecode(k)),
     dig:[...edits].map(([k,v])=>{ const g=Math.floor(k/1024), ij=gkDecode(g); return [ij[0],k-g*1024-512,ij[1],v]; }),
@@ -14514,7 +14612,7 @@ function serialize(){
     factions:factions.map(f=>({id:f.id,name:f.name,color:f.color,res:r2(f.res),grudge:r2(f.grudge),grudges:f.grudges,fallen:f.fallen,fallenAt:r2(f.fallenAt),standing:r2(f.standing||0),away:f.away||undefined,keyHeld:f.keyHeld||undefined,ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,lastOffer:f.lastOffer,kingDeadAt:r2(f.kingDeadAt),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,r2(v)])):undefined,tech:f.tech,foodDebt:r2(f.foodDebt||0),garrison:f.garrison===undefined?undefined:r2(f.garrison+(f.tp?0:armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0))),tp:f.tp?{army:r2((f.tp.army||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0)),archers:f.tp.archers||0}:undefined,turned:f.turned,claim:f.claim,heirSince:f.heirSince})),
     rel:Object.keys(rel), pacts:Object.keys(pacts), embargo:Object.keys(embargo), chron:chronicle.slice(-120),
     structs:structs.map(s=>({id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs})),
-    cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,rv:c.rv24?1:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
+    cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,rv:c.rv24?1:undefined,hl:c.hl25?[c.hl25.gx,c.hl25.gz]:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
     mobs:mobs.filter(m=>!m.dead&&!m.traffic&&!m.jailed&&!m.captive&&!m.yielded&&m.kind!=='citizen'&&(m.fac||m.tamed)).map(m=>({coat:m.coat,tamed:m.tamed,owner:m.owner,kind:m.kind,fac:m.fac,x:r2(m.x),z:r2(m.z),hp:r2(m.hp),role:m.role,swayed:!!m.swayed,roll:r2(m.roll),hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom,route:m.kind==='caravan'?m.route.slice(m.idx).flat().map(v=>Math.round(v)):undefined,cargo:m.cargo,dest:m.dest,dg:m.kind==='dragon'?{col:m.col,age:r2(m.age),sex:m.sex,name:m.name,hunger:r2(m.hunger),roost:m.roost,lastLay:r2(m.lastLay),hp:r2(m.hp)}:undefined})),
     harvested, clear:clearZones.map(c=>[c.x,c.z,c.r]),
   };
@@ -14522,12 +14620,12 @@ function serialize(){
 function saveGame(id){ if(!player||!running||botOn) return; if(net.active){ saveMine(); if(net.isHost) saveWorld(); return; } try{ writeSlot(id,JSON.parse(JSON.stringify(serialize()))); }catch(e){ note('Could not save the world.','#d0614f'); } }
 function loadGame(d){
   baseReset(d.seed);
-  OLD_BIAS=(d.v||2)<3; GEN=(d.v||2)>=24?24:(d.v||2)>=23?23:(d.v||2)>=22?22:(d.v||2)>=21?21:(d.v||2)>=20?20:(d.v||2)>=19?19:(d.v||2)>=18?18:(d.v||2)>=17?17:(d.v||2)>=16?16:(d.v||2)>=15?15:(d.v||2)>=14?14:(d.v||2)>=13?13:(d.v||2)>=12?12:(d.v||2)>=11?11:(d.v||2)>=10?10:(d.v||2)>=9?9:(d.v||2)>=8?8:(d.v||2)>=7?7:(d.v||2)>=6?6:(d.v||2)>=5?5:4; fieldGen(); hcache.clear();
+  OLD_BIAS=(d.v||2)<3; GEN=(d.v||2)>=25?25:(d.v||2)>=24?24:(d.v||2)>=23?23:(d.v||2)>=22?22:(d.v||2)>=21?21:(d.v||2)>=20?20:(d.v||2)>=19?19:(d.v||2)>=18?18:(d.v||2)>=17?17:(d.v||2)>=16?16:(d.v||2)>=15?15:(d.v||2)>=14?14:(d.v||2)>=13?13:(d.v||2)>=12?12:(d.v||2)>=11?11:(d.v||2)>=10?10:(d.v||2)>=9?9:(d.v||2)>=8?8:(d.v||2)>=7?7:(d.v||2)>=6?6:(d.v||2)>=5?5:4; fieldGen(); hcache.clear();
   spawnPt=d.spawn||{x:0,z:0};
   for(const e of d.dig||[]) if(e.length===4) setEdit(e[0],e[1],e[2],e[3]);
   // cities level their ground before anything is placed; saves from before cities grow them round each capital
   const cdefs=d.cities||(d.structs||[]).filter(s=>s.type==='tower'&&s.isCapital&&s.fac&&cityKindFor(s.tier)).map(s=>({x:s.x,z:s.z,kind:cityKindFor(s.tier),h:heightAt(s.x,s.z)}));
-  for(const cd of cdefs){ const c=makeCity(cd.x,cd.z,cd.kind,cd.h,cd.site,cd.cwi,{an:cd.an,grid:!!cd.gd,rv:!!cd.rv}); if(cd.rc) c.Rcap=cd.rc; if(cd.qr) c.quarrel=cd.qr; barCity(c); siteFeatures(c); }
+  for(const cd of cdefs){ const c=makeCity(cd.x,cd.z,cd.kind,cd.h,cd.site,cd.cwi,{an:cd.an,grid:!!cd.gd,rv:!!cd.rv,hl:cd.hl}); if(cd.rc) c.Rcap=cd.rc; if(cd.qr) c.quarrel=cd.qr; barCity(c); siteFeatures(c); }
   hcache.clear();
   colony=Object.assign(newColony(),d.colony||{}); skills=Object.assign(newSkills(),d.skills||{}); discLoad(d.disc);
   for(const [i,j,v] of d.terra||[]) terra.set(gk(i,j),v);
@@ -17255,7 +17353,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};
 })();
-window.realmstead={tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

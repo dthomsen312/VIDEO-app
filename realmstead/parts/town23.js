@@ -167,6 +167,7 @@ function* yards23(c,col){
   // a piece in a yard: kept off the streets, the houses and whatever else stands there
   const piece=(t,x,z,ry,hx,hz,extra,solid)=>{ const b=box23(x,z,ry,hx,hz); if(!clear(b,0.55,0.5)) return false;
     const cs=Math.cos(ry), sn=Math.sin(ry); for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){ const px=c.x+x+i*hx*cs+j*hz*sn, pz=c.z+z-i*hx*sn+j*hz*cs; if(!free(px,pz,0.3)||!off(px,pz,1)) return false; }
+    if(c.hl25&&FLAT25.has(t)&&!flat25(c.x+x,c.z+z,ry,hx,hz)) return false;   // (world version 25: on a hillside, a piece that stands flat goes only where the ground under it is near level)
     keep23(G,b); c.outsk.push(Object.assign({t,x:r2(c.x+x),z:r2(c.z+z),ry:r2(ry),cx:r2(c.x+x),cz:r2(c.z+z)},extra||{}));
     if(solid){ const w={x:c.x+x,z:c.z+z,house:true}; if(solid.pr) Object.assign(w,{post:true,pr:solid.pr}); else Object.assign(w,{rot:ry,hx:solid.hx,hz:solid.hz}); if(solid.hi) w.hi=groundAt(c.x+x,c.z+z)+solid.hi; col(w); } return true; };
   // behind each home, as far as its plot goes: a garden bed, a tree, a shed, hay, a bench by the wall

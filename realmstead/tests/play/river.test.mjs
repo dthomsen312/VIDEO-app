@@ -91,11 +91,11 @@ const survey = seed => page.evaluate(seed => {
   return out;
 }, seed);
 
-test('new worlds are of version 24, and most have a river town', { timeout: 600000 }, async () => {
+test('new worlds (version 24 and on) have river towns', { timeout: 600000 }, async () => {
   let n = 0;
   for (const seed of SEEDS) {
     const r = await survey(seed);
-    assert.equal(r.gen, 24, 'seed ' + seed + ' made a world of version ' + r.gen);
+    assert.ok(r.gen >= 24, 'seed ' + seed + ' made a world of version ' + r.gen);
     n += r.towns.length;
   }
   assert.ok(n >= SEEDS.length, 'only ' + n + ' river towns in ' + SEEDS.length + ' worlds');
