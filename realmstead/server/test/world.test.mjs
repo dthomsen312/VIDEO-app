@@ -111,3 +111,30 @@ test('assets served', async () => {
   assert.equal(r.status, 200);
   assert.ok((await r.text()).includes('Realmstead'));
 });
+
+test('ping answered with pong', async () => {
+  const A = client(dev.url, code(), 'uA', 'Ann'); await A.ready;
+  A.ws.send('ping');
+  const m = await A.next(m => m.raw === 'pong');
+  assert.equal(m.raw, 'pong');
+  await A.close();
+});
+
+// a connection that died without closing (wifi gone, laptop asleep) is replaced when the same tab comes back
+test('same tab rejoining replaces its ghost', async () => {
+  const w = code();
+  const A1 = client(dev.url, w, 'uA', 'Ann', { tab: 't1' }); await A1.ready;
+  const B = client(dev.url, w, 'uB', 'Bea'); await B.ready;
+  const A2 = client(dev.url, w, 'uA', 'Ann', { tab: 't1' }); const wa = await A2.ready;
+  assert.ok(!wa.peers.some(p => p.peer === A1.peer), 'the ghost is not listed to the tab that replaced it');
+  const l = await B.next(m => m.t === 'leave');
+  assert.equal(l.peer, A1.peer);
+  await A1.closed;
+  const j = await B.next(m => m.t === 'join');
+  assert.equal(j.peer, A2.peer);
+  // another tab of the same player is not a ghost
+  const A3 = client(dev.url, w, 'uA', 'Ann', { tab: 't2' }); const w3 = await A3.ready;
+  assert.ok(w3.peers.some(p => p.peer === A2.peer));
+  assert.ok(await A2.none(m => m.t === 'bye', 300));
+  await A2.close(); await A3.close(); await B.close();
+});

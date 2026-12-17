@@ -8,9 +8,17 @@ const MAX_FRAME = 2 * 1024 * 1024;
 const MAX_PRES = 1500;
 export const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 28) || 'A traveller';
 const cleanUid = s => (typeof s === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(s) ? s : null);
+const cleanTab = s => (typeof s === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(s) ? s : null);
+const presOf = p => (p && typeof p === 'object' && !Array.isArray(p) && JSON.stringify(p).length <= MAX_PRES ? p : null);
 const newPeer = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join('');
 
 export class World extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    // keep-alive pings are answered without waking the world
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
   async fetch() {
     const [cli, srv] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(srv);
@@ -42,12 +50,20 @@ export class World extends DurableObject {
       if (m.t !== 'hello') return;
       const uid = cleanUid(m.uid);
       if (!uid) { this.send(ws, { t: 'bye', code: 'hello' }); ws.close(1008, 'hello'); return; }
-      const others = this.conns();
-      const me = { peer: newPeer(), uid, name: cleanName(m.name), p: null };
+      const tab = cleanTab(m.tab);
+      let others = this.conns();
+      // the same tab coming back after its line died silently: the old connection is a ghost, so it goes
+      if (tab) for (const c of others) if (c.a.uid === uid && c.a.tab === tab) {
+        this.gone(c.ws);
+        this.send(c.ws, { t: 'bye', code: 'replaced' });
+        try { c.ws.close(1000, 'replaced'); } catch {}
+      }
+      others = others.filter(c => !(tab && c.a.uid === uid && c.a.tab === tab));
+      const me = { peer: newPeer(), uid, tab, name: cleanName(m.name), p: presOf(m.p) };
       ws.serializeAttachment(me);
       await this.ctx.storage.put('name:' + uid, me.name);
       this.send(ws, { t: 'welcome', peer: me.peer, peers: others.map(c => ({ peer: c.a.peer, by: c.a.uid, name: c.a.name, p: c.a.p })) });
-      const j = JSON.stringify({ t: 'join', peer: me.peer, by: uid, name: me.name, p: null });
+      const j = JSON.stringify({ t: 'join', peer: me.peer, by: uid, name: me.name, p: me.p });
       for (const c of others) try { c.ws.send(j); } catch {}
       return;
     }
@@ -61,8 +77,8 @@ export class World extends DurableObject {
         return;
       }
       case 'pres': {
-        const p = m.p && typeof m.p === 'object' ? m.p : null;
-        if (p && JSON.stringify(p).length > MAX_PRES) return;
+        if (m.p && !presOf(m.p)) return;
+        const p = presOf(m.p);
         a.p = p; ws.serializeAttachment(a);
         const out = JSON.stringify({ t: 'pres', peer: a.peer, p });
         for (const c of this.conns()) if (c.ws !== ws) try { c.ws.send(out); } catch {}

@@ -32,11 +32,11 @@ let seq = 0;
 export const code = () => 'w' + Date.now().toString(36) + (seq++).toString(36);
 
 // A protocol-level client: sends hello on open, buffers every frame, lets a test wait for one.
-export function client(url, world, uid, name, { hello = true } = {}) {
+export function client(url, world, uid, name, { hello = true, tab } = {}) {
   const ws = new WebSocket(url.replace(/^http/, 'ws') + '/ws?w=' + world);
   const got = [], waiters = [];
   ws.addEventListener('message', e => {
-    const m = JSON.parse(e.data);
+    let m; try { m = JSON.parse(e.data); } catch { m = { raw: e.data }; }
     got.push(m);
     for (const w of waiters.slice()) if (w.pred(m)) { waiters.splice(waiters.indexOf(w), 1); w.res(m); }
   });
@@ -62,7 +62,7 @@ export function client(url, world, uid, name, { hello = true } = {}) {
   };
   c.ready = opened.then(async () => {
     if (!hello) return null;
-    c.send({ t: 'hello', v: 1, uid, name });
+    c.send({ t: 'hello', v: 1, uid, name, ...(tab ? { tab } : {}) });
     const w = await c.next(m => m.t === 'welcome');
     c.peer = w.peer;
     return w;
