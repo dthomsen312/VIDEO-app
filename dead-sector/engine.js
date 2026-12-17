@@ -346,20 +346,30 @@
   // wrapped below zero render black. 'white': unsigned, so they wrap to huge
   // numbers and clip white (what dcraw does).
   // Pixels whose raw data survived keep the source photo exactly.
-  function render(decoded, clean, src, g, opts) {
-    const o = Object.assign({ look: 'black', keep: 0 }, opts);
-    const range = T6.white - T6.black, signed = o.look === 'black', keep = o.keep;
-    const L = [0, 1, 2].map((c) => {
+  // raw value -> 0..1 per colour, after black level and white balance; 'black' reads
+  // values that wrapped below zero as negative, 'white' as huge
+  const LEVELS = {};
+  function levels(look) {
+    if (LEVELS[look]) return LEVELS[look];
+    const range = T6.white - T6.black, signed = look === 'black';
+    return (LEVELS[look] = [0, 1, 2].map((c) => {
       const t = new Float32Array(65536), k = T6.wb[c] / range;
       for (let v = 0; v < 65536; v++) {
         const raw = signed && v >= 32768 ? v - 65536 : v;
         const f = (raw - T6.black) * k; t[v] = f < 0 ? 0 : f > 1 ? 1 : f;
       }
       return t;
-    });
+    }));
+  }
+
+  function render(decoded, clean, src, g, opts) {
+    const o = Object.assign({ look: 'black', keep: 0 }, opts);
+    const keep = o.keep;
+    const L = levels(o.look);
     const L0 = L[0], L1 = L[1], L2 = L[2];
     const RW = g.rawW, RH = g.rawH, d = decoded;
     const out = new Uint8ClampedArray(src);
+    const hit = new Uint8Array(g.w * g.h);
     const rowBad = new Uint8Array(RH);
     for (let y = 0; y < RH; y++) {
       for (let i = y * RW, e = i + RW; i < e; i++) if (d[i] !== clean[i]) { rowBad[y] = 1; break; }
@@ -393,13 +403,33 @@
           }
         }
         const p = (py * g.w + px) * 4;
-        let R = RAW_TO_PIC[(r * 4096) | 0], Gc = RAW_TO_PIC[(gg * 4096) | 0], B = RAW_TO_PIC[(b * 4096) | 0];
+        out[p] = RAW_TO_PIC[(r * 4096) | 0]; out[p + 1] = RAW_TO_PIC[(gg * 4096) | 0]; out[p + 2] = RAW_TO_PIC[(b * 4096) | 0];
+        out[p + 3] = 255;
+        hit[py * g.w + px] = 1;
+      }
+    }
+    // The four interleaved components of a CR2 row each carry their own error, which
+    // shows as vertical pinstripes four (and two) sensor columns apart. Smoothing along
+    // the row with [1 2 2 2 1] / 8 cancels exactly those and leaves the horizontal
+    // streaks sharp; then the picture's own light and shade go back in (keep).
+    const W = g.w, row = new Float32Array(W * 3);
+    for (let py = 0; py < g.h; py++) {
+      const y = py + g.top;
+      if (!(rowBad[y] | rowBad[y > 0 ? y - 1 : y + 1] | rowBad[y < RH - 1 ? y + 1 : y - 1])) continue;
+      const o0 = py * W * 4;
+      for (let x = 0; x < W; x++) { const q = o0 + x * 4; row[x * 3] = out[q]; row[x * 3 + 1] = out[q + 1]; row[x * 3 + 2] = out[q + 2]; }
+      for (let x = 0; x < W; x++) {
+        if (!hit[py * W + x]) continue;
+        const a = x > 1 ? x - 2 : 2 - x, b2 = x > 0 ? x - 1 : 1, c = x < W - 1 ? x + 1 : W - 2, e = x < W - 2 ? x + 2 : 2 * W - 4 - x;
+        const q = o0 + x * 4;
+        let R = (row[a * 3] + 2 * (row[b2 * 3] + row[x * 3] + row[c * 3]) + row[e * 3]) / 8;
+        let Gc = (row[a * 3 + 1] + 2 * (row[b2 * 3 + 1] + row[x * 3 + 1] + row[c * 3 + 1]) + row[e * 3 + 1]) / 8;
+        let B = (row[a * 3 + 2] + 2 * (row[b2 * 3 + 2] + row[x * 3 + 2] + row[c * 3 + 2]) + row[e * 3 + 2]) / 8;
         if (keep > 0) {
-          const d = keep * ((0.2126 * src[p] + 0.7152 * src[p + 1] + 0.0722 * src[p + 2]) - (0.2126 * R + 0.7152 * Gc + 0.0722 * B));
+          const d = keep * ((0.2126 * src[q] + 0.7152 * src[q + 1] + 0.0722 * src[q + 2]) - (0.2126 * R + 0.7152 * Gc + 0.0722 * B));
           R += d; Gc += d; B += d;
         }
-        out[p] = R; out[p + 1] = Gc; out[p + 2] = B;
-        out[p + 3] = 255;
+        out[q] = R; out[q + 1] = Gc; out[q + 2] = B;
       }
     }
     return out;
@@ -416,17 +446,63 @@
     return { g, mosaic, enc, src: rgba };
   }
 
-  function apply(prep, hits, opts) {
-    const o = Object.assign({ seed: 1, look: 'black' }, opts);
+  function decodeWith(prep, hits, seed) {
     const { g, mosaic, enc } = prep;
-    const dmg = damage(enc.bytes, enc.ck, hits, o.seed);
+    const dmg = damage(enc.bytes, enc.ck, hits, seed);
     // resume decoding at the last checkpoint whose bytes are untouched
     const total = g.rawW * g.rawH;
     let k = enc.ck.pos.length - 1;
     while (k > 0 && (k * codec.CK >= total || enc.ck.pos[k] + 2 > dmg.first)) k--;
     const decoded = new Uint16Array(mosaic);
     codec.decode(dmg.bytes, g.rawW, g.rawH, g.slices, decoded, enc.ck, k);
-    return { rgba: render(decoded, mosaic, prep.src, g, o), first: dmg.first, from: k, decoded };
+    return { decoded, first: dmg.first, from: k };
+  }
+  function apply(prep, hits, opts) {
+    const o = Object.assign({ seed: 1, look: 'black' }, opts);
+    const r = decodeWith(prep, hits, o.seed);
+    return { rgba: render(r.decoded, prep.mosaic, prep.src, prep.g, o), first: r.first, from: r.from, decoded: r.decoded };
+  }
+
+  // How coloured the banding is: on every 8th row, the average change of red, green
+  // and blue against the photo, read from a sparse grid of sensor quads; the spread
+  // between the three, averaged over the rows. Light and shade put back by "keep"
+  // change all three alike, so they do not move it.
+  function colourScore(decoded, src, g, look) {
+    const L = levels(look), RW = g.rawW;
+    let tot = 0, rows = 0;
+    for (let py = 0; py + 1 < g.h; py += 8) {
+      const y = py + g.top;
+      let r = 0, gg = 0, b = 0, n = 0;
+      // two quads side by side cover all four interleaved components of a row,
+      // each of which can carry its own error
+      for (let px = 0; px + 3 < g.w; px += 8) {
+        const p = (py * g.w + px) * 4;
+        for (let q = 0; q < 4; q += 2) {
+          const i = y * RW + px + q + g.left;
+          r += RAW_TO_PIC[(L[0][decoded[i + RW]] * 4096) | 0] - src[p];
+          gg += RAW_TO_PIC[(((L[1][decoded[i]] + L[1][decoded[i + RW + 1]]) / 2) * 4096) | 0] - src[p + 1];
+          b += RAW_TO_PIC[(L[2][decoded[i + 1]] * 4096) | 0] - src[p + 2];
+          n++;
+        }
+      }
+      if (n) { tot += (Math.max(r, gg, b) - Math.min(r, gg, b)) / n; rows++; }
+    }
+    return rows ? tot / rows : 0;
+  }
+  // About half of all damage patterns come out nearly grey. Try up to `tries`
+  // patterns (each from its own seed, all fixed by the first) and keep the first
+  // colourful one, or the most colourful.
+  const LIVELY = 30;
+  function pick(prep, o, tries) {
+    let best = null;
+    for (let t = 0; t < tries; t++) {
+      const seed = o.seed + 7919 * t, hits = hitsFor(prep.g, Object.assign({}, o, { seed }));
+      const r = decodeWith(prep, hits, seed);
+      r.hits = hits; r.seed = seed; r.score = colourScore(r.decoded, prep.src, prep.g, o.look || 'black');
+      if (!best || r.score > best.score) best = r;
+      if (r.score >= LIVELY) break;
+    }
+    return best;
   }
 
   // Breaks spread through the whole file: the first at its very first byte, so
@@ -456,6 +532,38 @@
     return { rgba: out, w: W, h: H };
   }
 
+  // One colour over the whole picture. Each pixel's brightness picks a shade on a
+  // ramp from near black through the full colour to a pale tint. Where the damage
+  // was coloured, the pixel is lifted or sunk by how close that colour was to the
+  // chosen one and made more vivid, so the bands still read as bands.
+  const RAMPS = {};
+  function ramp(hue) {
+    if (RAMPS[hue]) return RAMPS[hue];
+    const hsl = (s, l) => {
+      const a = s * Math.min(l, 1 - l), k = (n) => (n + hue / 30) % 12;
+      return [0, 8, 4].map((n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))));
+    };
+    const dark = hsl(0.9, 0.035), full = hsl(1, 0.5), pale = hsl(1, 0.94), t = new Float32Array(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      const v = i / 255, [A, B, u] = v < 0.5 ? [dark, full, v / 0.5] : [full, pale, (v - 0.5) / 0.5];
+      for (let c = 0; c < 3; c++) t[i * 3 + c] = A[c] + (B[c] - A[c]) * u;
+    }
+    return (RAMPS[hue] = t);
+  }
+  function tint(rgba, hue) {
+    const T = ramp(hue), ca = Math.cos(hue * Math.PI / 180), sa = Math.sin(hue * Math.PI / 180);
+    for (let p = 0; p < rgba.length; p += 4) {
+      const R = rgba[p] / 255, G = rgba[p + 1] / 255, B = rgba[p + 2] / 255;
+      const mx = R > G ? (R > B ? R : B) : (G > B ? G : B), mn = R < G ? (R < B ? R : B) : (G < B ? G : B);
+      let l = 0.2126 * R + 0.7152 * G + 0.0722 * B + 0.55 * ((R - (G + B) / 2) * ca + 0.8660254 * (G - B) * sa);
+      l = l < 0 ? 0 : l > 1 ? 1 : l;
+      let s = 0.5 + (mx - mn); if (s > 1) s = 1;
+      const i = ((l * 255 + 0.5) | 0) * 3;
+      rgba[p] = 255 * (l + s * (T[i] - l)); rgba[p + 1] = 255 * (l + s * (T[i + 1] - l)); rgba[p + 2] = 255 * (l + s * (T[i + 2] - l));
+    }
+    return rgba;
+  }
+
   // stream position of a point in the picture
   function sampleAt(prep, px, py) {
     const g = prep.g;
@@ -464,7 +572,7 @@
     return codec.streamOf(y * g.rawW + x, g.rawW, g.rawH, g.slices);
   }
 
-  const api = { T6, T6_CURVE, cfa, geometry, makeMosaic, damage, render, prepare, apply, sampleAt, hitsFor, shrink2, mulberry32 };
+  const api = { T6, T6_CURVE, cfa, geometry, makeMosaic, damage, render, prepare, apply, sampleAt, hitsFor, shrink2, tint, mulberry32, decodeWith, colourScore, pick };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CR2Glitch = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -596,6 +704,8 @@
   // ---------- photos ----------
   let photo = null;   // { rgba, w, h, scale } at working size
   let prep = null, turns = 0;
+  // the last result before its colour, so picking another colour needs no new decode
+  let cache = null;
 
   function configure(msg, post) {
     turns = turnsOf(msg.dir);
@@ -603,16 +713,21 @@
     const p = rotate(photo, turns);
     const t = Date.now();
     prep = G.prepare(p.rgba, p.w, p.h, { layout: msg.layout, seed: 1 });
+    cache = null;
     post({ type: 'ready', ms: Date.now() - t, bytes: prep.enc.bytes.length });
   }
 
   function apply(msg, post) {
-    const t = Date.now();
-    const hits = G.hitsFor(prep.g, damageOf(msg));
-    const r = G.apply(prep, hits, { seed: msg.seed, look: msg.look, keep: msg.keep });
-    const out = finish(r.rgba, prep.g, turns, photo.scale);
-    post({ type: 'image', id: msg.id, buffer: out.rgba.buffer, w: out.w, h: out.h, ms: Date.now() - t,
-      bytes: prep.enc.bytes.length }, [out.rgba.buffer]);
+    const t = Date.now(), k = [msg.seed, msg.count, msg.bytes, msg.mode, msg.look, msg.keep].join();
+    if (!cache || cache.k !== k) {
+      const hits = G.hitsFor(prep.g, damageOf(msg));
+      const r = G.apply(prep, hits, { seed: msg.seed, look: msg.look, keep: msg.keep });
+      cache = Object.assign({ k }, finish(r.rgba, prep.g, turns, photo.scale));
+    }
+    const rgba = new Uint8ClampedArray(cache.rgba);
+    if (msg.tint != null) G.tint(rgba, msg.tint);
+    post({ type: 'image', id: msg.id, buffer: rgba.buffer, w: cache.w, h: cache.h, ms: Date.now() - t,
+      bytes: prep.enc.bytes.length }, [rgba.buffer]);
   }
 
   // ---------- video frames ----------
@@ -650,6 +765,7 @@
       rgba = G.render(decoded, mosaic, img.rgba, g, { look: o.look, keep: o.keep });
     }
     const out = finish(rgba, g, q, o.scale);
+    if (o.tint != null) G.tint(out.rgba, o.tint);
     post({ type: 'vframe', idx: msg.idx, buffer: out.rgba.buffer, w: out.w, h: out.h, ms: Date.now() - t }, [out.rgba.buffer]);
   }
 

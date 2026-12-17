@@ -7,7 +7,8 @@ and bands breaking across the whole picture, which stays recognisable.
 It rebuilds each picture as a Canon EOS Rebel T6 raw file (G B / R G sensor
 grid, black level 2048, ISO 1250 read noise, the T6's tone curve measured from
 a real file). It then compresses that file with Canon's lossless JPEG exactly as
-the camera does (three slices, the camera's own Huffman table) and damages the
+the camera does (with the camera's own Huffman table, as one band across the
+full width) and damages the
 compressed data from its first byte to its last. Finally it decodes the result
 the way dcraw does. The decoder was checked bit for bit against dcraw on a real
 damaged CR2, and the encoder reproduces that camera's bytes exactly.
@@ -15,15 +16,25 @@ damaged CR2, and the encoder reproduces that camera's bytes exactly.
 ## Controls
 
 - **Strength**: Light, Heavy or Extreme sets how many breaks hit the file.
+- **Colour**: *Mixed* keeps the broken colours. Red, Orange, Yellow, Green,
+  Blue, Purple or Pink turns the whole picture that one colour. Within it,
+  each streak shows as a brighter or darker, more or less vivid band.
 - **Keep the picture**: puts back some of the original brightness so faces
   and shapes survive the damage.
-- **Damage over time** (video only):
+- **Glitch over time** (video only):
   - *Holds still* fixes the pattern from the preview frame while the video moves underneath it.
   - *Every second* gives a new pattern each second.
   - *Every frame* gives a new pattern on every frame, which strobes.
-- **More controls**: the kind of fault (flipped bits, blank or junk data), how
-  much data each break loses, and the number of breaks, bands and streak
-  directions.
+
+Streaks are horizontal only. The raw file is compressed as one band across
+the full width, not the camera's three side-by-side slices. Each row is
+smoothed with [1 2 2 2 1] / 8, which cancels the pinstripes that the four
+interleaved components of a CR2 row would otherwise leave four columns apart.
+
+About half of all damage patterns come out nearly grey. The engine scores how
+coloured each attempt is, from a sparse grid of the decoded data, and tries up
+to four patterns to find a colourful one. Shuffle still gives a different
+result every time.
 
 ## Video
 

@@ -1,7 +1,7 @@
 // Keeps Dead sector working offline without re-downloading itself: every file
 // is served from the phone's cache. A new version arrives only when this file
 // changes (the browser compares it, a couple of kilobytes, when the app opens).
-const CACHE = 'dead-sector-v3';
+const CACHE = 'dead-sector-v4';
 const SHELL = ['./', './index.html', './engine.js', './mp4.js', './manifest.webmanifest', './archivo-latin.woff2',
   './apple-touch-icon.png', './icon-192.png', './icon-512.png', './favicon-32.png'];
 
