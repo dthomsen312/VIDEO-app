@@ -95,3 +95,15 @@ r("""for(const [peer,a] of MP.avatars) if(!seen.has(peer)){ removeAvatar(a); MP.
     const u=a.uid; if(!u){ note(nameOf(u)+' has left the world.','#a59d8c'); continue; }
     const at=performance.now(); MP.leftAt.set(u,at);
     setTimeout(()=>{ if(MP.leftAt.get(u)!==at) return; MP.leftAt.delete(u); if(net.active&&!avByUid(u)) note(nameOf(u)+' has left the world.','#a59d8c'); },AWAY_GRACE); }""")
+# (from two friends playing for eight minutes: "V orders: follow, hold, charge" came with every recruit, 75 times)
+# the orders key is told with the first soldiers only, or not at all once orders have been given; the troops line by
+# the map keeps its (V)
+r("""  pay(cost); tally('recruit',n);
+  if(net.active) net.req({op:'recruit',n,arch:!!arch});""","""  const first=!cnt('recruit')&&!cnt('order');
+  pay(cost); tally('recruit',n);
+  if(net.active) net.req({op:'recruit',n,arch:!!arch});""")
+r("""  note("🛡 +"+(arch?n+" archers":n+" soldiers")+" · V orders: follow, hold, charge",facById[player.fac].color);""",
+  """  note("🛡 +"+(arch?n+" archers":n+" soldiers")+(first?" · V orders: follow, hold, charge":""),facById[player.fac].color);""")
+r("""  player.order=o; player.holdAt={x:player.x,z:player.z};
+  if(net.guest()){""","""  player.order=o; player.holdAt={x:player.x,z:player.z}; tally('order');
+  if(net.guest()){""")

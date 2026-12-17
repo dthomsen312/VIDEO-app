@@ -189,3 +189,23 @@ test('a hunt shows the beast it asks for', { timeout: 60000 }, async () => {
   assert.ok(r.length > 0, 'the towns have hunts on their boards');
   for (const [what, icon] of r) assert.equal(icon, ICON[what], 'a hunt for ' + what);
 });
+
+// Played over and over (two friends for eight minutes): "🛡 +3 soldiers · V orders: follow, hold, charge" came with
+// every recruit, 75 times. The orders key is told with the first soldiers; after that the note is just the soldiers
+// (the troops line by the map keeps its (V)). Runs last: it makes the player a ruler.
+test('the orders key is told with the first soldiers, not every time', { timeout: 60000 }, async () => {
+  const notes = await page.evaluate(async () => {
+    const R = realmstead; R.forceRule();
+    const seen = [], box = document.getElementById('notes');
+    const mo = new MutationObserver(() => { for (const d of box.querySelectorAll('div.new')) if (!seen.includes(d.textContent)) seen.push(d.textContent); });
+    mo.observe(box, { childList: true });
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    R.recruit(3, false, {}); await wait(30); R.recruit(3, false, {}); await wait(30); R.recruit(3, true, {}); await wait(30);
+    mo.disconnect();
+    return seen.filter(t => t.includes('🛡'));
+  });
+  assert.equal(notes.length >= 2, true, 'the recruits were told: ' + notes.join(' | '));
+  assert.match(notes[0], /V orders/, 'the first soldiers come with the orders key');
+  for (const t of notes.slice(1)) assert.doesNotMatch(t, /V orders/, 'not again: ' + t);
+  assert.deepEqual(errors, []);
+});

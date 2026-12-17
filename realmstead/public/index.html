@@ -9542,7 +9542,7 @@ function issueOrder(o,sq,at){
     player.ord[s]={o,at:{x:cx,z:cz},face,fp,t:time};
     for(const m of mine){ m.order=o; m.holdAt={x:cx,z:cz}; m.flankDone=false; m.enemy=null; if(m.rout&&player.alive&&Math.hypot(player.x-m.x,player.z-m.z)<16){ m.rout=false; m.mor=40; } }
   }
-  player.order=o; player.holdAt={x:player.x,z:player.z};
+  player.order=o; player.holdAt={x:player.x,z:player.z}; tally('order');
   if(net.guest()){ const ord={}; for(const s in player.ord){ const O=player.ord[s]; ord[s]={o:O.o,at:O.at,face:O.face,fp:O.fp}; } net.req({op:'order',o,ord}); }
   floatText(SQ_ICON[sq]+' '+SQ_BY[o].icon+' '+SQ_BY[o].name); renderSquadChip();
   return true;
@@ -13490,10 +13490,11 @@ function getActions(){
 }
 function recruit(n,arch,cost){
   if(!hasCost(cost)) return;
+  const first=!cnt('recruit')&&!cnt('order');
   pay(cost); tally('recruit',n);
   if(net.active) net.req({op:'recruit',n,arch:!!arch});
   else { colony.army=(colony.army||0)+n; if(arch) colony.archers=(colony.archers||0)+n; }
-  note("🛡 +"+(arch?n+" archers":n+" soldiers")+" · V orders: follow, hold, charge",facById[player.fac].color);
+  note("🛡 +"+(arch?n+" archers":n+" soldiers")+(first?" · V orders: follow, hold, charge":""),facById[player.fac].color);
 }
 function relight(t){
   if(inv.wood<5) return;
