@@ -134,3 +134,33 @@ r("const px=rx*FREG+18+hash2(rx,rz,510+t)*(FREG-36), pz=rz*FREG+18+hash2(rx,rz,5
 r("found23(s.x,s.z,kind,f.id):undefined); barCity(city); hcache.clear(); clearCityGround(city);","found23(s.x,s.z,kind,f.id):undefined); barCity(city); hcache.clear(); cutRoads23(city); clearCityGround(city);")
 r("found23(site.x,site.z,kind,fr.id):undefined):null; if(city){ barCity(city);","found23(site.x,site.z,kind,fr.id):undefined):null; if(city){ cutRoads23(city); barCity(city);")
 r("found23(t.x,t.z,kind,t.fac):undefined); barCity(city); hcache.clear();","found23(t.x,t.z,kind,t.fac):undefined); barCity(city); hcache.clear(); cutRoads23(city);")
+
+# ---- walls that protect their defenders ----
+# The breastwork faces the enemy: a chest-high parapet along the OUTER edge of the walk with merlons rising from it,
+# so defenders stand behind stone; the low rail on the town side only keeps you on the walk. It is solid too.
+r("    for(const lx of [-s.len/4,s.len/4]) put(B,CGEO.box,lx,wt+0.42,0.62,0,0.85,0.85,0.55,col);\n",
+  "    // the breastwork faces the enemy: a chest-high parapet along the outer edge, merlons rising from it, so the\n"
+  "    // defenders on the walk stand behind stone; the low rail on the town side only keeps you on the walk\n"
+  "    put(B,CGEO.box,0,wt+0.55,0.66,0,s.len+0.05,1.1,0.48,col);\n"
+  "    for(const lx of [-s.len/4,s.len/4]) put(B,CGEO.box,lx,wt+1.5,0.66,0,0.9,0.8,0.48,col);\n")
+r("if(par){ const ix=-Math.sin(ry), iz=-Math.cos(ry); col({x:x+ix*0.82,z:z+iz*0.82,rot:ry,hx:sl/2+0.05,hz:0.1,hi:TOP+0.95,city:c,br:3}); }",
+  "if(par){ const ix=-Math.sin(ry), iz=-Math.cos(ry); col({x:x+ix*0.82,z:z+iz*0.82,rot:ry,hx:sl/2+0.05,hz:0.1,hi:TOP+0.95,city:c,br:3}); }\n"
+  "      col({x:x+Math.sin(ry)*0.66,z:z+Math.cos(ry)*0.66,rot:ry,hx:sl/2+0.05,hz:0.24,hi:TOP+1.1,city:c,br:3});   // the outer breastwork")
+r("if(par) col({x:x-ox*0.82,z:z-oz*0.82,rot:ry,hx:len/2+0.05,hz:0.1,hi:TOP+0.95,city:c,br:3});",
+  "if(par) col({x:x-ox*0.82,z:z-oz*0.82,rot:ry,hx:len/2+0.05,hz:0.1,hi:TOP+0.95,city:c,br:3});\n"
+  "        col({x:x+ox*0.66,z:z+oz*0.66,rot:ry,hx:len/2+0.05,hz:0.24,hi:TOP+1.1,city:c,br:3});   // the outer breastwork")
+# Tower crowns: tall merlons with the archers behind them; a roof rides on posts above their heads, so the defenders
+# show and their arrows leave through the gaps (they stood inside the cone before)
+r("      for(let i=0;i<8;i++){ const a=i/8*6.2832; put(B,CGEO.box,Math.cos(a)*r*0.9,wt+3.35,Math.sin(a)*r*0.9,-a,0.6,0.8,0.6,'#9d978c'); }\n"
+  "      if(t.cone) put(B,CGEO.cone,0,wt+5.0,0,0,r*1.15,3.6,r*1.15,fc);\n",
+  "      // the crown: tall merlons with the archers standing behind them; a roof, where there is one, rides on posts\n"
+  "      // above their heads, so the defenders show and their arrows leave through the gaps\n"
+  "      for(let i=0;i<8;i++){ const a=i/8*6.2832; put(B,CGEO.box,Math.cos(a)*r*0.9,wt+3.6,Math.sin(a)*r*0.9,-a,0.6,1.3,0.6,'#9d978c'); if(t.cone&&i%2===0) put(B,CGEO.box,Math.cos(a)*r*0.9,wt+4.65,Math.sin(a)*r*0.9,-a,0.2,0.8,0.2,'#6b4f37'); }\n"
+  "      if(t.cone) put(B,CGEO.cone,0,wt+6.85,0,0,r*1.15,3.6,r*1.15,fc);\n")
+r("    for(let i=0;i<8;i++){ const a=i/8*6.2832; put(B,CGEO.box,Math.cos(a)*t.r*0.9,t.h+0.4,Math.sin(a)*t.r*0.9,-a,0.6,0.8,0.6,'#9d978c'); }\n"
+  "    if(t.cone) put(B,CGEO.cone,0,t.h+2,0,0,t.r*1.15,3.6,t.r*1.15,fc);\n",
+  "    for(let i=0;i<8;i++){ const a=i/8*6.2832; put(B,CGEO.box,Math.cos(a)*t.r*0.9,t.h+0.65,Math.sin(a)*t.r*0.9,-a,0.6,1.3,0.6,'#9d978c'); if(t.cone&&i%2===0) put(B,CGEO.box,Math.cos(a)*t.r*0.9,t.h+1.7,Math.sin(a)*t.r*0.9,-a,0.2,0.8,0.2,'#6b4f37'); }\n"
+  "    if(t.cone) put(B,CGEO.cone,0,t.h+3.9,0,0,t.r*1.15,3.6,t.r*1.15,fc);\n")
+# the archers stand toward the outside of the tower top, facing out, close behind the merlons
+r("for(const w of c.wtowers) posts.push({x:w.x,z:w.z,perch:w.top!==undefined?w.top+2.95:w.y+w.h+0.15,archer:true});",
+  "for(const w of c.wtowers){ const L=Math.hypot(w.x-c.x,w.z-c.z)||1, k=Math.min(0.9,w.r*0.45); posts.push({x:w.x+(w.x-c.x)/L*k,z:w.z+(w.z-c.z)/L*k,perch:w.top!==undefined?w.top+2.95:w.y+w.h+0.15,archer:true,face:Math.atan2(w.x-c.x,w.z-c.z)}); }")
