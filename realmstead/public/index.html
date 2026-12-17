@@ -7920,7 +7920,7 @@ const goodsText=L=>Object.keys(L).map(k=>resIc(k)+L[k]).join(' '), goodsWorth=L=
 // can they see you? near enough, looking your way, and no wall between
 function wallBetween(x0,y0,z0,x1,y1,z1){ const d=Math.hypot(x1-x0,z1-z0), n=Math.ceil(d/0.3); for(let i=1;i<n;i++){ const t=i/n, x=x0+(x1-x0)*t, z=z0+(z1-z0)*t, y=y0+(y1-y0)*t, L=cityColsAt(x,z); if(L) for(const w of L) if((w.lo===undefined||y>w.lo)&&(w.hi===undefined||y<w.hi)&&!(w.gate&&w.open)&&colHit(w,x,z,0.02)) return true; } return false; }
 function sees23(m){
-  if(m.dead||!m.fac||m.fac==='outlaws'||m.myTroop||m.captive||m.jailed||m.yielded||m.pose==='sleep'||(m.hidden&&!m.pose)||!(m.kind==='citizen'||m.kind==='villager'||m.kind==='soldier'||m.kind==='king')) return false;
+  if(m.dead||!m.fac||m.fac==='outlaws'||m.myTroop||m.troop||m.captive||m.jailed||m.yielded||m.pose==='sleep'||(m.hidden&&!m.pose)||!(m.kind==='citizen'||m.kind==='villager'||m.kind==='soldier'||m.kind==='king')) return false;
   const guard=m.kind==='soldier'||m.kind==='king', my=(m.pose?m.lift+0.9:m.y)+1.5, dx=player.x-m.x, dz=player.z-m.z, d=Math.hypot(dx,dz), far=(guard?19:13)*(nightAmount()>0.5&&!player.inHouse?0.6:1);
   if(d>far||Math.abs(my-1.5-player.y)>2.6) return false;
   if(d>2&&Math.abs(angW23(Math.atan2(dx,dz)-(m.faceS!==undefined?m.faceS:m.face||0)))>1.2) return false;
@@ -7939,12 +7939,12 @@ function crime23(F,c,W){
   if(net.active&&!net.isHost){ hunt23(); return; }
   const g=W.find(m=>m.kind==='soldier'||m.kind==='king'); if(g){ hunt23(g); return; }
   // a townsman runs for the nearest guard: you have until he gets there
-  const G=mobs.filter(m=>m.kind==='soldier'&&!m.dead&&m.fac===F.id&&!m.myTroop).sort((a,b)=>Math.hypot(a.x-W[0].x,a.z-W[0].z)-Math.hypot(b.x-W[0].x,b.z-W[0].z))[0], d=G?Math.hypot(G.x-W[0].x,G.z-W[0].z):40;
+  const G=mobs.filter(m=>m.kind==='soldier'&&!m.dead&&m.fac===F.id&&!m.myTroop&&!m.troop).sort((a,b)=>Math.hypot(a.x-W[0].x,a.z-W[0].z)-Math.hypot(b.x-W[0].x,b.z-W[0].z))[0], d=G?Math.hypot(G.x-W[0].x,G.z-W[0].z):40;
   HEAT.tell={t:clamp(d/5.2,1.6,11),m:W[0]}; for(const m of W){ m.threat=player; m.think=2.5; if(m.pose) unpose(m); } }
 function hunt23(g){
   const F=facById[HEAT.fac]; HEAT.tell=null; if(!F) return; if(!HEAT.on){ banner('Wanted',F.name,'bad'); sfx('alarm23'); } HEAT.on=true; HEAT.cool=0;
   if(net.active&&!net.isHost) net.req({op:'thief',f2:F.id,on:1}); setGrudge(F,MY_ID,time+0.6);
-  if(net.active&&!net.isHost) return; const c=HEAT.c, A=mobs.filter(m=>m.kind==='soldier'&&!m.dead&&m.fac===F.id&&!m.myTroop&&m.perch===undefined&&Math.hypot(m.x-player.x,m.z-player.z)<75);
+  if(net.active&&!net.isHost) return; const c=HEAT.c, A=mobs.filter(m=>m.kind==='soldier'&&!m.dead&&m.fac===F.id&&!m.myTroop&&!m.troop&&m.perch===undefined&&Math.hypot(m.x-player.x,m.z-player.z)<75);
   for(const m of A.slice(0,6)){ m.enemy=player; m.think=3; m.hunt23=1; }
   // a town always has a watch to turn out: from the gate nearest to you
   if(A.length<2&&c){ const gp=(c.guardPosts&&c.guardPosts.length?c.guardPosts:c.nodes).slice().sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z)).find(p=>Math.hypot(p.x-player.x,p.z-player.z)>16); if(gp) for(let i=0;i<2-A.length;i++){ const m=spawnUnit('soldier',F.id,gp.x+i*1.2,gp.z,'patrol'); if(m){ m.enemy=player; m.think=3; m.hunt23=1; } } } }
@@ -8518,11 +8518,11 @@ function soldierAI(m,dt){
   if(m.chargeT>0) m.chargeT-=dt;
   // broken: run from the fight until the panic passes
   if(m.rout&&m.flee){ m.think-=dt; m.atk-=dt; const a=Math.atan2(m.x-m.flee.x,m.z-m.flee.z); moveMob(m,m.x+Math.sin(a)*6,m.z+Math.cos(a)*6,5.4,dt); return; }
-  const sg=m.myTroop?squadGoal(m):null;
+  const sg=m.troop||m.myTroop?squadGoal(m):null;
   m.think-=dt; m.atk-=dt;
   // garrisons hold their posts; armies keep their line; your own troops obey your orders
-  const leash=m.role==='garrison'?(m.perch!==undefined?0:24):m.myTroop&&m.order==='hold'?14:0;
-  const sight=m.archer?(m.role==='army'&&m.army&&m.army.state==='battle'?40:24):m.myTroop&&(m.order==='charge'||m.flankDone)?40:m.role==='army'?(m.army&&m.army.state==='battle'?60:26):18;
+  const leash=m.role==='garrison'?(m.perch!==undefined?0:24):(m.troop||m.myTroop)&&m.order==='hold'?14:0;
+  const sight=m.archer?(m.role==='army'&&m.army&&m.army.state==='battle'?40:24):(m.troop||m.myTroop)&&(m.order==='charge'||m.flankDone)?40:m.role==='army'?(m.army&&m.army.state==='battle'?60:26):18;
   if(m.think<=0){
     m.think=0.35+Math.random()*0.25;
     // locked in a fight with someone in front of you: you keep at them (that is what makes a flank work)
@@ -8625,11 +8625,12 @@ function soldierAI(m,dt){
     // your troops: follow you in ranks, hold where you told them, or charge whoever is near
     if(sg){ const d=Math.hypot(sg.x-m.x,sg.z-m.z); if(d>0.8) moveMob(m,sg.x,sg.z,sg.run||d>8?6.5:4,dt); else { m.moving=false; if(sg.face!==undefined) m.face=sg.face; } return; }
     let L=null;
-    if(player.alive&&(player.fac===m.fac||m.swayed)&&Math.hypot(player.x-m.x,player.z-m.z)<90) L=player;
+    if(m.troop){ const T=lordOf(m); if(T&&T.alive&&Math.hypot(T.x-m.x,T.z-m.z)<90) L=T; }
+    else if(player.alive&&(player.fac===m.fac||m.swayed)&&Math.hypot(player.x-m.x,player.z-m.z)<90) L=player;
     else if(!m.swayed) for(const a of net.avatars) if(a.alive&&a.fac===m.fac&&Math.hypot(a.x-m.x,a.z-m.z)<70){ L=a; break; }
     if(L){
       let gx,gz;
-      if(m.myTroop){ const k=m.slot||0, row=Math.floor(k/4)+1, col=k%4-1.5, p=rotL(L.x,L.z,L.face||0,col*1.4,-row*1.5-0.5); gx=p[0]; gz=p[1]; }
+      if(m.troop||m.myTroop){ const k=m.slot||0, row=Math.floor(k/4)+1, col=k%4-1.5, p=rotL(L.x,L.z,L.face||0,col*1.4,-row*1.5-0.5); gx=p[0]; gz=p[1]; }
       else { const a=m.roll*6.28; gx=L.x+Math.cos(a)*2.8; gz=L.z+Math.sin(a)*2.8; }
       if(Math.hypot(gx-m.x,gz-m.z)>1.2) moveMob(m,gx,gz,Math.hypot(L.x-m.x,L.z-m.z)>9?7.5:4.4,dt); else m.moving=false;
       siegeBlocked(m);
@@ -8845,7 +8846,7 @@ function fishAI(m,dt,P,dp){
 // ---- captives: a beaten outlaw or enemy soldier may throw down their arms (G takes them captive, and they follow
 // you, three at most); a keep's jailer, at the table in its dungeon, pays for them and locks them in a cell. A friend
 // held in another realm's dungeon can be freed (a notice-board job): open the cell and lead them home ----
-function canYield(m){ return m.kind==='soldier'&&!m.dead&&!m.myTroop&&!m.kg&&!m.elite&&!m.duelist&&!m.jailed&&!m.captive&&!m.yielded&&(m.fac==='outlaws'||(!!player.fac&&atWar(m.fac,player.fac))); }
+function canYield(m){ return m.kind==='soldier'&&!m.dead&&!m.myTroop&&!m.troop&&!m.kg&&!m.elite&&!m.duelist&&!m.jailed&&!m.captive&&!m.yielded&&(m.fac==='outlaws'||(!!player.fac&&atWar(m.fac,player.fac))); }
 const captives=()=>mobs.filter(m=>m.captive&&!m.dead&&!m.rescued);
 const captivePay=m=>m.fac==='outlaws'?18:28;
 function takeCaptive(m){
@@ -9220,7 +9221,7 @@ function defenderFell(m){
   if(m.guardOf){ const t=structById.get(m.guardOf); if(t) t.guard=Math.max(0,(t.guard||0)-1); }
   if(m.kg){ const F=facById[m.fac]; if(F) F.garrison=Math.max(0,(F.garrison||0)-0.5); }
   if(m.army&&!m.army.gone) m.army.n=Math.max(0,m.army.n-1);
-  if(m.myTroop&&colony){ colony.army=Math.max(0,(colony.army||0)-1); if(m.archer) colony.archers=Math.max(0,(colony.archers||0)-1); }
+  if((m.troop||m.myTroop)&&!m.pup){ const P=troopsOf(m.fac); if(P){ P.army=Math.max(0,(P.army||0)-1); if(m.archer) P.archers=Math.max(0,(P.archers||0)-1); } }
 }
 // ---- the war room: the map table in a keep shows its realm's plans. For a day the world map marks every army of
 // that realm with an arrow to where it marches, and every enemy army marching on it in red ----
@@ -9313,7 +9314,7 @@ function armyTick(dt){
       if(p&&a.state!=="battle"){ const dx=p[0]-a.x, dz=p[1]-a.z, d=Math.hypot(dx,dz), st=3*dt; if(d<=st){ a.x=p[0]; a.z=p[1]; a.idx++; } else { a.x+=dx/d*st; a.z+=dz/d*st; } }
     }
     if(a.state==='march'&&!a.defend&&T&&Math.hypot(T.x-a.x,T.z-a.z)<(T.isCapital&&T.city?T.city.R+18:28)) a.state='siege';
-    if(a.state==='home'&&a.idx>=a.route.length){ if(rulesFac(a.fac)&&colony){ colony.army=(colony.army||0)+Math.floor(a.n); noteFac(a.fac,'Your army is home: '+Math.floor(a.n)+' troops return to your host.',A.color); } else A.garrison=(A.garrison||0)+a.n; a.gone=true; armyHide(a); continue; }
+    if(a.state==='home'&&a.idx>=a.route.length){ if(rulesFac(a.fac)&&colony||net.active&&humanRealm(A)){ const P=troopsOf(a.fac); P.army=(P.army||0)+Math.floor(a.n); noteFac(a.fac,'Your army is home: '+Math.floor(a.n)+' troops return to your host.',A.color); } else A.garrison=(A.garrison||0)+a.n; a.gone=true; armyHide(a); continue; }
     // a siege far from any player: reckoned each few seconds, walls on the defenders' side
     if(a.state==='siege'&&!a.vis.length&&T){
       a.t+=dt; if(a.t<3) continue; a.t=0;
@@ -9423,15 +9424,16 @@ function issueOrder(o,sq,at){
     for(const m of mine){ m.order=o; m.holdAt={x:cx,z:cz}; m.flankDone=false; m.enemy=null; if(m.rout&&player.alive&&Math.hypot(player.x-m.x,player.z-m.z)<16){ m.rout=false; m.mor=40; } }
   }
   player.order=o; player.holdAt={x:player.x,z:player.z};
+  if(net.guest()){ const ord={}; for(const s in player.ord){ const O=player.ord[s]; ord[s]={o:O.o,at:O.at,face:O.face,fp:O.fp}; } net.req({op:'order',o,ord}); }
   floatText(SQ_ICON[sq]+' '+SQ_BY[o].icon+' '+SQ_BY[o].name); renderSquadChip();
   return true;
 }
 // where a soldier of your host should stand under its squad's order (null: follow you as before)
 function squadGoal(m){
   // a line's places are worked out together, once per order (and again if the squad grows), each on clear ground
-  const O0=player.ord&&player.ord[sqOf(m)]; if(O0&&(O0.o==='hold'||O0.o==='shield'||O0.o==='fallback')){
+  const LD=lordOf(m); if(!LD) return null; const O0=LD.ord&&LD.ord[sqOf(m)]; if(O0&&(O0.o==='hold'||O0.o==='shield'||O0.o==='fallback')){
     const N=m.sqN||1, key=O0.o+O0.t+'_'+N+(O0.o==='fallback'?'_'+Math.floor(time*DAY_SEC):'');
-    if(O0._spK!==key){ O0._spK=key; const taken=[], L=[]; for(let i=0;i<N;i++){ const g=squadGoalRaw({sqi:i,sqN:N,archer:m.archer,x:m.x,z:m.z,flankDone:false}); if(g){ const f=clearSpot(g.x,g.z,taken,i*2.4); g.x=f[0]; g.z=f[1]; taken.push({x:g.x,z:g.z}); } L.push(g); } O0._sp=L; }
+    if(O0._spK!==key){ O0._spK=key; const taken=[], L=[]; for(let i=0;i<N;i++){ const g=squadGoalRaw({sqi:i,sqN:N,archer:m.archer,x:m.x,z:m.z,flankDone:false,lord:m.lord,fac:m.fac}); if(g){ const f=clearSpot(g.x,g.z,taken,i*2.4); g.x=f[0]; g.z=f[1]; taken.push({x:g.x,z:g.z}); } L.push(g); } O0._sp=L; }
     return O0._sp[Math.min(m.sqi||0,O0._sp.length-1)];
   }
   return squadGoalRaw(m);
@@ -9439,16 +9441,16 @@ function squadGoal(m){
 // a place to stand: the spot itself, or the nearest clear ground round it
 function clearSpot(x,z,taken,a0){ const free=(px,pz)=>(!taken||taken.every(t=>Math.hypot(t.x-px,t.z-pz)>1.1))&&navStep(px,pz,groundAt(px,pz)); if(free(x,z)) return [x,z]; for(let r=1;r<=6;r+=0.75) for(let a=0;a<6.28;a+=0.6){ const px=x+Math.cos(a+(a0||0))*r, pz=z+Math.sin(a+(a0||0))*r; if(free(px,pz)) return [px,pz]; } return [x,z]; }
 function squadGoalRaw(m){
-  const O=player.ord&&player.ord[sqOf(m)]; if(!O||O.o==='follow'||O.o==='charge') return null;
+  const LD=lordOf(m); if(!LD) return null; const O=LD.ord&&LD.ord[sqOf(m)]; if(!O||O.o==='follow'||O.o==='charge') return null;
   const n=m.sqN||1, i=m.sqi||0;
   if(O.o==='flankL'||O.o==='flankR'){
     if(m.flankDone) return null;
-    const p=O.fp, row=Math.floor(i/6), col=i%6-2.5, a=Math.atan2(p.x-player.x,p.z-player.z)+(O.o==='flankL'?-1:1)*1.57;
+    const p=O.fp, row=Math.floor(i/6), col=i%6-2.5, a=Math.atan2(p.x-LD.x,p.z-LD.z)+(O.o==='flankL'?-1:1)*1.57;
     const q=rotL(p.x,p.z,a,col*1.5,-row*1.6);
     if(Math.hypot(q[0]-m.x,q[1]-m.z)<3||time-O.t>16/DAY_SEC) m.flankDone=true;
     return {x:q[0],z:q[1],leash:3,run:true};
   }
-  if(O.o==='fallback'){ const q=rotL(player.x,player.z,player.face||0,(i%6-2.5)*1.5,-12-Math.floor(i/6)*1.6); return {x:q[0],z:q[1],leash:2.2,run:true,face:player.face}; }
+  if(O.o==='fallback'){ const q=rotL(LD.x,LD.z,LD.face||0,(i%6-2.5)*1.5,-12-Math.floor(i/6)*1.6); return {x:q[0],z:q[1],leash:2.2,run:true,face:LD.face}; }
   // hold or shield wall: a line facing the enemy, two ranks deep or more
   const tight=O.o==='shield', per=Math.max(4,Math.min(10,Math.ceil(n/2))), row=Math.floor(i/per), col=i%per-(Math.min(per,n)-1)/2;
   const q=rotL(O.at.x,O.at.z,O.face,col*(tight?1.05:1.5),-row*(tight?1.2:1.7));
@@ -9456,7 +9458,9 @@ function squadGoalRaw(m){
 }
 function squadIndex(){
   const by={inf:[],arch:[]};
-  for(const m of mobs) if(m.myTroop&&!m.dead) by[sqOf(m)].push(m);
+  const all=new Map([[MY_ID,by]]);
+  for(const m of mobs) if((m.troop||m.myTroop)&&!m.dead){ const k=m.troop?m.lord:MY_ID; let b=all.get(k); if(!b) all.set(k,b={inf:[],arch:[]}); b[sqOf(m)].push(m); }
+  for(const b of all.values()) if(b!==by) for(const k in b){ const L=b[k]; L.sort((a,c)=>(a.slot||0)-(c.slot||0)); L.forEach((m,i)=>{ m.sqi=i; m.sqN=L.length; }); }
   for(const k in by){ const L=by[k]; L.sort((a,b)=>(a.slot||0)-(b.slot||0)); L.forEach((m,i)=>{ m.sqi=i; m.sqN=L.length; }); }
   return by;
 }
@@ -9540,19 +9544,60 @@ function bmDraw(){
 }
 // ---- your own host: troops recruited at your barracks march with you ----
 const ORDERS=['follow','hold','charge'], ORDER_NAME={follow:'Follow me',hold:'Hold this ground',charge:'Charge!'};
-function followTick(){
-  if(!player||!player.fac||!playerRules()||net.guest()) return;
-  const mine=mobs.filter(m=>m.myTroop&&!m.dead);
-  const want=Math.min(FOLLOW_MAX,Math.floor(colony.army||0));
-  for(let q=0;q<3&&mine.length<want&&player.alive;q++){
-    // fresh troops come up from behind you
-    const back=rotL(player.x,player.z,player.face||0,rand(-3,3),-9), arch=mine.filter(m=>m.archer).length<Math.min(colony.archers||0,8);
-    const m=spawnUnit('soldier',player.fac,back[0],back[1],'guard',{myTroop:true,traffic:true,archer:arch,slot:mine.length});
-    m.order=player.order||'follow'; m.holdAt=player.holdAt||null; mine.push(m);
+function troopsOf(fid){
+  if(!net.active) return colony||{army:0,archers:0};
+  const F=fid&&facById[fid]; if(!F) return {army:0,archers:0};
+  return F.tp||(F.tp={army:0,archers:0});
+}
+// who leads a troop: you, or the player whose troop it is (null while they are away)
+function lordState(a){
+  const L=MP.lords||(MP.lords=new Map()); let S=L.get(a.uid);
+  if(!S){ S={uid:a.uid,ord:{},order:'follow',holdAt:null}; L.set(a.uid,S); }
+  S.x=a.x; S.z=a.z; S.face=a.tface||0; S.alive=a.alive&&!a.gone; S.fac=a.fac; return S;
+}
+function lordOf(m){
+  if(m.lord===undefined||m.lord===MY_ID) return player;
+  const a=avByUid(m.lord); return a&&a.fac===m.fac?lordState(a):null;
+}
+// troops recruited at a realm's barracks march with its ruler: you, and on the host every player here who rules a realm
+function followTickFor(L,uid){
+  const P=troopsOf(L.fac), mine=mobs.filter(m=>m.troop&&m.lord===uid&&!m.dead);
+  const want=Math.min(FOLLOW_MAX,Math.floor(P.army||0));
+  for(let q=0;q<3&&mine.length<want&&L.alive;q++){
+    // fresh troops come up from behind
+    const back=rotL(L.x,L.z,L.face||0,rand(-3,3),-9), arch=mine.filter(m=>m.archer).length<Math.min(P.archers||0,8);
+    const m=spawnUnit('soldier',L.fac,back[0],back[1],'guard',{myTroop:uid===MY_ID,troop:true,lord:uid,traffic:true,archer:arch,slot:mine.length});
+    m.order=L.order||'follow'; m.holdAt=L.holdAt||null; mine.push(m);
   }
   for(let i=want;i<mine.length;i++){ mine[i].dead=true; scene.remove(mine[i].rig.g); }
+  for(const m of mine) if(!m.dead&&L.ord&&L.ord[sqOf(m)]&&m.order!==L.ord[sqOf(m)].o&&!m.flankDone){ const O=L.ord[sqOf(m)]; m.order=O.o; m.holdAt=O.at; }
+}
+function followTick(){
+  if(net.guest()) return;
+  if(player&&player.fac&&playerRules()) followTickFor(player,MY_ID);
+  if(net.active){
+    const here=new Set();
+    for(const a of MP.avatars.values()){ const F=a.uid&&a.fac&&facById[a.fac]; if(!F||F.ruler!==a.uid) continue; here.add(a.uid); followTickFor(lordState(a),a.uid); }
+    // troops whose leader is away go back to the realm (still counted; they come again when their leader does)
+    for(const m of mobs) if(m.troop&&!m.dead&&m.lord!==MY_ID&&!here.has(m.lord)){ m.dead=true; scene.remove(m.rig.g); }
+  }
   if((sqTick=(sqTick+1)%15)===0){ squadIndex(); renderSquadChip(); }
-  for(const m of mine) if(!m.dead&&player.ord&&player.ord[sqOf(m)]&&m.order!==player.ord[sqOf(m)].o&&!m.flankDone){ const O=player.ord[sqOf(m)]; m.order=O.o; m.holdAt=O.at; }
+}
+// stand troops at one of your realm's fires, or march them on an enemy's (alone at once; in a shared world, by the host)
+function stationTroops(id,n){
+  if(net.active){ net.req({op:'guard',id,n}); return; }
+  const t=structById.get(id), P=troopsOf(player.fac); n=Math.min(n,Math.floor(P.army||0)); if(!t||n<=0) return;
+  P.army-=n; P.archers=Math.min(P.archers||0,P.army); t.guard=(t.guard||0)+n;
+}
+function marchOn(fromId,toId,n){
+  if(net.active){ net.req({op:'march',from:fromId,to:toId,n}); return; }
+  const A=structById.get(fromId), T=structById.get(toId); if(A&&T) marchFor(player.fac,A,T,n);
+}
+function marchFor(fac,from,to,n){
+  const P=troopsOf(fac); n=Math.min(n|0,Math.floor(P.army||0)); if(n<6) return null;
+  const arch=Math.min(n,P.archers||0), a=raiseArmy(fac,from,to,n,arch);
+  if(a){ P.army-=n; P.archers=Math.max(0,(P.archers||0)-arch); }
+  return a;
 }
 function giveOrder(o){ return issueOrder(o||ORDERS[(ORDERS.indexOf(player.order||'follow')+1)%3],'all'); }
 function giveOrderOld(o){
@@ -9702,8 +9747,8 @@ function attemptCoup(F){
   const own=facTowers(F.id).filter(t=>!t.isCapital).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));
   for(const t of own.slice(0,Math.max(1,Math.round(own.length*share)))){ t.fac=MY_REALM; t.guard=Math.max(2,Math.floor(take/3)); buildTowerMesh(t); updateClaim(t,true); }
   for(const m of mobs) if(m.swayed&&!m.dead){ m.swayed=false; setUnitFaction(m,MY_REALM); m.role='guard'; }
-  colony.army=(colony.army||0)+take; F.turned=0; setWar(MY_REALM,F.id,true);
-  chron('⚔','Civil war: '+Math.round(share*100)+'% of '+F.name+' rises with you',F.color,1); note('⚔ Civil war! '+Math.round(share*100)+'% of '+F.name+' rises with you · 🔥 '+facTowers(MY_REALM).length+' fires · 🛡 '+(colony.army||0)+' troops · the crown is coming','#d0614f',true);
+  troopsOf(MY_REALM).army=(troopsOf(MY_REALM).army||0)+take; F.turned=0; setWar(MY_REALM,F.id,true);
+  chron('⚔','Civil war: '+Math.round(share*100)+'% of '+F.name+' rises with you',F.color,1); note('⚔ Civil war! '+Math.round(share*100)+'% of '+F.name+' rises with you · 🔥 '+facTowers(MY_REALM).length+' fires · 🛡 '+Math.floor(troopsOf(MY_REALM).army||0)+' troops · the crown is coming','#d0614f',true);
 }
 // ================= dragons =================
 // Very rare. The highest peaks hold nests, each with a single egg, some watched over by a wild dragon. An egg
@@ -11080,7 +11125,7 @@ function townDefects(){
 function courtDo(op,i,arg){
   const C=courtState(); if(!C) return; const h=C.houses[i];
   if(op==='gift'){ if((inv.coins||0)<20){ floatText('A fit gift costs 20 🪙'); return; } inv.coins-=20; h.loyal=clamp(h.loyal+(h.trait==='greedy'?24:14),0,100); h.plot=0; floatText('🎁 '+h.name+' is pleased'); }
-  else if(op==='levy'){ if(h.loyal<35){ floatText(h.name+' refuses'); return; } colony.army=(colony.army||0)+h.power; h.loyal-=15; floatText('⚔ '+h.name+' sends '+h.power+' men'); }
+  else if(op==='levy'){ if(h.loyal<35){ floatText(h.name+' refuses'); return; } { const P=troopsOf(player.fac); P.army=(P.army||0)+h.power; } h.loyal-=15; floatText('⚔ '+h.name+' sends '+h.power+' men'); }
   else if(op==='jail'){ h.jail=!h.jail; if(h.jail){ for(const k in C.seats) if(C.seats[k]===i) delete C.seats[k]; C.houses.forEach((o,j)=>{ if(j!==i&&!o.jail) o.loyal=clamp(o.loyal-8,0,100); }); h.plot=0; floatText('⛓ '+h.name+' is in chains'); } else { h.loyal=30; floatText(h.name+' is set free'); } }
   else if(op==='seat'){ const prev=C.seats[arg]; C.seats[arg]=i; h.loyal=clamp(h.loyal+(h.trait==='proud'?20:14),0,100); C.houses.forEach((o,j)=>{ if(j!==i&&j!==prev) o.loyal=clamp(o.loyal-2,0,100); }); if(prev!==undefined&&prev!==i) C.houses[prev].loyal=clamp(C.houses[prev].loyal-12,0,100); floatText(SEATS[arg].icon+' '+h.name+' takes the seat of '+SEATS[arg].name); }
   else if(op==='feast'){ if((inv.coins||0)<40){ floatText('A feast costs 40 🪙'); return; } inv.coins-=40; C.houses.forEach(o=>{ if(!o.jail) o.loyal=clamp(o.loyal+(o.trait==='proud'?14:8),0,100); }); C.mood=clamp(C.mood+5,0,100); floatText('🍗 A great feast in your hall'); }
@@ -12319,7 +12364,7 @@ let trafficT=3;
 function trafficTick(){
   if(net.guest()||!roads.length) return;
   const hs=humans(); if(!hs.length) return;
-  for(const m of mobs){ if(!m.traffic||m.dead||m.kg||m.role==="garrison"||m.role==="army"||m.myTroop) continue; if(nearestHuman(m.x,m.z).d>300){ m.dead=true; scene.remove(m.rig.g); } }
+  for(const m of mobs){ if(!m.traffic||m.dead||m.kg||m.role==="garrison"||m.role==="army"||m.myTroop||m.troop) continue; if(nearestHuman(m.x,m.z).d>300){ m.dead=true; scene.remove(m.rig.g); } }
   const leaders=mobs.filter(m=>m.trafficLead&&!m.dead);
   for(const h of hs){
     const near=leaders.filter(m=>Math.abs(m.x-h.x)+Math.abs(m.z-h.z)<320).length;
@@ -12964,7 +13009,7 @@ function getActions(){
       } else {
         if(!t.powered) acts.push({key:'E',label:'Add fuel to the '+T.name+' · '+fuelTxt,ok:inv.wood>0&&t.fuel<T.cap,run:()=>fuelTower(t)});
         else acts.push({key:'',label:T.name+' · '+fuelTxt,ok:true});
-        if(rules&&!net.guest()) acts.push({key:'G',label:'Station 5 troops to guard this fire · '+Math.round(t.guard||0)+' on guard, '+Math.floor(colony.army||0)+' with you',ok:(colony.army||0)>=5,run:()=>{ colony.army-=5; t.guard=(t.guard||0)+5; floatText('5 troops stand guard'); }});
+        if(rules){ const P=troopsOf(player.fac); acts.push({key:'G',label:'Station 5 troops to guard this fire · '+Math.round(t.guard||0)+' on guard, '+Math.floor(P.army||0)+' with you',ok:(P.army||0)>=5,run:()=>{ stationTroops(t.id,5); floatText('5 troops stand guard'); }}); }
         if(rules&&t.tier<TOP_TIER&&!(t.upPending>performance.now())){ const N=TIERS[t.tier+1]; acts.push({key:'U',label:'Upgrade to '+N.name+' · '+costStr(N.cost),ok:hasCost(N.cost),run:()=>upgradeTower(t)}); }
         if(!rules&&rankOf(F)>=2&&!t.isCapital) acts.push({key:'X',label:'Douse this fire in secret',ok:true,run:()=>sabotage(t)});
       }
@@ -12973,7 +13018,7 @@ function getActions(){
   // your barracks: raise troops (each barracks keeps thirty)
   const bk=structs.find(s=>s.type==='barracks'&&s.fac===player.fac&&Math.hypot(s.x-player.x,s.z-player.z)<7);
   if(bk&&playerRules()){
-    const capN=structs.filter(s=>s.type==='barracks'&&s.fac===player.fac).length*30, n=Math.floor(colony.army||0);
+    const capN=structs.filter(s=>s.type==='barracks'&&s.fac===player.fac).length*30, n=Math.floor(troopsOf(player.fac).army||0);
     acts.push({key:'E',label:'Recruit 5 soldiers · 12 grain, 5 iron · '+n+'/'+capN+' troops',ok:n+5<=capN&&hasCost({grain:12,iron:5}),run:()=>recruit(5,false,{grain:12,iron:5})});
     acts.push({key:'G',label:'Recruit 3 archers · 9 wood, 6 flax, 6 grain',ok:n+3<=capN&&hasCost({wood:9,fiber:6,grain:6}),run:()=>recruit(3,true,{wood:9,fiber:6,grain:6})});
   }
@@ -13005,7 +13050,7 @@ function getActions(){
 function recruit(n,arch,cost){
   if(!hasCost(cost)) return;
   pay(cost); tally('recruit',n);
-  if(net.guest()){ for(let i=0;i<n;i++) net.req({op:"levy",x:r2(player.x),z:r2(player.z)}); }
+  if(net.active) net.req({op:'recruit',n,arch:!!arch});
   else { colony.army=(colony.army||0)+n; if(arch) colony.archers=(colony.archers||0)+n; }
   note("🛡 +"+(arch?n+" archers":n+" soldiers")+" · V orders: follow, hold, charge",facById[player.fac].color);
 }
@@ -13092,7 +13137,7 @@ function die(cause){
   // you lose your pocket coin and most of what you carry; coin in the bank is safe
   for(const r of RES){ const keep=r==='coins'?0:Math.floor(inv[r]*0.4); if(inv[r]-keep>0) loot[r]=inv[r]-keep; inv[r]=keep; }
   // some standing, and some of your troops scatter
-  { const F=player.fac&&facById[player.fac]; if(F&&F.standing) F.standing=Math.floor(F.standing*0.9); if(colony&&colony.army){ const lost=Math.ceil(colony.army*0.3); colony.army-=lost; colony.archers=Math.min(colony.archers||0,colony.army); } }
+  { const F=player.fac&&facById[player.fac]; if(F&&F.standing) F.standing=Math.floor(F.standing*0.9); if(net.active){ if(playerRules()) net.req({op:'fell'}); } else if(colony&&colony.army){ const lost=Math.ceil(colony.army*0.3); colony.army-=lost; colony.archers=Math.min(colony.archers||0,colony.army); } }
   if(killer&&net.active&&Object.keys(loot).length) net.toPeer(killer,{t:'give',cargo:loot,why:'loot'});
   if(duel){ const F=facById[duel.fac]; F.standing=Math.min(F.standing,RANKS[1].at); duel=null; note('You lost the duel. Your standing in '+F.name+' falls.',F.color); }
   // your cart stays where you fell, and whoever was about takes half its crates
@@ -13503,11 +13548,11 @@ function renderRealm(){
       if(al.length||wr.length||em.length){ const dl=document.createElement('div'); dl.className='meta'; dl.textContent=[al.length?'🤝 Allied with '+al.join(', '):'',wr.length?'⚔ At war with '+wr.join(', '):'',em.length?'⛔ Markets closed to '+em.join(', '):''].filter(Boolean).join(' · '); more.appendChild(dl); }
     }
     // your armies can be sent against an enemy's fires
-    if(playerRules()&&atWar(player.fac,f.id)&&!f.fallen&&!net.active){
+    if(playerRules()&&atWar(player.fac,f.id)&&!f.fallen){
       const box=document.createElement('div'); box.className='fac-actions'; box.style.marginTop='6px';
       const from=capitalOf(player.fac)||facTowers(player.fac)[0];
       const tg=own.slice().sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z)).slice(0,3);
-      for(const t of tg){ const b=document.createElement('button'); b.className='btn'; const n=Math.floor(colony.army||0); b.textContent='March '+n+' troops on its '+TIERS[t.tier].name+(t.isCapital?' (capital)':''); b.disabled=n<6||!from; b.onclick=()=>{ raiseArmy(player.fac,from,t,n,Math.min(n,colony.archers||0)); colony.army=0; colony.archers=0; renderRealm(); }; box.appendChild(b); }
+      for(const t of tg){ const b=document.createElement('button'); b.className='btn'; const n=Math.floor(troopsOf(player.fac).army||0); b.textContent='March '+n+' troops on its '+TIERS[t.tier].name+(t.isCapital?' (capital)':''); b.disabled=n<6||!from; b.onclick=()=>{ marchOn(from.id,t.id,n); setTimeout(renderRealm,net.guest()?600:0); }; box.appendChild(b); }
       row.children[1].appendChild(box);
     }
     // schemes: open to anyone with coin, some only to those inside the court
@@ -13597,7 +13642,7 @@ function updateHUD(dt){
   const o=ownerAt(player.x,player.z);
   if(o){ const f=facById[o], st=stanceOf(f); $('where').innerHTML='<span style="color:'+f.color+'">■</span> Lands of <b>'+esc(f.name)+'</b><br><span class="muted">'+st[1]+'</span>'; }
   else { const gh=groundAt(player.x,player.z); $('where').innerHTML=esc(BIOME_NAME[biomeAt(player.x,player.z,gh,moistAt(player.x,player.z),0)]||'Unclaimed wilds')+'<br><span class="muted">Unclaimed</span>'; }
-  if(player.fac&&playerRules()&&(colony.army||0)>0) $('where').innerHTML+='<br><span class="muted">'+Math.floor(colony.army)+' troops · '+ORDER_NAME[player.order||'follow']+' (V)</span>';
+  if(player.fac&&playerRules()&&(troopsOf(player.fac).army||0)>0) $('where').innerHTML+='<br><span class="muted">'+Math.floor(troopsOf(player.fac).army)+' troops · '+ORDER_NAME[player.order||'follow']+' (V)</span>';
   const tg=$('target');
   if(player.build){ const p=placementSpot(player.build); tg.innerHTML=p.ok?'Click to place '+esc(ALLB.find(b=>b.id===player.build).name):'<span style="color:#e98a7a">'+esc(p.why)+'</span>'; }
   else if(curTool()==='shovel'&&player.alive){ tg.innerHTML='Shovel · '+DIG_NAME[player.dig]+'<br><span style="font-size:12px;opacity:.8">Q to switch · earth '+(inv.earth||0)+'</span>'; }
@@ -14216,7 +14261,7 @@ function serialize(){
     realm:player.fac?facById[player.fac].name:null,
     player:{x:r2(player.x),z:r2(player.z),y:r2(player.y),hp:r2(player.hp),food:r2(player.food),warm:r2(player.warm),fac:player.fac,sel:player.sel,yaw:r2(cam.yaw)},
     inv:Object.assign({},inv), stash:Object.assign({},stash), spawn:spawnPt, far:FAR, great:GREAT, union:UNION,
-    factions:factions.map(f=>({id:f.id,name:f.name,color:f.color,res:r2(f.res),grudge:r2(f.grudge),grudges:f.grudges,fallen:f.fallen,fallenAt:r2(f.fallenAt),standing:r2(f.standing||0),away:f.away||undefined,keyHeld:f.keyHeld||undefined,ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,lastOffer:f.lastOffer,kingDeadAt:r2(f.kingDeadAt),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,r2(v)])):undefined,tech:f.tech,foodDebt:r2(f.foodDebt||0),garrison:f.garrison===undefined?undefined:r2(f.garrison+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0)),turned:f.turned,claim:f.claim,heirSince:f.heirSince})),
+    factions:factions.map(f=>({id:f.id,name:f.name,color:f.color,res:r2(f.res),grudge:r2(f.grudge),grudges:f.grudges,fallen:f.fallen,fallenAt:r2(f.fallenAt),standing:r2(f.standing||0),away:f.away||undefined,keyHeld:f.keyHeld||undefined,ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,lastOffer:f.lastOffer,kingDeadAt:r2(f.kingDeadAt),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,r2(v)])):undefined,tech:f.tech,foodDebt:r2(f.foodDebt||0),garrison:f.garrison===undefined?undefined:r2(f.garrison+(f.tp?0:armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0))),tp:f.tp?{army:r2((f.tp.army||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0)),archers:f.tp.archers||0}:undefined,turned:f.turned,claim:f.claim,heirSince:f.heirSince})),
     rel:Object.keys(rel), pacts:Object.keys(pacts), embargo:Object.keys(embargo), chron:chronicle.slice(-120),
     structs:structs.map(s=>({id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs})),
     cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
@@ -14642,7 +14687,7 @@ const PACK={wolf:[2,3],lion:[2,3],deer:[1,3],sheep:[3,5],chicken:[2,4],cow:[2,3]
 function updateAnimals(){
   if(CITIES.length) cityTick();
   rigLOD();
-  if(net.guest()) return;
+  if(net.guest()){ squadIndex(); renderSquadChip(); return; }
   trafficT-=1.5; if(trafficT<=0){ trafficT=4; trafficTick(); }
   garrisonTick(); followTick(); siegeTick(); nestTick(); roostTick();
   // wildlife lives around every player in the world, not only you
@@ -15355,6 +15400,7 @@ function encMob(m){
   else if(m.kind==='caravan') e.push(m.cargo||{});
   else if(FAUNA[m.kind]) e.push([m.v|0]);
   else if(m.kind==='dragon') e.push([m.col,Math.round(m.y*10),Math.round((m.age||0)*10),m.flying?1:0]);
+  else if(m.kind==='soldier'&&m.troop) e.push([m.lord||'',m.archer?1:0,m.slot|0]);
   return e;
 }
 function hostSendMobs(slow){
@@ -15368,8 +15414,8 @@ function hostSendMobs(slow){
   }
   sendChunks({t:'mobs'},{g:gone,a});
 }
-function structSig(s){ return (s.egg===undefined?'':s.egg)+'|'+(s.fac||'')+'|'+(s.tier===undefined?'':s.tier)+'|'+Math.round(s.hp)+'|'+(s.fuel===undefined?'':Math.round(s.fuel))+'|'+(s.isCapital?1:0)+'|'+(s.store===undefined?'':Math.round(s.store))+'|'+(s.rich===undefined?'':Math.round(s.rich))+'|'+(s.owner||''); }
-function structUpd(s){ return {id:s.id,egg:s.egg,fac:s.fac||null,tier:s.tier,hp:Math.round(s.hp),fuel:s.fuel!==undefined?Math.round(s.fuel):undefined,isCapital:s.isCapital?1:0,store:s.store!==undefined?Math.round(s.store):undefined,rich:s.rich!==undefined?Math.round(s.rich):undefined,owner:s.owner||null}; }
+function structSig(s){ return (s.egg===undefined?'':s.egg)+'|'+(s.fac||'')+'|'+(s.tier===undefined?'':s.tier)+'|'+Math.round(s.hp)+'|'+(s.fuel===undefined?'':Math.round(s.fuel))+'|'+(s.isCapital?1:0)+'|'+(s.store===undefined?'':Math.round(s.store))+'|'+(s.rich===undefined?'':Math.round(s.rich))+'|'+(s.owner||'')+'|'+(s.guard?Math.round(s.guard):''); }
+function structUpd(s){ return {id:s.id,egg:s.egg,fac:s.fac||null,tier:s.tier,hp:Math.round(s.hp),fuel:s.fuel!==undefined?Math.round(s.fuel):undefined,isCapital:s.isCapital?1:0,store:s.store!==undefined?Math.round(s.store):undefined,rich:s.rich!==undefined?Math.round(s.rich):undefined,owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined}; }
 function structFull(s){ return Object.assign(structUpd(s),{type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,ruinName:s.ruinName||undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,current:s.current,ores:s.ores,field:s.field,adit:s.adit?1:undefined,aditZ:s.aditZ}); }
 function hostSendStructs(){
   const add=[],upd=[],rm=[],cur=new Set();
@@ -15383,7 +15429,7 @@ function hostSendStructs(){
   MP.idT=(MP.idT||0)-1;
   if(MP.idT<=0){ MP.idT=10; const ids=[...cur].sort((a,b)=>a-b); for(let i=0;i<ids.length;i+=500){ const part=ids.slice(i,i+500); mpSend('h',{t:'ids',lo:i?part[0]:0,hi:i+500>=ids.length?structSeq:part[part.length-1],ids:part}); } }
 }
-function facSync(f){ return {id:f.id,name:f.name,color:f.color,pw:realmPower(f),res:Math.round(f.res),fallen:f.fallen,fallenAt:r2(f.fallenAt||0),ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,kingDeadAt:r2(f.kingDeadAt||0),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,Math.round(v)])):undefined,tech:f.tech,hungry:f.hungry?1:0,grudges:f.grudges,lastOffer:f.lastOffer}; }
+function facSync(f){ return {id:f.id,name:f.name,color:f.color,pw:realmPower(f),res:Math.round(f.res),fallen:f.fallen,fallenAt:r2(f.fallenAt||0),ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,kingDeadAt:r2(f.kingDeadAt||0),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,Math.round(v)])):undefined,tech:f.tech,hungry:f.hungry?1:0,grudges:f.grudges,lastOffer:f.lastOffer,tp:f.tp?{army:Math.floor(f.tp.army||0),archers:Math.floor(f.tp.archers||0)}:undefined}; }
 function hostSendState(){
   MP.fsFull=(MP.fsFull||0)-1; const full=MP.fsFull<=0; if(full) MP.fsFull=10;
   const fl=[];
@@ -15461,6 +15507,18 @@ function hostReq(d,uid){
       if(h&&R.ruler===uid) h.fac=R.id; return; }
     case 'rename': { const R=facById[d.id]; if(R&&R.ruler===uid) R.name=cleanName(d.name); return; }
     case 'levy': if(mine) spawnUnit('soldier',fac,+d.x||h.x,+d.z||h.z,'guard'); return;
+    case 'recruit': { if(!mine) return; const P=troopsOf(fac), cap=structs.filter(s=>s.type==='barracks'&&s.fac===fac).length*30, k=Math.min(clamp(+d.n|0,0,60),Math.max(0,cap-Math.floor(P.army||0)));
+      if(k>0){ P.army=(P.army||0)+k; if(d.arch) P.archers=(P.archers||0)+k; } return; }
+    case 'guard': { const t=S(d.id), P=troopsOf(fac), k=Math.min(clamp(+d.n|0,0,60),Math.floor(P.army||0)); if(!mine||!t||t.type!=='tower'||t.fac!==fac||k<=0) return;
+      P.army-=k; P.archers=Math.min(P.archers||0,P.army); t.guard=(t.guard||0)+k; return; }
+    case 'march': { const A=S(d.from), T=S(d.to); if(!mine||!A||!T||A.type!=='tower'||T.type!=='tower'||A.fac!==fac||!T.fac||!atWar(fac,T.fac)) return;
+      marchFor(fac,A,T,clamp(+d.n|0,0,999)); return; }
+    case 'order': { if(!mine||!h||h===player||!SQ_BY[d.o]) return; const L=lordState(h), pt=p=>p&&typeof p==='object'?{x:+p.x||0,z:+p.z||0}:null;
+      for(const s of ['inf','arch']){ const O=d.ord&&d.ord[s]; if(!O||!SQ_BY[O.o]) continue;
+        L.ord[s]={o:O.o,at:pt(O.at)||{x:h.x,z:h.z},face:+O.face||0,fp:pt(O.fp),t:time};
+        for(const m of mobs) if(m.troop&&m.lord===uid&&!m.dead&&sqOf(m)===s){ m.order=O.o; m.holdAt=L.ord[s].at; m.flankDone=false; m.enemy=null; } }
+      L.order=d.o; L.holdAt={x:h.x,z:h.z}; return; }
+    case 'fell': { if(!mine) return; const P=troopsOf(fac); if(P.army){ P.army-=Math.ceil(P.army*0.3); P.archers=Math.min(P.archers||0,P.army); } return; }
     case 'war': { const A=facById[d.a], B=facById[d.b]; if(!A||!B||A===B||A.ruler!==uid||B.fallen) return;
       if(d.on){ if(!atWar(A.id,B.id)) setWar(A.id,B.id,true); } else if(atWar(A.id,B.id)&&!humanRealm(B)) setWar(A.id,B.id,false); return; }
     case 'peace': { const A=facById[d.a], B=facById[d.b]; if(!A||!B||A.ruler!==uid||!atWar(A.id,B.id)) return;
@@ -15497,7 +15555,7 @@ function applyStructFull(d){
   if(!d.type||!(d.type==='tower'||STRUCT[d.type])) return;
   const o={id:d.id,rot:d.rot,fac:d.fac,owner:d.owner,hp:d.hp,face:d.face,rich:d.rich,current:d.current,ores:d.ores,field:d.field,adit:!!d.adit,aditZ:+d.aditZ||undefined,egg:d.egg};
   if(WORK_IDS.has(d.type)) o.workers=[];
-  if(d.type==='tower') Object.assign(o,{tier:d.tier,fuel:d.fuel,isCapital:!!d.isCapital,ruinName:d.ruinName});
+  if(d.type==='tower') Object.assign(o,{tier:d.tier,fuel:d.fuel,isCapital:!!d.isCapital,ruinName:d.ruinName,guard:d.guard||0});
   if(d.type==='woodstore') o.store=d.store||0;
   if(d.type==='ruin'){ o.len=d.len; o.h=d.h; o.noClear=true; }
   if(d.type==='treehouse'){ o.len=d.len; o.h=d.h; }
@@ -15509,6 +15567,7 @@ function applyStructUpd(d){
   if(d.fac&&!facById[d.fac]){ MP.waitFac=(MP.waitFac||[]).filter(x=>x.id!==d.id).concat([Object.assign(structFull(s),d)]).slice(-200); return; }
   if(d.hp!==undefined) s.hp=d.hp; if(d.owner!==undefined) s.owner=d.owner; if(d.store!==undefined) s.store=d.store; if(d.rich!==undefined) s.rich=d.rich;
   if(d.egg!==undefined) s.egg=d.egg;
+  if(s.type==='tower') s.guard=d.guard||0;
   const fac=d.fac&&facById[d.fac]?d.fac:null;
   if(s.type==='tower'){
     let rebuild=false;
@@ -15565,6 +15624,7 @@ function applyMobs(list,gone){
     if(kind==='villager'&&ex) m.jobId=ex[0]||0;
     if(kind==='horse'&&ex){ m.owner=ex[1]||undefined; if(m.rig.saddle) m.rig.saddle.visible=m.tamed; }
     if(kind==='dragon'&&ex){ m.ty=ex[1]/10; m.age=ex[2]/10; m.flying=!!ex[3]; }
+    if(kind==='soldier'&&Array.isArray(ex)&&ex[0]&&!m.troop){ m.troop=true; m.lord=String(ex[0]); m.archer=!!ex[1]; m.slot=ex[2]|0; m.myTroop=m.lord===MY_ID; m.role='guard'; m.traffic=true; }
   }
 }
 // mirrored people and animals glide toward where the host says they are
@@ -16026,7 +16086,7 @@ const CHAPTERS=[
   {id:'learn',ic:'star',key:'K',t:'Learn something new',ok:()=>Object.keys((colony&&colony.tech)||{}).length>0,rw:[30,90]}]},
  {n:'Strength',when:ownsRealm,g:[
   {id:'barracks',ic:'sword',key:'B',t:'Build a barracks',ok:()=>hasWork('barracks')||cnt('build_barracks')>0,need:()=>effCost({wood:60,stone:40,iron:10}),at:homeFire,rw:[40,100]},
-  {id:'troops',ic:'sword',t:'Raise troops',n:10,v:()=>Math.max(Math.floor((colony&&colony.army)||0),cnt('recruit')),at:()=>near(structs,s=>s.type==='barracks'&&s.fac===player.fac),rw:[40,110]},
+  {id:'troops',ic:'sword',t:'Raise troops',n:10,v:()=>Math.max(Math.floor(troopsOf(player.fac).army||0),cnt('recruit')),at:()=>near(structs,s=>s.type==='barracks'&&s.fac===player.fac),rw:[40,110]},
   fireGoal('center',4,[80,200]),
   {id:'outgrow',ic:'flag',t:()=>{ const r=nextRival(); return r?'Outgrow '+r.f.name:'Outgrow a rival'; },ok:()=>{ const L=powerRanks(), i=L.findIndex(r=>r.f.id===player.fac); return i>=0&&i<L.length-1; },n:()=>{ const r=nextRival(); return r?r.p:1; },v:()=>powerOf(facById[player.fac]),rw:[60,150]},
   {id:'two',ic:'torch',t:'Hold two fires',n:2,v:()=>facTowers(player.fac).length,rw:[80,180]}]},
@@ -16868,7 +16928,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};
 })();
-window.realmstead={get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; }}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; },prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

@@ -1,6 +1,6 @@
 // Test helpers: run the Worker locally with `wrangler dev`, and talk to it like a player would.
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +9,16 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const SERVER_DIR = join(HERE, '..');
 
 // Start `wrangler dev` on a port with its own fresh storage; resolves when it is ready.
+// RS_PUBLIC=<dir> serves the page from another folder than public/ (a build made with RS_OUT, say).
 export async function startDev(port = 8790) {
   const persist = mkdtempSync(join(tmpdir(), 'rs-dev-'));
   const env = { ...process.env, NO_PROXY: '127.0.0.1,localhost', WRANGLER_SEND_METRICS: 'false', CI: '1' };
-  const proc = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, '--log-level', 'warn'],
+  const args = ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, '--log-level', 'warn'];
+  if (process.env.RS_PUBLIC) {
+    const cfg = readFileSync(join(SERVER_DIR, 'wrangler.jsonc'), 'utf8').replace('"../public"', JSON.stringify(process.env.RS_PUBLIC));
+    const f = join(SERVER_DIR, `.dev-${port}.jsonc`); writeFileSync(f, cfg); args.push('-c', f);
+  }
+  const proc = spawn('npx', args,
     { cwd: SERVER_DIR, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let out = '';
   proc.stdout.on('data', d => { out += d; });

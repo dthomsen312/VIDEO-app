@@ -12,10 +12,10 @@ echo "version $VER"
   npx wrangler kv key put --namespace-id "$NS" --remote "$VER/$f" --path "../public/$f" >/dev/null
 done
 npx wrangler deploy -c wrangler.live.jsonc --var "SITE_VER:$VER"
-# keep this version and the two before it; older files are removed
+# the Worker now reads only this version (pages loaded earlier fetch their files by path, so they get this one too):
+# every other version's files are removed
 OLD=$(npx wrangler kv key list --namespace-id "$NS" --remote | node -e '
   const ks=JSON.parse(require("fs").readFileSync(0,"utf8")).map(k=>k.name), cur=process.argv[1];
-  const vers=[...new Set(ks.map(k=>k.split("/")[0]))].filter(v=>v!==cur);
-  const keep=new Set(vers.slice(-2)); console.log(ks.filter(k=>{const v=k.split("/")[0]; return v!==cur&&!keep.has(v);}).join("\n"));' "$VER")
+  console.log(ks.filter(k=>k.split("/")[0]!==cur).join("\n"));' "$VER")
 for k in $OLD; do npx wrangler kv key delete --namespace-id "$NS" --remote "$k" >/dev/null || true; done
 echo "live: version $VER"

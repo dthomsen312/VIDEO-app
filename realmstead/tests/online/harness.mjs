@@ -58,9 +58,14 @@ export function autoPump(page, { every = 100, n = 3 } = {}) {
   return { stop: async () => { on = false; await done; } };
 }
 export const pump = (page, n = 1) => page.evaluate(n => __pump(n), n);
+// runs fn on the page for its effect only: game calls can return live objects (a building drags its whole scene
+// along), and handing one back to the test can stall or crash the page
+export const go = (page, fn, arg) => page.evaluate(([src, a]) => { (0, eval)('(' + src + ')')(a); }, [String(fn), arg]);
 // waits until a page expression is truthy; returns its value
+const TRACE = process.env.RS_TRACE ? (...a) => process.stderr.write('[trace ' + new Date().toISOString().slice(11, 19) + '] ' + a.join(' ') + '\n') : () => {};
 export async function until(page, expr, { timeout = 60000, arg } = {}) {
   const t0 = Date.now(); let v;
+  TRACE('until', String(expr).slice(0, 90).replace(/\s+/g, ' '));
   for (;;) {
     try { v = await page.evaluate(expr, arg); } catch (e) { v = undefined; if (Date.now() - t0 > timeout) throw e; }
     if (v) return v;
