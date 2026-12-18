@@ -215,3 +215,125 @@ r("""  return (t.city?Math.max(T.radius,t.city.R+16):T.radius)*(f>=0.25?1:0.4+0.
 }
 // how far from its centre a town's own works reach: its wall and the towers on it, or a square-built town's corner bastions
 const townReach=c=>c.grid?(c.K.wallH?(c.gS+3.4)*1.415+2.6:c.gS*1.415):c.R+3;""")
+
+# ---- (18 Dec, the bots) a bot crossing a city on a long walk goes by its streets and gates ----
+# The road route treats a whole town as one place, so a walk that set off inside a big city, or crossed one, went
+# straight across it between two of its road ends: through walls and homes, stalling, and when the bot was set down
+# further along to carry on, sometimes on top of the city wall, where it stalled again (seed 4242, travel: "could not
+# reach The Golden Fox: stuck repeatedly", three stalls on The Ashen Dominion's wall walk at 28.6 m). Now a walk that
+# starts in a town leaves it by the gate that faces where it is going, and a crossing of a town on the way follows the
+# town's own walking network when the step-by-step search cannot reach across it.
+r("""    // far: keep to the roads
+    const rr=roadRoute(x0,z0,x1,z1);
+    if(rr&&Math.hypot(rr[0].x-x0,rr[0].z-z0)<200&&Math.hypot(rr[rr.length-1].x-x1,rr[rr.length-1].z-z1)<200){
+      const a=rr[0], b=rr[rr.length-1], into=walk(x0,z0,player.y,a.x,a.z,()=>[a]), out=walk(b.x,b.z,mobFloor(b.x,undefined,b.z,0.4),x1,z1,()=>[{x:x1,z:z1}]);
+      // where the road route crosses a town, walk its streets step by step
+      const mid=[]; for(let k=0;k<rr.length;k++){ const q=rr[k]; if(k&&Math.hypot(q.x-rr[k-1].x,q.z-rr[k-1].z)>10){ const p=rr[k-1]; mid.push(...leg(p.x,p.z,mobFloor(p.x,undefined,p.z,0.4),q.x,q.z,()=>[q])); } else mid.push(q); }
+      return [...into,...mid,...out];
+""","""    // far: keep to the roads (leaving a town by the gate that faces the way, and crossing a town by its streets)
+    let ox=x0, oz=z0; const exit=[];
+    if(ca&&ca!==cb&&ca.gates.length){ const g=outGate(ca,{x:x0,z:z0},x1,z1); ox=g.x+Math.cos(g.a)*6; oz=g.z+Math.sin(g.a)*6;
+      exit.push(...walk(x0,z0,player.y,ox,oz,()=>[...cityRoute(ca,x0,z0,g.x,g.z).map(P),{x:ox,z:oz}])); }
+    const across=(p,q)=>{ const c=cityOf(p.x,p.z,10)||cityOf(q.x,q.z,10)||cityOf((p.x+q.x)/2,(p.z+q.z)/2,10); return c?[...cityRoute(c,p.x,p.z,q.x,q.z).map(P)]:[q]; };
+    const rr=roadRoute(ox,oz,x1,z1);
+    if(rr&&Math.hypot(rr[0].x-ox,rr[0].z-oz)<200&&Math.hypot(rr[rr.length-1].x-x1,rr[rr.length-1].z-z1)<200){
+      const a=rr[0], b=rr[rr.length-1], into=exit.length?[...exit,...leg(ox,oz,mobFloor(ox,undefined,oz,0.4),a.x,a.z,()=>[a])]:walk(x0,z0,player.y,a.x,a.z,()=>[a]), out=walk(b.x,b.z,mobFloor(b.x,undefined,b.z,0.4),x1,z1,()=>[{x:x1,z:z1}]);
+      // where the road route crosses a town, walk its streets step by step
+      const mid=[]; for(let k=0;k<rr.length;k++){ const q=rr[k]; if(k&&Math.hypot(q.x-rr[k-1].x,q.z-rr[k-1].z)>10){ const p=rr[k-1]; mid.push(...leg(p.x,p.z,mobFloor(p.x,undefined,p.z,0.4),q.x,q.z,()=>across(p,q))); } else mid.push(q); }
+      return [...into,...mid,...out];
+""")
+
+# ---- (18 Dec, the bots) a town that grows keeps the land's stairs and bridges underfoot ----
+# Found by the bots on seed 4242: walking hard at a railed stair up a town wall, the bot fell 4.2 m straight down from the
+# middle of the stair. Whenever a town anywhere grew, the game emptied the list every stair, wall walk and bridge deck in
+# the land is found by, and left it to the realms' walls being worked out again to fill it; since smooth frames that is
+# done a few milliseconds a frame, after up to half a second's wait, so for a second or so anyone on a stair fell through
+# it, and townsfolk and animals on a bridge into the river. Now only the grown town's own stairs and deck are filed again,
+# where they are, and the rest of the land's stay as they were.
+r("for(const c of CITIES) for(const r of (c.ramps||[])) gridAdd(rampGrid,r,r.hx+1);",
+  "for(const c of CITIES) for(const r of (c.ramps||[])){ r._town=c; gridAdd(rampGrid,r,r.hx+1); }")
+r("c.stations=null; rampGrid=new Map(); if(running) cityMeshLater(c);", "c.stations=null; rampsRefile(c); if(running) cityMeshLater(c);")
+r('c.stations=null; rampGrid=new Map(); } lap("ground");', 'c.stations=null; rampsRefile(c); } lap("ground");')
+r("""function deckAt(x,z){""","""// a grown town's stairs and bridge deck filed again where they are (in the walls being worked out too, if they are)
+function rampsRefile(c){
+  const now=new Set(c.ramps||[]);
+  for(const G of wallJob?[rampGrid,wallJob.st[2]]:[rampGrid]){
+    for(const L of G.values()) for(let i=L.length-1;i>=0;i--){ const r=L[i]; if(r._town===c&&!now.has(r)) L.splice(i,1); }
+    for(const r of (c.ramps||[])){ r._town=c; gridAdd(G,r,r.hx+1); }
+  }
+}
+function deckAt(x,z){""")
+
+# ---- (18 Dec, the bots) the tour of the cities visits as a friend of each city's realm ----
+# Since the owner's rule (v133: sworn to one realm, another's gates shut on you as you come near), the bots, who found a
+# realm of their own early on, met a shut gate at every city of the tour, stalled at it and were set down past it; a great
+# city with rings of walls cost a walk two or three of the four allowed, and the walk timed out ("too slow (147s for
+# 306m)", seed 993368). The tour is of the streets, thrones and homes, so while it is in a city it is that city's realm's
+# ally (as one is who has made a pact with it), and after, as it was.
+r("""    for(const c of order){
+      const nm=(facById[c.builtFac]||{}).name||c.kind;""","""    for(const c of order){
+      const pk=c.t&&c.t.fac&&player.fac&&c.t.fac!==player.fac?relKey(player.fac,c.t.fac):null, had=pk?pacts[pk]:1; if(!had) pacts[pk]=1;
+      try{
+      const nm=(facById[c.builtFac]||{}).name||c.kind;""")
+r("""        place(out.x,out.z);
+      }
+    }
+    return {ok:fails===0, info:fails?res.join('; '):'visited '+order.length+' cities, their thrones and homes'};""","""        place(out.x,out.z);
+      }
+      } finally { if(!had) delete pacts[pk]; }
+    }
+    return {ok:fails===0, info:fails?res.join('; '):'visited '+order.length+' cities, their thrones and homes'};""")
+
+# (a great city has rings of walls, and its inner gates are among its gates: a walk leaving or entering the city goes by a
+# gate in its outer wall, or it would "leave" only into the next ring)
+r("""    const P=p=>({x:p.x!==undefined?p.x:p[0],z:p.z!==undefined?p.z:p[1]});
+    // near at hand""","""    const P=p=>({x:p.x!==undefined?p.x:p[0],z:p.z!==undefined?p.z:p[1]});
+    const outGate=(c,m,gx,gz)=>{ const G=c.gates.filter(g=>!g.ring), L=G.length?G:c.gates;
+      // (out of a town whose gates shut on you, the nearest way out: its streets through its inner rings are shut to you too)
+      return gateHostile(c,player)?L.reduce((a,g)=>Math.hypot(g.x-m.x,g.z-m.z)<Math.hypot(a.x-m.x,a.z-m.z)?g:a):cityGate({gates:L},m,gx,gz); };
+    // near at hand""")
+r("if(ca&&ca.gates.length){ const g=cityGate(ca,{x:x0,z:z0},x1,z1); sx=", "if(ca&&ca.gates.length){ const g=outGate(ca,{x:x0,z:z0},x1,z1); sx=")
+r("if(cb&&cb.gates.length){ g2=cityGate(cb,{x:sx,z:sz},x1,z1);", "if(cb&&cb.gates.length){ g2=outGate(cb,{x:sx,z:sz},x1,z1);")
+
+# ---- (18 Dec, the bots) a gate shut on a stranger keeps them out, never in ----
+# The owner's rule (v133, 28 Nov): sworn to one realm, you cannot go past the first ring of another's town; its gate shuts
+# as you come near. But a sworn stranger can be inside such a town: the coach sets you down in the town you ride to, a boat
+# at its landing stage, a town of yours may be taken while you are in it, you may swear to a realm while in another's. The
+# gate shut on them both ways, and there was no walking out (found by the bots, who found a realm early and were then set
+# down in other realms' cities: "could not reach The Silver Hound: stuck repeatedly", seed 993368). From the town side of
+# a gate, you go out through it; it still shuts on you coming in.
+r("  if(w.gate){ const g=w.city.gates[w.gi]; if(!g||g.broken||!gateHostile(w.city,e)) return; }",
+  "  if(w.gate){ const g=w.city.gates[w.gi]; if(!g||g.broken||!gateHostile(w.city,e)) return; if((e.x-g.x)*(g.x-w.city.x)+(e.z-g.z)*(g.z-w.city.z)<0) return; }")
+
+# ---- (18 Dec, the bots) a long walk goes round a town whose gates shut on you ----
+# The road route treats a town as one place on the roads, and went through any town on the way; a town whose gates shut on
+# you (sworn to another realm) is no way through: the bots, sworn to a realm of their own, set off by The Ashen Dominion's
+# west wall for The Golden Fox and were sent across the city, stalled at its gates and among its homes ("stuck repeatedly",
+# seed 4242). Now such a town is left out of the way, unless you are in it or bound into it (and if there is no way round,
+# the way through, as before).
+r("""    const S=near(x0,z0), E=near(x1,z1); if(S<0||E<0) return null;
+    const dist=new Float64Array(P.length).fill(Infinity), prev=new Int32Array(P.length).fill(-1), at=new Array(P.length), open=new Heap();
+    dist[S]=0; open.push([0,S]);
+    while(open.size){ const [d,u]=open.pop(); if(d>dist[u]) continue; if(u===E) break; for(const [v,L,x,z] of adj[u]){ const nd=d+L; if(nd<dist[v]){ dist[v]=nd; prev[v]=u; at[v]={x,z}; open.push([nd,v]); } } }
+    if(!isFinite(dist[E])) return null;""","""    const shut=new Set(), own=new Set(); for(let i=0;i<CITIES.length;i++){ const v=id.get('c'+i); if(v===undefined) continue; if(gateHostile(CITIES[i],player)) shut.add(v); }
+    for(const c of [cityOf(x0,z0,2),cityOf(x1,z1,2)]) if(c){ const v=id.get('c'+CITIES.indexOf(c)); if(v!==undefined) own.add(v); }
+    const run=(round)=>{ const ok=i=>!round||!shut.has(i)||own.has(i);
+      const near2=(x,z)=>{ let b=-1,bd=1e18; for(let i=0;i<P.length;i++){ if(!ok(i)) continue; const d=(P[i].x-x)**2+(P[i].z-z)**2; if(d<bd){ bd=d; b=i; } } return b; };
+      const S=near2(x0,z0), E=near2(x1,z1); if(S<0||E<0) return null;
+      const dist=new Float64Array(P.length).fill(Infinity), prev=new Int32Array(P.length).fill(-1), at=new Array(P.length), open=new Heap();
+      dist[S]=0; open.push([0,S]);
+      while(open.size){ const [d,u]=open.pop(); if(d>dist[u]) continue; if(u===E) break; for(const [v,L,x,z] of adj[u]){ if(!ok(v)) continue; const nd=d+L; if(nd<dist[v]){ dist[v]=nd; prev[v]=u; at[v]={x,z}; open.push([nd,v]); } } }
+      return isFinite(dist[E])?{S,E,prev,at}:null; };
+    const W=(shut.size&&run(true))||run(false); if(!W) return null; const {S,E,prev,at}=W;""")
+# (the road to take can be further off than 200 m, where no road comes near, as by a great city's gateless side: the walk
+# to it is looked ahead for further, to find its way round outside the wall; else the walk went cross-country, and the
+# land's path finder knows no towns, straight through the city)
+r("    const leg=(ax,az,ay,bx,bz,fb)=>{ const n=navPath(ax,az,ay,bx,bz,{max:40000,fac:player.fac}); return n.reached?[...n.pts,{x:bx,z:bz}]:fb(); };",
+  "    const leg=(ax,az,ay,bx,bz,fb,max)=>{ const n=navPath(ax,az,ay,bx,bz,{max:max||40000,fac:player.fac}); return n.reached?[...n.pts,{x:bx,z:bz}]:fb(); };")
+r("if(rr&&Math.hypot(rr[0].x-ox,rr[0].z-oz)<200&&", "if(rr&&Math.hypot(rr[0].x-ox,rr[0].z-oz)<320&&")
+r("into=exit.length?[...exit,...leg(ox,oz,mobFloor(ox,undefined,oz,0.4),a.x,a.z,()=>[a])]:walk(x0,z0,player.y,a.x,a.z,()=>[a]),",
+  "into=exit.length?[...exit,...leg(ox,oz,mobFloor(ox,undefined,oz,0.4),a.x,a.z,()=>[a],Math.hypot(a.x-ox,a.z-oz)>150?160000:0)]:Math.hypot(a.x-x0,a.z-z0)>150?leg(x0,z0,player.y,a.x,a.z,()=>[a],160000):walk(x0,z0,player.y,a.x,a.z,()=>[a]),")
+r("    const W=(shut.size&&run(true))||run(false); if(!W) return null; const {S,E,prev,at}=W;",
+  "    const W0=shut.size?run(true):null, W=W0||run(false); if(!W) return null; const {S,E,prev,at}=W;")
+r("    const out=[]; for(let v=E;v!==S;v=prev[v]) out.push(at[v]); out.push({x:P[S].x,z:P[S].z}); return out.reverse();\n  }",
+  "    const out=[]; for(let v=E;v!==S;v=prev[v]) out.push(at[v]); out.push({x:P[S].x,z:P[S].z}); return out.reverse();\n  }")

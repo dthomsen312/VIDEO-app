@@ -50,7 +50,13 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   saved with every world, so no saved or shared world moves. A fire burning low gives up the farmland round its town,
   never the town: a town's seat claims at least what the town has built and 5 m more (`claimRadius`, `townReach`: its
   wall and towers, or a square-built town's corner bastions), so the realm wall on the claim's edge stays clear of its
-  homes, doors and walls.
+  homes, doors and walls. A gate shut on you (sworn to another realm) keeps you out but never in: from the town side of it
+  you go out through it (`collideW`); the coach or a boat can set a sworn stranger down inside. The bots' long walks leave
+  a town by a gate in its outer wall (the one facing the way, or the nearest from a town whose gates shut on them), go
+  round a town whose gates shut on them where the roads allow, and cross a town on the way by its streets (`BOTS.route`,
+  `roadRoute`), not straight through its homes and walls; the tour visits each city as an ally of its realm. A town
+  that grows files only its own stairs and bridge deck again (`rampsRefile`): emptying the list every stair, wall walk
+  and deck is found by (`rampGrid`) left them all unstandable until the realms' walls were worked out again.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -87,7 +93,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `death.test.mjs` (where you rise again), `smoke.test.mjs` (chimney smoke, near and from 400 m),
   `stations.test.mjs` (iron tools only at an anvil, the name plates), `start.test.mjs` (a village grows round a fire
   lit at the start; good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
-  own town as its fire burns low), and `smooth.test.mjs`: a sprint through two towns where no
+  own town as its fire burns low), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
+  the whole way), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`
+  (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in), and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):

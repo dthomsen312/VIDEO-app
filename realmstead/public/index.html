@@ -3865,6 +3865,14 @@ function structGrid(s){
   for(const r of s.ramps||[]){ const b=Math.hypot(r.hx,r.hz)+0.3; add(r,'r',r.x-b,r.x+b,r.z-b,r.z+b); }
   s._g=G; s._gc=s.cols; s._gf=s.floors; s._gr=s.ramps; return G;
 }
+// a grown town's stairs and bridge deck filed again where they are (in the walls being worked out too, if they are)
+function rampsRefile(c){
+  const now=new Set(c.ramps||[]);
+  for(const G of wallJob?[rampGrid,wallJob.st[2]]:[rampGrid]){
+    for(const L of G.values()) for(let i=L.length-1;i>=0;i--){ const r=L[i]; if(r._town===c&&!now.has(r)) L.splice(i,1); }
+    for(const r of (c.ramps||[])){ r._town=c; gridAdd(G,r,r.hx+1); }
+  }
+}
 function deckAt(x,z){ const L=rampGrid.get((Math.floor(x/WG)+5000)*10007+(Math.floor(z/WG)+5000)); if(!L) return -1e9;
   for(const r of L){ if(!r.deck) continue; const dx=x-r.x, dz=z-r.z, c=Math.cos(r.rot), s=Math.sin(r.rot); if(Math.abs(dx*c-dz*s)<=r.hx&&Math.abs(dx*s+dz*c)<=r.hz) return r.y0; }
   return -1e9; }
@@ -3888,7 +3896,7 @@ function wallRun(J,ms){
   return true;
 }
 function* wallsGen(){ const _t0=performance.now();
-  for(const c of CITIES) for(const r of (c.ramps||[])) gridAdd(rampGrid,r,r.hx+1);
+  for(const c of CITIES) for(const r of (c.ramps||[])){ r._town=c; gridAdd(rampGrid,r,r.hx+1); }
   const segs=[], tall=[], posts=[], flags=[], steps=[], rails=[], stones=[];
   const add=w=>{ const k=(Math.floor(w.x/WG)+5000)*10007+(Math.floor(w.z/WG)+5000); let L=wallGrid.get(k); if(!L){ L=[]; wallGrid.set(k,L); } L.push(w); };
   const edge=(t,a)=>ownerAt(t.x+Math.cos(a)*(t.r-1.6),t.z+Math.sin(a)*(t.r-1.6))===t.fac&&ownerAt(t.x+Math.cos(a)*(t.r+1.6),t.z+Math.sin(a)*(t.r+1.6))!==t.fac;
@@ -4040,7 +4048,7 @@ function collideW(e,w){
       }
     }
   }
-  if(w.gate){ const g=w.city.gates[w.gi]; if(!g||g.broken||!gateHostile(w.city,e)) return; }
+  if(w.gate){ const g=w.city.gates[w.gi]; if(!g||g.broken||!gateHostile(w.city,e)) return; if((e.x-g.x)*(g.x-w.city.x)+(e.z-g.z)*(g.z-w.city.z)<0) return; }
   if(w.seg&&w.seg.ladder&&((e===player&&player.fac===w.seg.ladder)||e.fac===w.seg.ladder)) return;
   if(w.post){ const d=Math.hypot(dx,dz), min=(w.pr||0.55)+e.r; if(d<min&&d>0.0001){ e.x=w.x+dx/d*min; e.z=w.z+dz/d*min; if(w.wall) e.blockedWall=w; } return; }
   const hx=w.hx||1.25, hz=w.hz||0.42, c=Math.cos(w.rot), s=Math.sin(w.rot);
@@ -4819,12 +4827,12 @@ function absorbStructs(c){
   if(n) wallsFor=-1;
   return n;
 }
-function growRest(c,lap){ if(c.v23){ c.capNow=false; absorbStructs(c); hcache.clear(); clearCityGround(c); c.stations=null; rampGrid=new Map(); if(running) cityMeshLater(c); else buildCityMesh(c); if(c.t) buildTowerMesh(c.t); wallsFor=-1; if(c.folk&&c.folk.length) spawnFolk(c,c.folkFac); return; }
+function growRest(c,lap){ if(c.v23){ c.capNow=false; absorbStructs(c); hcache.clear(); clearCityGround(c); c.stations=null; rampsRefile(c); if(running) cityMeshLater(c); else buildCityMesh(c); if(c.t) buildTowerMesh(c.t); wallsFor=-1; if(c.folk&&c.folk.length) spawnFolk(c,c.folkFac); return; }
   c.sk=null; for(const o of CITIES) o.fb=null; c.capNow=false; absorbStructs(c); if(c.blockedBy){ const o=c.blockedBy; c.blockedBy=null; if(CITIES.includes(o)) borderQuarrel(c,o); }
   // (world version 14 on) a road that ran up to the old wall keeps no height of its own on the ground the town has
   // grown over: there the town's level ground stands, and the meeting of road and town is eased again
   if(GEN>=14&&roadH.size){ const r2=(c.R+10)*(c.R+10); let any=false; for(const k of [...roadH.keys()]){ const ij=gkDecode(k), x=ij[0]*CELL-c.x, z=ij[1]*CELL-c.z; if(x*x+z*z<r2){ roadH.delete(k); any=true; } } if(any) roadsDirty(c); }
-  if(GEN>=9){ hcache.clear(); clearCityGround(c); c.stations=null; rampGrid=new Map(); } lap("ground"); if(GEN>=14) relayRoadsNear(c); lap("relay"); if(running) cityMeshLater(c); else buildCityMesh(c); lap("mesh"); if(c.t) buildTowerMesh(c.t); lap("tower"); wallsFor=-1; if(c.folk&&c.folk.length) spawnFolk(c,c.folkFac); lap("folk"); }
+  if(GEN>=9){ hcache.clear(); clearCityGround(c); c.stations=null; rampsRefile(c); } lap("ground"); if(GEN>=14) relayRoadsNear(c); lap("relay"); if(running) cityMeshLater(c); else buildCityMesh(c); lap("mesh"); if(c.t) buildTowerMesh(c.t); lap("tower"); wallsFor=-1; if(c.folk&&c.folk.length) spawnFolk(c,c.folkFac); lap("folk"); }
 let growJob=null;
 function growStep(budget){
   const J=growJob; if(!J) return; const t0=performance.now(), live=cityGrid, lc=hcache; let done=false;
@@ -17144,19 +17152,27 @@ const BOTS=(()=>{
     const node=(x,z)=>{ const k=key(x,z); let i=id.get(k); if(i===undefined){ i=P.length; id.set(k,i); P.push({x,z}); adj.push([]); } return i; };
     for(const r of RD){ let prev=-1, px=0, pz=0; for(const [x,z] of r.pts){ const i=node(x,z); if(prev>=0&&prev!==i){ const L=Math.hypot(x-px,z-pz); adj[prev].push([i,L,x,z]); adj[i].push([prev,L,px,pz]); } prev=i; px=x; pz=z; } }
     const near=(x,z)=>{ let b=-1,bd=1e18; for(let i=0;i<P.length;i++){ const d=(P[i].x-x)**2+(P[i].z-z)**2; if(d<bd){ bd=d; b=i; } } return b; };
-    const S=near(x0,z0), E=near(x1,z1); if(S<0||E<0) return null;
-    const dist=new Float64Array(P.length).fill(Infinity), prev=new Int32Array(P.length).fill(-1), at=new Array(P.length), open=new Heap();
-    dist[S]=0; open.push([0,S]);
-    while(open.size){ const [d,u]=open.pop(); if(d>dist[u]) continue; if(u===E) break; for(const [v,L,x,z] of adj[u]){ const nd=d+L; if(nd<dist[v]){ dist[v]=nd; prev[v]=u; at[v]={x,z}; open.push([nd,v]); } } }
-    if(!isFinite(dist[E])) return null;
+    const shut=new Set(), own=new Set(); for(let i=0;i<CITIES.length;i++){ const v=id.get('c'+i); if(v===undefined) continue; if(gateHostile(CITIES[i],player)) shut.add(v); }
+    for(const c of [cityOf(x0,z0,2),cityOf(x1,z1,2)]) if(c){ const v=id.get('c'+CITIES.indexOf(c)); if(v!==undefined) own.add(v); }
+    const run=(round)=>{ const ok=i=>!round||!shut.has(i)||own.has(i);
+      const near2=(x,z)=>{ let b=-1,bd=1e18; for(let i=0;i<P.length;i++){ if(!ok(i)) continue; const d=(P[i].x-x)**2+(P[i].z-z)**2; if(d<bd){ bd=d; b=i; } } return b; };
+      const S=near2(x0,z0), E=near2(x1,z1); if(S<0||E<0) return null;
+      const dist=new Float64Array(P.length).fill(Infinity), prev=new Int32Array(P.length).fill(-1), at=new Array(P.length), open=new Heap();
+      dist[S]=0; open.push([0,S]);
+      while(open.size){ const [d,u]=open.pop(); if(d>dist[u]) continue; if(u===E) break; for(const [v,L,x,z] of adj[u]){ if(!ok(v)) continue; const nd=d+L; if(nd<dist[v]){ dist[v]=nd; prev[v]=u; at[v]={x,z}; open.push([nd,v]); } } }
+      return isFinite(dist[E])?{S,E,prev,at}:null; };
+    const W0=shut.size?run(true):null, W=W0||run(false); if(!W) return null; const {S,E,prev,at}=W;
     const out=[]; for(let v=E;v!==S;v=prev[v]) out.push(at[v]); out.push({x:P[S].x,z:P[S].z}); return out.reverse();
   }
   // a walking route: city streets to the right gate, the land between, then the other city's streets
   function route(x1,z1){
     const x0=player.x, z0=player.z, ca=cityOf(x0,z0,2), cb=cityOf(x1,z1,2), pts=[];
     const P=p=>({x:p.x!==undefined?p.x:p[0],z:p.z!==undefined?p.z:p[1]});
+    const outGate=(c,m,gx,gz)=>{ const G=c.gates.filter(g=>!g.ring), L=G.length?G:c.gates;
+      // (out of a town whose gates shut on you, the nearest way out: its streets through its inner rings are shut to you too)
+      return gateHostile(c,player)?L.reduce((a,g)=>Math.hypot(g.x-m.x,g.z-m.z)<Math.hypot(a.x-m.x,a.z-m.z)?g:a):cityGate({gates:L},m,gx,gz); };
     // near at hand (or within one city): find the way step by step
-    const leg=(ax,az,ay,bx,bz,fb)=>{ const n=navPath(ax,az,ay,bx,bz,{max:40000,fac:player.fac}); return n.reached?[...n.pts,{x:bx,z:bz}]:fb(); };
+    const leg=(ax,az,ay,bx,bz,fb,max)=>{ const n=navPath(ax,az,ay,bx,bz,{max:max||40000,fac:player.fac}); return n.reached?[...n.pts,{x:bx,z:bz}]:fb(); };
     // in or out of a castle: by way of its courtyard and its gate
     const walk=(ax,az,ay,bx,bz,fb)=>{ const c=cityOf(ax,az,2)||cityOf(bx,bz,2); if(c&&c.castle){ const inK=(x,z)=>Math.abs(x-c.x)<c.castle&&Math.abs(z-c.z)<c.castle, s=inK(ax,az), e=inK(bx,bz);
       if(s!==e){ const g={x:c.x,z:c.z+c.castle+5}, ct=c.court||{x:c.x,z:c.z+c.castle-6}, W=s?[ct,g]:[g,ct], out=[]; let px=ax, pz=az, py=ay;
@@ -17165,19 +17181,23 @@ const BOTS=(()=>{
       return leg(ax,az,ay,bx,bz,fb); };
     if(ca&&ca===cb) return walk(x0,z0,player.y,x1,z1,()=>cityRoute(ca,x0,z0,x1,z1).map(P));
     if(Math.hypot(x1-x0,z1-z0)<260||(ca&&ca===cb)) return leg(x0,z0,player.y,x1,z1,()=>ca&&ca===cb?cityRoute(ca,x0,z0,x1,z1).map(P):[{x:x1,z:z1}]);
-    // far: keep to the roads
-    const rr=roadRoute(x0,z0,x1,z1);
-    if(rr&&Math.hypot(rr[0].x-x0,rr[0].z-z0)<200&&Math.hypot(rr[rr.length-1].x-x1,rr[rr.length-1].z-z1)<200){
-      const a=rr[0], b=rr[rr.length-1], into=walk(x0,z0,player.y,a.x,a.z,()=>[a]), out=walk(b.x,b.z,mobFloor(b.x,undefined,b.z,0.4),x1,z1,()=>[{x:x1,z:z1}]);
+    // far: keep to the roads (leaving a town by the gate that faces the way, and crossing a town by its streets)
+    let ox=x0, oz=z0; const exit=[];
+    if(ca&&ca!==cb&&ca.gates.length){ const g=outGate(ca,{x:x0,z:z0},x1,z1); ox=g.x+Math.cos(g.a)*6; oz=g.z+Math.sin(g.a)*6;
+      exit.push(...walk(x0,z0,player.y,ox,oz,()=>[...cityRoute(ca,x0,z0,g.x,g.z).map(P),{x:ox,z:oz}])); }
+    const across=(p,q)=>{ const c=cityOf(p.x,p.z,10)||cityOf(q.x,q.z,10)||cityOf((p.x+q.x)/2,(p.z+q.z)/2,10); return c?[...cityRoute(c,p.x,p.z,q.x,q.z).map(P)]:[q]; };
+    const rr=roadRoute(ox,oz,x1,z1);
+    if(rr&&Math.hypot(rr[0].x-ox,rr[0].z-oz)<320&&Math.hypot(rr[rr.length-1].x-x1,rr[rr.length-1].z-z1)<200){
+      const a=rr[0], b=rr[rr.length-1], into=exit.length?[...exit,...leg(ox,oz,mobFloor(ox,undefined,oz,0.4),a.x,a.z,()=>[a],Math.hypot(a.x-ox,a.z-oz)>150?160000:0)]:Math.hypot(a.x-x0,a.z-z0)>150?leg(x0,z0,player.y,a.x,a.z,()=>[a],160000):walk(x0,z0,player.y,a.x,a.z,()=>[a]), out=walk(b.x,b.z,mobFloor(b.x,undefined,b.z,0.4),x1,z1,()=>[{x:x1,z:z1}]);
       // where the road route crosses a town, walk its streets step by step
-      const mid=[]; for(let k=0;k<rr.length;k++){ const q=rr[k]; if(k&&Math.hypot(q.x-rr[k-1].x,q.z-rr[k-1].z)>10){ const p=rr[k-1]; mid.push(...leg(p.x,p.z,mobFloor(p.x,undefined,p.z,0.4),q.x,q.z,()=>[q])); } else mid.push(q); }
+      const mid=[]; for(let k=0;k<rr.length;k++){ const q=rr[k]; if(k&&Math.hypot(q.x-rr[k-1].x,q.z-rr[k-1].z)>10){ const p=rr[k-1]; mid.push(...leg(p.x,p.z,mobFloor(p.x,undefined,p.z,0.4),q.x,q.z,()=>across(p,q))); } else mid.push(q); }
       return [...into,...mid,...out];
 
     }
     let sx=x0, sz=z0;
-    if(ca&&ca.gates.length){ const g=cityGate(ca,{x:x0,z:z0},x1,z1); sx=g.x+Math.cos(g.a)*6; sz=g.z+Math.sin(g.a)*6; pts.push(...leg(x0,z0,player.y,sx,sz,()=>cityRoute(ca,x0,z0,g.x,g.z).map(P))); pts.push({x:sx,z:sz}); }
+    if(ca&&ca.gates.length){ const g=outGate(ca,{x:x0,z:z0},x1,z1); sx=g.x+Math.cos(g.a)*6; sz=g.z+Math.sin(g.a)*6; pts.push(...leg(x0,z0,player.y,sx,sz,()=>cityRoute(ca,x0,z0,g.x,g.z).map(P))); pts.push({x:sx,z:sz}); }
     let ex=x1, ez=z1, g2=null;
-    if(cb&&cb.gates.length){ g2=cityGate(cb,{x:sx,z:sz},x1,z1); ex=g2.x+Math.cos(g2.a)*6; ez=g2.z+Math.sin(g2.a)*6; }
+    if(cb&&cb.gates.length){ g2=outGate(cb,{x:sx,z:sz},x1,z1); ex=g2.x+Math.cos(g2.a)*6; ez=g2.z+Math.sin(g2.a)*6; }
     // the land between: the game's own path finder (it keeps to roads, away from water and cliffs)
     const svC=CITIES; CITIES=[]; let a=null; try{ a=astar(sx,sz,ex,ez,'road',90000); } finally { CITIES=svC; }
     if(a) for(const p of a) pts.push(P(p)); else pts.push({x:ex,z:ez});
@@ -17277,6 +17297,8 @@ const BOTS=(()=>{
     for(let k=0;k<6000&&(roadQueue.length||!roadsSmoothed);k++){ processRoads(40); await tick(3); }   // the roads are laid in the first moments
     const order=[...CITIES].sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));
     for(const c of order){
+      const pk=c.t&&c.t.fac&&player.fac&&c.t.fac!==player.fac?relKey(player.fac,c.t.fac):null, had=pk?pacts[pk]:1; if(!had) pacts[pk]=1;
+      try{
       const nm=(facById[c.builtFac]||{}).name||c.kind;
       // a far city: ride there (as by coach), set down on a road just outside it, and walk in through its gate
       if(Math.hypot(c.anchor.x-player.x,c.anchor.z-player.z)>350){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70;
@@ -17316,6 +17338,7 @@ const BOTS=(()=>{
         }
         place(out.x,out.z);
       }
+      } finally { if(!had) delete pacts[pk]; }
     }
     return {ok:fails===0, info:fails?res.join('; '):'visited '+order.length+' cities, their thrones and homes'};
   };
