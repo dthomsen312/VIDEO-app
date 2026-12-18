@@ -165,12 +165,17 @@ test('a world of version 24 loads exactly as it was', { timeout: 900000 }, async
     const roadsDone = () => { const t = performance.now(); while (performance.now() - t < 120000 && (R.roadQueue.length || !R.roadsSmoothed)) R.processRoads(50); };
     R.newWorld(5); R.loadGame(save); roadsDone();
     let h = 0; const add = v => { h = (h * 31 + Math.round(v * 100)) | 0; }; const out = { gen: R.GEN };
-    out.cities = R.cities.map(c => [c.kind, c.houses.length, c.gates.length, c.cols.length, c.nodes.length, c.outsk.length]);
+    // (18 Dec: a river town's bridge became a bridge, the river running on under it: the two arch faces that kept a
+    // swimmer out became its piers and ends, marked under. Counted as the two they were; nothing saved moved)
+    out.cities = R.cities.map(c => [c.kind, c.houses.length, c.gates.length, c.cols.length - c.cols.filter(w => w.under).length + (c.rv24 ? 2 : 0), c.nodes.length, c.outsk.length]);
     h = 0; for (const c of R.cities) for (const q of c.houses) { add(q.x); add(q.z); add(q.ry); add(q.w); add(q.fl); } out.houses = h;
     h = 0; for (const c of R.cities) for (const q of c.gates) { add(q.x); add(q.z); } out.gates = h;
     out.roads = [R.roads.length, R.roads.reduce((s, r) => s + r.pts.length, 0)];
     const G = []; for (let i = 0; i < 9000; i++) { const x = R.spawn.x + Math.cos(i * 2.4) * (i * .17), z = R.spawn.z + Math.sin(i * 2.4) * (i * .17); G.push(Math.round(R.groundAt(x, z) * 100) / 100); }
-    const T = []; for (const c of R.cities) for (let i = 0; i < 400; i++) { const a = i * 2.4, d = Math.sqrt(i / 400) * (c.R + 60); T.push(Math.round(R.groundAt(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d) * 100) / 100); }
+    // (the ground under a bridge's deck, where its causeway stood until 18 Dec, is the river's bed now: left out. The
+    // deck's footprint in the river's own frame: p across it from the river's middle, t along it from the bridge)
+    const underDeck = (x, z) => R.cities.some(c => { const v = c.rv24; if (!v) return false; const dx = x - c.x, dz = z - c.z; return Math.abs(dx * v.nx + dz * v.nz - v.p0) < v.S && Math.abs(dx * v.ux + dz * v.uz) < v.F; });
+    const T = []; for (const c of R.cities) for (let i = 0; i < 400; i++) { const a = i * 2.4, d = Math.sqrt(i / 400) * (c.R + 60), x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; T.push(underDeck(x, z) ? null : Math.round(R.groundAt(x, z) * 100) / 100); }
     for (let x = -1200; x <= 1200; x += 190) for (let z = -1200; z <= 1200; z += 190) R.ensureReg(R.spawn.x + x, R.spawn.z + z);
     const Fe = R.features.filter(f => f.deep && Math.hypot(f.mouth.x - R.spawn.x, f.mouth.z - R.spawn.z) < 1200).map(f => f.id + ':' + f.S.length + ':' + f.ores.length).sort();
     out.caves = [Fe.length, Fe.join(' ').length];
@@ -179,7 +184,9 @@ test('a world of version 24 loads exactly as it was', { timeout: 900000 }, async
   assert.equal(r.sig.gen, 24);
   assert.equal(r.hills, 0, 'a version-24 world grew hillside villages');
   assert.deepEqual(r.sig, F.sig);
-  const off = (A, B) => { let n = 0; for (let i = 0; i < A.length; i++) if (Math.abs(A[i] - B[i]) > 0.05) n++; return n; };
+  const off = (A, B) => { let n = 0; for (let i = 0; i < A.length; i++) if (A[i] !== null && Math.abs(A[i] - B[i]) > 0.05) n++; return n; };
+  const under = r.T.filter(v => v === null).length;
+  assert.ok(under > 0 && under < r.T.length * 0.01, under + ' samples of the ground left out as under a bridge');
   assert.equal(off(r.G, F.G), 0, 'the ground round spawn moved');
   assert.equal(off(r.T, F.T), 0, 'the ground in and round the towns moved');
   assert.deepEqual(errors, []);

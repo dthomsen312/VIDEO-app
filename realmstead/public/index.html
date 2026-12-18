@@ -2470,7 +2470,8 @@ function* colorGen(c,T){
       // city streets are cobbled; worn trails stop at the walls
       if(cityNear.length){
         const px=(pos[f*9]+pos[f*9+3]+pos[f*9+6])/3, pz=(pos[f*9+2]+pos[f*9+5]+pos[f*9+8])/3;
-        for(const cc of cityNear){ const v=paveOne(cc,px,pz); if(v){ isPath=v+2; break; } if(isPath===2&&(GEN>=18&&cc.grid&&cc.gS?Math.max(Math.abs(px-cc.x),Math.abs(pz-cc.z))<cc.gS+1:(px-cc.x)*(px-cc.x)+(pz-cc.z)*(pz-cc.z)<(cc.R+1)*(cc.R+1))) isPath=0; }   // (world version 18: a square-walled town's worn road runs right up to its gate)
+        const py=(pos[f*9+1]+pos[f*9+4]+pos[f*9+7])/3;
+        for(const cc of cityNear){ const v=py<-0.5?0:paveOne(cc,px,pz); if(v){ isPath=v+2; break; } if(isPath===2&&(GEN>=18&&cc.grid&&cc.gS?Math.max(Math.abs(px-cc.x),Math.abs(pz-cc.z))<cc.gS+1:(px-cc.x)*(px-cc.x)+(pz-cc.z)*(pz-cc.z)<(cc.R+1)*(cc.R+1))) isPath=0; }   // (world version 18: a square-walled town's worn road runs right up to its gate)
       }
       const fpx=(pos[f*9]+pos[f*9+3]+pos[f*9+6])/3, fpz=(pos[f*9+2]+pos[f*9+5]+pos[f*9+8])/3;
       trailF[f]=isPath===1||isPath===2?1:0;   // (v157) a dirt road or worn path, for the ground shader (see the 'pave' below)
@@ -2510,7 +2511,7 @@ function* colorGen(c,T){
   yield;
   { const pa=T.terrain.geometry.attributes.pave; if(pa){ const pv=pa.array; pv.fill(0);
       { let any=false;
-        if(cityNear.length) for(let f=0;f<N;f++){ if(info[f*6+5]) continue; const px=(pos[f*9]+pos[f*9+3]+pos[f*9+6])/3, pz=(pos[f*9+2]+pos[f*9+5]+pos[f*9+8])/3; for(const cc of cityNear) if(paveOne(cc,px,pz)){ pv[f*3]=pv[f*3+1]=pv[f*3+2]=1; any=true; break; } }
+        if(cityNear.length) for(let f=0;f<N;f++){ if(info[f*6+5]) continue; const px=(pos[f*9]+pos[f*9+3]+pos[f*9+6])/3, pz=(pos[f*9+2]+pos[f*9+5]+pos[f*9+8])/3; if((pos[f*9+1]+pos[f*9+4]+pos[f*9+7])/3<-0.5) continue; for(const cc of cityNear) if(paveOne(cc,px,pz)){ pv[f*3]=pv[f*3+1]=pv[f*3+2]=1; any=true; break; } }
         for(let f=0;f<N;f++) if(trailF[f]&&!pv[f*3]){ pv[f*3]=pv[f*3+1]=pv[f*3+2]=-1; any=true; }
         if(any){ const n=N*3, acc=new Map(), ks=new Int32Array(n);
           for(let i=0;i<n;i++){ const k=ks[i]=(Math.round(pos[i*3]*8)*73856093)^(Math.round(pos[i*3+1]*8)*19349663)^(Math.round(pos[i*3+2]*8)*83492791); let s=acc.get(k); if(!s){ s=[0,0]; acc.set(k,s); } s[0]+=pv[i]; s[1]++; }
@@ -3791,6 +3792,10 @@ let rampGrid=new Map();
 const gridAdd=(G,w,r)=>{ const i0=Math.floor((w.x-r)/WG), i1=Math.floor((w.x+r)/WG), j0=Math.floor((w.z-r)/WG), j1=Math.floor((w.z+r)/WG); for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const k=(i+5000)*10007+(j+5000); let L=G.get(k); if(!L){ L=[]; G.set(k,L); } if(!L.includes(w)) L.push(w); } };
 function rampOne(e,ey,r){
   const dx=e.x-r.x, dz=e.z-r.z, c=Math.cos(r.rot), s=Math.sin(r.rot), lx=dx*c-dz*s, lz=dx*s+dz*c;
+  // (someone in the water, feet well under it, hauls themselves onto a step up to a hand's breadth above it)
+  if(r.ws&&e.r&&Math.abs(lx)<r.hx&&Math.abs(lz)<r.hz+e.r){ const h=r.y0+(r.y1-r.y0)*clamp((lx+r.hx)/(2*r.hx),0,1);
+    if(ey<h-(ey<-0.6?1.35:0.75)){ const nz=r.ws*(r.hz+e.r); e.x=r.x+lx*c+nz*s; e.z=r.z-lx*s+nz*c; return; }
+    if(ey<h-0.75){ if(Math.abs(lz)<=r.hz+0.1) e.standTop=Math.max(e.standTop,h); return; } }
   if(Math.abs(lx)>r.hx+0.1||Math.abs(lz)>r.hz+0.1) return;
   const h=r.y0+(r.y1-r.y0)*clamp((lx+r.hx)/(2*r.hx),0,1);
   if(ey>=h-0.75) e.standTop=Math.max(e.standTop,h);
@@ -3804,6 +3809,9 @@ function structGrid(s){
   for(const r of s.ramps||[]){ const b=Math.hypot(r.hx,r.hz)+0.3; add(r,'r',r.x-b,r.x+b,r.z-b,r.z+b); }
   s._g=G; s._gc=s.cols; s._gf=s.floors; s._gr=s.ramps; return G;
 }
+function deckAt(x,z){ const L=rampGrid.get((Math.floor(x/WG)+5000)*10007+(Math.floor(z/WG)+5000)); if(!L) return -1e9;
+  for(const r of L){ if(!r.deck) continue; const dx=x-r.x, dz=z-r.z, c=Math.cos(r.rot), s=Math.sin(r.rot); if(Math.abs(dx*c-dz*s)<=r.hx&&Math.abs(dx*s+dz*c)<=r.hz) return r.y0; }
+  return -1e9; }
 function rampAt(e,ey){
   const L=rampGrid.get((Math.floor(e.x/WG)+5000)*10007+(Math.floor(e.z/WG)+5000)); if(!L) return;
   for(const r of L) rampOne(e,ey,r);
@@ -3992,7 +4000,7 @@ function collideW(e,w){
   }
 }
 function colHit(w,x,z,r){
-  if(w.gate) return false;
+  if(w.gate||w.under) return false;
   const dx=x-w.x, dz=z-w.z;
   if(w.post) return dx*dx+dz*dz<(w.pr+r)*(w.pr+r);
   // (quick: a box lies wholly within hx+hz of its middle, and its turn is worked out once)
@@ -5807,7 +5815,7 @@ function homeParts(h,B,put,fc){
     { const cx=-w/2+1.0, cz=-od/2+0.75, c1=stone?'#8f867a':'#9a5a46', y0=wh+0.02, top=wh+rh*0.8,   /* (v163: it began 0.2 m below the ceiling and hung into the room, seen in first person) */ H1=top-y0, lean=0.025*(hv<0.5?1:-1), dz=H1/2*Math.sin(lean);
       PSURF=stone?1:4; put(B,box,cx,y0+H1/2,cz,0,0.74,H1,0.64,c1,HR,lean); put(B,box,cx,top-0.24,cz+dz*0.9,0,0.84,0.12,0.74,shade(c1,0.92),HR); PSURF=undefined;
       PSURF=0; put(B,box,cx,top-Math.min(0.5,H1*0.13),cz+dz*0.74,0,0.752,Math.min(1,H1*0.26),0.652,'#3d302a',HR,lean); PSURF=undefined;
-      put(B,box,cx,top+0.07,cz+dz,0,0.86,0.14,0.76,'#5a534b',HR); for(const s of [-1,1]) put(B,box,cx+s*0.17,top+0.3,cz+dz,Math.PI/4,0.17,0.34,0.17,'#8e5c48',HR); }
+      put(B,box,cx,top+0.07,cz+dz,0,0.86,0.14,0.76,'#5a534b',HR); for(const s of [-1,1]) put(B,box,cx+s*0.17,top+0.3,cz+dz,Math.PI/4,0.17,0.34,0.17,'#8e5c48',HR); h._chim=[cx,top+0.47,cz+dz]; }
   }
   // dormer windows on the front slope of a two-storey roof
   if(GEN>=9&&two&&!h.hall&&hv>0.45){ const nD=ow>6.5?2:1; for(let k=0;k<nD;k++){ const x=nD===1?(hv>0.7?-ow*0.18:ow*0.18):(k?ow*0.24:-ow*0.24), zf=od/4+0.25, y=wh+rh*0.32; put(B,box,x,y+0.45,zf,0,1.2,1.1,1.2,wc,HR); put(B,fb,x,y+0.5,zf+0.62,0,0.6,0.62,0.04,'#2c3a52',HR); put(B,fb,x,y+0.5,zf+0.63,0,0.7,0.06,0.05,bc,HR); put(B,CGEO.prism,x,y+1.0,zf,0,1.45,0.7,1.5,rc,HR); } }
@@ -6307,6 +6315,80 @@ function statueParts(B,put,k){
   }
   PSURF=undefined;
 }
+// ================= chimney smoke =================
+// In every town some homes have their fire lit: smoke leaves the chimney pots, swells and thins as it climbs, and
+// leans over with the wind the trees and clouds feel. Seen from far off it marks where people live (the critic's tenth
+// point: "the first village as a landmark from spawn; raise its smoke above the horizon"). One drawing for all of it:
+// a plume is a column of puffs the graphics chip moves; here we only choose the plumes within sight (every 0.6 s, or
+// when a town is built again) and set the light and the wind. A town's plumes are found as its homes are drawn
+// (cityMeshGen notes each chimney's top: homeParts, h._chim), so they always stand on the pots.
+const SMOKE=(()=>{
+  const K=24, MAXS=160, RANGE=720, LIFE=13, T=128, d=new Uint8Array(T*T*4), rr=k=>{ const v=Math.sin(k*127.1+311.7)*43758.5453; return v-Math.floor(v); };
+  // four soft, lumpy puffs on one 2x2 sheet; each fades to nothing before the edge of its square, so a puff turned any
+  // way never picks up its neighbour
+  for(let c=0;c<4;c++){ const ox=(c&1)*64, oy=(c>>1)*64, L=[];
+    for(let b=0;b<7;b++){ const a=rr(c*31+b)*6.283, r=rr(c*17+b+5)*0.34; L.push([Math.cos(a)*r,Math.sin(a)*r,0.34+rr(c*13+b+9)*0.2]); }
+    for(let j=0;j<64;j++) for(let i=0;i<64;i++){ const x=(i+0.5)/32-1, y=(j+0.5)/32-1; let m=0; for(const [bx,by,br] of L) m+=Math.exp(-((x-bx)*(x-bx)+(y-by)*(y-by))/(br*br)*1.1);
+      const r=Math.hypot(x,y), edge=1-smooth(0.6,0.98,r), n=0.78+0.22*Math.sin(x*9.1+c)*Math.sin(y*8.3-c*2.0), a=Math.max(0,Math.min(1,Math.min(1,m*1.15)*edge*n)), o=((oy+j)*T+ox+i)*4;
+      d[o]=d[o+1]=d[o+2]=255; d[o+3]=Math.round(255*a); } }
+  const tex=new THREE.DataTexture(d,T,T,THREE.RGBAFormat); tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearMipmapLinearFilter; tex.generateMipmaps=true; tex.needsUpdate=true;
+  const geo=new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute([-0.5,-0.5,0, 0.5,-0.5,0, 0.5,0.5,0, -0.5,0.5,0],3)); geo.setIndex([0,1,2,0,2,3]);
+  const aS=new Float32Array(MAXS*K*4), aP=new Float32Array(MAXS*K*2), attS=new THREE.InstancedBufferAttribute(aS,4), attP=new THREE.InstancedBufferAttribute(aP,2);
+  attS.setUsage(THREE.DynamicDrawUsage); attP.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aS',attS); geo.setAttribute('aP',attP); geo.instanceCount=0;
+  const U=THREE.UniformsUtils.merge([THREE.UniformsLib.fog]);
+  Object.assign(U,{uT:{value:0},uLife:{value:LIFE},uW:{value:new THREE.Vector3(1,0,0)},uLit:{value:new THREE.Color(0.6,0.6,0.6)},tP:{value:tex},uHaze:TEXU.uHaze,uSunD:TEXU.uSunD,uSunC:TEXU.uSunC});
+  const mat=new THREE.ShaderMaterial({uniforms:U,fog:true,transparent:true,depthWrite:false,
+    vertexShader:`attribute vec4 aS; attribute vec2 aP; uniform float uT,uLife; uniform vec3 uW;
+varying vec2 vUv; varying float vA,vU,vY,vCell; varying vec3 vWp;
+void main(){
+  float sd=aS.w, u=fract(uT/uLife+aP.x+sd*7.13);
+  // it leaves the pots briskly and slows as it cools; a gale keeps it low and lays it over
+  float y=19.0*(1.0-0.45*uW.z)*(0.7*u+0.3*(1.0-(1.0-u)*(1.0-u))), dr=(1.2*u+8.0*u*u)*(0.6+1.6*uW.z), ph=sd*40.0+aP.x*17.0, dc=length(aS.xz-cameraPosition.xz);
+  vec3 c=aS.xyz+vec3(uW.x*dr+sin(uT*0.31+ph)*1.4*u,y,uW.y*dr+cos(uT*0.27+ph*1.3)*1.4*u);
+  // (seen from far off a plume reads as one soft column: its puffs are drawn wider there)
+  float sz=(1.0+6.0*pow(u,0.75))*(1.0+0.7*smoothstep(120.0,520.0,dc)), an=sd*6.283+u*(fract(sd*13.7)>0.5?1.4:-1.4), ca=cos(an), sa=sin(an);
+  vec2 q=position.xy; vUv=vec2(ca*q.x-sa*q.y,sa*q.x+ca*q.y)+0.5; vY=q.y+0.5; vU=u; vCell=floor(fract(sd*91.7+aP.x*3.0)*4.0);
+  vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+  vec3 wp=c+(rt*q.x+up*q.y)*sz; vWp=wp;
+  vec4 mv=viewMatrix*vec4(wp,1.0); gl_Position=projectionMatrix*mv;
+  // fading in at the pots and out as it spreads; gone in the last stretch of sight, and thinned right at the eye
+  vA=aP.y*smoothstep(0.0,0.012,u)*pow(1.0-u,1.2)*(1.0-0.3*uW.z)*(1.0-smoothstep(560.0,700.0,dc))*smoothstep(1.5,5.0,-mv.z);
+}`,
+    fragmentShader:`uniform sampler2D tP; uniform vec3 uLit,uSunD,uSunC,fogColor; uniform vec4 uHaze;
+varying vec2 vUv; varying float vA,vU,vY,vCell; varying vec3 vWp;
+void main(){
+  vec2 e=vUv-0.5; if(dot(e,e)>0.25) discard;
+  float a=texture2D(tP,vec2(mod(vCell,2.0),floor(vCell*0.5))*0.5+vUv*0.5).a*vA; if(a<0.004) discard;
+  vec3 rd=vWp-cameraPosition; float rl=length(rd); rd/=max(rl,0.001); float sd=max(dot(rd,uSunD),0.0);
+  // lit by the sky from above, a little darker where it is thick by the pots, the sun shining through it
+  vec3 col=uLit*(0.8+0.25*vY)*(0.86+0.2*vU)+uSunC*pow(sd,6.0)*0.5;
+  // the haze the land has (HAZE_GLSL), so far plumes sit in the same air
+  float hz=(1.0-exp(-max(0.0,rl-uHaze.x)*uHaze.y))*uHaze.w*mix(1.0,exp(-max(0.0,vWp.y-14.0)*uHaze.z),0.75);
+  vec3 hc=fogColor*fogColor*vec3(0.62,0.80,1.02)+uSunC*(pow(sd,6.0)*0.16+pow(sd,48.0)*0.2); col=mix(col,hc,clamp(hz,0.0,1.0));
+  gl_FragColor=vec4(sqrt(max(col,0.0)),a);
+}`});
+  const mesh=new THREE.Mesh(geo,mat); mesh.frustumCulled=false; mesh.renderOrder=3; mesh.visible=false; scene.add(mesh);
+  return {K,MAXS,RANGE,geo,aS,aP,attS,attP,U,mat,mesh,list:[],n:0,t:0,cx:1e9,cz:1e9,inH:null,dirty:true,off:false}; })();
+// the homes of a town whose fire is lit: about two in five, always at least two where there are three or more
+function smokeLit(L){ if(L.length<=2) return L.slice(0,1); L=L.slice().sort((a,b)=>a.s-b.s); return L.slice(0,Math.max(2,Math.round(L.length*0.42))); }
+function smokePick(cx,cz,inH){ const S=SMOKE, L=[];
+  for(const c of CITIES){ if(!c.smoke||!c.smoke.length||Math.hypot(c.x-cx,c.z-cz)-(c.R||60)>S.RANGE) continue;
+    for(const s of c.smoke){ if(s.h===inH) continue; const d=Math.hypot(s.x-cx,s.z-cz); if(d<S.RANGE) L.push([d,s]); } }
+  if(L.length>S.MAXS){ L.sort((a,b)=>a[0]-b[0]); L.length=S.MAXS; }
+  let same=L.length===S.list.length; if(same) for(let i=0;i<L.length;i++) if(L[i][1]!==S.list[i]){ same=false; break; }
+  if(same) return;
+  S.list=L.map(e=>e[1]); const K=S.K;
+  for(let i=0;i<S.list.length;i++){ const s=S.list[i], st=0.34+0.12*((s.s*7.7)%1); for(let k=0;k<K;k++){ const o=i*K+k; S.aS[o*4]=s.x; S.aS[o*4+1]=s.y; S.aS[o*4+2]=s.z; S.aS[o*4+3]=s.s; S.aP[o*2]=k/K; S.aP[o*2+1]=st; } }
+  S.n=S.list.length; S.geo.instanceCount=S.n*K; S.attS.needsUpdate=true; S.attP.needsUpdate=true; }
+const _smc=new THREE.Color();
+function smokeTick(dt){ const S=SMOKE, U=S.U;
+  U.uT.value+=running&&paused?0:Math.max(0,Math.min(dt||0,0.1));
+  U.uW.value.set(Math.cos(windDir),Math.sin(windDir),weather.amt);
+  U.uLit.value.copy(hemi.color).multiplyScalar(hemi.intensity*0.95).add(_smc.copy(sun.color).multiplyScalar(sun.intensity*0.5)).multiplyScalar(0.23);
+  const cx=camera.position.x, cz=camera.position.z, inH=running&&player&&player.inHouse||null;
+  S.t-=dt||0; if(S.dirty||S.t<=0||inH!==S.inH||Math.hypot(cx-S.cx,cz-S.cz)>40){ S.t=0.6; S.dirty=false; S.inH=inH; S.cx=cx; S.cz=cz; smokePick(cx,cz,inH); }
+  S.mesh.visible=S.n>0&&!S.off&&!(running&&player&&player.under); }
 function* cityMeshGen(c,slice){
   let t0=performance.now(); const pause=()=>slice&&performance.now()-t0>6;
   const swapOld=()=>{ if(c.mesh){ scene.remove(c.mesh); c.mesh.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); c.mesh=null; } };
@@ -6317,7 +6399,7 @@ function* cityMeshGen(c,slice){
   let tile=0; const TS=30, tileOf=(x,z)=>Math.floor((x-c.x)/TS+50)*1000+Math.floor((z-c.z)/TS+50);
   // (by, ty: the foot and the eaves of the house a part belongs to, for the weathering of its walls: see mergeIdx)
   const put=(B,g,lx,ly,lz,lry,sx,sy,sz,col,hid,rx)=>P.push({g,m:M4().multiplyMatrices(B,TRS(lx,ly,lz,lry,sx,sy,sz,rx)),c:col,hid:hid||(HB&&HB.hid?-HB.hid:0),t:tile,by:HB?HB.y:undefined,ty:HB?HB.y+HTOP:0,k:HB&&cutKind(HB)?PK:PK===8?8:7,surf:PSURF});   // (v126: a part with no fold-away number of its own carries its house's number, negative, so the shader knows whose it is)
-  const houses=c.houses.slice();
+  const houses=c.houses.slice(), SMc=[];
   // (performance, part 8) whatever stands wholly inside a home's walls and under its eaves (furniture, stairs, beds,
   // hearths) is a detail too, whatever its size: drawn only near the camera, like the shutters and pots
   let HB=null, HBM=null, HTOP=0;
@@ -6331,7 +6413,9 @@ function* cityMeshGen(c,slice){
     // (v126) a part that lies wholly within the thickness of an outer wall (the cross bars of a window) belongs to that wall
     if(Math.abs(lx)-ex>HB.w/2-HT-0.03||Math.abs(lz)-ez>HB.d/2-HT-0.03) P[P.length-1].inw=1;
     if(PANE) P[P.length-1].det=0; };   // (v138) window glass is drawn at any distance
-  for(const h of houses){ tile=tileOf(h.x,h.z); HB=h; HBM=at(h.x,h.y,h.z,h.ry); HTOP=h.fl>=4?11.4:h.fl===3?8.6:h.fl===2?5.8:3.0; houseParts(h,HBM,cutKind(h)?putH:put,fc); if(pause()){ yield; t0=performance.now(); } }
+  for(const h of houses){ tile=tileOf(h.x,h.z); HB=h; HBM=at(h.x,h.y,h.z,h.ry); HTOP=h.fl>=4?11.4:h.fl===3?8.6:h.fl===2?5.8:3.0; h._chim=null; houseParts(h,HBM,cutKind(h)?putH:put,fc);
+    if(h._chim){ const e=HBM.elements, q=h._chim; SMc.push({x:e[0]*q[0]+e[4]*q[1]+e[8]*q[2]+e[12],y:e[1]*q[0]+e[5]*q[1]+e[9]*q[2]+e[13],z:e[2]*q[0]+e[6]*q[1]+e[10]*q[2]+e[14],h,s:hash2(Math.round(h.x*7),Math.round(h.z*7),433)}); }
+    if(pause()){ yield; t0=performance.now(); } }
   HB=null;
   for(const s of c.stalls){ tile=tileOf(s.x,s.z); s.fc=fc; s.kind=STALL_KINDS[c.stalls.indexOf(s)%8]; stallParts(s,at(s.x,s.y,s.z,s.ry),put); }
   if(c.well){ tile=tileOf(c.well.x,c.well.z); wellParts(at(c.well.x,c.well.y,c.well.z,0),put); }
@@ -6350,7 +6434,7 @@ function* cityMeshGen(c,slice){
   const n0=P.length; tile=-1; wallParts(c,put,fc,at);
   for(let i=n0;i<P.length;i++){ const e=P[i].m.elements; P[i].t=tileOf(e[12],e[14]); }
   c.builtFac=fac;
-  if(!P.length){ swapOld(); return; }
+  if(!P.length){ swapOld(); c.smoke=[]; SMOKE.dirty=true; return; }
   // the small details (furniture, shutters, pots, frames: no side over 0.75 m) go in 30 m squares, drawn only near the
   // camera (see cityDetailTick); the large parts (walls, roofs, floors), always drawn, go in 60 m squares: a quarter of
   // the meshes to draw in a great city
@@ -6369,7 +6453,7 @@ function* cityMeshGen(c,slice){
     grp.add(m);
     if(pause()){ yield; t0=performance.now(); } }
   if(glow.length) grp.add(new THREE.Mesh(mergeIdx(glow),streetLampMat));
-  swapOld(); scene.add(grp); c.mesh=grp;
+  swapOld(); scene.add(grp); c.mesh=grp; c.smoke=smokeLit(SMc); SMOKE.dirty=true;
 }
 // the small details of a town's squares show within about 70 m of the camera (checked a few times a second)
 let detailT=0;
@@ -7989,8 +8073,9 @@ function beastStep(R,m,dt){
   if(B.spd>0.22){ const run=B.C.Run&&B.spd>Math.max(gw*1.9,(gw+gr)*0.36); want=run?'Run':'Walk'; ts=clamp(B.spd/(run?gr:gw),run?0.55:0.6,run?1.7:2.4); m.grazeT=-1; }
   else if(B.t<0){ const r=Math.random(); B.idle=B.gr&&!m.ridden&&r<0.62?'Eat':r<0.8?'Idle2':'Idle'; B.t=B.idle==='Eat'?rand(5,12):rand(3,7); } if(want==='Idle'&&B.idle) want=m.ridden||m.enemy?'Idle':B.idle;
   if(m.swing>0&&!(B.ls>0)) beastShot(B,'Hit',0.62); B.ls=m.swing; if(m.hurt>0.1&&!(B.lh>0.1)) beastShot(B,'Ouch',0.4); B.lh=m.hurt; const fm=m.hurt>0.23?rigFlashMat:beastMat; if(B.mesh.material!==fm) B.mesh.material=fm;
-  // it stands square to the slope
-  if((B.pt=(B.pt||0)-dt)<0&&!featAt(m.x,m.z)){ B.pt=0.2; const a=R.g.rotation.y, l=0.7, sx=Math.sin(a)*l, cx=Math.cos(a)*l; B.pw2=clamp(Math.atan2(groundAt(m.x-sx,m.z-cx)-groundAt(m.x+sx,m.z+cx),l*2),-0.6,0.6); } B.pitch=lerp(B.pitch,B.pw2||0,Math.min(1,dt*6)); B.g.rotation.x=B.pitch;
+  // it stands square to the slope of what it stands on: the ground, a bridge's deck (not the river's bed below it),
+  // the water's floor; a drop at its nose or tail (a quay's edge) is not a slope
+  if((B.pt=(B.pt||0)-dt)<0&&!featAt(m.x,m.z)){ B.pt=0.2; const a=R.g.rotation.y, l=0.7, sx=Math.sin(a)*l, cx=Math.cos(a)*l; const sf=(x,z)=>{ const h=Math.max(groundAt(x,z),deckAt(x,z),frozen()?0:-0.9); return m.y!==undefined&&Math.abs(h-m.y)>0.9?m.y:h; }; B.pw2=clamp(Math.atan2(sf(m.x-sx,m.z-cx)-sf(m.x+sx,m.z+cx),l*2),-0.6,0.6); } B.pitch=lerp(B.pitch,B.pw2||0,Math.min(1,dt*6)); B.g.rotation.x=B.pitch;
   // (farther off it moves at half the rate: nobody can tell)
   B.acc=(B.acc||0)+dt; if(d>30&&(B.skip=!B.skip)) return true; beastPlay(B,want,ts,B.acc); B.acc=0; return true; }
 // it falls where it stood, and lies there a while
@@ -8540,12 +8625,13 @@ function pushOut(e,withObjs){
   if(blocks.size&&ey!==undefined) blockPush(e,ey);
 }
 const frozen=()=>SB.w>=0.5;
+function mobY(m){ return m.perch!==undefined?m.perch:m.lift!==undefined?m.lift:m.kind==='fish'?Math.max(groundAt(m.x,m.z)+0.3,-0.7):Math.max(mobFloor(m.x,m.y,m.z,m.r),!m.pup&&m.standTop>-1e8?m.standTop:-1e9,deckAt(m.x,m.z),frozen()?0:-0.9); }
 function moveMob(m,gx,gz,spd,dt){
   // caught fast a long while where no one can see (neither here nor where they are going): people simply get there,
   // as they would have by some other way
   // (v114: a worker whose search for a way round has failed three times running counts as caught fast too; before,
   // every failed search set the count back, so such a worker stood at a wall for good)
-  if((m.stuck>8||(m.jam>=3&&m.kind==='villager'))&&(m.kind==='soldier'||m.kind==='villager'||m.kind==='citizen')&&!m.ridden&&!m.pose&&groundAt(gx,gz)>-1){
+  if((m.stuck>8||(m.jam>=3&&m.kind==='villager'))&&(m.kind==='soldier'||m.kind==='villager'||m.kind==='citizen')&&!m.ridden&&!m.pose&&(groundAt(gx,gz)>-1||deckAt(gx,gz)>-1e8)){
     let seen=false; for(const h of humans()) if(Math.abs(h.x-m.x)+Math.abs(h.z-m.z)<60||Math.abs(h.x-gx)+Math.abs(h.z-gz)<60){ seen=true; break; }
     if(!seen){ m.x=gx; m.z=gz; m.stuck=0; m.jam=0; m.nav=null; m.via=null; m.moving=false; return true; }
   }
@@ -8566,11 +8652,12 @@ function moveMob(m,gx,gz,spd,dt){
   if(d<0.3){ m.moving=false; if(via){ m.via=null; return false; } return true; }
   const st=Math.min(d,spd*dt), nx=m.x+dx/d*st, nz=m.z+dz/d*st;
   m.speedNow=spd;
-  if(groundAt(nx,nz)<-1.2&&!frozen()){ m.stuck+=dt; m.moving=false; return false; }
+  if(groundAt(nx,nz)<-1.2&&!frozen()&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; }
+  if(FAUNA[m.kind]&&!FAUNA[m.kind].water&&!m.ridden&&!frozen()){ const gN=groundAt(nx,nz); if(gN<-0.3&&gN<groundAt(m.x,m.z)-0.01&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; } }
   // cave walls and dug faces stop people as surely as cliffs
   if(m.y!==undefined&&(featAt(nx,nz)||blocks.size)&&mobFloor(nx,m.y,nz,m.r)>m.y+1.1){ m.stuck+=dt; m.moving=false; return false; }
   // nobody walks straight up a mountainside: steep ground turns them back unless they keep to a path
-  if(!featAt(nx,nz)&&m.kind!=="bird"){ const gN=groundAt(nx,nz); if(gN>groundAt(m.x,m.z)+0.02&&slopeAt(nx,nz)>(m.kind==="horse"||m.kind==="caravan"?MAX_RIDE:MAX_WALK)&&!onRoad(nx,nz,0.3)&&faceAhead(m.x,m.z,nx-m.x,nz-m.z)){ m.stuck+=dt; m.moving=false; return false; } }
+  if(!featAt(nx,nz)&&m.kind!=="bird"&&deckAt(m.x,m.z)<-1e8&&deckAt(nx,nz)<-1e8){ const gN=groundAt(nx,nz); if(gN>groundAt(m.x,m.z)+0.02&&slopeAt(nx,nz)>(m.kind==="horse"||m.kind==="caravan"?MAX_RIDE:MAX_WALK)&&!onRoad(nx,nz,0.3)&&faceAhead(m.x,m.z,nx-m.x,nz-m.z)){ m.stuck+=dt; m.moving=false; return false; } }
   const ox=m.x, oz=m.z; m.x=nx; m.z=nz;
   const nearP=Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<70;
   const saveY=m.y; m.y0=saveY; m.y=undefined; pushOut(m,nearP); m.y=saveY;
@@ -8896,7 +8983,7 @@ function animalAI(m,dt){
   const F=FAUNA[m.kind]||FAUNA.deer;
   // animals react to whoever is closest: you, or another player in a shared world
   const nh=nearestHuman(m.x,m.z), P=nh.h||player, dp=nh.h?nh.d:999;
-  const away=(spd,from)=>{ const a=Math.atan2(m.x-from.x,m.z-from.z); moveMob(m,m.x+Math.sin(a)*5,m.z+Math.cos(a)*5,spd,dt); };
+  const away=(spd,from)=>{ const a0=Math.atan2(m.x-from.x,m.z-from.z); for(const da of [0,0.6,-0.6,1.2,-1.2,1.8,-1.8]){ const gx=m.x+Math.sin(a0+da)*5, gz=m.z+Math.cos(a0+da)*5; if(da===-1.8||frozen()||groundAt(gx,gz)>-0.3||deckAt(gx,gz)>-1e8){ moveMob(m,gx,gz,spd,dt); return; } } };
   if(F.water){ fishAI(m,dt,P,dp); return; }
   if(m.kind==='horse'){
     if(m.ridden) return;
@@ -8923,6 +9010,7 @@ function animalAI(m,dt){
     m.think=rand(3,7);
     const home=F.farm&&m.lair?m.lair:m, a=Math.random()*6.28, r=(F.farm?7:10)*(0.4+Math.random()*0.6);
     m.goal={x:home.x+Math.cos(a)*r,z:home.z+Math.sin(a)*r};
+    for(let k=0;k<5&&!frozen()&&groundAt(m.goal.x,m.goal.z)<0.1&&deckAt(m.goal.x,m.goal.z)<-1e8;k++){ const b=Math.random()*6.28; m.goal={x:home.x+Math.cos(b)*r,z:home.z+Math.sin(b)*r}; }
   }
   if(moveMob(m,m.goal.x,m.goal.z,F.walk,dt)) m.goal=null;
   else if(m.stuck>1.5){ m.goal=null; m.stuck=0; }
@@ -11699,13 +11787,15 @@ function towns23(W){
 // river runs through its outer part: the square and the fire stand on one bank, more homes on the far bank. Inside the
 // town the river runs in a straight channel between stone quays, with stairs down to the water; a stone bridge carries
 // a street from the square across to a gate on the far bank; and where a town wall crosses the river it stands on an
-// arched water gate. Outside the town the channel bends back into the river's own bed. What crosses the river stands
-// on ground of its own (a causeway inside the bridge, a dam inside each water gate), so people, carts and armies walk
-// over it as they walk anywhere. Only the fact that a town is a river town is saved: where its river runs is worked
+// arched water gate. Outside the town the channel bends back into the river's own bed. A water gate stands on ground
+// of its own (a dam inside it, behind its grilles); a bridge (since 18 Dec) is a bridge: the river runs on under its
+// arches, between piers, deep enough to swim, and people, carts and armies walk over its deck (deckAt), never through
+// the water under it. Only the fact that a town is a river town is saved: where its river runs is worked
 // out again from the land's noise and the town's place, the same every time.
 // The sizes of each kind: p, how far the town's middle stands from the river's middle line; Wq, half the water's
 // breadth between the quays; Bd, half the causeway's breadth; n, the bridge's arches
 const RIV24={village:{p:[24.5,27],Wq:4.5,Bd:1.8,n:2},town:{p:[28.5,34],Wq:5.5,Bd:2.2,n:3}};
+const ST24=-1.3;   // (18 Dec) how far under the water a river stair's lowest step lies: deeper than a swimmer's feet
 const rf24=(x,z)=>fbm(x/560,z/560,7,4)-0.5;   // nought along a river's middle line (see rawH6, the rivers)
 const grad24=(x,z)=>[(rf24(x+1,z)-rf24(x-1,z))*0.5,(rf24(x,z+1)-rf24(x,z-1))*0.5];
 // the nearest point of a river's middle line, found by stepping down the noise (null if none is near)
@@ -11797,7 +11887,7 @@ function riverFlat24(c,dx,dz,d,h,w){
   if(d<R+26){
     const t=dx*v.ux+dz*v.uz, q=d>R+2?lerp(p,v.sg*rf/(t<0?v.g0:v.g1),smooth(R+2,R+18,d)):p, aq=Math.abs(q);
     if(aq<v.Wc+6){
-      if(Math.abs(t)<v.Bd||(c.Rf&&Math.abs(d-c.Rf(Math.atan2(dz,dx)))<v.Dd)) return H;
+      if(c.Rf&&Math.abs(d-c.Rf(Math.atan2(dz,dx)))<v.Dd) return H;
       // (a sheer edge inside the town, where the quays stand; out past its edge, a sloping bank)
       const k=smooth(R-4,R+10,d)*5, e=k<0.05?(aq<v.Wc?1:0):1-smooth(v.Wc-1,v.Wc+k,aq), cw=e*(1-smooth(R+16,R+26,d));
       if(cw>0) H=lerp(H,Math.min(H,v.bed),cw); } }
@@ -11836,7 +11926,7 @@ function river24Build(c,col){
     const [x,z]=at(0,t), a=Math.atan2(z-c.z,x-c.x), sn=Math.max(0.3,Math.abs(-Math.sin(a)*v.nx+Math.cos(a)*v.nz)); wg.push({t,a,x,z,sn}); }
   const inside=(p,t)=>{ const [x,z]=at(p,t), d=Math.hypot(x-c.x,z-c.z); return walled?d<c.Rf(Math.atan2(z-c.z,x-c.x))-(v.Dd+2.7):d<R-2; };
   // the quays, in lengths of about four metres from the bridge outward, along both banks
-  const stairs=c.kind==='village'?[[-1,-1],[1,1]]:[[-1,-1],[-1,1],[1,1],[1,-1]], Ls=(top+0.4)/0.6;
+  const stairs=c.kind==='village'?[[-1,-1],[1,1]]:[[-1,-1],[-1,1],[1,1],[1,-1]], Ls=(top-ST24)/0.6;
   for(const ps of [-1,1]) for(const ts of [-1,1]){
     let tm=F; while(tm<R+30&&inside(ps*Wq,ts*(tm+0.25))&&inside(ps*S,ts*(tm+0.25))) tm+=0.25; if(tm-F<2) continue;
     const st=stairs.some(q=>q[0]===ps&&q[1]===ts)&&tm-F>4.2+Ls+2, cuts=[];
@@ -11848,14 +11938,19 @@ function river24Build(c,col){
       // a stair down to the water, let into the quay's face: it climbs toward the bridge
       const [bx,bz]=at(ps*(Wq+1.7+S)/2,tc), [rx,rz]=at(ps*(Wq+0.85),tc);
       col({x:bx,z:bz,rot:ryQ,hx:L/2+0.02,hz:(wq-1.7)/2,hi:top,walk:true,house:true});
-      c.ramps.push({x:rx,z:rz,rot:ryQ,hx:L/2,hz:0.85,y0:ts>0?-0.4:top,y1:ts>0?top:-0.4,flat:true,qs:1}); });
+      // (ws: the side of it the water is on. Below its steps it is solid stone: whoever cannot step onto it is kept out)
+      c.ramps.push({x:rx,z:rz,rot:ryQ,hx:L/2,hz:0.85,y0:ts>0?ST24:top,y1:ts>0?top:ST24,flat:true,qs:1,ws:-ps}); });
   }
   // the bridge: its deck, level with the quays from bank to bank; parapets along its sides over the water
   { const [x,z]=at(0,0); put({t:'bridge',ry:r2(ryB),W:Wq,S,F,n:v.n},x,z);
-    c.ramps.push({x,z,rot:ryB,hx:S,hz:F,y0:top,y1:top,flat:true});
-    for(const sz of [-1,1]){ const [fx,fz]=at(0,sz*F), [qx,qz]=at(0,sz*(F-0.25));
-      col({x:fx,z:fz,rot:ryB,hx:Wq+0.3,hz:0.3,hi:top-1,house:true});   // (the arches' faces, to a swimmer)
-      col({x:qx,z:qz,rot:ryB,hx:Wq+0.4,hz:0.25,hi:top+1.05,house:true}); } }
+    c.ramps.push({x,z,rot:ryB,hx:S,hz:F,y0:top,y1:top,flat:true,deck:1});
+    // under it, the stone a swimmer meets: the piers between the arches and the ends on the quays. A swimmer goes
+    // through the middle of each arch, where the vault is high enough over the water (under: not in the way of the
+    // walkers' network, which runs over the deck)
+    const aw=2*Wq/v.n, fw=0.3*aw, xs=[-S]; for(let i=0;i<v.n;i++){ const xc=-Wq+aw*(i+0.5); xs.push(xc-fw,xc+fw); } xs.push(S);
+    for(let i=0;i<xs.length;i+=2){ const x0=xs[i], x1=xs[i+1], [px,pz]=at((x0+x1)/2,0); col({x:px,z:pz,rot:ryB,hx:(x1-x0)/2,hz:F+0.35,hi:top,walk:true,house:true,under:1}); }
+    for(const sz of [-1,1]){ const [qx,qz]=at(0,sz*(F-0.25));
+      col({x:qx,z:qz,rot:ryB,hx:Wq+0.4,hz:0.25,hi:top+1.05,lo:top-0.6,house:true}); } }   // (the parapets stand on the deck: a swimmer passes under them)
   // the water gates: the wall carried over the river on arches, with iron grilles to the outside
   for(const g of wg){ const ry=Math.atan2(-Math.cos(g.a),-Math.sin(g.a)), hx=S/g.sn+0.6, hz=v.Dd+2.6;
     put({t:'wgate',ry:r2(ry),hx:r2(hx),hz,Wx:r2(Wq/g.sn),n:v.n},g.x,g.z); col({x:g.x,z:g.z,rot:ry,hx,hz,hi:top,walk:true,house:true});
@@ -11884,13 +11979,19 @@ function riverParts24(o,B,put){
     put(B,box,0,Y((bed+top)/2),(zw+ps*stw+ps*w/2)/2,0,L+0.02,top-bed,w-stw,S1);
     put(B,box,0,Y(top+0.04),zw+ps*(stw+0.23),0,L+0.03,0.14,0.62,S2);   // the coping along the edge
     PSURF=0; put(B,box,0,Y(0.2),zw+ps*(stw-0.015),0,L,0.7,0.04,WL); PSURF=1;   // the weed line at the water
-    if(o.st){ const n=Math.max(4,Math.round((top+0.4)/0.3)), run=L/n;
-      for(let q=0;q<n;q++){ const yk=-0.4+(top+0.4)*(q+1)/n, xk=o.sd*(-L/2+run*(q+0.5)); put(B,box,xk,Y((bed+yk)/2),zw+ps*0.85,0,run+0.01,yk-bed,1.7,S2); } }
+    if(o.st){ const n=Math.max(4,Math.round((top-ST24)/0.3)), run=L/n;
+      for(let q=0;q<n;q++){ const yk=ST24+(top-ST24)*(q+1)/n, xk=o.sd*(-L/2+run*(q+0.5)); put(B,box,xk,Y((bed+yk)/2),zw+ps*0.85,0,run+0.01,yk-bed,1.7,S2); } }
     else if(o.k%2===0) put(B,CGEO.cyl,0,Y(top+0.38),zw+ps*0.55,0,0.17,0.62,0.17,'#3a3630');   // a mooring post
   }
-  else if(o.t==='bridge'){ const W=o.W, S=o.S, F=o.F;
+  else if(o.t==='bridge'){ const W=o.W, S=o.S, F=o.F, n=o.n, aw=2*W/n, ab=-0.3, ah=top-0.55-ab;
     put(B,box,0,Y(top-0.3),0,0,2*S,0.6,2*F,S2);   // the deck
-    for(const sz of [-1,1]){ arches(W,o.n,sz*F,sz,sz>0,false);
+    // (18 Dec) the river runs on under it: a vault for each arch, right through from one face to the other, on piers
+    // standing in the river with a cutwater up and down stream; its ends rest on the quays
+    for(let i=0;i<n;i++) put(B,arch,-W+aw*(i+0.5),Y(ab),0,0,aw+0.01,ah,2*F,S1);
+    for(let i=1;i<n;i++){ const x=-W+aw*i; put(B,box,x,Y((bed+ab)/2),0,0,0.14*aw+0.3,ab-bed,2*F,S3);
+      for(const sz of [-1,1]) put(B,box,x,Y((bed+1.1)/2),sz*(F+0.05),Math.PI/4,1.05,1.1-bed,1.05,S3); }
+    for(const ex of [-1,1]) put(B,box,ex*(W+S)/2,Y((bed+top-0.6)/2),0,0,S-W,top-0.6-bed,2*F,S1);
+    for(const sz of [-1,1]){
       put(B,box,0,Y(top+0.5),sz*(F-0.25),0,2*W+0.8,1.0,0.5,S1); put(B,box,0,Y(top+1.06),sz*(F-0.25),0,2*W+0.95,0.12,0.64,S2);   // the parapet and its coping
       for(const ex of [-1,1]){ put(B,box,ex*(W+0.75),Y(top+0.66),sz*(F-0.25),0,0.72,1.32,0.72,S3); put(B,CGEO.ball,ex*(W+0.75),Y(top+1.46),sz*(F-0.25),0,0.26,0.26,0.26,S2); } } }
   else if(o.t==='wgate'){ const hx=o.hx, hz=o.hz, W=Math.min(o.Wx,hx-0.8);
@@ -12015,7 +12116,7 @@ function navStep(x,z,y,fac){
   pushOut(e,true); if(Math.abs(e.x-x)+Math.abs(e.z-z)>0.06) return null;
   const g=groundAt(x,z); let f=featAt(x,z)?floorAt(x,y,z):g; if(e.standTop>-1e8&&e.standTop<=y+0.9) f=Math.max(f,e.standTop);
   if(f>y+0.75) return null;          // a wall top, a cliff, a ledge too high to step up
-  return {y:Math.max(f,-0.9),wet:g<-1.3};
+  return {y:Math.max(f,-0.9),wet:g<-1.3&&f<-0.3};
 }
 function navPath(x0,z0,y0,x1,z1,o){
   o=o||{}; const S=o.cell||1, maxN=o.max||6000, fac=o.fac;
@@ -14876,7 +14977,7 @@ function updatePlayer(dt){
   const onBuilt=player.standTop>-1e8&&player.standTop>=g0-0.05;
   const steepHere=steepAt(player.x,player.z)&&!inv.gear&&!player.riding&&!swimming&&!lowBank&&!onBuilt;
   // time spent in or by the water without getting out: after a while a way out is offered (E)
-  if((g0<-0.2||(g0<3&&(player.blockedSteep||0)>0))&&!frozen()) player.wetT=(player.wetT||0)+dt; else if(g0>1.6) player.wetT=Math.max(0,(player.wetT||0)-dt*3);
+  if(((g0<-0.2&&player.y<0.2)||(g0<3&&(player.blockedSteep||0)>0))&&!frozen()) player.wetT=(player.wetT||0)+dt; else if(g0>1.6) player.wetT=Math.max(0,(player.wetT||0)-dt*3);
   if(len>0){ mx/=len; mz/=len; }
   // speed you want; you get there smoothly (quick on the ground, slowly in the air)
   let spd=player.riding?(sprint?17:11.5):(sprint?11.5:6.2)*(1+0.025*(lvlOf(skills.athletics)-1))*(1+0.07*gift('feet'));
@@ -14884,9 +14985,9 @@ function updatePlayer(dt){
   if(paths.size&&paths.has(pk0)) spd*=1.2; else if(trails.size&&trails.has(pk0)) spd*=1.12;
   { const C=cartState(); if(C&&C.hitched) spd*=player.riding?0.9:0.8; }
   if(swimming){ spd=sprint?6.2:4.5; if(len>0&&Math.random()<dt*4) burst(player.x,0.05,player.z,'#d8ecf4',2); }
-  else if(g0<-0.3&&!frozen()) spd*=0.62;
+  else if(g0<-0.3&&!frozen()&&player.y<0.2) spd*=0.62;
   if(player.gliding){ spd=9.5; if(len===0){ const f0=camFwd(); mx=f0.x; mz=f0.z; } }
-  if(len>0&&!player.gliding){ const tx=player.x+mx, tz=player.z+mz; if(groundAt(tx,tz)>g0+0.01) spd*=uphillK(player.x,player.z,tx,tz); }
+  if(len>0&&!player.gliding){ const tx=player.x+mx, tz=player.z+mz; if(groundAt(tx,tz)>g0+0.01&&!(onBuilt&&player.standTop>g0+0.5)) spd*=uphillK(player.x,player.z,tx,tz); }
   const wantX=(len>0||player.gliding)?mx*spd:0, wantZ=(len>0||player.gliding)?mz*spd:0;
   const acc=player.gliding?2.2:player.grounded||swimming?(len>0?11:14):(player.hopT>0?10:4.5);   // (steering in the air is easier than it was: 2.5 before)
   player.vx=lerp(player.vx||0,wantX,Math.min(1,dt*acc)); player.vz=lerp(player.vz||0,wantZ,Math.min(1,dt*acc)); dashStep(dt);
@@ -14916,7 +15017,7 @@ function updatePlayer(dt){
     else { player.r=0.8; h.x=player.x; h.z=player.z; h.face=player.face; h.moving=player.moving; h.speedNow=player.moving?sp:0; if(player.moving) h.walk+=sp*dt*0.55; }
   } else player.r=0.42;
   // river currents carry you downstream
-  if(g0<-0.3&&!frozen()){ const fl=riverFlow(player.x,player.z); if(fl){ const k=swimming?0.75:0.3; player.x+=fl.dx*fl.speed*k*dt; player.z+=fl.dz*fl.speed*k*dt; } }
+  if(g0<-0.3&&!frozen()&&player.y<0.2){ const fl=riverFlow(player.x,player.z); if(fl){ const k=swimming?0.75:0.3; player.x+=fl.dx*fl.speed*k*dt; player.z+=fl.dz*fl.speed*k*dt; } }
   pushOut(player,true);
   // easy going: keep walking into a ledge, a step of rock or a placed block that a jump would clear, and you hop up
   // it by yourself (no hunting for the Space bar on a mountain path). Bare slopes too steep to walk stay unclimbable
@@ -15242,7 +15343,7 @@ function update(dt){
     }
     m.hurt-=mdt; m.swing=Math.max(0,(m.swing||0)-mdt/0.32);
     if(m.kind==='soldier'||m.kind==='king') soldierAI(m,mdt); else if(m.kind==='villager') villagerAI(m,mdt); else if(m.kind==='citizen') citizenAI(m,mdt); else if(m.kind==='caravan') caravanAI(m,mdt); else if(m.kind==='dragon'){ dragonAI(m,dt); continue; } else animalAI(m,mdt);
-    m.y=m.perch!==undefined?m.perch:m.lift!==undefined?m.lift:m.kind==='fish'?Math.max(groundAt(m.x,m.z)+0.3,-0.7):Math.max(mobFloor(m.x,m.y,m.z,m.r),!m.pup&&m.standTop>-1e8?m.standTop:-1e9,frozen()?0:-0.9);
+    m.y=mobY(m);
   }
   // people don't stand inside each other: nudge apart anyone closer than 0.9 m (neighbours found by 2 m squares)
   if(!guest){
@@ -15616,7 +15717,7 @@ function render(dt){ rtMark(); introTick(dt);
   updateInteriors();
   updateFoam(dt);
   for(const s of structs) if(s.wheel) s.wheel.rotation.x-=dt*(s.current||2)*0.5;
-  updateParts(dt); hitTick(dt); snowTick(); meadowTick(dt); moteTick(dt);
+  updateParts(dt); hitTick(dt); snowTick(); meadowTick(dt); moteTick(dt); smokeTick(dt);
   updateWeather(running&&!paused?dt:0); rtMark('effects');
   // with the world map open the land behind it is drawn less often, leaving the time to the map
   const mapOpen=!$('mapview').hidden; if(!mapOpen||(mapFrameN=(mapFrameN+1)%3)===0) renderFrame(dl,dusk); rtMark('draw');
@@ -17499,11 +17600,11 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};
 })();
-window.realmstead={die,respawn,stairOf,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,die,respawn,stairOf,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,
-  forceRule:()=>{ if(!player.fac) foundRealm(); }, facWorks, facVillagers, surplusOf, shortOf, econLine, covets,
+  forceRule:()=>{ if(!player.fac) foundRealm(); }, upgradeTower, TIERS, facWorks, facVillagers, surplusOf, shortOf, econLine, covets,
   get cities(){return CITIES;}, cityTick, cityPave, cityOf, cityRoute,
   earthAt, get featCols(){return featCols;}, get rampGrid(){return rampGrid;}, get BIGMAP(){return BIGMAP;}, setTierFn:(t,k)=>setTier(t,k), growCity, spawnAnimal, FAUNA, VARIANTS, spawnDragon, takeEgg, mountDragon, feedDragon, get keys(){return keys;}, get armies(){return armies;}, raiseArmy, towerHeld, recruit, giveOrder, runScheme, SCHEMES, attemptCoup, get colonyRef(){return colony;}, get peaks(){return peaks;}, mountainPath, findPeaks, scene, get renderer(){return renderer;}, primary, digAim, placeBlock, aimRay, blocks, carve, get features(){return features;}, floorAt, solidAt, featAt, claimCircles, TIERS, setTier, roadH, edits, mobFloor, BSIZE, buildFor, trafficTick:()=>typeof trafficTick==="function"&&trafficTick(),
   MP, net, saveWorld, gather, attackMob, hitStruct, strikePlayer, upgradeTower, fuelTower, get notes(){return notesList.map(n=>n.text);}, get MY_ID(){return MY_ID;}, get MY_REALM(){return MY_REALM;}, structById, setWar, atWar, hostReq,

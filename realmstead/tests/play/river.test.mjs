@@ -251,3 +251,114 @@ test('a swimmer climbs out of the river by the stairs in the quay', { timeout: 6
   assert.deepEqual(errors, []);
 });
 
+
+// (the owner, 18 Dec: "the steps in the rivers don't work") a swimmer meets a river stair from the open water: they
+// cannot swim into its stone, and where its steps go down under the water they can get onto it and climb out
+const stairSide = (c, v, q) => { const PP = (x, z) => (x - c.x) * v.nx + (z - c.z) * v.nz - v.p0, sn = Math.sin(q.rot), cs = Math.cos(q.rot); return Math.abs(PP(q.x + sn, q.z + cs)) < Math.abs(PP(q.x, q.z)) ? 1 : -1; };
+test('a swimmer cannot swim into a river stair\'s stone, and climbs out where its steps go under the water', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(src => {
+    const stairSide = eval(src), R = realmstead, P = R.player, c = R.cities.find(c => c.rv24), v = c.rv24, out = [], climb = [];
+    for (const q of c.ramps.filter(q => q.qs)) {
+      const cs = Math.cos(q.rot), sn = Math.sin(q.rot), ws = stairSide(c, v, q), up = Math.sign(q.y1 - q.y0);
+      const hAt = X => q.y0 + (q.y1 - q.y0) * (X + q.hx) / (2 * q.hx), put = (lx, lz) => { P.x = q.x + lx * cs + lz * sn; P.z = q.z - lx * sn + lz * cs; };
+      const inStone = () => { const dx = P.x - q.x, dz = P.z - q.z, X = dx * cs - dz * sn, Z = dx * sn + dz * cs; return Math.abs(X) < q.hx - 0.05 && Math.abs(Z) < q.hz - 0.05 && P.y < hAt(X) - 0.3; };
+      // straight at it, opposite five points along it
+      for (const f of [-0.8, -0.4, 0, 0.4, 0.8]) {
+        put(f * q.hx, ws * (q.hz + 4)); P.y = -1.05; P.vx = P.vz = P.vy = 0; P.hp = 100; P.food = 100; P.warm = 100;
+        const yaw = Math.atan2(-ws * sn, -ws * cs); R.step(2, 1 / 30); R.keys.KeyW = true; let n = 0;
+        for (let i = 0; i < 120; i++) { R.cam.yaw = yaw; R.step(1, 1 / 30); if (inStone()) n++; }
+        R.keys.KeyW = false; out.push(n);
+      }
+      // to its low end, then up it: a swimmer who makes for the lowest steps walks out at the top
+      const lowX = -up * q.hx;
+      put(lowX + up * 1.1, ws * (q.hz + 3)); P.y = -1.05; P.vx = P.vz = P.vy = 0; R.step(2, 1 / 30);
+      const yawIn = Math.atan2(-ws * sn, -ws * cs), yawUp = Math.atan2(up * cs, -up * sn); R.keys.KeyW = true;
+      for (let i = 0; i < 60; i++) { R.cam.yaw = yawIn; R.step(1, 1 / 30); }
+      for (let i = 0; i < 240 && P.y < c.h - 0.2; i++) { R.cam.yaw = yawUp; R.step(1, 1 / 30); }
+      for (let i = 0; i < 20; i++) { R.cam.yaw = yawUp; R.step(1, 1 / 30); }
+      R.keys.KeyW = false; R.step(10, 1 / 30); climb.push(+(P.y - c.h).toFixed(2));
+    }
+    return { out, climb };
+  }, stairSide.toString());
+  assert.ok(r.climb.length >= 2, 'only ' + r.climb.length + ' river stairs to try');
+  r.out.forEach((n, i) => assert.equal(n, 0, `stair ${Math.floor(i / 5)}, approach ${i % 5}: the swimmer was inside the stair's stone for ${n} frames`));
+  r.climb.forEach((dy, i) => assert.ok(dy > -0.3, `stair ${i}: a swimmer making for its lowest steps ended ${dy} m below the quay`));
+  assert.deepEqual(errors, []);
+});
+
+// (the owner, 18 Dec: "the bridges are more like blocks rather than bridges that actually go over the water ... I want
+// to be able to swim under the bridges and then walk over them") the river runs on under a bridge's arches: a swimmer
+// passes through from one side to the other, and then, up the stairs, walks over it; the town's people cross on it
+test('a swimmer passes under a river town\'s bridge, and walks over it after', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, c = R.cities.find(c => c.rv24), v = c.rv24, out = [];
+    const at = (p, t) => [c.x + v.nx * (v.p0 + p) + v.ux * t, c.z + v.nz * (v.p0 + p) + v.uz * t];
+    const PP = (x, z) => (x - c.x) * v.nx + (z - c.z) * v.nz - v.p0, T = (x, z) => (x - c.x) * v.ux + (z - c.z) * v.uz;
+    // under it: the river is deep there, and a swimmer goes through in the middle of each arch, either way
+    const aw = 2 * v.W / v.n, deep = [];
+    for (let i = 0; i < v.n; i++) for (const p of [-0.15, 0, 0.15]) { const [x, z] = at(-v.W + aw * (i + 0.5 + p), 0); deep.push(+R.groundAt(x, z).toFixed(2)); }
+    for (let i = 0; i < v.n; i++) for (const dir of [1, -1]) {
+      const pc = -v.W + aw * (i + 0.5), [x, z] = at(pc, -dir * (v.F + 5)); P.x = x; P.z = z; P.y = -1.05; P.vx = P.vz = P.vy = 0; P.hp = 100; P.food = 100; P.warm = 100;
+      const yaw = Math.atan2(dir * v.ux, dir * v.uz); R.step(2, 1 / 30); R.keys.KeyW = true; let maxY = -9, minT = 99;
+      for (let k = 0; k < 150 && dir * T(P.x, P.z) < v.F + 3; k++) { R.cam.yaw = yaw; R.step(1, 1 / 30); maxY = Math.max(maxY, P.y); }
+      R.keys.KeyW = false; out.push({ arch: i, dir, end: +(dir * T(P.x, P.z)).toFixed(2), maxY: +maxY.toFixed(2), swim: P.swimming });
+    }
+    // over it: from the street on one bank to the far one, on the deck the whole way
+    const [x0, z0] = at(-(v.S + 2), 0); P.x = x0; P.z = z0; P.y = c.h + 0.05; P.vx = P.vz = P.vy = 0; R.step(3, 1 / 30);
+    const yaw = Math.atan2(v.nx, v.nz); R.keys.KeyW = true; let minY = 99, slow = 0;
+    for (let k = 0; k < 200 && PP(P.x, P.z) < v.S + 2; k++) { const px = P.x, pz = P.z; R.cam.yaw = yaw; R.step(1, 1 / 30); if (Math.abs(PP(P.x, P.z)) < v.S) { minY = Math.min(minY, P.y); if (Math.hypot(P.x - px, P.z - pz) < 0.15) slow++; } }
+    R.keys.KeyW = false;
+    // the town's people: one sent across from the near bank to the far walks on the deck and gets there
+    // (one of this town's, stood up first: someone sitting at a table keeps the seat's height until they rise)
+    const m = R.mobs.find(m => m.kind === 'citizen' && !m.dead && m.city === c) || R.mobs.find(m => m.kind === 'citizen' && !m.dead) || null; let walker = null;
+    if (m && R.walkMob) { const [ax, az] = at(-(v.S + 3), 0), [bx, bz] = at(v.S + 3, 0); m.pose = m.lift = m.perch = undefined; m.x = ax; m.z = az; m.y = c.h; m.stuck = 0; m.nav = null; m.via = null; let minM = 99, k = 0;
+      for (; k < 700 && PP(m.x, m.z) < v.S + 1; k++) { R.walkMob(m, bx, bz, 1 / 30); if (Math.abs(PP(m.x, m.z)) < v.S - 1) minM = Math.min(minM, m.y); }
+      walker = { end: +PP(m.x, m.z).toFixed(2), minY: +(minM - c.h).toFixed(2), k }; }
+    return { deep, out, S: v.S, F: v.F, over: { end: +PP(P.x, P.z).toFixed(2), minY: +(minY - c.h).toFixed(2), slow }, walker };
+  });
+  r.deep.forEach((g, i) => assert.ok(g < -1.3, `under the bridge, arch ${Math.floor(i / 3)}: the river is only ${g} deep there (a causeway?)`));
+  for (const q of r.out) assert.ok(q.end > r.F + 2 && q.maxY < 0, `arch ${q.arch}, swimming ${q.dir > 0 ? 'down' : 'up'} the river: stopped ${q.end} m along (the far face is at ${r.F}), highest ${q.maxY}`);
+  assert.ok(r.over.end > r.S + 1 && r.over.minY > -0.3, `over the bridge: got ${r.over.end} m across (far quay's back at ${r.S}), lowest ${r.over.minY} below the town`);
+  assert.ok(r.over.slow < 10, `over the bridge: held back ${r.over.slow} frames (wading, or the current?)`);
+  assert.ok(r.walker && r.walker.end > r.S && r.walker.minY > -0.3, `a townsman crossing: ${JSON.stringify(r.walker)}`);
+  assert.deepEqual(errors, []);
+});
+
+// (the owner, 18 Dec, of what they saw by the water: "walk into the water sometimes, or the way that they're kind of on
+// an angle at times if they're headed into the water") a beast keeps to dry land, ambling or running from you, and
+// stands level with what it stands on: the ground, or a bridge's deck, never tilted to the river's bed under it
+test('a deer by a river keeps out of the water, wandering or running from you, and stands level on a bridge', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(async () => {
+    const R = realmstead, P = R.player, c = R.cities.find(c => c.rv24), v = c.rv24;
+    // a river bank out past the town: a deep point, and dry ground a few metres off it
+    let spot = null;
+    for (let d = c.R + 40; d < c.R + 160 && !spot; d += 8) for (let k = 0; k < 72 && !spot; k++) {
+      const a = k / 72 * 6.283, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (R.groundAt(x, z) > -1.6) continue;
+      for (let j = 0; j < 8 && !spot; j++) { const b = j / 8 * 6.283; for (let s = 1; s < 14; s += 0.5) { const px = x + Math.cos(b) * s, pz = z + Math.sin(b) * s; if (R.groundAt(px, pz) > 0.6) { spot = { x: px + Math.cos(b) * 2, z: pz + Math.sin(b) * 2, bx: Math.cos(b), bz: Math.sin(b) }; break; } } }
+    }
+    if (!spot) return { spot: null };
+    const deer = R.spawnAnimal('deer', spot.x, spot.z); deer.y = R.groundAt(spot.x, spot.z);
+    // left alone for two minutes, the player a little way off inland
+    P.x = spot.x + spot.bx * 30; P.z = spot.z + spot.bz * 30; P.y = R.groundAt(P.x, P.z);
+    let wet = 9, n = 0; const low = () => { const g = R.groundAt(deer.x, deer.z); if (g < wet) wet = g; };
+    for (let i = 0; i < 120 && !deer.dead; i++) { R.step(30, 1 / 30); low(); n++; }
+    // then the player walks up on it from inland, and it runs (the water behind it)
+    const fled = []; let wet2 = 9;
+    for (let k = 0; k < 4 && !deer.dead; k++) { deer.x = spot.x; deer.z = spot.z; deer.y = R.groundAt(spot.x, spot.z); deer.goal = null;
+      P.x = spot.x + spot.bx * 5; P.z = spot.z + spot.bz * 5; P.y = R.groundAt(P.x, P.z);
+      for (let i = 0; i < 90; i++) { R.step(1, 1 / 30); const g = R.groundAt(deer.x, deer.z); if (g < wet2) wet2 = g; } }
+    // over a bridge: walked across its deck it stands level, the river's bed below or not
+    const at = (p, t) => [c.x + v.nx * (v.p0 + p) + v.ux * t, c.z + v.nz * (v.p0 + p) + v.uz * t];
+    const [ax, az] = at(-(v.S + 3), 0), [bx, bz] = at(v.S + 3, 0); P.x = ax - v.nx * 14; P.z = az - v.nz * 14; P.y = c.h;
+    deer.x = ax; deer.z = az; deer.y = c.h; deer.stuck = 0; deer.nav = null; deer.via = null; let tilt = 0, onIt = 0, beast = false;
+    for (let i = 0; i < 500; i++) { deer.goal = { x: bx, z: bz }; deer.think = 1e9; deer.flee = 0; R.walkMob(deer, bx, bz, 1 / 30); R.step(1, 1 / 30);
+      const B = deer.rig && deer.rig.beast, pp = (deer.x - c.x) * v.nx + (deer.z - c.z) * v.nz - v.p0; if (B) beast = true;
+      if (B && Math.abs(pp) < v.W) { onIt++; tilt = Math.max(tilt, Math.abs(B.pitch)); } }
+    return { spot: [Math.round(spot.x), Math.round(spot.z)], wet: +wet.toFixed(2), n, wet2: +wet2.toFixed(2), tilt: +tilt.toFixed(3), onIt, beast, ready: !!(R.BEASTS && R.BEASTS.ready) };
+  });
+  assert.ok(r.spot, 'no river bank found to try');
+  assert.ok(r.wet > -0.4, `a deer wandering by the river walked into water ${-r.wet} m deep (${JSON.stringify(r)})`);
+  assert.ok(r.wet2 > -0.4, `a deer running from the player went into water ${-r.wet2} m deep`);
+  if (r.ready) { assert.ok(r.beast && r.onIt > 10, `the deer on the bridge: ${JSON.stringify(r)}`); assert.ok(r.tilt < 0.12, `a deer on a bridge's deck leans ${r.tilt} rad (to the river's bed below)`); }
+  assert.deepEqual(errors, []);
+});

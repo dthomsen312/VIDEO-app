@@ -58,8 +58,9 @@ function beastStep(R,m,dt){
   if(B.spd>0.22){ const run=B.C.Run&&B.spd>Math.max(gw*1.9,(gw+gr)*0.36); want=run?'Run':'Walk'; ts=clamp(B.spd/(run?gr:gw),run?0.55:0.6,run?1.7:2.4); m.grazeT=-1; }
   else if(B.t<0){ const r=Math.random(); B.idle=B.gr&&!m.ridden&&r<0.62?'Eat':r<0.8?'Idle2':'Idle'; B.t=B.idle==='Eat'?rand(5,12):rand(3,7); } if(want==='Idle'&&B.idle) want=m.ridden||m.enemy?'Idle':B.idle;
   if(m.swing>0&&!(B.ls>0)) beastShot(B,'Hit',0.62); B.ls=m.swing; if(m.hurt>0.1&&!(B.lh>0.1)) beastShot(B,'Ouch',0.4); B.lh=m.hurt; const fm=m.hurt>0.23?rigFlashMat:beastMat; if(B.mesh.material!==fm) B.mesh.material=fm;
-  // it stands square to the slope
-  if((B.pt=(B.pt||0)-dt)<0&&!featAt(m.x,m.z)){ B.pt=0.2; const a=R.g.rotation.y, l=0.7, sx=Math.sin(a)*l, cx=Math.cos(a)*l; B.pw2=clamp(Math.atan2(groundAt(m.x-sx,m.z-cx)-groundAt(m.x+sx,m.z+cx),l*2),-0.6,0.6); } B.pitch=lerp(B.pitch,B.pw2||0,Math.min(1,dt*6)); B.g.rotation.x=B.pitch;
+  // it stands square to the slope of what it stands on: the ground, a bridge's deck (not the river's bed below it),
+  // the water's floor; a drop at its nose or tail (a quay's edge) is not a slope
+  if((B.pt=(B.pt||0)-dt)<0&&!featAt(m.x,m.z)){ B.pt=0.2; const a=R.g.rotation.y, l=0.7, sx=Math.sin(a)*l, cx=Math.cos(a)*l; const sf=(x,z)=>{ const h=Math.max(groundAt(x,z),deckAt(x,z),frozen()?0:-0.9); return m.y!==undefined&&Math.abs(h-m.y)>0.9?m.y:h; }; B.pw2=clamp(Math.atan2(sf(m.x-sx,m.z-cx)-sf(m.x+sx,m.z+cx),l*2),-0.6,0.6); } B.pitch=lerp(B.pitch,B.pw2||0,Math.min(1,dt*6)); B.g.rotation.x=B.pitch;
   // (farther off it moves at half the rate: nobody can tell)
   B.acc=(B.acc||0)+dt; if(d>30&&(B.skip=!B.skip)) return true; beastPlay(B,want,ts,B.acc); B.acc=0; return true; }
 // it falls where it stood, and lies there a while
