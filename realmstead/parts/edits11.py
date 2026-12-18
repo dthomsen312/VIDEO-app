@@ -709,3 +709,10 @@ r("""    if(Math.hypot(s.x-player.x,s.z-player.z)<K.R+60) continue;
 ""","""    if(Math.hypot(s.x-player.x,s.z-player.z)<K.R+60) continue;
     if(towers.some(o=>!o.city&&humanRealm(facById[o.fac])&&Math.hypot(o.x-s.x,o.z-s.z)<K.R+cityK('town').R+20)) continue;
 """)
+
+# ---- (18 Dec, #41) a new world's roads are searched for in play a slice at a time, and the slices are kept short: the
+# search up a mountain gave the frame back every 150 of its steps (5 to 12 ms a slice, the most of a new world's road
+# work), the way between towns every 128 (parts/roads23.js, now 32) ----
+r("""    if(++n%150===0) yield null;
+""","""    if(++n%30===0) yield null;
+""")

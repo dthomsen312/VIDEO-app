@@ -17,7 +17,7 @@ function* way23Gen(x0,z0,x1,z1,H,avoid,lim,onr,hard){   // (a slice at a time, s
   const at=(i,j)=>{ const k=key(i,j); let c=cell.get(k); if(c===undefined){ const x=i*S, z=j*S, ends=(Math.abs(i-si)<3&&Math.abs(j-sj)<3)||(Math.abs(i-tx)<3&&Math.abs(j-tz)<3); c=(avoid&&!ends&&avoid(x,z))||(hard&&!(i===si&&j===sj)&&!(i===tx&&j===tz)&&hard(x,z))?null:{h:h23(i*2,j*2),n:1+0.5*vnoise(x/90+3.1,z/90-7.7,77),r:onr?onr(x,z):1}; cell.set(k,c); } return c; };
   const step=(a,b,d)=>{ const s=Math.abs(a.h-b.h)/d; if(s>0.62) return Infinity; let c=d*(1+s*5+s*s*110); const lo=Math.min(a.h,b.h); if(lo<0.4){ if(lo<-7) return Infinity; c*=4+Math.max(0,-lo)*2.5; } return c*b.n*b.r; };
   const g=new Map(), came=new Map(), open=new Heap(), hf=(i,j)=>Math.hypot(tx-i,tz-j)*S*(onr?0.62:1); g.set(key(si,sj),0); open.push([hf(si,sj),si,sj]); let it=0, found=false;
-  while(open.size&&it++<(lim||30000)){ if((it&127)===0) yield; const [f,i,j]=open.pop(), k=key(i,j), gc=g.get(k); if(f-hf(i,j)>gc+1e-6) continue; if(i===tx&&j===tz){ found=true; break; }
+  while(open.size&&it++<(lim||30000)){ if((it&31)===0) yield; const [f,i,j]=open.pop(), k=key(i,j), gc=g.get(k); if(f-hf(i,j)>gc+1e-6) continue; if(i===tx&&j===tz){ found=true; break; }
     const A=at(i,j); if(!A) continue;
     for(const [di,dj] of WAYD){ const ni=i+di, nj=j+dj, B=at(ni,nj); if(!B) continue; if(hard&&(hard((i+di/4)*S,(j+dj/4)*S)||hard((i+di/2)*S,(j+dj/2)*S)||hard((i+di*0.75)*S,(j+dj*0.75)*S))) continue; let c; const d=Math.hypot(di,dj)*S;
       if(Math.abs(di)+Math.abs(dj)===3){ const hm=h23(i*2+di,j*2+dj), M={h:hm,n:B.n,r:B.r}; c=step(A,M,d/2)+step(M,B,d/2); } else c=step(A,B,d);

@@ -294,4 +294,24 @@ test('a road\'s ground is laid cell by cell: the same road map in the same order
   assert.ok(r.tNew < 0.66 * r.tRef, 'laying took ' + r.tNew + ' ms against ' + r.tRef + ' ms by the old rule: ' + JSON.stringify(r));
 });
 
+// A new world's roads are searched for and laid in play, the road job given 4 ms a frame (processRoads(4)). The searches
+// for a way gave the frame back only every 128 steps (between towns) or 150 (up a mountain, the most of the work), each
+// step weighing up to sixteen neighbours, so a slice ran on 4 to 8 ms past the job's time (seed 25: the road job 5.4 ms a
+// frame at the median, 7.6 at the 90th in a hundred, over the half minute its roads took; the bots' perf test in its
+// biggest city: "drawing 52 ms a frame"). The searches now give the frame back more often. What is left over the job's
+// time is laying a road once found, and the land's heights first worked out where a search first goes (timed apart, or
+// rare: not asked of here)
+test('a road is searched for a slice at a time: the road job keeps close to its time while no road is being laid', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead; R.newWorld(25);
+    const search = [], lay = []; let n = 0;
+    for (let k = 0; k < 40000 && R.roadQ > 0; k++) { const r0 = R.roads.length, t = performance.now(); R.processRoads(4); const d = performance.now() - t; (R.roads.length > r0 ? lay : search).push(d); n++; }
+    search.sort((a, b) => a - b); const q = p => Math.round(search[Math.floor(p * (search.length - 1))] * 10) / 10;
+    return { calls: n, left: R.roadQ, med: q(0.5), p90: q(0.9), p99: q(0.99), worst: q(1), laid: lay.length, layWorst: Math.round(Math.max(0, ...lay) * 10) / 10 };
+  });
+  assert.equal(r.left, 0, 'the roads were not all laid: ' + JSON.stringify(r));
+  assert.ok(r.med < 4.8, 'the road job took ' + r.med + ' ms a frame at the median (its time is 4): ' + JSON.stringify(r));
+  assert.ok(r.p90 < 5.5, 'the road job took ' + r.p90 + ' ms a frame at the 90th in a hundred (its time is 4): ' + JSON.stringify(r));
+});
+
 test('no page errors', () => { assert.deepEqual(errors, []); });

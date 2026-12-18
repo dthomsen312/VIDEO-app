@@ -82,6 +82,10 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   a frame), and whatever makes a chunk's grass stale (a road laid, a house set down, a town's ground cleared) has it made
   again even half made (`disposeDecor` counts `c.decorV`). A road's ground is laid cell by cell (`flattenRoad`): the same
   road map in the same order as segment by segment, in under half the time, in arrays kept from road to road (`FLATB`).
+  The searches for a new world's roads give the frame back every 32 steps between towns and every 30 up a mountain
+  (`way23Gen`, `trailSearch`; it was 128 and 150, 5 to 12 ms a slice), so the road job keeps near its 4 ms a frame. Roads
+  laid in play depend a little on timing (the easing of the roads laid so far runs between searches), so a seed's roads
+  differ slightly from run to run; they are saved with the world.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -127,7 +131,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   over deep water), `spurs.test.mjs` (no cliff on the roads from the mountain paths' feet, and most feet still joined to
   the roads), `hitches.test.mjs` (what held up frames: far land never made at once, carved land and the round map
   worked out in slices, the map over a great city as quick as over open land, grass made a few rows a frame and made
-  again when a road is laid across it half made, a road's ground laid as the old rule laid it in under half the time), and `smooth.test.mjs`: a sprint through two towns where no
+  again when a road is laid across it half made, a road's ground laid as the old rule laid it in under half the time,
+  a road searched for a slice at a time), and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
 - Moving the clock (`realmstead.setTime`) rolls the weather again: a test that needs clear air sets `realmstead.weather`
   as well (`smoke.test.mjs`), for rain and snow rightly lay the smoke low and thicken the haze.
