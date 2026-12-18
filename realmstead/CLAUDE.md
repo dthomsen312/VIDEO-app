@@ -95,7 +95,9 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   spent itself on the low ground), then by road as far as the roads go (`loose`: an end up to 600 m from them) and from
   there by a bolder search from the end away from the roads, straight on only where no way is found; across the land as
   before if all of those fail. Until its way comes an army keeps its place (`a._rj`), then goes on from the point of its
-  way nearest where it stands.
+  way nearest where it stands. The bots raise a fallen player before their next test and log it (a `death` event
+  with `before`): the drill heals but never raised one, so no troops came. A death names what killed you (`die` sets
+  `player.cause`; a fall into the deep kept the last blow's, so the bots blamed a wolf from minutes before).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -129,7 +131,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Single player: serve a build (`python3 -m http.server 8125 -d public`), then
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`,
   `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, `boot.test.mjs` (from the title into a world),
-  `death.test.mjs` (where you rise again), `smoke.test.mjs` (chimney smoke, near and from 400 m),
+  `death.test.mjs` (where you rise again; a death that is no blow names itself; a bot test that finds you
+  fallen raises you first), `smoke.test.mjs` (chimney smoke, near and from 400 m),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
   closed seen from under it), `start.test.mjs` (a village grows round a fire
   lit at the start or 22 m off; no realm's town, at the start or founded in play, crowds a fire that has no town yet;

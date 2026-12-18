@@ -78,3 +78,25 @@ test('with soldiers at every fire you rise where none of them stands', { timeout
   await page.evaluate(`(${CLEAR})()`);
   assert.deepEqual(errors, []);
 });
+
+// Found by the bots on seed 31337: the drill after the battle test said "only 0 troops came", and the walk after it
+// logged a death to "wolves in the dark", though no wolf was there. The player had fallen before the drill and no one
+// raised them (the drill heals you, but a fallen player stays fallen), and the bots name a death by the last blow
+// taken, which a death that is no blow (lost to the deep) never changed: that wolf was the fight test's, minutes before.
+test('a death that is no blow (lost to the deep) names itself, not the last bite taken before it', { timeout: 60000 }, async () => {
+  const c = await page.evaluate(() => { const R = realmstead, P = R.player; P.cause = 'Wolves took you in the dark.'; R.die('You were lost to the deep.'); const c = P.cause; R.respawn(); return c; });
+  assert.equal(c, 'You were lost to the deep.');
+});
+
+test('a bot test that finds you fallen raises you first, and the report says so', { timeout: 180000 }, async () => {
+  const r = await page.evaluate(async () => {
+    const R = realmstead; R.die('A test.');
+    const rep = await R.bots.run({ fresh: false, tests: ['command'] });
+    return { res: rep.results.filter(x => x.test === 'command').map(x => [x.ok, x.info]), ev: rep.events.filter(e => e.kind === 'death').map(e => ({ before: e.before, cause: e.cause })), alive: R.player.alive };
+  });
+  assert.equal(r.res.length, 1);
+  assert.ok(r.res[0][0], 'the drill ran with you on your feet: ' + r.res[0][1]);
+  assert.deepEqual(r.ev, [{ before: 'command', cause: 'A test.' }]);
+  assert.equal(r.alive, true);
+  assert.deepEqual(errors, []);
+});

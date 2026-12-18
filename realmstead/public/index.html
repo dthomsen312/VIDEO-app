@@ -13925,7 +13925,7 @@ function sway(m){
 }
 function die(cause){
   if(pvpDuel){ net.toPeer(pvpDuel.uid,{t:'duel',op:'end',why:'drawn'}); pvpDuel=null; }
-  player.alive=false; player.rig.g.visible=false; if(player.boat){ player.boat=null; if(boatMesh) boatMesh.visible=false; }
+  player.alive=false; if(cause) player.cause=cause; player.rig.g.visible=false; if(player.boat){ player.boat=null; if(boatMesh) boatMesh.visible=false; }
   if(player.riding) dismount();
   // slain by another player: they take what you drop
   const killer=player.lastPvp&&performance.now()-player.lastPvp.t<4000?player.lastPvp.uid:null, loot={};
@@ -17863,6 +17863,7 @@ const BOTS=(()=>{
     try{
       if(o.fresh!==false){ newWorld(seed); hideOverlay('title'); $('hud').hidden=false; running=true; paused=false; await tick(30); }
       for(const k of list){
+        if(!player.alive){ release(); log('death',{at:placeName(player.x,player.z),x:Math.round(player.x),z:Math.round(player.z),cause:player.cause||'?',before:k}); respawn(); await tick(3); }
         const t0=performance.now(), g0=time; let r;
         try{ r=await T[k](); } catch(e){ if(e.message==='stopped') break; r={ok:false,info:'crashed: '+e.message,stack:(e.stack||'').split('\n').slice(0,3).join(' | ')}; }
         release(); r.test=k; r.ms=Math.round(performance.now()-t0); r.gameMin=+((time-g0)*DAY_SEC/60).toFixed(1); report.results.push(r);

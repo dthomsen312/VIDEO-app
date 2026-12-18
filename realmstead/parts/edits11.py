@@ -816,3 +816,14 @@ r("""if(p&&a.state!=="battle"){ const dx=p[0]-a.x, dz=p[1]-a.z, d=Math.hypot(dx,
 r("""else { a.route=astar(a.x,a.z,T.x,T.z,'caravan',45000)||[[a.x,a.z],[T.x,T.z]]; a.idx=0; }""","""else armyRoute(a,T.x,T.z);""")
 r("""  if(!guest){ armyT+=dt; if(armyT>=0.5){ armyTick(armyT); armyT=0; } }""","""  if(!guest){ armyT+=dt; if(armyT>=0.5){ armyTick(armyT); armyT=0; } if(ARMYJ.size) armyJobs(2); }""")
 r("""BEASTS,raiseArmy,""","""BEASTS,raiseArmy,armyJobs,armyPath,""")
+
+# (18 Dec, the bots on seed 31337) a drill that found the player fallen: "only 0 troops came", and the walk after it
+# logged a death to "wolves in the dark" with no wolf there. Nothing between two bot tests raised a fallen player (the
+# drill heals you, but a fallen player stays fallen and no troops come to one), and the bots name a death by the last
+# blow taken (player.cause), which a death that is no blow (lost to the deep) never set: that wolf was the fight
+# test's, minutes before. die() now names the death; the bots raise a fallen player before their next test, and log it.
+r("""  player.alive=false; player.rig.g.visible=false; if(player.boat){""","""  player.alive=false; if(cause) player.cause=cause; player.rig.g.visible=false; if(player.boat){""")
+r("""      for(const k of list){
+        const t0=performance.now(), g0=time; let r;""","""      for(const k of list){
+        if(!player.alive){ release(); log('death',{at:placeName(player.x,player.z),x:Math.round(player.x),z:Math.round(player.z),cause:player.cause||'?',before:k}); respawn(); await tick(3); }
+        const t0=performance.now(), g0=time; let r;""")
