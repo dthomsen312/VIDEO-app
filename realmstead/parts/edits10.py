@@ -147,3 +147,20 @@ function riseAt(){
 }
 function respawn(){
   let pt=riseAt();""")
+# (the critic's tenth point, "the first village as a landmark from spawn: raise its smoke above the horizon"; and a
+# town should look lived in) smoke from the chimneys of the homes whose fire is lit: parts/smoke.js
+r("""function* cityMeshGen(c,slice){""",rd('smoke.js')+"""function* cityMeshGen(c,slice){""")
+# a home notes where its chimney's pots end, as they are made
+r("""put(B,box,cx,top+0.07,cz+dz,0,0.86,0.14,0.76,'#5a534b',HR); for(const s of [-1,1]) put(B,box,cx+s*0.17,top+0.3,cz+dz,Math.PI/4,0.17,0.34,0.17,'#8e5c48',HR); }""",
+  """put(B,box,cx,top+0.07,cz+dz,0,0.86,0.14,0.76,'#5a534b',HR); for(const s of [-1,1]) put(B,box,cx+s*0.17,top+0.3,cz+dz,Math.PI/4,0.17,0.34,0.17,'#8e5c48',HR); h._chim=[cx,top+0.47,cz+dz]; }""")
+r("""  const houses=c.houses.slice();""","""  const houses=c.houses.slice(), SMc=[];""")
+r("""  for(const h of houses){ tile=tileOf(h.x,h.z); HB=h; HBM=at(h.x,h.y,h.z,h.ry); HTOP=h.fl>=4?11.4:h.fl===3?8.6:h.fl===2?5.8:3.0; houseParts(h,HBM,cutKind(h)?putH:put,fc); if(pause()){ yield; t0=performance.now(); } }""",
+  """  for(const h of houses){ tile=tileOf(h.x,h.z); HB=h; HBM=at(h.x,h.y,h.z,h.ry); HTOP=h.fl>=4?11.4:h.fl===3?8.6:h.fl===2?5.8:3.0; h._chim=null; houseParts(h,HBM,cutKind(h)?putH:put,fc);
+    if(h._chim){ const e=HBM.elements, q=h._chim; SMc.push({x:e[0]*q[0]+e[4]*q[1]+e[8]*q[2]+e[12],y:e[1]*q[0]+e[5]*q[1]+e[9]*q[2]+e[13],z:e[2]*q[0]+e[6]*q[1]+e[10]*q[2]+e[14],h,s:hash2(Math.round(h.x*7),Math.round(h.z*7),433)}); }
+    if(pause()){ yield; t0=performance.now(); } }""")
+r("""  if(!P.length){ swapOld(); return; }""","""  if(!P.length){ swapOld(); c.smoke=[]; SMOKE.dirty=true; return; }""")
+r("""  swapOld(); scene.add(grp); c.mesh=grp;""","""  swapOld(); scene.add(grp); c.mesh=grp; c.smoke=smokeLit(SMc); SMOKE.dirty=true;""")
+r("""meadowTick(dt); moteTick(dt);""","""meadowTick(dt); moteTick(dt); smokeTick(dt);""")
+r("""window.realmstead={die,respawn,""","""window.realmstead={smoke:SMOKE,die,respawn,""")
+# (for tests) raising your fire, stage by stage
+r("""  forceRule:()=>{ if(!player.fac) foundRealm(); },""","""  forceRule:()=>{ if(!player.fac) foundRealm(); }, upgradeTower, TIERS,""")
