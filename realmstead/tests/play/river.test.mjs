@@ -14,7 +14,7 @@ import { launch, waitReady, sleep } from '../online/harness.mjs';
 const URL = process.env.URL || 'http://127.0.0.1:8125/';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const INIT = join(HERE, '..', 'init.js');
-const SEEDS = [2024, 909, 4242];
+const SEEDS = [2024, 2, 4242];   // (seed 2: two walled river towns; 909 had one until new worlds began where a village can grow)
 let browser, page;
 const errors = [];
 
@@ -198,7 +198,7 @@ test('a world of version 23 loads exactly as it was', { timeout: 900000 }, async
   assert.deepEqual(errors, []);
 });
 
-// ---- on foot, in a world being played (seed 909: a walled river town) ----
+// ---- on foot, in a world being played (seed 2: a walled river town) ----
 async function startWorld(seed) {
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, seed);
   for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && realmstead.cities.some(c => c.rv24)))) break; await sleep(500); }

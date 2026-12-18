@@ -171,4 +171,47 @@ function platesTick(dt){
     sp.material.opacity=(1-smooth(p.far-2.5,p.far,dp))*(p.big?1:smooth(2.1,2.9,dp)); sp.visible=depth>0.05&&sp.material.opacity>0.01; }
 }""")
 r("""townBannerTick(); signpostTick(dt);""","""townBannerTick(); signpostTick(dt); platesTick(dt);""")
-r("""deckAt,smoke:SMOKE,""","""deckAt,smoke:SMOKE,SHOP_NAME,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),""")
+r("""deckAt,smoke:SMOKE,""","""deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),""")
+
+# ---- (the bots, 18 Dec, seed 909: "no town grew round your Town Square (ground too steep or crowded)") a realm grows
+# from its first fire, and most players light it near where they start; on about a third of seeds the start lay on a
+# mountainside where no town could ever grow round it. A new world now begins where a village could grow round a fire:
+# the rule playerTown asks (the land within a village's reach no more than 12 m above or below the fire out to half way,
+# 18 m to its edge, and dry), there and 6 m round it, for the few steps one takes before lighting it. A start that had
+# that room is where it was; and the start is saved with every world, so no saved or shared world moves ----
+r("""function findSpawn(){
+  for(let r=0;r<2400;r+=60){""","""function findSpawn(){ let first=null;
+  for(let r=0;r<2400;r+=60){""")
+r("""      if(landFrac(x,z,110,14)>=0.86&&landFrac(x,z,280,22)>=0.72&&landFrac(x,z,480,24)>=0.6) return {x:r2(x),z:r2(z)};
+    }
+  }
+  return findSite(0,0,10);
+}""","""      if(landFrac(x,z,110,14)>=0.86&&landFrac(x,z,280,22)>=0.72&&landFrac(x,z,480,24)>=0.6){ if(GEN<25||roomForVillage(x,z)) return {x:r2(x),z:r2(z)}; if(!first) first={x:r2(x),z:r2(z)}; }
+    }
+  }
+  return first||findSite(0,0,10);
+}
+// room for a village round a fire lit at (x, z) or a few steps from it, on the land as it is before any town or road
+function roomForVillage(x,z){ const K=cityK('village');
+  const fits=(fx,fz)=>{ const g0=heightAt(fx,fz); if(!(g0>1.5)) return false; let low=0;
+    for(const rr of [K.R*0.5,K.R]) for(let i=0;i<12;i++){ const b=i/12*6.283, h=heightAt(fx+Math.cos(b)*rr,fz+Math.sin(b)*rr); if(h<1&&++low>6) return false; if(Math.abs(h-g0)>(rr<K.R?12:18)) return false; }
+    return true; };
+  if(!fits(x,z)) return false;
+  for(let i=0;i<6;i++){ const b=i/6*6.283; if(!fits(x+Math.cos(b)*6,z+Math.sin(b)*6)) return false; }
+  return true; }""")
+
+# ---- (18 Dec, the bots) a fire burning low gives up the farmland round its town, never the town itself ----
+# Below a quarter of its wood a fire's claim shrinks (to 0.4 of it when nearly out), and the tall wall on the claim's
+# edge came with it, through the homes of the town round it: in the bots' runs of ten minutes, three seeds in four,
+# doors and stairs in the player's own town stood behind "realm wall" (seed 4242 at stage 11: at 12% fuel the wall ran
+# through 3 homes, at 2% through 13). A town's seat now never claims less than all its town has built and a lane of
+# about 3 m round it (townReach + 5): for a round town c.R+8, the wall about 7 m out from the town's edge (at a full fire
+# 15 m out). A square-built town (the Order of the Pale Sun's) sets round bastions out beyond its corners, 93 m from the
+# centre of a town: the wall on its claim (92 m) stood in them even at a full fire; its claim is now 98 m, fire full or
+# low. Not saved: worked out again.
+r("""  return (t.city?Math.max(T.radius,t.city.R+16):T.radius)*(f>=0.25?1:0.4+0.6*f/0.25);
+}""","""  const r=(t.city?Math.max(T.radius,t.city.R+16):T.radius)*(f>=0.25?1:0.4+0.6*f/0.25);
+  return t.city?Math.max(r,townReach(t.city)+5):r;
+}
+// how far from its centre a town's own works reach: its wall and the towers on it, or a square-built town's corner bastions
+const townReach=c=>c.grid?(c.K.wallH?(c.gS+3.4)*1.415+2.6:c.gS*1.415):c.R+3;""")

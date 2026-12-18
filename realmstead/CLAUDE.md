@@ -45,6 +45,12 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   The anvil is the only place to forge iron: an Iron Pickaxe (`inv.pickaxe` 2, twice the stone and ore a blow) and the
   sword, at a smithy's or a Blacksmith's shop's anvil. Name plates over shops, workstations and town services
   (`PLATES`, `plateOf`, `platesTick`): read near, gone from across the town, giving way to the prompt within reach.
+  A new world begins where a village can grow round the first fire (`findSpawn` asks `roomForVillage`: the Town
+  Square's own rule for a town, at the start and 6 m round it). A start that had room stays where it was; the start is
+  saved with every world, so no saved or shared world moves. A fire burning low gives up the farmland round its town,
+  never the town: a town's seat claims at least what the town has built and 5 m more (`claimRadius`, `townReach`: its
+  wall and towers, or a square-built town's corner bastions), so the realm wall on the claim's edge stays clear of its
+  homes, doors and walls.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -79,7 +85,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`,
   `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, `boot.test.mjs` (from the title into a world),
   `death.test.mjs` (where you rise again), `smoke.test.mjs` (chimney smoke, near and from 400 m),
-  `stations.test.mjs` (iron tools only at an anvil, the name plates), and `smooth.test.mjs`: a sprint through two towns where no
+  `stations.test.mjs` (iron tools only at an anvil, the name plates), `start.test.mjs` (a village grows round a fire
+  lit at the start; good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
+  own town as its fire burns low), and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):

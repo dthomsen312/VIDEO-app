@@ -1,0 +1,99 @@
+// Your realm's wall and your own town. Found by the bots, three seeds in four: in the town round their own Town Square
+// they could not get through some doors or up some stairs, with "realm wall" beside them. The fire had burned low over
+// the ten minutes of the run, and its claim, and the tall wall on the claim's edge, had shrunk through the town's homes.
+// A fire burning low still gives up land, but never its own town.
+// Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then
+//      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 realmstead/tests/play/realm.test.mjs
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { launch, waitReady, sleep } from '../online/harness.mjs';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+const URL = process.env.URL || 'http://127.0.0.1:8125/';
+const INIT = join(dirname(fileURLToPath(import.meta.url)), '..', 'init.js');
+let browser, page, T;
+const errors = [];
+
+before(async () => {
+  browser = await launch();
+  const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
+  await ctx.addInitScript({ path: INIT });
+  await ctx.addInitScript(() => { window.__noDraw = true; });
+  page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(String(e && e.stack || e).slice(0, 400)));
+  await page.goto(URL, { waitUntil: 'load', timeout: 180000 });
+  await waitReady(page);
+  await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, 4242);
+  for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden))) break; await sleep(500); }
+  await sleep(1000); await page.evaluate(() => __pump(5));
+  // a fire lit where the world began, raised to stage 11: a town of some fifty homes round it
+  T = await page.evaluate(() => {
+    const R = realmstead, P = R.player; R.INTRO.on = false;
+    P.x = R.spawn.x; P.z = R.spawn.z; P.y = R.groundAt(P.x, P.z); P.vx = P.vz = P.vy = 0;
+    R.give('wood', 20); const n0 = R.towers.length; P.build = 'torch'; R.cam.pitch = 0.5;
+    for (let k = 0; k < 8 && R.towers.length === n0; k++) { R.cam.yaw += 0.8; R.tryPlace('torch'); R.step(4, 1 / 30); }
+    P.build = null; const t = P.fac && R.towers.find(t => t.fac === P.fac); if (!t) return null;
+    while (t.tier < 11) { const N = R.TIERS[t.tier + 1]; for (const k in N.cost) R.give(k, N.cost[k]); R.upgradeTower(t); }
+    window.__fire = t; R.step(3, 1 / 30);
+    return { tier: t.tier, town: !!t.city, homes: t.city ? t.city.houses.filter(h => h.kind === 'house').length : 0, r: t.r };
+  });
+});
+after(async () => { if (browser) await browser.close(); });
+
+// the fire burned down to a share of what it holds; the realm's walls as they then stand: homes the wall runs through,
+// homes whose doorway (a step and a half out from the door) the wall stands in, and places where it runs into the
+// town's own wall or its towers
+const BURN = `(f, t) => { const R = realmstead, c = (t = t || window.__fire).city;
+  t.fuel = R.TIERS[t.tier].cap * f; R.step(3, 1 / 30); R.rebuildWalls();
+  const walls = new Set(); for (const L of R.wallsState().grid.values()) for (const w of L) if (w.wall) walls.add(w);
+  const inBox = (px, pz, o, hx, hz, rot) => { const dx = px - o.x, dz = pz - o.z, cc = Math.cos(rot), s = Math.sin(rot); return Math.abs(dx * cc - dz * s) <= hx && Math.abs(dx * s + dz * cc) <= hz; };
+  const cut = [], blocked = [];
+  for (const h of c.houses.filter(h => h.kind === 'house')) {
+    const cs = Math.cos(h.ry), sn = Math.sin(h.ry), door = { x: h.x + (h.doorX || 0) * cs + (h.d / 2 + 1.3) * sn, z: h.z - (h.doorX || 0) * sn + (h.d / 2 + 1.3) * cs };
+    let hit = false, blk = false;
+    for (const w of walls) { if (Math.hypot(w.x - h.x, w.z - h.z) > 30) continue;
+      for (let k = -4; k <= 4 && !hit; k++) if (inBox(w.x + Math.cos(w.rot) * w.hx * k / 4, w.z - Math.sin(w.rot) * w.hx * k / 4, h, h.w / 2, h.d / 2, h.ry)) hit = true;
+      if (inBox(door.x, door.z, w, w.hx + 0.6, w.hz + 0.6, w.rot)) blk = true; }
+    if (hit) cut.push([Math.round(h.x), Math.round(h.z)]); if (blk) blocked.push([Math.round(h.x), Math.round(h.z)]);
+  }
+  const into = [];
+  for (const w of walls) { if (Math.hypot(w.x - c.x, w.z - c.z) > c.R * 1.5 + 20) continue;
+    for (let k = -4; k <= 4; k++) { const px = w.x + Math.cos(w.rot) * w.hx * k / 4, pz = w.z - Math.sin(w.rot) * w.hx * k / 4;
+      if ((R.cityColsAt(px, pz) || []).some(o => o.wall && o.city === c && (o.post ? Math.hypot(px - o.x, pz - o.z) < (o.pr || 0.55) : inBox(px, pz, o, o.hx, o.hz, o.rot)))) { into.push([Math.round(px), Math.round(pz)]); break; } } }
+  return { f, r: +t.r.toFixed(1), cut, blocked, into }; }`;
+
+test('the setting: a town of your own round a fire at stage 11', () => {
+  assert.ok(T && T.tier === 11 && T.town, 'a town at stage 11: ' + JSON.stringify(T));
+  assert.ok(T.homes >= 30, 'homes: ' + T.homes);
+});
+
+test('as your fire burns low its claim shrinks, but the realm wall never runs through your town', async () => {
+  const full = await page.evaluate(`(${BURN})(1)`);
+  assert.deepEqual([full.cut, full.blocked, full.into], [[], [], []], 'at a full fire: ' + JSON.stringify(full));
+  for (const f of [0.12, 0.06, 0.02]) {
+    const b = await page.evaluate(`(${BURN})(${f})`);
+    assert.ok(b.r < full.r, 'the claim still shrinks as the fire burns low: ' + JSON.stringify([full.r, b.r]));
+    assert.deepEqual(b.cut, [], 'homes the realm wall runs through at ' + f * 100 + '% fuel: ' + JSON.stringify(b));
+    assert.deepEqual(b.blocked, [], 'doorways the realm wall stands in at ' + f * 100 + '% fuel: ' + JSON.stringify(b));
+    assert.deepEqual(b.into, [], 'places the realm wall runs into the town\'s own wall at ' + f * 100 + '% fuel: ' + JSON.stringify(b));
+  }
+  await page.evaluate(`(${BURN})(1)`);
+  assert.deepEqual(errors, []);
+});
+
+// the Order of the Pale Sun lays its towns out on a square grid, whose corners reach past the town's round size
+test('nor through a square-built town, or into its wall, as its fire burns low', async () => {
+  const has = await page.evaluate(() => { const c = realmstead.cities.find(c => c.grid && c.t && c.t.fac && c.houses.some(h => h.kind === 'house')); window.__grid = c ? c.t : null; return c ? { kind: c.kind, R: c.R, gS: c.gS, fac: c.t.fac } : null; });
+  assert.ok(has, 'a square-built town with a fire of its own in this world');
+  const full = await page.evaluate(`(${BURN})(1, window.__grid)`);
+  assert.deepEqual([full.cut, full.blocked, full.into], [[], [], []], 'at a full fire: ' + JSON.stringify(full));
+  for (const f of [0.12, 0.02]) {
+    const b = await page.evaluate(`(${BURN})(${f}, window.__grid)`);
+    assert.deepEqual(b.cut, [], 'homes the realm wall runs through at ' + f * 100 + '% fuel: ' + JSON.stringify([has, b]));
+    assert.deepEqual(b.blocked, [], 'doorways the realm wall stands in at ' + f * 100 + '% fuel: ' + JSON.stringify([has, b]));
+    assert.deepEqual(b.into, [], 'places the realm wall runs into the town\'s own wall at ' + f * 100 + '% fuel: ' + JSON.stringify([has, b]));
+  }
+  await page.evaluate(`(${BURN})(1, window.__grid)`);
+  assert.deepEqual(errors, []);
+});
