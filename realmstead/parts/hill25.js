@@ -31,7 +31,7 @@ function findHillSite25(x,z,kind,avoid){
   for(let r=0;r<=180;r+=15){ const n=r?Math.round(r/10):1;
     for(let k=0;k<n;k++){ const a=k/n*6.2832+r*0.13, px=r2(x+Math.cos(a)*r), pz=r2(z+Math.sin(a)*r);
       if(TAKEN23&&TAKEN23.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+R+270)) continue;   // (as far from the other towns as world23 asks)
-      if(CITIES.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+R+70)||(avoid&&Math.hypot(avoid.x-px,avoid.z-pz)<R+50)) continue;
+      if(CITIES.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+R+70)||(avoid&&Math.hypot(avoid.x-px,avoid.z-pz)<R+startGap23())) continue;
       const f=hillFit25(px,pz,R); if(!f) continue;
       const score=f.sd+Math.abs(f.s-0.22)*8+r*0.01;
       if(!best||score<best.score){ const k2=Math.min(1,HL25.keep/f.s); best={x:px,z:pz,h:r2(f.h),score,hl:[Math.round(f.gx*k2*1e4)/1e4,Math.round(f.gz*k2*1e4)/1e4]}; } } }

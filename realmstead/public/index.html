@@ -4411,7 +4411,7 @@ function findCitySite(x,z,kind,avoid){
       const a=k/n*6.2832+r*0.13, px=x+Math.cos(a)*r, pz=z+Math.sin(a)*r;
       if(heightAt(px,pz)<2.5) continue;
       if(TAKEN23&&TAKEN23.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+K.R+170)) continue;
-      if(CITIES.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+K.R+70)||(avoid&&Math.hypot(avoid.x-px,avoid.z-pz)<K.R+50)) continue;
+      if(CITIES.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+K.R+70)||(avoid&&Math.hypot(avoid.x-px,avoid.z-pz)<K.R+startGap23())) continue;
       if(GEN<14&&featuresIn(px-K.R-24,px+K.R+24,pz-K.R-24,pz+K.R+24).length) continue;
       let sum=0,sum2=0,n2=0,wet=0,inner=0,ni=0;
       for(const rr of [0,K.R*0.35,K.R*0.7,K.R,K.R+14]){ const m=rr?14:1; for(let i=0;i<m;i++){ const b=i/m*6.2832, h=heightAt(px+Math.cos(b)*rr,pz+Math.sin(b)*rr); if(h<1.5) wet++; sum+=h; sum2+=h*h; n2++; if(rr<=K.R){ inner+=h; ni++; } } }
@@ -10415,6 +10415,7 @@ function foundTown(f,cap){
     const s=findCitySite(cap.x+Math.cos(a)*dd,cap.z+Math.sin(a)*dd,kind,{x:player.x,z:player.z}); if(!s) continue;
     if(towers.some(t=>Math.hypot(t.x-s.x,t.z-s.z)<K.R+30)||structs.some(o=>o.type!=='vent'&&Math.hypot(o.x-s.x,o.z-s.z)<K.R+6)) continue;
     if(Math.hypot(s.x-player.x,s.z-player.z)<K.R+60) continue;
+    if(towers.some(o=>!o.city&&humanRealm(facById[o.fac])&&Math.hypot(o.x-s.x,o.z-s.z)<K.R+cityK('town').R+20)) continue;
     if(GEN>=14&&CITIES.some(c=>Math.hypot(c.x-s.x,c.z-s.z)<c.R+K.R+(GEN>=23?290:140))) continue;
     // (world version 22) a mountain trail the new town's ground reaches moves down or up with the ground, and the roads
     // round it are laid again on it, as when a town grows (the shelves are noted before the town is on the land)
@@ -11785,6 +11786,12 @@ function smooth23(Q){
 }
 // ---- where everything stands: chosen before anything is built ----
 let TAKEN23=null;
+// how far past its own reach a town keeps from the start. (18 Dec, the bots on seed 90210: "no town grew round your Town
+// Square") A Town Square grows a town only where no other town stands within the two towns' reach and 20 m more
+// (playerTown), and most players light their first fire a little way from the start, by the trees they cut. So the
+// towns chosen here keep a town's reach, those 20 m and 40 m more from the start: a fire lit anywhere within 40 m of it
+// has room for a town of its own. A realm founding a town later in play keeps 50 m from where the player stands, as before
+const startGap23=()=>TAKEN23?cityK('town').R+20+40:50;
 function world23(base){
   const S=spawnPt, sites=[], links=[]; TAKEN23=sites; const t0=performance.now();
   const free=(x,z,R,gap)=>sites.every(s=>Math.hypot(s.x-x,s.z-z)>s.R+R+gap);
@@ -12043,7 +12050,7 @@ function findRiverSite24(x,z,kind,avoid){
         cx=r2(cx); cz=r2(cz); const key=Math.round(cx/10)*100003+Math.round(cz/10); if(seen.has(key)) continue; seen.add(key);
         if(Math.hypot(cx-x,cz-z)>300||rawH(cx,cz)<1) continue;
         if(TAKEN23&&TAKEN23.some(c=>Math.hypot(c.x-cx,c.z-cz)<c.R+K.R+270)) continue;   // (as far from the other towns as world23 asks)
-        if(CITIES.some(c=>Math.hypot(c.x-cx,c.z-cz)<c.R+K.R+70)||(avoid&&Math.hypot(avoid.x-cx,avoid.z-cz)<K.R+50)) continue;
+        if(CITIES.some(c=>Math.hypot(c.x-cx,c.z-cz)<c.R+K.R+70)||(avoid&&Math.hypot(avoid.x-cx,avoid.z-cz)<K.R+startGap23())) continue;
         const v=river24Geo(cx,cz,kind,true); if(!v) continue;
         const h=r2(clamp(v.mean,2.2,2.8)), score=v.sd+Math.abs(v.mean-h)*0.6+Math.hypot(cx-x,cz-z)*0.012;   // (a river town lies low, its quays a man's height or so above the water)
         if(!best||score<best.score) best={x:cx,z:cz,h,score,rv:1}; } } }
@@ -12226,7 +12233,7 @@ function findHillSite25(x,z,kind,avoid){
   for(let r=0;r<=180;r+=15){ const n=r?Math.round(r/10):1;
     for(let k=0;k<n;k++){ const a=k/n*6.2832+r*0.13, px=r2(x+Math.cos(a)*r), pz=r2(z+Math.sin(a)*r);
       if(TAKEN23&&TAKEN23.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+R+270)) continue;   // (as far from the other towns as world23 asks)
-      if(CITIES.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+R+70)||(avoid&&Math.hypot(avoid.x-px,avoid.z-pz)<R+50)) continue;
+      if(CITIES.some(c=>Math.hypot(c.x-px,c.z-pz)<c.R+R+70)||(avoid&&Math.hypot(avoid.x-px,avoid.z-pz)<R+startGap23())) continue;
       const f=hillFit25(px,pz,R); if(!f) continue;
       const score=f.sd+Math.abs(f.s-0.22)*8+r*0.01;
       if(!best||score<best.score){ const k2=Math.min(1,HL25.keep/f.s); best={x:px,z:pz,h:r2(f.h),score,hl:[Math.round(f.gx*k2*1e4)/1e4,Math.round(f.gz*k2*1e4)/1e4]}; } } }

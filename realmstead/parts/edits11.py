@@ -696,3 +696,16 @@ r("""  T.shop=async()=>{
       a.run(); return {ok:(inv.bread||0)>b, info:'bought bread'+(had?'':' (as an ally of '+((facById[c.t.fac]||{}).name||'its realm')+')')};
     } finally { if(!had) delete pacts[pk]; }
   };""")
+
+# ---- (18 Dec, the bots on seed 90210: "no town grew round your Town Square") a new world's towns keep room for a town of
+# the player's own round a fire lit anywhere within 40 m of the start (startGap23 in parts/roads23.js, asked by the river
+# and hill sites too). Only new worlds: every town's place is saved with its world, and so is the start ----
+r("""(avoid&&Math.hypot(avoid.x-px,avoid.z-pz)<K.R+50)) continue;""","""(avoid&&Math.hypot(avoid.x-px,avoid.z-pz)<K.R+startGap23())) continue;""")
+
+# ---- (18 Dec, #40) a realm founding a town in its lands leaves room for a town round every fire of a player's realm that
+# has none yet: a Town Square grows one only with no other town within the two towns' reach and 20 m more (playerTown).
+# Measured over forty days of growth in six worlds: one realm's new town in 73 stood within that of such a fire ----
+r("""    if(Math.hypot(s.x-player.x,s.z-player.z)<K.R+60) continue;
+""","""    if(Math.hypot(s.x-player.x,s.z-player.z)<K.R+60) continue;
+    if(towers.some(o=>!o.city&&humanRealm(facById[o.fac])&&Math.hypot(o.x-s.x,o.z-s.z)<K.R+cityK('town').R+20)) continue;
+""")

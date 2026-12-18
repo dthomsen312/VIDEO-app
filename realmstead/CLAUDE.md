@@ -47,7 +47,10 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   (`PLATES`, `plateOf`, `platesTick`): read near, gone from across the town, giving way to the prompt within reach.
   A new world begins where a village can grow round the first fire (`findSpawn` asks `roomForVillage`: the Town
   Square's own rule for a town, at the start and 6 m round it). A start that had room stays where it was; the start is
-  saved with every world, so no saved or shared world moves. A fire burning low gives up the farmland round its town,
+  saved with every world, so no saved or shared world moves. The realms' towns of a new world keep room round the start
+  for a town of your own (`startGap23`: a town's reach and 60 m past each one's own), so a fire lit within 40 m of the
+  start can grow one; every town's place is saved with its world. A realm founding a town in play leaves that room round
+  every fire of a player's realm that has no town yet (`foundTown`). A fire burning low gives up the farmland round its town,
   never the town: a town's seat claims at least what the town has built and 5 m more (`claimRadius`, `townReach`: its
   wall and towers, or a square-built town's corner bastions), so the realm wall on the claim's edge stays clear of its
   homes, doors and walls. A gate shut on you (sworn to another realm) keeps you out but never in: from the town side of it
@@ -114,7 +117,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, `boot.test.mjs` (from the title into a world),
   `death.test.mjs` (where you rise again), `smoke.test.mjs` (chimney smoke, near and from 400 m),
   `stations.test.mjs` (iron tools only at an anvil, the name plates), `start.test.mjs` (a village grows round a fire
-  lit at the start; good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
+  lit at the start or 22 m off; no realm's town, at the start or founded in play, crowds a fire that has no town yet;
+  good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
   own town as its fire burns low), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
   the whole way), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`
   (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in), `squads.test.mjs`

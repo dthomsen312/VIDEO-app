@@ -38,6 +38,12 @@ function smooth23(Q){
 }
 // ---- where everything stands: chosen before anything is built ----
 let TAKEN23=null;
+// how far past its own reach a town keeps from the start. (18 Dec, the bots on seed 90210: "no town grew round your Town
+// Square") A Town Square grows a town only where no other town stands within the two towns' reach and 20 m more
+// (playerTown), and most players light their first fire a little way from the start, by the trees they cut. So the
+// towns chosen here keep a town's reach, those 20 m and 40 m more from the start: a fire lit anywhere within 40 m of it
+// has room for a town of its own. A realm founding a town later in play keeps 50 m from where the player stands, as before
+const startGap23=()=>TAKEN23?cityK('town').R+20+40:50;
 function world23(base){
   const S=spawnPt, sites=[], links=[]; TAKEN23=sites; const t0=performance.now();
   const free=(x,z,R,gap)=>sites.every(s=>Math.hypot(s.x-x,s.z-z)>s.R+R+gap);

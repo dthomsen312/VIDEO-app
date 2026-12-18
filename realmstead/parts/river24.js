@@ -73,7 +73,7 @@ function findRiverSite24(x,z,kind,avoid){
         cx=r2(cx); cz=r2(cz); const key=Math.round(cx/10)*100003+Math.round(cz/10); if(seen.has(key)) continue; seen.add(key);
         if(Math.hypot(cx-x,cz-z)>300||rawH(cx,cz)<1) continue;
         if(TAKEN23&&TAKEN23.some(c=>Math.hypot(c.x-cx,c.z-cz)<c.R+K.R+270)) continue;   // (as far from the other towns as world23 asks)
-        if(CITIES.some(c=>Math.hypot(c.x-cx,c.z-cz)<c.R+K.R+70)||(avoid&&Math.hypot(avoid.x-cx,avoid.z-cz)<K.R+50)) continue;
+        if(CITIES.some(c=>Math.hypot(c.x-cx,c.z-cz)<c.R+K.R+70)||(avoid&&Math.hypot(avoid.x-cx,avoid.z-cz)<K.R+startGap23())) continue;
         const v=river24Geo(cx,cz,kind,true); if(!v) continue;
         const h=r2(clamp(v.mean,2.2,2.8)), score=v.sd+Math.abs(v.mean-h)*0.6+Math.hypot(cx-x,cz-z)*0.012;   // (a river town lies low, its quays a man's height or so above the water)
         if(!best||score<best.score) best={x:cx,z:cz,h,score,rv:1}; } } }
