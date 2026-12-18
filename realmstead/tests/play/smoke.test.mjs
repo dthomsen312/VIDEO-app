@@ -45,8 +45,9 @@ before(async () => {
   for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden))) break; await sleep(500); }
   await sleep(1000); await page.evaluate(() => __pump(5));
   SPAWN = await page.evaluate(() => { const P = realmstead.player; return { x: P.x, z: P.z }; });
-  // a clear day
-  await page.evaluate(() => { const R = realmstead; R.setTime(Math.floor(R.time) + 0.45); __pump(3); });
+  // a clear day: the hour alone is not enough, for moving the clock on rolls the weather again, and rain or snow
+  // rightly lays the smoke low and hides it in the haze (from 400 m it would no longer show clearly)
+  await page.evaluate(() => { const R = realmstead; R.setTime(Math.floor(R.time) + 0.45); const w = R.weather; w.kind = 'clear'; w.until = R.time + 1; w.amt = 0; __pump(3); });
 });
 after(async () => { if (browser) await browser.close(); });
 
