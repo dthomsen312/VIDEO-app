@@ -462,3 +462,7 @@ r("""      if(groundAt(m.x,m.z)<-1.3&&!frozen()) wet++;""",
 r("""    let stuck=0, wet=0, inWall=0, n=0; const where={};""","""    let stuck=0, wet=0, inWall=0, n=0, wetAt=''; const where={};""")
 r("""    return {ok:stuck<=Math.max(2,n*0.05)&&inWall<=Math.max(1,n*0.03), info:n+' folk: '+stuck+' stuck'+(stuck?' ('+Object.entries(where).map(([k,v])=>v+' in '+k).join(', ')+')':'')+', '+wet+' in deep water, '+inWall+' inside walls'};""",
   """    return {ok:stuck<=Math.max(2,n*0.05)&&inWall<=Math.max(1,n*0.03)&&wet<=Math.max(1,n*0.03), info:n+' folk: '+stuck+' stuck'+(stuck?' ('+Object.entries(where).map(([k,v])=>v+' in '+k).join(', ')+')':'')+', '+wet+' in deep water'+(wet?' (first at '+wetAt+')':'')+', '+inWall+' inside walls'};""")
+# ---- (18 Dec, the bots' roads test) a road from a mountain path's foot is tried before it is laid (parts/roads23.js,
+# spurStep23): the test hooks count the roads refused (n), the feet left without one (lost), and keep where each was refused
+# when asked to (log) ----
+r("""bots:BOTS,realmsGrow,""","""bots:BOTS,spurStep23,realmsGrow,""")

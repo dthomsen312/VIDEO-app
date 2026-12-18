@@ -65,6 +65,10 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   and an order counts the squad first (`squadIndex`), so no two men make for one place. A fire's guards walk their round on
   the fire's own ground (`landward`: a point with water between it and the fire comes back to the dry ground before the
   water), and no one is set down over deep water (`dryNear`, in `spawnUnit`: the nearest dry ground with nothing on it).
+  A road from a mountain path's foot is laid on trial first (`spurStep23` in `roads23.js`: laid and eased as the roads
+  are, the ground along it measured, the land put back): one with a step a walker could not climb, or a cliff by the bots'
+  roads test, is searched for again round that place, setting off from the foot another way or meeting another road, and
+  a foot hemmed in by banks on every side is left without a road. Only new worlds: roads are saved with every world.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -106,7 +110,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in), `squads.test.mjs`
   (your troops' lines and ranks on a beach stay on land, a man left in deep water walks out, and no one steps off a deck
   into the water), `guards.test.mjs` (a fire's guards in a river town keep out of the river, and no one is set down
-  over deep water), and `smooth.test.mjs`: a sprint through two towns where no
+  over deep water), `spurs.test.mjs` (no cliff on the roads from the mountain paths' feet, and most feet still joined to
+  the roads), and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):

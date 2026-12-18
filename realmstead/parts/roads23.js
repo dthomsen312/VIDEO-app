@@ -9,22 +9,24 @@ const SPREAD23={dom:1330,vael:1010,sun:760,hollow:390}, G23=12, WAYD=[[1,0],[0,1
 // (the land's height is kept on a grid of six metres, shared by every search until the land changes)
 let HC23=new Map(), HCn=-1; const h23=(a,b)=>{ const k=(a+32768)*65536+(b+32768); let h=HC23.get(k); if(h===undefined){ h=heightAt(a*6,b*6); HC23.set(k,h); } return h; };
 function way23(...a){ const G=way23Gen(...a); let r=G.next(); while(!r.done) r=G.next(); return r.value; }
-function* way23Gen(x0,z0,x1,z1,H,avoid,lim,onr){   // (a slice at a time, so laying roads in play never holds up a frame)
+// (hard(x,z): ground it may not cross, nor step over between two cells, even near its two ends, which avoid leaves open;
+// only the two ends themselves are)
+function* way23Gen(x0,z0,x1,z1,H,avoid,lim,onr,hard){   // (a slice at a time, so laying roads in play never holds up a frame)
   const cv=CITIES.length*7+SEED*64; if(HCn!==cv||HC23.size>900000){ HC23=new Map(); HCn=cv; }
   const S=G23, si=Math.round(x0/S), sj=Math.round(z0/S), key=(i,j)=>(i+8192)*16384+(j+8192), cell=new Map(), tx=Math.round(x1/S), tz=Math.round(z1/S);
-  const at=(i,j)=>{ const k=key(i,j); let c=cell.get(k); if(c===undefined){ const x=i*S, z=j*S, ends=(Math.abs(i-si)<3&&Math.abs(j-sj)<3)||(Math.abs(i-tx)<3&&Math.abs(j-tz)<3); c=avoid&&!ends&&avoid(x,z)?null:{h:h23(i*2,j*2),n:1+0.5*vnoise(x/90+3.1,z/90-7.7,77),r:onr?onr(x,z):1}; cell.set(k,c); } return c; };
+  const at=(i,j)=>{ const k=key(i,j); let c=cell.get(k); if(c===undefined){ const x=i*S, z=j*S, ends=(Math.abs(i-si)<3&&Math.abs(j-sj)<3)||(Math.abs(i-tx)<3&&Math.abs(j-tz)<3); c=(avoid&&!ends&&avoid(x,z))||(hard&&!(i===si&&j===sj)&&!(i===tx&&j===tz)&&hard(x,z))?null:{h:h23(i*2,j*2),n:1+0.5*vnoise(x/90+3.1,z/90-7.7,77),r:onr?onr(x,z):1}; cell.set(k,c); } return c; };
   const step=(a,b,d)=>{ const s=Math.abs(a.h-b.h)/d; if(s>0.62) return Infinity; let c=d*(1+s*5+s*s*110); const lo=Math.min(a.h,b.h); if(lo<0.4){ if(lo<-7) return Infinity; c*=4+Math.max(0,-lo)*2.5; } return c*b.n*b.r; };
   const g=new Map(), came=new Map(), open=new Heap(), hf=(i,j)=>Math.hypot(tx-i,tz-j)*S*(onr?0.62:1); g.set(key(si,sj),0); open.push([hf(si,sj),si,sj]); let it=0, found=false;
   while(open.size&&it++<(lim||30000)){ if((it&127)===0) yield; const [f,i,j]=open.pop(), k=key(i,j), gc=g.get(k); if(f-hf(i,j)>gc+1e-6) continue; if(i===tx&&j===tz){ found=true; break; }
     const A=at(i,j); if(!A) continue;
-    for(const [di,dj] of WAYD){ const ni=i+di, nj=j+dj, B=at(ni,nj); if(!B) continue; let c; const d=Math.hypot(di,dj)*S;
+    for(const [di,dj] of WAYD){ const ni=i+di, nj=j+dj, B=at(ni,nj); if(!B) continue; if(hard&&(hard((i+di/4)*S,(j+dj/4)*S)||hard((i+di/2)*S,(j+dj/2)*S)||hard((i+di*0.75)*S,(j+dj*0.75)*S))) continue; let c; const d=Math.hypot(di,dj)*S;
       if(Math.abs(di)+Math.abs(dj)===3){ const hm=h23(i*2+di,j*2+dj), M={h:hm,n:B.n,r:B.r}; c=step(A,M,d/2)+step(M,B,d/2); } else c=step(A,B,d);
       if(c===Infinity) continue; const nk=key(ni,nj), ng=gc+c, o=g.get(nk); if(o===undefined||ng<o){ g.set(nk,ng); came.set(nk,k); open.push([ng+hf(ni,nj),ni,nj]); } } }
   way23.it=it; if(!found) return null;
   let P=[], k=key(tx,tz); while(k!==undefined){ const i=Math.floor(k/16384)-8192, j=k-(i+8192)*16384-8192; P.push([i*S,j*S]); k=came.get(k); } P.reverse(); P[0]=[x0,z0]; P[P.length-1]=[x1,z1]; if(P.length<2) P=[[x0,z0],[x1,z1]];
   P.cost=g.get(key(tx,tz));
   // pull it taut where a straight line is as easy, then round its corners
-  const lineCost=(a,b)=>{ const L=Math.hypot(b[0]-a[0],b[1]-a[1]), n=Math.max(1,Math.ceil(L/8)); let c=0, q={h:H(a[0],a[1]),n:1,r:1}; for(let s=1;s<=n;s++){ const x=lerp(a[0],b[0],s/n), z=lerp(a[1],b[1],s/n); if(avoid&&s<n&&avoid(x,z)) return Infinity; const w={h:H(x,z),n:1+0.5*vnoise(x/90+3.1,z/90-7.7,77),r:onr?onr(x,z):1}, e=step(q,w,L/n); if(e===Infinity) return Infinity; c+=e; q=w; } return c; };
+  const lineCost=(a,b)=>{ const L=Math.hypot(b[0]-a[0],b[1]-a[1]), n=Math.max(1,Math.ceil(L/8)); let c=0, q={h:H(a[0],a[1]),n:1,r:1}; for(let s=1;s<=n;s++){ const x=lerp(a[0],b[0],s/n), z=lerp(a[1],b[1],s/n); if(s<n&&((avoid&&avoid(x,z))||(hard&&hard(x,z)))) return Infinity; const w={h:H(x,z),n:1+0.5*vnoise(x/90+3.1,z/90-7.7,77),r:onr?onr(x,z):1}, e=step(q,w,L/n); if(e===Infinity) return Infinity; c+=e; q=w; } return c; };
   const Q=[P[0]], sc=[]; const SC=q=>sc[q]===undefined?(sc[q]=lineCost(P[q],P[q+1])):sc[q]; let i=0; while(i<P.length-1){ let best=i+1; for(let j=Math.min(P.length-1,i+7);j>i+1;j--){ let pc=0; for(let q=i;q<j;q++) pc+=SC(q); const lc=lineCost(P[i],P[j]); if(lc<Infinity&&lc<=pc*1.04){ best=j; break; } } Q.push(P[best]); i=best; yield; }
   return smooth23(Q);
 }
@@ -86,13 +88,21 @@ function* road23Gen(job){
   const near23=(x,z)=>{ for(const s of structs) if(s.type!=='vent'&&!s.city&&Math.abs(s.x-x)<9&&Math.abs(s.z-z)<9&&!(s.x===job.x&&s.z===job.z)&&!(s.x===job.tx&&s.z===job.tz)) return true; return false; };
   const onr=(x,z)=>{ const i=Math.round(x/CELL), j=Math.round(z/CELL); let on=1; for(const [a,b] of [[0,0],[2,0],[-2,0],[0,2],[0,-2],[4,0],[-4,0],[0,4],[0,-4]]){ const k=gk(i+a,j+b), v=roadH.get(k); if(v&&v[3]) return Math.abs(v[0]-heightAt((i+a)*CELL,(j+b)*CELL))>1.5?45:4; if(a*a+b*b<9&&trails.has(k)) on=0.5; } return on; };   // (a mountain trail's shelf is crossed, never followed)
   let pre=null, post=null, s, t; const A=job.a!==undefined?CITIES[job.a]:cityOf(job.x,job.z,4); let B=job.b!==undefined?CITIES[job.b]:job.tx!==undefined?cityOf(job.tx,job.tz,4):null;
+  // (the nearest road that isn't this town's own street end, nor within 40 m of a place in skip)
+  const nearest=skip=>{ let bd=1e9, b=null; for(const r of roads){ if(r.mtn) continue; for(let k=0;k<r.pts.length;k+=3){ const p=r.pts[k], d=Math.hypot(p[0]-job.x,p[1]-job.z); if(d<bd&&!(A&&Math.hypot(p[0]-A.x,p[1]-A.z)<A.R+60)&&!skip.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<40)){ bd=d; b=p; } } } return [b,bd]; };
   if(job.b===undefined&&job.tx===undefined){ // to the nearest road that isn't this town's own street end
-    let bd=1e9; for(const r of roads){ if(r.mtn) continue; for(let k=0;k<r.pts.length;k+=3){ const p=r.pts[k], d=Math.hypot(p[0]-job.x,p[1]-job.z); if(d<bd&&!(A&&Math.hypot(p[0]-A.x,p[1]-A.z)<A.R+60)){ bd=d; t=p; } } }
+    let bd; [t,bd]=nearest([]);
     if(!t||bd<9) return; if(bd>1500) return; }
   else t=B?[B.x,B.z]:[job.tx,job.tz];
   if(A){ const e=exitTo23(A,job.ga,t[0],t[1]); if(!e) return; pre=out23(A,e); s=pre[pre.length-1]; } else s=[job.x,job.z];
   if(B&&B!==A){ const e=exitTo23(B,job.gb,s[0],s[1]); if(e){ post=out23(B,e).reverse(); t=post[0]; } }
-  const w=yield* way23Gen(s[0],s[1],t[0],t[1],heightAt,avoid,job.join||job.b!==undefined?150000:60000,onr); if(!w) return; yield;
+  // (18 Dec) from a mountain path's foot the road is first laid and eased on trial (spurStep23). One with a step in it is
+  // searched for again, three times at most, round the place where the step was; a step by the foot sets it off another
+  // way, straight for 16 m (a quarter turn one way, then the other, then straight back); a step where it meets the road
+  // takes it to another road. Then the foot is left without a road
+  const holes=[], skip=[], hard=(x,z)=>holes.some(h=>(h[0]-x)*(h[0]-x)+(h[1]-z)*(h[1]-z)<100); let away=null, turn=0;
+  for(let tries=0;;tries++){
+  const w=yield* way23Gen(s[0],s[1],t[0],t[1],heightAt,avoid,job.join||job.b!==undefined?150000:60000,onr,holes.length?hard:undefined); if(!w) return; yield;
   // (where the straight run from a gate meets the open road, one easy curve and no corner)
   const ease=(P,Q)=>{ const k=Math.min(6,P.length-3,Q.length-2); if(k<2) return P.slice(0,-1).concat(Q); const a=P[P.length-1-k], c=P[P.length-1], b=Q[k], M=[]; const n=Math.max(3,Math.round((Math.hypot(c[0]-a[0],c[1]-a[1])+Math.hypot(b[0]-c[0],b[1]-c[1]))/4.4)); for(let i=1;i<n;i++){ const u=i/n, v=1-u; M.push([r2(v*v*a[0]+2*u*v*c[0]+u*u*b[0]),r2(v*v*a[1]+2*u*v*c[1]+u*u*b[1])]); } return P.slice(0,P.length-k).concat(M,Q.slice(k)); };
   let full=pre?ease(pre,w):w; if(post) full=ease(full,post);
@@ -102,7 +112,61 @@ function* road23Gen(job){
   const on=full.map(hit), runs=[]; let a=-1; for(let k=0;k<=full.length;k++){ const free=k<full.length&&!on[k]; if(free&&a<0) a=k; else if(!free&&a>=0){ runs.push([a,k-1]); a=-1; } }
   // (a touch of road shorter than 40 m is a crossing, not a shared way)
   const M=[]; for(const q of runs){ const l=M[M.length-1]; if(l&&q[0]-l[1]<10) l[1]=q[1]; else M.push(q.slice()); }
-  for(const [i0,i1] of M){ if(i1-i0<4) continue; const P=full.slice(i0,i1+1); if(i0>0&&on[i0-1]) P.unshift(on[i0-1]); if(i1<full.length-1&&on[i1+1]) P.push(on[i1+1]); const r=addRoad(P,A?[A.x,A.z]:[job.x,job.z]); if(job.b!==undefined) r.hw=1; }
+  const lay=[]; for(const [i0,i1] of M){ if(i1-i0<4) continue; const P=full.slice(i0,i1+1); if(i0>0&&on[i0-1]) P.unshift(on[i0-1]); if(i1<full.length-1&&on[i1+1]) P.push(on[i1+1]); lay.push(P); }
+  if(job.foot){ let bad=null; for(const P of lay){ bad=yield* spurStep23(P); if(bad) break; } if(bad){ spurStep23.n=(spurStep23.n||0)+1; if(spurStep23.log) spurStep23.log.push({x:job.x,z:job.z,t:tries,bad:bad.map(Math.round),to:t.map(Math.round),from:s.map(Math.round),n:full.length,lay:lay.map(P=>P.length)}); if(tries>=3){ spurStep23.lost=(spurStep23.lost||0)+1; return; } holes.push(bad);
+    if(!A&&Math.hypot(bad[0]-job.x,bad[1]-job.z)<24){ if(away===null) away=Math.atan2(bad[1]-job.z,bad[0]-job.x); const a=away+[Math.PI/2,-Math.PI/2,Math.PI][Math.min(2,turn++)]; pre=[]; for(let i=0;i<=4;i++) pre.push([r2(job.x+Math.cos(a)*i*4),r2(job.z+Math.sin(a)*i*4)]); s=pre[4]; }
+    else if(Math.hypot(bad[0]-t[0],bad[1]-t[1])<24){ skip.push(bad); const [n,bd]=nearest(skip); if(!n||bd>1500){ spurStep23.lost=(spurStep23.lost||0)+1; return; } t=n; }
+    yield; continue; } yield; }
+  for(const P of lay){ const r=addRoad(P,A?[A.x,A.z]:[job.x,job.z]); if(job.b!==undefined) r.hw=1; }
+  return; }
+}
+// ---- (18 Dec) a road tried before it is laid ----
+// Seed 909's road from a mountain path's foot stepped 4.6 m down onto another path's shelf four metres off; seed 3's
+// crossed a stack of one path's hairpins; seed 17's climbed the bank its own path's foot was cut into (the bots' roads
+// test: 11 cliffs on 6 of 21 seeds, every one on such a road). The way was found across the bare land on a 12 m grid, blind
+// to the shelves the paths cut, and no road paints over a shelf or eases it. So the road is laid on trial and eased as the
+// roads are once all are laid (smoothGen: a cell within 0.75 m of each neighbour, a path's shelf, a town's ground and the
+// roads already there standing as they are), the ground along it measured, and the land put back as it was. Returns the
+// first place with a step a walker could not climb (more than a metre in a metre) or a cliff by the bots' roads test (more
+// than 2.2 m and steeper than 1 in 1 between two of its points), or null.
+// A road laid over open land is smooth by its making (its height an average along it, level across), so a step can only be
+// where it comes near something already there: a road, a path's shelf, a town. Only those stretches are tried, each with
+// 48 m of the road either side, a stretch of 40 points a slice (a whole road at once took up to 90 ms, and roads are laid while you play)
+function* spurStep23(P){
+  const O=[[0,0],[4,0],[-4,0],[0,4],[0,-4],[3,3],[3,-3],[-3,3],[-3,-3],[8,0],[-8,0],[0,8],[0,-8],[6,6],[6,-6],[-6,6],[-6,-6]];
+  const near=([x,z])=>(CITIES.length&&cityOf(x,z,12))||O.some(([a,b])=>roadH.has(gk(Math.round((x+a)/CELL),Math.round((z+b)/CELL))));
+  const W=[]; for(let k=0;k<P.length;k++) if(near(P[k])){ const a=Math.max(0,k-12), b=Math.min(P.length-1,k+12), l=W[W.length-1]; if(l&&a<=l[1]+1) l[1]=b; else W.push([a,b]); }
+  // (measured 40 points at a time, but for the 8 at either end where it was cut out of the road: a stretch's own height is
+  // the road's only six points in from a cut, and the ground at a point is laid from the road 7 m round it)
+  let bad=null; for(const [a,b] of W){ const lo=a?a+8:0, hi=b<P.length-1?b-8:b;
+    for(let c=lo;c<hi;c+=40){ const e=Math.min(hi,c+40), s0=Math.max(a,c-8), s1=Math.min(b,e+8), t0=performance.now();
+    bad=spurPart23(P.slice(s0,s1+1),c-s0,s1-e);
+    const ms=performance.now()-t0; spurStep23.ms=(spurStep23.ms||0)+ms; spurStep23.max=Math.max(spurStep23.max||0,ms); spurStep23.calls=(spurStep23.calls||0)+1; if(spurStep23.all) spurStep23.all.push(ms);
+    if(bad) return bad; yield; } }
+  return null;
+}
+// (one stretch: laid, eased, measured but for m0 points at its start and m1 at its end, and taken up again)
+function spurPart23(P,m0,m1){
+  const snap=new Map(), SH=ROAD_SH;
+  for(let k=0;k<P.length-1;k++){ const [ax,az]=P[k], [bx,bz]=P[k+1];
+    for(let i=Math.floor((Math.min(ax,bx)-SH)/CELL);i<=Math.ceil((Math.max(ax,bx)+SH)/CELL);i++) for(let j=Math.floor((Math.min(az,bz)-SH)/CELL);j<=Math.ceil((Math.max(az,bz)+SH)/CELL);j++){ const q=gk(i,j); if(!snap.has(q)) snap.set(q,roadH.get(q)); } }
+  flattenRoad(P,null,false);
+  const C=[], at=new Map(); for(const [q,o] of snap){ const v=roadH.get(q); if(v&&v!==o&&!v[3]&&v[1]>=0.3){ at.set(q,C.length); C.push(q); } }
+  const N=C.length, val=new Float64Array(N), nb=new Int32Array(N*4), fx=new Float64Array(N*4), D4=[[1,0],[0,1],[-1,0],[0,-1]];
+  for(let n=0;n<N;n++){ val[n]=roadH.get(C[n])[0]; const [i,j]=gkDecode(C[n]);
+    for(let d=0;d<4;d++){ const q=gk(i+D4[d][0],j+D4[d][1]), m=at.get(q); nb[n*4+d]=m===undefined?-1:m; fx[n*4+d]=NaN;
+      if(m===undefined){ const v=roadH.get(q), x=(i+D4[d][0])*CELL, z=(j+D4[d][1])*CELL; if(v&&!v[3]&&v[1]>=0.3) fx[n*4+d]=v[0]; else if((v&&v[3]&&v[1]>=0.3)||(CITIES.length&&cityOf(x,z,10))) fx[n*4+d]=groundAt(x,z); } } }
+  for(let it=0;it<200;it++){ let moved=0;
+    for(let n=0;n<N;n++) for(let d=0;d<4;d++){ const m=nb[n*4+d], hn=m<0?fx[n*4+d]:val[m]; if(hn!==hn) continue; const diff=val[n]-hn; if(Math.abs(diff)<=0.75) continue;
+      const ex=(Math.abs(diff)-0.75)*Math.sign(diff); if(m<0) val[n]-=ex; else { val[n]-=ex/2; val[m]+=ex/2; } moved++; }
+    if(!moved) break; }
+  for(let n=0;n<N;n++) roadH.get(C[n])[0]=val[n];
+  let bad=null; const town=(x,z)=>CITIES.some(c=>Math.hypot(c.x-x,c.z-z)<c.R+4);
+  for(let k=m0+1;k<P.length-m1&&!bad;k++){ const [ax,az]=P[k-1], [bx,bz]=P[k]; if(town(ax,az)||town(bx,bz)) continue;
+    const L=Math.hypot(bx-ax,bz-az)||1, ga=groundAt(ax,az), gb=groundAt(bx,bz); if(Math.abs(gb-ga)>2.2&&Math.abs(gb-ga)/L>1.0){ bad=[bx,bz]; break; }
+    const n=Math.max(1,Math.ceil(L)); let g0=ga; for(let s=1;s<=n;s++){ const x=lerp(ax,bx,s/n), z=lerp(az,bz,s/n), g=groundAt(x,z); if(Math.abs(g-g0)>L/n){ bad=[x,z]; break; } g0=g; } }
+  for(const [q,o] of snap){ if(o===undefined) roadH.delete(q); else roadH.set(q,o); } psCache.clear();
+  return bad;
 }
 // ---- the way by road, for carts, armies and travellers: along the roads themselves, and through the gates ----
 let NET23=null;
