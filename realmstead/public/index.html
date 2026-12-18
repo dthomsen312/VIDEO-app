@@ -17318,7 +17318,10 @@ const BOTS=(()=>{
         if(best){ place(best[0],best[1]); await tick(10); } }
       const w=await goTo(c.anchor.x,c.anchor.z,{label:'Travelling to '+nm,r:3});
       if(!w.ok){ fails++; res.push(nm+': '+w.why); place(c.anchor.x,c.anchor.z); }
-      if(c.throne){ const th=await goTo(c.throne.x,c.throne.z,{label:'Climbing to the throne of '+nm,r:2.2}); if(!th.ok){ fails++; res.push(nm+' throne: '+th.why); } }
+      if(c.throne){ let th={ok:true};
+        for(const p of (c.keepRoute||[])){ th=await goTo(p.x,p.z,{label:'Climbing to the throne of '+nm,r:1.4,timeout:60}); if(!th.ok) break; }
+        if(th.ok) th=await goTo(c.throne.x,c.throne.z,{label:'Climbing to the throne of '+nm,r:2.2});
+        if(!th.ok){ fails++; res.push(nm+' throne: '+th.why); } }
       // homes: in through the door, and upstairs where there is one
       const homes=c.houses.filter(h=>h.kind==='house'&&!h.hall).sort((a,b)=>hash2(Math.round(a.x),Math.round(a.z),3)-hash2(Math.round(b.x),Math.round(b.z),3)).slice(0,2);
       for(const h of homes){

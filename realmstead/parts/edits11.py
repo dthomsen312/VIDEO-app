@@ -417,3 +417,14 @@ r("""    release(); return {ok:false,why:'too slow ('+Math.round(t)+'s for '+Mat
 r("""      if(Math.hypot(c.anchor.x-player.x,c.anchor.z-player.z)>350){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70;""",
   """      const wayLen=w=>{ let L=0; for(let k=1;k<w.length;k++) L+=Math.hypot(w[k].x-w[k-1].x,w[k].z-w[k-1].z); return L; };
       if(Math.hypot(c.anchor.x-player.x,c.anchor.z-player.z)>350||wayLen(route(c.anchor.x,c.anchor.z))>900){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70;""")
+
+# ---- (18 Dec, the bots) the tour climbs to a great keep's throne by its grand staircase ----
+# In every run, on every seed, the walk to an empire's throne stalled at the keep's tower: the way found step by step
+# does not climb the grand staircase to the terrace, so the walk fell back on the streets, which led round to the back of
+# the keep, and the bot walked into its wall from behind (seeds 993368 and 4242, "by tower"). The way in is fixed, as the
+# ruler walks it: the foot of the staircase, up to the terrace, through the great door. The tour now takes it.
+r("""      if(c.throne){ const th=await goTo(c.throne.x,c.throne.z,{label:'Climbing to the throne of '+nm,r:2.2}); if(!th.ok){ fails++; res.push(nm+' throne: '+th.why); } }""",
+  """      if(c.throne){ let th={ok:true};
+        for(const p of (c.keepRoute||[])){ th=await goTo(p.x,p.z,{label:'Climbing to the throne of '+nm,r:1.4,timeout:60}); if(!th.ok) break; }
+        if(th.ok) th=await goTo(c.throne.x,c.throne.z,{label:'Climbing to the throne of '+nm,r:2.2});
+        if(!th.ok){ fails++; res.push(nm+' throne: '+th.why); } }""")
