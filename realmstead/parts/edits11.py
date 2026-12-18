@@ -466,3 +466,76 @@ r("""    return {ok:stuck<=Math.max(2,n*0.05)&&inWall<=Math.max(1,n*0.03), info:
 # spurStep23): the test hooks count the roads refused (n), the feet left without one (lost), and keep where each was refused
 # when asked to (log) ----
 r("""bots:BOTS,realmsGrow,""","""bots:BOTS,spurStep23,realmsGrow,""")
+
+# ---- (18 Dec, smooth frames) clearing a place makes no land: land not yet made leaves a cleared place bare when it is made ----
+# A dragon's nest set at the top of a high peak's path cleared the ground round it, and objsNear made the trees and rocks of
+# the land there to do it: far off and unseen, a frame of 20 to 32 ms with the path's own laying (tests/play/hitches.test.mjs).
+# mkObj leaves anything in a cleared place dead as it is made, so only the land already made needs clearing now.
+r("""  clearZones.push({x:r2(x),z:r2(z),r});
+  for(const o of objsNear(x,z,r+1)) if(Math.hypot(o.x-x,o.z-z)<r){ if(o.faded) unfade(o); o.alive=false; o.cleared=true; writeObj(o); }
+}""","""  clearZones.push({x:r2(x),z:r2(z),r});
+  const R=r+1, cx0=Math.floor((x-R)/CHUNK), cx1=Math.floor((x+R)/CHUNK), cz0=Math.floor((z-R)/CHUNK), cz1=Math.floor((z+R)/CHUNK);
+  for(let cz=cz0;cz<=cz1;cz++) for(let cx=cx0;cx<=cx1;cx++){ const c=chunks.get(ck(cx,cz)); if(!c||!c.objs) continue;
+    for(const o of c.objs) if(o.alive&&Math.hypot(o.x-x,o.z-z)<r){ if(o.faded) unfade(o); o.alive=false; o.cleared=true; writeObj(o); } }
+}""")
+
+# ---- (18 Dec, smooth frames) a chunk's ground in short slices: the test hooks ----
+r("""bots:BOTS,spurStep23,realmsGrow,""","""bots:BOTS,spurStep23,terrainGen,colorGen,realmsGrow,""")
+
+# ---- (18 Dec, smooth frames) carved land worked out in short slices ----
+# Where the rock is carved a chunk's ground is tens of thousands of triangles (world 2024's at 600,400: over 30,000), and
+# three slices of its working out were whole passes over every corner: the colours softened, the normals softened, the
+# paving softened. Each took 11 to 20 ms in one go (tests/play/hitches.test.mjs). They pause every few thousand corners
+# now, and come out the same.
+r("""    for(let i=0;i<n;i++){ const k=ks[i]=(Math.round(pos[i*3]*8)*73856093)^(Math.round(pos[i*3+1]*8)*19349663)^(Math.round(pos[i*3+2]*8)*83492791); let s=acc.get(k); if(!s){ s=[0,0,0,0]; acc.set(k,s); } s[0]+=a[i*3]; s[1]+=a[i*3+1]; s[2]+=a[i*3+2]; s[3]++; }
+    for(let i=0;i<n;i++){ const s=acc.get(ks[i]); a[i*3]=""","""    for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const k=ks[i]=(Math.round(pos[i*3]*8)*73856093)^(Math.round(pos[i*3+1]*8)*19349663)^(Math.round(pos[i*3+2]*8)*83492791); let s=acc.get(k); if(!s){ s=[0,0,0,0]; acc.set(k,s); } s[0]+=a[i*3]; s[1]+=a[i*3+1]; s[2]+=a[i*3+2]; s[3]++; }
+    yield;
+    for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const s=acc.get(ks[i]); a[i*3]=""")
+r("""        if(cityNear.length) for(let f=0;f<N;f++){ if(info[f*6+5]) continue;""","""        if(cityNear.length) for(let f=0;f<N;f++){ if((f&1023)===1023) yield; if(info[f*6+5]) continue;""")
+r("""          for(let i=0;i<n;i++){ const k=ks[i]=(Math.round(pos[i*3]*8)*73856093)^(Math.round(pos[i*3+1]*8)*19349663)^(Math.round(pos[i*3+2]*8)*83492791); let s=acc.get(k); if(!s){ s=[0,0]; acc.set(k,s); } s[0]+=pv[i]; s[1]++; }""",
+  """          for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const k=ks[i]=(Math.round(pos[i*3]*8)*73856093)^(Math.round(pos[i*3+1]*8)*19349663)^(Math.round(pos[i*3+2]*8)*83492791); let s=acc.get(k); if(!s){ s=[0,0]; acc.set(k,s); } s[0]+=pv[i]; s[1]++; }
+          yield;""")
+r("""          for(let i=0;i<n;i++){ const s=acc.get(ks[i]); pv[i]=s[0]/s[1]; } } }""","""          for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const s=acc.get(ks[i]); pv[i]=s[0]/s[1]; } } }""")
+r("""function smoothNormals(geo){
+  const P=geo.attributes.position.array""","""function smoothNormals(geo){ const g=smoothNormalsGen(geo); while(!g.next().done); }
+function* smoothNormalsGen(geo){
+  const P=geo.attributes.position.array""")
+r("""  for(let i=0;i<n;i++){ const k=ks[i]=key(i); let a=acc.get(k); if(!a){ a=[0,0,0]; acc.set(k,a); } a[0]+=N[i*3]; a[1]+=N[i*3+1]; a[2]+=N[i*3+2]; }
+  for(let i=0;i<n;i++){ const a=acc.get(ks[i]),""","""  for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const k=ks[i]=key(i); let a=acc.get(k); if(!a){ a=[0,0,0]; acc.set(k,a); } a[0]+=N[i*3]; a[1]+=N[i*3+1]; a[2]+=N[i*3+2]; }
+  yield;
+  for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const a=acc.get(ks[i]),""")
+r("geo.computeVertexNormals(); yield; smoothNormals(geo); geo.computeBoundingSphere();","geo.computeVertexNormals(); yield; yield* smoothNormalsGen(geo); geo.computeBoundingSphere();")
+r("""bots:BOTS,spurStep23,terrainGen,colorGen,realmsGrow,""","""bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,get objWant(){ return OBJWANT; },realmsGrow,""")
+# The round map draws its rows while the frame has the time for them (one row at least): 2 ms a frame, not ten rows whatever
+# they cost (9 to 18 ms over carved land or a town).
+r("""function stepMap(M,rows){""","""function stepMap(M,rows,ms){
+  const t0=ms?performance.now():0;""")
+r("""  for(let n=0;n<rows&&M.row<Sz;n++,M.row++){
+    const y=M.row; let hl=0;""","""  for(let n=0;n<rows&&M.row<Sz;n++,M.row++){
+    if(n&&ms&&performance.now()-t0>ms) break;
+    const y=M.row; let hl=0;""")
+r("""stepMap(minimap,10); mapPrewarm(); } rtMark('maps');""","""stepMap(minimap,10,2); mapPrewarm(); } rtMark('maps');""")
+# The map's colours and the grass and trees over a town try only the footprints of the point's own grid square (footHit,
+# the same answer: a footprint holding a point is filed under that point's square), not each of a great city's thousand.
+r("""  if(c.foot&&c.foot.some(w=>!w.door&&colHit(w,x,z,0.01))) return "#a0563c";""","""  if(c.foot&&footHit(c,x,z,0.01,w=>!w.door)) return "#a0563c";""")
+r("""  if(c.foot&&c.foot.some(w=>colHit(w,x,z,0.3))) return true;""","""  if(c.foot&&footHit(c,x,z,0.3)) return true;""")
+# A realm looking for a place for a lumber camp, a mine or its next fire counts the trees and rocks round the spots it
+# tries only where the land is made (objsNearMade): it made the land there (up to twenty-four spots, four chunks each,
+# 5 to 41 ms at once). Land it would look at that is not made yet is made after, one chunk a frame while no ground is
+# being built round the player (objWantStep), for the realm's next look (an economy tick later). A place for a new fire
+# on land not yet made is weighed without its trees and rocks.
+r("""function objsNear(x,z,r){""","""const OBJWANT=new Set();
+function objsNearMade(x,z,r){
+  const cx0=Math.floor((x-r)/CHUNK), cx1=Math.floor((x+r)/CHUNK), cz0=Math.floor((z-r)/CHUNK), cz1=Math.floor((z+r)/CHUNK); let ok=true;
+  for(let cz=cz0;cz<=cz1;cz++) for(let cx=cx0;cx<=cx1;cx++){ const c=chunks.get(ck(cx,cz)); if(!c||!c.objs){ OBJWANT.add(ck(cx,cz)); ok=false; } }
+  return ok?objsNear(x,z,r):null;
+}
+function objWantStep(){
+  if(!OBJWANT.size||gJob) return;
+  for(const k of OBJWANT){ OBJWANT.delete(k); const c=chunks.get(k); if(c&&c.objs) continue; chunkAt(Math.floor(k/65536)-32768,(k%65536)-32768); return; }
+}
+function objsNear(x,z,r){""")
+r("""    if(type==='lumber'&&objsNear(x,z,22).filter(o=>isWoody(o.t)).length<6) continue;""","""    if(type==='lumber'){ const near=objsNearMade(x,z,22); if(!near||near.filter(o=>isWoody(o.t)).length<6) continue; }""")
+r("""    if(type==='mine'){ const pm=planMine(x,z,Math.random()*6.283), rocks=objsNear(x,z,22).filter(o=>isRock(o.t));""","""    if(type==='mine'){ const near=objsNearMade(x,z,22); if(!near) continue; const pm=planMine(x,z,Math.random()*6.283), rocks=near.filter(o=>isRock(o.t));""")
+r("""const reg=regionAt(x,z,groundAt(x,z),moistAt(x,z),0), near=objsNear(x,z,20);""","""const reg=regionAt(x,z,groundAt(x,z),moistAt(x,z),0), near=objsNearMade(x,z,20)||[];""")
+r("""streamChunks(focusX,focusZ,running?1:3); rtMark('chunks');""","""streamChunks(focusX,focusZ,running?1:3); objWantStep(); rtMark('chunks');""")

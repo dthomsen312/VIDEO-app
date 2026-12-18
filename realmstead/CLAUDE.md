@@ -69,6 +69,13 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   are, the ground along it measured, the land put back): one with a step a walker could not climb, or a cliff by the bots'
   roads test, is searched for again round that place, setting off from the foot another way or meeting another road, and
   a foot hemmed in by banks on every side is left without a road. Only new worlds: roads are saved with every world.
+  What held up a frame in a new world's first minutes, and in a settled one (each pinned by `tests/play/hitches.test.mjs`):
+  a nest set on a far peak clears only land already made (`clearArea`; land made later is clear by `clearZones`); carved
+  land's soft ground, normals and paving are worked out in short slices; the round map draws its rows only while the frame
+  has 2 ms for them (`stepMap(M,rows,ms)`); the map's colours and the grass over a town try only the footprints of the
+  point's own grid square (`footHit`), not each of a great city's thousand; a realm looking for a place for a camp, a mine
+  or its next fire counts trees and rocks only on land already made (`objsNearMade`), the rest made one chunk a frame while
+  no ground is being built (`OBJWANT`, `objWantStep`).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -111,7 +118,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   (your troops' lines and ranks on a beach stay on land, a man left in deep water walks out, and no one steps off a deck
   into the water), `guards.test.mjs` (a fire's guards in a river town keep out of the river, and no one is set down
   over deep water), `spurs.test.mjs` (no cliff on the roads from the mountain paths' feet, and most feet still joined to
-  the roads), and `smooth.test.mjs`: a sprint through two towns where no
+  the roads), `hitches.test.mjs` (what held up frames: far land never made at once, carved land and the round map
+  worked out in slices, the map over a great city as quick as over open land), and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):
