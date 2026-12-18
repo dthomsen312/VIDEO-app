@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -38,6 +38,13 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   (`titleFresh`). You rise again at the nearest of your fires with no enemy soldiers at it (`riseAt`). Smoke rises from
   the chimneys of the homes whose fire is lit (`parts/smoke.js`: `SMOKE`, one instanced mesh; a town's sources are
   `c.smoke`, from the pots each home notes as it is made, `h._chim`).
+- `edits11.py` is the owner's notes from playing on 18 December. River stairs a swimmer can climb out by (the stair solid
+  below its steps, the lowest step under the water). Real bridges: no causeway under the deck but open arches on piers,
+  so one swims under and walks over (`deckAt` for the deck's height, colliders marked `under` let a swimmer pass;
+  `mobY` puts townsfolk on it). Land animals keep out of water deeper than 0.3 m and stand level (`parts/beast.js`).
+  The anvil is the only place to forge iron: an Iron Pickaxe (`inv.pickaxe` 2, twice the stone and ore a blow) and the
+  sword, at a smithy's or a Blacksmith's shop's anvil. Name plates over shops, workstations and town services
+  (`PLATES`, `plateOf`, `platesTick`): read near, gone from across the town, giving way to the prompt within reach.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -71,7 +78,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Single player: serve a build (`python3 -m http.server 8125 -d public`), then
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`,
   `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, `boot.test.mjs` (from the title into a world),
-  `death.test.mjs` (where you rise again), `smoke.test.mjs` (chimney smoke, near and from 400 m), and `smooth.test.mjs`: a sprint through two towns where no
+  `death.test.mjs` (where you rise again), `smoke.test.mjs` (chimney smoke, near and from 400 m),
+  `stations.test.mjs` (iron tools only at an anvil, the name plates), and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):

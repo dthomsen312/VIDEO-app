@@ -3307,6 +3307,59 @@ function bbBench(b,x,z,ry){ const B=CGEO.box; ry=ry||0; b.put(B,x,0.86,z,1.5,0.1
 function bbAnvil(b,x,z,ry){ const B=CGEO.box; ry=ry||0; b.put(CGEO.cyl,x,0.32,z,0.38,0.64,0.38,0,'#6b4f37'); b.put(B,x,0.74,z,0.3,0.2,0.62,ry,'#3a3c42'); b.put(B,x,0.92,z,0.36,0.16,0.78,ry,'#4a4c54'); const p=rotL(x,z,ry,0,0.5); b.put(CGEO.cone4||CGEO.box,p[0],0.92,p[1],0.16,0.3,0.16,ry,'#4a4c54'); const q=rotL(x,z,ry,0.3,-0.2); b.put(B,q[0],1.02,q[1],0.06,0.06,0.34,ry+0.6,'#5a4030'); b.col(x,z,0.32,0.42,ry); b.station('anvil',x,z,ry); }
 function bbFurnace(b,x,z,ry,h){ const B=CGEO.box; ry=ry||0; h=h||3; b.put(B,x,0.75,z,1.35,1.5,1.2,ry,'#7d786f'); b.put(B,x,1.55,z,1.15,0.12,1.0,ry,'#6f6a62'); const p=rotL(x,z,ry,0,0.58); b.put(B,p[0],0.6,p[1],0.62,0.5,0.06,ry,'#e0702f'); b.put(B,p[0],0.95,p[1],0.8,0.12,0.1,ry,'#5a5650'); b.put(B,x,1.6+h/2,z,0.55,h,0.55,ry,'#7d786f'); b.col(x,z,0.7,0.62,ry); b.station('furnace',x,z,ry); }
 const STATION_NAME={bench:'workbench',anvil:'anvil',furnace:'furnace',hearth:'hearth',bed:'bed'};
+const PLATE_OF={anvil:['Anvil','iron pickaxe · iron sword'],bench:['Workbench','tools · climbing gear · paraglider'],furnace:['Furnace','cook · bake bread'],hearth:['Hearth','cook · bake bread'],
+  altar:['Altar','pray'],market:['Trading post','buy · sell'],coach:['Coach house','travel'],board:['Notice board','jobs · bounties'],bank:['Bank','savings · loans'],guild:['Guild','work · learn'],
+  loom:['Loom','cloth · a cloak'],wheel:["Potter's wheel",'pots'],quern:['Hand quern','flour'],larder:['Larder','bread']};
+const PLATES={pool:[],on:[],t:0,px:1e9,pz:1e9,tex:new Map(),fw:new THREE.Vector3()};
+// what a station is called and where its plate floats: {a name, b what it is for, x, y, z, far (m), big (a shop)}
+function plateOf(s){
+  if(s.kind==='shop'){ const a=SHOP_NAME[s.shop]; if(!a) return null; if(s.pl) return {a,b:'',x:s.pl[0],z:s.pl[1],y:s.pl[2],far:16,big:1}; return s.stall?{a,b:'',x:s.x,z:s.z,y:(s.y||0)+2.6,far:12,big:1}:null; }
+  const L=PLATE_OF[s.kind==='craft'?s.craft:s.kind]; if(!L) return null;
+  const town=s.kind==='market'||s.kind==='coach'||s.kind==='board'||s.kind==='bank'||s.kind==='guild';
+  return {a:L[0],b:L[1],x:s.x,z:s.z,y:(s.y||0)+(town?2.6:s.kind==='furnace'||s.kind==='hearth'||s.craft==='loom'||s.craft==='larder'?2.05:1.65),far:town?12:7};
+}
+// a plate's picture: the name in gold, what it is for beneath in the muted bone of the interface, on dark glass
+function plateTex(a,b){
+  const ready=!document.fonts||document.fonts.check('700 56px "Baloo 2"'), k=a+'|'+b+'|'+ready;
+  if(PLATES.tex.has(k)) return PLATES.tex.get(k);
+  const cv=document.createElement('canvas'), g=cv.getContext('2d'), F1='800 56px "Baloo 2", "Trebuchet MS", sans-serif', F2='800 42px Nunito, "Segoe UI", sans-serif';
+  g.font=F1; let w=g.measureText(a).width; if(b){ g.font=F2; w=Math.max(w,g.measureText(b).width); }
+  cv.width=Math.ceil(w+60); cv.height=b?150:90;
+  const W=cv.width, H=cv.height, r=16; g.beginPath(); g.moveTo(3+r,3); g.arcTo(W-3,3,W-3,H-3,r); g.arcTo(W-3,H-3,3,H-3,r); g.arcTo(3,H-3,3,3,r); g.arcTo(3,3,W-3,3,r); g.closePath();
+  g.fillStyle='rgba(10,9,7,0.84)'; g.fill(); g.lineWidth=4; g.strokeStyle='rgba(255,205,95,0.45)'; g.stroke();
+  g.textAlign='center'; g.textBaseline='middle'; g.font=F1; g.fillStyle='#ffc94d'; g.fillText(a,W/2,b?52:H/2+3);
+  if(b){ g.font=F2; g.fillStyle='#e8d6b4'; g.fillText(b,W/2,108); }
+  // (mip-mapped: drawn large and shown small, the letters stay clean)
+  const t=new THREE.CanvasTexture(cv); t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=4;
+  const o={t,w:W,h:H}; PLATES.tex.set(k,o); return o;
+}
+function platesTick(dt){
+  // (only while one plays: not over the title's world, not before there is a player)
+  const on=running&&!!player&&player.alive&&!player.build, moved=on&&Math.abs(player.x-PLATES.px)+Math.abs(player.z-PLATES.pz)>0.5;
+  // (the list again when one has moved half a metre, and four times a second)
+  if(on&&(moved||!((PLATES.t-=Math.max(0,dt||0))>0))){ PLATES.t=0.25; PLATES.px=player.x; PLATES.pz=player.z;
+    const want=[];
+    for(const s of stationsNear(player.x,player.z,17)){ const p=plateOf(s); if(!p) continue; const d=Math.hypot(p.x-player.x,p.z-player.z); if(d>p.far||Math.abs((s.y||0)-player.y)>(p.big?5:2.4)) continue; p.d=d; want.push(p); }
+    want.sort((p,q)=>p.d-q.d); PLATES.on=want.slice(0,8);
+  }
+  if(!on) PLATES.on=[];
+  // the nearest eight, their names the size of the interface's own words (about 17 px) wherever they are in view (sized
+  // by their depth in it, not their distance, which drew those at the sides bigger), a little smaller far off, fading
+  // out at the edge of reading; a workstation's fades too as one comes within reach of it, where its prompt says what
+  // it does; each drawn a little toward the eye from where it hangs, so that it never sinks into the eaves or the anvil
+  // it names, while a wall between still hides it
+  const th=2*Math.tan((camera.fov||60)*Math.PI/360), vh=Math.max(240,innerHeight||540), C=camera.position, F=PLATES.fw.set(0,0,-1).applyQuaternion(camera.quaternion);
+  for(let i=0;i<8;i++){ const p=PLATES.on[i]; let sp=PLATES.pool[i];
+    if(!p){ if(sp) sp.visible=false; continue; }
+    if(!sp){ sp=PLATES.pool[i]=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:false})); sp.renderOrder=6; }
+    if(sp.parent!==scene) scene.add(sp);
+    const T=plateTex(p.a,p.b); if(sp.material.map!==T.t){ sp.material.map=T.t; sp.material.needsUpdate=true; }
+    const dx=C.x-p.x, dy=C.y-p.y, dz=C.z-p.z, L=Math.hypot(dx,dy,dz)||1, pull=Math.min(1.2,L*0.45), dp=Math.hypot(p.x-player.x,p.z-player.z);
+    sp.position.set(p.x+dx/L*pull,p.y+dy/L*pull,p.z+dz/L*pull); p.sp=sp;
+    const depth=(sp.position.x-C.x)*F.x+(sp.position.y-C.y)*F.y+(sp.position.z-C.z)*F.z;
+    const k=(p.big?20:18)*(1-0.2*smooth(6,16,dp))/56*th*Math.max(0.05,depth)/vh; sp.scale.set(T.w*k,T.h*k,1);
+    sp.material.opacity=(1-smooth(p.far-2.5,p.far,dp))*(p.big?1:smooth(2.1,2.9,dp)); sp.visible=depth>0.05&&sp.material.opacity>0.01; }
+}
 function stationsNear(x,z,r){
   const out=[];
   for(const s of structs) if(s.stations&&Math.abs(s.x-x)+Math.abs(s.z-z)<r+(s.type==='tower'?90:14)) for(const st of s.stations) if(Math.hypot(st.x-x,st.z-z)<r) out.push(st);
@@ -5899,7 +5952,7 @@ function cityStations(c){
     else if(h.kind==='markethall'){ for(const lx of [-h.w/4,h.w/4]){ const p=rotL(h.x,h.z,h.ry,lx,0); L.push({kind:'market',x:p[0],z:p[1],y:h.y,city:c}); } }
     else if(h.kind==='guild'){ const p=rotL(h.x,h.z,h.ry,0,-h.d/2+2.0); L.push({kind:'guild',x:p[0],z:p[1],y:h.y,city:c}); }
     else if(h.kind==='chapel') at(h,'altar',0,-h.d/2+1.9);
-    else if(h.kind==='house'){ at(h,'hearth',-h.w/2+1.0,-h.d/2+1.25); if(h.bench) at(h,'bench',h.benchX,-h.d/2+1.0); if(h.wing){ const Wg=wingOf(h); at(h,'bench',(Wg.x0+Wg.x1)/2,Wg.z0+1.1); } if(h.shop){ at(h,'shop',shopX(h),h.d/2+1.1); L[L.length-1].shop=h.shop; }
+    else if(h.kind==='house'){ at(h,'hearth',-h.w/2+1.0,-h.d/2+1.25); if(h.bench) at(h,'bench',h.benchX,-h.d/2+1.0); if(h.wing){ const Wg=wingOf(h); at(h,'bench',(Wg.x0+Wg.x1)/2,Wg.z0+1.1); } if(h.shop){ at(h,'shop',shopX(h),h.d/2+1.1); L[L.length-1].shop=h.shop; L[L.length-1].pl=[...rotL(h.x,h.z,h.ry,shopX(h),h.d/2+0.5),h.y+2.75]; if(h.shop==='smith') at(h,'anvil',shopX(h)+0.7,h.d/2-1.1); }
       if(h.shop==='tavern'){ at(h,'shop',shopX(h)+1.6,h.d/2-1.2); L[L.length-1].shop='tavern'; }
       // seats you can take: the bench at the table (and, in a tavern, the benches of the long table)
       if(!(h.shop==='library'||h.shop==='school'||h.hall)){ at(h,'seat',0.2,tableZ(h)+0.84); L[L.length-1].face=h.ry+Math.PI; }
@@ -7088,6 +7141,7 @@ const RG={
   spear:merge([{g:new THREE.CylinderGeometry(0.035,0.035,2.0,5),m:RT(Math.PI/2,0,0,0,0,0.5),c:'#6b4f37'},{g:new THREE.CylinderGeometry(0.045,0.04,0.12,6),m:RT(Math.PI/2,0,0,0,0,1.52),c:'#4a4f57',surf:0},{g:new THREE.ConeGeometry(0.07,0.3,4),m:new THREE.Matrix4().compose(new THREE.Vector3(0,0,1.73),new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,0,0)),new THREE.Vector3(1,1,0.3)),c:'#8c9096',surf:0}]),
   hatchet:merge([{g:new THREE.CylinderGeometry(0.035,0.035,0.8,5),m:RT(Math.PI/2,0,0,0,0,0.3),c:'#6b4f37'},{g:new THREE.BoxGeometry(0.05,0.26,0.22),m:T(0,0.11,0.62),c:'#8b8a86'}]),
   pickaxe:merge([{g:new THREE.CylinderGeometry(0.035,0.035,0.85,5),m:RT(Math.PI/2,0,0,0,0,0.32),c:'#6b4f37'},{g:new THREE.ConeGeometry(0.045,0.55,4),m:T(0,0.1,0.7),c:'#8b8a86'},{g:new THREE.ConeGeometry(0.045,0.3,4),m:RT(Math.PI,0,0,0,-0.12,0.7),c:'#8b8a86'}]),
+  ipick:merge([{g:new THREE.CylinderGeometry(0.035,0.035,0.85,5),m:RT(Math.PI/2,0,0,0,0,0.32),c:'#6b4f37'},{g:new THREE.BoxGeometry(0.08,0.1,0.12),m:T(0,0,0.7),c:'#3e4249',surf:0},{g:new THREE.ConeGeometry(0.042,0.62,4),m:T(0,0.12,0.7),c:'#a3abb5',surf:0},{g:new THREE.ConeGeometry(0.042,0.36,4),m:RT(Math.PI,0,0,0,-0.14,0.7),c:'#a3abb5',surf:0}]),
   shovel:merge([{g:new THREE.CylinderGeometry(0.035,0.035,1.0,5),m:RT(Math.PI/2,0,0,0,0,0.4),c:'#6b4f37'},{g:new THREE.BoxGeometry(0.26,0.04,0.32),m:T(0,0,1.0),c:'#8b8a86'}]),
   sword:merge([{g:new THREE.BoxGeometry(0.05,0.07,0.74),m:T(0,0,0.595),c:'#9aa3ad',surf:0},{g:new THREE.BoxGeometry(0.32,0.05,0.06),m:T(0,0,0.2),c:'#a07a3a'},{g:new THREE.BoxGeometry(0.05,0.05,0.2),m:T(0,0,0.06),c:'#5a4030'}]),
 };
@@ -7923,7 +7977,9 @@ const stashText=()=>Object.keys(stash).filter(k=>stash[k]>0).slice(0,5).map(k=>s
 // what goods are worth when bartering
 const VALUE={fish:1.5,ice:3,wood:1,stone:1,clay:1,earth:0.3,fiber:1,grain:1.5,coal:2,iron:3,berries:1,mushrooms:1,meat:2,cooked:3,planks:2.5,bricks:3,flour:3,bread:4,steel:9,silver:6,gold:16,coins:1};
 const TOOLS=['hand','hatchet','pickaxe','sword','shovel'];
-const TOOL_NAME={hand:'Bare hands',hatchet:'Stone Hatchet',pickaxe:'Stone Pickaxe',sword:'Iron Sword',shovel:'Shovel'};
+const TOOL_NAME={hand:'Bare hands',hatchet:'Stone Hatchet',pickaxe:'Stone Pickaxe',ipick:'Iron Pickaxe',sword:'Iron Sword',shovel:'Shovel'};
+// (an Iron Pickaxe is the pickaxe made of iron: inv.pickaxe 2)
+const ownsTool=it=>it.id==='ipick'?(inv.pickaxe||0)>=2:inv[it.id]>0;
 const DIG_MODES=['dig','raise','flatten','path'], DIG_NAME={dig:'Dig',raise:'Raise ground',flatten:'Flatten',path:'Lay a path'};
 const BUILD=[
   {id:'torch',name:'Torch',cost:{wood:10},desc:'The fire your realm grows from: one per neighbourhood. Raise it with U into a campfire, a hearth, a town square, a city centre and a great beacon; build at the edge of your land to grow it.'},
@@ -7965,7 +8021,8 @@ const WORK_IDS=new Set(WORK.map(w=>w.id));
 const CRAFT=[
   {id:'hatchet',name:'Stone Hatchet',cost:{wood:8,stone:4},desc:'Triples the wood you get from trees.',tool:1},
   {id:'pickaxe',name:'Stone Pickaxe',cost:{wood:8,stone:6},desc:'Triples stone and lets you mine iron and boulders.',tool:1},
-  {id:'sword',name:'Iron Sword',cost:{wood:6,iron:6},desc:'A real weapon. Double damage against towers. Forge it at an anvil (in a smithy, a forge or a barracks).',tool:1,needs:'anvil'},
+  {id:'ipick',name:'Iron Pickaxe',cost:{wood:4,iron:5},desc:"Twice the stone, iron and coal from every blow. Forge it at an anvil (in a smithy, a blacksmith's, a forge or a barracks).",tool:1,needs:'anvil'},
+  {id:'sword',name:'Iron Sword',cost:{wood:6,iron:6},desc:"A real weapon. Double damage against towers. Forge it at an anvil (in a smithy, a blacksmith's, a forge or a barracks).",tool:1,needs:'anvil'},
   {id:'gear',name:'Climbing Gear',cost:{fiber:14,iron:3},desc:'Rope and iron hooks. Climb and descend slopes too steep to walk.',tool:1},
   {id:'glider',name:'Paraglider',cost:{wood:12,fiber:30},desc:'Cloth over a light frame. Make it at a workbench. Leap from a height, then press Space in the air to glide down gently; Space again to let go.',tool:1,needs:'bench'},
   {id:'shovel',name:'Shovel',cost:{wood:6,stone:3},desc:'Dig, raise ground, flatten and lay paths. Press Q to switch.',tool:1},
@@ -7978,6 +8035,7 @@ const ICONS={
   hand:'<svg viewBox="0 0 32 32"><path d="M10 28v-9l-3-4 2-2 3 3V6a2 2 0 0 1 4 0v8-10a2 2 0 0 1 4 0v10-8a2 2 0 0 1 4 0v9-5a2 2 0 0 1 4 0v10c0 5-3 9-8 9h-4z" fill="#e2c4a0"/></svg>',
   hatchet:'<svg viewBox="0 0 32 32"><rect x="14" y="6" width="3" height="24" rx="1" fill="#8a6440" transform="rotate(-25 16 18)"/><path d="M14 4l10 3-2 9-9-3z" fill="#9a9994"/></svg>',
   pickaxe:'<svg viewBox="0 0 32 32"><rect x="15" y="6" width="3" height="24" rx="1" fill="#8a6440" transform="rotate(25 16 18)"/><path d="M3 12C9 4 21 3 29 8l-1 2C20 7 11 8 5 14z" fill="#9a9994"/></svg>',
+  ipick:'<svg viewBox="0 0 32 32"><rect x="15" y="6" width="3" height="24" rx="1" fill="#8a6440" transform="rotate(25 16 18)"/><path d="M2 13C8 3 22 2 30 8l-1.5 2.5C20 6 11 7 4.5 15z" fill="#d4dae2" stroke="#6f7782" stroke-width="1"/><rect x="13.6" y="7.6" width="5" height="3.4" rx="0.8" fill="#4a4e56" transform="rotate(25 16 9)"/></svg>',
   sword:'<svg viewBox="0 0 32 32"><path d="M24 3l5 0 0 5-14 14-5-5z" fill="#d3d7dc"/><rect x="5" y="17" width="10" height="3" fill="#a07a3a" transform="rotate(45 10 18)"/><rect x="4" y="22" width="3" height="7" fill="#5a4030" transform="rotate(45 6 25)"/></svg>',
   glider:'<svg viewBox="0 0 32 32"><path d="M3 13C8 5 24 5 29 13l-2 1C22 9 10 9 5 14z" fill="#c9662a"/><path d="M5 14l11 12M27 14L16 26M11 10l5 16M21 10l-5 16" stroke="#d9c49a" stroke-width="1"/><circle cx="16" cy="26" r="2" fill="#4d4238"/></svg>',
   gear:'<svg viewBox="0 0 32 32"><circle cx="14" cy="17" r="9" fill="none" stroke="#c9a46a" stroke-width="3"/><circle cx="14" cy="17" r="4.5" fill="none" stroke="#c9a46a" stroke-width="2.5"/><path d="M22 6l6 0-3 6z" fill="#9a9994"/></svg>',
@@ -13167,6 +13225,7 @@ function gather(o){
   else if(o.t===BUSH){ if(SB.w>0.3){ floatText('Bare in winter'); return; } item='berries'; n=1; }
   else if(o.t===FIBER){ item='fiber'; n=2; }
   else if(o.t===SHROOM){ item='mushrooms'; n=2; }
+  if(tool==='pickaxe'&&(inv.pickaxe||0)>=2&&(o.t===ROCK||o.t===BOULDER||o.t===IRON||o.t===COAL||o.t===ICE)) n*=2;
   if(sk){ n=rollAmt(n*skillMul(sk)); addXp(sk,1); }
   if(Math.random()<0.2*gift('bounty')) n*=2;
   o.hp--; give(item,n);
@@ -13370,10 +13429,10 @@ function foundRealm(){
   if(net.active&&net.isHost) gnote('A new realm rises: '+f.name+'.',f.color);
 }
 function craft(r){
-  if(r.tool&&inv[r.id]>0) return;
+  if(r.tool&&ownsTool(r)) return;
   if(!hasCost(r.cost)) return;
   if(r.needs==='fire'&&!nearFire(5)){ note('Stand by a fire to cook.','#d8ae57'); return; }
-  if(r.needs==='anvil'&&!nearStation('anvil')){ note('Stand at an anvil to forge this (in a smithy, a forge or a barracks).','#d8ae57'); return; }
+  if(r.needs==='anvil'&&!nearStation('anvil')){ note("Stand at an anvil to forge this (in a smithy, a blacksmith's, a forge or a barracks).",'#d8ae57'); return; }
   if(r.needs==='bench'&&!nearStation('bench')){ note('Stand at a workbench to make this (in a workshop, or a house that has one).','#d8ae57'); return; }
   if(r.needs==='land'){ const o=ownerAt(player.x,player.z); if(!player.fac||o!==player.fac||!towers.some(t=>t.fac===player.fac&&t.tier>=2&&Math.hypot(t.x-player.x,t.z-player.z)<t.r)){ note('Stand on your land near a Hearth or better to raise a levy.','#d8ae57'); return; } }
   pay(r.cost); tally('craft_'+r.id); sfx('build'); if(r.tool) feed(null,0,r.name,ICONS[r.id]);
@@ -13381,6 +13440,7 @@ function craft(r){
   else if(r.id==='bread') inv.bread=(inv.bread||0)+1;
   else if(r.id==='stew'){ player.food=Math.min(100,player.food+35); player.warm=Math.min(100,player.warm+25); floatText('Warm stew'); }
   else if(r.id==='levy'){ if(net.guest()) net.req({op:'levy',x:player.x+1.5,z:player.z+1.5}); else spawnUnit('soldier',player.fac,player.x+1.5,player.z+1.5,'guard'); note('A levy joins you.',facById[player.fac].color); }
+  else if(r.id==='ipick'){ inv.pickaxe=2; player.sel=TOOLS.indexOf('pickaxe'); }
   else { inv[r.id]=1; const i=TOOLS.indexOf(r.id); if(i>=0) player.sel=i; if(r.id==='gear') note('Climbing gear ready. You can now scale and descend steep slopes.','#d8ae57'); if(r.id==='glider') note('Paraglider ready. Jump from a height and press Space in the air to open it.','#d8ae57'); }
   renderRes(); buildHotbar(); renderWheel();
 }
@@ -13516,7 +13576,7 @@ function getActions(){
     else acts.push({key:'E',label:player.cupDay===day?'🍞 The cupboard is bare till tomorrow':'🍞 Take a loaf from the cupboard',ok:player.cupDay!==day,run:()=>{ player.cupDay=day; give('bread',1); floatText('🍞 +1 bread'); }}); }
   else if(stn&&stn.kind==='well'){ const ready=time-(player.wellT===undefined?-9:player.wellT)>0.02; acts.push({key:'E',label:ready?'💧 Drink from the well · +10 health':'💧 You have drunk your fill for now',ok:ready,run:()=>{ player.wellT=time; player.hp=Math.min(100,player.hp+10); floatText('💧 Cool water'); }}); }
   else if(stn&&stn.kind==='bed') acts.push({key:'E',label:nightAmount()>0.5?'🛏 Sleep till morning · health full':'🛏 Lie down and rest · health '+Math.round(player.hp),ok:true,run:useBed});
-  else if(stn){ if(stn.kind==='bench'||stn.kind==='anvil') acts.push({key:'E',label:'Work at the '+STATION_NAME[stn.kind]+(stn.kind==='anvil'?' · forge a sword':' · tools, climbing gear, a paraglider'),ok:true,run:()=>toggleWheel('craft')}); else acts.push({key:'E',label:'Cook at the '+STATION_NAME[stn.kind]+' · '+(inv.meat||0)+' raw meat'+(inv.fish?', '+inv.fish+' fish':'')+((inv.flour||0)>=2?', bake bread':''),ok:(inv.meat||0)>0||(inv.fish||0)>0||(inv.flour||0)>=2,run:cookAll}); }
+  else if(stn){ if(stn.kind==='bench'||stn.kind==='anvil') acts.push({key:'E',label:'Work at the '+STATION_NAME[stn.kind]+(stn.kind==='anvil'?' · forge an iron pickaxe, an iron sword':' · tools, climbing gear, a paraglider'),ok:true,run:()=>toggleWheel('craft')}); else acts.push({key:'E',label:'Cook at the '+STATION_NAME[stn.kind]+' · '+(inv.meat||0)+' raw meat'+(inv.fish?', '+inv.fish+' fish':'')+((inv.flour||0)>=2?', bake bread':''),ok:(inv.meat||0)>0||(inv.fish||0)>0||(inv.flour||0)>=2,run:cookAll}); }
   // dragons: an egg on a peak, your roost, your dragons
   const nest=structs.find(s=>s.type==='nest'&&s.egg>=0&&Math.hypot(s.x-player.x,s.z-player.z)<6&&Math.abs(s.y-player.y)<6);
   if(nest) acts.push({key:'E',label:'Take the '+DRAGON_COLS[nest.egg].name+' dragon egg',ok:!net.guest()||true,run:()=>takeEgg(nest)});
@@ -13767,7 +13827,7 @@ const GUIDE=[
   <table class="gtable"><tr><th>Shop</th><th>At its counter (E / G)</th></tr>${Object.keys(SHOP_TRADE).map(k=>`<tr><td>${SHOP_NAME[k]}</td><td>${SHOP_TRADE[k].map(t=>t.label).join(' · ')}</td></tr>`).join('')}</table>
   <p>The market stalls on a city's square trade too. Stand at the counter in the street, or at a stall, and use E or G.</p>
   <h3>Workbenches, anvils and furnaces</h3>
-  <p>Some homes have a <b>workbench</b>; smithies, forges, barracks and castle armouries have an <b>anvil</b> and a <b>furnace</b>. Stand at one and press E. A workbench makes climbing gear and the paraglider; an <b>Iron Sword</b> is forged at an anvil; a furnace or hearth cooks all your meat and bakes bread at once. Your own House has a workbench and a hearth.</p>
+  <p>Some homes have a <b>workbench</b>; smithies, blacksmith's shops, forges, barracks and castle armouries have an <b>anvil</b> and a <b>furnace</b>. Stand at one and press E. A workbench makes climbing gear and the paraglider; an <b>Iron Pickaxe</b> and an <b>Iron Sword</b> are forged at an anvil, and nowhere else; a furnace or hearth cooks all your meat and bakes bread at once. Your own House has a workbench and a hearth.</p>
   <h3>Castles</h3>
   <p>A great city's castle grows with its kingdom's rank. Through the gatehouse lies an open <b>courtyard</b> with fountains, the stables and the barracks and armoury along its walls. A <b>grand staircase</b> climbs to the <b>upper terrace</b> across the back of the castle: gardens, stairs up to the wall walk and the lookout towers, the <b>high tower</b> whose stair winds up to an open lookout above everything, and the <b>palace</b>: the throne hall where the ruler holds court, a gallery with the grand stair to the royal bedchamber, library and balcony, the feasting room and treasury, and from the gallery a stair down into the <b>dungeon</b> inside the terrace.</p>
   <h3>Animals</h3>
@@ -14015,11 +14075,11 @@ function lockReason(it){
 }
 const WSEC={land:[['Fire',['torch','campfire','woodstore','gaswell','windmill']],['Home',['hut','roost']],['Walls',['wall','stonewall','block_wood','block_stone']],['Siege',['ladder','ram','trebuchet']]],
   work:[['Gather',['lumber','mine','cavemine','claypit','farm','icecut']],['Make',['sawmill','kiln','watermill','forge','mint']],['People',['market','school','healer','yard','barracks']]],
-  craft:[['Tools',['hatchet','pickaxe','shovel','sword','gear','glider']],['Food',['cook','bread','stew']],['People',['levy']]]};
+  craft:[['Tools',['hatchet','pickaxe','ipick','shovel','sword','gear','glider']],['Food',['cook','bread','stew']],['People',['levy']]]};
 const WNAME={land:'Land',work:'Work',craft:'Craft'};
 const FIRST_CARDS=new Set(['torch','hatchet','pickaxe']), GOAL_CARD={house:'hut',lumber:'lumber',farm:'farm',school:'school',barracks:'barracks',sword:'sword',cook:'cook'};
 function cardShown(it){
-  if(pth().vet||FIRST_CARDS.has(it.id)||(it.tool&&inv[it.id]>0)) return true;
+  if(pth().vet||FIRST_CARDS.has(it.id)||(it.tool&&ownsTool(it))) return true;
   { const G=skills&&curGoal(); if(G&&GOAL_CARD[G.g.id]===it.id) return true; }   // (the card the path is asking for)
   for(const k in it.cost) if(!((inv[k]||0)>0||cnt('got_'+k)>0)) return false;
   return true;
@@ -14036,7 +14096,7 @@ function renderWheel(){
       if(!shownN++) box.appendChild(hd);
       const fresh=!pth().vet&&!FIRST_CARDS.has(it.id)&&!seenC[it.id]; seenC[it.id]=1;
       let lock=lockReason(it); if(lock==='Found or rule a realm first') lock='-'; if(!lock&&it.tech&&!colony.tech[it.tech]) lock=TECHS.find(t=>t.id===it.tech).name;
-      const owned=it.tool&&inv[it.id]>0, cost=wheelTab==='craft'?it.cost:effCost(it.cost), can=!owned&&!lock&&hasCost(cost), b=document.createElement('button'); b.className='witem'+(owned?' owned':'')+(fresh?' new':''); b.id='w-'+it.id; b.style.color=col; b.disabled=!can;
+      const owned=it.tool&&ownsTool(it), cost=wheelTab==='craft'?it.cost:effCost(it.cost), can=!owned&&!lock&&hasCost(cost), b=document.createElement('button'); b.className='witem'+(owned?' owned':'')+(fresh?' new':''); b.id='w-'+it.id; b.style.color=col; b.disabled=!can;
       b.innerHTML=(ICONS[it.id]||'')+'<span style="color:#fff">'+esc(it.name)+'</span>'+(owned?'<span class="ok">✓</span>':'')+(owned?'':lock&&lock!=='-'?'<span class="lock">🔒 '+esc(lock.replace('Research ',''))+'</span>':'<span class="cost">'+costChips(cost)+'</span>');
       const info=()=>{ $('w-info').innerHTML='<b>'+esc(it.name)+'</b>'+esc(it.desc.split('. ')[0].replace(/\.$/,''))+(it.needs?' · '+({fire:'🔥 at a fire',anvil:'⚒ at an anvil',bench:'🪚 at a workbench',land:'on your land'})[it.needs]:''); };
       b.addEventListener('mouseenter',info); b.addEventListener('focus',info);
@@ -14165,7 +14225,7 @@ $('menubar').querySelectorAll('[data-m]').forEach(b=>b.addEventListener('mousedo
 $('giftbtn').addEventListener('mousedown',e=>{ e.stopPropagation(); e.preventDefault(); openGift(); });
 function buildHotbar(){
   const hb=$('hotbar'); if(!player) return;
-  let html=TOOLS.map((it,i)=>{ const have=it==='hand'||inv[it]>0; return '<button class="slot'+(i===player.sel&&!player.build?' sel':'')+(have?'':' off')+'" data-i="'+i+'" title="'+TOOL_NAME[it]+'"><span class="k">'+(i+1)+'</span>'+ICONS[it]+'</button>'; }).join('');
+  let html=TOOLS.map((it,i)=>{ const have=it==='hand'||inv[it]>0, ic=it==='pickaxe'&&(inv.pickaxe||0)>=2?'ipick':it; return '<button class="slot'+(i===player.sel&&!player.build?' sel':'')+(have?'':' off')+'" data-i="'+i+'" title="'+TOOL_NAME[ic]+'"><span class="k">'+(i+1)+'</span>'+ICONS[ic]+'</button>'; }).join('');
   if(inv.gear) html+='<span class="slot" title="Climbing Gear">'+ICONS.gear+'</span>';
   if(inv.glider) html+='<span class="slot" title="Paraglider">'+ICONS.glider+'</span>';
   if(player.build) html+='<button class="slot wide sel" id="hb-build">'+(ICONS[player.build]||'')+'<span>'+ALLB.find(b=>b.id===player.build).name+'</span></button>';
@@ -15583,7 +15643,7 @@ function render(dt){ rtMark(); introTick(dt);
   wallTimer-=dt;
   if(wallJob){ const J=wallJob; if(wallRun(J,running?3:12)){ wallJob=null; if(wallsFor===-2) wallsFor=J.v; } }
   else if(wallsFor!==claimVersion&&wallTimer<=0){ wallTimer=0.5; wallJob=wallJobNew(); }
-  rtMark('walls'); growStep(6); rtMark('grow'); meshJobsTick(); townBannerTick(); signpostTick(dt); cityDetailTick(dt); fishingTick(dt); rtMark('towns');
+  rtMark('walls'); growStep(6); rtMark('grow'); meshJobsTick(); townBannerTick(); signpostTick(dt); platesTick(dt); cityDetailTick(dt); fishingTick(dt); rtMark('towns');
   if(!net.active||net.isHost){ processRoads(running?4:12); processCaravans(3); } rtMark('roads');
   if(player){ discTick(dt); stepMap(minimap,10); mapPrewarm(); } rtMark('maps');
   cullChunks(); rtMark('cull'); farFolk(); rigShadows(); blobTick(); gateTick(Math.min(dt,0.1)); rtMark('folk'); if(running||player) farLandTick(focusX,focusZ); rtMark('farland');
@@ -15686,6 +15746,7 @@ function render(dt){ rtMark(); introTick(dt);
     R.lean=true; R.air=!player.grounded&&!player.swimming&&!player.gliding&&!player.riding&&!player.sit&&!player.climbing; R.jumped=!!player.jumped; R.vy=player.vy; if(!R.onLand) R.onLand=h=>{ if(h>4) sfx('thud',clamp(h/14,0.35,1)); if(h>6) burst(player.x,player.y+0.08,player.z,'#b7a98a',h>13?12:5); if(h>13) nudge(Math.min(0.12,h*0.006)); };
     animRig(R,player.walk,player.moving&&(player.grounded||player.swimming||!!R.air),player.swing,player.climbing,dt,player.swimming,(keys.ShiftLeft||keys.ShiftRight)&&player.moving);
     const tool=curTool(); for(const k in player.tools) player.tools[k].visible=k===tool&&!player.build&&!player.swimming;
+    if(player.tools.pickaxe){ const pg=(inv.pickaxe||0)>=2?RG.ipick:RG.pickaxe; if(player.tools.pickaxe.geometry!==pg) player.tools.pickaxe.geometry=pg; }
     if(player.dash>0||player.leanK>0.01){ const on=player.dash>0?1:0; player.leanK=(player.leanK||0)+(on-(player.leanK||0))*Math.min(1,dt*18); R.g.rotation.order='YXZ'; R.g.rotation.x=(player.dashBack?-0.34:0.5)*player.leanK; R.g.position.y-=0.12*player.leanK; } else if(R.g.rotation.x!==0){ R.g.rotation.x=0; player.leanK=0; }
     rigFlash(R,player.hurt>0.23);   // (v178) the white of a blow for its first eighth of a second, not a third
   }
@@ -17600,7 +17661,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};
 })();
-window.realmstead={walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,die,respawn,stairOf,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,
