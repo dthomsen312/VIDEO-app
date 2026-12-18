@@ -659,3 +659,40 @@ r("""  for(let k=0;k<pts.length-1;k++){
     if(tf){ const L=[]; for(let s=0;s<NTF;s++) if(tf[s]>=0) L.push(s); L.sort((a,b)=>tf[a]-tf[b]); for(const s of L) touched.add(ck(CX0+Math.floor(s/NCZ),CZ0+s%NCZ)); }
   }
 """)
+
+# ---- the bots, played over and over (seed 20261218: "could not reach the bakery: stuck repeatedly") ----
+# The far realms test set the player down 60 m off a fire's corner to watch a great host come, and left them there: on that
+# world inside a house of another realm's town, whose doorway the step-by-step path finder (a 1 m grid) cannot thread.
+# Each test now starts where the one before it found the player: the far test puts them back where it found them.
+r("""  T.far=async()=>{
+    const bad=[], n=FAR.length,""","""  T.far=async()=>{
+    const px0=player.x, pz0=player.z;
+    const bad=[], n=FAR.length,""")
+r("""    if(FAR.length!==n||!FAR.find(f=>f.id===fr.id).built) bad.push('far realms lost on loading');
+""","""    if(FAR.length!==n||!FAR.find(f=>f.id===fr.id).built) bad.push('far realms lost on loading');
+    place(px0,pz0); await tick(3);
+""")
+# The bakery test went to the first bakery in the list of towns, though a bot that has lit its own fire is sworn to its own
+# realm, and every other realm's gates shut on it (v133): it stood at the capital's gates. It goes, as a player would,
+# to the nearest bakery in a town that lets it in (its own, an ally's, or one with no gates); where there is none (seed 7:
+# every bakery stands inside another realm's walls), to the nearest, as that realm's ally for the visit, as the tour goes.
+r("""  T.shop=async()=>{
+    for(const c of CITIES){ const h=c.houses.find(h=>h.shop==='baker'); if(!h) continue;
+      const p=hw(h,shopX(h),h.d/2+1.1); const w=await goTo(p.x,p.z,{label:'Going to the bakery',r:1.2}); if(!w.ok) return {ok:false,info:'could not reach the bakery: '+w.why};
+      give('coins',10); const b=inv.bread||0; face(h.x,h.z); await tick(2);
+      const a=getActions().find(a=>/bread/i.test(a.label)); if(!a) return {ok:false,info:'no bakery trade offered at its counter'};
+      a.run(); return {ok:(inv.bread||0)>b, info:'bought bread'};
+    }
+    return {ok:true,info:'no bakery in this world'};
+  };""","""  T.shop=async()=>{
+    const far=c=>Math.hypot(c.x-player.x,c.z-player.z), open=c=>!c.gates.length||!gateHostile(c,player);
+    const L=CITIES.filter(c=>c.houses.some(h=>h.shop==='baker')).sort((a,b)=>far(a)-far(b)), c=L.find(open)||L[0];
+    if(!c) return {ok:true,info:'no bakery in this world'};
+    const pk=!open(c)&&c.t&&c.t.fac&&player.fac?relKey(player.fac,c.t.fac):null, had=pk?pacts[pk]:1; if(!had) pacts[pk]=1;
+    try{
+      const h=c.houses.find(h=>h.shop==='baker'), p=hw(h,shopX(h),h.d/2+1.1); const w=await goTo(p.x,p.z,{label:'Going to the bakery',r:1.2}); if(!w.ok) return {ok:false,info:'could not reach the bakery: '+w.why};
+      give('coins',10); const b=inv.bread||0; face(h.x,h.z); await tick(2);
+      const a=getActions().find(a=>/bread/i.test(a.label)); if(!a) return {ok:false,info:'no bakery trade offered at its counter'};
+      a.run(); return {ok:(inv.bread||0)>b, info:'bought bread'+(had?'':' (as an ally of '+((facById[c.t.fac]||{}).name||'its realm')+')')};
+    } finally { if(!had) delete pacts[pk]; }
+  };""")

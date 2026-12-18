@@ -17490,13 +17490,16 @@ const BOTS=(()=>{
     return {ok:fails===0, info:fails?res.join('; '):'visited '+order.length+' cities, their thrones and homes'};
   };
   T.shop=async()=>{
-    for(const c of CITIES){ const h=c.houses.find(h=>h.shop==='baker'); if(!h) continue;
-      const p=hw(h,shopX(h),h.d/2+1.1); const w=await goTo(p.x,p.z,{label:'Going to the bakery',r:1.2}); if(!w.ok) return {ok:false,info:'could not reach the bakery: '+w.why};
+    const far=c=>Math.hypot(c.x-player.x,c.z-player.z), open=c=>!c.gates.length||!gateHostile(c,player);
+    const L=CITIES.filter(c=>c.houses.some(h=>h.shop==='baker')).sort((a,b)=>far(a)-far(b)), c=L.find(open)||L[0];
+    if(!c) return {ok:true,info:'no bakery in this world'};
+    const pk=!open(c)&&c.t&&c.t.fac&&player.fac?relKey(player.fac,c.t.fac):null, had=pk?pacts[pk]:1; if(!had) pacts[pk]=1;
+    try{
+      const h=c.houses.find(h=>h.shop==='baker'), p=hw(h,shopX(h),h.d/2+1.1); const w=await goTo(p.x,p.z,{label:'Going to the bakery',r:1.2}); if(!w.ok) return {ok:false,info:'could not reach the bakery: '+w.why};
       give('coins',10); const b=inv.bread||0; face(h.x,h.z); await tick(2);
       const a=getActions().find(a=>/bread/i.test(a.label)); if(!a) return {ok:false,info:'no bakery trade offered at its counter'};
-      a.run(); return {ok:(inv.bread||0)>b, info:'bought bread'};
-    }
-    return {ok:true,info:'no bakery in this world'};
+      a.run(); return {ok:(inv.bread||0)>b, info:'bought bread'+(had?'':' (as an ally of '+((facById[c.t.fac]||{}).name||'its realm')+')')};
+    } finally { if(!had) delete pacts[pk]; }
   };
   T.fight=async()=>{
     say('Fighting a wolf');
@@ -17722,6 +17725,7 @@ const BOTS=(()=>{
   };
   // the far country: many realms spread wide, raised when you come near, saved; a great host marches and the Union answers
   T.far=async()=>{
+    const px0=player.x, pz0=player.z;
     const bad=[], n=FAR.length, far=Math.max(...FAR.map(f=>Math.hypot(f.x-spawnPt.x,f.z-spawnPt.z)));
     if(n<20) bad.push('only '+n+' far realms'); if(far<15000) bad.push('the furthest is only '+Math.round(far)+' m off');
     const fr=[...FAR].sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0];
@@ -17738,6 +17742,7 @@ const BOTS=(()=>{
     }
     const s=JSON.parse(JSON.stringify(serialize())); loadGame(s); await tick(10);
     if(FAR.length!==n||!FAR.find(f=>f.id===fr.id).built) bad.push('far realms lost on loading');
+    place(px0,pz0); await tick(3);
     return {ok:!bad.length, info:bad.join('; ')||n+' realms out to '+(far/1000).toFixed(1)+' km; one raised on approach; a great host marched, the Union answered'};
   };
   // every town can be reached along the roads, and no road has a cliff in it

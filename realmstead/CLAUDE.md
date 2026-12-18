@@ -55,7 +55,7 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   a town by a gate in its outer wall (the one facing the way, or the nearest from a town whose gates shut on them), go
   round a town whose gates shut on them where the roads allow, and cross a town on the way by its streets (`BOTS.route`,
   `roadRoute`), not straight through its homes and walls; the tour visits each city as an ally of its realm, climbs to a great keep's throne by
-  its grand staircase (`keepRoute`, as the ruler walks it), and rides (as by coach) to one whose way on foot is over 900 m; a bot's walk that runs out of time logs where its time went ('slow'). A town
+  its grand staircase (`keepRoute`, as the ruler walks it), and rides (as by coach) to one whose way on foot is over 900 m; a bot's walk that runs out of time logs where its time went ('slow'). Each bot test starts where the one before left the player (the far realms test puts them back where it found them), and the bakery test goes to the nearest bakery that lets it in, failing any, the nearest as that realm's ally for the visit: once a bot has lit its own fire, every other realm's gates shut on it. A town
   that grows files only its own stairs and bridge deck again (`rampsRefile`): emptying the list every stair, wall walk
   and deck is found by (`rampGrid`) left them all unstandable until the realms' walls were worked out again. Your troops
   keep to the land: a place in a line (hold, shield wall, fall back) or a rank following you that would stand in water
