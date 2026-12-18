@@ -60,3 +60,29 @@ test('a long walk from the heart of a great city leaves by a gate, through no ho
   assert.equal(r.w.skips, 0, 'times the walker was stuck and set down further on: ' + JSON.stringify(r.w));
   assert.deepEqual(errors, []);
 });
+
+// Found by the bots on seed 27182: the tour rode to the Ashen Dominion's town at (2030,-525) and was set down at the road
+// point nearest it in a ring round the town: on a road that only passes by, 100 m from the north-west gate, and the way
+// in by the roads went 4.2 km round to the south gate. "too slow (175s for 375m)". A ride now sets one down on a road
+// that leads into the town.
+test('a ride to a far town sets the bot down on a road that leads into it, not one that only passes by (seed 27182)', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(async () => {
+    const R = realmstead, B = R.bots;
+    await B.run({ seed: 27182, tests: ['spawn', 'gather', 'torch', 'realm'] }); R.INTRO.on = false;
+    const P = R.player;   // (a new world has a new player)
+    // (after the first world, the new one's roads are queued a few frames on: wait for them to be laid)
+    for (let k = 0; k < 6000 && (R.roadQueue.length || !R.roadsSmoothed || !R.roads.length); k++) { R.processRoads(60); __pump(1); if (k % 30 === 0) await new Promise(r => setTimeout(r, 0)); }
+    if (!R.roads.length) return { err: 'no roads laid' };
+    const c = R.cities.find(c => Math.hypot(c.anchor.x - 2030, c.anchor.z + 525) < 30); if (!c) return { err: 'no town at (2030,-525) in this world' };
+    if (c.t && c.t.fac && P.fac && c.t.fac !== P.fac) { const k = P.fac < c.t.fac ? P.fac + '|' + c.t.fac : c.t.fac + '|' + P.fac; R.pacts[k] = 1; }   // the tour visits as an ally
+    // the bot comes from the west, as the tour did
+    P.x = 1500; P.z = -700; P.y = R.groundAt(P.x, P.z) + 0.1;
+    const d = B.dropOff(c); if (!d) return { err: 'nowhere to set down' };
+    P.x = d[0]; P.z = d[1]; P.y = R.groundAt(P.x, P.z) + 0.1;
+    const w = B.route(c.anchor.x, c.anchor.z); let L = 0; for (let k = 1; k < w.length; k++) L += Math.hypot(w[k].x - w[k - 1].x, w[k].z - w[k - 1].z);
+    return { d: d.map(Math.round), from: Math.round(Math.hypot(d[0] - c.x, d[1] - c.z)), way: Math.round(L) };
+  });
+  assert.ok(!r.err, r.err);
+  assert.ok(r.way < 900, 'the way in from where the ride set the bot down, (' + r.d + '), ' + r.from + ' m from the town: ' + r.way + ' m');
+  assert.deepEqual(errors, []);
+});

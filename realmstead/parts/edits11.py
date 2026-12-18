@@ -827,3 +827,27 @@ r("""      for(const k of list){
         const t0=performance.now(), g0=time; let r;""","""      for(const k of list){
         if(!player.alive){ release(); log('death',{at:placeName(player.x,player.z),x:Math.round(player.x),z:Math.round(player.z),cause:player.cause||'?',before:k}); respawn(); await tick(3); }
         const t0=performance.now(), g0=time; let r;""")
+
+# (18 Dec, the bots on seed 27182) the tour's ride to a far town is set down at the road point in a ring round the town
+# nearest the bot: its own function (dropOff), so a test can ask where it sets one down.
+r("""      if(Math.hypot(c.anchor.x-player.x,c.anchor.z-player.z)>350||wayLen(route(c.anchor.x,c.anchor.z))>900){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70;
+        for(const r of roads){ if(r.mtn) continue; for(const [x,z] of r.pts){ const d=Math.hypot(x-c.x,z-c.z); if(d<R0||d>R1) continue; const dp=Math.hypot(x-player.x,z-player.z); if(dp<bd){ bd=dp; best=[x,z]; } } }
+        if(best){ place(best[0],best[1]); await tick(10); } }""","""      if(Math.hypot(c.anchor.x-player.x,c.anchor.z-player.z)>350||wayLen(route(c.anchor.x,c.anchor.z))>900){ const best=dropOff(c);
+        if(best){ place(best[0],best[1]); await tick(10); } }""")
+r("""  T.tour=async()=>{""","""  // where a ride to a far town sets one down: a road just outside it
+  function dropOff(c){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70;
+    for(const r of roads){ if(r.mtn) continue; for(const [x,z] of r.pts){ const d=Math.hypot(x-c.x,z-c.z); if(d<R0||d>R1) continue; const dp=Math.hypot(x-player.x,z-player.z); if(dp<bd){ bd=dp; best=[x,z]; } } }
+    return best; }
+  T.tour=async()=>{""")
+r("""  return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,T,get last(){return report;}};""","""  return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,dropOff,T,get last(){return report;}};""")
+
+# (18 Dec, seed 27182) the ride set the bot down on a road that only passes by the Ashen Dominion's town, 100 m from its
+# north-west gate, and the way in by the roads went 4.2 km round to the south gate: "too slow (175s for 375m)". A ride
+# sets one down on a road that leads into the town (one with a point in it), on any road only where none does.
+r("""  function dropOff(c){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70;
+    for(const r of roads){ if(r.mtn) continue; for(const [x,z] of r.pts){ const d=Math.hypot(x-c.x,z-c.z); if(d<R0||d>R1) continue; const dp=Math.hypot(x-player.x,z-player.z); if(dp<bd){ bd=dp; best=[x,z]; } } }
+    return best; }""","""  function dropOff(c){ const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70, into=r=>r.pts.some(([x,z])=>cityOf(x,z,6)===c);
+    for(const lead of [true,false]){ let best=null, bd=1e9;
+      for(const r of roads){ if(r.mtn||(lead&&!into(r))) continue; for(const [x,z] of r.pts){ const d=Math.hypot(x-c.x,z-c.z); if(d<R0||d>R1) continue; const dp=Math.hypot(x-player.x,z-player.z); if(dp<bd){ bd=dp; best=[x,z]; } } }
+      if(best) return best; }
+    return null; }""")
