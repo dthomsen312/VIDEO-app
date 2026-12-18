@@ -337,3 +337,52 @@ r("    const W=(shut.size&&run(true))||run(false); if(!W) return null; const {S,
   "    const W0=shut.size?run(true):null, W=W0||run(false); if(!W) return null; const {S,E,prev,at}=W;")
 r("    const out=[]; for(let v=E;v!==S;v=prev[v]) out.push(at[v]); out.push({x:P[S].x,z:P[S].z}); return out.reverse();\n  }",
   "    const out=[]; for(let v=E;v!==S;v=prev[v]) out.push(at[v]); out.push({x:P[S].x,z:P[S].z}); return out.reverse();\n  }")
+
+# ---- (18 Dec, the bots) when a line does not form, the drill says who stood off and why ----
+# The command test failed now and then on seed 993368 ("fallback (only 50% in their places)") and passed on the next run;
+# its report said no more. Now a failed order logs the field, and the troops not in their places: how far off, whether
+# they were fighting or routed, their order, the ground at their place (height above the water, slope), how long they
+# had been stuck, and what stood round them.
+r("""    for(const o of ['hold','shield','fallback']){ issueOrder(o,'all'); await tick(240); const d=off(); if(d<0.75) bad.push(o+' (only '+Math.round(d*100)+'% in their places)'); }""",
+  """    for(const o of ['hold','shield','fallback']){ issueOrder(o,'all'); await tick(240); const d=off(); if(d<0.75){ bad.push(o+' (only '+Math.round(d*100)+'% in their places)');
+        log('formation',{order:o,field:field?[Math.round(field.x),Math.round(field.z)]:null,at:[Math.round(player.x),Math.round(player.z)],face:+(player.face||0).toFixed(2),
+          off:mine().map(m=>({m,g:squadGoal(m)})).filter(q=>q.g&&Math.hypot(q.g.x-q.m.x,q.g.z-q.m.z)>=2.5).slice(0,8).map(({m,g})=>({d:+Math.hypot(g.x-m.x,g.z-m.z).toFixed(1),
+            fight:!!(m.enemy&&!m.enemy.dead),rout:!!m.rout,ord:m.order,archer:!!m.archer,at:[Math.round(m.x),Math.round(m.z)],g:[Math.round(g.x),Math.round(g.z)],gy:+groundAt(g.x,g.z).toFixed(1),sl:+slopeAt(g.x,g.z).toFixed(2),stuck:+(m.stuck||0).toFixed(1),way:inWay(m.x,m.z,2).slice(0,3)}))}); } }""")
+
+# ---- (18 Dec, the bots) your troops keep to the land ----
+# Hold, lock shields and fall back lay a line out round you, so many paces to each side and behind; each place was moved
+# off anything solid, never out of the water. On a shore half the line's places lay in water deeper than a soldier wades,
+# and those men stood jostling at its edge (the bots' drill on seed 993368, with no open field near, drilled on a shore);
+# and following you, your troops took their ranks behind you wherever that was, so with the water at your back they waded
+# out into it. A place in water deeper than a soldier's knees is now the clear ground nearest it on the dry way to it from
+# you (from the one who gave the order), short of any bank too steep to climb back up, so no one wades out to it, no line
+# stands at the foot of a bank it cannot climb, and none stands on the far side of a creek; a rank
+# that would stand in the water forms in front of you instead, or, if that is water too, at the water's edge.
+# tests/play/squads.test.mjs.
+r("""function clearSpot(x,z,taken,a0){ const free=(px,pz)=>(!taken||taken.every(t=>Math.hypot(t.x-px,t.z-pz)>1.1))&&navStep(px,pz,groundAt(px,pz)); if(free(x,z)) return [x,z]; for(let r=1;r<=6;r+=0.75) for(let a=0;a<6.28;a+=0.6){ const px=x+Math.cos(a+(a0||0))*r, pz=z+Math.sin(a+(a0||0))*r; if(free(px,pz)) return [px,pz]; } return [x,z]; }""",
+  """const dryFoot=(x,z)=>groundAt(x,z)>-0.3||deckAt(x,z)>-1e8;
+// the last dry ground on the straight way from one spot toward another, short of any bank too steep to climb back up
+// (null when the first is in the water itself)
+function dryToward(fx,fz,tx,tz){ if(!dryFoot(fx,fz)) return null; const L=Math.hypot(tx-fx,tz-fz); let q=[fx,fz]; for(let s=0.5;s<=L;s+=0.5){ const px=fx+(tx-fx)*s/L, pz=fz+(tz-fz)*s/L; if(!dryFoot(px,pz)||slopeAt(px,pz)>0.8) break; q=[px,pz]; } return q; }
+function clearSpot(x,z,taken,a0,to){ const free=(px,pz)=>(!taken||taken.every(t=>Math.hypot(t.x-px,t.z-pz)>1.1))&&dryFoot(px,pz)&&navStep(px,pz,groundAt(px,pz)); if(free(x,z)) return [x,z];
+  // (a place out in the water: the clear ground nearest it on the dry way to it from the one who gave the order)
+  if(to&&!dryFoot(x,z)&&dryFoot(to.x,to.z)){ const L=Math.hypot(x-to.x,z-to.z); let best=null; for(let s=0;s<=L;s+=0.5){ const px=to.x+(x-to.x)*s/L, pz=to.z+(z-to.z)*s/L; if(!dryFoot(px,pz)||(s&&slopeAt(px,pz)>0.8)) break; let f=null; for(let r=0;r<=1.5&&!f;r+=0.75) for(let a=0;a<(r?6.28:0.1)&&!f;a+=0.6){ const qx=px+Math.cos(a+(a0||0))*r, qz=pz+Math.sin(a+(a0||0))*r; if(free(qx,qz)) f=[qx,qz]; } if(f) best=f; } if(best) return best; }
+  for(let r=1;r<=6;r+=0.75) for(let a=0;a<6.28;a+=0.6){ const px=x+Math.cos(a+(a0||0))*r, pz=z+Math.sin(a+(a0||0))*r; if(free(px,pz)) return [px,pz]; } return [x,z]; }""")
+r("""if(g){ const f=clearSpot(g.x,g.z,taken,i*2.4); g.x=f[0]; g.z=f[1];""",
+  """if(g){ const f=clearSpot(g.x,g.z,taken,i*2.4,LD); g.x=f[0]; g.z=f[1];""")
+# Which place in the line each man takes is counted only every twenty seconds or so (with the squad chip), so an order
+# given soon after men joined or fell sent two to one place and left another empty. An order now counts them first.
+r("""  sq=sq||player.sq||'all'; player.ord=player.ord||{};""",
+  """  sq=sq||player.sq||'all'; player.ord=player.ord||{}; squadIndex();""")
+# A person may not walk into water deeper than their chest, but the rule asked only how deep the next step was, not
+# whether it went deeper: someone who found themselves out there (shoved off a rock on the shore, or by a broken rank)
+# could take no step at all, not even toward the shore, and stood in the water for good. Now only a step deeper is refused.
+# (How deep one stands is the ground's depth, but on a bridge's deck it is the deck's: dry boards, however deep the river
+# under them, so no one steps off a deck into the water, not even toward shallower water. The same for land animals.)
+r("""  if(groundAt(nx,nz)<-1.2&&!frozen()&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; }
+  if(FAUNA[m.kind]&&!FAUNA[m.kind].water&&!m.ridden&&!frozen()){ const gN=groundAt(nx,nz); if(gN<-0.3&&gN<groundAt(m.x,m.z)-0.01&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; } }""",
+  """  const standH=deckAt(m.x,m.z)>-1e8?0:groundAt(m.x,m.z);
+  { const gN=groundAt(nx,nz); if(gN<-1.2&&gN<standH-0.01&&!frozen()&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; } }
+  if(FAUNA[m.kind]&&!FAUNA[m.kind].water&&!m.ridden&&!frozen()){ const gN=groundAt(nx,nz); if(gN<-0.3&&gN<standH-0.01&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; } }""")
+r("""      if(m.troop||m.myTroop){ const k=m.slot||0, row=Math.floor(k/4)+1, col=k%4-1.5, p=rotL(L.x,L.z,L.face||0,col*1.4,-row*1.5-0.5); gx=p[0]; gz=p[1]; }""",
+  """      if(m.troop||m.myTroop){ const k=m.slot||0, row=Math.floor(k/4)+1, col=k%4-1.5, p=rotL(L.x,L.z,L.face||0,col*1.4,-row*1.5-0.5); gx=p[0]; gz=p[1]; if(!dryFoot(gx,gz)){ const f=rotL(L.x,L.z,L.face||0,col*1.4,row*1.5+0.5), q=dryFoot(f[0],f[1])?f:dryToward(L.x,L.z,gx,gz); if(q){ gx=q[0]; gz=q[1]; } } }""")

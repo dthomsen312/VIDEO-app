@@ -56,7 +56,12 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   round a town whose gates shut on them where the roads allow, and cross a town on the way by its streets (`BOTS.route`,
   `roadRoute`), not straight through its homes and walls; the tour visits each city as an ally of its realm. A town
   that grows files only its own stairs and bridge deck again (`rampsRefile`): emptying the list every stair, wall walk
-  and deck is found by (`rampGrid`) left them all unstandable until the realms' walls were worked out again.
+  and deck is found by (`rampGrid`) left them all unstandable until the realms' walls were worked out again. Your troops
+  keep to the land: a place in a line (hold, shield wall, fall back) or a rank following you that would stand in water
+  deeper than a soldier's knees is drawn in toward you, short of any bank too steep to climb (`clearSpot`, `dryToward`;
+  a following rank forms in front of you first); someone out in deep water may still step toward the shore (`moveMob`
+  refuses only a step deeper; on a bridge's deck one stands on its boards, so no one steps off a deck into the water);
+  and an order counts the squad first (`squadIndex`), so no two men make for one place.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -95,7 +100,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   lit at the start; good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
   own town as its fire burns low), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
   the whole way), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`
-  (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in), and `smooth.test.mjs`: a sprint through two towns where no
+  (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in), `squads.test.mjs`
+  (your troops' lines and ranks on a beach stay on land, a man left in deep water walks out, and no one steps off a deck
+  into the water), and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):

@@ -8729,8 +8729,9 @@ function moveMob(m,gx,gz,spd,dt){
   if(d<0.3){ m.moving=false; if(via){ m.via=null; return false; } return true; }
   const st=Math.min(d,spd*dt), nx=m.x+dx/d*st, nz=m.z+dz/d*st;
   m.speedNow=spd;
-  if(groundAt(nx,nz)<-1.2&&!frozen()&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; }
-  if(FAUNA[m.kind]&&!FAUNA[m.kind].water&&!m.ridden&&!frozen()){ const gN=groundAt(nx,nz); if(gN<-0.3&&gN<groundAt(m.x,m.z)-0.01&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; } }
+  const standH=deckAt(m.x,m.z)>-1e8?0:groundAt(m.x,m.z);
+  { const gN=groundAt(nx,nz); if(gN<-1.2&&gN<standH-0.01&&!frozen()&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; } }
+  if(FAUNA[m.kind]&&!FAUNA[m.kind].water&&!m.ridden&&!frozen()){ const gN=groundAt(nx,nz); if(gN<-0.3&&gN<standH-0.01&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; } }
   // cave walls and dug faces stop people as surely as cliffs
   if(m.y!==undefined&&(featAt(nx,nz)||blocks.size)&&mobFloor(nx,m.y,nz,m.r)>m.y+1.1){ m.stuck+=dt; m.moving=false; return false; }
   // nobody walks straight up a mountainside: steep ground turns them back unless they keep to a path
@@ -8891,7 +8892,7 @@ function soldierAI(m,dt){
     else if(!m.swayed) for(const a of net.avatars) if(a.alive&&a.fac===m.fac&&Math.hypot(a.x-m.x,a.z-m.z)<70){ L=a; break; }
     if(L){
       let gx,gz;
-      if(m.troop||m.myTroop){ const k=m.slot||0, row=Math.floor(k/4)+1, col=k%4-1.5, p=rotL(L.x,L.z,L.face||0,col*1.4,-row*1.5-0.5); gx=p[0]; gz=p[1]; }
+      if(m.troop||m.myTroop){ const k=m.slot||0, row=Math.floor(k/4)+1, col=k%4-1.5, p=rotL(L.x,L.z,L.face||0,col*1.4,-row*1.5-0.5); gx=p[0]; gz=p[1]; if(!dryFoot(gx,gz)){ const f=rotL(L.x,L.z,L.face||0,col*1.4,row*1.5+0.5), q=dryFoot(f[0],f[1])?f:dryToward(L.x,L.z,gx,gz); if(q){ gx=q[0]; gz=q[1]; } } }
       else { const a=m.roll*6.28; gx=L.x+Math.cos(a)*2.8; gz=L.z+Math.sin(a)*2.8; }
       if(Math.hypot(gx-m.x,gz-m.z)>1.2) moveMob(m,gx,gz,Math.hypot(L.x-m.x,L.z-m.z)>9?7.5:4.4,dt); else m.moving=false;
       siegeBlocked(m);
@@ -9690,7 +9691,7 @@ function foeCenter(r){
 }
 function issueOrder(o,sq,at){
   if(!player.fac||!playerRules()){ floatText('Only a ruler commands troops'); return false; }
-  sq=sq||player.sq||'all'; player.ord=player.ord||{};
+  sq=sq||player.sq||'all'; player.ord=player.ord||{}; squadIndex();
   const foe=foeCenter(), list=sq==='all'?['inf','arch']:[sq];
   for(const s of list){
     const mine=mobs.filter(m=>m.myTroop&&!m.dead&&sqOf(m)===s);
@@ -9717,13 +9718,20 @@ function squadGoal(m){
   // a line's places are worked out together, once per order (and again if the squad grows), each on clear ground
   const LD=lordOf(m); if(!LD) return null; const O0=LD.ord&&LD.ord[sqOf(m)]; if(O0&&(O0.o==='hold'||O0.o==='shield'||O0.o==='fallback')){
     const N=m.sqN||1, key=O0.o+O0.t+'_'+N+(O0.o==='fallback'?'_'+Math.floor(time*DAY_SEC):'');
-    if(O0._spK!==key){ O0._spK=key; const taken=[], L=[]; for(let i=0;i<N;i++){ const g=squadGoalRaw({sqi:i,sqN:N,archer:m.archer,x:m.x,z:m.z,flankDone:false,lord:m.lord,fac:m.fac}); if(g){ const f=clearSpot(g.x,g.z,taken,i*2.4); g.x=f[0]; g.z=f[1]; taken.push({x:g.x,z:g.z}); } L.push(g); } O0._sp=L; }
+    if(O0._spK!==key){ O0._spK=key; const taken=[], L=[]; for(let i=0;i<N;i++){ const g=squadGoalRaw({sqi:i,sqN:N,archer:m.archer,x:m.x,z:m.z,flankDone:false,lord:m.lord,fac:m.fac}); if(g){ const f=clearSpot(g.x,g.z,taken,i*2.4,LD); g.x=f[0]; g.z=f[1]; taken.push({x:g.x,z:g.z}); } L.push(g); } O0._sp=L; }
     return O0._sp[Math.min(m.sqi||0,O0._sp.length-1)];
   }
   return squadGoalRaw(m);
 }
 // a place to stand: the spot itself, or the nearest clear ground round it
-function clearSpot(x,z,taken,a0){ const free=(px,pz)=>(!taken||taken.every(t=>Math.hypot(t.x-px,t.z-pz)>1.1))&&navStep(px,pz,groundAt(px,pz)); if(free(x,z)) return [x,z]; for(let r=1;r<=6;r+=0.75) for(let a=0;a<6.28;a+=0.6){ const px=x+Math.cos(a+(a0||0))*r, pz=z+Math.sin(a+(a0||0))*r; if(free(px,pz)) return [px,pz]; } return [x,z]; }
+const dryFoot=(x,z)=>groundAt(x,z)>-0.3||deckAt(x,z)>-1e8;
+// the last dry ground on the straight way from one spot toward another, short of any bank too steep to climb back up
+// (null when the first is in the water itself)
+function dryToward(fx,fz,tx,tz){ if(!dryFoot(fx,fz)) return null; const L=Math.hypot(tx-fx,tz-fz); let q=[fx,fz]; for(let s=0.5;s<=L;s+=0.5){ const px=fx+(tx-fx)*s/L, pz=fz+(tz-fz)*s/L; if(!dryFoot(px,pz)||slopeAt(px,pz)>0.8) break; q=[px,pz]; } return q; }
+function clearSpot(x,z,taken,a0,to){ const free=(px,pz)=>(!taken||taken.every(t=>Math.hypot(t.x-px,t.z-pz)>1.1))&&dryFoot(px,pz)&&navStep(px,pz,groundAt(px,pz)); if(free(x,z)) return [x,z];
+  // (a place out in the water: the clear ground nearest it on the dry way to it from the one who gave the order)
+  if(to&&!dryFoot(x,z)&&dryFoot(to.x,to.z)){ const L=Math.hypot(x-to.x,z-to.z); let best=null; for(let s=0;s<=L;s+=0.5){ const px=to.x+(x-to.x)*s/L, pz=to.z+(z-to.z)*s/L; if(!dryFoot(px,pz)||(s&&slopeAt(px,pz)>0.8)) break; let f=null; for(let r=0;r<=1.5&&!f;r+=0.75) for(let a=0;a<(r?6.28:0.1)&&!f;a+=0.6){ const qx=px+Math.cos(a+(a0||0))*r, qz=pz+Math.sin(a+(a0||0))*r; if(free(qx,qz)) f=[qx,qz]; } if(f) best=f; } if(best) return best; }
+  for(let r=1;r<=6;r+=0.75) for(let a=0;a<6.28;a+=0.6){ const px=x+Math.cos(a+(a0||0))*r, pz=z+Math.sin(a+(a0||0))*r; if(free(px,pz)) return [px,pz]; } return [x,z]; }
 function squadGoalRaw(m){
   const LD=lordOf(m); if(!LD) return null; const O=LD.ord&&LD.ord[sqOf(m)]; if(!O||O.o==='follow'||O.o==='charge') return null;
   const n=m.sqN||1, i=m.sqi||0;
@@ -17453,7 +17461,10 @@ const BOTS=(()=>{
     if(mine().length<10) return {ok:false,info:'only '+mine().length+' troops came'};
     // how many stand in their places (a straggler may still be working round a wall or a wood)
     const off=()=>{ squadIndex(); let ok=0,n=0; for(const m of mine()){ const g=squadGoal(m); if(g){ if(Math.hypot(g.x-m.x,g.z-m.z)<2.5) ok++; n++; } } return n?ok/n:0; };
-    for(const o of ['hold','shield','fallback']){ issueOrder(o,'all'); await tick(240); const d=off(); if(d<0.75) bad.push(o+' (only '+Math.round(d*100)+'% in their places)'); }
+    for(const o of ['hold','shield','fallback']){ issueOrder(o,'all'); await tick(240); const d=off(); if(d<0.75){ bad.push(o+' (only '+Math.round(d*100)+'% in their places)');
+        log('formation',{order:o,field:field?[Math.round(field.x),Math.round(field.z)]:null,at:[Math.round(player.x),Math.round(player.z)],face:+(player.face||0).toFixed(2),
+          off:mine().map(m=>({m,g:squadGoal(m)})).filter(q=>q.g&&Math.hypot(q.g.x-q.m.x,q.g.z-q.m.z)>=2.5).slice(0,8).map(({m,g})=>({d:+Math.hypot(g.x-m.x,g.z-m.z).toFixed(1),
+            fight:!!(m.enemy&&!m.enemy.dead),rout:!!m.rout,ord:m.order,archer:!!m.archer,at:[Math.round(m.x),Math.round(m.z)],g:[Math.round(g.x),Math.round(g.z)],gy:+groundAt(g.x,g.z).toFixed(1),sl:+slopeAt(g.x,g.z).toFixed(2),stuck:+(m.stuck||0).toFixed(1),way:inWay(m.x,m.z,2).slice(0,3)}))}); } }
     issueOrder('follow','all'); await tick(30);
     bmToggle(); render(DT); bmDraw(); const opened=BM.open; bmClose(); if(!opened) bad.push('battle map did not open');
     owOpen(); owMove(0,-80); const sel=OW.sel; owClose(true); if(sel!==0) bad.push('order wheel picked '+sel+' not charge');
