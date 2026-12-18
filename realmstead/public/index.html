@@ -8570,7 +8570,22 @@ function findSite(x,z,step){
 
 // ================= units =================
 const VIL_TUNIC=['#9a7b52','#7d8a5a','#a0644a','#6a7a8a','#8a6a7a'];
+// (a place over deep water gives way to the nearest dry ground with nothing standing on it, within 40 m; null: none needed)
+function dryNear(x,z){
+  if(!(groundAt(x,z)<-1.2&&deckAt(x,z)<-1e8)) return null;
+  for(let r=1.5;r<=40;r+=1.5){ const n=Math.ceil(6.283*r/1.5);
+    for(let i=0;i<n;i++){ const a=i/n*6.283, px=x+Math.cos(a)*r, pz=z+Math.sin(a)*r, g=groundAt(px,pz), d=deckAt(px,pz);
+      if((g>=-0.3||d>-1e8)&&navStep(px,pz,Math.max(g,d))) return {x:px,z:pz}; } }
+  return null;
+}
+// (a point of a fire's round with water between it and the fire comes back toward the fire, to the dry ground 3 m short
+// of the water's edge; one with none stays where it was)
+function landward(t,x,z){
+  const dx=x-t.x, dz=z-t.z, L=Math.hypot(dx,dz)||1;
+  for(let k=1;;k=Math.min(L,k+1)){ if(groundAt(t.x+dx*k/L,t.z+dz*k/L)<-0.3){ const s=Math.max(0,k-3); return {x:t.x+dx*s/L,z:t.z+dz*s/L}; } if(k>=L) return {x,z}; }
+}
 function spawnUnit(kind,fid,x,z,role,extra){
+  { const d=dryNear(x,z); if(d){ x=d.x; z=d.z; } }
   const f=facById[fid]; let rig, hp=60;
   if(kind==='soldier'){ const ar=extra&&extra.archer, el=extra&&extra.elite, S=styleOf(fid), parts=[];
     // bow and quiver, or spear (sword for the elite) and a shield in the kingdom's colour
@@ -9493,7 +9508,7 @@ function garrisonTick(){
     for(let i=t.gv.length;i<want;i++){
       let p;
       if(i<gs.length*2){ const g=gs[i>>1], side=i%2?1:-1, ia=g.a+Math.PI, sx=Math.cos(g.a+Math.PI/2)*side*2.2, sz=Math.sin(g.a+Math.PI/2)*side*2.2; p={x:g.x+Math.cos(ia)*1.6+sx,z:g.z+Math.sin(ia)*1.6+sz,face:Math.atan2(Math.cos(g.a),Math.sin(g.a))}; }
-      else { const rr=Math.max(TOWER_CLEAR[t.tier]+3,t.r*0.55), a0=i*2.1+0.3, route=[]; for(let k=0;k<6;k++){ const a=a0+k*1.047; route.push({x:t.x+Math.cos(a)*rr*(k%2?0.8:1),z:t.z+Math.sin(a)*rr*(k%2?0.8:1)}); } p={x:route[0].x,z:route[0].z,route,ri:0}; }
+      else { const rr=Math.max(TOWER_CLEAR[t.tier]+3,t.r*0.55), a0=i*2.1+0.3, route=[]; for(let k=0;k<6;k++){ const a=a0+k*1.047; route.push(landward(t,t.x+Math.cos(a)*rr*(k%2?0.8:1),t.z+Math.sin(a)*rr*(k%2?0.8:1))); } p={x:route[0].x,z:route[0].z,route,ri:0}; }
       t.gv.push(spawnUnit('soldier',t.fac,p.x,p.z,'garrison',{post:p,traffic:true,guardOf:t.id,archer:i%3===2}));
     }
   }
@@ -17407,13 +17422,13 @@ const BOTS=(()=>{
   };
   // after the run: anyone in the land stuck, drowning or inside a wall?
   T.folk=async()=>{
-    let stuck=0, wet=0, inWall=0, n=0; const where={};
+    let stuck=0, wet=0, inWall=0, n=0, wetAt=''; const where={};
     // (someone asleep in bed or sat at table is on the furniture by design: not counted as inside a wall)
     for(const m of mobs){ if(m.dead||m.pose||m.kind==='fish'||m.kind==='bird'||m.kind==='dragon'||!m.rig||Math.abs(m.x-player.x)+Math.abs(m.z-player.z)>200) continue; n++;
       if(m.stuck>4){ stuck++; const k=placeName(m.x,m.z); where[k]=(where[k]||0)+1; }
-      if(groundAt(m.x,m.z)<-1.3&&!frozen()) wet++;
+      if(groundAt(m.x,m.z)<-1.3&&!frozen()&&deckAt(m.x,m.z)<-1e8&&!(m.y>0.3)&&!(FAUNA[m.kind]&&FAUNA[m.kind].water)&&!m.ridden){ wet++; if(!wetAt) wetAt=Math.round(m.x)+','+Math.round(m.z)+' ('+m.kind+(m.role?' '+m.role:'')+')'; }
       const x=m.x, z=m.z, y=m.y; m.y0=y; m.y=undefined; pushOut(m,false); m.y=y; if(Math.hypot(m.x-x,m.z-z)>0.6) inWall++; m.x=x; m.z=z; }
-    return {ok:stuck<=Math.max(2,n*0.05)&&inWall<=Math.max(1,n*0.03), info:n+' folk: '+stuck+' stuck'+(stuck?' ('+Object.entries(where).map(([k,v])=>v+' in '+k).join(', ')+')':'')+', '+wet+' in deep water, '+inWall+' inside walls'};
+    return {ok:stuck<=Math.max(2,n*0.05)&&inWall<=Math.max(1,n*0.03)&&wet<=Math.max(1,n*0.03), info:n+' folk: '+stuck+' stuck'+(stuck?' ('+Object.entries(where).map(([k,v])=>v+' in '+k).join(', ')+')':'')+', '+wet+' in deep water'+(wet?' (first at '+wetAt+')':'')+', '+inWall+' inside walls'};
   };
   // cities laid out so they can be used: every door opens onto clear ground, every gate onto land you can walk
   T.layout=async()=>{

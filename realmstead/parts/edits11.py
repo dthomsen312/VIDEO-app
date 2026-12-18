@@ -428,3 +428,37 @@ r("""      if(c.throne){ const th=await goTo(c.throne.x,c.throne.z,{label:'Climb
         for(const p of (c.keepRoute||[])){ th=await goTo(p.x,p.z,{label:'Climbing to the throne of '+nm,r:1.4,timeout:60}); if(!th.ok) break; }
         if(th.ok) th=await goTo(c.throne.x,c.throne.z,{label:'Climbing to the throne of '+nm,r:2.2});
         if(!th.ok){ fails++; res.push(nm+' throne: '+th.why); } }""")
+
+# ---- (18 Dec, the bots' townsfolk count) a fire's guards keep to the land ----
+# Round a fire that is not a capital its guards walk a round of six points, about fifty metres out, and the round took no
+# notice of water: in a town astride a river (seed 31337, the Dominion's river town at 926,-481) its first point lay in the
+# middle of the channel and the next across it, so the guards were set down in the river and walked its flat bed toward
+# the far bank for ever. A round's points now stay on the fire's own ground (one with water between it and the fire comes
+# back to the dry ground before the water's edge), and no one is set down over deep water: a place in it gives way to the
+# nearest dry ground with nothing standing on it.
+r("""function spawnUnit(kind,fid,x,z,role,extra){""",
+  """// (a place over deep water gives way to the nearest dry ground with nothing standing on it, within 40 m; null: none needed)
+function dryNear(x,z){
+  if(!(groundAt(x,z)<-1.2&&deckAt(x,z)<-1e8)) return null;
+  for(let r=1.5;r<=40;r+=1.5){ const n=Math.ceil(6.283*r/1.5);
+    for(let i=0;i<n;i++){ const a=i/n*6.283, px=x+Math.cos(a)*r, pz=z+Math.sin(a)*r, g=groundAt(px,pz), d=deckAt(px,pz);
+      if((g>=-0.3||d>-1e8)&&navStep(px,pz,Math.max(g,d))) return {x:px,z:pz}; } }
+  return null;
+}
+// (a point of a fire's round with water between it and the fire comes back toward the fire, to the dry ground 3 m short
+// of the water's edge; one with none stays where it was)
+function landward(t,x,z){
+  const dx=x-t.x, dz=z-t.z, L=Math.hypot(dx,dz)||1;
+  for(let k=1;;k=Math.min(L,k+1)){ if(groundAt(t.x+dx*k/L,t.z+dz*k/L)<-0.3){ const s=Math.max(0,k-3); return {x:t.x+dx*s/L,z:t.z+dz*s/L}; } if(k>=L) return {x,z}; }
+}
+function spawnUnit(kind,fid,x,z,role,extra){
+  { const d=dryNear(x,z); if(d){ x=d.x; z=d.z; } }""")
+r("""      else { const rr=Math.max(TOWER_CLEAR[t.tier]+3,t.r*0.55), a0=i*2.1+0.3, route=[]; for(let k=0;k<6;k++){ const a=a0+k*1.047; route.push({x:t.x+Math.cos(a)*rr*(k%2?0.8:1),z:t.z+Math.sin(a)*rr*(k%2?0.8:1)}); }""",
+  """      else { const rr=Math.max(TOWER_CLEAR[t.tier]+3,t.r*0.55), a0=i*2.1+0.3, route=[]; for(let k=0;k<6;k++){ const a=a0+k*1.047; route.push(landward(t,t.x+Math.cos(a)*rr*(k%2?0.8:1),t.z+Math.sin(a)*rr*(k%2?0.8:1))); }""")
+# (the bots' townsfolk count knows a bridge's deck and the stonework over a river from the water, and fails when more than a
+# few stand in deep water; it says where the first one is)
+r("""      if(groundAt(m.x,m.z)<-1.3&&!frozen()) wet++;""",
+  """      if(groundAt(m.x,m.z)<-1.3&&!frozen()&&deckAt(m.x,m.z)<-1e8&&!(m.y>0.3)&&!(FAUNA[m.kind]&&FAUNA[m.kind].water)&&!m.ridden){ wet++; if(!wetAt) wetAt=Math.round(m.x)+','+Math.round(m.z)+' ('+m.kind+(m.role?' '+m.role:'')+')'; }""")
+r("""    let stuck=0, wet=0, inWall=0, n=0; const where={};""","""    let stuck=0, wet=0, inWall=0, n=0, wetAt=''; const where={};""")
+r("""    return {ok:stuck<=Math.max(2,n*0.05)&&inWall<=Math.max(1,n*0.03), info:n+' folk: '+stuck+' stuck'+(stuck?' ('+Object.entries(where).map(([k,v])=>v+' in '+k).join(', ')+')':'')+', '+wet+' in deep water, '+inWall+' inside walls'};""",
+  """    return {ok:stuck<=Math.max(2,n*0.05)&&inWall<=Math.max(1,n*0.03)&&wet<=Math.max(1,n*0.03), info:n+' folk: '+stuck+' stuck'+(stuck?' ('+Object.entries(where).map(([k,v])=>v+' in '+k).join(', ')+')':'')+', '+wet+' in deep water'+(wet?' (first at '+wetAt+')':'')+', '+inWall+' inside walls'};""")
