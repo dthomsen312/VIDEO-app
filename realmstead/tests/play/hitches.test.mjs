@@ -159,4 +159,139 @@ test('a realm planning camps and new fires far off makes none of the land it loo
   assert.ok(after.made > r.n2, 'nothing made after: ' + JSON.stringify([r, after]));
 });
 
+// A chunk's grass, flowers and bushes were made all at once as it came within 120 m: about 10 ms in one frame, a frame in
+// forty on a run through new land. They are made a few rows a frame now, and come out the same.
+test('grass round you is made a few rows a frame as you walk into new land, and comes out as made at once', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, C = 48;
+    if (typeof R.buildDecorGen !== 'function') return { sliced: false };
+    const c = R.chunkAt(Math.floor(P.x / C), Math.floor(P.z / C));
+    const snap = () => JSON.stringify(Object.keys(c.decorList).map(k => [k, c.decorList[k].length, Array.from(c.decorM[k]), Array.from(c.decorC[k]), c.decorN[k]]));
+    R.disposeDecor(c); R.buildDecor(c); const once = snap();
+    R.disposeDecor(c); const g = R.buildDecorGen(c); let steps = 0; while (!g.next().done) steps++;
+    return { sliced: true, same: snap() === once, steps, kinds: Object.keys(c.decorList).length };
+  });
+  assert.ok(r.sliced, 'a chunk\'s grass can only be made all at once');
+  assert.ok(r.kinds >= 2 && r.steps >= 8, 'too little made, or in too few steps: ' + JSON.stringify(r));
+  assert.ok(r.same, 'grass made a row at a time differs from grass made at once');
+  const w = await page.evaluate(() => {
+    const R = realmstead, P = R.player, PR = R.prof, C = 48, a = 2.2, sp = 12 / 60, key = (x, z) => (x + 32768) * 65536 + (z + 32768);
+    PR.decorN = 0; const x0 = P.x, z0 = P.z;
+    for (let f = 0; f < 900; f++) { P.x += Math.cos(a) * sp; P.z += Math.sin(a) * sp; P.y = R.groundAt(P.x, P.z); __pump(1, 1000 / 60); }
+    const atOnce = PR.decorN;
+    for (let f = 0; f < 300; f++) __pump(1, 1000 / 60);   // standing still: the grass round you is finished
+    const pcx = Math.floor(P.x / C), pcz = Math.floor(P.z / C); let bare = 0;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const c = R.chunks.get(key(pcx + dx, pcz + dz)); if (!c || !c.decor) bare++; }
+    const walked = Math.round(Math.hypot(P.x - x0, P.z - z0)); P.x = x0; P.z = z0; P.y = R.groundAt(x0, z0); __pump(5, 1000 / 60);
+    return { atOnce, bare, walked };
+  });
+  assert.equal(w.atOnce, 0, 'chunks whose grass was made all at once on the walk: ' + JSON.stringify(w));
+  assert.equal(w.bare, 0, 'chunks round you left without grass: ' + JSON.stringify(w));
+});
+
+// A chunk's grass is made over a few frames now, so a road laid across it (or a house set down, or a town's ground cleared)
+// while it is half made must have it made again: the rows already made stood on the ground as it was.
+test('grass half made when a road is laid across it is made again: none is left on the road', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, C = 48;
+    // open country well away from the towns and their roads
+    let at = null;
+    for (let d = 160; d <= 480 && !at; d += 40) for (let a = 0; a < 6.283 && !at; a += 0.4) {
+      const x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d, cx = Math.floor(x / C), cz = Math.floor(z / C);
+      let ok = !R.cityOf(cx * C + C / 2, cz * C + C / 2, 120);
+      for (let gx = 0; gx <= C && ok; gx += 8) for (let gz = 0; gz <= C && ok; gz += 8) ok = R.groundAt(cx * C + gx, cz * C + gz) > 3 && !R.onRoad(cx * C + gx, cz * C + gz, 4);
+      if (ok) at = { x: cx * C + C / 2, z: cz * C + C / 2, cx, cz };
+    }
+    if (!at) return { at };
+    P.x = at.x; P.z = at.z; P.y = R.groundAt(at.x, at.z);
+    for (let f = 0; f < 400; f++) __pump(1, 1000 / 60);   // the land and the grass round there, all made
+    const c = R.chunkAt(at.cx, at.cz);
+    R.disposeDecor(c); __pump(1, 1000 / 60);
+    const begun = !!(R.dJob && R.dJob.c === c && !c.decor);
+    // a road across the rows already made (they run from the chunk's low edge)
+    const z = at.cz * C + 3, pts = []; for (let x = at.cx * C - 12; x <= at.cx * C + C + 12; x += 4) pts.push([x, z]);
+    R.addRoad(pts, null);
+    let f = 0; for (; f < 600 && !c.decor; f++) __pump(1, 1000 / 60);
+    let n = 0, on = 0; for (const k in c.decorList || {}) for (const it of c.decorList[k]) { n++; if (R.onRoad(it.x, it.z, 0.6)) on++; }
+    return { at, begun, frames: f, done: !!c.decor, n, on };
+  });
+  assert.ok(r.at, 'no open country found to lay a road in');
+  assert.ok(r.begun, 'the grass was not being made a few rows a frame: ' + JSON.stringify(r));
+  assert.ok(r.done && r.n > 50, 'the grass was never finished: ' + JSON.stringify(r));
+  assert.equal(r.on, 0, 'grass left standing on the new road: ' + JSON.stringify(r));
+});
+
+// Laying a road's ground went over each cell once for every segment whose box held it (about ten times), looking the
+// cell up in the road map each time: up to 11 ms for a long road, in one go, and as much again inside a foot road's trial.
+// It now takes each cell once, with the same answers in the same order, in under half the time. The old rule is kept here
+// to check it against.
+test('a road\'s ground is laid cell by cell: the same road map in the same order, the same squares touched, in far less time', { timeout: 600000 }, async () => {
+  // the roads between the towns are laid in the world's first minute or so: all of them, first
+  for (let k = 0; k < 40 && await page.evaluate(() => realmstead.roadQ > 0 || realmstead.roads.length < 20); k++) await page.evaluate(() => __pump(100, 1000 / 60));
+  const r = await page.evaluate(() => {
+    const R = realmstead, H = R.roadH, CELL = 2, CHUNK = 48, GEN = R.GEN, CITIES = R.cities, cityOf = R.cityOf;
+    if (typeof R.flattenRoad !== 'function' || !R.roads) return { none: true };
+    const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, r2 = v => Math.round(v * 100) / 100;
+    const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const gk = (i, j) => (i + 50000) * 100003 + (j + 50000), ck = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
+    function refFlatten(pts, touched, mtn, hsIn, force) {   // segment by segment, as it was
+      if (pts.length < 2) return;
+      const HW = mtn ? 2.7 : 3.2, SH = mtn ? 6.2 : 6.8, W = mtn ? 1 : GEN >= 8 ? 6 : 3;
+      const raw = pts.map(p => mtn ? R.heightAt(p[0], p[1]) : R.groundAt(p[0], p[1]));
+      const hs = hsIn && hsIn.length === pts.length ? hsIn : raw.map((_, k) => { if (CITIES.length && cityOf(pts[k][0], pts[k][1], 36)) return Math.max(0.3, raw[k]); let s = 0, n = 0; for (let q = -W; q <= W; q++) { s += raw[clamp(k + q, 0, raw.length - 1)]; n++; } return Math.max(0.3, s / n); });
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+        const i0 = Math.floor((Math.min(ax, bx) - SH) / CELL), i1 = Math.ceil((Math.max(ax, bx) + SH) / CELL), j0 = Math.floor((Math.min(az, bz) - SH) / CELL), j1 = Math.ceil((Math.max(az, bz) + SH) / CELL);
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+          const x = i * CELL, z = j * CELL, tc = CITIES.length ? cityOf(x, z, force ? 3 : 10) : null;
+          if (tc && !(GEN >= 18 && tc.grid && tc.gS && Math.max(Math.abs(x - tc.x), Math.abs(z - tc.z)) > tc.gS + 3)) continue;
+          const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1), d = Math.hypot(x - (ax + dx * t), z - (az + dz * t)); if (d > SH) continue;
+          const w = d <= HW ? 1 : 1 - smooth(HW, SH, d), h = lerp(hs[k], hs[k + 1], t), key = gk(i, j), old = H.get(key);
+          if (old && old[3] && !mtn && old[1] > 0.25) continue;
+          if (old && !mtn && !force && old[1] >= 0.95) continue;
+          if (force || !old || (mtn && !old[3] && w >= 0.4) || w > old[1] + 1e-3 || (Math.abs(w - old[1]) <= 1e-3 && d < old[2])) H.set(key, mtn ? [r2(h), w, d, 1] : [r2(h), Math.max(w, force && old ? old[1] : 0), d]);
+          if (touched) touched.add(ck(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
+        }
+      }
+      if (mtn) {
+        const E = pts[pts.length - 1], top = hs[hs.length - 1], RR = 5, RS2 = 8;
+        for (let i = Math.floor((E[0] - RS2) / CELL); i <= Math.ceil((E[0] + RS2) / CELL); i++) for (let j = Math.floor((E[1] - RS2) / CELL); j <= Math.ceil((E[1] + RS2) / CELL); j++) {
+          const d = Math.hypot(i * CELL - E[0], j * CELL - E[1]); if (d > RS2) continue;
+          const w = d <= RR ? 1 : 1 - smooth(RR, RS2, d), key = gk(i, j), old = H.get(key);
+          if (!old || w > old[1] || !old[3]) H.set(key, [r2(top), w, d, 1]);
+          if (touched) touched.add(ck(Math.floor(i * CELL / CHUNK), Math.floor(j * CELL / CHUNK)));
+        }
+      }
+    }
+    const S = Array.from(H.entries()), restore = () => { H.clear(); for (const [k, v] of S) H.set(k, v); };
+    const same = (A, B) => { if (A.length !== B.length) return 'size ' + A.length + ' vs ' + B.length;
+      for (let n = 0; n < A.length; n++) { const [ka, va] = A[n], [kb, vb] = B[n]; if (ka !== kb) return 'order at ' + n;
+        if (va !== vb && (va.length !== vb.length || va.some((x, q) => x !== vb[q]))) return 'value at ' + ka + ': ' + JSON.stringify(va) + ' vs ' + JSON.stringify(vb); }
+      return ''; };
+    const cases = [];
+    for (const rd of R.roads) cases.push([rd.pts, !!rd.mtn, rd.hs, false]);
+    for (const rd of R.roads.slice(0, 16)) cases.push([rd.pts.map(p => [r2(p[0] + 37), r2(p[1] + 23)]), !!rd.mtn, rd.hs, false]);
+    for (const rd of R.roads.filter(x => !x.mtn).slice(0, 6)) cases.push([rd.pts, false, undefined, true]);
+    let bad = null, added = 0;
+    for (const [pts, mtn, hs, force] of cases) {
+      const tA = new Set(); refFlatten(pts, tA, mtn, hs, force); const A = Array.from(H.entries()); restore();
+      const tB = new Set(); R.flattenRoad(pts, tB, mtn, hs, force); const B = Array.from(H.entries()); restore();
+      added += A.length - S.length;
+      const e = same(A, B) || (JSON.stringify([...tA]) !== JSON.stringify([...tB]) ? 'squares touched differ' : '');
+      if (e && !bad) bad = { n: pts.length, mtn, force, e };
+    }
+    // the time, over the world's own roads: the best of five rounds each, so that a pause for the garbage collector in
+    // one round does not count (putting the road map back between roads is not timed)
+    const real = R.roads.map(rd => [rd.pts, !!rd.mtn, rd.hs]);
+    const run = f => { let T = 0; for (const [pts, mtn, hs] of real) { const t = performance.now(); f(pts, new Set(), mtn, hs, false); T += performance.now() - t; restore(); } return T; };
+    let tRef = Infinity, tNew = Infinity; for (let k = 0; k < 5; k++) { tRef = Math.min(tRef, run(refFlatten)); tNew = Math.min(tNew, run(R.flattenRoad)); }
+    return { cases: cases.length, added, bad, roads: real.length, tRef: +tRef.toFixed(1), tNew: +tNew.toFixed(1) };
+  });
+  assert.ok(!r.none, 'the road layer is not reachable from the test');
+  assert.ok(r.cases > 40 && r.added > 10000, 'too little laid to compare: ' + JSON.stringify(r));
+  assert.equal(r.bad, null, 'laid differently from the old rule: ' + JSON.stringify(r));
+  // (about 0.45 of the old rule's time on this world; asked for under two thirds, to leave room for a busy machine)
+  assert.ok(r.tNew < 0.66 * r.tRef, 'laying took ' + r.tNew + ' ms against ' + r.tRef + ' ms by the old rule: ' + JSON.stringify(r));
+});
+
 test('no page errors', () => { assert.deepEqual(errors, []); });

@@ -505,7 +505,7 @@ r("""  for(let i=0;i<n;i++){ const k=ks[i]=key(i); let a=acc.get(k); if(!a){ a=[
   yield;
   for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const a=acc.get(ks[i]),""")
 r("geo.computeVertexNormals(); yield; smoothNormals(geo); geo.computeBoundingSphere();","geo.computeVertexNormals(); yield; yield* smoothNormalsGen(geo); geo.computeBoundingSphere();")
-r("""bots:BOTS,spurStep23,terrainGen,colorGen,realmsGrow,""","""bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,get objWant(){ return OBJWANT; },realmsGrow,""")
+r("""bots:BOTS,spurStep23,terrainGen,colorGen,realmsGrow,""","""bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,""")
 # The round map draws its rows while the frame has the time for them (one row at least): 2 ms a frame, not ten rows whatever
 # they cost (9 to 18 ms over carved land or a town).
 r("""function stepMap(M,rows){""","""function stepMap(M,rows,ms){
@@ -539,3 +539,123 @@ r("""    if(type==='lumber'&&objsNear(x,z,22).filter(o=>isWoody(o.t)).length<6) 
 r("""    if(type==='mine'){ const pm=planMine(x,z,Math.random()*6.283), rocks=objsNear(x,z,22).filter(o=>isRock(o.t));""","""    if(type==='mine'){ const near=objsNearMade(x,z,22); if(!near) continue; const pm=planMine(x,z,Math.random()*6.283), rocks=near.filter(o=>isRock(o.t));""")
 r("""const reg=regionAt(x,z,groundAt(x,z),moistAt(x,z),0), near=objsNear(x,z,20);""","""const reg=regionAt(x,z,groundAt(x,z),moistAt(x,z),0), near=objsNearMade(x,z,20)||[];""")
 r("""streamChunks(focusX,focusZ,running?1:3); rtMark('chunks');""","""streamChunks(focusX,focusZ,running?1:3); objWantStep(); rtMark('chunks');""")
+
+# A chunk's grass, flowers and bushes (its decor) are made a row a step (buildDecorGen), and while playing a few rows a
+# frame (dJob, 3 ms a frame) instead of all at once as it comes within 120 m (about 10 ms in one frame, a frame in forty
+# on a run through new land). They come out as made at once. A job whose chunk lost its decor meanwhile (disposeDecor
+# counts c.decorV), went out of range or got its decor some other way is dropped.
+r("""function buildDecor(c){
+  const lists={grass:[],flower:[],fern:[],reed:[],shrub:[],tall:[],spike:[]};
+  const x0=c.cx*CHUNK, z0=c.cz*CHUNK, N=CHUNK/2;
+  for(let j=0;j<N;j++) for(let i=0;i<N;i++){""","""function buildDecor(c){ const g=buildDecorGen(c); while(!g.next().done); }
+function* buildDecorGen(c){
+  const lists={grass:[],flower:[],fern:[],reed:[],shrub:[],tall:[],spike:[]};
+  const x0=c.cx*CHUNK, z0=c.cz*CHUNK, N=CHUNK/2;
+  for(let j=0;j<N;j++){ if(j) yield; for(let i=0;i<N;i++){""")
+r("""    else if(r>0.66&&r<0.66+0.22*drift&&forest<0.8) lists.grass.push(item);
+  }
+  // order flowers so a season can show a prefix of them""","""    else if(r>0.66&&r<0.66+0.22*drift&&forest<0.8) lists.grass.push(item);
+  } }
+  // order flowers so a season can show a prefix of them""")
+r("""function disposeDecor(c){ if(!c.decor) return; c.decor=null;""","""function disposeDecor(c){ c.decorV=(c.decorV||0)+1; if(!c.decor) return; c.decor=null;""")
+r("""function streamChunks(px,pz,budget){""","""let dJob=null;
+function streamChunks(px,pz,budget){""")
+r("""    if(!c.decor&&w[0]<=DECOR_R*DECOR_R&&built<(budget<=1?1:budget+1)){ const _t=performance.now(); buildDecor(c);""","""    if(budget<=1&&!c.decor&&w[0]<=DECOR_R*DECOR_R){ if(!dJob) dJob={c,g:buildDecorGen(c),v:c.decorV||0}; }
+    else if(!c.decor&&w[0]<=DECOR_R*DECOR_R&&built<(budget<=1?1:budget+1)){ const _t=performance.now(); buildDecor(c);""")
+r("""  for(const c of chunks.values()){
+    const dx=c.cx-pcx, dz=c.cz-pcz, d2=dx*dx+dz*dz;
+    if(c.decor&&d2>(DECOR_R+1)**2) disposeDecor(c);""","""  if(dJob){ const c=dJob.c, dx=c.cx-pcx, dz=c.cz-pcz;
+    if(c.decor||(c.decorV||0)!==dJob.v||dx*dx+dz*dz>(DECOR_R+1)**2||chunks.get(ck(c.cx,c.cz))!==c) dJob=null;
+    else { const t0=performance.now(); for(;;){ if(dJob.g.next().done){ dJob=null; PROF.decorJobs=(PROF.decorJobs||0)+1; break; } if(performance.now()-t0>3) break; }
+      const d=performance.now()-t0; if(d>(PROF.decorStepMax||0)) PROF.decorStepMax=d; } }
+  for(const c of chunks.values()){
+    const dx=c.cx-pcx, dz=c.cz-pcz, d2=dx*dx+dz*dz;
+    if(c.decor&&d2>(DECOR_R+1)**2) disposeDecor(c);""")
+
+# A chunk's grass half made by the job (dJob) is made again when anything makes it stale, as made grass is thrown away:
+# a road laid across it (markTrail, relayStep), a house or camp set down on it (addStruct), a town's ground cleared
+# (clearCityGround), an inn's ground (innMesh), its objects settled on new ground (settleObjs). Each of these asked
+# disposeDecor only of a chunk that had its grass; disposeDecor counts c.decorV either way, and the job stops when it moves.
+r("""    o.y=ny; writeObj(o);
+  }
+  if(c.decor) disposeDecor(c);
+}""","""    o.y=ny; writeObj(o);
+  }
+  disposeDecor(c);
+}""")
+r("""    if(ch.decor) disposeDecor(ch); ch.terrainDirty=true; ch.colorKey='';""","""    disposeDecor(ch); ch.terrainDirty=true; ch.colorKey='';""")
+r("""if(ch){ ch.colorKey=''; ch.terrainDirty=true; if(ch.decor) disposeDecor(ch); } }
+  relayJob=null;""","""if(ch){ ch.colorKey=''; ch.terrainDirty=true; disposeDecor(ch); } }
+  relayJob=null;""")
+r("""    if(c.decor) disposeDecor(c);
+  }
+  wallsFor=-1;""","""    disposeDecor(c);
+  }
+  wallsFor=-1;""")
+r("""for(const c of chunks.values()) if(c.decor&&Math.abs(c.cx*CHUNK+CHUNK/2-x)<CHUNK/2+R&&""","""for(const c of chunks.values()) if((c.decor||dJob&&dJob.c===c)&&Math.abs(c.cx*CHUNK+CHUNK/2-x)<CHUNK/2+R&&""")
+r("""for(const c of chunks.values()) if(c.decor&&Math.abs(c.cx*CHUNK+CHUNK/2-n.x)<CHUNK/2+12&&""","""for(const c of chunks.values()) if((c.decor||dJob&&dJob.c===c)&&Math.abs(c.cx*CHUNK+CHUNK/2-n.x)<CHUNK/2+12&&""")
+
+# Laying a road's ground (flattenRoad) cell by cell: the same road map, in the same order, and the same squares touched in
+# the same order, in well under half the time (a long road took up to 11 ms in one go, a foot road's trial slice up to 13),
+# in arrays kept from one road to the next.
+r("""function flattenRoad(pts,touched,mtn,hsIn,force){""","""// (the arrays the road laying works in are kept and reused, grown as needed: making them afresh for every stretch of
+// every road kept the garbage collector busy, and frames slow, while the first roads were laid)
+const FLATB={B:new Int32Array(256),cnt:new Int32Array(8192),at:new Int32Array(8192),seen:new Uint8Array(8192),vc:new Int32Array(8192),vk:new Int32Array(8192),vt:new Float64Array(8192),vd:new Float64Array(8192),ord:new Int32Array(8192),tf:new Int32Array(64)};
+function flatBuf(k,n){ let a=FLATB[k]; if(a.length<n){ a=FLATB[k]=new a.constructor(Math.max(n,a.length*2)); } return a; }
+function flattenRoad(pts,touched,mtn,hsIn,force){""")
+
+r("""  for(let k=0;k<pts.length-1;k++){
+    const [ax,az]=pts[k], [bx,bz]=pts[k+1], dx=bx-ax, dz=bz-az, L2=dx*dx+dz*dz||1;
+    const i0=Math.floor((Math.min(ax,bx)-SH)/CELL), i1=Math.ceil((Math.max(ax,bx)+SH)/CELL), j0=Math.floor((Math.min(az,bz)-SH)/CELL), j1=Math.ceil((Math.max(az,bz)+SH)/CELL);
+    for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){
+      const x=i*CELL, z=j*CELL, tc=CITIES.length?cityOf(x,z,force?3:10):null;
+      if(tc&&!(GEN>=18&&tc.grid&&tc.gS&&Math.max(Math.abs(x-tc.x),Math.abs(z-tc.z))>tc.gS+3)) continue;   // near a town wall the town's own slope stands; a road doesn't dig into it (world version 18: a square-walled town's ground ends at its wall, so its gate roads are laid right up to the gate; they used to stop 25 m short in grass)
+      const t=clamp(((x-ax)*dx+(z-az)*dz)/L2,0,1), d=Math.hypot(x-(ax+dx*t),z-(az+dz*t)); if(d>SH) continue;
+      const w=d<=HW?1:1-smooth(HW,SH,d), h=lerp(hs[k],hs[k+1],t), key=gk(i,j), old=roadH.get(key);
+      // a mountain path keeps its shelf where other roads meet it
+      if(old&&old[3]&&!mtn&&old[1]>0.25) continue;
+      if(old&&!mtn&&!force&&old[1]>=0.95) continue;   // where roads cross, the first one laid keeps its surface
+      if(force||!old||(mtn&&!old[3]&&w>=0.4)||w>old[1]+1e-3||(Math.abs(w-old[1])<=1e-3&&d<old[2])) roadH.set(key,mtn?[r2(h),w,d,1]:[r2(h),Math.max(w,force&&old?old[1]:0),d]);
+      if(touched) touched.add(ck(Math.floor(x/CHUNK),Math.floor(z/CHUNK)));
+    }
+  }
+""","""  // (cell by cell, with the same answers as segment by segment. A cell was looked at by every segment whose box held it,
+  // and each time the towns were searched for it; now each segment notes only the cells within reach of it, each cell
+  // takes its own visits together in the order of the road's segments, as they always came, and is written once. The
+  // cells are laid down in the order they were first reached, so the road map keeps the order the easing goes by, and
+  // the squares touched are noted in the order they were first touched. The road is taken 64 segments at a time, which
+  // gives the same answers, since a later piece's visits all came after an earlier piece's)
+  const NS=pts.length-1, SHM=SH*SH*(1+1e-9)+1e-9, pad=force?3:10;
+  for(let s0=0;s0<NS;s0+=64){ const s1=Math.min(NS,s0+64), B=flatBuf('B',(s1-s0)*4); let I0=Infinity,I1=-Infinity,J0=Infinity,J1=-Infinity,NV=0;
+    for(let k=s0;k<s1;k++){ const ax=pts[k][0], az=pts[k][1], bx=pts[k+1][0], bz=pts[k+1][1], q=(k-s0)*4;
+      const i0=Math.floor((Math.min(ax,bx)-SH)/CELL), i1=Math.ceil((Math.max(ax,bx)+SH)/CELL), j0=Math.floor((Math.min(az,bz)-SH)/CELL), j1=Math.ceil((Math.max(az,bz)+SH)/CELL);
+      B[q]=i0; B[q+1]=i1; B[q+2]=j0; B[q+3]=j1; NV+=(i1-i0+1)*(j1-j0+1); if(i0<I0) I0=i0; if(i1>I1) I1=i1; if(j0<J0) J0=j0; if(j1>J1) J1=j1; }
+    const NJ=J1-J0+1, NC=(I1-I0+1)*NJ, cnt=flatBuf('cnt',NC+1), vc=flatBuf('vc',NV), vk=flatBuf('vk',NV), vt=flatBuf('vt',NV), vd=flatBuf('vd',NV); let nv=0; cnt.fill(0,0,NC+1);
+    for(let k=s0;k<s1;k++){ const ax=pts[k][0], az=pts[k][1], dx=pts[k+1][0]-ax, dz=pts[k+1][1]-az, L2=dx*dx+dz*dz||1, q=(k-s0)*4;
+      for(let i=B[q];i<=B[q+1];i++){ const x=i*CELL; for(let j=B[q+2];j<=B[q+3];j++){
+        const z=j*CELL, t=clamp(((x-ax)*dx+(z-az)*dz)/L2,0,1), ex=x-(ax+dx*t), ez=z-(az+dz*t); if(ex*ex+ez*ez>SHM) continue;
+        const d=Math.hypot(ex,ez); if(d>SH) continue;
+        const c=(i-I0)*NJ+(j-J0); vc[nv]=c; vk[nv]=k; vt[nv]=t; vd[nv]=d; nv++; cnt[c+1]++; } } }
+    // only the towns that reach this stretch are asked (in their own order, so the same one answers)
+    const X0=I0*CELL, X1=I1*CELL, Z0=J0*CELL, Z1=J1*CELL, CC=[];
+    for(const c of CITIES){ const r=c.R+pad, qx=c.x<X0?X0:c.x>X1?X1:c.x, qz=c.z<Z0?Z0:c.z>Z1?Z1:c.z; if((qx-c.x)*(qx-c.x)+(qz-c.z)*(qz-c.z)<r*r+1) CC.push(c); }
+    for(let c=0;c<NC;c++) cnt[c+1]+=cnt[c];
+    const at=flatBuf('at',NC), ord=flatBuf('ord',nv); for(let c=0;c<NC;c++) at[c]=cnt[c]; for(let v=0;v<nv;v++) ord[at[vc[v]]++]=v;
+    const seen=flatBuf('seen',NC), CX0=Math.floor(X0/CHUNK), CZ0=Math.floor(Z0/CHUNK), NCZ=Math.floor(Z1/CHUNK)-CZ0+1, NTF=(Math.floor(X1/CHUNK)-CX0+1)*NCZ, tf=touched?flatBuf('tf',NTF):null; seen.fill(0,0,NC); if(tf) tf.fill(-1,0,NTF);
+    for(let v0=0;v0<nv;v0++){ const c=vc[v0]; if(seen[c]) continue; seen[c]=1;
+      const i=I0+Math.floor(c/NJ), j=J0+c%NJ, x=i*CELL, z=j*CELL; let tc=null;
+      for(let n=0;n<CC.length;n++){ const cc=CC[n], r=cc.R+pad; if((x-cc.x)*(x-cc.x)+(z-cc.z)*(z-cc.z)<r*r){ tc=cc; break; } }
+      if(tc&&!(GEN>=18&&tc.grid&&tc.gS&&Math.max(Math.abs(x-tc.x),Math.abs(z-tc.z))>tc.gS+3)) continue;   // near a town wall the town's own slope stands; a road doesn't dig into it (world version 18: a square-walled town's ground ends at its wall, so its gate roads are laid right up to the gate; they used to stop 25 m short in grass)
+      const key=gk(i,j), old0=roadH.get(key); let has=!!old0, ch=has?old0[0]:0, cw=has?old0[1]:0, cd=has?old0[2]:0, cm=has?old0[3]:undefined, set=false, first=-1;
+      for(let p=cnt[c];p<cnt[c+1];p++){ const v=ord[p], d=vd[v];
+        // a mountain path keeps its shelf where other roads meet it
+        if(has&&cm&&!mtn&&cw>0.25) continue;
+        if(has&&!mtn&&!force&&cw>=0.95) continue;   // where roads cross, the first one laid keeps its surface
+        const w=d<=HW?1:1-smooth(HW,SH,d);
+        if(force||!has||(mtn&&!cm&&w>=0.4)||w>cw+1e-3||(Math.abs(w-cw)<=1e-3&&d<cd)){ const k=vk[v]; ch=r2(lerp(hs[k],hs[k+1],vt[v])); cw=mtn?w:Math.max(w,force&&has?cw:0); cd=d; cm=mtn?1:undefined; has=true; set=true; }
+        if(first<0) first=v; }
+      if(set) roadH.set(key,mtn?[ch,cw,cd,1]:[ch,cw,cd]);
+      if(tf&&first>=0){ const s=(Math.floor(x/CHUNK)-CX0)*NCZ+(Math.floor(z/CHUNK)-CZ0); if(tf[s]<0||first<tf[s]) tf[s]=first; } }
+    if(tf){ const L=[]; for(let s=0;s<NTF;s++) if(tf[s]>=0) L.push(s); L.sort((a,b)=>tf[a]-tf[b]); for(const s of L) touched.add(ck(CX0+Math.floor(s/NCZ),CZ0+s%NCZ)); }
+  }
+""")

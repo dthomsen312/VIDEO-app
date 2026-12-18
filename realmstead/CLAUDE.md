@@ -75,7 +75,10 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   has 2 ms for them (`stepMap(M,rows,ms)`); the map's colours and the grass over a town try only the footprints of the
   point's own grid square (`footHit`), not each of a great city's thousand; a realm looking for a place for a camp, a mine
   or its next fire counts trees and rocks only on land already made (`objsNearMade`), the rest made one chunk a frame while
-  no ground is being built (`OBJWANT`, `objWantStep`).
+  no ground is being built (`OBJWANT`, `objWantStep`). A chunk's grass is made a few rows a frame (`buildDecorGen`, `dJob`, 3 ms
+  a frame), and whatever makes a chunk's grass stale (a road laid, a house set down, a town's ground cleared) has it made
+  again even half made (`disposeDecor` counts `c.decorV`). A road's ground is laid cell by cell (`flattenRoad`): the same
+  road map in the same order as segment by segment, in under half the time, in arrays kept from road to road (`FLATB`).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -119,8 +122,11 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   into the water), `guards.test.mjs` (a fire's guards in a river town keep out of the river, and no one is set down
   over deep water), `spurs.test.mjs` (no cliff on the roads from the mountain paths' feet, and most feet still joined to
   the roads), `hitches.test.mjs` (what held up frames: far land never made at once, carved land and the round map
-  worked out in slices, the map over a great city as quick as over open land), and `smooth.test.mjs`: a sprint through two towns where no
+  worked out in slices, the map over a great city as quick as over open land, grass made a few rows a frame and made
+  again when a road is laid across it half made, a road's ground laid as the old rule laid it in under half the time), and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
+- Moving the clock (`realmstead.setTime`) rolls the weather again: a test that needs clear air sets `realmstead.weather`
+  as well (`smoke.test.mjs`), for rain and snow rightly lay the smoke low and thicken the haze.
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):
   `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`).
