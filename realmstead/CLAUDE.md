@@ -87,7 +87,15 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   laid in play depend a little on timing (the easing of the roads laid so far runs between searches), so a seed's roads
   differ slightly from run to run; they are saved with the world. Open roofs on posts (the village well, the open sheds,
   a lych gate, a door's canopy, a keep's porch and its court's well, a ram) take `CGEO.prismO`, whose ends are closed
-  seen from under the roof as well; homes keep `CGEO.prism`, for a ceiling hides its ends on every floor.
+  seen from under the roof as well; homes keep `CGEO.prism`, for a ceiling hides its ends on every floor. An army's way
+  is searched for a few ms a frame (`armyRoute`, `armyJobs`: 2 ms a frame from `update`, on the host), never all at
+  once when it is raised, sent home or re-aimed, or when a new host takes over: by road as before (`byRoad23Gen`, which
+  gives the frame back as it goes, its legs off the road too; `byRoad23` answers as before), then by road searched for
+  from the far end (the climb to a fire on high ground is searched for from the fire down: from the road up, the search
+  spent itself on the low ground), then by road as far as the roads go (`loose`: an end up to 600 m from them) and from
+  there by a bolder search from the end away from the roads, straight on only where no way is found; across the land as
+  before if all of those fail. Until its way comes an army keeps its place (`a._rj`), then goes on from the point of its
+  way nearest where it stands.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -135,7 +143,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   the roads), `hitches.test.mjs` (what held up frames: far land never made at once, carved land and the round map
   worked out in slices, the map over a great city as quick as over open land, grass made a few rows a frame and made
   again when a road is laid across it half made, a road's ground laid as the old rule laid it in under half the time,
-  a road searched for a slice at a time), and `smooth.test.mjs`: a sprint through two towns where no
+  a road searched for a slice at a time, an army's way searched for a few ms a frame, armies marching on fires away
+  from the towns coming by the roads, an army moved meanwhile going on from where it stands), and `smooth.test.mjs`: a sprint through two towns where no
   frame may take long, and the sliced walls and ground must come out as built at once).
 - Moving the clock (`realmstead.setTime`) rolls the weather again: a test that needs clear air sets `realmstead.weather`
   as well (`smoke.test.mjs`), for rain and snow rightly lay the smoke low and thicken the haze.

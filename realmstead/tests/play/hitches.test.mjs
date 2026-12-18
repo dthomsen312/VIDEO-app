@@ -314,4 +314,88 @@ test('a road is searched for a slice at a time: the road job keeps close to its 
   assert.ok(r.p90 < 5.5, 'the road job took ' + r.p90 + ' ms a frame at the 90th in a hundred (its time is 4): ' + JSON.stringify(r));
 });
 
+// (late in a world, 18 Dec) A realm raising an army had its way searched for all at once, in the frame the army was
+// raised: by road, and failing that across the land, up to 45,000 steps of the path finder (seed 4242 aged 21 days: a
+// frame of 200 ms, the profile raiseArmy → astar; in a new world 4242, any capital's army on a fire away from the towns
+// took 100 to 190 ms). The same when an army turned for home, when a war ended, and for every army in the field when a
+// new host took over. An army's way is now searched for a few ms a frame (`armyJobs`); until it is found the army stands
+// where it was raised, then it marches by the way found, the same way as searched for at once
+test('an army\'s way is searched for a few ms a frame: raising one takes no long frame', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead; R.newWorld(4242);
+    for (let k = 0; k < 4000 && R.roadQ > 0; k++) R.processRoads(50);
+    // the capital and the enemy fire away from the towns whose way takes longest to search for at once
+    let best = null;
+    for (const a of R.towers.filter(t => t.isCapital && t.fac)) for (const t of R.towers) {
+      if (!t.fac || t.fac === a.fac || t.isCapital || R.cityOf(t.x, t.z, 4)) continue;
+      const t0 = performance.now(); R.astar(a.x, a.z, t.x, t.z, 'caravan', 45000); const ms = performance.now() - t0;
+      if (!best || ms > best.ms) best = { a, t, ms };
+    }
+    const t1 = performance.now(); const army = R.raiseArmy(best.a.fac, best.a, best.t, 12); const tRaise = performance.now() - t1;
+    window.__armyT = { army, from: best.a, to: best.t };
+    return { tWhole: Math.round(best.ms), tRaise: +tRaise.toFixed(1) };
+  });
+  assert.ok(r.tWhole > 40, 'no way here takes long enough to search for to show it: ' + JSON.stringify(r));
+  assert.ok(r.tRaise < 8, 'raising the army took ' + r.tRaise + ' ms in one frame (its way searched for at once: ' + r.tWhole + ' ms): ' + JSON.stringify(r));
+  const j = await page.evaluate(() => {
+    const R = realmstead, { army, from, to } = window.__armyT, at0 = [army.x, army.z];
+    const sl = []; let left = true;
+    for (let k = 0; k < 20000 && left; k++) { const t = performance.now(); left = R.armyJobs(2); sl.push(performance.now() - t); }
+    sl.sort((p, q) => p - q); const q = p => Math.round(sl[Math.floor(p * (sl.length - 1))] * 10) / 10;
+    const ref = R.armyPath(from.x, from.z, to.x, to.z); army.gone = true;
+    return { slices: sl.length, left, med: q(0.5), p90: q(0.9), worst: q(1), len: army.route.length, refLen: ref ? ref.length : 0,
+      same: JSON.stringify(army.route) === JSON.stringify(ref), moved: +Math.hypot(army.x - at0[0], army.z - at0[1]).toFixed(1) };
+  });
+  assert.ok(!j.left, 'the army\'s way was never found: ' + JSON.stringify(j));
+  assert.ok(j.med < 3 && j.p90 < 4, 'the army\'s way took ' + j.med + ' ms a frame at the median, ' + j.p90 + ' at the 90th in a hundred (its time is 2): ' + JSON.stringify(j));
+  assert.ok(j.same, 'the way found a few ms a frame is not the way searched for at once: ' + JSON.stringify(j));
+});
+
+// An army marching on a fire away from the towns had its way searched for from the road up to the fire. The climb to a
+// fire on high ground costs more than any stretch of level land, so the search spent its 9,000 steps on the low ground
+// round the road and never climbed; the way across the land was then searched for (45,000 steps) and failed as well, and
+// the army walked straight there from its capital, 1.7 to 2.8 km over rivers and hills (seed 4242: 14 of the 17 fires
+// away from the towns). The way is now searched for from the fire down as well; failing both, the army goes by road as
+// far as the roads go and from there by a way searched for more boldly (from the fire down, heading for the road more
+// than weighing the climb), straight on only where no way is found. (A way found leaves under 20 m between its points.)
+test('an army marching on a fire away from the towns comes by the roads, not straight across the land', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead; R.newWorld(4242);
+    for (let k = 0; k < 4000 && R.roadQ > 0; k++) R.processRoads(50);
+    const out = [];
+    for (const a of R.towers.filter(t => t.isCapital && t.fac)) for (const t of R.towers) {
+      if (!t.fac || t.fac === a.fac || t.isCapital || R.cityOf(t.x, t.z, 4)) continue;
+      out.push({ army: R.raiseArmy(a.fac, a, t, 12), t });
+    }
+    for (let k = 0; k < 200000 && R.armyJobs?.(20); k++);
+    const res = out.map(({ army, t }) => { const W = army.route; let mg = 0; for (let k = 1; k < W.length; k++) mg = Math.max(mg, Math.hypot(W[k][0] - W[k - 1][0], W[k][1] - W[k - 1][1])); const e = W[W.length - 1]; army.gone = true;
+      // the last stretch walked straight to the fire, where a way from the fire to the road there can be found
+      const f = W[W.length - 2], tail = f ? Math.hypot(e[0] - f[0], e[1] - f[1]) : 0, could = tail >= 25 && !!R.astar(t.x, t.z, f[0], f[1], 'near', 20000, 2.5);
+      return { id: t.id, len: W.length, stretch: Math.round(mg), tail: Math.round(tail), could, toFire: Math.round(Math.hypot(e[0] - t.x, e[1] - t.z)) }; });
+    return { n: res.length, longest: Math.max(...res.map(o => o.stretch)), searched: res.filter(o => o.stretch < 25).length, far: res.filter(o => o.toFire >= 28), missed: res.filter(o => o.could), worst: res.sort((p, q) => q.stretch - p.stretch).slice(0, 5) };
+  });
+  assert.ok(r.n >= 10, 'too few fires away from the towns here to show it: ' + JSON.stringify(r));
+  assert.deepEqual(r.far, [], 'an army\'s way stops short of the fire it marches on: ' + JSON.stringify(r));
+  assert.ok(r.longest < 650, 'an army walks ' + r.longest + ' m straight across the land: ' + JSON.stringify(r));
+  assert.ok(r.searched >= r.n * 0.4, 'only ' + r.searched + ' of ' + r.n + ' armies come by a way found the whole way: ' + JSON.stringify(r));
+  assert.deepEqual(r.missed, [], 'an army walks its last stretch to a fire straight where a way to it can be found: ' + JSON.stringify(r));
+});
+
+// An army moved while its way is searched for (set down elsewhere, as the online tests do, or pressed back in a fight)
+// goes on from the point of its way nearest where it stands, not back from where it was raised
+test('an army moved while its way is searched for goes on from where it stands', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead; R.newWorld(4242);
+    for (let k = 0; k < 4000 && R.roadQ > 0; k++) R.processRoads(50);
+    const a = R.towers.find(t => t.isCapital && t.fac), t = R.towers.find(o => o.fac && o.fac !== a.fac && o.isCapital);
+    const army = R.raiseArmy(a.fac, a, t, 12);
+    army.x = t.x + 40; army.z = t.z;
+    for (let k = 0; k < 20000 && R.armyJobs(5); k++);
+    const p = army.route[army.idx]; army.gone = true;
+    return { len: army.route.length, idx: army.idx, gap: Math.round(Math.hypot(p[0] - army.x, p[1] - army.z)), d: Math.round(Math.hypot(t.x - a.x, t.z - a.z)) };
+  });
+  assert.ok(r.len > 10, 'no way was found to show it: ' + JSON.stringify(r));
+  assert.ok(r.gap < 60, 'the army goes back ' + r.gap + ' m to the start of its way: ' + JSON.stringify(r));
+});
+
 test('no page errors', () => { assert.deepEqual(errors, []); });

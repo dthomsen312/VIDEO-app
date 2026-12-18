@@ -745,3 +745,74 @@ r("""P.push({g:CGEO.prism,m:TRS(wx,2.6,wz,0,2.8,0.9,1.6),c:'#7a5236'});""","""P.
 # ---- (18 Dec, the visual pass) the path's page put a lone "Nothing" beside your level before your first gift: the
 # gifts' place stays empty until there is one ----
 r("""<em>'+g.fx(gift(g.id))+'</em></span>').join('')||'<span class="muted">Nothing</span>')+'</div></div><div class="chs">';""","""<em>'+g.fx(gift(g.id))+'</em></span>').join(''))+'</div></div><div class="chs">';""")
+
+# ---- (18 Dec, late in a world) an army's way was searched for all at once, in the frame the army was raised, sent home
+# or re-aimed, and for every army in the field when a new host took over: by road, and failing that across the land,
+# up to 45,000 steps (seed 4242 aged 21 days: a frame of 200 ms, raiseArmy → astar; a new world's army on a fire away
+# from the towns, 100 to 190 ms). It is now searched for a few ms a frame (armyJobs); until it is found the army stands
+# where it was. And those searches mostly failed: the way from the road up to a fire on high ground was searched for
+# from the road, where the low ground round it costs far less than the climb, so the search spent its 9,000 steps there
+# and never climbed; the army then walked straight from its capital, 1.7 to 2.8 km over rivers and hills. An army's
+# way is now searched for by road as before, then by road from the far end (from the fire down), then by road as far as
+# the roads go and from there by a way searched for boldly from the fire (straight on only where none is found); across
+# the land as before only if all of those fail ----
+# (byRoad23 is searched for a slice at a time as well, its legs off the road with it; byRoad23() answers as before)
+r("""function byRoad23(x0,z0,x1,z1){
+  const W=net23();""","""function byRoad23(x0,z0,x1,z1){ const G=byRoad23Gen(x0,z0,x1,z1,false); let r=G.next(); while(!r.done) r=G.next(); return r.value; }
+// loose: an end may be up to 600 m from the roads (not 240), and the leg between it and the roads is searched for from
+// that end, boldly (heading for the road more than weighing the climb), and walked straight only where no way is found
+function* byRoad23Gen(x0,z0,x1,z1,loose){
+  const W=net23();""")
+r("""} else { const p=near(x,z,240); if(p>=0) out.push(""","""} else { const p=near(x,z,loose?600:240); if(p>=0) out.push(""")
+r("""for(const s of S){ D.set(s[0],s[1]); src.set(s[0],s); H.push([s[1],s[0]]); } let best=1e12, bt=null;
+  while(H.size){ const [d,i]=H.pop();""","""for(const s of S){ D.set(s[0],s[1]); src.set(s[0],s); H.push([s[1],s[0]]); } let best=1e12, bt=null, pops=0;
+  while(H.size){ if((++pops&255)===0) yield null; const [d,i]=H.pop();""")
+r("""} else { const a=astar(x0,z0,M[0][0],M[0][1],'near',9000); if(!a) return null; M=a.concat(M.slice(1)); }""",
+  """} else { const a=loose?((yield* astarGen(x0,z0,M[0][0],M[0][1],'near',20000,2.5,new Map()))||[[x0,z0],M[0]]):(yield* astarGen(x0,z0,M[0][0],M[0][1],'near',9000,undefined,new Map())); if(!a) return null; M=a.concat(M.slice(1)); }""")
+r("""} else { const e=M[M.length-1], a=astar(e[0],e[1],x1,z1,'near',9000); if(!a) return null; M=M.concat(a.slice(1)); }""",
+  """} else { const e=M[M.length-1], a=loose?((yield* astarGen(x1,z1,e[0],e[1],'near',20000,2.5,new Map()))||[[x1,z1],e]).reverse():(yield* astarGen(e[0],e[1],x1,z1,'near',9000,undefined,new Map())); if(!a) return null; M=M.concat(a.slice(1)); }""")
+r("""function raiseArmy(fac,from,target,n,arch){
+  if(n<4) return null;
+  const route=astar(from.x,from.z,target.x,target.z,'caravan',45000)||[[from.x,from.z],[target.x,target.z]];
+  const a={id:++armySeq,fac,n,arch:arch||Math.floor(n*0.25),x:from.x,z:from.z,route,idx:0,target:target.id,state:'march',vis:[],home:{x:from.x,z:from.z},t:0};
+  armies.push(a);""","""function* armyPathGen(x0,z0,x1,z1){
+  if(GEN>=23&&Math.hypot(x1-x0,z1-z0)>250){
+    let p=yield* byRoad23Gen(x0,z0,x1,z1,false); if(p) return p;
+    p=yield* byRoad23Gen(x1,z1,x0,z0,false); if(p) return p.reverse();
+    p=yield* byRoad23Gen(x0,z0,x1,z1,true); if(p) return p;
+  }
+  return yield* astarGen(x0,z0,x1,z1,'near',45000,undefined,new Map());
+}
+function armyPath(x0,z0,x1,z1){ const G=armyPathGen(x0,z0,x1,z1); let r=G.next(); while(!r.done) r=G.next(); return r.value; }
+// the armies whose way is being searched for; armyJobs(ms) works on them for ms, and answers whether any is left
+const ARMYJ=new Set();
+function armyRoute(a,x1,z1){ a.route=[[a.x,a.z]]; a.idx=0; a._rj=armyPathGen(a.x,a.z,x1,z1); a._rjFrom=[a.x,a.z]; a._rjTo=[x1,z1]; ARMYJ.add(a); }
+function armyJobs(ms){
+  const t0=performance.now();
+  for(const a of ARMYJ){
+    if(!a._rj||a.gone||!armies.includes(a)){ ARMYJ.delete(a); a._rj=null; continue; }
+    let r=a._rj.next(); while(!r.done&&performance.now()-t0<ms) r=a._rj.next();
+    if(!r.done) return true;
+    ARMYJ.delete(a); a._rj=null; const R=r.value||[a._rjFrom,a._rjTo]; let bi=0, bd=Infinity;
+    for(let k=0;k<R.length;k++){ const d=Math.hypot(R[k][0]-a.x,R[k][1]-a.z); if(d<bd){ bd=d; bi=k; } }
+    a.route=R; a.idx=bi;
+    if(performance.now()-t0>=ms) break;
+  }
+  return ARMYJ.size>0;
+}
+function raiseArmy(fac,from,target,n,arch){
+  if(n<4) return null;
+  const a={id:++armySeq,fac,n,arch:arch||Math.floor(n*0.25),x:from.x,z:from.z,route:[[from.x,from.z]],idx:0,target:target.id,state:'march',vis:[],home:{x:from.x,z:from.z},t:0};
+  armies.push(a); armyRoute(a,target.x,target.z);""")
+r("""function armyHome(a){ a.state='home'; const cap=capitalOf(a.fac); if(cap){ a.route=astar(a.x,a.z,cap.x,cap.z,'caravan',45000)||[[a.x,a.z],[cap.x,cap.z]]; a.idx=0; } }""",
+  """function armyHome(a){ a.state='home'; const cap=capitalOf(a.fac); if(cap) armyRoute(a,cap.x,cap.z); }""")
+r("""      a.state='home'; const cap=capitalOf(a.fac); if(cap){ a.route=astar(a.x,a.z,cap.x,cap.z,'caravan',45000)||[[a.x,a.z],[cap.x,cap.z]]; a.idx=0; }
+    }""","""      armyHome(a);
+    }""")
+# (an army whose way is still being searched for keeps its place on the way it has: on the next to come, it takes up
+# the point nearest where it stands, so an army moved meanwhile goes on from there)
+r("""const p=a.route[a.idx]; if(p&&Math.hypot(p[0]-a.x,p[1]-a.z)<6) a.idx++;""","""const p=a.route[a.idx]; if(p&&!a._rj&&Math.hypot(p[0]-a.x,p[1]-a.z)<6) a.idx++;""")
+r("""if(p&&a.state!=="battle"){ const dx=p[0]-a.x, dz=p[1]-a.z, d=Math.hypot(dx,dz), st=3*dt;""","""if(p&&a.state!=="battle"&&!a._rj){ const dx=p[0]-a.x, dz=p[1]-a.z, d=Math.hypot(dx,dz), st=3*dt;""")
+r("""else { a.route=astar(a.x,a.z,T.x,T.z,'caravan',45000)||[[a.x,a.z],[T.x,T.z]]; a.idx=0; }""","""else armyRoute(a,T.x,T.z);""")
+r("""  if(!guest){ armyT+=dt; if(armyT>=0.5){ armyTick(armyT); armyT=0; } }""","""  if(!guest){ armyT+=dt; if(armyT>=0.5){ armyTick(armyT); armyT=0; } if(ARMYJ.size) armyJobs(2); }""")
+r("""BEASTS,raiseArmy,""","""BEASTS,raiseArmy,armyJobs,armyPath,""")
