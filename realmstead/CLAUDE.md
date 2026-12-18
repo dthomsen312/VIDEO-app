@@ -85,7 +85,9 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   The searches for a new world's roads give the frame back every 32 steps between towns and every 30 up a mountain
   (`way23Gen`, `trailSearch`; it was 128 and 150, 5 to 12 ms a slice), so the road job keeps near its 4 ms a frame. Roads
   laid in play depend a little on timing (the easing of the roads laid so far runs between searches), so a seed's roads
-  differ slightly from run to run; they are saved with the world.
+  differ slightly from run to run; they are saved with the world. Open roofs on posts (the village well, the open sheds,
+  a lych gate, a door's canopy, a keep's porch and its court's well, a ram) take `CGEO.prismO`, whose ends are closed
+  seen from under the roof as well; homes keep `CGEO.prism`, for a ceiling hides its ends on every floor.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -120,7 +122,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`,
   `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, `boot.test.mjs` (from the title into a world),
   `death.test.mjs` (where you rise again), `smoke.test.mjs` (chimney smoke, near and from 400 m),
-  `stations.test.mjs` (iron tools only at an anvil, the name plates), `start.test.mjs` (a village grows round a fire
+  `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
+  closed seen from under it), `start.test.mjs` (a village grows round a fire
   lit at the start or 22 m off; no realm's town, at the start or founded in play, crowds a fire that has no town yet;
   good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
   own town as its fire burns low), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot

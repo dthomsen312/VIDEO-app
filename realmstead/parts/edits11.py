@@ -716,3 +716,32 @@ r("""    if(Math.hypot(s.x-player.x,s.z-player.z)<K.R+60) continue;
 r("""    if(++n%150===0) yield null;
 ""","""    if(++n%30===0) yield null;
 """)
+
+# ---- (18 Dec, the visual pass) the triangle that closes each end of the storybook roof was drawn from outside only.
+# Under a home's roof there is always a ceiling, on every floor, so from a room it is never seen; but an open roof on
+# posts (the village well, the saw and ice-cutting sheds, a lych gate, a door's canopy, a keep's porch and its court's
+# well, a ram's frame) is seen from under it, and from beside the well one saw the sky through its far end. Those roofs
+# take a second shape (CGEO.prismO) whose ends have their inner faces as well, on vertices of their own so they are lit
+# from under the roof; the homes keep the plain shape, so no town gains a triangle it never shows ----
+r("""const PRISM=(()=>{
+  const NS=7, NZ=6, EX=0.575, ZX=0.538, pos=[], idx=[];""","""const prismGeo=open=>{
+  const NS=7, NZ=6, EX=0.575, ZX=0.538, pos=[], idx=[];""")
+r("""  for(const zs of [1,-1]){ const base=pos.length/3; pos.push(0,-0.02,zs*0.5); for(let i=-NS;i<=NS;i++){ const u=Math.abs(i)/NS*(0.5/EX); pos.push(Math.sign(i)*0.5*Math.abs(i)/NS,Math.max(0,prof(u))*sag(0.5),zs*0.5); }
+    for(let i=0;i<2*NS;i++){ const p=base+1+i, q=p+1; if(zs>0) idx.push(base,q,p); else idx.push(base,p,q); } }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); g.userData.roof=true; return g; })();""","""  for(const zs of [1,-1]) for(const inn of open?[false,true]:[false]){ const base=pos.length/3; pos.push(0,-0.02,zs*0.5); for(let i=-NS;i<=NS;i++){ const u=Math.abs(i)/NS*(0.5/EX); pos.push(Math.sign(i)*0.5*Math.abs(i)/NS,Math.max(0,prof(u))*sag(0.5),zs*0.5); }
+    for(let i=0;i<2*NS;i++){ const p=base+1+i, q=p+1; if((zs>0)!==inn) idx.push(base,q,p); else idx.push(base,p,q); } }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); g.userData.roof=true; return g; };
+const PRISM=prismGeo(false), PRISMO=prismGeo(true);""")
+r("""prism:PRISM,ball:""","""prism:PRISM,prismO:PRISMO,ball:""")
+r("""b.roof(CGEO.prism,0,2.8,-1.4,3.4,1.2,6,Math.PI/2,'#7a5236');""","""b.roof(CGEO.prismO,0,2.8,-1.4,3.4,1.2,6,Math.PI/2,'#7a5236');""")
+r("""b.roof(CGEO.prism,0,2.6,-0.7,3,1,4.6,Math.PI/2,'#7a5236');""","""b.roof(CGEO.prismO,0,2.6,-0.7,3,1,4.6,Math.PI/2,'#7a5236');""")
+r("""b.roof(CGEO.prism,0,2.8,0,2.6,1.2,4.4,0,'#6b4f37'); b.put(B,0,2.75,0,2.2,0.1,4,0,'#5a4434');""","""b.roof(CGEO.prismO,0,2.8,0,2.6,1.2,4.4,0,'#6b4f37'); b.put(B,0,2.75,0,2.2,0.1,4,0,'#5a4434');""")
+r("""put(B,CGEO.prism,D.dx,D.dh+0.27,d/2+0.36,Math.PI/2,1.2,0.52,D.dw+1.1,rc,HR);""","""put(B,CGEO.prismO,D.dx,D.dh+0.27,d/2+0.36,Math.PI/2,1.2,0.52,D.dw+1.1,rc,HR);""")
+r("""put(B,CGEO.prism,0,2.35,0,Math.PI/2,1.5,0.8,2.5,'#7a5236');""","""put(B,CGEO.prismO,0,2.35,0,Math.PI/2,1.5,0.8,2.5,'#7a5236');""")
+r("""put(B,CGEO.prism,0,2.32,0,Math.PI/2,1.7,0.95,3.3,'#6f6c69');""","""put(B,CGEO.prismO,0,2.32,0,Math.PI/2,1.7,0.95,3.3,'#6f6c69');""")
+r("""P.push({g:CGEO.prism,m:TRS(0,Y0+ph+0.5,(K/2+pz)/2+0.2,0,2*px+1.6,2.2,pz-K/2+0.9),c:roofC});""","""P.push({g:CGEO.prismO,m:TRS(0,Y0+ph+0.5,(K/2+pz)/2+0.2,0,2*px+1.6,2.2,pz-K/2+0.9),c:roofC});""")
+r("""P.push({g:CGEO.prism,m:TRS(wx,2.6,wz,0,2.8,0.9,1.6),c:'#7a5236'});""","""P.push({g:CGEO.prismO,m:TRS(wx,2.6,wz,0,2.8,0.9,1.6),c:'#7a5236'});""")
+
+# ---- (18 Dec, the visual pass) the path's page put a lone "Nothing" beside your level before your first gift: the
+# gifts' place stays empty until there is one ----
+r("""<em>'+g.fx(gift(g.id))+'</em></span>').join('')||'<span class="muted">Nothing</span>')+'</div></div><div class="chs">';""","""<em>'+g.fx(gift(g.id))+'</em></span>').join(''))+'</div></div><div class="chs">';""")

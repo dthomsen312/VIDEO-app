@@ -164,6 +164,19 @@ test('the open road starts at the town; making an ally comes once you have earne
   assert.equal(ids.length, 7, 'nothing is lost from the chapter');
 });
 
+// (18 Dec, the visual pass) the path's page put a lone "Nothing" beside your level before your first gift, which reads
+// as nothing at all: the gifts' place stays empty until there is one
+test('the path page says nothing beside your level before your first gift', { timeout: 60000 }, async () => {
+  const key = c => page.evaluate(c => { window.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c, bubbles: true })); __pump(2); }, c);
+  await key('KeyK');
+  const r = await page.evaluate(() => { const o = document.getElementById('colony'), g = o && o.querySelector('.plg');
+    return { open: !!o && !o.hidden, level: o && (o.querySelector('.plv b') || {}).textContent, gifts: g ? g.querySelectorAll('.pg').length : -1, words: g ? g.textContent.trim() : null }; });
+  await key('KeyK');
+  assert.ok(r.open && r.level, 'the path page did not open: ' + JSON.stringify(r));
+  assert.equal(r.gifts, 0, 'this player already has a gift: ' + JSON.stringify(r));
+  assert.equal(r.words, '', 'words where the gifts go: ' + JSON.stringify(r));
+});
+
 test("a hunt job's marker is on the nearest animal of the kind wanted", { timeout: 60000 }, async () => {
   const r = await page.evaluate(() => {
     const R = realmstead, S = R.jobsState(), G = R.CHAPTERS.find(C => C.n === 'The open road').g.find(g => g.id === 'paid'), P = R.player;

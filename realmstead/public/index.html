@@ -3544,7 +3544,7 @@ function buildWorkMesh(g,s,ry){
   else if(t==='lumber'){
     // an open saw shed, a stack of seasoned logs, a chopping block and the stumps of the last felling
     for(const [x,z] of [[2.6,-2.6],[-2.6,-2.6],[2.6,-0.2],[-2.6,-0.2]]){ P(x,z,2.8); b.col(x,z,0.15,0.15); }
-    b.roof(CGEO.prism,0,2.8,-1.4,3.4,1.2,6,Math.PI/2,'#7a5236');
+    b.roof(CGEO.prismO,0,2.8,-1.4,3.4,1.2,6,Math.PI/2,'#7a5236');
     b.put(B,0,0.75,-1.4,2.6,0.14,0.6,0,'#8a6744'); for(const sx of [-1,1]) b.put(B,sx*1.1,0.36,-1.4,0.12,0.72,0.5,0,'#6b4f37');
     b.put(CGEO.cyl,0.2,0.95,-1.4,2,0.22,0.22,0,'#7a5a3a'); b.P[b.P.length-1].m.multiply(M4().makeRotationZ(Math.PI/2));
     bbLogs(b,-1.5,2.2,10,Math.PI/2); b.col(-1.5,2.2,1.4,0.8);
@@ -3622,7 +3622,7 @@ function buildWorkMesh(g,s,ry){
   }
   else if(t==='icecut'){
     for(const [x,z] of [[2,-1.8],[-2,-1.8],[2,0.4],[-2,0.4]]){ P(x,z,2.6); b.col(x,z,0.15,0.15); }
-    b.roof(CGEO.prism,0,2.6,-0.7,3,1,4.6,Math.PI/2,'#7a5236');
+    b.roof(CGEO.prismO,0,2.6,-0.7,3,1,4.6,Math.PI/2,'#7a5236');
     for(let i=0;i<6;i++) b.put(B,-1+(i%3)*0.9,0.35+Math.floor(i/3)*0.7,-0.7,0.8,0.65,0.8,0,'#bfe3f0'); b.col(0,-0.7,1.4,0.5);
     b.put(B,2.6,0.9,1.6,0.06,1.8,0.3,0.4,'#8b8a86'); b.put(B,2.6,1.9,1.6,0.6,0.1,0.1,0.4,'#6b4f37');
     s.inner={hx:2,hz:1.2,oz:-0.7};
@@ -3697,7 +3697,7 @@ function buildStructMesh(s){
     // a roofed frame on wheels; the ram itself swings from chains
     b=BB(); const B=CGEO.box;
     for(const [x,z] of [[1,1.8],[-1,1.8],[1,-1.8],[-1,-1.8]]){ b.put(B,x,1.4,z,0.22,2.8,0.22,0,'#5a4434'); b.put(CGEO.cyl,x*1.2,0.5,z,0.12,0.5,0.5,0,'#4a3a2c'); b.P[b.P.length-1].m.multiply(M4().makeRotationZ(Math.PI/2)); }
-    b.roof(CGEO.prism,0,2.8,0,2.6,1.2,4.4,0,'#6b4f37'); b.put(B,0,2.75,0,2.2,0.1,4,0,'#5a4434'); b.col(0,0,1.2,2.1);
+    b.roof(CGEO.prismO,0,2.8,0,2.6,1.2,4.4,0,'#6b4f37'); b.put(B,0,2.75,0,2.2,0.1,4,0,'#5a4434'); b.col(0,0,1.2,2.1);
     const sw=new THREE.Group(); sw.position.set(0,2.2,0); const log=addMesh(sw,G.cyl8,matOf('#6b4f37'),0,-0.9,0.4,0.32,4.6,0.32); log.rotation.x=Math.PI/2; addMesh(sw,G.cone8,matOf('#3a3a40'),0,-0.9,2.8,0.42,0.7,0.42).rotation.x=Math.PI/2; g.add(sw); s.swing=sw;
   }
   else if(s.type==='ladder'){ const L=7.5; for(const x of [-0.45,0.45]){ const r=addMesh(g,G.box,woodMat,x,L/2*0.94,-0.9,0.12,L,0.12); r.rotation.x=-0.33; } for(let i=0;i<10;i++){ const r=addMesh(g,G.box,woodMat,0,0.4+i*0.68,-0.75+i*0.215,0.9,0.08,0.08); } }
@@ -4340,7 +4340,7 @@ function mulberry(a){ return ()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|
 // a unit roof, running along z. (The art pass, 13 Nov: buildings first.) No flat wedge any more but a storybook
 // roof: a soft bell-cast curve, steep at the ridge and flaring out past the walls into deep drooping eaves, a verge
 // overhanging each gable, a visible underside, and a ridge that sags a little in the middle like an old handmade roof
-const PRISM=(()=>{
+const prismGeo=open=>{
   const NS=7, NZ=6, EX=0.575, ZX=0.538, pos=[], idx=[];
   const prof=u=>Math.pow(1-u,1.32)-0.075*Math.pow(u,6);                 // height along the slope: u 0 at the ridge, 1 at the eave's lip
   const sag=z=>1-0.055*(1-Math.min(1,(z/0.5)*(z/0.5)));                 // the ridge dips toward the middle
@@ -4349,14 +4349,15 @@ const PRISM=(()=>{
     const W=2*NS+1; for(let j=0;j<NZ;j++) for(let i=0;i<2*NS;i++){ const a=base+j*W+i, b=a+1, c=a+W, d=c+1; if(flip) idx.push(a,b,c,b,d,c); else idx.push(a,c,b,b,c,d); } };
   grid(0,false); grid(-0.04,true);
   // the gable ends, flush with the walls beneath
-  for(const zs of [1,-1]){ const base=pos.length/3; pos.push(0,-0.02,zs*0.5); for(let i=-NS;i<=NS;i++){ const u=Math.abs(i)/NS*(0.5/EX); pos.push(Math.sign(i)*0.5*Math.abs(i)/NS,Math.max(0,prof(u))*sag(0.5),zs*0.5); }
-    for(let i=0;i<2*NS;i++){ const p=base+1+i, q=p+1; if(zs>0) idx.push(base,q,p); else idx.push(base,p,q); } }
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); g.userData.roof=true; return g; })();
+  for(const zs of [1,-1]) for(const inn of open?[false,true]:[false]){ const base=pos.length/3; pos.push(0,-0.02,zs*0.5); for(let i=-NS;i<=NS;i++){ const u=Math.abs(i)/NS*(0.5/EX); pos.push(Math.sign(i)*0.5*Math.abs(i)/NS,Math.max(0,prof(u))*sag(0.5),zs*0.5); }
+    for(let i=0;i<2*NS;i++){ const p=base+1+i, q=p+1; if((zs>0)!==inn) idx.push(base,q,p); else idx.push(base,p,q); } }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); g.userData.roof=true; return g; };
+const PRISM=prismGeo(false), PRISMO=prismGeo(true);
 // (the art pass: walls and castle) every round tower roof is a spire with a soft flare at the eaves and a finial on top
 const SPIRE=(()=>{ const g=new THREE.LatheGeometry([[0.001,-0.5],[1.1,-0.5],[1.15,-0.46],[0.84,-0.3],[0.58,-0.08],[0.36,0.14],[0.2,0.32],[0.08,0.44],[0.03,0.48],[0.1,0.52],[0.12,0.56],[0.07,0.6],[0.001,0.62]].map(p=>new THREE.Vector2(p[0],p[1])),18); g.computeVertexNormals(); g.userData.roof=true; return g; })();
 // fbox: a plain box lit flat, for tall thin parts (stair treads, rails, posts) that the clay rounding would light wrongly
 const FBOX=(()=>{ const g=new THREE.BoxGeometry(1,1,1); g.userData.clay=g.toNonIndexed(); g.userData.clayI=g; return g; })();
-const CGEO={fbox:FBOX,box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(1,1,1,18),cone:SPIRE,cone4:new THREE.ConeGeometry(1,1,4),prism:PRISM,ball:new THREE.SphereGeometry(1,7,4)};   // ball: a soft round lump (pillows, quilts, loaves, cushions)
+const CGEO={fbox:FBOX,box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(1,1,1,18),cone:SPIRE,cone4:new THREE.ConeGeometry(1,1,4),prism:PRISM,prismO:PRISMO,ball:new THREE.SphereGeometry(1,7,4)};   // ball: a soft round lump (pillows, quilts, loaves, cushions)
 const _cp=new THREE.Vector3(), _cq=new THREE.Quaternion(), _ce=new THREE.Euler(), _cs=new THREE.Vector3();
 // (v158, backlog (g) THINGS IN A ROOM: "pots with a belly, neck and lip") a pot, turned: a foot, a round belly, a narrow
 // neck and a rolled lip. One high from its foot, one across at the belly
@@ -5893,7 +5894,7 @@ function homeParts(h,B,put,fc){
     }
     // the door: stout posts either side, a thick lintel, a hood with its own little roof on two brackets
     if(D&&!h.shop){ const z=d/2+0.06; for(const s of [-1,1]){ put(B,box,D.dx+s*(D.dw/2+0.1),D.dh/2,z,0,0.2,D.dh+0.1,t+0.2,bc,0); put(B,box,D.dx+s*(D.dw/2+0.34),D.dh+0.02,d/2+0.3,0,0.12,0.46,0.46,bc,HR); }
-      put(B,box,D.dx,D.dh+0.16,z,0,D.dw+0.5,0.22,t+0.24,bc,HR); put(B,CGEO.prism,D.dx,D.dh+0.27,d/2+0.36,Math.PI/2,1.2,0.52,D.dw+1.1,rc,HR); }   // (v124) folded away with the roof while you are inside: it used to stay, floating, when the wall under it was cut away
+      put(B,box,D.dx,D.dh+0.16,z,0,D.dw+0.5,0.22,t+0.24,bc,HR); put(B,CGEO.prismO,D.dx,D.dh+0.27,d/2+0.36,Math.PI/2,1.2,0.52,D.dw+1.1,rc,HR); }   // (v124) folded away with the roof while you are inside: it used to stay, floating, when the wall under it was cut away
     // the chimney over the hearth: (v128, the critic: "two offset red boxes", painted as planks because its red read as
     // timber) one stack of brick or stone courses with the faintest lean, a band of projecting brick near the top, a
     // cap and two pots
@@ -6210,7 +6211,7 @@ function stallParts(s,B,put){
 function wellParts(B,put){
   put(B,CGEO.cyl,0,0.5,0,0,1.1,1,1.1,'#9a958b'); put(B,CGEO.cyl,0,0.97,0,0,0.8,0.07,0.8,'#2f5c6a');   // (v117) dark water inside a stone rim, not a bright blue lid
   for(const sx of [-1,1]) put(B,CGEO.box,sx*0.95,1.2,0,0,0.16,2.4,0.16,'#6b4f37');
-  put(B,CGEO.prism,0,2.35,0,Math.PI/2,1.5,0.8,2.5,'#7a5236'); put(B,CGEO.box,0,1.9,0,0,1.8,0.08,0.08,'#4a3a2c');
+  put(B,CGEO.prismO,0,2.35,0,Math.PI/2,1.5,0.8,2.5,'#7a5236'); put(B,CGEO.box,0,1.9,0,0,1.8,0.08,0.08,'#4a3a2c');
 }
 function wallParts(c,put,fc,at){
   const wh=c.K.wallH; if(!wh) return;
@@ -6350,7 +6351,7 @@ function outskirtParts(o,B,put,fc){
     case 'cart': { put(B,box,0,0.75,0,0,2.2,0.12,1.2,OS.wood); for(const z of [-0.6,0.6]) put(B,box,0,0.95,z,0,2.2,0.35,0.06,OS.wood); put(B,box,-1.1,0.95,0,0,0.06,0.35,1.2,OS.wood);
       for(const z of [-0.68,0.68]) put(B,cyl,0.2,0.45,z,0,0.45,0.08,0.45,OS.dark,0,Math.PI/2); rod(1.1,0.75,-0.3,2.5,0.3,-0.18,0.07,OS.wood); rod(1.1,0.75,0.3,2.5,0.3,0.18,0.07,OS.wood); put(B,ball,0.1,1.05,0,0,0.6,0.32,0.42,OS.sack); break; }
     case 'hay': put(B,cyl,0,0.6,0,0,0.6,1.3,0.6,OS.straw,0,Math.PI/2); put(B,cyl,0,0.6,0,0,0.61,0.06,0.61,'#b89a4a',0,Math.PI/2); break;
-    case 'lych': for(const x of [-1.2,1.2]) put(B,box,x,1.1,0,0,0.22,2.2,0.22,OS.dark); put(B,box,0,2.25,0,0,2.8,0.18,0.5,OS.dark); put(B,CGEO.prism,0,2.32,0,Math.PI/2,1.7,0.95,3.3,'#6f6c69'); break;
+    case 'lych': for(const x of [-1.2,1.2]) put(B,box,x,1.1,0,0,0.22,2.2,0.22,OS.dark); put(B,box,0,2.25,0,0,2.8,0.18,0.5,OS.dark); put(B,CGEO.prismO,0,2.32,0,Math.PI/2,1.7,0.95,3.3,'#6f6c69'); break;
     case 'stone': { const lr=((k%5)-2)*0.05, sc='#a8a296';
       if(k%4===3){ put(B,box,0,0.55,0,0,0.12,1.1,0.12,sc,0,lr); put(B,box,0,0.78,0,0,0.6,0.12,0.12,sc,0,lr); } else { put(B,box,0,0.38,0,0,0.6,0.76,0.14,sc,0,lr); put(B,ball,0,0.76,0,0,0.3,0.15,0.07,sc); }
       put(B,box,0,0.03,0.55,0,0.7,0.06,1.2,'#6f7a52'); break; }
@@ -6825,7 +6826,7 @@ function castleParts(H,fc,tier,style){
     { const pz=K/2+2.5, px=dW/2+0.75, ph=dH+0.9;
       for(const sx of [-1,1]) for(const z of [K/2+0.55,pz]){ kB(sx*px,0.2,z,0.9,0.4,0.9,kc2); kC(sx*px,ph/2,z,0.33,ph,colC); kB(sx*px,ph-0.14,z,0.84,0.28,0.84,colC); kb(sx*px,z,0.36,0.36,undefined,ph); }
       kB(0,ph+0.25,pz,2*px+1.0,0.5,0.7,kc); for(const sx of [-1,1]) kB(sx*px,ph+0.25,(K/2+pz)/2,0.7,0.5,pz-K/2,kc);
-      P.push({g:CGEO.prism,m:TRS(0,Y0+ph+0.5,(K/2+pz)/2+0.2,0,2*px+1.6,2.2,pz-K/2+0.9),c:roofC}); }
+      P.push({g:CGEO.prismO,m:TRS(0,Y0+ph+0.5,(K/2+pz)/2+0.2,0,2*px+1.6,2.2,pz-K/2+0.9),c:roofC}); }
     // the rose window over the door: a wheel of coloured glass in a stone ring, seen from the court and from the nave
     { const ry0=Math.min(G2-2.4,dH+3.7), rr=Math.min(2.1,hw*0.45);
       for(const [zf,dir] of [[K/2+0.05,1],[inner-0.05,-1]]){
@@ -6922,7 +6923,7 @@ function castleParts(H,fc,tier,style){
     B(0,(4.4+wallH+1.4)/2,ZW,gi+0.4,wallH+1.4-4.4,1.6,st); B(0,4.2,ZW,gi,0.5,0.25,dk); for(let x=-gi/2+0.4;x<gi/2;x+=0.6) B(x,3.75,ZW,0.1,0.9,0.12,dk);
     B(0,wallH+1.6,ZW,gi+1.2,0.5,1.9,st2); B(0,0.15,ZW,gi,0.12,3.2,'#b9b0a0');
     // the well of the outer court
-    { const wx=-H*0.22, wz=(ZW+H-th)/2+0.6; C(wx,0.5,wz,1.1,1.0,st2); C(wx,0.98,wz,0.85,0.06,'#4a6f8a'); for(const q of [-1,1]) B(wx+q*1.0,1.5,wz,0.16,2.0,0.16,wood); B(wx,2.5,wz,2.4,0.16,0.3,wood); P.push({g:CGEO.prism,m:TRS(wx,2.6,wz,0,2.8,0.9,1.6),c:'#7a5236'}); bx(wx,wz,1.1,1.1,undefined,1.1); }
+    { const wx=-H*0.22, wz=(ZW+H-th)/2+0.6; C(wx,0.5,wz,1.1,1.0,st2); C(wx,0.98,wz,0.85,0.06,'#4a6f8a'); for(const q of [-1,1]) B(wx+q*1.0,1.5,wz,0.16,2.0,0.16,wood); B(wx,2.5,wz,2.4,0.16,0.3,wood); P.push({g:CGEO.prismO,m:TRS(wx,2.6,wz,0,2.8,0.9,1.6),c:'#7a5236'}); bx(wx,wz,1.1,1.1,undefined,1.1); }
     // ---- the great hall, down the right side of the inner court: a dais and high table at its upper end under a great
     // window, two long tables down its length, a hearth in the middle of the floor, tall windows onto the court ----
     { const w=Math.min(12.5,H*0.3), x1=H-th/2-1.3, x0=x1-w, cx=(x0+x1)/2, z0=TF+2, z1=Math.min(ZW-3.4,z0+25), d=z1-z0, cz=(z0+z1)/2, hh=8.6, t=0.7, dw=2.8, wc='#d6c9ae', fl='#b7ab95';
@@ -17155,7 +17156,7 @@ function pathPlaces(){ if(!player.alive) return; const p=pth(), x=player.x, z=pl
   if(!p.c.peak&&peaks.some(k=>Math.hypot(k.x-x,k.z-z)<9)) tally('peak');
   if(p.wp&&Math.hypot(p.wp.x-x,p.wp.z-z)<7){ p.wp=null; sfx('chime'); } }
 // the pages of it in the Realm panel: your level and gifts, then every chapter
-function pathPage(){ const p=pth(), c=curGoal(); let h='<div class="pl"><div class="plv"><b>'+p.l+'</b><div class="xp"><i style="width:'+(p.xp/lvNeed(p.l)*100).toFixed(1)+'%"></i></div><span>'+p.xp+' / '+lvNeed(p.l)+'</span></div><div class="plg">'+(GIFTS.filter(g=>gift(g.id)).map(g=>'<span class="pg" title="'+g.name+'"><span class="gic">'+IC(g.ic)+'</span>'+g.name+' <em>'+g.fx(gift(g.id))+'</em></span>').join('')||'<span class="muted">Nothing</span>')+'</div></div><div class="chs">';
+function pathPage(){ const p=pth(), c=curGoal(); let h='<div class="pl"><div class="plv"><b>'+p.l+'</b><div class="xp"><i style="width:'+(p.xp/lvNeed(p.l)*100).toFixed(1)+'%"></i></div><span>'+p.xp+' / '+lvNeed(p.l)+'</span></div><div class="plg">'+(GIFTS.filter(g=>gift(g.id)).map(g=>'<span class="pg" title="'+g.name+'"><span class="gic">'+IC(g.ic)+'</span>'+g.name+' <em>'+g.fx(gift(g.id))+'</em></span>').join(''))+'</div></div><div class="chs">';
   for(const C of CHAPTERS){ if(C.when&&!C.when()&&!C.g.some(g=>p.done[g.id])) continue; const L=C.g.filter(g=>p.done[g.id]||goalOn(C,g)), n=L.filter(g=>p.done[g.id]).length; if(!L.length) continue; const on=c&&c.C===C;
     h+='<div class="cp'+(on?' on':'')+(n===L.length?' full':'')+'"><h3>'+C.n+' <em>'+n+'/'+L.length+'</em></h3>'+L.map(g=>'<div class="cg'+(p.done[g.id]?' ok':on&&c.g===g?' now':'')+'">'+(PIC[g.ic]||GIC.star)+'<span>'+esc(p.done[g.id]||!(g.id==='town'||g.id==='outgrow')||(on&&c.g===g)?val(g.t):g.id==='town'?'Find a town':'Outgrow a rival')+'</span></div>').join('')+'</div>'; }
   return h+'</div>'; }

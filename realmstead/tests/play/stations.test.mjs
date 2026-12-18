@@ -182,3 +182,28 @@ test('a plate is as big at the side of the view as in the middle', { timeout: 30
   for (const s of [r.side, r.other]) assert.ok(Math.abs(s.px / r.mid.px - 1) < 0.06, 'a plate at the side of the view is drawn bigger: ' + JSON.stringify(r));
   assert.deepEqual(errors, []);
 });
+
+test('the ends of an open roof are closed seen from under it: no sky through the village well\'s roof ends', { timeout: 300000 }, async () => {
+  // (18 Dec, the visual pass) the triangle closing each end of the storybook roof was drawn from outside only. Under a
+  // home's roof there is always a ceiling, but the village well's roof stands open on two posts, and from beside the
+  // well, looking up under it, one saw the sky through its far end. Rays from under the well's roof, rising toward each
+  // end beside the posts, must meet the end from inside. Rays honour the side a face is drawn from, as the eye does.
+  const r = await page.evaluate(src => {
+    const { stand } = eval(src), R = realmstead, P = R.player, d0 = c => Math.hypot(c.x - P.x, c.z - P.z);
+    const c = R.cities.filter(c => c.well).sort((a, b) => d0(a) - d0(b))[0], W = c.well;
+    stand(P, W.x - 3, W.z - 3, R.groundAt(W.x - 3, W.z - 3) + 0.05); R.step(8, 1 / 30); R.scene.updateMatrixWorld(true);
+    const town = []; R.scene.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.hid) town.push(o); });
+    const cast = (o, d, far) => { const h = new THREE.Raycaster(new THREE.Vector3(W.x + o[0], W.y + o[1], W.z + o[2]), new THREE.Vector3(...d).normalize(), 0, far).intersectObjects(town, false)[0]; return h ? +h.distance.toFixed(2) : null; };
+    const ends = [], roof = [];
+    for (const z of [-0.35, 0.35]) {
+      // (the roof's underside straight above, so the rays do see the well)
+      roof.push(cast([0, 1.9, z], [0, 1, 0], 2));
+      for (const s of [-1, 1]) ends.push({ z, side: s, hit: cast([0, 1.9, z], [s * 1.25, 0.65, 0], 1.8) });
+    }
+    return { well: [Math.round(W.x), Math.round(W.z)], ends, roof };
+  }, HELPERS);
+  assert.ok(r.roof.every(d => d !== null && d < 1.2), 'the rays do not see the well\'s roof above them: ' + JSON.stringify(r));
+  const open = r.ends.filter(x => x.hit === null);
+  assert.deepEqual(open, [], 'the sky shows through the end of the well\'s roof from under it: ' + JSON.stringify(r));
+  assert.deepEqual(errors, []);
+});
