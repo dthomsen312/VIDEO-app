@@ -851,3 +851,13 @@ r("""  function dropOff(c){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.
       for(const r of roads){ if(r.mtn||(lead&&!into(r))) continue; for(const [x,z] of r.pts){ const d=Math.hypot(x-c.x,z-c.z); if(d<R0||d>R1) continue; const dp=Math.hypot(x-player.x,z-player.z); if(dp<bd){ bd=dp; best=[x,z]; } } }
       if(best) return best; }
     return null; }""")
+
+# (18 Dec, the visual pass's deferred minor) the opening descends from the air over the start, and the thick grass round
+# you (the living meadow, 36 m across) was drawn from its first moment: from 50 m up it showed as a dark disc on the
+# paler land, the first thing a new player saw (seed 777: the ground round the start at 0.57 of the brightness of the land
+# beyond). The grass now grows in as the camera comes down (uA, from nothing at 55% of the descent to full at 85%);
+# outside the opening it is always full, so play is as it was.
+r("""const U={uT:{value:0},uMe:{value:new THREE.Vector4(0,0,0,1)},uR:{value:R},uK:{value:1},uW:{value:1}};""","""const U={uT:{value:0},uMe:{value:new THREE.Vector4(0,0,0,1)},uR:{value:R},uK:{value:1},uW:{value:1},uA:{value:1}};""")
+r("""uniform float uT,uR,uK,uW; uniform vec4 uMe;""","""uniform float uT,uR,uK,uW,uA; uniform vec4 uMe;""")
+r("""float sz=aP.w*fd*step(fract(aC.w*7.31),uK);""","""float sz=aP.w*fd*uA*step(fract(aC.w*7.31),uK);""")
+r("""U.uK.value=QUAL.lvl>=2?0.45:QUAL.lvl===1?0.72:1;""","""U.uK.value=QUAL.lvl>=2?0.45:QUAL.lvl===1?0.72:1; U.uA.value=INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1;""")

@@ -88,15 +88,16 @@ test('a death that is no blow (lost to the deep) names itself, not the last bite
   assert.equal(c, 'You were lost to the deep.');
 });
 
-test('a bot test that finds you fallen raises you first, and the report says so', { timeout: 180000 }, async () => {
+// (the fight with a wolf stands in for the drill here: it too needs you on your feet, and takes a second, not 960 ticks)
+test('a bot test that finds you fallen raises you first, and the report says so', { timeout: 120000 }, async () => {
   const r = await page.evaluate(async () => {
     const R = realmstead; R.die('A test.');
-    const rep = await R.bots.run({ fresh: false, tests: ['command'] });
-    return { res: rep.results.filter(x => x.test === 'command').map(x => [x.ok, x.info]), ev: rep.events.filter(e => e.kind === 'death').map(e => ({ before: e.before, cause: e.cause })), alive: R.player.alive };
+    const rep = await R.bots.run({ fresh: false, tests: ['fight'] });
+    return { res: rep.results.filter(x => x.test === 'fight').map(x => [x.ok, x.info]), ev: rep.events.filter(e => e.kind === 'death').map(e => ({ before: e.before, cause: e.cause })), alive: R.player.alive };
   });
   assert.equal(r.res.length, 1);
-  assert.ok(r.res[0][0], 'the drill ran with you on your feet: ' + r.res[0][1]);
-  assert.deepEqual(r.ev, [{ before: 'command', cause: 'A test.' }]);
+  assert.ok(r.res[0][0], 'the fight with you on your feet: ' + r.res[0][1]);
+  assert.deepEqual(r.ev, [{ before: 'fight', cause: 'A test.' }]);
   assert.equal(r.alive, true);
   assert.deepEqual(errors, []);
 });

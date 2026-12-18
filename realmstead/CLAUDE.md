@@ -101,6 +101,9 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   The tour's ride to a far town sets one down on a road that leads into the town (`dropOff`: one with a point in it), not
   the nearest road in a ring round it, which can be one that only passes by (seed 27182: 100 m from a gate, 4.2 km by
   the roads).
+  The opening's descent from the air grows the thick grass round you in as the camera comes down (`MDW.U.uA`, from
+  nothing at 55% of the descent to full at 85%; always full outside the opening): drawn from the first moment, the 36 m
+  of grass showed from 50 m up as a dark disc on the paler land.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -133,7 +136,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 `__pump(n,dt)`; `window.__noDraw=true` skips drawing). Run them one file at a time (`--test-concurrency=1`):
 - Single player: serve a build (`python3 -m http.server 8125 -d public`), then
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`,
-  `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, `boot.test.mjs` (from the title into a world),
+  `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, `boot.test.mjs` (from the title into a world; from the air
+  at the opening, no dark disc of grass round you, read from the drawn frame),
   `death.test.mjs` (where you rise again; a death that is no blow names itself; a bot test that finds you
   fallen raises you first), `smoke.test.mjs` (chimney smoke, near and from 400 m),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
