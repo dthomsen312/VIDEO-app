@@ -17218,6 +17218,7 @@ const BOTS=(()=>{
     o=o||{}; const label=o.label||'Walking', r=o.r||1.8, start=time;
     const dist0=Math.hypot(x-player.x,z-player.z), limit=o.timeout||(25+dist0/2.5);
     let pts=route(x,z), i=0, t=0, chk=0, last={x:player.x,z:player.z}, tries=0, skips=0, detour=0, detourT=0, lastD=Math.hypot(pts[0].x-player.x,pts[0].z-player.z), lastI=0, spots=[], deaths=0;
+    const x0=player.x, z0=player.z, tr=[]; let swimT=0, walkT=0, nTry=0, wayLen=0; for(let k=1;k<pts.length;k++) wayLen+=Math.hypot(pts[k].x-pts[k-1].x,pts[k].z-pts[k-1].z);
     say(label);
     while(t<limit){
       if(!player.alive){ release(); log('death',{at:placeName(player.x,player.z),x:Math.round(player.x),z:Math.round(player.z),cause:player.cause||'?',going:label}); respawn(); await tick(3);
@@ -17231,15 +17232,16 @@ const BOTS=(()=>{
       for(let j=Math.min(pts.length-1,i+4);j>i;j--) if(Math.hypot(pts[j].x-player.x,pts[j].z-player.z)<2.4){ i=j; break; }
       const w=pts[i]; face(w.x,w.z); if(detourT>0){ cam.yaw+=detour; detourT-=3*DT; }
       keys.KeyW=true; keys.ShiftLeft=o.walk?false:(player.stamina===undefined||player.stamina>15);
+      if(player.swimming) swimT+=3*DT; if(!keys.ShiftLeft) walkT+=3*DT;
       await tick(3); t+=3*DT; chk+=3*DT;
       if(keys.Space) keys.Space=false;
       if(chk>=1.5){
         // getting nowhere: no closer to the goal than 1.5 seconds ago
         // rocking back and forth is not progress: only getting closer than ever before to the next point counts
         const wp=pts[i], dNow=Math.hypot(wp.x-player.x,wp.z-player.z), gained=i!==lastI?9:lastD-dNow; chk=0; lastD=i!==lastI?dNow:Math.min(lastD,dNow); lastI=i; last={x:player.x,z:player.z};
-        if(o.trace) o.trace.push([Math.round(player.x),Math.round(player.z),i,pts.length,tries,+gained.toFixed(1),Math.round(t)]);
+        { const q=[Math.round(player.x),Math.round(player.z),i,pts.length,tries,+gained.toFixed(1),Math.round(t)]; tr.push(q); if(o.trace) o.trace.push(q); }
         if(gained<1.2&&detourT<=0){
-          tries++;
+          tries++; nTry++;
           if(tries===1){ keys.Space=true; }
           else if((tries===2||tries===5)&&!(spots.filter(s=>Math.hypot(s.x-player.x,s.z-player.z)<15).length>=2&&(tries=5))){
             // find a way round, step by step, to a point some way further along
@@ -17258,7 +17260,8 @@ const BOTS=(()=>{
         } else tries=0;
       }
     }
-    release(); return {ok:false,why:'too slow ('+Math.round(t)+'s for '+Math.round(dist0)+'m)',skips};
+    release(); log('slow',{going:label,from:[Math.round(x0),Math.round(z0)],to:[Math.round(x),Math.round(z)],way:Math.round(wayLen),left:Math.round(Math.hypot(x-player.x,z-player.z)),swim:Math.round(swimT),walk:Math.round(walkT),tries:nTry,skips,trace:tr.filter((q,k)=>k%3===0).map(q=>[q[0],q[1],q[6]])});
+    return {ok:false,why:'too slow ('+Math.round(t)+'s for '+Math.round(dist0)+'m)',skips};
   }
   function log(kind,d){ if(report) report.events.push(Object.assign({kind},d)); }
   // point (lx,lz) in a house's own frame, in the world
@@ -17309,7 +17312,8 @@ const BOTS=(()=>{
       try{
       const nm=(facById[c.builtFac]||{}).name||c.kind;
       // a far city: ride there (as by coach), set down on a road just outside it, and walk in through its gate
-      if(Math.hypot(c.anchor.x-player.x,c.anchor.z-player.z)>350){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70;
+      const wayLen=w=>{ let L=0; for(let k=1;k<w.length;k++) L+=Math.hypot(w[k].x-w[k-1].x,w[k].z-w[k-1].z); return L; };
+      if(Math.hypot(c.anchor.x-player.x,c.anchor.z-player.z)>350||wayLen(route(c.anchor.x,c.anchor.z))>900){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70;
         for(const r of roads){ if(r.mtn) continue; for(const [x,z] of r.pts){ const d=Math.hypot(x-c.x,z-c.z); if(d<R0||d>R1) continue; const dp=Math.hypot(x-player.x,z-player.z); if(dp<bd){ bd=dp; best=[x,z]; } } }
         if(best){ place(best[0],best[1]); await tick(10); } }
       const w=await goTo(c.anchor.x,c.anchor.z,{label:'Travelling to '+nm,r:3});

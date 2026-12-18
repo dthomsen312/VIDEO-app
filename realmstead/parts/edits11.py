@@ -386,3 +386,34 @@ r("""  if(groundAt(nx,nz)<-1.2&&!frozen()&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.m
   if(FAUNA[m.kind]&&!FAUNA[m.kind].water&&!m.ridden&&!frozen()){ const gN=groundAt(nx,nz); if(gN<-0.3&&gN<standH-0.01&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; } }""")
 r("""      if(m.troop||m.myTroop){ const k=m.slot||0, row=Math.floor(k/4)+1, col=k%4-1.5, p=rotL(L.x,L.z,L.face||0,col*1.4,-row*1.5-0.5); gx=p[0]; gz=p[1]; }""",
   """      if(m.troop||m.myTroop){ const k=m.slot||0, row=Math.floor(k/4)+1, col=k%4-1.5, p=rotL(L.x,L.z,L.face||0,col*1.4,-row*1.5-0.5); gx=p[0]; gz=p[1]; if(!dryFoot(gx,gz)){ const f=rotL(L.x,L.z,L.face||0,col*1.4,row*1.5+0.5), q=dryFoot(f[0],f[1])?f:dryToward(L.x,L.z,gx,gz); if(q){ gx=q[0]; gz=q[1]; } } }""")
+
+# ---- (18 Dec, the bots) a walk that runs out of time says where the time went ----
+# The tour's walk to a town 300 m off ran out of time on seed 993368 ("too slow (159s for 336m)") with no stall logged:
+# it kept gaining ground, only slowly. A walk that times out now notes its way: where it was every few seconds, how
+# long it swam, how long it walked for want of breath, and how long its planned route was.
+r("""    let pts=route(x,z), i=0, t=0, chk=0, last={x:player.x,z:player.z}, tries=0, skips=0, detour=0, detourT=0, lastD=Math.hypot(pts[0].x-player.x,pts[0].z-player.z), lastI=0, spots=[], deaths=0;
+    say(label);""","""    let pts=route(x,z), i=0, t=0, chk=0, last={x:player.x,z:player.z}, tries=0, skips=0, detour=0, detourT=0, lastD=Math.hypot(pts[0].x-player.x,pts[0].z-player.z), lastI=0, spots=[], deaths=0;
+    const x0=player.x, z0=player.z, tr=[]; let swimT=0, walkT=0, nTry=0, wayLen=0; for(let k=1;k<pts.length;k++) wayLen+=Math.hypot(pts[k].x-pts[k-1].x,pts[k].z-pts[k-1].z);
+    say(label);""")
+r("""      keys.KeyW=true; keys.ShiftLeft=o.walk?false:(player.stamina===undefined||player.stamina>15);
+      await tick(3); t+=3*DT; chk+=3*DT;""","""      keys.KeyW=true; keys.ShiftLeft=o.walk?false:(player.stamina===undefined||player.stamina>15);
+      if(player.swimming) swimT+=3*DT; if(!keys.ShiftLeft) walkT+=3*DT;
+      await tick(3); t+=3*DT; chk+=3*DT;""")
+r("""        if(o.trace) o.trace.push([Math.round(player.x),Math.round(player.z),i,pts.length,tries,+gained.toFixed(1),Math.round(t)]);
+        if(gained<1.2&&detourT<=0){
+          tries++;""","""        { const q=[Math.round(player.x),Math.round(player.z),i,pts.length,tries,+gained.toFixed(1),Math.round(t)]; tr.push(q); if(o.trace) o.trace.push(q); }
+        if(gained<1.2&&detourT<=0){
+          tries++; nTry++;""")
+r("""    release(); return {ok:false,why:'too slow ('+Math.round(t)+'s for '+Math.round(dist0)+'m)',skips};
+  }""","""    release(); log('slow',{going:label,from:[Math.round(x0),Math.round(z0)],to:[Math.round(x),Math.round(z)],way:Math.round(wayLen),left:Math.round(Math.hypot(x-player.x,z-player.z)),swim:Math.round(swimT),walk:Math.round(walkT),tries:nTry,skips,trace:tr.filter((q,k)=>k%3===0).map(q=>[q[0],q[1],q[6]])});
+    return {ok:false,why:'too slow ('+Math.round(t)+'s for '+Math.round(dist0)+'m)',skips};
+  }""")
+
+# ---- (18 Dec, the bots) the tour rides to a city whose way round is long, not only to one far off ----
+# Seed 993368: your own town and Hollowmere stand 314 m apart with a mountain between them (270 m high, its sides cliffs),
+# and the way round it by the roads is 3.1 km. The tour walked any city nearer than 350 m in a straight line, so it set out
+# on foot on the 3.1 km road with the time for 314 m, and ran out ("Hollowmere: too slow (151s for 314m)"). A traveller
+# takes the coach for a journey that long, and so does the tour now: it rides when the way it would walk is over 900 m.
+r("""      if(Math.hypot(c.anchor.x-player.x,c.anchor.z-player.z)>350){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70;""",
+  """      const wayLen=w=>{ let L=0; for(let k=1;k<w.length;k++) L+=Math.hypot(w[k].x-w[k-1].x,w[k].z-w[k-1].z); return L; };
+      if(Math.hypot(c.anchor.x-player.x,c.anchor.z-player.z)>350||wayLen(route(c.anchor.x,c.anchor.z))>900){ let best=null, bd=1e9; const R0=(c.grid?c.gS*1.42:c.R)+25, R1=R0+70;""")
