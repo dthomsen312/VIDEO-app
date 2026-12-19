@@ -155,6 +155,151 @@ test('a guild hall\'s round window and a chapel\'s windows are set in their wall
   assert.deepEqual(r.chapel.filter(o => o.bad.length), [], 'chapels whose windows have no stone surround or no round head');
 });
 
+// A guild hall's tall windows down its sides lay inside its walls (glass 17 cm thick in a wall of 28, 3 cm in from either
+// face): its long walls stood blank. Its front windows' bars were thin trim drawn only within 58 m, so from across a
+// square they were bare blue slabs on the plaster. Each window is glass in a timber surround now, two panes across, its
+// bars and surround drawn as far as the wall, on the inside of the long walls as well.
+test('a guild hall\'s windows show in its sides and front: glass in a timber frame, drawn as far as its walls', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, ray = new THREE.Raycaster(), nrm = new THREE.Vector3(), out = [];
+    const town = () => { const L = []; R.scene.updateMatrixWorld(true); R.scene.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.hid && !o.userData.detail) L.push(o); }); return L; };
+    // what a ray from 1 m out (from 1 m in with io -1) straight at a face meets: on a long wall (ax 'x', side ±1) at u
+    // along it, on the front (ax 'z') at u across it; its colour read as glass (blue), frame (dark, not blue) or wall
+    const meet = (h, T, ax, side, u, y, io = 1) => { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0);
+      const lx = ax === 'x' ? side * (h.w / 2 - 0.14 + io * 1.14) : u, lz = ax === 'x' ? u : h.d / 2 + 1;
+      const dx = ax === 'x' ? -side * io : 0, dz = ax === 'x' ? 0 : -1;
+      ray.set(new THREE.Vector3(h.x + lx * cs + lz * sn, y, h.z - lx * sn + lz * cs), new THREE.Vector3(dx * cs + dz * sn, 0, -dx * sn + dz * cs)); ray.far = 3;
+      const q = ray.intersectObjects(T, false)[0]; if (!q) return null; const C = q.object.geometry.attributes.color;
+      const c = C ? [C.getX(q.face.a), C.getY(q.face.a), C.getZ(q.face.a)] : [1, 1, 1];
+      nrm.copy(q.face.normal).transformDirection(q.object.matrixWorld);
+      return { kind: c[2] > c[0] + 0.04 ? 'glass' : Math.max(...c) < 0.45 ? 'frame' : 'wall', off: +(1 - q.distance).toFixed(2), facing: nrm.dot(ray.ray.direction) < -0.8 }; };
+    const go = h => { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), lz = h.d / 2 + 6, px = h.x + lz * sn, pz = h.z + lz * cs;
+      P.x = px; P.z = pz; P.y = R.groundAt(px, pz) + 0.05; P.vx = P.vz = P.vy = 0; R.step(10, 1 / 30); return town(); };
+    const all = []; for (const c of R.cities) for (const h of c.houses || []) all.push(h);
+    const want = (bad, tag, m, kind) => { if (!m || m.kind !== kind || (kind === 'glass' && (!m.facing || Math.abs(m.off) > 0.2))) bad.push([tag, m]); };
+    for (const h of all.filter(h => h.kind === 'guild').slice(0, 4)) { const T = go(h), bad = [], y = h.y;
+      for (const sx of [-1, 1]) for (let z = -h.d / 2 + 1.6; z < h.d / 2 - 1; z += 2.2) for (const io of [1, -1]) {
+        const tag = (io > 0 ? 'side ' : 'in ') + sx + ' ' + z.toFixed(1);
+        // (inside, the fireplace on the left wall may stand before a window)
+        if (io < 0 && sx < 0 && z > -1.7 && z < 0.7) continue;
+        for (const e of [-0.22, 0.22]) for (const yy of [2.8, 3.95]) want(bad, tag + ' pane', meet(h, T, 'x', sx, z + e, y + yy, io), 'glass');
+        want(bad, tag + ' bar', meet(h, T, 'x', sx, z, y + 2.8, io), 'frame');
+        for (const e of [-0.49, 0.49]) want(bad, tag + ' surround', meet(h, T, 'x', sx, z + e, y + 3.2, io), 'frame');
+      }
+      for (const sx of [-1, 1]) { const xc = (sx * (h.w / 2 - 0.15) + sx * h.w / 4) / 2, xu = sx * (h.w / 8 + 0.35);
+        for (const e of [-0.24, 0.24]) want(bad, 'front pane ' + sx, meet(h, T, 'z', 0, xc + e, y + 2.0), 'glass');
+        want(bad, 'front bar ' + sx, meet(h, T, 'z', 0, xc, y + 2.0), 'frame');
+        for (const e of [-0.54, 0.54]) want(bad, 'front surround ' + sx, meet(h, T, 'z', 0, xc + e, y + 2.25), 'frame');
+        for (const x of [xc, xu]) { for (const e of [-0.2, 0.2]) want(bad, 'upper pane ' + sx, meet(h, T, 'z', 0, x + e, y + 4.6), 'glass');
+          want(bad, 'upper bar ' + sx, meet(h, T, 'z', 0, x, y + 4.6), 'frame');
+          for (const e of [-0.46, 0.46]) want(bad, 'upper surround ' + sx, meet(h, T, 'z', 0, x + e, y + 4.6), 'frame'); } }
+      out.push({ at: [Math.round(h.x), Math.round(h.z)], w: h.w, d: h.d, n: bad.length, bad: bad.slice(0, 8) }); }
+    return out; });
+  console.log('# guild windows', JSON.stringify(r).slice(0, 3000));
+  assert.ok(r.length >= 1, 'a guild hall to look at');
+  assert.deepEqual(r.filter(o => o.n), [], 'guild halls whose windows are not glass framed in timber, drawn as far as the walls');
+});
+
+// A cathedral's west front was a flat face: a square doorway under four flat bars, black slits for its towers'
+// windows, a rose window of coloured squares on a dark disc (a clock face). Its doorway is arched now, shafts at its
+// jambs; its towers' windows round-headed in stone surrounds; its rose window stone spokes round a boss.
+test('a cathedral\'s west front is built: an arched doorway with shafts, round-headed tower windows, a rose of tracery', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, ray = new THREE.Raycaster(), out = [];
+    const all = []; for (const c of R.cities) for (const h of c.houses || []) if (h.kind === 'cathedral') all.push(h);
+    for (const h of all.slice(0, 3)) {
+      const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), W = (lx, lz) => [h.x + lx * cs + lz * sn, h.z - lx * sn + lz * cs];
+      const [px, pz] = W(0, h.d / 2 + 14); P.x = px; P.z = pz; P.y = R.groundAt(px, pz) + 0.05; P.vx = P.vz = P.vy = 0; R.step(10, 1 / 30);
+      // (every part, the details too: with drawing off, which details are shown is not kept up as one moves)
+      const T = []; R.scene.updateMatrixWorld(true); R.scene.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.hid) T.push(o); });
+      // what a ray from 2 m before the front, straight at it, meets: how far in front of the face (+), light or dark
+      const meet = (lx, y) => { const [ox, oz] = W(lx, h.d / 2 + 2); ray.set(new THREE.Vector3(ox, h.y + y, oz), new THREE.Vector3(-sn, 0, -cs)); ray.far = 40;
+        const q = ray.intersectObjects(T, false)[0]; if (!q) return null; const C = q.object.geometry.attributes.color;
+        const c3 = C ? [C.getX(q.face.a), C.getY(q.face.a), C.getZ(q.face.a)] : [1, 1, 1];
+        return { off: +(2 - q.distance).toFixed(2), dark: Math.max(...c3) < 0.35 }; };
+      const bad = [], tx = h.w / 2 - 1.6;
+      // the doorway's head is arched: stone at its upper corners, open below its crown
+      for (const sx of [-1, 1]) { const m = meet(sx * 1.45, 4.6); if (!m || m.off < -0.7) bad.push(['door corner', sx, m]); }
+      { const m = meet(0, 4.3); if (!m || m.off > -1) bad.push(['door crown', m]); }
+      // shafts at its jambs, standing before the wall
+      for (const sx of [-1, 1]) { const m = meet(sx * 1.75, 1.6); if (!m || m.off < 0.08) bad.push(['shaft', sx, m]); }
+      // each tower's window: round-headed glass in a stone surround proud of the wall
+      for (const sx of [-1, 1]) { const x = sx * tx; const hd = meet(x, 8.55); if (!hd || !hd.dark) bad.push(['tower head', sx, hd]);
+        for (const e of [-0.55, 0.55]) { const m = meet(x + e, 7.1); if (!m || m.dark || m.off < 0.02) bad.push(['tower surround', sx, e, m]); } }
+      // the rose window: stone spokes between dark glass, round a stone boss
+      let st = 0, dk = 0; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, m = meet(Math.cos(a) * 1.3, 8.6 + Math.sin(a) * 1.3); if (m && m.dark) dk++; else if (m && !m.dark && m.off > -0.1) st++; }
+      if (st < 8 || dk < 8) bad.push(['rose', st, dk]);
+      { const m = meet(0, 8.6); if (!m || m.dark) bad.push(['boss', m]); }
+      out.push({ at: [Math.round(h.x), Math.round(h.z)], w: h.w, d: h.d, bad });
+    }
+    return out; });
+  console.log('# cathedrals', JSON.stringify(r).slice(0, 3000));
+  assert.ok(r.length >= 1, 'a cathedral to look at');
+  assert.deepEqual(r.filter(o => o.bad.length), [], 'cathedrals whose west front is not built');
+});
+
+// A street lamp's arm pointed whichever way its place's hash said, so a lamp by a house could hang its lantern in the
+// house's eaves (seed 909, Hollycrown: a slate roof through the glass). Every lamp of every town: no house's wall or roof
+// within 35 cm of its glass, along eight ways round it and from above and below.
+test('a street lamp\'s lantern hangs clear of the houses: no wall or eave within 35 cm of its glass', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, ray = new THREE.Raycaster(), V = new THREE.Vector3(), bad = []; let n = 0, towns = 0;
+    for (const c of R.cities) { if (!c.mesh || !(c.decor || []).some(o => o.k === 'lamp')) continue;
+      c.mesh.updateMatrixWorld(true); const T = c.mesh.children.filter(o => o.isMesh), glow = T.find(o => o.material && o.material.type === 'MeshBasicMaterial');
+      if (!glow) { bad.push({ town: c.name, noGlow: true }); continue; } towns++;
+      const pos = glow.geometry.attributes.position, P = []; for (let i = 0; i < pos.count; i++) P.push(V.fromBufferAttribute(pos, i).applyMatrix4(glow.matrixWorld).clone());
+      for (const d of c.decor) { if (d.k !== 'lamp') continue; const pts = P.filter(p => Math.hypot(p.x - d.x, p.z - d.z) < 1.2); if (!pts.length) continue; n++;
+        const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length, cy = pts.reduce((s, p) => s + p.y, 0) / pts.length, cz = pts.reduce((s, p) => s + p.z, 0) / pts.length;
+        const near = [];
+        const look = (ox, oy, oz) => { ray.set(new THREE.Vector3(cx + ox, cy + oy, cz + oz), new THREE.Vector3(-ox, -oy, -oz)); ray.far = 2;
+          for (const q of ray.intersectObjects(T, false)) { const H = q.object.geometry.attributes.hid, hid = H ? H.getX(q.face.a) : 0;
+            if (hid && Math.abs(q.distance - 1) < 0.35) { near.push([+ox.toFixed(2), +oy.toFixed(2), +oz.toFixed(2), +(q.distance - 1).toFixed(2), hid]); break; } } };
+        for (let k = 0; k < 8; k++) look(Math.sin(k * Math.PI / 4), 0, Math.cos(k * Math.PI / 4));
+        look(0, 1, 0); look(0, -1, 0);
+        if (near.length) bad.push({ town: c.name, at: [+d.x.toFixed(1), +d.z.toFixed(1)], near: near.slice(0, 3) }); } }
+    return { towns, n, bad }; });
+  console.log('# lamps clear', r.towns, r.n, JSON.stringify(r.bad).slice(0, 2500));
+  assert.ok(r.n >= 20, 'street lamps to look at: ' + r.n);
+  assert.deepEqual(r.bad, [], 'street lamps whose lantern hangs in or against a house');
+});
+
+// A market hall's lantern on its ridge was a white box under a pyramid, and the lamp in the hall a yellow box on a rod
+// that stopped short of the beams. The lantern is louvred now, dark within behind light slats, under a cornice and a
+// pyramid roof with a finial; the lamp is a lantern hung from a beam, its glass lit at dusk as the street lamps' is.
+test('a market hall\'s ridge lantern is louvred under a roof with a finial, and a lit lantern hangs in the hall from a beam', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, ray = new THREE.Raycaster(), out = [], v = new THREE.Vector3();
+    const all = []; for (const c of R.cities) for (const h of c.houses || []) if (h.kind === 'markethall') all.push([c, h]);
+    const d0 = ([c, h]) => Math.hypot(h.x - P.x, h.z - P.z);
+    for (const [c, h] of all.sort((a, b) => d0(a) - d0(b)).slice(0, 4)) {
+      const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), W = (lx, lz) => [h.x + lx * cs + lz * sn, h.z - lx * sn + lz * cs];
+      const [px, pz] = W(0, h.d / 2 + 8); P.x = px; P.z = pz; P.y = R.groundAt(px, pz) + 0.05; P.vx = P.vz = P.vy = 0; R.step(10, 1 / 30);
+      const T = []; R.scene.updateMatrixWorld(true); R.scene.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.hid) T.push(o); });
+      const hit = (o, dir) => { ray.set(o, dir); ray.far = 6; const q = ray.intersectObjects(T, false)[0]; if (!q) return null; const C = q.object.geometry.attributes.color;
+        const c3 = C ? [C.getX(q.face.a), C.getY(q.face.a), C.getZ(q.face.a)] : [1, 1, 1]; return { y: q.point.y - h.y, lum: Math.max(...c3) }; };
+      const y0 = 4.2 + 3.4;   // the ridge, over the hall's floor
+      // from the side at the lantern's middle: dark within, between light slats
+      const seq = []; for (let yy = y0 + 0.3; yy <= y0 + 0.96; yy += 0.03) { const [ox, oz] = W(0, 3); const m = hit(new THREE.Vector3(ox, h.y + yy, oz), new THREE.Vector3(-sn, 0, -cs)); seq.push(m ? (m.lum < 0.3 ? 'd' : m.lum > 0.6 ? 'l' : 'm') : '-'); }
+      const s = seq.join(''), flips = (s.match(/dl|ld/g) || []).length;
+      // from above at its middle: a finial standing over the roof's point
+      const [tx, tz] = W(0, 0), top = hit(new THREE.Vector3(tx, h.y + y0 + 5, tz), new THREE.Vector3(0, -1, 0));
+      // in the hall: the lantern's glass among the town's lit glass, and a beam it hangs from over it
+      let lamp = null; const glow = c.mesh && c.mesh.children.find(o => o.isMesh && o.material && o.material.type === 'MeshBasicMaterial');
+      if (glow) { glow.updateMatrixWorld(true); const pa = glow.geometry.attributes.position; let n = 0, sx = 0, sz = 0, ty = -1e9;
+        for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(glow.matrixWorld); const dx = v.x - h.x, dz = v.z - h.z, lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, ly = v.y - h.y;
+          if (Math.abs(lx) < h.w / 2 - 0.5 && Math.abs(lz) < h.d / 2 - 0.5 && ly > 1.8 && ly < 3.6) { n++; sx += lx; sz += lz; ty = Math.max(ty, ly); } }
+        if (n) lamp = { lx: +(sx / n).toFixed(2), lz: +(sz / n).toFixed(2), top: +ty.toFixed(2) }; }
+      let hung = null; if (lamp) { const [ax, az] = W(lamp.lx, lamp.lz); const m = hit(new THREE.Vector3(ax, h.y + lamp.top + 0.3, az), new THREE.Vector3(0, 1, 0)); hung = m && +m.y.toFixed(2); }
+      out.push({ at: [Math.round(h.x), Math.round(h.z)], s, flips, top: top && +top.y.toFixed(2), lamp, hung });
+    }
+    return out; });
+  console.log('# market halls', JSON.stringify(r).slice(0, 3000));
+  assert.ok(r.length >= 1, 'a market hall to look at');
+  assert.deepEqual(r.filter(o => o.flips < 3), [], 'market halls whose ridge lantern is not louvred, dark within between light slats');
+  assert.deepEqual(r.filter(o => !(o.top > 7.6 + 1.9)), [], 'market halls whose ridge lantern has no finial over its roof');
+  assert.deepEqual(r.filter(o => !o.lamp || !(o.hung > 3.9 && o.hung < 4.4)), [], 'market halls with no lit lantern hung from a beam');
+});
+
 // (the owner, 19 December: "find better assets for a lot of these things, like the lamps") A street lamp's light is a
 // lantern: its glass framed at the corners, a roof over it and a tray under it, hung from a bracket on an iron post.
 // It was a bare box of light hung under two plates on a square post.
@@ -198,6 +343,34 @@ test('a street lamp\'s light is a lantern: framed glass with a roof over it and 
   const bare = o => o.none || o.corners !== 4 || o.above === 'glass' || o.below === 'glass' || o.edges.some(e => e !== 'frame') || o.faces.some(e => e !== 'glass');
   assert.deepEqual(r.town.filter(bare).slice(0, 4), [], 'street lamps whose glass is bare: not roofed, not closed below, not framed at its corners, or hidden at its faces');
   assert.deepEqual(r.fire.filter(bare).slice(0, 4), [], 'lamps round a fire whose light is a bare globe, not a lantern');
+});
+
+// A smithy is a forge (the owner: "A lot of the builds that you make feel very blockish"): its chimney stands over its
+// hearth and rises past the roof, a hood over the coals draws the smoke into it, and the anvil stands on a stump at a
+// smith's working height, solid. The chimney stood at the far end of the roof from the hearth, the hearth was a box with
+// an orange slab on it and nothing over it, and the anvil was two dark blocks one walked through.
+test('a smithy\'s chimney stands over its hearth, a hood over the coals, its anvil solid at working height', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, ray = new THREE.Raycaster(), out = [], d0 = c => Math.hypot(c.x - P.x, c.z - P.z), g = 2.9;
+    for (const c of R.cities.filter(c => c.mesh && c.houses.some(h => h.kind === 'smithy')).sort((a, b) => d0(a) - d0(b)).slice(0, 4)) {
+      c.mesh.updateMatrixWorld(true); const T = c.mesh.children.filter(o => o.isMesh);
+      for (const h of c.houses.filter(h => h.kind === 'smithy')) {
+        const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), W = (lx, lz) => [h.x + lx * cs + lz * sn, h.z - lx * sn + lz * cs];
+        const hit = (lx, y, lz, dy) => { const [x, z] = W(lx, lz); ray.set(new THREE.Vector3(x, h.y + y, z), new THREE.Vector3(0, dy, 0)); ray.far = 30;
+          const q = ray.intersectObjects(T, false)[0]; if (!q) return null; const S = q.object.geometry.attributes.surf; return { s: S ? S.getX(q.face.a) : null, y: +(q.point.y - h.y).toFixed(2) }; };
+        const fx = -h.w / 2 + 1.1, fz = -h.d / 2 + 0.9;
+        const top = hit(fx, 25, fz, -1), hood = hit(fx, 1.05, fz, 1), anvil = hit(0.6, 2.4, 0.2, -1);
+        const solid = R.houseWalls(h).some(b => Math.abs(b[0] - 0.6) < b[2] && Math.abs(b[1] - 0.2) < b[3] && (b[5] === undefined || b[5] > 0.5));
+        out.push({ town: c.name, at: [Math.round(h.x), Math.round(h.z)], top, hood, anvil, solid });
+      }
+    }
+    return out; });
+  console.log('smithies', r.length, JSON.stringify(r.slice(0, 4)));
+  assert.ok(r.length >= 2, 'too few smithies to judge: ' + r.length);
+  // the chimney over the hearth, its top above the ridge (the walls 2.9 m, the roof 1.9 m over them); stone under the
+  // ceiling over the coals; the anvil's face 0.78-0.9 m up, dark iron; and something one cannot walk through at the anvil
+  const bad = r.filter(o => !o.top || o.top.s !== 1 || o.top.y < 2.9 + 1.9 || !o.hood || o.hood.s !== 1 || o.hood.y > 2.9 - 0.1 || !o.anvil || o.anvil.s !== 0 || o.anvil.y < 0.78 || o.anvil.y > 0.9 || !o.solid);
+  assert.deepEqual(bad.slice(0, 4), [], 'smithies whose chimney is not over the hearth, with no hood over the coals, or whose anvil is not solid at working height');
 });
 
 // A one-storey home's roof rises no more than half again the height of its walls above them (a deep cottage's roof

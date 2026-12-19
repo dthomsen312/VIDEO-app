@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -287,6 +287,28 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   knob, a bracket with a brace and a hook, and a lantern: a pyramid roof, a band, its glass framed at the corners, a tray
   and a drip. The lamp posts round a realm's fire carried a bare glowing ball: each carries a lantern on its post now, of
   plain shapes (the fire's own shapes are rounded off for the clay look, and a lantern's thin parts came out as lumps).
+- `edits25.py` is a smithy that is a forge (looks only). It was a stone shell with a box for a forge, a box for an anvil and
+  a chimney standing over nothing: now its hearth is a stone forge with a bed of glowing coals under a stone hood, the flue
+  carried up from the hood through the roof to a stack with a cap and two pots (`smithyForge`; `h._chim` so it smokes), a
+  bellows on its stand, an anvil of face, waist and horn on a stump at working height (its face 0.84 m up), a hammer, a
+  quench tub and a board of tools on the back wall. The anvil and the tub are solid (`houseWalls`).
+- `edits26.py` is buildings that read as built, part five. A guild hall's tall windows down its sides lay inside its walls
+  (glass 17 cm thick in a wall of 28, 3 cm in from either face): its long walls stood blank, outside and in. Its front
+  windows' bars were thin trim drawn only within 58 m: bare blue slabs from across a square. Each window is glass in a
+  timber surround now, two panes across under a transom (the bars are the surround between the panes), a stone sill and a
+  timber head, all drawn as far as the wall (`PANE`), the long walls' windows on their inner faces too (`guildSideWin`).
+  A market hall's ridge lantern, a white box, is a lantern: a base astride the ridge, louvres before a dark within between
+  corner posts, a cornice, a pyramid roof and a finial; the yellow box hung on a rod short of the beams is a lantern hung by
+  its chain from the nearest cross beam, its glass lit at dusk with the street lamps' (`HGLOW`: the town's lit glass, set
+  while a house is put). A street lamp's arm points where its lantern hangs clearest of the houses (`lampAng`; the hash's
+  way kept where that is 2 m clear): turned to a wall, it hung the lantern in the wall or the eaves. In a new world
+  (version 26) a lamp post stands 1.15 m from every house at least, looked for up to 3 m along the street either way, else
+  left out: 15 cm off the street's edge it stood under a cottage's eaves, its top in the roof. Older worlds' lamps stand
+  where they stood.
+  A cathedral's west front was a flat face: a square doorway under four flat bars, black slits for its towers' windows, a
+  rose window of coloured squares on a dark disc (a clock face). Its doorway's head is arched in the wall's thickness
+  (`CGEO.arch`) under a stone hood, two shafts at each jamb (solid); its towers' windows are round-headed glass in stone
+  surrounds with sills; its rose window has twelve stone spokes round a stepped boss.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -359,7 +381,10 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   timber-framed home's walls are plaster, not stone; nothing of a guild hall's roof shows beside its stepped gables, met
   by a grid of rays over its whole front; a guild hall's round window and a chapel's windows set in their walls, facing out,
   their glass drawn as far as the wall; a street lamp's light and a fire's lamp a lantern, its glass framed at the
-  corners, roofed and closed below; a one-storey home's roof is in proportion to its walls), `blur.test.mjs` (far
+  corners, roofed and closed below, and every lamp of every town hanging clear of the houses' walls and eaves; a guild
+  hall's windows glass in a timber frame in its sides and front; a market hall's ridge lantern louvred under a roof with a
+  finial, a lit lantern hung in the hall from a beam; a cathedral's west front an arched doorway with shafts, round-headed
+  tower windows and a rose of tracery; a smithy's chimney over its hearth, a hood over the coals, its anvil solid at working height; a one-storey home's roof is in proportion to its walls), `blur.test.mjs` (far
   land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;
