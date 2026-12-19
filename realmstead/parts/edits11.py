@@ -1003,3 +1003,25 @@ r("""    const s=JSON.parse(JSON.stringify(serialize())), px=player.x, pz=player
       return (o.type==='tower'?'fire #'+o.id+' ('+TIERS[o.tier].name+')':o.type+' #'+o.id)+' of '+(facById[o.fac]?facById[o.fac].name:'no realm')+' at '+Math.round(o.x)+','+Math.round(o.z)+(c?' in the way of '+townName(c):''); };
     const bad=[]; if(Math.hypot(player.x-px,player.z-pz)>2) bad.push('you moved'); if(nT1!==nT) bad.push('fires '+nT+'→'+nT1);
     if(gone.length) bad.push('the load took down '+gone.slice(0,6).map(lostAs).join('; ')+(gone.length>6?' and '+(gone.length-6)+' more':''));""")
+
+# Seed 27182, the Ashen Dominion's city shut to the bot (it has a fire of its own), walks to an inn north of the city:
+# - from its west side, 480 m off, the road nearest the bot ran the other way and the way by the roads was 4.3 km (the
+#   travel test ran out of time), though the land between was open;
+# - from its east side the nearest road was over 320 m off, and the way was the game's own path finder with the towns
+#   left out (astar, CITIES emptied), which knows no walls: through the realm wall and along the city's wall, the walker
+#   stalled four times ("stuck repeatedly"), and once inside the city.
+# A walk under a kilometre now goes across the land by the step search, which knows the walls and the gates shut on you,
+# where that way is there: in place of the path finder, and in place of the roads where they are over twice as long as
+# the crow flies. (A cost on steps beside a wall, to keep the bots' searches off walls, was tried and not needed: from
+# eight places round the city every walk got there without a stall with or without it.)
+r("""    const leg=(ax,az,ay,bx,bz,fb,max)=>{ const n=navPath(ax,az,ay,bx,bz,{max:max||40000,fac:player.fac}); return n.reached?[...n.pts,{x:bx,z:bz}]:fb(); };""","""    const leg=(ax,az,ay,bx,bz,fb,max)=>{ const n=navPath(ax,az,ay,bx,bz,{max:max||40000,fac:player.fac}); return n.reached?[...n.pts,{x:bx,z:bz}]:fb(); };
+    // under a kilometre: the way across the land, step by step (it knows the walls, and the gates shut on you)
+    const D=Math.hypot(x1-x0,z1-z0), lenOf=a=>{ let L=0, px=x0, pz=z0; for(const q of a){ L+=Math.hypot(q.x-px,q.z-pz); px=q.x; pz=q.z; } return L; };
+    const direct=()=>{ if(D>=1000) return null; const n=navPath(x0,z0,player.y,x1,z1,{max:200000,fac:player.fac}); return n.reached?[...n.pts,{x:x1,z:z1}]:null; };""")
+r("""      return [...into,...mid,...out];""","""      const way=[...into,...mid,...out];
+      if(D<1000&&lenOf(way)>2*D){ const alt=direct(); if(alt&&lenOf(alt)<lenOf(way)) return alt; }
+      return way;""")
+r("""    let sx=x0, sz=z0;
+    if(ca&&ca.gates.length){ const g=outGate(ca,{x:x0,z:z0},x1,z1);""","""    { const alt=direct(); if(alt) return alt; }
+    let sx=x0, sz=z0;
+    if(ca&&ca.gates.length){ const g=outGate(ca,{x:x0,z:z0},x1,z1);""")

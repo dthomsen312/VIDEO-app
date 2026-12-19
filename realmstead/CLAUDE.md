@@ -116,6 +116,10 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   and the realm wall, `townReach` and 6 m more, a short step search from point to point) where the roads give no way
   round: the roads meet at a great city, so with a fire of its own the bot went in at one gate and out at another, and
   stood at the shut gate (seeds 4242 and 993368, the Ashen Dominion's city).
+  A bot's walk under a kilometre goes across the land by the step search (`navPath`, which knows the walls and the gates
+  shut on it) where that reaches: before the path finder with the towns left out, which knows no walls, and in place of
+  a way by the roads over twice as long as the crow flies (seed 27182, the Dominion's city shut to the bot: 4.3 km by
+  the roads to an inn 480 m off; from the city's other side the walker stalled at the realm wall and the city's wall).
   The tour's ride to a far town sets one down on a road that leads into the town (`dropOff`: one with a point in it), not
   the nearest road in a ring round it, which can be one that only passes by (seed 27182: 100 m from a gate, 4.2 km by
   the roads).
@@ -181,7 +185,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   own town as its fire burns low; an AI realm's new buildings stand clear of its realm wall, and stay through a save and
   load; the bots' save test names what a load took down), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
   the whole way; a ride to a far town sets the bot down on a road that leads into it; a walk past a great city whose gates are shut on
-  the bot goes round it), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`
+  the bot goes round it; a short walk the roads would take kilometres round goes across the land, and one along the
+  outside of a great city's wall never stalls), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`
   (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in; nothing unseen
   at the foot of a town's towers, and turning in at a gateway close by its tower you are not stopped dead), `squads.test.mjs`
   (your troops' lines and ranks on a beach stay on land, a man left in deep water walks out, and no one steps off a deck

@@ -120,3 +120,67 @@ test('a long walk past a great city whose gates are shut on you goes round it, n
   assert.equal(r.w.skips, 0, 'times the walker was stuck and set down further on: ' + JSON.stringify(r.w));
   assert.deepEqual(errors, []);
 });
+
+// Seed 27182: from the west side of the Ashen Dominion's city (its gates shut on the bot, which has a fire of its own) to
+// an inn 480 m off, the road nearest the bot ran the other way and the way by the roads was 4.3 km: the travel test ran
+// out of time, though the land between was open. A short walk the roads would take far round goes across the land
+test('a short walk the roads would take kilometres round goes across the open land, clear of a great city shut to you (seed 27182)', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(async () => {
+    const R = realmstead, B = R.bots;
+    await B.run({ seed: 27182, tests: ['spawn', 'gather', 'torch', 'realm'] }); R.INTRO.on = false;
+    const P = R.player;   // (a new world has a new player)
+    for (let k = 0; k < 6000 && (R.roadQueue.length || !R.roadsSmoothed || !R.roads.length); k++) { R.processRoads(60); __pump(1); if (k % 30 === 0) await new Promise(r => setTimeout(r, 0)); }
+    R.innScan && R.innScan();
+    const c = R.cities.find(c => c.kind === 'empire' && c.t && c.t.fac === 'dom'); if (!c) return { err: 'no great city of the Dominion' };
+    // the inn 530 m north of the city, The Sleeping Ferryman: found by its place, for an inn's name follows its place to
+    // the metre and a new world's roads differ a little from run to run
+    const inn = R.INNS.find(n => Math.hypot(n.x - (c.x - 44), n.z - (c.z + 529)) < 80);
+    if (!inn) return { err: 'no inn north of the city: ' + R.INNS.filter(n => Math.hypot(n.x - c.x, n.z - c.z) < 1400).map(n => n.name + ' at ' + Math.round(n.x) + ',' + Math.round(n.z)).join('; ') };
+    const st = inn.stations[0];
+    if (!P.fac || P.fac === 'dom') return { err: 'the bot has no realm of its own: ' + P.fac };
+    // set off west of the city, beyond its realm wall
+    const a = 157.5 * Math.PI / 180; P.x = c.x + Math.cos(a) * (c.R + 50); P.z = c.z + Math.sin(a) * (c.R + 50); P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; R.step(3, 1 / 30);
+    const from = [Math.round(P.x), Math.round(P.z)], D = Math.hypot(st.x - P.x, st.z - P.z);
+    const pts = R.bots.route(st.x, st.z), inside = []; let L = 0, px = P.x, pz = P.z;
+    for (const q of pts) { const d = Math.hypot(q.x - px, q.z - pz) || 1; L += d;
+      for (let k = 0; k <= d; k += 1) { const x = px + (q.x - px) * k / d, z = pz + (q.z - pz) * k / d; if (Math.hypot(x - c.x, z - c.z) < c.R - 8) { inside.push([Math.round(x), Math.round(z)]); break; } }
+      px = q.x; pz = q.z; }
+    const w = await R.bots.goTo(st.x, st.z, { label: 'to the Ferryman', r: 1.4, timeout: 200 });
+    return { from, city: [Math.round(c.x), Math.round(c.z), c.R], inn: [Math.round(st.x), Math.round(st.z)], D: Math.round(D), L: Math.round(L), inside: inside.slice(0, 6), nInside: inside.length, w };
+  });
+  assert.ok(!r.err, r.err);
+  assert.ok(r.L < 2.5 * r.D, 'the way is ' + r.L + ' m for ' + r.D + ' m as the crow flies: ' + JSON.stringify(r));
+  assert.equal(r.nInside, 0, 'where the way goes inside the city\'s wall: ' + JSON.stringify(r));
+  assert.ok(r.w.ok, 'the walk arrives: ' + JSON.stringify(r.w));
+  assert.deepEqual(errors, []);
+});
+
+// Seed 27182: from east of the Ashen Dominion's city the walk to the inn north of it went along the outside of the city's
+// wall, a step from it, and through a gap in the realm wall by a hair: the walker, turning in early at each bend, ran into
+// the wall and the gap's ends and stalled three times (the travel test: "stuck repeatedly"). The way keeps off walls where
+// there is room
+test('a walk along the outside of a great city keeps off its wall: it never stalls on the way (seed 27182)', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(async () => {
+    const R = realmstead, B = R.bots;
+    await B.run({ seed: 27182, tests: ['spawn', 'gather', 'torch', 'realm'] }); R.INTRO.on = false;
+    const P = R.player;   // (a new world has a new player)
+    for (let k = 0; k < 6000 && (R.roadQueue.length || !R.roadsSmoothed || !R.roads.length); k++) { R.processRoads(60); __pump(1); if (k % 30 === 0) await new Promise(r => setTimeout(r, 0)); }
+    R.innScan && R.innScan();
+    const c = R.cities.find(c => c.kind === 'empire' && c.t && c.t.fac === 'dom'); if (!c) return { err: 'no great city of the Dominion' };
+    // the inn 530 m north of the city, The Sleeping Ferryman: found by its place, for an inn's name follows its place to
+    // the metre and a new world's roads differ a little from run to run
+    const inn = R.INNS.find(n => Math.hypot(n.x - (c.x - 44), n.z - (c.z + 529)) < 80);
+    if (!inn) return { err: 'no inn north of the city: ' + R.INNS.filter(n => Math.hypot(n.x - c.x, n.z - c.z) < 1400).map(n => n.name + ' at ' + Math.round(n.x) + ',' + Math.round(n.z)).join('; ') };
+    const st = inn.stations[0];
+    // set off east of the city, beyond its realm wall
+    P.x = c.x + c.R + 50; P.z = c.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; R.step(3, 1 / 30);
+    const from = [Math.round(P.x), Math.round(P.z)], ev0 = (B.last.events || []).length;
+    const w = await B.goTo(st.x, st.z, { label: 'to the Ferryman', r: 1.4, timeout: 200 });
+    const stalls = (B.last.events || []).slice(ev0).filter(e => e.kind === 'stuck').map(e => ({ x: e.x, z: e.z, near: (e.near || []).slice(0, 3) }));
+    return { from, w, stalls };
+  });
+  assert.ok(!r.err, r.err);
+  assert.ok(r.w.ok, 'the walk arrives: ' + JSON.stringify(r));
+  assert.deepEqual(r.stalls, [], 'where the walker stalled: ' + JSON.stringify(r));
+  assert.deepEqual(errors, []);
+});
