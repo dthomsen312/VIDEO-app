@@ -30,7 +30,12 @@ const LOOK = `([eye, src, aimUp, halfW]) => { const R = realmstead, r = R.render
     if (d >= 6) { n++; const h = (y - sy) * mpp; lo = Math.min(lo, h); hi = Math.max(hi, h); } mx = Math.max(mx, d); big.push(d); }
   big.sort((p, q) => q - p);
   // how strongly the smoke shows: the change at the twentieth most changed pixel (summed over red, green and blue)
-  return { n, lo: +lo.toFixed(1), hi: +hi.toFixed(1), D: Math.round(D), mpp: +mpp.toFixed(2), mx, k20: big[19] || 0 }; }`;
+  return { n, lo: +lo.toFixed(1), hi: +hi.toFixed(1), D: Math.round(D), mpp: +mpp.toFixed(2), mx, k10: big[9] || 0, k20: big[19] || 0 }; }`;
+// LOOK at each plume of a town drawn alone (every other plume in the world put out for the moment), from one eye
+const EACH = `([cx, cz, eye]) => { const R = realmstead, S = R.smoke, c = (${NEAREST})(R, cx, cz), keep = R.cities.map(t => t.smoke), out = [];
+  for (const s of keep[R.cities.indexOf(c)]) { for (const t of R.cities) if (t.smoke) t.smoke = []; c.smoke = [s]; S.dirty = true; __pump(1);
+    const r = (${LOOK})([eye, { x: s.x, y: s.y, z: s.z }, 8, 16]); r.drawn = S.n; out.push(r); }
+  R.cities.forEach((t, i) => t.smoke = keep[i]); S.dirty = true; __pump(1); return out; }`;
 
 before(async () => {
   browser = await launch();
@@ -99,8 +104,12 @@ test('the first village\'s smoke can be seen from 400 m off', { timeout: 120000 
   const r = await page.evaluate(`(${LOOK})([${JSON.stringify(at.eye)}, ${JSON.stringify(at.src)}, 8, 16])`);
   assert.ok(r.D > 380, 'a good way off: ' + r.D + ' m');
   assert.ok(r.n >= 25, 'its smoke shows: ' + JSON.stringify(r));
-  // clearly: drawn at a quarter of its strength, the smoke changes its twentieth pixel by about 15; as it is, by about 60
-  assert.ok(r.k20 >= 35, 'clearly, not as a faint smudge: ' + JSON.stringify(r));
   assert.ok(r.hi > 10, 'standing well above the village: ' + JSON.stringify(r));
+  // clearly: each of the village's plumes drawn alone, for how many of them stand in one line of sight from here is
+  // chance (which homes are lit, the wind), and two in line read twice as strong as one. Drawn at a quarter of its
+  // strength a plume changes its tenth pixel by 13 to 18; as it is, by 54 to 65 (one half hidden behind roofs, 25 to 30)
+  const each = await page.evaluate(`(${EACH})([${SPAWN.x}, ${SPAWN.z}, ${JSON.stringify(at.eye)}])`);
+  assert.ok(each.length >= 2 && each.every(e => e.drawn === 1), 'each plume drawn alone: ' + JSON.stringify(each));
+  assert.ok(Math.max(...each.map(e => e.k10)) >= 35, 'clearly, not as a faint smudge: ' + JSON.stringify(each));
   assert.deepEqual(errors, []);
 });
