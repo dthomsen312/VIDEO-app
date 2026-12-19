@@ -7026,7 +7026,7 @@ function makeCitizen(c,job,fac,x,z,home){
   if(job==='water') put('handL',cg.bucket,'#7a5a3a',MX(0,-0.12,0,1));
   if(job==='baker') put('handL',cg.loaf,'#c08a4a',MX(0,-0.05,0.12,1));
   if(job==='merchant') put('handL',cg.crate,'#a07a4a',MX(0,-0.08,0.16,1));
-  const R=makeRig(o);
+  const R=pplRig('citizen',fac,o,job);
   const m={kind:'citizen',job,fac,city:c,home,x,z,y:groundAt(x,z),face:rand(0,6.28),hp:30,maxHp:30,r:0.38,roll:Math.random(),think:Math.random(),atk:0,goal:null,stuck:0,rig:R,walk:0,hurt:0,swing:0,moving:false,path:null,pi:0,waitT:rand(0,5)};
   mobs.push(m); return m;
 }
@@ -7635,29 +7635,88 @@ function pplGear(m){ if(m.pplGear) return m.pplGear; const L=[];
     // (v151, the critic: spears "lie flat across the fire and through the nearest soldier", swords "stick out sideways",
     // shields "the loudest colour in every frame") at rest a spear stands upright and a sword hangs point down by the
     // leg; a shield is a size smaller, its colour a quarter greyer and a little darker
-    const sh=p.slot==='shield'&&p.c, col=sh?null:p.c;
-    const mesh=new THREE.Mesh(sh?pplShieldGeo(p.c):p.g,col?toonMat({color:col}):vcMat); mesh.castShadow=true; if(p.m) p.m.decompose(mesh.position,mesh.quaternion,mesh.scale);
+    const sh=p.slot==='shield'&&(p.c0||p.c), col=sh?null:p.c;
+    const mesh=new THREE.Mesh(sh?pplShieldGeo(sh):p.g,col?toonMat({color:col}):vcMat); mesh.castShadow=true; if(p.m) p.m.decompose(mesh.position,mesh.quaternion,mesh.scale);
     if(p.bone==='handR'){ if(!p.g.boundingBox) p.g.computeBoundingBox(); const b=p.g.boundingBox, L=b.max.z-b.min.z; if(L>0.9&&L>2*(b.max.y-b.min.y)) mesh.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),L>1.5?-Math.PI/2:Math.PI*0.42)); }
     if(p.slot==='shield') mesh.scale.multiplyScalar(0.82);
     L.push({bone:p.bone,mesh}); }
   // (v150) the ruler's crown, on the head
   // (v177, the critic: the crown "does not read at this distance") half as big again
-  if(m.rig.look&&m.rig.look.crown){ const c=new THREE.Mesh(RG.crown,vcMat); c.castShadow=true; c.position.set(0,0.245,0.005); c.scale.set(0.62,0.95,0.62); L.push({bone:'head',mesh:c}); }
-  if(m.kind==='soldier'&&m.rig.look&&m.rig.look.helm){ const h=new THREE.Mesh(pplHelmGeo(m.rig.look.helm===true?'plain':m.rig.look.helm,m.rig.look.plume||'#8a8a86'),vcMat); h.castShadow=true; h.scale.setScalar(0.72); h.position.set(0,-0.05,0); L.push({bone:'head',mesh:h}); }   // (seated down on the hair: the figure's head is smaller than the old one's)
+  if(m.rig.look&&m.rig.look.crown){ const c=new THREE.Mesh(RG.crown,vcMat); c.castShadow=true; c.position.set(0,0.165,0.03); c.scale.set(0.37,0.58,0.37); L.push({bone:'head',mesh:c}); }
+  if((m.kind==='soldier'||m.job==='guard')&&m.rig.look&&m.rig.look.helm){ const h=new THREE.Mesh(pplHelmGeo(m.rig.look.helm===true?'plain':m.rig.look.helm,m.rig.look.plume||'#8a8a86'),vcMat); h.castShadow=true; h.scale.setScalar(0.72); h.position.set(0,-0.05,0); L.push({bone:'head',mesh:h}); }   // (seated down on the hair: the figure's head is smaller than the old one's)
   return m.pplGear=L; }
+// the artist's people as painted, measured unlit from eight sides in their idle pose: for each band of their height
+// (boots to 0.25 of it, legs to 0.45, body to 0.8, head) the share of what shows that is outfit (the part a dye or a
+// realm's colour tints), outfit kept its own colour, skin and hair, each with its mean colour
+const PPL_TONE={
+  peasant_m:{h:1.809,boots:{coat:[1,'#4c3b20']},legs:{coat:[1,'#22150c']},body:{coat:[0.856,'#695f4b'],skin:[0.144,'#b68664']},head:{coat:[0.321,'#8d836a'],skin:[0.377,'#af8060'],hair:[0.3,'#9b9c99']},
+    alt:{boots:{coat:[1,'#332c1e']},legs:{coat:[1,'#1f1812']},body:{coat:[0.856,'#30271d'],skin:[0.144,'#b68664']},head:{coat:[0.321,'#3a3023'],skin:[0.377,'#af8060'],hair:[0.3,'#9b9c99']}}},
+  peasant_f:{h:1.772,boots:{coat:[1,'#4f3e21']},legs:{coat:[1,'#2b1e0f']},body:{coat:[1,'#50412c']},head:{coat:[0.271,'#684d2c'],skin:[0.256,'#b18160'],hair:[0.47,'#9e9f9c']},
+    alt:{boots:{coat:[1,'#342c1e']},legs:{coat:[1,'#1e1a14']},body:{coat:[1,'#454031']},head:{coat:[0.271,'#504d36'],skin:[0.256,'#b18160'],hair:[0.47,'#9e9f9c']}}},
+  soldier_m:{h:1.809,boots:{gear:[0.98,'#4d3c20'],coat:[0.02,'#655c4c']},legs:{coat:[0.991,'#695e4f'],gear:[0.009,'#473117']},body:{coat:[0.987,'#564a33'],skin:[0.013,'#b27d5e']},head:{coat:[0.394,'#443820'],skin:[0.328,'#af805f'],hair:[0.277,'#9b9c99']}},
+  ranger_m:{h:1.847,boots:{coat:[1,'#5d432e']},legs:{coat:[1,'#192515']},body:{coat:[0.988,'#47482e'],skin:[0.012,'#b47f60']},head:{coat:[0.871,'#3a5327'],skin:[0.121,'#ae8160'],hair:[0.007,'#a1a09a']}}};
+const PPL_CLAY_H=2.21, PPL_FAR_H=2.05;   // (the old figure's height at scale 1 to the top of its hair, and the far glimpse's)
+const PPL_HELM_C={spike:'#6a6c72',plume:'#c8ccd4',gilt:'#a07c2c',leather:'#9b7a52',plain:'#a9aeb6'};   // (the helms' domes, pplHelmGeo)
+// a person's look: which of the artist's bodies and its colourway, the skin and hair the old figure was given them, the
+// dye of their clothes, and their height (1.55 to 1.77 m grown, a child about 1.25)
+function pplPerson(kind,fid,o,job){
+  const r=Math.random, key=kind==='soldier'||job==='guard'?'soldier_m':kind==='king'?'peasant_m':r()<0.5?'peasant_m':'peasant_f';
+  const L={kind,job:job||null,key,alt:key!=='soldier_m'&&r()<1/3,hair:o.hair||HAIR[(r()*HAIR.length)|0],skin:o.skin||SKIN[(r()*SKIN.length)|0],
+    helm:key==='soldier_m'&&o.helm?(o.helm===true?'plain':o.helm):null,crown:!!o.crown,sc:(0.86+r()*0.12)*(job==='child'?0.78:(o.scale||1))};
+  L.coat=pplCoat(L,fid,r);
+  const T=PPL_TONE[key], sb=new THREE.Color(T.head.skin[1]), hb=new THREE.Color(T.head.hair[1]), s=new THREE.Color(L.skin), h=new THREE.Color(L.hair);
+  L.skinT=new THREE.Color(clamp(s.r/sb.r,0.3,2.4),clamp(s.g/sb.g,0.3,2.4),clamp(s.b/sb.b,0.3,2.4));
+  L.hairT=new THREE.Color(clamp(h.r/hb.r,0,1.8),clamp(h.g/hb.g,0,1.8),clamp(h.b/hb.b,0,1.8));
+  return L;
+}
+// the dye of their clothes: a soldier's and a ruler's their realm's colour, as before (v151: a lighter coat, the dark
+// leather sank to black in the shade; v177: the ruler's coat in nearly the full colour); a courtier, a merchant and a
+// priest in their realm's colours; a third of the rest in a light wash of them, the others undyed
+function pplCoat(L,fid,r){ const S=styleOf(fid), W=new THREE.Color(1,1,1), dye=(c,k)=>W.clone().lerp(new THREE.Color(c),k);
+  if(L.key==='soldier_m') return dye(S.a,0.45).multiplyScalar(1.18);
+  if(L.kind==='king') return dye(S.a,0.8).multiplyScalar(1.12);
+  const j=L.job; if(j==='noble') return dye(S.a,0.7); if(j==='merchant') return dye(S.a,0.5); if(j==='priest') return dye(S.b,0.55);
+  if(L.wash===undefined) L.wash=r&&r()<0.35?(r()<0.5?1:2):0;
+  return L.wash?dye(L.wash===1?S.a:S.b,0.35):W; }
+// what the model shows of a band of its height for the person's dye, skin and hair (one part of it, or all it shows)
+function pplShows(L,band,part){ const T=PPL_TONE[L.key], B=(L.alt&&T.alt?T.alt:T)[band], c=new THREE.Color(0,0,0), q=new THREE.Color(); let n=0;
+  for(const k in B){ if(part&&k!==part) continue; const w=B[k][0]; q.set(B[k][1]); if(k==='coat') q.multiply(L.coat); else if(k==='skin') q.multiply(L.skinT); else if(k==='hair') q.multiply(L.hairT); c.r+=q.r*w; c.g+=q.g*w; c.b+=q.b*w; n+=w; }
+  return n>0?c.multiplyScalar(1/n):c; }
+// the old figure dressed as the model is: its clothes in the colours the model's show, without the hat, robe, collar or
+// cape the model has not got, the model's hair and skin, at its height; a soldier's tabard and shield as the model's
+function pplClay(o,L){
+  const hex=c=>'#'+c.getHexString(), coat=pplShows(L,'body','coat'), legs=pplShows(L,'legs'), boots=pplShows(L,'boots');
+  if(L.key==='soldier_m'){ o.tabard=hex(coat); o.tunic=o.sleeve=hex(coat.clone().multiplyScalar(0.8)); o.legs=hex(legs); o.boots=hex(boots);
+    for(const p of o.parts||[]) if(p.slot==='shield'&&p.c){ p.c0=p.c0||p.c; const c=new THREE.Color(p.c0), v=(c.r+c.g+c.b)/3; c.lerp(new THREE.Color(v,v,v),0.32).multiplyScalar(0.78); p.c=hex(c); } }
+  else { o.tunic=o.sleeve=hex(coat); o.legs=hex(legs); o.boots=hex(boots); o.belt='#3a2a1c'; o.robe=o.collar=o.hat=o.hatC=o.hatTrim=o.cape=undefined;
+    o.hairStyle=L.key==='peasant_f'?'long':'short'; o.beard=false; }
+  o.hair=L.hair; o.skin=L.skin; o.scale=L.sc*PPL_TONE[L.key].h/PPL_CLAY_H;
+  return o; }
+// the far glimpse dressed as the model is: its body and legs as the model's show, the face, and the hair, helm or crown
+function pplFar(R){ const L=R&&R.pl, F=R&&R.far; if(!L||!F) return; const hex=c=>'#'+c.getHexString();
+  F.body=hex(pplShows(L,'body')); F.legs=hex(pplShows(L,'legs')); F.boots=hex(pplShows(L,'boots')); F.skin=L.skin;
+  F.top=L.helm?PPL_HELM_C[L.helm]||PPL_HELM_C.plain:L.crown?hex(new THREE.Color(L.hair).lerp(new THREE.Color('#e2b33a'),0.45)):L.hair;   // (the crown's gold, as RG.crown is painted, over their hair)
+  F.w=L.sc*PPL_TONE[L.key].h/PPL_FAR_H; F.cb=null; }
+function pplRig(kind,fid,o,job){ const L=pplPerson(kind,fid,o,job), R=makeRig(pplClay(o,L)); R.pl=L; pplFar(R); return R; }
+// (one made some other way takes a look from what it wears: its colours and cut stay, its height and far glimpse follow)
+function pplAdopt(m){ const R=m.rig, o=Object.assign({},R.look||{}), L=pplPerson(m.kind,m.fac,o,m.job); R.pl=L;
+  R.g.scale.setScalar(L.sc*PPL_TONE[L.key].h/PPL_CLAY_H); pplFar(R); return L; }
+// the model wears the person's look: the outfit's colourway and dye (a soldier's borrowed boots stay their own colour),
+// their hair (tucked away under a helm: it stood up through the dome) and skin, at their height
+function pplWear(F,m){ const L=m.rig.pl||pplAdopt(m), B=F.model.B, coat=F.key==='soldier_m'?/Ranger/:/Ranger|Peasant/;
+  F.mesh.material.forEach((x,i)=>{ const k=B.groups[i].k, t=L.alt&&B.alt[i]?B.alt[i]:B.texs[i]; if(t&&x.map!==t) x.map=t;
+    if(coat.test(k)) x.color.copy(L.coat); else if(/Hair/.test(k)){ x.color.copy(L.hairT); x.visible=!L.helm; } else if(/Regular_|Superhero_/.test(k)) x.color.copy(L.skinT); });
+  F.mesh.scale.setScalar(L.sc); }
 function pplLend(F,m){ F.m=m; m.ppl=F; m.rig.mesh.visible=false; F.g.visible=true; const M=F.model; M.lx=undefined; M.spd=0; m.nearK=0.5;   // (faded or not, worked out again this frame)
   F.mesh.visible=true; for(const x of F.mesh.material){ x.transparent=false; x.opacity=1; x.depthWrite=true; }
   if(m.toolMesh){ F.handR.add(m.toolMesh); }
-  // the outfit in the kingdom's colour for its soldiers and its ruler (a ruler a head taller); townsfolk in their own
-  // (v177, the critic: "make the king's shirt the full realm colour ... the one saturated thing inside a ring of muted
-  // shields") the ruler's coat in nearly the full colour
-  const armed=m.kind==='soldier'||m.kind==='king', c=armed?new THREE.Color('#ffffff').lerp(new THREE.Color(styleOf(m.fac).a),m.kind==='king'?0.8:0.45).multiplyScalar(m.kind==='king'?1.12:1.18):new THREE.Color('#ffffff');   // (v151) a lighter coat: the dark leather sank to black in the shade
-  const coat=F.key==='soldier_m'?/Ranger/:/Ranger|Peasant/; F.mesh.material.forEach((x,i)=>{ if(coat.test(M.B.groups[i].k)) x.color.copy(c); });   // (a soldier's borrowed boots stay their own colour)
-  // (v177) under a helm the hair is tucked away (it stood up through the dome)
-  const helmed=m.kind==='soldier'&&!!(m.rig.look&&m.rig.look.helm); F.mesh.material.forEach((x,i)=>{ if(/Hair/.test(M.B.groups[i].k)) x.visible=!helmed; });
-  F.mesh.scale.setScalar(F.sc0*(m.kind==='king'?1.12:1));
-  if(armed) for(const q of pplGear(m)) (q.bone==='handL'?F.handL:q.bone==='spine'?F.spineA:q.bone==='head'?F.headA:F.handR).add(q.mesh); }
+  // the person's own look (pplWear), and what they carry: a soldier's arms, the ruler's crown, the townsfolk's tools,
+  // buckets, loaves and crates as the old figure carries them
+  pplWear(F,m);
+  for(const q of pplGear(m)) (q.bone==='handL'?F.handL:q.bone==='spine'?F.spineA:q.bone==='head'?F.headA:F.handR).add(q.mesh); }
 function pplTake(F){ const m=F.m; if(m){ m.ppl=null; if(m.rig&&m.rig.mesh) m.rig.mesh.visible=true; if(m.toolMesh&&m.rig) m.rig.handR.add(m.toolMesh); if(m.pplGear) for(const q of m.pplGear) if(q.mesh.parent) q.mesh.parent.remove(q.mesh); } F.m=null; F.g.visible=false; }
+function pplDrop(F){ const i=PPL_POOL.indexOf(F); if(i>=0) PPL_POOL.splice(i,1); if(F.g.parent) F.g.parent.remove(F.g);
+  F.model.mixer.stopAllAction(); F.model.mixer.uncacheRoot(F.mesh); for(const x of F.mat) x.dispose(); if(F.mesh.skeleton) F.mesh.skeleton.dispose(); }
 function pplPick(dt){
   pplT-=dt; if(pplT>0||!PEOPLE.bodies.peasant_m&&!pplInit()) return; pplT=0.4;
   if(!PEOPLE.bodies.peasant_m) return;
@@ -7665,9 +7724,11 @@ function pplPick(dt){
   for(const m of mobs){ if(!pplFolk(m)) continue; const d=Math.hypot(m.x-cx,m.z-cz); if(d<PPL_NEAR) near.push([d,m]); }
   near.sort((a,b)=>a[0]-b[0]); const want=new Set(near.slice(0,PPL_MAX).map(e=>e[1]));
   for(const F of PPL_POOL) if(F.m&&(!want.has(F.m)||!mobs.includes(F.m))) pplTake(F);
-  for(const m of want){ if(m.ppl) continue; if(m.pplH===undefined) m.pplH=strHash(String(m.id||'')+Math.round(m.x*7)+Math.round(m.z*3)); const h=m.pplH, key=m.kind==='soldier'?'soldier_m':m.kind==='king'||h%2!==0?'peasant_m':'peasant_f'; if(!PEOPLE.bodies[key]) continue;
+  for(const m of want){ if(m.ppl) continue; const key=(m.rig.pl||pplAdopt(m)).key; if(!PEOPLE.bodies[key]) continue;
     let F=PPL_POOL.find(f=>!f.m&&f.key===key);
-    if(!F&&PPL_POOL.length<PPL_MAX+4){ F=makeModelRig(key,{own:true,alt:h%3===0,hair:PPL_HAIR[(h>>3)%PPL_HAIR.length],scale:0.9+((h>>6)%7)*0.012}); if(!F) return; F.key=key; F.calm=true; F.g.visible=false; PPL_POOL.push(F); }
+    // (a full pool gives up a free model of another body: full of townsfolk's, it had none for a soldier)
+    if(!F&&PPL_POOL.length>=PPL_MAX+4){ const D=PPL_POOL.find(f=>!f.m&&f.key!==key); if(D) pplDrop(D); }
+    if(!F&&PPL_POOL.length<PPL_MAX+4){ F=makeModelRig(key,{own:true}); if(!F) return; F.key=key; F.calm=true; F.g.visible=false; PPL_POOL.push(F); }
     if(F) pplLend(F,m); }
 }
 // (v153, the critic: "the camera sits in the crowd ... a soldier's head and shield fill the right half") anyone within
@@ -8431,7 +8492,7 @@ function gliderGeo(){
 }
 function makePlayer(x,z){
   player={x,z,y:groundAt(x,z),vy:0,face:0,hp:100,food:85,warm:100,alive:true,fac:null,sel:0,cd:0,swing:0,grounded:true,hurt:0,cause:'',build:null,walk:0,r:0.42,dig:'dig',runDist:0};
-  player.rig=makeModelRig('ranger_m',{farBody:'#3c6b34',farTop:'#3c6b34'})||makeRig({tunic:'#b5533c',sleeve:'#cdb68c',collar:'#efe6d0',legs:'#3f4a68',boots:'#4a3222',belt:'#3a2a1c',hair:'#5a3d26',scarf:'#d8ae57',hairStyle:'short',beard:false,build:1});   // (v117) the hero wears a colour nothing else does: a madder tunic, pale sleeves, a mustard scarf (was dark brown on near-black)
+  player.rig=pplPlayerRig(MY_ID)||makeRig({tunic:'#b5533c',sleeve:'#cdb68c',collar:'#efe6d0',legs:'#3f4a68',boots:'#4a3222',belt:'#3a2a1c',hair:'#5a3d26',scarf:'#d8ae57',hairStyle:'short',beard:false,build:1});   // (v117) the hero wears a colour nothing else does: a madder tunic, pale sleeves, a mustard scarf (was dark brown on near-black)
   player.tools={};
   for(const t of ['hatchet','pickaxe','sword','shovel']){ const m=new THREE.Mesh(RG[t],vcMat); m.visible=false; m.castShadow=true; m.rotation.x=0; player.rig.handR.add(m); player.tools[t]=m; }
   // (v156, the critic: "at rest the axe hangs blade-down by the knee") in an artist-made hand the tools are carried:
@@ -8644,9 +8705,9 @@ function spawnUnit(kind,fid,x,z,role,extra){
     if(ar){ parts.push({bone:'handL',g:bowGeo(),c:'#6b4f37',m:MX(0,0,0.05,1,1,1,0,Math.PI/2,0)}); parts.push({bone:'spine',g:uBox(),c:'#5a4030',m:MX(0.1,0.28,-0.2,0.14,0.5,0.14,0,0,0.3)}); }
     // (v177) the king's guard carries spears, one carry for the whole ring
     else { const sw=el&&!(extra&&extra.kg); parts.push({bone:'handR',g:sw?RG.sword:RG.spear,c:null,m:MX(0,0,0,1)}); parts.push({bone:'handL',g:RG.shield,c:S.a,slot:'shield',m:MX(-0.1,0.12,0.08,el?1.15:1)}); }
-    rig=makeRig(Object.assign(soldierLook(fid,el),{skin:SKIN[(Math.random()*SKIN.length)|0],parts})); hp=el?180:ar?55:90; }
-  else if(kind==='villager'){ rig=makeRig(Object.assign(folkLook(fid),{skin:SKIN[(Math.random()*SKIN.length)|0],hair:HAIR[(Math.random()*HAIR.length)|0],pack:!!(extra&&extra.pack)})); hp=35; }
-  else { const S=styleOf(fid); rig=makeRig({tunic:S.a,sleeve:S.b,robe:S.a,collar:S.t,belt:S.t,legs:S.legs,cape:S.b,crown:true,scale:1.12,skin:SKIN[(Math.random()*SKIN.length)|0],hair:'#8a8a86',hairStyle:'short',beard:true,parts:[{bone:'handR',g:RG.sword,c:null,m:MX(0,0,0,1)}]}); hp=700; }
+    rig=pplRig('soldier',fid,Object.assign(soldierLook(fid,el),{skin:SKIN[(Math.random()*SKIN.length)|0],parts})); hp=el?180:ar?55:90; }
+  else if(kind==='villager'){ rig=pplRig('villager',fid,Object.assign(folkLook(fid),{skin:SKIN[(Math.random()*SKIN.length)|0],hair:HAIR[(Math.random()*HAIR.length)|0],pack:!!(extra&&extra.pack)})); hp=35; }
+  else { const S=styleOf(fid); rig=pplRig('king',fid,{tunic:S.a,sleeve:S.b,robe:S.a,collar:S.t,belt:S.t,legs:S.legs,cape:S.b,crown:true,scale:1.12,skin:SKIN[(Math.random()*SKIN.length)|0],hair:'#8a8a86',hairStyle:'short',beard:true,parts:[{bone:'handR',g:RG.sword,c:null,m:MX(0,0,0,1)}]}); hp=700; }
   const m=Object.assign({kind,fac:fid,x,z,y:groundAt(x,z),face:rand(0,6.28),hp,maxHp:hp,r:0.42,role:role||'patrol',roll:Math.random(),think:Math.random(),atk:0,goal:null,stuck:0,rig,walk:0,hurt:0,swing:0,moving:false},extra||{});
   if(m.hp>m.maxHp) m.hp=m.maxHp;
   if(kind==='soldier'&&player&&colony&&fid===player.fac&&rulesFac(fid)){ m.maxHp=Math.round(hp*(1+0.15*colony.stats.str)); m.hp=m.maxHp; }
@@ -8655,6 +8716,14 @@ function spawnUnit(kind,fid,x,z,role,extra){
 function setUnitFaction(m,fid){
   m.fac=fid;
   const S=styleOf(fid), R=m.rig;
+  if(R&&R.pl){ const L=R.pl, o=(L.coat=pplCoat(L,fid),pplClay({},L));
+    for(const k of ['tabard','tunic','sleeve','legs','boots']) if(o[k]) rigColor(R,k,o[k]);
+    if(L.key==='soldier_m'){ const c=new THREE.Color(S.a), v=(c.r+c.g+c.b)/3; c.lerp(new THREE.Color(v,v,v),0.32).multiplyScalar(0.78); rigColor(R,'shield','#'+c.getHexString()); rigColor(R,'trim',S.t); rigColor(R,'plume',S.a);
+      if(R.look){ R.look.plume=S.a; for(const p of R.look.parts||[]) if(p.slot==='shield') p.c0=S.a; } }
+    pplFar(R);
+    if(m.pplGear){ for(const q of m.pplGear) if(q.mesh.parent) q.mesh.parent.remove(q.mesh); m.pplGear=null; }
+    const F=m.ppl; if(F){ pplWear(F,m); for(const q of pplGear(m)) (q.bone==='handL'?F.handL:q.bone==='spine'?F.spineA:q.bone==='head'?F.headA:F.handR).add(q.mesh); }
+    return; }
   if(m.kind==='soldier'){ rigColor(R,'tunic',S.b); rigColor(R,'sleeve',S.b); rigColor(R,'shield',S.a); rigColor(R,'tabard',S.a); rigColor(R,'trim',S.t); rigColor(R,'plume',S.a); rigColor(R,'legs',S.legs); }
   else if(m.kind==='villager'){ rigColor(R,'tunic',S.a); rigColor(R,'robe',S.b); rigColor(R,'hat',S.b); }
   rigColor(R,'cape',S.b);
@@ -15595,10 +15664,11 @@ function folkMeshes(){
   const M=(x,y,z,sx,sy,sz)=>new THREE.Matrix4().makeTranslation(x,y,z).multiply(new THREE.Matrix4().makeScale(sx,sy,sz)), S=new THREE.SphereGeometry(1,10,7);
   const parts=[
     // the coat (legs darker), arms at the sides
-    [{g:CGEO.cyl,m:M(0.11,0.47,0,0.1,0.94,0.1),c:'#6a6a6a'},{g:CGEO.cyl,m:M(-0.11,0.47,0,0.1,0.94,0.1),c:'#6a6a6a'},{g:S,m:M(0,1.22,0,0.24,0.42,0.19),c:'#ffffff'},
-     {g:CGEO.cyl,m:M(0.29,1.2,0,0.075,0.6,0.075),c:'#ffffff'},{g:CGEO.cyl,m:M(-0.29,1.2,0,0.075,0.6,0.075),c:'#ffffff'}],
+    [{g:S,m:M(0,1.22,0,0.24,0.42,0.19),c:'#ffffff'},{g:CGEO.cyl,m:M(0.29,1.2,0,0.075,0.6,0.075),c:'#ffffff'},{g:CGEO.cyl,m:M(-0.29,1.2,0,0.075,0.6,0.075),c:'#ffffff'}],
     [{g:S,m:M(0,1.79,0.01,0.19,0.22,0.2),c:'#ffffff'}],
-    [{g:S,m:M(0,1.9,-0.035,0.205,0.15,0.205),c:'#ffffff'}]];
+    [{g:S,m:M(0,1.9,-0.035,0.205,0.15,0.205),c:'#ffffff'}],
+    [{g:CGEO.cyl,m:M(0.11,0.725,0,0.1,0.43,0.1),c:'#ffffff'},{g:CGEO.cyl,m:M(-0.11,0.725,0,0.1,0.43,0.1),c:'#ffffff'}],
+    [{g:CGEO.cyl,m:M(0.11,0.255,0,0.105,0.51,0.105),c:'#ffffff'},{g:CGEO.cyl,m:M(-0.11,0.255,0,0.105,0.51,0.105),c:'#ffffff'}]];
   for(const P of parts){ const m=new THREE.InstancedMesh(merge(P),vcMat,FOLK_MAX); m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(FOLK_MAX*3).fill(1),3); m.count=0; m.frustumCulled=false; m.castShadow=false; m.receiveShadow=true; scene.add(m); folkIM.push(m); }
 }
 const folkM=new THREE.Matrix4(), folkQ=new THREE.Quaternion(), folkS=new THREE.Vector3(), folkC=new THREE.Color(), folkY=new THREE.Vector3(0,1,0);
@@ -15614,8 +15684,8 @@ function farFolk(){
     // only those in view take a copy
     tmpSphere.center.set(R.g.position.x,R.g.position.y+1,R.g.position.z); tmpSphere.radius=1.3; if(!frustum.intersectsSphere(tmpSphere)) continue;
     folkQ.setFromAxisAngle(folkY,R.g.rotation.y); folkS.setScalar(R.far.w); folkM.compose(R.g.position,folkQ,folkS);
-    const Fc=R.far; if(Fc.cb!==Fc.body){ Fc.cb=Fc.body; Fc.cols=[new THREE.Color(Fc.body),new THREE.Color(Fc.skin),new THREE.Color(Fc.top)]; }
-    for(let k=0;k<3;k++){ folkIM[k].setMatrixAt(n,folkM); folkIM[k].setColorAt(n,Fc.cols[k]); }
+    const Fc=R.far; if(Fc.cb!==Fc.body){ Fc.cb=Fc.body; Fc.cols=[new THREE.Color(Fc.body),new THREE.Color(Fc.skin),new THREE.Color(Fc.top),new THREE.Color(Fc.legs||shade(Fc.body,0.42)),new THREE.Color(Fc.boots||Fc.legs||shade(Fc.body,0.42))]; }
+    for(let k=0;k<5;k++){ folkIM[k].setMatrixAt(n,folkM); folkIM[k].setColorAt(n,Fc.cols[k]); }
     n++;
   }
   for(const im of folkIM){ im.count=n; im.visible=n>0; im.instanceMatrix.needsUpdate=true; im.instanceColor.needsUpdate=true; }
@@ -16265,11 +16335,17 @@ function deliverTo(uid,cargo,quiet){
 }
 
 // ---- other players' characters ----
+function pplPlayerRig(key){ const R=makeModelRig('ranger_m',{own:true,farBody:'#3c6b34',farTop:'#3c6b34'}); if(!R) return null;
+  const T=PPL_TONE.ranger_m, hb=new THREE.Color(T.head.hair[1]), sb=new THREE.Color(T.head.skin[1]), h=new THREE.Color(HAIR[strHash(key)%HAIR.length]), s=new THREE.Color(SKIN[strHash(key+'s')%SKIN.length]);
+  R.mesh.material.forEach((x,i)=>{ const k=R.model.B.groups[i].k;
+    if(/Hair/.test(k)) x.color.setRGB(clamp(h.r/hb.r,0,1.8),clamp(h.g/hb.g,0,1.8),clamp(h.b/hb.b,0,1.8));
+    else if(/Regular_|Superhero_/.test(k)) x.color.setRGB(clamp(s.r/sb.r,0.3,2.4),clamp(s.g/sb.g,0.3,2.4),clamp(s.b/sb.b,0.3,2.4)); });
+  return R; }
 function makeAvatar(peer,uid){
   const key=uid||peer;
-  const rig=makeRig({tunic:'#4d4238',legs:'#34343a',boots:'#241e1a',belt:'#2e2620',hair:HAIR[strHash(key)%HAIR.length],scarf:'#7a6a5a',skin:SKIN[strHash(key+'s')%SKIN.length],hairStyle:['short','long','bun','bald'][strHash(key+'h')%4],beard:strHash(key+'b')%3===0,build:1});
+  const rig=pplPlayerRig(key)||makeRig({tunic:'#4d4238',legs:'#34343a',boots:'#241e1a',belt:'#2e2620',hair:HAIR[strHash(key)%HAIR.length],scarf:'#7a6a5a',skin:SKIN[strHash(key+'s')%SKIN.length],hairStyle:['short','long','bun','bald'][strHash(key+'h')%4],beard:strHash(key+'b')%3===0,build:1});
   const tools={};
-  for(const t of ['hatchet','pickaxe','sword','shovel']){ const m=new THREE.Mesh(RG[t],vcMat); m.visible=false; m.castShadow=true; rig.handR.add(m); tools[t]=m; }
+  for(const t of ['hatchet','pickaxe','sword','shovel']){ const m=new THREE.Mesh(RG[t],vcMat); m.visible=false; m.castShadow=true; if(rig.model) m.rotation.x={hatchet:-1.6,pickaxe:-1.6,sword:1.3,shovel:1.2}[t]||0; rig.handR.add(m); tools[t]=m; }
   rig.g.visible=false;
   return {isAvatar:true,peer,uid,x:0,y:-999,z:0,tx:0,ty:-999,tz:0,tface:0,faceS:0,fac:null,hp:100,alive:false,gone:false,r:0.42,walk:0,moving:false,swing:0,rig,tools,hurtT:0,tag:null,placed:false};
 }
@@ -18058,7 +18134,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,dropOff,T,get last(){return report;}};
 })();
-window.realmstead={aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={makeAvatar,PPL_TONE,PPL_POOL,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

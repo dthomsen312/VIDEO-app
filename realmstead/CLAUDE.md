@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -168,6 +168,21 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   not with the battle map open (`updateFade`): a frame whose clock stepped back ran the camera's jolt backwards and threw
   it kilometres, and every piece of land in that square was made with its caves and arches and kept (seed 4242 after
   lighting a fire: 7,000 regions, gigabytes, a tab that died); the battle map moved far did the same.
+- `edits13.py` is people who look the same near and far (the owner, 19 December: "They have a different skin than when
+  I load in further"). A person is drawn three ways: the artist's model for the twelve nearest within 32 m, the old
+  jointed figure, and past 34 m the far glimpse. Each chose its own clothes, skin, hair and height (a villager in their
+  realm's red robe and hood, pale, 2.2 m tall far off, was a tan peasant of 1.5 m in brown near). Now one look is made
+  with each person (`pplPerson`, kept as `rig.pl`) and all three wear it: the model's body and colourway, their skin
+  and hair (the model's paint tinted to them), the dye of their clothes (`pplCoat`: a soldier's and a ruler's their
+  realm's colour as before, a courtier's, a merchant's and a priest's their realm's colours, a third of the rest a
+  light wash of them, the others undyed) and their height (1.55 to 1.77 m grown, a child 0.78 of that). The old figure
+  is dressed as the model shows (`pplClay`, from `PPL_TONE`: the model's colours measured unlit from eight sides, band
+  by band, its boots apart from its trousers) without the hat, robe, collar or cape the model has not got; the far
+  glimpse likewise, its trousers and boots in their own colours (`pplFar`: its top a helm's colour, a crown's gold over
+  the hair, or the hair). The models' pool, full, gives
+  up a free model of another body (`pplDrop`): full of townsfolk's it had none for a soldier, who stayed the old figure
+  close by. Players are the artist's ranger to each other as to themselves, their hair and skin from their id
+  (`pplPlayerRig`). The ruler's crown near sits on their head (it was a ring twice the head's width over their hair).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -233,7 +248,10 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   march, and a guest's; the horn once as an army comes into sight; a host of 30 in sight walks on at its pace as a band
   of 12 does; its engines at the back of its column, gone with it out of sight; at a walled city its ram set before a
   gate, manned and battering it, its trebuchet within range; a frame whose clock steps back leaves the camera with you;
-  the battle map moved far from you makes no land there).
+  the battle map moved far from you makes no land there), and `folk.test.mjs` (a person read from the drawn frame as
+  the model, the old figure and the far glimpse: given the same skin and hair, their clothes' and heads' colours close
+  and as tall; a child as small near as far; a soldier close by has a model after a crowd of townsfolk; the ruler's
+  crown on their head; a friend online drawn as the artist's figure).
 - Moving the clock (`realmstead.setTime`) rolls the weather again: a test that needs clear air sets `realmstead.weather`
   as well (`smoke.test.mjs`), for rain and snow rightly lay the smoke low and thicken the haze.
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
