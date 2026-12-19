@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -341,6 +341,18 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   (round its square, on its greens, in its churchyard) and the bench by a home's door were only to look at: each is a
   seat now (`cityStations`), as an inn's are. A door bench seats you facing out from the home; a bench with no back,
   facing the side you came from (`two`), which round a square is into the square.
+- `edits31.py` is a town's trees, its banners and the goods on its counters (looks only). A town's tree was a ball of one
+  green on a stick with a second ball on top: its crown is clumps of leaves now (a dark heart, ten clumps round and over it
+  in shades of its green, a little fruit), on a trunk tapering in two lengths with three limbs, tall or wide by the tree;
+  a yew is a heart under nine clumps stacked. A town's banner was a flat orange board: it is cloth hanging in folds (five
+  strips zigzagging, longer at the sides, a gold hem, a gold lozenge on the middle one). A stall's goods stood a centimetre
+  or more over its plank (its top is 0.91 m): they are set on it. A shop's counter carries its trade's goods at their true
+  size: a butcher's hams, block and cleaver, hams and sausages hung from the rail; a baker's round and long loaves; a
+  grocer's four crates of apples, cabbages, onions and oranges; a fishmonger's silver fish on a stone slab, and fish drying
+  on the line. Grey counts as stone (`surfOf`), so the silver fish of stall and shop were drawn with the stone picture:
+  they are drawn plain (`PSURF=0`). A home's window box from the first worlds (before each window had its own) stood on
+  the first opening of its front that is not a door: in a shop, the shop window, so on the counter among the goods, in a
+  third of the shops; it is kept for worlds before version 9 alone, and never on a shop window.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -421,7 +433,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   about a third of the homes with a lantern by the door, lit at dusk; in a new world things by a home's walls, solid and clear
   of doors, streets and passages, each drawn; a thatched home thatch all over its roof, no straw-coloured part drawn as tiles; a market stall's awning
   thin cloth sloping to the front in stripes, a fishmonger's fish silver; a town's details dissolving in over half a
-  second as you come near and out as you go, drawn at half as about half), `blur.test.mjs` (far
+  second as you come near and out as you go, drawn at half as about half; a town's trees crowns of leafy clumps, not one ball,
+  a fishmonger's shop's fish silver; no window box on a shop's counter), `blur.test.mjs` (far
   land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;

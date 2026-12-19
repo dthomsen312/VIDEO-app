@@ -617,3 +617,62 @@ test('a town\'s details dissolve in as you come near and out as you go, over abo
   assert.ok(r.dBZ > r.dAZ * 0.25 && r.dBZ < r.dAZ * 0.75, 'at half faded the details are not drawn as about half: ' + r.dBZ + ' of ' + r.dAZ);
   assert.deepEqual(errors, []);
 });
+
+// (the owner, 19 Dec: "fix things that looks weird or off or low quality"): a town's trees were a ball on a stick (two
+// balls, the crown's edge one smooth round line) with fruit 24 cm across; a fishmonger's shop kept the pale blue blobs
+// the market stalls had before edits28.
+test('a town\'s trees have crowns of leafy clumps, uneven at the edge, not one ball; a fishmonger\'s shop\'s fish are silver', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, ray = new THREE.Raycaster(), C = new THREE.Color(), hsl = {}, out = { trees: 0, lumpy: 0, spreads: [], fish: [], shops: 0 };
+    const T = []; R.scene.updateMatrixWorld(true); for (const c of R.cities) if (c.mesh) c.mesh.traverse(o => { if (o.isMesh && o.geometry && !(o.material && o.material.type === 'MeshBasicMaterial')) T.push(o); });
+    const colOf = q => { const A = q.object.geometry.attributes.color; return A ? C.setRGB(A.getX(q.face.a), A.getY(q.face.a), A.getZ(q.face.a)) : null; };
+    for (const c of R.cities) for (const o of c.outsk || []) {
+      if (o.t !== 'tree' || out.trees >= 16) continue;
+      const s = o.s || 1, g = R.groundAt(o.x, o.z);
+      // round the crown at three heights, 16 rays: the greens met (clumps of leaves, dark inside and sunlit on top, not
+      // one ball of one green and a second of another; the ball's outline is a heptagon, so its edge's shape tells little)
+      const greens = new Set(); let hits = 0;
+      for (const hy of [2.1, 2.45, 2.8]) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + 0.1, y = g + hy * s;
+        ray.set(new THREE.Vector3(o.x + Math.cos(a) * 4, y, o.z + Math.sin(a) * 4), new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a))); ray.far = 4;
+        const q = ray.intersectObjects(T, false)[0]; if (!q || 4 - q.distance > 2.0 * s) continue; const k = colOf(q); if (!k) continue; k.getHSL(hsl);
+        if (hsl.h > 0.15 && hsl.h < 0.45 && hsl.s > 0.15) { greens.add(k.getHexString()); hits++; } }
+      if (hits < 20) continue;
+      out.trees++; out.spreads.push(greens.size); if (greens.size >= 4) out.lumpy++;
+    }
+    for (const c of R.cities) for (const h of c.houses) {
+      if (h.shop !== 'fishmonger' || out.shops >= 6) continue; out.shops++;
+      const cs = Math.cos(h.ry), sn = Math.sin(h.ry);
+      for (let i = 0; i < 10; i++) { const lx = -h.w / 2 + 0.35 + i * 0.2, lz = h.d / 2 + 0.33, x = h.x + lx * cs + lz * sn, z = h.z - lx * sn + lz * cs;
+        ray.set(new THREE.Vector3(x, h.y + 1.6, z), new THREE.Vector3(0, -1, 0)); ray.far = 1.2; const q = ray.intersectObjects(T, false)[0];
+        if (!q || q.point.y - h.y < 1.04 || q.point.y - h.y > 1.2) continue; const k = colOf(q); if (!k) continue; k.getHSL(hsl); out.fish.push([+hsl.s.toFixed(2), +hsl.l.toFixed(2)]); } }
+    return out; });
+  console.log('trees', r.trees, 'lumpy', r.lumpy, JSON.stringify(r.spreads), '| fishmongers', r.shops, 'fish', JSON.stringify(r.fish.slice(0, 8)));
+  assert.ok(r.trees >= 6, 'too few town trees to judge: ' + r.trees);
+  assert.ok(r.lumpy >= r.trees * 0.8, 'town trees whose crown is a ball or two of one green (greens met per tree): ' + JSON.stringify(r.spreads));
+  assert.ok(r.shops >= 1 && r.fish.length >= 3, 'no fish met on a fishmonger\'s counter: ' + JSON.stringify(r));
+  const blue = r.fish.filter(([s, l]) => s > 0.2);
+  assert.deepEqual(blue, [], 'a fishmonger\'s shop with fish not silver (saturation, lightness)');
+  assert.deepEqual(errors, []);
+});
+
+test('no window box stands on a shop\'s counter among its goods', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, ray = new THREE.Raycaster(), C = new THREE.Color(), out = { shops: 0, boxed: [] };
+    const T = []; R.scene.updateMatrixWorld(true); for (const c of R.cities) if (c.mesh) c.mesh.traverse(o => { if (o.isMesh && o.geometry && !(o.material && o.material.type === 'MeshBasicMaterial')) T.push(o); });
+    for (const c of R.cities) for (const h of c.houses) {
+      if (!h.shop || !h.flowers || h.shop === 'tavern') continue; out.shops++;
+      // a home's window box (planks under a row of flowers of its colour, its top 1.19 m up) stood on the first opening of
+      // its front that is not a door: in a shop, the shop window, so on the counter among the goods
+      const cs = Math.cos(h.ry), sn = Math.sin(h.ry), sx = -(h.w / 2 - 1.25), want = new THREE.Color(h.flowerC).getHexString(); let n = 0;
+      for (let i = 0; i < 13; i++) { const lx = sx - 0.3 + i * 0.05, lz = h.d / 2 + 0.2, x = h.x + lx * cs + lz * sn, z = h.z - lx * sn + lz * cs;
+        ray.set(new THREE.Vector3(x, h.y + 1.6, z), new THREE.Vector3(0, -1, 0)); ray.far = 1.2; const q = ray.intersectObjects(T, false)[0];
+        if (!q || Math.abs(q.point.y - h.y - 1.19) > 0.02) continue; const A = q.object.geometry.attributes.color; if (!A) continue;
+        if (C.setRGB(A.getX(q.face.a), A.getY(q.face.a), A.getZ(q.face.a)).getHexString() === want) n++; }
+      if (n >= 3) out.boxed.push(h.shop + ' ' + n);
+    }
+    return out; });
+  console.log('shops with window boxes', r.shops, 'boxed counters', JSON.stringify(r.boxed));
+  assert.ok(r.shops >= 3, 'too few shops whose home has window boxes to judge: ' + r.shops);
+  assert.deepEqual(r.boxed, [], 'shops with a window box on the counter');
+  assert.deepEqual(errors, []);
+});
