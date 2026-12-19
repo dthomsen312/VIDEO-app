@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -281,6 +281,12 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   its gable 8.8 m up: it faces out now, glass in a stone ring. Glass is drawn as far as the wall it is set in (`PANE`
   parts, `pn`, stay with the walls): a part under 0.75 m went with the details drawn within 58 m, so a window's round
   glass head showed from farther off as the stone behind it.
+- `edits24.py` is lamps (the owner, 19 December: "find better assets ... like the lamps"; looks only). A town's street
+  lamp was a square post with a bare box of light under two plates: it is a lamp now (`lampParts`), a stepped stone foot,
+  an eight-sided iron post tapering up (`CGEO.post8`, 3.2 m, so it stays with the walls drawn from afar), collars, a
+  knob, a bracket with a brace and a hook, and a lantern: a pyramid roof, a band, its glass framed at the corners, a tray
+  and a drip. The lamp posts round a realm's fire carried a bare glowing ball: each carries a lantern on its post now, of
+  plain shapes (the fire's own shapes are rounded off for the clay look, and a lantern's thin parts came out as lumps).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -352,7 +358,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   metre before its foot and is walked straight up from there, its hearth not behind it, clashing with no bench or bed; a
   timber-framed home's walls are plaster, not stone; nothing of a guild hall's roof shows beside its stepped gables, met
   by a grid of rays over its whole front; a guild hall's round window and a chapel's windows set in their walls, facing out,
-  their glass drawn as far as the wall; a one-storey home's roof is in proportion to its walls), `blur.test.mjs` (far
+  their glass drawn as far as the wall; a street lamp's light and a fire's lamp a lantern, its glass framed at the
+  corners, roofed and closed below; a one-storey home's roof is in proportion to its walls), `blur.test.mjs` (far
   land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;

@@ -155,6 +155,51 @@ test('a guild hall\'s round window and a chapel\'s windows are set in their wall
   assert.deepEqual(r.chapel.filter(o => o.bad.length), [], 'chapels whose windows have no stone surround or no round head');
 });
 
+// (the owner, 19 December: "find better assets for a lot of these things, like the lamps") A street lamp's light is a
+// lantern: its glass framed at the corners, a roof over it and a tray under it, hung from a bracket on an iron post.
+// It was a bare box of light hung under two plates on a square post.
+test('a street lamp\'s light is a lantern: framed glass with a roof over it and a tray under it', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, ray = new THREE.Raycaster(), V = new THREE.Vector3(), out = { town: [], fire: [] };
+    const d0 = c => Math.hypot(c.x - P.x, c.z - P.z);
+    // a lamp's glass (the points of the glowing meshes within r of its post) and what rays at it meet first: from above
+    // and below its middle, toward each of its four upright edges and toward the middle of each face
+    const judge = (glows, T, x, z, r) => {
+      const pts = []; for (const m of glows) { const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { V.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (Math.hypot(V.x - x, V.z - z) < r) pts.push(V.clone()); } }
+      if (!pts.length) return null;
+      const y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y)), ym = (y0 + y1) / 2, cn = [];
+      for (const p of pts) if (!cn.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 0.003)) cn.push(p);
+      const cx = cn.reduce((s, p) => s + p.x, 0) / cn.length, cz = cn.reduce((s, p) => s + p.z, 0) / cn.length;
+      const first = (o, dir) => { ray.set(o, dir.normalize()); ray.far = 1.5; const q = ray.intersectObjects(T, false)[0]; return q ? (glows.includes(q.object) ? 'glass' : 'frame') : 'none'; };
+      const c4 = cn.slice(0, 4);
+      return { at: [+x.toFixed(1), +z.toFixed(1)], corners: cn.length,
+        above: first(new THREE.Vector3(cx, y1 + 0.5, cz), new THREE.Vector3(0, -1, 0)),
+        below: first(new THREE.Vector3(cx, y0 - 0.5, cz), new THREE.Vector3(0, 1, 0)),
+        edges: c4.map(p => { const ex = p.x - cx, ez = p.z - cz, L = Math.hypot(ex, ez); return first(new THREE.Vector3(cx + ex / L * 0.6, ym, cz + ez / L * 0.6), new THREE.Vector3(-ex, 0, -ez)); }),
+        faces: c4.map(p => { const q = c4.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[1];
+          const mx = (p.x + q.x) / 2 - cx, mz = (p.z + q.z) / 2 - cz, L = Math.hypot(mx, mz); return first(new THREE.Vector3(cx + mx / L * 0.6, ym, cz + mz / L * 0.6), new THREE.Vector3(-mx, 0, -mz)); }) }; };
+    let SLM = null;
+    // the street lamps of the three towns nearest the start
+    for (const c of R.cities.filter(c => c.mesh && (c.decor || []).some(o => o.k === 'lamp')).sort((a, b) => d0(a) - d0(b)).slice(0, 3)) {
+      c.mesh.updateMatrixWorld(true);
+      const glow = c.mesh.children.find(o => o.isMesh && o.material && o.material.type === 'MeshBasicMaterial'), T = c.mesh.children.filter(o => o.isMesh);
+      if (!glow) { out.town.push({ town: c.name, noGlow: true }); continue; } SLM = glow.material;
+      for (const d of c.decor.filter(o => o.k === 'lamp').slice(0, 8)) { const j = judge([glow], T, d.x, d.z, 1.2); if (j) out.town.push(j); }
+    }
+    // the lamp posts round the realms' fires (a fire's square), lit by the same glass
+    for (const t of R.towers.filter(t => t.group && (t.lamps || []).length).sort((a, b) => d0(a) - d0(b)).slice(0, 4)) {
+      t.group.updateMatrixWorld(true); const T = [], glows = []; t.group.traverse(o => { if (o.isMesh) { T.push(o); if (o.material === SLM) glows.push(o); } });
+      for (const l of t.lamps.slice(0, 4)) { const j = judge(glows, T, l.x, l.z, 0.6); out.fire.push(j || { at: [l.x, l.z], none: true }); }
+    }
+    return out; });
+  console.log('lamps', r.town.length, r.fire.length, JSON.stringify(r.town.slice(0, 2)), JSON.stringify(r.fire.slice(0, 2)));
+  assert.ok(r.town.length >= 6 && !r.town.some(o => o.noGlow), 'too few street lamps to judge: ' + JSON.stringify(r.town).slice(0, 300));
+  assert.ok(r.fire.length >= 3, 'too few lamps round the fires to judge: ' + JSON.stringify(r.fire).slice(0, 300));
+  const bare = o => o.none || o.corners !== 4 || o.above === 'glass' || o.below === 'glass' || o.edges.some(e => e !== 'frame') || o.faces.some(e => e !== 'glass');
+  assert.deepEqual(r.town.filter(bare).slice(0, 4), [], 'street lamps whose glass is bare: not roofed, not closed below, not framed at its corners, or hidden at its faces');
+  assert.deepEqual(r.fire.filter(bare).slice(0, 4), [], 'lamps round a fire whose light is a bare globe, not a lantern');
+});
+
 // A one-storey home's roof rises no more than half again the height of its walls above them (a deep cottage's roof
 // stood near twice its walls' height: a great roof on a little box).
 test('a one-storey home\'s roof is in proportion to its walls', { timeout: 600000 }, async () => {
