@@ -936,3 +936,12 @@ r("""      if(stopReq) throw new Error('stopped');
       if(watching) await new Promise(r=>requestAnimationFrame(()=>r()));""","""      if(stopReq) throw new Error('stopped');
       if(player&&player.alive&&player.food<20){ log('meal',{food:Math.round(player.food),x:Math.round(player.x),z:Math.round(player.z)}); player.food=100; }
       if(watching) await new Promise(r=>requestAnimationFrame(()=>r()));""")
+
+# A tower stands astride the wall walk with a passage through it, walled at its sides up at the walk; those side walls had a
+# top and no bottom, so they stood from the ground up, and their ends stood out past the round tower's foot (0.8 m at a gate
+# tower): unseen corners at the foot of every tower (seed 31337: the tour stopped dead 2 m short of a gateway against one;
+# seed 4242: 1585 of 2979 points on open ground just outside a tower pushed a walker away). They stand from the walk up
+r("""col({x:x+ix*sd*1.75,z:z+iz*sd*1.75,rot:ry,hx:1.6,hz:0.22,hi:TOP+2.6,city:c,br:3});""","""col({x:x+ix*sd*1.75,z:z+iz*sd*1.75,rot:ry,hx:1.6,hz:0.22,lo:TOP,hi:TOP+2.6,city:c,br:3});""")
+r("""col({x:t.x+ix*sd*2.1,z:t.z+iz*sd*2.1,rot:t.ry,hx:2,hz:0.22,hi:TOP+2.6,city:c,br:3});""","""col({x:t.x+ix*sd*2.1,z:t.z+iz*sd*2.1,rot:t.ry,hx:2,hz:0.22,lo:TOP,hi:TOP+2.6,city:c,br:3});""")
+r("""col({x:gx+ox*2.1,z:gz+oz*2.1,rot:ry,hx:2,hz:0.22,hi:TOP+2.6,city:c,br:3});""","""col({x:gx+ox*2.1,z:gz+oz*2.1,rot:ry,hx:2,hz:0.22,lo:TOP,hi:TOP+2.6,city:c,br:3});""")
+r("""col({x:x-ox*sd*1.75,z:z-oz*sd*1.75,rot:ry,hx:1.6,hz:0.22,hi:TOP+2.6,city:c,br:3});""","""col({x:x-ox*sd*1.75,z:z-oz*sd*1.75,rot:ry,hx:1.6,hz:0.22,lo:TOP,hi:TOP+2.6,city:c,br:3});""")

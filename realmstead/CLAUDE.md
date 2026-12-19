@@ -99,6 +99,10 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   with `before`): the drill heals but never raised one, so no troops came. A death names what killed you (`die` sets
   `player.cause`; a fall into the deep kept the last blow's, so the bots blamed a wolf from minutes before). A hungry
   bot stops to eat (food under 20 in the bots' `tick`: a `meal` event): they never ate, so a whole run starved you.
+  A tower astride the wall walk is walled at its sides up at the walk only (`lo:TOP` on the walls of its passage): with a
+  top and no bottom they stood from the ground up, their ends out past the round tower's foot (0.8 m at a gate tower),
+  unseen corners at the foot of every tower (seed 4242: 1585 of 2979 points on open ground just outside a tower pushed a
+  walker away); the tour, turning in at a gateway close by its tower, stopped dead against one (seed 31337).
   The tour's ride to a far town sets one down on a road that leads into the town (`dropOff`: one with a point in it), not
   the nearest road in a ring round it, which can be one that only passes by (seed 27182: 100 m from a gate, 4.2 km by
   the roads).
@@ -163,7 +167,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
   own town as its fire burns low), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
   the whole way; a ride to a far town sets the bot down on a road that leads into it), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`
-  (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in), `squads.test.mjs`
+  (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in; nothing unseen
+  at the foot of a town's towers, and turning in at a gateway close by its tower you are not stopped dead), `squads.test.mjs`
   (your troops' lines and ranks on a beach stay on land, a man left in deep water walks out, and no one steps off a deck
   into the water), `guards.test.mjs` (a fire's guards in a river town keep out of the river, and no one is set down
   over deep water), `spurs.test.mjs` (no cliff on the roads from the mountain paths' feet, and most feet still joined to
