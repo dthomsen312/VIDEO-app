@@ -46,7 +46,7 @@ test('a home\'s gable is wall: in the plane and colour of the wall beneath it, n
       const ray = new THREE.Raycaster();
       for (const h of c.houses.filter(h => h.kind === 'house' && !h.hall).slice(0, 14)) {
         const jet = h.fl >= 2 && h.style === 'jetty', ow = jet ? h.w + 0.5 : h.w, od = jet ? h.d + 0.5 : h.d;
-        const wh = h.fl >= 4 ? 11.4 : h.fl === 3 ? 8.6 : h.fl === 2 ? 5.8 : 3.0, rh = od * 0.55 + 0.4, cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0);
+        const wh = h.fl >= 4 ? 11.4 : h.fl === 3 ? 8.6 : h.fl === 2 ? 5.8 : 3.0, rh = h.fl === 1 ? Math.min(od * 0.55 + 0.4, 4.6) : od * 0.55 + 0.4, cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0);
         for (const s of [-1, 1]) {
           // (local x across the front, z out of it; the ridge runs along x)
           const cast = (a, y) => { const lx = s * (ow / 2 + 8), o = new THREE.Vector3(h.x + lx * cs + a * sn, h.y + y, h.z - lx * sn + a * cs), d = new THREE.Vector3(-s * cs, 0, s * sn);
@@ -72,6 +72,71 @@ test('a home\'s gable is wall: in the plane and colour of the wall beneath it, n
   assert.ok(r.length >= 8, 'too few gables seen clearly to judge: ' + r.length);
   assert.deepEqual(bad.map(o => [o.town, o.h, o.side, o.gab.map(k => [k.d - o.wd, k.s])]), [], 'gables that are not the wall beneath them');
   assert.deepEqual(errors, []);
+});
+
+// (the owner, 19 December: "fix things that looks weird or off or low quality") A timber-framed home's walls are plaster
+// between its timbers: a grey wall colour is drawn as stone (surface 1), and studs and braces laid over rubble read as
+// a mistake (seed 4242: a three-storey home all rubble, half-timbering over the ground floor's stones).
+test('a timber-framed home\'s walls are plaster between its timbers, not stone', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => { const R = realmstead, out = { n: 0, stone: [] };
+    for (const c of R.cities) for (const h of c.houses || []) { if (h.kind !== 'house' || (h.style !== 'timber' && h.style !== 'jetty')) continue; out.n++;
+      if (R.surfOf({ userData: {} }, R.homeWall(h)) === 1) out.stone.push([c.name, Math.round(h.x), Math.round(h.z), h.wallC]); }
+    return out; });
+  console.log('timber-framed homes', r.n, 'walled in stone', r.stone.length, JSON.stringify(r.stone.slice(0, 4)));
+  assert.ok(r.n >= 20, 'too few timber-framed homes to judge: ' + r.n);
+  assert.deepEqual(r.stone, [], 'timber-framed homes whose walls are drawn as stone');
+});
+
+// A guild hall's stepped gable caps the end of its roof: seen from the street nothing of the roof shows beside the
+// steps (its ridge ran across the front, so the steps stood as a row of slabs before a roof sloping up behind them).
+test('nothing of a guild hall\'s roof shows beside its stepped gable', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, out = [], ray = new THREE.Raycaster();
+    const halls = []; for (const c of R.cities) for (const h of c.houses || []) if (h.kind === 'guild') halls.push({ c, h });
+    for (const { c, h } of halls.slice(0, 4)) {
+      const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), w = h.w, d = h.d, g = 5.6, at = (lx, lz) => [h.x + lx * cs + lz * sn, h.z - lx * sn + lz * cs];
+      const [px, pz] = at(0, d / 2 + 6); P.x = px; P.z = pz; P.y = R.groundAt(px, pz) + 0.05; P.vx = P.vz = P.vy = 0; R.step(10, 1 / 30); R.scene.updateMatrixWorld(true);
+      const town = []; R.scene.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.hid) town.push(o); });
+      // straight on from the street, over the whole front from below the eaves to above the top step: the roof is
+      // never the first thing met (the gable hides it all)
+      const hits = [];
+      for (let yy = -0.6; yy <= 7.2; yy += 0.2) for (let lx = -(w / 2 + 1.6); lx <= w / 2 + 1.6; lx += 0.2) { const [ox, oz] = at(lx, d / 2 + 25);
+        ray.set(new THREE.Vector3(ox, h.y + g + yy, oz), new THREE.Vector3(-sn, 0, -cs)); ray.far = 25 + d + 0.5;
+        const q = ray.intersectObjects(town, false)[0]; if (!q) continue; const S = q.object.geometry.attributes.surf, sf = S ? S.getX(q.face.a) : null;
+        // (the hall's own roof: where its slope or eave is, falling as (1-u)^1.32 to a lip 0.575 of its 12.4 m span out;
+        // a neighbour's eave leaning over the hall's side is not it)
+        const ddx = q.point.x - h.x, ddz = q.point.z - h.z, hx = ddx * cs - ddz * sn, hz = ddx * sn + ddz * cs, RX = 0.575 * (w + 0.4), u = Math.min(1, Math.abs(hx) / RX);
+        const own = Math.abs(hx) <= RX + 0.1 && Math.abs(hz) <= d / 2 + 0.6 && Math.abs(q.point.y - h.y - g - 6.4 * (Math.pow(1 - u, 1.32) - 0.075 * Math.pow(u, 6))) < 0.45;
+        if ((sf === 4 || sf === 5) && own) hits.push([+lx.toFixed(1), +yy.toFixed(1), +(q.distance - 25).toFixed(2)]); }
+      out.push({ at: [Math.round(h.x), Math.round(h.z)], hits });
+    }
+    return out; });
+  console.log('guild halls', JSON.stringify(r));
+  assert.ok(r.length >= 1, 'no guild hall in the world');
+  assert.deepEqual(r.filter(o => o.hits.length), [], 'guild halls whose roof shows beside or over the stepped gable (across, height, how far behind the front)');
+});
+
+// A one-storey home's roof rises no more than half again the height of its walls above them (a deep cottage's roof
+// stood near twice its walls' height: a great roof on a little box).
+test('a one-storey home\'s roof is in proportion to its walls', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, out = [], ray = new THREE.Raycaster(), d0 = c => Math.hypot(c.x - P.x, c.z - P.z);
+    const towns = R.cities.filter(c => c.houses.some(h => h.kind === 'house' && h.fl === 1 && !h.hall)).sort((a, b) => d0(a) - d0(b)).slice(0, 3);
+    for (const c of towns) {
+      P.x = c.x + 3; P.z = c.z + 3; P.y = R.groundAt(P.x, P.z) + 0.05; P.vx = P.vz = P.vy = 0; R.step(10, 1 / 30); R.scene.updateMatrixWorld(true);
+      const town = []; R.scene.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.hid) town.push(o); });
+      for (const h of c.houses.filter(h => h.kind === 'house' && h.fl === 1 && !h.hall && !h.shop).slice(0, 12)) {
+        // straight down on the ridge's middle: the top of the ridge roll, the walls 3 m tall
+        // (the first roof surface, tiled or thatch, within 15 m over the floor: what hangs higher is not this home)
+        ray.set(new THREE.Vector3(h.x, h.y + 30, h.z), new THREE.Vector3(0, -1, 0)); ray.far = 40;
+        const q = ray.intersectObjects(town, false).find(k => { const S = k.object.geometry.attributes.surf, sf = S ? S.getX(k.face.a) : null; return (sf === 4 || sf === 5) && k.point.y < h.y + 15; }); if (!q) continue;
+        out.push({ town: c.name, h: [Math.round(h.x), Math.round(h.z)], d: h.d, rise: +(q.point.y - h.y - 3.0).toFixed(2) }); }
+    }
+    return out; });
+  const tall = r.filter(o => o.rise > 4.6 + 0.35);
+  console.log('one-storey roofs', r.length, 'too tall', tall.length, JSON.stringify(tall.slice(0, 4)));
+  assert.ok(r.length >= 8, 'too few one-storey homes to judge: ' + r.length);
+  assert.deepEqual(tall, [], 'one-storey homes whose roof rises over 4.6 m above their walls');
 });
 
 // (the owner, 19 December: "the staircases usually start at the wall with no space for the user to walk in the front of
