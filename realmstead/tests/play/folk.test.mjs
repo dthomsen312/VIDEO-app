@@ -51,7 +51,10 @@ const FIG = `async (o) => {
   const bd = new T.Mesh(new T.PlaneGeometry(5, 4.5), new T.MeshBasicMaterial({ color: 0x2848c8, fog: false }));
   bd.position.set(X + f.x * 2, G + 1.6, Z + f.z * 2); bd.lookAt(C.x, G + 1.6, C.z); S.add(bd);
   const fid = R.factions.find(q => q.id !== P.fac && q.id !== 'outlaws' && (!o.style || R.styleOf(q.id).helm === o.style)).id;
-  const m = R.spawnUnit(o.kind, fid, X, Z, 'idle', o.extra || {}), decoys = [];
+  // (the same person each run: their look is drawn at random, so a run's checks were of whoever came)
+  const r0 = Math.random; let rs = (o.seed || 1) * 7919 % 2147483647; Math.random = () => (rs = rs * 16807 % 2147483647) / 2147483647;
+  let m; try { m = R.spawnUnit(o.kind, fid, X, Z, 'idle', o.extra || {}); } finally { Math.random = r0; }
+  const decoys = [];
   let away = false;
   const pin = () => { m.x = away ? C.x - f.x * 150 : X; m.z = away ? C.z - f.z * 150 : Z; m.face = Math.atan2(C.x - X, C.z - Z); m.goal = null; m.moving = false; m.atk = 0;
     for (const q of decoys) { q.goal = null; q.moving = false; } };
@@ -85,13 +88,31 @@ const FIG = `async (o) => {
     // (the crown of the head: the highest row of them 8 cm wide within 15 cm of the line they stand on, not the spear
     // held upright at their side nor a crown's points above it)
     const per = {}, minW = Math.max(4, Math.round(0.08 / mpp)), mid = 0.15 / mpp; let top = -1, px = 0;
-    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (m1[y * bw + x]) { px++; if (Math.abs(x + x0 - feet[0]) < mid) per[y] = (per[y] || 0) + 1; }
+    // (the line they stand on as drawn: a camera looking down draws the upright leaning off the middle of the frame, 6
+    // degrees where they stand, so a head as slim as a person's stood off a line drawn straight up from their feet)
+    const up = y => feet[0] + (head[0] - feet[0]) * (y + y0 - feet[1]) / (head[1] - feet[1]);
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (m1[y * bw + x]) { px++; if (Math.abs(x + x0 - up(y)) < mid) per[y] = (per[y] || 0) + 1; }
     for (const y in per) if (per[y] >= minW && +y > top) top = +y;
     top += y0;
     const rows = []; for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (core[y * bw + x]) { const q = ((y + y0) * W + x + x0) * 4; rows.push([x + x0, y + y0, A.px[q], A.px[q + 1], A.px[q + 2]]); }
     // (bands by height above the ground: the legs from 0.25 to 0.45 of their height, the body to 0.75, the head the top 0.12)
     const tall = (top - feet[1]) * mpp, band = (a, b) => { const s = rows.filter(r => (r[1] - feet[1]) * mpp >= a * tall && (r[1] - feet[1]) * mpp <= b * tall); const n = s.length || 1; return { n: s.length, rgb: [0, 1, 2].map(k => Math.round(s.reduce((t, r) => t + r[2 + k], 0) / n)) }; };
-    out[tier] = { got, px, tall: +tall.toFixed(2), head: band(0.88, 1), body: band(0.5, 0.75), legs: band(0.25, 0.45) };
+    // (their build, in metres: in each row the run of them through the middle of their head (an artist's figure stands
+    // with its weight on one foot, its head off the line it stands on); the head's width, the middle of the runs from 0.9
+    // to 0.97 of their height)
+    let sx = 0, sn = 0; for (let y = Math.max(0, Math.round(top - y0 - 0.1 * tall / mpp)); y <= Math.min(bh - 1, top - y0); y++) for (let x = 0; x < bw; x++) if (m1[y * bw + x]) { sx += x; sn++; }
+    const cx = sn ? Math.round(sx / sn) : Math.round(feet[0]) - x0, reach = Math.round(0.1 / mpp), run = y => { const r = y - y0; if (r < 0 || r >= bh) return 0; let c = -1;
+      for (let d = 0; d <= reach && c < 0; d++) { if (m1[r * bw + cx + d]) c = cx + d; else if (m1[r * bw + cx - d]) c = cx - d; }
+      if (c < 0) return 0; let a = c, b = c; while (a > 0 && m1[r * bw + a - 1]) a--; while (b < bw - 1 && m1[r * bw + b + 1]) b++; return (b - a + 1) * mpp; };
+    const at = h => Math.round(feet[1] + h * tall / mpp), runs = (a, b) => { const w = []; for (let y = at(a); y <= at(b); y++) w.push(run(y)); return w.sort((p, q) => p - q); };
+    // (the shoulders: across the arms, from the outermost of them to the outermost within 0.35 m of the head's middle,
+    // the middle of the rows from 0.74 to 0.82 of their height: the run through the middle took the arms only where
+    // they touched the body, 0.40 m one moment and 0.58 m the next for one body)
+    const span = y => { const r = y - y0; if (r < 0 || r >= bh) return 0; const w = Math.round(0.35 / mpp); let a = -1, b = -1;
+      for (let x = Math.max(0, cx - w); x <= Math.min(bw - 1, cx + w); x++) if (m1[r * bw + x]) { if (a < 0) a = x; b = x; } return a < 0 ? 0 : (b - a + 1) * mpp; };
+    const spans = []; for (let y = at(0.74); y <= at(0.82); y++) spans.push(span(y)); spans.sort((p, q) => p - q);
+    const hw = runs(0.9, 0.97), shape = { headW: +hw[hw.length >> 1].toFixed(3), shoulderW: +spans[spans.length >> 1].toFixed(3) };
+    out[tier] = { got, px, tall: +tall.toFixed(2), head: band(0.88, 1), body: band(0.5, 0.75), legs: band(0.25, 0.45), shape };
   }
   for (const q of [m, ...decoys]) { q.dead = true; q.hp = 0; q.hidden = true; }
   for (let i = 0; i < 3; i++) __pump(1, 16.7);
@@ -149,8 +170,9 @@ test('a soldier close by has the artist model after a crowd of townsfolk', { tim
   assert.ok(r.size <= 16, 'the pool keeps to sixteen: ' + JSON.stringify(r));
 });
 
-for (const [name, o] of [['a villager', { kind: 'villager' }], ['another villager', { kind: 'villager' }], ['a third villager', { kind: 'villager' }],
-  ['a soldier', { kind: 'soldier' }], ['an archer', { kind: 'soldier', extra: { archer: true } }], ['a ruler', { kind: 'king' }]]) {
+// (seeded: a peasant woman with black hair, a fair peasant man, a pale blonde woman in the other colourway)
+for (const [name, o] of [['a villager', { kind: 'villager', seed: 7 }], ['another villager', { kind: 'villager', seed: 14 }], ['a third villager', { kind: 'villager', seed: 5 }],
+  ['a soldier', { kind: 'soldier', seed: 3 }], ['an archer', { kind: 'soldier', extra: { archer: true }, seed: 9 }], ['a ruler', { kind: 'king', seed: 2 }]]) {
   test(name + ' wears the same clothes, skin and hair, and stands as tall, near and far', { timeout: 300000 }, async () => {
     const r = await page.evaluate(`(${FIG})(${JSON.stringify(o)})`);
     assert.ok(!r.none, 'a clear place to look from');
@@ -169,6 +191,15 @@ for (const [name, o] of [['a villager', { kind: 'villager' }], ['another village
         const d = dE(r.model[b].rgb, r[t][b].rgb), lim = b === 'head' ? 24 : 16;
         assert.ok(d < lim, `${b}: the ${t} differs from the model by ${d.toFixed(1)} (model ${r.model[b].rgb}, ${t} ${r[t][b].rgb}): ` + why);
       }
+    }
+    // and built as the model is (the owner: "I just want to see the game look more realistic"): the old figure was a big
+    // round head with a cartoon face on a chunky body, the far glimpse an egg with a big head: a head the model's size
+    // on shoulders as broad (for the unarmed: a spear or a shield at the side widens a soldier's)
+    const ms = r.model.shape;
+    for (const t of ['clay', 'glimpse']) {
+      const sh = r[t].shape;
+      assert.ok(Math.abs(sh.headW / ms.headW - 1) < 0.3, `the ${t}'s head is ${sh.headW} m wide against the model's ${ms.headW}: ` + why);
+      if (o.kind !== 'soldier') assert.ok(Math.abs(sh.shoulderW / ms.shoulderW - 1) < 0.25, `the ${t}'s shoulders are ${sh.shoulderW} m broad against the model's ${ms.shoulderW}: ` + why);
     }
   });
 }
@@ -224,7 +255,7 @@ test('a child in town is as small up close as from afar', { timeout: 300000 }, a
       const b = new T.Box3().setFromObject(kid.ppl.mesh), h = b.max.y - b.min.y;
       // the old figure's height, as it stands at the same place
       kid.rig.mesh.visible = true; kid.rig.g.updateMatrixWorld(true); const bc = new T.Box3().setFromObject(kid.rig.mesh); kid.rig.mesh.visible = false;
-      return Object.assign(out, { model: +h.toFixed(2), clay: +(bc.max.y - bc.min.y).toFixed(2), glimpse: +(kid.rig.far.w * 2.05).toFixed(2) });
+      return Object.assign(out, { model: +h.toFixed(2), clay: +(bc.max.y - bc.min.y).toFixed(2), glimpse: +(kid.rig.far.w * R.PPL_FAR_H).toFixed(2) });
     }
     return { none: true };
   });

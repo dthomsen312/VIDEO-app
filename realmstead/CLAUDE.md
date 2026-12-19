@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -183,6 +183,21 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   up a free model of another body (`pplDrop`): full of townsfolk's it had none for a soldier, who stayed the old figure
   close by. Players are the artist's ranger to each other as to themselves, their hair and skin from their id
   (`pplPlayerRig`). The ruler's crown near sits on their head (it was a ring twice the head's width over their hair).
+- `edits14.py` is people built as people are (the owner, 19 December: "I just want to see the game look more realistic
+  and feel more real"). The old jointed figure (`makeRig`, drawn past the twelve nearest) had a round head a third of its
+  height with a cartoon face, swollen hands and limbs; the far glimpse was an egg with a big head. Both are built now as
+  the artist's people are, measured from them: a head an eighth of their height on a neck, shoulders (arms and all) a
+  quarter of it, a chest over a narrower waist (`TORSO_PTS`), slim arms and legs (`uLimb`), hands and feet their true
+  size, a face of small dark eyes under brows, a nose and a mouth. Hats and helms made for the old head are carried over
+  a size down (`HEADWEAR`). The heights they are drawn to are `PPL_CLAY_H`, `PPL_FAR_H` (1.856 m at scale 1, to the top
+  of the hair). The old figure's right arm was on its left (its legs were right): its arms are on their own sides now,
+  and its motion, made for the old sides, is mirrored after it is worked out (`rigMirror` in `animRig`, the last frame's
+  mirroring undone first); things carried on the arms go over with them (`S·m·S`). At rest it carries as the model does:
+  a spear upright, its butt on the ground, kept upright in the hand (`R.pole`: the hand turned back against the arm), its
+  arm swinging less; the model's shield (`pplShieldGeo`) beside the left thigh, its face turned out (`R.shieldL`). A spear
+  is as thick as a spear (a 3.6 cm shaft), for the model too. Each body has its own build (`PPL_BUILD`, measured from its
+  model: the peasant woman narrower in the body and shoulders, near and far), and the woman's buns sit high at the back of
+  her head with a lock at each side, wide as her model's hair is.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -249,8 +264,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   of 12 does; its engines at the back of its column, gone with it out of sight; at a walled city its ram set before a
   gate, manned and battering it, its trebuchet within range; a frame whose clock steps back leaves the camera with you;
   the battle map moved far from you makes no land there), and `folk.test.mjs` (a person read from the drawn frame as
-  the model, the old figure and the far glimpse: given the same skin and hair, their clothes' and heads' colours close
-  and as tall; a child as small near as far; a soldier close by has a model after a crowd of townsfolk; the ruler's
+  the model, the old figure and the far glimpse: given the same skin and hair, their clothes' and heads' colours close,
+  as tall, and their heads and shoulders as broad (a camera looking down draws them leaning off the frame's middle: their
+  upright is read as drawn; each person's look is seeded, so a run draws the same people); a child as small near as far; a soldier close by has a model after a crowd of townsfolk; the ruler's
   crown on their head; a friend online drawn as the artist's figure).
 - Moving the clock (`realmstead.setTime`) rolls the weather again: a test that needs clear air sets `realmstead.weather`
   as well (`smoke.test.mjs`), for rain and snow rightly lay the smoke low and thicken the haze.
