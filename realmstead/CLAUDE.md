@@ -112,6 +112,13 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   biome). None on the title or in deep winter, where there are no blades, and grown in with the opening's grass. The
   blades' green was the blade picture's colour squared on the land's tint, the land's only the tint, so past the 36 m
   of blades the land showed as a paler, yellower band (the grass 0.7 of its brightness).
+  A plot's tufts of thick grass take the plot's own colour (`fieldColor`: corn, fallow, pasture), on a corn plot as its
+  rows are through the year (`cropTuft`, `CROP_T`): shoots in spring, the ripe crop in summer (the peas lower), stubble in
+  autumn where the wheat and barley stood, none on bare earth (the lifted peas, the plots in winter, market greens in
+  winter). The ripe crop and the stubble, which the land draws as bare earth, are drawn so by the tufts: a flag (+100 on
+  the tuft's rotation) takes the blade picture's brightness without its green, times `uCK` (in w its share of light
+  through it); the green rows (shoots, peas) are drawn as the wild grass, the land under them tinted as the grass's is
+  (`grow`). Before, a plot of ripe wheat showed dark green round you and gold only past the 36 m of tufts.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -145,8 +152,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Single player: serve a build (`python3 -m http.server 8125 -d public`), then
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/solo.test.mjs` (and `movement.test.mjs`,
   `teach.test.mjs`, `river.test.mjs`, `hill.test.mjs`, `boot.test.mjs` (from the title into a world; from the air
-  at the opening, no dark disc of grass round you; in play no paler band where the thick grass ends; both read from
-  the drawn frame),
+  at the opening, no dark disc of grass round you; in play no paler band where the thick grass ends; a corn plot's
+  crop round you in the plot's own colour through the year; all read from the drawn frame),
   `death.test.mjs` (where you rise again; a death that is no blow names itself; a bot test that finds you
   fallen raises you first), `smoke.test.mjs` (chimney smoke, near and from 400 m),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof

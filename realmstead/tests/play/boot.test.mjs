@@ -140,3 +140,72 @@ test('in play the land past the thick grass is the grass\'s own colour: no paler
   assert.deepEqual(errors, []);
 });
 
+// a corn plot round you through the year, read from the drawn frame: the plot nearest the start (of the three nearest
+// towns' fields) whose ripening crop (wheat and barley; the peas stay green) lies all round a point 8 m in, the camera
+// turned to the most of that ground; and how many tufts of the thick grass stand on its ripening rows, on its peas and on
+// the whole plot
+const CORN = `async (when) => {
+  const R = realmstead, P = R.player, M = R.MDW;
+  R.setTime(Math.floor(R.time / 12) * 12 + when); const w = R.weather; w.kind = 'clear'; w.until = R.time + 1; w.amt = 0;
+  const band = fl => { const B = fl.B, q = B.along ? fl.v : fl.u; return (Math.floor(q / 16) + B.crop) % 3; };
+  const ripe = (x, z) => { const fl = R.fieldAt(x, z); return !!fl && fl.B.kind === 2 && fl.m > 3.8 && band(fl) !== 2; };
+  if (!window.__corn) { let best = null; const sx = P.x, sz = P.z;
+    for (const c of R.cities.filter(c => !c.site).sort((a, b) => Math.hypot(a.x - sx, a.z - sz) - Math.hypot(b.x - sx, b.z - sz)).slice(0, 3))
+      for (let r = c.R + 14; r < c.R + 140; r += 3) for (let a = 0; a < 6.283; a += 3 / r) { const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, fl = R.fieldAt(x, z); if (!fl || fl.m < 8 || !ripe(x, z)) continue;
+        let k = 0; for (let d = 4; d <= 20; d += 4) for (let b = 0; b < 6.283; b += 0.5) if (ripe(x + Math.cos(b) * d, z + Math.sin(b) * d)) k++;
+        const sc = k - Math.hypot(x - sx, z - sz) / 400; if (!best || sc > best.sc) best = { sc, x, z }; }
+    window.__corn = best; }
+  const C = window.__corn; if (!C) return { none: true };
+  P.x = C.x; P.z = C.z; P.y = R.groundAt(C.x, C.z) + 0.1; P.vy = 0; R.cam.dist = 8; R.cam.pitch = 0.32;
+  for (let i = 0; i < 500; i++) { __pump(1, 16.7); if (i % 20 === 0) await new Promise(r => setTimeout(r, 0)); }
+  P.x = C.x; P.z = C.z; P.y = R.groundAt(C.x, C.z) + 0.1;
+  const cam = R.camera, v = new THREE.Vector3(), f = new THREE.Vector3();
+  const fan = () => { cam.getWorldDirection(f); const fa = Math.atan2(f.z, f.x), pts = []; for (let d = 4; d <= 22; d += 1.5) for (let a = -16; a <= 16; a++) { const ang = fa + a * 0.035, x = P.x + Math.cos(ang) * d, z = P.z + Math.sin(ang) * d; if (!ripe(x, z)) continue; v.set(x, R.groundAt(x, z) + 0.05, z).project(cam); if (v.z > 1 || Math.abs(v.x) > 0.97 || Math.abs(v.y) > 0.97) continue; pts.push([(v.x + 1) / 2, (v.y + 1) / 2]); } return pts; };
+  let by = 0, bn = -1; for (let y = 0; y < 6.283; y += 0.3927) { R.cam.yaw = y; for (let i = 0; i < 3; i++) __pump(1, 16.7); const n = fan().length; if (n > bn) { bn = n; by = y; } }
+  R.cam.yaw = by; for (let i = 0; i < 60; i++) __pump(1, 16.7);
+  const pts = fan();
+  const shot = () => { window.__noDraw = false; for (let i = 0; i < 4; i++) __pump(1, 16.7); window.__noDraw = true; const gl = R.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { W, H, px }; };
+  const rgb = (S, p) => { const sx = Math.round(p[0] * S.W), sy = Math.round(p[1] * S.H); let r = 0, g = 0, b = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = sx + dx, y = sy + dy; if (x < 0 || y < 0 || x >= S.W || y >= S.H) continue; const o = (y * S.W + x) * 4; r += S.px[o]; g += S.px[o + 1]; b += S.px[o + 2]; n++; } return [r / n, g / n, b / n]; };
+  const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+  const stat = S => { const c = pts.map(p => rgb(S, p)); return { lum: +med(c.map(q => 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2])).toFixed(1), gr: +med(c.map(q => q[1] / Math.max(q[0], 1))).toFixed(3) }; };
+  const A = shot(); M.on = false; const B = shot(); M.on = true; __pump(1, 16.7);
+  let ripeT = 0, peasT = 0, plotT = 0; for (let i = 0; i < M.n; i++) { const o = i * 4; if (!(M.p4[o + 3] > 0)) continue; const fl = R.fieldAt(M.p4[o], M.p4[o + 2]); if (!fl || fl.B.kind !== 2 || fl.m < 3.8) continue; plotT++; if (band(fl) === 2) peasT++; else ripeT++; }
+  return { season: Math.floor(R.time / 3) % 4, grass: M.mesh.visible, hour: +(((R.time % 1) * 24 + 6) % 24).toFixed(1), at: [Math.round(C.x), Math.round(C.z)], n: pts.length, crop: stat(A), bare: stat(B), ripeT, peasT, plotT };
+}`;
+
+// the world of seed 777: the test before's, or made here when a test runs alone
+async function world777() {
+  if (await page.evaluate(() => document.getElementById('title').hidden && realmstead.mp.SEED === 777)) return;
+  await page.evaluate(() => { if (document.getElementById('title').hidden) document.getElementById('totitle').click(); document.getElementById('seed').value = '777'; });
+  assert.equal((await page.evaluate(`(${START})()`)).seed, 777);
+  await page.evaluate(() => { const I = realmstead.INTRO; let k = 0; while (I.on && k++ < 600) __pump(1, 16.7); });
+}
+
+test('a corn plot\'s crop round you is the plot\'s own colour: no green tufts on ripe summer wheat', { timeout: 300000 }, async () => {
+  await world777();
+  const su = await page.evaluate(`(${CORN})(4.25)`);
+  assert.ok(!su.none, 'a corn plot near the start');
+  assert.ok(su.season === 1 && su.n >= 60, 'summer, the ripening crop in view: ' + JSON.stringify(su));
+  assert.ok(su.ripeT >= 300, 'the crop stands on the ripening rows round you: ' + JSON.stringify(su));
+  const k = su.crop.lum / su.bare.lum, g = su.crop.gr / su.bare.gr;
+  assert.ok(g > 0.93 && g < 1.07, 'at summer noon the crop round you is the plot\'s own hue: green against red ' + g.toFixed(2) + ' of the plot\'s (' + JSON.stringify(su) + ')');
+  assert.ok(k > 0.85 && k < 1.15, 'at summer noon the crop round you is ' + k.toFixed(2) + ' of the brightness of the plot (' + JSON.stringify(su) + ')');
+  assert.deepEqual(errors, []);
+});
+
+test('a corn plot in autumn: stubble where the wheat and barley stood, nothing on the lifted peas', { timeout: 300000 }, async () => {
+  await world777();
+  const au = await page.evaluate(`(${CORN})(7.25)`);
+  assert.ok(!au.none && au.season === 2 && au.grass, 'autumn, the thick grass drawn: ' + JSON.stringify(au));
+  assert.ok(au.ripeT >= 100, 'stubble on the harvested rows: ' + JSON.stringify(au));
+  assert.equal(au.peasT, 0, 'no tufts on the lifted peas: ' + JSON.stringify(au));
+  assert.deepEqual(errors, []);
+});
+
+test('a corn plot at the end of winter is bare earth: the thick grass back, none on the plot', { timeout: 300000 }, async () => {
+  await world777();
+  const wi = await page.evaluate(`(${CORN})(11.5)`);
+  assert.ok(!wi.none && wi.season === 3 && wi.grass, 'the end of winter, the thick grass drawn: ' + JSON.stringify(wi));
+  assert.equal(wi.plotT, 0, 'no tufts on a corn plot: ' + JSON.stringify(wi));
+  assert.deepEqual(errors, []);
+});

@@ -2486,7 +2486,7 @@ function* colorGen(c,T){
       gv=isPath?0:mdwDensity(info[o+4],info[o])*smooth(0.72,0.86,info[o+1]);
       if(cityNear.length&&!isPath&&info[o+1]>0.8) for(const cc of cityNear){ if(cc.kind==='village'||cc.site) continue; const dx=fpx-cc.x, dz=fpz-cc.z; if(dx*dx+dz*dz<cc.R*cc.R){ tmpC.lerp(CITY_DUST,0.26+0.3*vnoise(fpx/5.5,fpz/5.5,61)); gv=0; break; } }
       // (world version 15) worked land: ploughed earth, corn by its season, fallow and pasture
-      if(GEN>=15&&!isPath&&CITIES.length&&info[o]>1.5&&info[o+1]>0.8){ const fl=fieldAt(fpx,fpz); if(fl){ fieldColor(fl,tmpC,info[o+3]); if(fl.B.kind===1||fl.B.kind===2||fl.B.kind===5) gv=0; } }
+      if(GEN>=15&&!isPath&&CITIES.length&&info[o]>1.5&&info[o+1]>0.8){ const fl=fieldAt(fpx,fpz); if(fl){ fieldColor(fl,tmpC,info[o+3]); if(fl.B.kind===1||fl.B.kind===5||(fl.B.kind===2&&!cropTuft(fl).g)) gv=0; } }
       // (v124, the critic: "evenly spaced salmon polygons" at every wall's foot) trodden earth round a house is painted into
       // the ground itself: bare within a stride of the wall, shading off into the grass, in place of the flat patches laid there
       if(hsNear.length&&!isPath&&info[o+1]>0.8){ let k=0;
@@ -17214,34 +17214,38 @@ const MDW=(()=>{ const N=150, S=0.5, n=N*N, R=N*S/2-1.2;
   g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
   g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(P.map((v,i)=>i%3===1?1:0),3)); g.setAttribute('aH',new THREE.Float32BufferAttribute(H,1)); g.setIndex(I);
   const p4=new Float32Array(n*4), c4=new Float32Array(n*4), aP=new THREE.InstancedBufferAttribute(p4,4), aC=new THREE.InstancedBufferAttribute(c4,4); aP.setUsage(THREE.DynamicDrawUsage); aC.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP',aP); g.setAttribute('aC',aC); g.instanceCount=n;
-  const U={uT:{value:0},uMe:{value:new THREE.Vector4(0,0,0,1)},uR:{value:R},uK:{value:1},uW:{value:1},uA:{value:1},uGF:PAINTU.gf};
+  const U={uT:{value:0},uMe:{value:new THREE.Vector4(0,0,0,1)},uR:{value:R},uK:{value:1},uW:{value:1},uA:{value:1},uGF:PAINTU.gf,uCK:{value:new THREE.Vector4(1.8,1.8,2.6,0.35)}};
   const m=toonMat({side:THREE.DoubleSide});
   m.onBeforeCompile=s=>{ clayShader(s); Object.assign(s.uniforms,U);
-    s.vertexShader='attribute float aH; attribute vec4 aP,aC; uniform float uT,uR,uK,uW,uA; uniform vec4 uMe; varying float vH; varying vec3 vG; varying vec2 vMu;\n'+s.vertexShader
-      .replace('#include <begin_vertex>',['vec3 transformed=position; vH=aH; vG=aC.rgb; vMu=uv;',
+    s.vertexShader='attribute float aH; attribute vec4 aP,aC; uniform float uT,uR,uK,uW,uA; uniform vec4 uMe; varying float vH; varying vec3 vG; varying vec2 vMu; varying float vCrop;\n'+s.vertexShader
+      .replace('#include <begin_vertex>',['vec3 transformed=position; vH=aH; vG=aC.rgb; vMu=uv; vCrop=step(50.0,aC.w);',
         'float fd=1.0-smoothstep(uR*0.62,uR,distance(aP.xz,uMe.xz)); float sz=aP.w*fd*uA*step(fract(aC.w*7.31),uK); float cr=cos(aC.w),sr=sin(aC.w);',
         'transformed.xz=mat2(cr,-sr,sr,cr)*transformed.xz; transformed*=sz;',
         'float gst=sin(dot(aP.xz,vec2(0.19,0.13))-uT*1.5)*0.6+sin(dot(aP.xz,vec2(-0.41,0.53))-uT*2.6)*0.28+sin(dot(aP.xz,vec2(1.9,1.3))-uT*4.3)*0.12; float bend=aH*aH*sz*uW;',
         'transformed.x+=(0.16+gst*0.42)*bend; transformed.z+=(0.07+gst*0.2)*bend; transformed.y-=abs(gst)*0.1*bend;',
         'vec2 aw=aP.xz-uMe.xz; float al=length(aw)+0.001, pr=(1.0-smoothstep(0.25,1.05,al))*uMe.w*step(abs(aP.y-uMe.y),1.4); transformed.xz+=aw/al*pr*0.34*aH; transformed.y*=1.0-0.62*pr;',
         'transformed+=aP.xyz;'].join('\n'));
-    s.uniforms.tL=TEXU.tL; s.fragmentShader='precision highp sampler2DArray; uniform sampler2DArray tL; varying float vH; varying vec3 vG; varying vec2 vMu;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n float n1=vnz(vClayP.xz*0.045+3.0), n2=vnz(vClayP.xz*0.19+9.0); vec3 c2=vG*vG, gt=mix(c2*vec3(1.08,0.96,0.66),c2*vec3(0.66,0.86,0.66),n2)*(0.74+0.34*n1+0.18*n2); vec4 t=texture(tL,vec3(vMu.x,1.0-vMu.y,12.0)); vec2 ts=vMu*512.0, q1=dFdx(ts), q2=dFdy(ts); t.a*=1.0+0.3*max(0.0,0.5*log2(max(dot(q1,q1),dot(q2,q2))+1e-6)); if(t.a<0.42) discard; diffuseColor.rgb=sqrt(gt*t.rgb*t.rgb*mix(3.6,5.6,vH)*mix(0.82,1.2,vnz(vClayP.xz*1.1))); sTrans=0.4+0.4*vH; sAO=mix(0.9,1.0,vH); sRough=0.85; sSpec=0.015; sWN=normalize(vec3(vClayN.x*0.35,1.0,vClayN.z*0.35)); sOn=1.0;'); };
+    s.uniforms.tL=TEXU.tL; s.fragmentShader='precision highp sampler2DArray; uniform sampler2DArray tL; uniform vec4 uCK; varying float vH; varying vec3 vG; varying vec2 vMu; varying float vCrop;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n float n1=vnz(vClayP.xz*0.045+3.0), n2=vnz(vClayP.xz*0.19+9.0); vec3 c2=vG*vG, gt=mix(mix(c2*vec3(1.08,0.96,0.66),c2*vec3(0.66,0.86,0.66),n2),c2*uCK.xyz,vCrop)*(0.74+0.34*n1+0.18*n2); vec4 t=texture(tL,vec3(vMu.x,1.0-vMu.y,12.0)); vec2 ts=vMu*512.0, q1=dFdx(ts), q2=dFdy(ts); t.a*=1.0+0.3*max(0.0,0.5*log2(max(dot(q1,q1),dot(q2,q2))+1e-6)); if(t.a<0.42) discard; vec3 t2=t.rgb*t.rgb; t2=mix(t2,vec3(dot(t2,vec3(0.2126,0.7152,0.0722))),vCrop); diffuseColor.rgb=sqrt(gt*t2*mix(3.6,5.6,vH)*mix(0.82,1.2,vnz(vClayP.xz*1.1))); sTrans=(0.4+0.4*vH)*mix(1.0,uCK.w,vCrop); sAO=mix(0.9,1.0,vH); sRough=0.85; sSpec=0.015; sWN=normalize(vec3(vClayN.x*0.35,1.0,vClayN.z*0.35)); sOn=1.0;'); };
   m.customProgramCacheKey=()=>'meadow';
   const mesh=new THREE.Mesh(g,m); mesh.frustumCulled=false; mesh.receiveShadow=true; mesh.castShadow=false; scene.add(mesh);
   const at=new Int32Array(n*2).fill(0x7fffffff), off=[]; for(let j=-N/2;j<N/2;j++) for(let i=-N/2;i<N/2;i++) off.push([i,j,i*i+j*j]); off.sort((a,b)=>a[2]-b[2]);
   let on=true; try{ on=localStorage.getItem('realmstead.meadow')!=='off'; }catch(e){}
   return {N,S,n,mesh,U,p4,c4,aP,aC,at,off,ptr:0,ci:1e9,cj:1e9,roll:0,key:'',on,tint:[0.30,0.48,0.05,0.6]}; })();
 const _mc=new THREE.Color();
+// a corn plot's crop as the thick grass draws it, by the season and the row's crop (as fieldColor has them): how thick it
+// stands (d), how tall (s), drawn as the land's bare earth (b: the ripe crop, stubble) or green (g: shoots, peas)
+const CROP_T=[{d:0.75,s:0.5,b:0,g:1},{d:0.85,s:0.62,b:0,g:1},{d:0.9,s:1.0,b:1,g:0},{d:0.55,s:0.32,b:1,g:0},{d:0,s:0,b:0,g:0}];
+function cropTuft(fl){ const B=fl.B, g=(Math.floor((B.along?fl.v:fl.u)/(FB_L*2))+B.crop)%3, s=SB.s; return s===0?CROP_T[0]:s===1?CROP_T[g===2?1:2]:s===2&&g!==2?CROP_T[3]:CROP_T[4]; }
 function mdwDensity(bio,h){ if(h<0.85||h>44||h>SB.snow-3) return 0; let d=bio===B_DESERT||bio===B_MESA||bio===B_ICE?0:bio===B_TUNDRA?0.25:bio===B_TAIGA?0.42:bio===B_SAVANNA?0.85:bio===B_SWAMP?0.75:bio===REG_CLAY?0.25:1; if(h<1.9) d*=0.5; return d; }
 function mdwCell(i,j){ const M=MDW, N=M.N, a=((i%N)+N)%N, b=((j%N)+N)%N, k=b*N+a, r1=hash2(i,j,611), x=(i+0.15+0.7*r1)*M.S, z=(j+0.15+0.7*hash2(i,j,612))*M.S; M.at[k*2]=i; M.at[k*2+1]=j;
   let s=0; const h=groundAt(x,z);
   if(h>0.85&&SB.w<0.6){ const town=CITIES.length?cityOf(x,z,0):null, hi=h>44&&!town;
     if(!hi&&!(CITIES.length&&cityDecorBlocked(x,z))&&!onRoad(x,z,0.35)&&!(paths.size&&paths.has(gk(Math.round(x/CELL),Math.round(z/CELL))))&&!structFootAt(x,z)&&!innFoot(x,z)&&slopeAt(x,z)<0.82&&!hiddenSurface(x,z,h)){
       const m=moistAt(x,z), bio=GEN>=5?biomeAt(x,z,h,m,0):-1, fl=GEN>=15&&CITIES.length?fieldAt(x,z):null;
-      let d=bio===B_DESERT||bio===B_MESA||bio===B_ICE?0:bio===B_TUNDRA?0.25:bio===B_TAIGA?0.42:bio===B_SAVANNA?0.85:bio===B_SWAMP?0.75:bio===REG_CLAY?0.25:1; const corn=fl&&fl.B.kind===2; if(fl&&fl.B.kind===1) d=0; else if(corn) d=0.8; if(h<1.9) d*=0.5; if(h>SB.snow-3) d=0;
+      let d=bio===B_DESERT||bio===B_MESA||bio===B_ICE?0:bio===B_TUNDRA?0.25:bio===B_TAIGA?0.42:bio===B_SAVANNA?0.85:bio===B_SWAMP?0.75:bio===REG_CLAY?0.25:1; const corn=fl&&fl.B.kind===2, ct=corn?cropTuft(fl):null; if(fl&&fl.B.kind===1) d=0; else if(corn) d=ct.d; else if(fl&&fl.B.kind===5&&SB.s===3) d=0; if(h<1.9) d*=0.5; if(h>SB.snow-3) d=0;
       const drift=smooth(0.28,0.74,vnoise(x/6.5,z/6.5,93)), big=vnoise(x/31,z/31,94);
-      if(d>0&&hash2(i,j,613)<d*(0.9+0.6*drift)){ s=(town?0.24:0.34+0.2*drift*(0.4+big))*(0.75+0.5*hash2(i,j,614))*(bio===B_SAVANNA?1.3:corn?0.72:1);
-        terrainColor(h,0.97,m,0.5,_mc,bio,0,x,z); const v=0.95+0.16*hash2(i,j,615); M.c4[k*4]=_mc.r*v; M.c4[k*4+1]=_mc.g*v; M.c4[k*4+2]=_mc.b*v*0.95; M.c4[k*4+3]=r1*6.283; } } }
+      if(d>0&&hash2(i,j,613)<d*(0.9+0.6*drift)){ s=(town?0.24:0.34+0.2*drift*(0.4+big))*(0.75+0.5*hash2(i,j,614))*(bio===B_SAVANNA?1.3:corn?ct.s:1);
+        terrainColor(h,0.97,m,0.5,_mc,bio,0,x,z); let crop=0; if(fl&&fl.B.kind>=2&&fl.B.kind<=4){ fieldColor(fl,_mc,0.5); if(corn&&ct.b&&fl.m>2.9) crop=100; } const v=0.95+0.16*hash2(i,j,615); M.c4[k*4]=_mc.r*v; M.c4[k*4+1]=_mc.g*v; M.c4[k*4+2]=_mc.b*v*0.95; M.c4[k*4+3]=r1*6.283+crop; } } }
   const o=k*4; if(M.p4[o+3]===s&&M.p4[o]===x&&s===0) return false; M.p4[o]=x; M.p4[o+1]=h-0.03; M.p4[o+2]=z; M.p4[o+3]=s; return true; }
 function meadowTick(dt){ const M=MDW, gk=running&&SB.w<0.6?(INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1):0, t=M.tint; PAINTU.gf.value.set(lerp(1,t[0],gk),lerp(1,t[1],gk),lerp(1,t[2],gk),t[3]*gk); M.mesh.visible=M.on&&running&&!!player&&SB.w<0.6&&!(player.under)&&!BM.open&&(player.y-groundAt(player.x,player.z)<45); if(!M.mesh.visible) return;
   const U=M.U; U.uT.value+=Math.min(dt||0,0.05)*(1+0.7*weather.amt); U.uW.value=1+0.6*weather.amt; U.uMe.value.set(player.x,player.y,player.z,player.alive&&player.grounded&&!player.riding?1:0); U.uK.value=QUAL.lvl>=2?0.45:QUAL.lvl===1?0.72:1; U.uA.value=INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1;

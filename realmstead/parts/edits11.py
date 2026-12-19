@@ -904,3 +904,28 @@ r("""FARL.job={cx,cz,k:0,n,pos:new Float32Array(n*3),col:new Float32Array(n*3)};
 r("""let c=mapColor(h,m,h,biomeAt(x,z,h,m,0)); if(CITIES.length){ const cc=cityMapColor(x,z); if(cc) c=tmpC.set(cc); }""","""const bio=biomeAt(x,z,h,m,0); let c=mapColor(h,m,h,bio), gv=mdwDensity(bio,h); if(CITIES.length){ const cc=cityMapColor(x,z); if(cc){ c=tmpC.set(cc); gv=0; } } J.grow[J.k]=gv;""")
 r("""g.setAttribute('color',new THREE.BufferAttribute(J.col,3)); g.setIndex(idx);""","""g.setAttribute('color',new THREE.BufferAttribute(J.col,3)); g.setAttribute('grow',new THREE.BufferAttribute(J.grow,1)); g.setIndex(idx);""")
 
+# A corn plot's crop round you: the thick grass drew a corn plot's crop as tufts of the wild grass's colour the year
+# round, so round you a plot of ripe wheat showed dark green (2.6 times greener against red than the plot, 0.42 of its
+# brightness) and only past the 36 m of tufts gold; the lifted peas in autumn and the bare plots at the end of winter
+# grew them too. A plot's tufts take the plot's own colour (fieldColor: corn, fallow, pasture), on a corn plot as its rows
+# are through the year: shoots in spring, the ripe crop in summer (the peas lower), stubble in autumn where the wheat and
+# barley stood, none on bare earth (the lifted peas, the plots in winter, market greens in winter). The ripe crop and the
+# stubble, drawn by the land as bare earth, are drawn so by the tufts (the blade picture's own green left out, a factor
+# uCK on the colour and its share of light through it); the green rows (shoots, peas) as the wild grass is, the land
+# under them tinted as the grass's is (`grow`)
+r("""const _mc=new THREE.Color();""","""const _mc=new THREE.Color();
+// a corn plot's crop as the thick grass draws it, by the season and the row's crop (as fieldColor has them): how thick it
+// stands (d), how tall (s), drawn as the land's bare earth (b: the ripe crop, stubble) or green (g: shoots, peas)
+const CROP_T=[{d:0.75,s:0.5,b:0,g:1},{d:0.85,s:0.62,b:0,g:1},{d:0.9,s:1.0,b:1,g:0},{d:0.55,s:0.32,b:1,g:0},{d:0,s:0,b:0,g:0}];
+function cropTuft(fl){ const B=fl.B, g=(Math.floor((B.along?fl.v:fl.u)/(FB_L*2))+B.crop)%3, s=SB.s; return s===0?CROP_T[0]:s===1?CROP_T[g===2?1:2]:s===2&&g!==2?CROP_T[3]:CROP_T[4]; }""")
+r("""const corn=fl&&fl.B.kind===2; if(fl&&fl.B.kind===1) d=0; else if(corn) d=0.8;""","""const corn=fl&&fl.B.kind===2, ct=corn?cropTuft(fl):null; if(fl&&fl.B.kind===1) d=0; else if(corn) d=ct.d; else if(fl&&fl.B.kind===5&&SB.s===3) d=0;""")
+r("""*(bio===B_SAVANNA?1.3:corn?0.72:1);""","""*(bio===B_SAVANNA?1.3:corn?ct.s:1);""")
+r("""terrainColor(h,0.97,m,0.5,_mc,bio,0,x,z); const v=0.95+0.16*hash2(i,j,615); M.c4[k*4]=_mc.r*v; M.c4[k*4+1]=_mc.g*v; M.c4[k*4+2]=_mc.b*v*0.95; M.c4[k*4+3]=r1*6.283; }""","""terrainColor(h,0.97,m,0.5,_mc,bio,0,x,z); let crop=0; if(fl&&fl.B.kind>=2&&fl.B.kind<=4){ fieldColor(fl,_mc,0.5); if(corn&&ct.b&&fl.m>2.9) crop=100; } const v=0.95+0.16*hash2(i,j,615); M.c4[k*4]=_mc.r*v; M.c4[k*4+1]=_mc.g*v; M.c4[k*4+2]=_mc.b*v*0.95; M.c4[k*4+3]=r1*6.283+crop; }""")
+r("""uniform float uT,uR,uK,uW,uA; uniform vec4 uMe; varying float vH; varying vec3 vG; varying vec2 vMu;\\n'""","""uniform float uT,uR,uK,uW,uA; uniform vec4 uMe; varying float vH; varying vec3 vG; varying vec2 vMu; varying float vCrop;\\n'""")
+r("""'vec3 transformed=position; vH=aH; vG=aC.rgb; vMu=uv;',""","""'vec3 transformed=position; vH=aH; vG=aC.rgb; vMu=uv; vCrop=step(50.0,aC.w);',""")
+r("""uniform sampler2DArray tL; varying float vH; varying vec3 vG; varying vec2 vMu;\\n'""","""uniform sampler2DArray tL; uniform vec4 uCK; varying float vH; varying vec3 vG; varying vec2 vMu; varying float vCrop;\\n'""")
+r("""vec3 c2=vG*vG, gt=mix(c2*vec3(1.08,0.96,0.66),c2*vec3(0.66,0.86,0.66),n2)*(0.74+0.34*n1+0.18*n2);""","""vec3 c2=vG*vG, gt=mix(mix(c2*vec3(1.08,0.96,0.66),c2*vec3(0.66,0.86,0.66),n2),c2*uCK.xyz,vCrop)*(0.74+0.34*n1+0.18*n2);""")
+r("""diffuseColor.rgb=sqrt(gt*t.rgb*t.rgb*mix(3.6,5.6,vH)*mix(0.82,1.2,vnz(vClayP.xz*1.1))); sTrans=0.4+0.4*vH;""","""vec3 t2=t.rgb*t.rgb; t2=mix(t2,vec3(dot(t2,vec3(0.2126,0.7152,0.0722))),vCrop); diffuseColor.rgb=sqrt(gt*t2*mix(3.6,5.6,vH)*mix(0.82,1.2,vnz(vClayP.xz*1.1))); sTrans=(0.4+0.4*vH)*mix(1.0,uCK.w,vCrop);""")
+r("""uA:{value:1},uGF:PAINTU.gf};""","""uA:{value:1},uGF:PAINTU.gf,uCK:{value:new THREE.Vector4(1.8,1.8,2.6,0.35)}};""")
+# the land under a corn plot's green rows (shoots, peas) tinted as the wild grass's is, the tufts on it drawn as the grass
+r("""if(fl){ fieldColor(fl,tmpC,info[o+3]); if(fl.B.kind===1||fl.B.kind===2||fl.B.kind===5) gv=0; } }""","""if(fl){ fieldColor(fl,tmpC,info[o+3]); if(fl.B.kind===1||fl.B.kind===5||(fl.B.kind===2&&!cropTuft(fl).g)) gv=0; } }""")
