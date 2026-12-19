@@ -207,3 +207,43 @@ test('the ends of an open roof are closed seen from under it: no sky through the
   assert.deepEqual(open, [], 'the sky shows through the end of the well\'s roof from under it: ' + JSON.stringify(r));
   assert.deepEqual(errors, []);
 });
+
+// (the owner, 19 Dec: "the intractability with the world"): a bench in a town square and the bench by a home's door
+// were only to look at. One sits on them as on an inn's bench: facing the square, and facing out from the home.
+test('a town\'s benches and the bench by a home\'s door can be sat on, facing the way one came and out from the home', { timeout: 240000 }, async () => {
+  const r = await page.evaluate(src => {
+    const { stand } = eval(src), R = realmstead, P = R.player;
+    const out = { sq: 0, door: 0, bad: [] };
+    for (const c of R.cities) for (const o of c.outsk || []) {
+      if (o.t !== 'bench' && o.t !== 'dbench') continue;
+      if ((o.t === 'bench' ? out.sq : out.door) >= 8) continue;
+      // the way one sits facing: away from the home behind a door bench; on a bench with no back, the side one came
+      // from (into the square, coming from the square; on the others from either side in turn)
+      let wx, wz;
+      if (o.t === 'bench') { const S = c.square, sq = S && Math.abs(Math.hypot(S.x - o.x, S.z - o.z) - (S.r - 2.2)) < 0.3;
+        if (sq) { wx = S.x - o.x; wz = S.z - o.z; } else { const k = (out.sq + out.bad.length) % 2 ? 1 : -1; wx = Math.sin(o.ry) * k; wz = Math.cos(o.ry) * k; } }
+      else { let hb = null, hd = 1e9; for (const h of c.houses) { const d = Math.hypot(h.x - o.x, h.z - o.z); if (d < hd) { hd = d; hb = h; } } wx = o.x - hb.x; wz = o.z - hb.z; }
+      const wl = Math.hypot(wx, wz); wx /= wl; wz /= wl;
+      const g = R.groundAt(o.x, o.z);
+      stand(P, o.x + wx * 0.9, o.z + wz * 0.9, R.groundAt(o.x + wx * 0.9, o.z + wz * 0.9));
+      const sit = R.getActionsX().find(a => /Sit down/.test(a.label));
+      const rec = { t: o.t, x: o.x, z: o.z };
+      if (!sit) { rec.why = 'no sit: ' + R.getActionsX().map(a => a.label).join(' | '); out.bad.push(rec); continue; }
+      sit.run();
+      const s = P.sit;
+      if (!s) { rec.why = 'not sat'; out.bad.push(rec); continue; }
+      const off = Math.hypot(s.x - o.x, s.z - o.z), fd = Math.sin(s.face) * wx + Math.cos(s.face) * wz;
+      if (off > 0.3) rec.why = 'sat ' + off.toFixed(2) + ' m from the bench';
+      else if (fd < 0.7) rec.why = 'facing the wrong way: ' + fd.toFixed(2);
+      else if (Math.abs(s.y + 0.4 - g) > 0.25) rec.why = 'sat at ' + (s.y + 0.4).toFixed(2) + ' over ground ' + g.toFixed(2);
+      const up = R.getActionsX().find(a => /Stand up/.test(a.label)); if (up) up.run(); else P.sit = null;
+      if (rec.why) out.bad.push(rec); else if (o.t === 'bench') out.sq++; else out.door++;
+    }
+    return out;
+  }, HELPERS);
+  console.log('benches sat on', JSON.stringify(r).slice(0, 600));
+  assert.ok(r.sq >= 3, 'too few town benches sat on: ' + JSON.stringify(r));
+  assert.ok(r.door >= 3, 'too few benches by home doors sat on: ' + JSON.stringify(r));
+  assert.deepEqual(r.bad, [], 'benches that cannot be sat on as they should: ' + JSON.stringify(r.bad));
+  assert.deepEqual(errors, []);
+});

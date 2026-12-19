@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -330,6 +330,17 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   its front edge (`CGEO.cyl` has a radius of 1: a scale of 0.5 is a metre across); a plank top proud of the counter;
   produce at its true size, the crates full (apples of 8 cm); fish silver with darker backs and tails, on a board and hung
   by the tail; hams of a ham's size, strings of sausage links; loaves, rolls in a basket and ring loaves (`CGEO.torus`).
+- `edits29.py` is a town's details coming in softly (the owner, 19 December: "the quality of transitions"; looks only). A
+  town's small parts (window trims, lamps, goods, the things by the walls) are drawn within 58 m or 115 m of the camera, by
+  30 m tiles (`cityDetailTick`): each tile came on and went off in a single frame, a ring of things popping in round you
+  as you walked. Now a tile dissolves in over half a second as you come near and out as you go (`uFade`, a dither in the
+  town's own shader: `detailMat`, a copy of `cityMat` per tile, used only while it fades, the town's own material at
+  rest), with 4 m between the distance it comes on at and the one it goes at, so a tile at the edge does not flicker.
+  The fading shader is made once behind the loading card (`DETAIL_WARM`), so the first tile to fade costs no frame.
+- `edits30.py` is benches one sits on (the owner, 19 December: "the intractability with the world"). A town's benches
+  (round its square, on its greens, in its churchyard) and the bench by a home's door were only to look at: each is a
+  seat now (`cityStations`), as an inn's are. A door bench seats you facing out from the home; a bench with no back,
+  facing the side you came from (`two`), which round a square is into the square.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -372,7 +383,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   edges of its pieces: no seam; the jungle's grass no louder than the temperate wood's, read from the drawn frame; the
   berry bushes and the undergrowth's shrubs in their land's colours),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
-  closed seen from under it), `start.test.mjs` (a village grows round a fire
+  closed seen from under it, a town's benches and the bench by a home's door sat on, facing the way one came and out
+  from the home), `start.test.mjs` (a village grows round a fire
   lit at the start or 22 m off (the first way round where the ground has room); no realm's town, at the start or founded in play, crowds a fire that has no town yet;
   good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
   own town as its fire burns low; an AI realm's new buildings stand clear of its realm wall, and stay through a save and
@@ -408,7 +420,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   tower windows and a rose of tracery; a smithy's chimney over its hearth, a hood over the coals, its anvil solid at working height; a one-storey home's roof is in proportion to its walls; homes limewashed in several colours, each still plaster;
   about a third of the homes with a lantern by the door, lit at dusk; in a new world things by a home's walls, solid and clear
   of doors, streets and passages, each drawn; a thatched home thatch all over its roof, no straw-coloured part drawn as tiles; a market stall's awning
-  thin cloth sloping to the front in stripes, a fishmonger's fish silver), `blur.test.mjs` (far
+  thin cloth sloping to the front in stripes, a fishmonger's fish silver; a town's details dissolving in over half a
+  second as you come near and out as you go, drawn at half as about half), `blur.test.mjs` (far
   land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;

@@ -571,3 +571,49 @@ test('a market stall has a cloth awning, thin, sloping to the front and striped;
   assert.deepEqual(r.fish.filter(([s, l]) => s > 0.2 || l < 0.35 || l > 0.85), [], 'fish that are not silver-grey');
   assert.deepEqual(errors, []);
 });
+
+// Transitions (the owner, 19 December: "the quality of transitions"). A town's small details (shutters, trims, the yard's
+// things) are drawn within 58 m or 115 m of the camera, a 30 m square of them at a time: they came on all at once, a pop.
+// They dissolve in now as one comes near, and out as one goes, over about half a second, through a fine dither.
+test('a town\'s details dissolve in as you come near and out as you go, over about half a second', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, cam = R.camera || (() => { let k; R.scene.traverse(o => { if (!k && o.isCamera) k = o; }); return k; })();
+    let m = null, c0 = null;
+    for (const c of R.cities) { if (!c.mesh || c.houses.length < 20) continue; for (const o of c.mesh.children) if (o.userData.detail && o.userData.dr === 58 && o.geometry.attributes.position.count > 500) { m = o; c0 = c; break; } if (m) break; }
+    if (!m) return { none: true };
+    const fade = () => (m.material.userData && m.material.userData.uFade) ? (m.visible ? m.material.userData.uFade.value : 0) : (m.visible ? 1 : 0);
+    const a = Math.atan2(m.userData.cz - c0.z, m.userData.cx - c0.x);
+    const at = d => { P.x = m.userData.cx + Math.cos(a) * d; P.z = m.userData.cz + Math.sin(a) * d; P.y = R.groundAt(P.x, P.z) + 0.05; P.vx = P.vz = P.vy = 0; };
+    const camD = () => Math.hypot(cam.position.x - m.userData.cx, cam.position.z - m.userData.cz);
+    at(95); for (let i = 0; i < 40; i++) __pump(1, 33);
+    const before = { f: fade(), d: camD() };
+    at(30); const inn = []; for (let i = 0; i < 45; i++) { __pump(1, 33); inn.push(+fade().toFixed(3)); }
+    const mid = camD();
+    at(95); const out = []; for (let i = 0; i < 45; i++) { __pump(1, 33); out.push(+fade().toFixed(3)); }
+    // drawn: at full, at half and at nothing, the same view each time, from 28 m over the tile (from the side a
+    // great city's wall stood between the camera and the tile)
+    at(30); for (let i = 0; i < 45; i++) __pump(1, 33);
+    const G = R.groundAt(m.userData.cx, m.userData.cz);
+    cam.position.set(m.userData.cx + Math.cos(a) * 12, G + 28, m.userData.cz + Math.sin(a) * 12); cam.lookAt(m.userData.cx, G, m.userData.cz); cam.updateMatrixWorld(true);
+    // the material a detail is drawn with while it fades (at rest it is the town's own)
+    const FM = m.userData.fm || m.material, gl = R.renderer.getContext(), U = FM.userData && FM.userData.uFade;
+    const draw = f => { m.visible = f > 0 || !U; if (U) { m.material = FM; U.value = f; } R.renderer.setRenderTarget(null); R.renderer.render(R.scene, cam); const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    const A = draw(1), B = draw(0.5), Z = (() => { if (U) return draw(0); m.visible = false; R.renderer.setRenderTarget(null); R.renderer.render(R.scene, cam); const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; })();
+    const diff = (X, Y) => { let n = 0; for (let i = 0; i < X.length; i += 4) if (Math.abs(X[i] - Y[i]) + Math.abs(X[i + 1] - Y[i + 1]) + Math.abs(X[i + 2] - Y[i + 2]) > 24) n++; return n; };
+    if (U) { U.value = 1; m.material = R.cityMat; } m.visible = true;
+    return { before, inn, out, mid, dAZ: diff(A, Z), dBZ: diff(B, Z) };
+  });
+  assert.ok(!r.none, 'no town detail mesh found');
+  console.log('fade', JSON.stringify(r.before), 'in', r.inn.join(' '), '| out', r.out.join(' '), '| drawn', r.dAZ, r.dBZ, 'cam', r.mid.toFixed(1));
+  assert.equal(r.before.f, 0, 'details drawn from 95 m');
+  const first = r.inn.findIndex(f => f > 0);
+  assert.ok(first >= 0 && r.inn[first] < 0.35, 'details came on at once: ' + r.inn.join(' '));
+  const full = r.inn.findIndex(f => f >= 0.999);
+  assert.ok(full >= 0 && full <= 38, 'details not fully in within 1.2 s: ' + r.inn.join(' '));
+  assert.ok(r.inn.filter(f => f > 0 && f < 1).length >= 4, 'details came on in under four frames: ' + r.inn.join(' '));
+  for (let i = 1; i < r.inn.length; i++) assert.ok(r.inn[i] >= r.inn[i - 1], 'fade went back while coming near: ' + r.inn.join(' '));
+  assert.ok(r.out.filter(f => f > 0 && f < 1).length >= 4 && r.out[r.out.length - 1] === 0, 'details went at once, or stayed: ' + r.out.join(' '));
+  assert.ok(r.dAZ > 40, 'the details are not in view to judge the drawing: ' + r.dAZ);
+  assert.ok(r.dBZ > r.dAZ * 0.25 && r.dBZ < r.dAZ * 0.75, 'at half faded the details are not drawn as about half: ' + r.dBZ + ' of ' + r.dAZ);
+  assert.deepEqual(errors, []);
+});
