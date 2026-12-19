@@ -73,3 +73,45 @@ test('a home\'s gable is wall: in the plane and colour of the wall beneath it, n
   assert.deepEqual(bad.map(o => [o.town, o.h, o.side, o.gab.map(k => [k.d - o.wd, k.s])]), [], 'gables that are not the wall beneath them');
   assert.deepEqual(errors, []);
 });
+
+// (the owner, 19 December: "the staircases usually start at the wall with no space for the user to walk in the front of
+// the staircase and then walk up it ... make sure it's not the case that the fireplace sits right behind the
+// staircase") A home's stair has room before its foot to stand in and walk straight up from, and its hearth is not
+// behind it (in line with it at the back wall, where the stair's top end stood before the fire).
+test('a home\'s stair has room before its foot to walk straight up it, and no hearth behind it', { timeout: 900000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, G = R.HOUSE_G, HT = R.HT || 0.28, drew = window.__noDraw, out = [], hearths = new Map();
+    window.__noDraw = true;
+    const homes = []; for (const c of R.cities) for (const h of c.houses || []) if (h.kind === 'house' && h.fl >= 2 && !h.hall) homes.push([c, h]);
+    // every home with a workbench, then the others, up to 24
+    homes.sort((a, b) => !!b[1].bench - !!a[1].bench);
+    for (const [c, h] of homes.slice(0, 24)) {
+      const cs = Math.cos(h.ry), sn = Math.sin(h.ry), w = (lx, lz) => ({ x: h.x + lx * cs + lz * sn, z: h.z - lx * sn + lz * cs });
+      const loc = (x, z) => { const dx = x - h.x, dz = z - h.z; return [dx * cs - dz * sn, dx * sn + dz * cs]; };
+      const S = R.stairOf(h), mid = (S.x0 + S.x1) / 2;
+      // the hearth, by the place one stands at it (its station, just before it), and the stair's foot
+      if (!hearths.has(c)) hearths.set(c, R.cityStations(c).filter(s => s.kind === 'hearth'));
+      const hs = hearths.get(c).map(s => loc(s.x, s.z)).find(([x, z]) => Math.abs(x) < h.w / 2 && Math.abs(z) < h.d / 2);
+      const behind = !!hs && hs[0] + 0.72 > S.x0 && hs[0] - 0.72 < S.x1;
+      // nothing else on the floor stands in the hearth or the workbench (boxes: [x, z, half-width, half-depth, bottom, top])
+      const HB = R.houseWalls(h).filter(b => b.length >= 5 && b[4] === undefined), hit = (a, b) => Math.abs(a[0] - b[0]) < a[2] + b[2] - 0.01 && Math.abs(a[1] - b[1]) < a[3] + b[3] - 0.01;
+      const hb = HB.find(b => Math.abs(b[1] + h.d / 2 - 0.62) < 0.01 && Math.abs(b[2] - 0.72) < 0.01), bb = h.bench ? HB.find(b => b[0] === h.benchX && Math.abs(b[2] - 0.75) < 0.01) : null;
+      const clash = [hb, bb].filter(Boolean).flatMap(a => HB.filter(b => b !== a && hit(a, b)).map(b => b.slice(0, 4).map(v => +v.toFixed(2))));
+      const A = w(mid, S.zb + 0.45), e = { x: A.x, z: A.z, y: h.y + 0.13, r: P.r || 0.4 }; R.pushOut(e, true);
+      // stand before the foot and walk straight up
+      P.x = A.x; P.z = A.z; P.y = h.y + 0.13; P.vx = P.vz = P.vy = 0; P.hp = 100; P.food = 100; R.step(3, 1 / 30);
+      const T = w(mid, S.zt + 0.4); R.keys.KeyW = true;
+      for (let i = 0; i < 180 && P.y < h.y + G - 0.3; i++) { R.cam.yaw = Math.atan2(T.x - P.x, T.z - P.z); R.step(1, 1 / 30); }
+      R.keys.KeyW = false;
+      out.push({ at: [Math.round(h.x), Math.round(h.z)], fl: h.fl, d: +h.d.toFixed(2), room: +(h.d / 2 - HT - S.zb).toFixed(2), pushed: +Math.hypot(e.x - A.x, e.z - A.z).toFixed(2),
+        up: P.y >= h.y + G - 0.3, stair: [S.x0, S.x1, S.zb, S.zt].map(v => +v.toFixed(2)), hearth: hs ? hs.map(v => +v.toFixed(2)) : null, behind, clash, bench: h.bench ? +h.benchX.toFixed(2) : null });
+    }
+    window.__noDraw = drew;
+    return { n: homes.length, out };
+  });
+  console.log(JSON.stringify(r.out.slice(0, 3)));
+  assert.ok(r.n >= 4, 'homes with an upper floor in this world: ' + r.n);
+  const bad = r.out.filter(o => o.room < 0.85 || o.pushed > 0.05 || !o.up || !o.hearth || o.behind || o.clash.length);
+  assert.deepEqual(bad, [], 'homes whose stair has no room before it, cannot be walked straight up, or has the hearth behind it: ' + JSON.stringify(bad.slice(0, 5)));
+  assert.deepEqual(errors, []);
+});

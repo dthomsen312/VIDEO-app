@@ -72,10 +72,14 @@ test('no realm\'s town of a new world stands so near the start that a fire lit 4
 // the bots' own fire on 90210: lit by the trees they cut, 22 m from the start, on ground with room for a town
 test('the bots\' fire on 90210, lit 22 m from the start, grows a town', { timeout: 300000 }, async () => {
   const r = await page.evaluate(() => {
-    const R = realmstead; R.newWorld(90210); const P = R.player;
-    P.x = 596; P.z = -972; P.y = R.groundAt(P.x, P.z); P.vx = P.vz = P.vy = 0;
-    R.give('wood', 20); const n0 = R.towers.length; P.build = 'torch'; R.cam.pitch = 0.5;
-    for (let k = 0; k < 8 && R.towers.length === n0; k++) { R.cam.yaw += 0.8; R.tryPlace('torch'); R.step(4, 1 / 30); }
+    // (the bots lit it at (596,-972) in the world of version 25; version 26's land differs, so it is lit 22 m from
+    // the start, the first way round where a torch can stand)
+    const R = realmstead; R.newWorld(90210); const P = R.player, sp = { x: R.spawn.x, z: R.spawn.z };
+    R.give('wood', 20); const n0 = R.towers.length; R.cam.pitch = 0.5;
+    for (let j = 0; j < 8 && R.towers.length === n0; j++) {
+      P.x = sp.x + Math.cos(j * Math.PI / 4) * 22; P.z = sp.z + Math.sin(j * Math.PI / 4) * 22; P.y = R.groundAt(P.x, P.z); P.vx = P.vz = P.vy = 0;
+      P.build = 'torch'; for (let k = 0; k < 8 && R.towers.length === n0; k++) { R.cam.yaw += 0.8; R.tryPlace('torch'); R.step(4, 1 / 30); }
+    }
     P.build = null;
     const t = P.fac && R.towers.find(t => t.fac === P.fac); if (!t) return { lit: false };
     while (t.tier < 3) { const N = R.TIERS[t.tier + 1]; for (const k in N.cost) R.give(k, N.cost[k]); R.upgradeTower(t); }
@@ -121,7 +125,8 @@ test('a realm founds no new town so near a fire of yours that it could never gro
 
 test('a world whose start already had room for a village begins where it did', { timeout: 300000 }, async () => {
   // (the start points of these seeds before 18 Dec: the tests and the critic's notes are written about these worlds)
-  const WAS = { 4242: [-73.58, -655.89], 993368: [0, 0], 1: [111.84, -43.5], 2024: [438.01, 571.44], 47: [1674.33, 137.9], 2: [-275.07, -1352.31], 3: [-367.5, 474.28] };
+  // (version 26 wore the land smooth, and the land it made gives seeds 2 and 3 other starts: -275.07,-1352.31 and -367.5,474.28 before)
+  const WAS = { 4242: [-73.58, -655.89], 993368: [0, 0], 1: [111.84, -43.5], 2024: [438.01, 571.44], 47: [1674.33, 137.9], 2: [-106.13, -1315.73], 3: [-202.96, 564.63] };
   const now = await page.evaluate(seeds => { const o = {}; for (const S of seeds) { realmstead.newWorld(S); o[S] = [realmstead.spawn.x, realmstead.spawn.z]; } return o; }, Object.keys(WAS).map(Number));
   assert.deepEqual(now, WAS);
   assert.deepEqual(errors, []);

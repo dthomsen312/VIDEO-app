@@ -21,6 +21,9 @@ before(async () => {
   browser = await launch();
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
   await ctx.addInitScript({ path: INIT });
+  // the places below were found in worlds of version 25 (carved land and grass half made under a road at 600,648 on seed
+  // 2024, an army between two capitals of 4242): version 26 wore the land smooth and moved them, so the test makes worlds of version 25
+  await ctx.addInitScript(() => { window.__gen = 25; });
   await ctx.addInitScript(() => { window.__noDraw = true; });
   page = await ctx.newPage();
   page.on('pageerror', e => errors.push(String(e && e.stack || e).slice(0, 400)));

@@ -20,6 +20,9 @@ before(async () => {
   browser = await launch();
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
   await ctx.addInitScript({ path: INIT });
+  // the walks below were found by the bots in worlds of version 25 (The Golden Fox on 4242, the towns and inns of 27182):
+  // version 26 wore the land smooth and its towns stand elsewhere, so the test makes worlds of version 25
+  await ctx.addInitScript(() => { window.__gen = 25; });
   await ctx.addInitScript(() => { window.__noDraw = true; });
   page = await ctx.newPage();
   page.on('pageerror', e => errors.push(String(e && e.stack || e).slice(0, 400)));

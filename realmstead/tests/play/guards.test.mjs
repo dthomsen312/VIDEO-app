@@ -20,6 +20,9 @@ before(async () => {
   browser = await launch();
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
   await ctx.addInitScript({ path: INIT });
+  // the river town below is the Dominion's on seed 31337 in the world of version 25: version 26 wore the land smooth and
+  // its towns stand elsewhere, so the test makes worlds of version 25
+  await ctx.addInitScript(() => { window.__gen = 25; });
   await ctx.addInitScript(() => { window.__noDraw = true; });
   page = await ctx.newPage();
   page.on('pageerror', e => errors.push(String(e && e.stack || e).slice(0, 400)));

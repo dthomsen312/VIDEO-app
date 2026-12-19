@@ -27,10 +27,14 @@ before(async () => {
   browser = await launch();
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
   await ctx.addInitScript({ path: INIT });
+  // the cases below are places on seed 993368 as world version 25 made it (the critic played it then): version 26
+  // wore the land smooth, so the test makes the world of version 25
+  await ctx.addInitScript(() => { window.__gen = 25; });
   page = await ctx.newPage();
   await page.goto(URL, { waitUntil: 'load', timeout: 180000 });
   await waitReady(page);
   await startWorld(993368);
+  assert.equal(await page.evaluate(() => realmstead.GEN), 25);
 });
 after(async () => { if (browser) await browser.close(); });
 

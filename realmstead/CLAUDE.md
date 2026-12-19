@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -221,6 +221,23 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   dark from outside by day. A fairy-tale palace's white stone is laid stone (so pale it was taken for plaster: blank white
   walls over the city). The rubble of town walls is drawn at a house's scale (`sc` 0.62, was 0.42: stones half as big
   again as a real wall's).
+- `edits17.py` is stairs one can walk up and a hearth that is not behind them (the owner, 19 December: "the staircases
+  usually start at the wall with no space ... to walk in the front of the staircase"; "the fireplace sits right behind
+  the staircase"). A home's stair starts a metre in from its front wall (`stairOf`: 17 cm before; its run never under
+  3.4 m), and the floor above closes over that metre. The hearth of a home with an upper floor (`hearthX`, used by the
+  hearth, its pot, chimney breast and roof chimney, smoke, warmth, collider and station) stands on the back wall's middle,
+  between stair and workbench in a home 8.06 m wide or more, and where the workbench stood in a narrower home with one,
+  the workbench going to the corner by the stair's head (`benchX`). Inside only: no world changes. And a test may make
+  a new world of an older version (`window.__gen`), to replay a place found on one: movement, route, guards and hitches
+  make worlds of version 25, as the cases they pin were found there.
+- `edits18.py` is water you can hear (the owner, 19 December: "A pond should sound like a pond. And a river should sound
+  like a river. The ocean should feel like you're at the ocean"). One hiss within 22 m for all water is now three, each
+  heard as far as such water is (`waterMix`: the nearest water of each kind on rings out to 70 m): the sea's surf (a low
+  roar swelling and falling on two slow waves, the hiss of each wave breaking 1.3 s after its roar; to 70 m), a river's
+  babble (quick flutter, a wandering pitch and a bright ripple; to 34-46 m, more for a fast river) and a pond's lapping
+  (soft laps now and then, a rare plop; to 18 m). What water a point is (`waterKind`): the sea where the land's coast
+  value is below the shore, a river along the river noise's middle line (it runs on through the sea, uncut), the sea
+  along the coast, still water elsewhere (ponds and lagoons in the low land behind the coasts, a town's lake).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -288,7 +305,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   gate, manned and battering it, its trebuchet within range; a frame whose clock steps back leaves the camera with you;
   the battle map moved far from you makes no land there), `land.test.mjs` (a new world's wild land round its start: under 15% of it too steep to walk, under 7% cliff, not
   jagged, its mountains still standing; a saved version-25 world loads exactly as it was), `houses.test.mjs` (a home's gable,
-  met by rays along its ridge, is in the plane and colour of the wall beneath it, not the roof's), and `folk.test.mjs` (a person read from the drawn frame as
+  met by rays along its ridge, is in the plane and colour of the wall beneath it, not the roof's; a home's stair has a
+  metre before its foot and is walked straight up from there, its hearth not behind it, clashing with no bench or bed), `water.test.mjs` (on a sea shore the surf leads, by a river the river, by a pond its lapping, far from water none; the
+  sound engine plays that mix, the surf swelling), and `folk.test.mjs` (a person read from the drawn frame as
   the model, the old figure and the far glimpse: given the same skin and hair, their clothes' and heads' colours close,
   as tall, and their heads and shoulders as broad (a camera looking down draws them leaning off the frame's middle: their
   upright is read as drawn; each person's look is seeded, so a run draws the same people); a child as small near as far; a soldier close by has a model after a crowd of townsfolk; the ruler's
