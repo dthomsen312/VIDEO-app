@@ -141,6 +141,17 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   the tuft's rotation) takes the blade picture's brightness without its green, times `uCK` (in w its share of light
   through it); the green rows (shoots, peas) are drawn as the wild grass, the land under them tinted as the grass's is
   (`grow`). Before, a plot of ripe wheat showed dark green round you and gold only past the 36 m of tufts.
+  The land's light runs on across the edges of its 48 m pieces (`smoothNormalsGen` with `ghost`, the two triangles of
+  each cell in the ring just outside a piece, not drawn): each piece's slopes were smoothed over its own triangles only,
+  so the light stepped along every edge, a straight seam every 48 m, plain on sand, snow and rock (seed 2468's desert).
+  Cave and arch cells are left out of the ring.
+  The jungle's ground is the woods' yellow-green, a little darker (`PALS.jungle`): it was a pure green, and the thick
+  grass draws the ground's colour squared, so the jungle's floor, nearly all shade, lit by the blue sky alone, drew as
+  neon (seed 2468: saturation 0.98 against the temperate wood's 0.61). A berry bush keeps the land it grew in (`o.bio`)
+  and takes its colour (`BUSH_C`): a dark blue juniper green in the taiga, an olive drab on the tundra, a dry olive on
+  the savanna; one lime green everywhere stood out bright on the taiga's snow and the tundra's pale grass. So do the
+  undergrowth's big-leafed shrubs, far more of them (`SHRUB_C` in `colorDecor`, by the land each keeps in `rg`): a dusty
+  sage in the desert and the badlands, a dark juniper green in the taiga, an olive on the tundra, a dry olive on the savanna.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -177,7 +188,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   at the opening, no dark disc of grass round you; in play no paler band where the thick grass ends; a corn plot's
   crop round you in the plot's own colour through the year; all read from the drawn frame),
   `death.test.mjs` (where you rise again; a death that is no blow names itself; a bot test that finds you
-  fallen raises you first; a hungry bot stops to eat), `smoke.test.mjs` (chimney smoke, near and from 400 m),
+  fallen raises you first; a hungry bot stops to eat), `smoke.test.mjs` (chimney smoke, near and from 400 m), `ground.test.mjs` (the land's light runs on across the
+  edges of its pieces: no seam; the jungle's grass no louder than the temperate wood's, read from the drawn frame; the
+  berry bushes and the undergrowth's shrubs in their land's colours),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
   closed seen from under it), `start.test.mjs` (a village grows round a fire
   lit at the start or 22 m off; no realm's town, at the start or founded in play, crowds a fire that has no town yet;

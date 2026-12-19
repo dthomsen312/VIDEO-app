@@ -1488,7 +1488,7 @@ const PALS={
   path:['#cfa46c','#d4a96e','#c69c66','#d3cbbd'],
   trail:['#c79c60','#cea262','#c0965a','#dad1c2'],
   desert:['#f2d48e','#f8dc93','#ecce88','#ebdbb0'],
-  jungle:['#3fa140','#36963a','#45983a','#55a044'],
+  jungle:['#52823f','#4b7d3a','#5a7f3c','#578746'],   // (the jungle's floor, nearly all shade, drew neon: from a pure green to the woods' yellow-green, a little darker)
   swamp:['#6c8240','#647a3e','#7a763c','#99a092'],
   plains:['#63853c','#6f8a38','#dcba4e','#eef3f6'],
   taiga:['#d1ded3','#8fb874','#bccab0','#f5f8fa'],
@@ -2260,7 +2260,7 @@ function genObjs(c){
     if(!t&&GEN>=9&&h>26&&ny<0.9&&hash2(gx,gz,191)<0.06){ t=BOULDER; extra={crag:1}; }
     if(!t) continue;
     if((t===TREE||t===PINE)&&GEN>=5&&!(extra&&extra.var!==undefined)&&t===TREE) extra=Object.assign({var:hh<0.45?0:hh<0.75?1:2},extra||{});
-    const o=mkObj(t,x,z,h,gx,gz,c,extra);
+    const o=mkObj(t,x,z,h,gx,gz,c,extra); if(t===BUSH) o.bio=reg;
     if(o.crag){ o.s=3+hash2(gx,gz,192)*4.5; o.ys=0.75+hash2(gx,gz,193)*0.9; o.y=h-o.s*0.25; }
     if((t===TREE||t===PINE)&&grove>0.72&&hh>0.8) o.s*=GEN>=5?1.6:1.45;
     // many trees grow tall: a canopy well over your head, some towering
@@ -2284,11 +2284,17 @@ const TETS=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]].map(p=>{ const v=[[
 // clay ground: the facets' normals are averaged where they meet, so hills read as smooth, rolled clay (sharp creases
 // over 70 degrees, like cliff edges and cave mouths, are kept)
 function smoothNormals(geo){ const g=smoothNormalsGen(geo); while(!g.next().done); }
-function* smoothNormalsGen(geo){
+function* smoothNormalsGen(geo,ghost){
   const P=geo.attributes.position.array, N=geo.attributes.normal.array, n=P.length/3, acc=new Map();
   const key=i=>(Math.round(P[i*3]*16)*73856093)^(Math.round(P[i*3+1]*16)*19349663)^(Math.round(P[i*3+2]*16)*83492791);
   const ks=new Int32Array(n);
   for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const k=ks[i]=key(i); let a=acc.get(k); if(!a){ a=[0,0,0]; acc.set(k,a); } a[0]+=N[i*3]; a[1]+=N[i*3+1]; a[2]+=N[i*3+2]; }
+  // (the triangles just outside, nine numbers each: their facets count where they meet this piece's edge, as the next
+  // piece's own do there; placed as the drawn ones are, in 32-bit floats, so the keys match)
+  if(ghost) for(let t=0;t<ghost.length;t+=9){
+    const ax=Math.fround(ghost[t]), ay=Math.fround(ghost[t+1]), az=Math.fround(ghost[t+2]), bx=Math.fround(ghost[t+3]), by=Math.fround(ghost[t+4]), bz=Math.fround(ghost[t+5]), cx=Math.fround(ghost[t+6]), cy=Math.fround(ghost[t+7]), cz=Math.fround(ghost[t+8]);
+    const ux=cx-bx, uy=cy-by, uz=cz-bz, vx=ax-bx, vy=ay-by, vz=az-bz; let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const l=Math.hypot(nx,ny,nz); if(l<1e-9) continue; nx/=l; ny/=l; nz/=l;
+    for(let q=0;q<9;q+=3){ const x=q?q===3?bx:cx:ax, y=q?q===3?by:cy:ay, z=q?q===3?bz:cz:az, a=acc.get((Math.round(x*16)*73856093)^(Math.round(y*16)*19349663)^(Math.round(z*16)*83492791)); if(a){ a[0]+=nx; a[1]+=ny; a[2]+=nz; } } }
   yield;
   for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const a=acc.get(ks[i]), l=Math.hypot(a[0],a[1],a[2])||1, sx=a[0]/l, sy=a[1]/l, sz=a[2]/l; if(sx*N[i*3]+sy*N[i*3+1]+sz*N[i*3+2]>0.34){ N[i*3]=sx; N[i*3+1]=sy; N[i*3+2]=sz; } }
   geo.attributes.normal.needsUpdate=true;
@@ -2366,7 +2372,12 @@ function* terrainGen(c){
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
   geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(nf*9),3)); geo.setAttribute('pave',new THREE.BufferAttribute(new Float32Array(nf*3),1)); geo.setAttribute('grow',new THREE.BufferAttribute(new Float32Array(nf*3),1));   // (v118) pave: 1 where a town's streets and squares are, for the cobbles
-  geo.computeVertexNormals(); yield; yield* smoothNormalsGen(geo); geo.computeBoundingSphere();
+  // the cells round the piece, for the light on its edge (as the cells inside are laid: two triangles each)
+  const ghost=[];
+  for(let j=-1;j<=N;j++) for(let i=-1;i<=N;i++){ if(i>=0&&i<N&&j>=0&&j<N) continue; const gi=i0+i, gj=j0+j; if(cellFeat(gi,gj)) continue;
+    const h00=gridH(gi,gj), h10=gridH(gi+1,gj), h01=gridH(gi,gj+1), h11=gridH(gi+1,gj+1), X0=gi*CELL, Z0=gj*CELL, X1=X0+CELL, Z1=Z0+CELL;
+    ghost.push(X0,h00,Z0, X0,h01,Z1, X1,h10,Z0, X1,h10,Z0, X0,h01,Z1, X1,h11,Z1); }
+  geo.computeVertexNormals(); yield; yield* smoothNormalsGen(geo,ghost); geo.computeBoundingSphere();
   const mesh=new THREE.Mesh(geo,terrainMat); mesh.receiveShadow=true; mesh.castShadow=true;
   return {terrain:mesh,info,fcell,nf,center:new THREE.Vector3(c.cx*CHUNK+CHUNK/2,(hmax+hmin)/2,c.cz*CHUNK+CHUNK/2),radius:CHUNK*0.75+Math.max(10,(hmax-hmin)/2+4)};
 }
@@ -2619,6 +2630,7 @@ function canopyColor(o,out){
   if(o.hj!==undefined) out.offsetHSL(o.hj*0.05,o.sj*0.16,o.lj*0.08);
   return out;
 }
+const BUSH_C0=new THREE.Color('#5d8f3f'), BUSH_C={[B_TAIGA]:new THREE.Color('#42706a'),[B_TUNDRA]:new THREE.Color('#a88a58'),[B_SAVANNA]:new THREE.Color('#8f9050')};
 const PINE_C=new THREE.Color('#3d7246'), PINK_SPR=new THREE.Color('#f2a9c4'), PINK_SUM=new THREE.Color('#e88fb0');
 function colorObjs(c){
   const M=c.meshes; if(!M) return;
@@ -2633,7 +2645,7 @@ function colorObjs(c){
     else if(o.t===GOLDV){ tmpC.setRGB(0.86*o.v,0.68*o.v,0.25*o.v); M[meshKey(o)].setColorAt(o.mi,tmpC); }
     else if(o.t===CLAY){ M.clay.setColorAt(o.mi,tmpC.setRGB(o.v,o.v,o.v).lerp(SB.pal.snow,SB.w>0.5?0.5:0)); }
     else if(o.t===WHEAT){ M.wheat.setColorAt(o.mi,tmpC.copy(SB.pal.wheat).multiplyScalar(o.v)); }
-    else if(o.t===BUSH){ M.bush.setColorAt(o.mi,tmpC.set('#5d8f3f').multiply(SB.pal.bush).multiplyScalar(o.v)); }
+    else if(o.t===BUSH){ M.bush.setColorAt(o.mi,tmpC.copy(BUSH_C[o.bio]||BUSH_C0).multiply(SB.pal.bush).multiplyScalar(o.v)); }
     else if(o.t===FIBER){ M.fiber.setColorAt(o.mi,tmpC.setRGB(1,1,1).lerp(SB.pal.reed,SB.w)); }
     else if(o.t===SHROOM){ M.shroom.setColorAt(o.mi,tmpC.setRGB(o.v,o.v,o.v)); }
     else if(o.t===LOG){ M.log.setColorAt(o.mi,tmpC.setRGB(o.v,o.v,o.v)); }
@@ -2715,6 +2727,7 @@ function* buildDecorGen(c){
   }
   colorDecor(c);
 }
+const SHRUB_C={[B_DESERT]:new THREE.Color('#9a9a70'),[B_MESA]:new THREE.Color('#9a9a70'),[B_TAIGA]:new THREE.Color('#4a6e5c'),[B_TUNDRA]:new THREE.Color('#80804e'),[B_SAVANNA]:new THREE.Color('#8f9050')};
 function colorDecor(c){
   if(!c.decorList) return;
   const w=SB.w, s=SB.s;
@@ -2722,7 +2735,7 @@ function colorDecor(c){
     const L=c.decorList[k], C=c.decorC[k];
     L.forEach((it,i)=>{
       if(k==='flower'||k==='spike') tmpC.copy(FLOWERS[it.hue]);
-      else if(k==='shrub') tmpC.copy(SB.pal.fern).lerp(tmpC2.set('#7f9a4a'),0.35+0.1*it.hue).multiplyScalar(it.v*1.08);
+      else if(k==='shrub'){ const lc=SHRUB_C[it.rg]; tmpC.copy(SB.pal.fern).lerp(lc||tmpC2.set('#7f9a4a'),lc?0.75+0.05*it.hue:0.35+0.1*it.hue).multiplyScalar(it.v*1.08); }
       else if((k==='grass'||k==='tall')&&it.mo!==undefined) biomeFlat(it.rg,it.mo,0.5,tmpC).multiplyScalar(0.95+(it.v-1)*0.5);   /* (v125) grass is the colour of the ground it grows from */
       else tmpC.copy(SB.pal[k==='grass'||k==='tall'?'tuft':k]).multiplyScalar(it.v*(k==='tall'?0.93:k==='grass'?0.88:1));
       C[i*3]=tmpC.r; C[i*3+1]=tmpC.g; C[i*3+2]=tmpC.b;

@@ -1025,3 +1025,57 @@ r("""    let sx=x0, sz=z0;
     if(ca&&ca.gates.length){ const g=outGate(ca,{x:x0,z:z0},x1,z1);""","""    { const alt=direct(); if(alt) return alt; }
     let sx=x0, sz=z0;
     if(ca&&ca.gates.length){ const g=outGate(ca,{x:x0,z:z0},x1,z1);""")
+
+# The land is built in pieces 48 m across (chunks), and each one's slopes were smoothed over its own triangles only: a
+# vertex on the edge between two pieces took only its own side's half of the slope, so the light stepped along every
+# edge, a straight seam every 48 m (seed 2468: 4 to 6 degrees on average, up to 70). Grass hides it; on the desert's
+# sand it showed as a lighter patch with a straight edge in every picture. The smoothing now counts the triangles of the
+# cells just outside the piece as well (not drawn), so both sides of an edge take the same slope. Only the light changes:
+# no ground moves. (A cave or arch cell just outside the piece is left out: rare, and its edge keeps its old light.)
+r("""function* smoothNormalsGen(geo){""","""function* smoothNormalsGen(geo,ghost){""")
+r("""  for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const k=ks[i]=key(i); let a=acc.get(k); if(!a){ a=[0,0,0]; acc.set(k,a); } a[0]+=N[i*3]; a[1]+=N[i*3+1]; a[2]+=N[i*3+2]; }
+  yield;""","""  for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const k=ks[i]=key(i); let a=acc.get(k); if(!a){ a=[0,0,0]; acc.set(k,a); } a[0]+=N[i*3]; a[1]+=N[i*3+1]; a[2]+=N[i*3+2]; }
+  // (the triangles just outside, nine numbers each: their facets count where they meet this piece's edge, as the next
+  // piece's own do there; placed as the drawn ones are, in 32-bit floats, so the keys match)
+  if(ghost) for(let t=0;t<ghost.length;t+=9){
+    const ax=Math.fround(ghost[t]), ay=Math.fround(ghost[t+1]), az=Math.fround(ghost[t+2]), bx=Math.fround(ghost[t+3]), by=Math.fround(ghost[t+4]), bz=Math.fround(ghost[t+5]), cx=Math.fround(ghost[t+6]), cy=Math.fround(ghost[t+7]), cz=Math.fround(ghost[t+8]);
+    const ux=cx-bx, uy=cy-by, uz=cz-bz, vx=ax-bx, vy=ay-by, vz=az-bz; let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const l=Math.hypot(nx,ny,nz); if(l<1e-9) continue; nx/=l; ny/=l; nz/=l;
+    for(let q=0;q<9;q+=3){ const x=q?q===3?bx:cx:ax, y=q?q===3?by:cy:ay, z=q?q===3?bz:cz:az, a=acc.get((Math.round(x*16)*73856093)^(Math.round(y*16)*19349663)^(Math.round(z*16)*83492791)); if(a){ a[0]+=nx; a[1]+=ny; a[2]+=nz; } } }
+  yield;""")
+r("""  geo.computeVertexNormals(); yield; yield* smoothNormalsGen(geo); geo.computeBoundingSphere();""","""  // the cells round the piece, for the light on its edge (as the cells inside are laid: two triangles each)
+  const ghost=[];
+  for(let j=-1;j<=N;j++) for(let i=-1;i<=N;i++){ if(i>=0&&i<N&&j>=0&&j<N) continue; const gi=i0+i, gj=j0+j; if(cellFeat(gi,gj)) continue;
+    const h00=gridH(gi,gj), h10=gridH(gi+1,gj), h01=gridH(gi,gj+1), h11=gridH(gi+1,gj+1), X0=gi*CELL, Z0=gj*CELL, X1=X0+CELL, Z1=Z0+CELL;
+    ghost.push(X0,h00,Z0, X0,h01,Z1, X1,h10,Z0, X1,h10,Z0, X0,h01,Z1, X1,h11,Z1); }
+  geo.computeVertexNormals(); yield; yield* smoothNormalsGen(geo,ghost); geo.computeBoundingSphere();""")
+
+# Seed 2468's jungle at spring noon drew its floor as near pure green: saturation 0.98 against the temperate wood's 0.61,
+# black trunks standing in neon grass (pictures of every land at noon, dusk and night). The jungle's ground colour was
+# a pure green (hue 121, red no more than blue), the one green the critic's "a fifth less saturated" never reached; the
+# thick grass draws the ground's colour squared, which strips out what little red there is, and the jungle's floor is
+# nearly all shade, lit by the blue sky alone, where nothing softens a colour. Now the woods' yellow-green (hue 103 to
+# 108), a little darker: in the shade the grass's colour comes out about as strong as the temperate wood's
+r("""  jungle:['#3fa140','#36963a','#45983a','#55a044'],""",
+  """  jungle:['#52823f','#4b7d3a','#5a7f3c','#578746'],   // (the jungle's floor, nearly all shade, drew neon: from a pure green to the woods' yellow-green, a little darker)""")
+
+# Every land grew the one berry bush, in the temperate wilds' fresh lime green: bright on the taiga's snow under its dark
+# pines, and on the tundra's pale grass among the dead trees (pictures of every land at noon). A bush now keeps the land
+# it grew in (o.bio, set as it is placed: nothing about the world changes) and takes that land's colour: in the taiga a
+# dark, blue juniper green, on the tundra an olive drab, on the savanna a dry olive; everywhere else as before
+r("""    const o=mkObj(t,x,z,h,gx,gz,c,extra);
+    if(o.crag)""","""    const o=mkObj(t,x,z,h,gx,gz,c,extra); if(t===BUSH) o.bio=reg;
+    if(o.crag)""")
+r("""const PINE_C=new THREE.Color('#3d7246'),""","""const BUSH_C0=new THREE.Color('#5d8f3f'), BUSH_C={[B_TAIGA]:new THREE.Color('#42706a'),[B_TUNDRA]:new THREE.Color('#a88a58'),[B_SAVANNA]:new THREE.Color('#8f9050')};
+const PINE_C=new THREE.Color('#3d7246'),""")
+r("""    else if(o.t===BUSH){ M.bush.setColorAt(o.mi,tmpC.set('#5d8f3f').multiply(SB.pal.bush).multiplyScalar(o.v)); }""",
+  """    else if(o.t===BUSH){ M.bush.setColorAt(o.mi,tmpC.copy(BUSH_C[o.bio]||BUSH_C0).multiply(SB.pal.bush).multiplyScalar(o.v)); }""")
+
+# The undergrowth's shrubs (the big-leafed bushes round you, many more than the berry bushes: 116 to 503 in the nine
+# chunks round a spot) were one fresh green in every land: lush on the desert's sand, bright on the taiga's snow and the
+# tundra's pale grass. Each already kept its land (`rg`, for the grass's colour); now it takes that land's colour, the
+# season showing through a little: a dusty sage in the desert and the badlands, a dark blue juniper green in the taiga,
+# an olive on the tundra, a dry olive on the savanna; everywhere else as before
+r("""function colorDecor(c){""","""const SHRUB_C={[B_DESERT]:new THREE.Color('#9a9a70'),[B_MESA]:new THREE.Color('#9a9a70'),[B_TAIGA]:new THREE.Color('#4a6e5c'),[B_TUNDRA]:new THREE.Color('#80804e'),[B_SAVANNA]:new THREE.Color('#8f9050')};
+function colorDecor(c){""")
+r("""      else if(k==='shrub') tmpC.copy(SB.pal.fern).lerp(tmpC2.set('#7f9a4a'),0.35+0.1*it.hue).multiplyScalar(it.v*1.08);""",
+  """      else if(k==='shrub'){ const lc=SHRUB_C[it.rg]; tmpC.copy(SB.pal.fern).lerp(lc||tmpC2.set('#7f9a4a'),lc?0.75+0.05*it.hue:0.35+0.1*it.hue).multiplyScalar(it.v*1.08); }""")
