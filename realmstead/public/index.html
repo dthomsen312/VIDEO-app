@@ -3198,15 +3198,35 @@ const ventMat=new THREE.MeshBasicMaterial({color:0xe6eeee,transparent:true,opaci
 const lampMat=new THREE.MeshBasicMaterial({color:0xfff6d8});
 // street and square lanterns: dull glass by day, a warm glow from dusk (see lanternTick)
 const streetLampMat=new THREE.MeshBasicMaterial({color:0xfff2c8});
-function lanternTick(){ const n=nightAmount(); PAINTU.night.value=n; streetLampMat.color.setRGB(0.66+0.34*n,0.62+0.24*n,0.52-0.04*n); FIREFX.halo.opacity=0.12+0.75*n; LAMPPOOL.mat.opacity=0.42*n; }
+function lanternTick(){ const n=nightAmount(); PAINTU.night.value=n; FLAME.U.uT.value=performance.now()*0.001; streetLampMat.color.setRGB(0.66+0.34*n,0.62+0.24*n,0.52-0.04*n); FIREFX.halo.opacity=0.12+0.75*n; LAMPPOOL.mat.opacity=0.42*n; }
 // (v139, backlog (d) NIGHT; the critic: "the fire is a yellow cone", "lamps are bare dots") a fire is a cluster of
 // tongues, deep orange outside and gold within (never white), each swaying and leaping on its own, in a soft halo;
 // after dusk every street lamp of the town you are in lays a warm pool on the ground about six metres across
 const FIREFX=(()=>{ const N=64, d=new Uint8Array(N*N*4); for(let j=0;j<N;j++) for(let i=0;i<N;i++){ const r=Math.hypot(i-31.5,j-31.5)/31.5, a=r>=1?0:Math.pow(1-r,2.2), o=(j*N+i)*4; d[o]=255; d[o+1]=255; d[o+2]=255; d[o+3]=Math.round(255*a); }
   const tex=new THREE.DataTexture(d,N,N,THREE.RGBAFormat); tex.magFilter=tex.minFilter=THREE.LinearFilter; tex.needsUpdate=true;
   return {tex,tongue:new THREE.MeshBasicMaterial({color:0xd8582a}),core:new THREE.MeshBasicMaterial({color:0xffc860}),halo:new THREE.SpriteMaterial({map:tex,color:0xffa850,transparent:true,opacity:0.3,depthWrite:false,blending:THREE.AdditiveBlending,fog:false})}; })();
+// (edits33) fire drawn as fire (see above); `FLAME.U.uT` is the clock its licking runs on (set in lanternTick)
+const FLAME=(()=>{ const U={uT:{value:0}};
+  const V=`uniform float uT; varying float vH; varying float vF;
+#include <fog_pars_vertex>
+void main(){ vH=uv.y; vec3 p=position; float ph=modelMatrix[3].x*1.7+modelMatrix[3].z*1.3, s=vH*vH;
+  p.x+=s*0.06*sin(uT*8.0+ph+vH*5.0); p.z+=s*0.06*cos(uT*6.3+ph*1.31+vH*4.0);
+  vec4 mvPosition=modelViewMatrix*vec4(p,1.0); vF=abs(dot(normalize(normalMatrix*normal),normalize(-mvPosition.xyz)));
+  gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`;
+  const Fr=`uniform vec3 uFoot; uniform vec3 uMid; uniform vec3 uTip; varying float vH; varying float vF;
+#include <fog_pars_fragment>
+void main(){ vec3 c=mix(uFoot,uMid,smoothstep(0.05,0.5,vH)); c=mix(c,uTip,smoothstep(0.45,0.95,vH)); c*=0.8+0.32*vF;
+  gl_FragColor=vec4(c,smoothstep(0.02,0.55,vF)*(1.0-smoothstep(0.6,1.0,vH))*smoothstep(0.0,0.12,vH));
+#include <tonemapping_fragment>
+#include <encodings_fragment>
+#include <fog_fragment>
+}`;
+  const mk=(f,m,t)=>new THREE.ShaderMaterial({uniforms:Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uFoot:{value:new THREE.Color(f)},uMid:{value:new THREE.Color(m)},uTip:{value:new THREE.Color(t)}}]),{uT:U.uT}),vertexShader:V,fragmentShader:Fr,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:true});
+  return {U,outer:mk(0xffc860,0xff7a22,0xb8320e),inner:mk(0xffe9b0,0xffc458,0xff8a2a),gasO:mk(0xd6ecff,0x5aa8ff,0x2a5cc8),gasI:mk(0xf0f8ff,0xa8d4ff,0x5aa8ff)}; })();
 // the tongues and halo hang off the main flame, so they share its flicker, its size and whether it is lit
-function fireTongues(f1){ for(let q=0;q<5;q++){ const a=q*1.2566+0.3, m=new THREE.Mesh(G.flame,q===4?FIREFX.core:FIREFX.tongue); if(q<4) m.position.set(Math.cos(a)*0.2,-0.12,Math.sin(a)*0.2); else m.position.set(0,0.06,0); m.scale.set(q<4?0.62:0.5,q<4?0.85:1.15,q<4?0.62:0.5); m.userData.tongue=q; f1.add(m); }
+function fireTongues(f1){ for(let q=0;q<5;q++){ const a=q*1.2566+0.3, m=new THREE.Mesh(G.flame,q===4?FLAME.inner:FLAME.outer); m.renderOrder=q===4?2:1; if(q<4) m.position.set(Math.cos(a)*0.2,-0.12,Math.sin(a)*0.2); else m.position.set(0,0.06,0); m.scale.set(q<4?0.62:0.5,q<4?0.85:1.15,q<4?0.62:0.5); m.userData.tongue=q; f1.add(m); }
   const h=new THREE.Sprite(FIREFX.halo); h.scale.set(4.6,4.2,1); h.position.y=0.05; h.userData.halo=1; f1.add(h); }
 const LAMPPOOL=(()=>{ const geo=new THREE.PlaneGeometry(1,1); geo.rotateX(-Math.PI/2); const mat=new THREE.MeshBasicMaterial({map:FIREFX.tex,color:0xffb45e,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const m=new THREE.InstancedMesh(geo,mat,160); m.frustumCulled=false; m.count=0; m.renderOrder=2; scene.add(m); return {m,mat,t:0}; })();
@@ -3221,7 +3241,7 @@ function lampPools(){
 const G={
   pole:new THREE.CylinderGeometry(0.07,0.09,1,6),
   flag:(()=>{ const g=new THREE.PlaneGeometry(1.6,1.0,1,1); g.translate(0.8,0,0); return g; })(),
-  flame:new THREE.ConeGeometry(0.32,0.9,6),
+  flame:(()=>{ const P=[]; for(let j=0;j<=10;j++){ const v=j/10; P.push(new THREE.Vector2(Math.max(0.001,0.96*Math.sqrt(v)*Math.pow(1-v,1.4)),-0.45+0.9*v)); } return new THREE.LatheGeometry(P,12); })(),   // (edits33) a tongue of flame, not a cone
   box:new THREE.BoxGeometry(1,1,1),
   cyl8:new THREE.CylinderGeometry(1,1.15,1,8),
   cone4:new THREE.ConeGeometry(1,1,4),
@@ -3253,11 +3273,29 @@ function bakeGroup(g,keep){
 }
 // every realm's flags on every fire, drawn at once (one mesh, many copies, each in its realm's colour), waving as before
 let flagIM=null; const FLAG_MAX=3000, flagCol=new THREE.Color();
+const FLAGCLOTH=(()=>{ const geo=new THREE.PlaneGeometry(1.6,1.0,20,4); geo.translate(0.8,0,0);
+  const U={uT:{value:0}}, mat=new THREE.MeshPhongMaterial({color:0xffffff,side:THREE.DoubleSide,shininess:3,specular:0x161616});
+  mat.onBeforeCompile=sh=>{ sh.uniforms.uT=U.uT;
+    sh.vertexShader='uniform float uT;\n'+sh.vertexShader
+      .replace('#include <beginnormal_vertex>',`float cX=clamp(position.x/1.6,0.0,1.0), cA=0.12*cX*(2.0-cX), cDA=0.12*(2.0-2.0*cX)/1.6;
+#ifdef USE_INSTANCING
+float cPh=instanceMatrix[3].x*0.37+instanceMatrix[3].z*0.29;
+#else
+float cPh=0.0;
+#endif
+float cW=uT*5.5-position.x*4.4+cPh, cW2=cW*1.9+position.y*2.2;
+float cS=sin(cW)+0.35*sin(cW2), cD=cDA*cS+cA*(-4.4*cos(cW)-0.35*1.9*4.4*cos(cW2));
+vec3 objectNormal=normalize(vec3(-cD,0.0,1.0));
+#ifdef USE_TANGENT
+vec3 objectTangent=vec3(tangent.xyz);
+#endif`)
+      .replace('#include <begin_vertex>','vec3 transformed=vec3(position); transformed.z+=cA*cS; transformed.y-=0.07*cX*cX;'); };
+  return {geo,mat,U,yaw:0}; })();
 function flagsTick(t){
-  if(!flagIM){ flagIM=new THREE.InstancedMesh(G.flag,new THREE.MeshPhongMaterial({color:0xffffff,side:THREE.DoubleSide,shininess:8}),FLAG_MAX); flagIM.castShadow=true; flagIM.frustumCulled=false; flagIM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(FLAG_MAX*3),3); flagIM.count=0; scene.add(flagIM); }
+  if(!flagIM){ flagIM=new THREE.InstancedMesh(FLAGCLOTH.geo,FLAGCLOTH.mat,FLAG_MAX); flagIM.castShadow=true; flagIM.frustumCulled=false; flagIM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(FLAG_MAX*3),3); flagIM.count=0; scene.add(flagIM); }
   if(flagIM.parent!==scene) scene.add(flagIM);
-  const cx=camera.position.x, cz=camera.position.z; let n=0;
-  for(const s of towers){ if(!s.flagDefs||!s.flagDefs.length||!s.fac||!s.group||Math.abs(s.x-cx)+Math.abs(s.z-cz)>900) continue; const F=facById[s.fac]; if(!F) continue; flagCol.set(F.color); const ry=Math.sin(t*2.2+s.x)*0.3;
+  const cx=camera.position.x, cz=camera.position.z; let n=0; FLAGCLOTH.U.uT.value=t; FLAGCLOTH.yaw=Math.atan2(-Math.sin(windDir),Math.cos(windDir));   // (edits33) downwind
+  for(const s of towers){ if(!s.flagDefs||!s.flagDefs.length||!s.fac||!s.group||Math.abs(s.x-cx)+Math.abs(s.z-cz)>900) continue; const F=facById[s.fac]; if(!F) continue; flagCol.set(F.color); const ry=FLAGCLOTH.yaw+Math.sin(t*1.3+s.x)*0.12;
     for(const d of s.flagDefs){ if(n>=FLAG_MAX) break; dummy.position.set(s.x+d.x,s.y+d.y,s.z+d.z); dummy.rotation.set(0,ry,0); dummy.scale.set(d.sx,d.sy,1); dummy.updateMatrix(); flagIM.setMatrixAt(n,dummy.matrix); flagIM.setColorAt(n,flagCol); n++; } }
   flagIM.count=n; flagIM.instanceMatrix.needsUpdate=true; if(flagIM.instanceColor) flagIM.instanceColor.needsUpdate=true;
 }
@@ -3338,7 +3376,7 @@ function buildTowerMesh(t){
     top=13; for(const a of [0.785,2.356,3.93,5.5]) flag(Math.cos(a)*10,0,Math.sin(a)*10,6,1.5);
   }
   // flame, gas jet or electric lamp
-  const f1=new THREE.Mesh(G.flame,flameMat), f2=new THREE.Mesh(G.flame,flameMat2), lamp=new THREE.Mesh(G.orb,lampMat);
+  const f1=new THREE.Mesh(G.flame,FLAME.outer), f2=new THREE.Mesh(G.flame,FLAME.inner), lamp=new THREE.Mesh(G.orb,lampMat); f1.renderOrder=1; f2.renderOrder=2;
   const sc2=castleBoxes?3:[0.75,1.7,2.5,3.3,4.6,7.2][Math.min(t.tier,5)];
   f1.position.y=top+0.3*sc2; f2.position.y=top+0.22*sc2; lamp.position.y=top+0.35*sc2; lamp.scale.setScalar(sc2);
   if(castleBoxes){ f1.position.z=f2.position.z=lamp.position.z=t.fireZ; } else t.fireZ=0;
@@ -3699,7 +3737,7 @@ function buildWorkMesh(g,s,ry){
     b.put(CGEO.cyl,0,1.5,0,2.1,3,2.1,0,'#a8553e'); b.put(CGEO.cone,0,4.0,0,2.1,2.2,2.1,0,'#9a4a36'); b.put(CGEO.cyl,0,5.6,0,0.6,1.6,0.6,0,'#8a4430');
     b.put(B,0,0.75,2.05,1.1,1.5,0.3,0,'#2a1a14'); b.col(0,0,2.1,2.1); b.station('furnace',0,2.3);
     b.put(Ico(0.8,0),-2.6,0.2,1.4,1.3,0.6,1.1,0,'#2e2e32'); bbLogs(b,2.8,1,6,0);
-    const f=new THREE.Mesh(G.flame,flameMat); f.position.set(0,0.45,2.0); f.scale.set(0.9,0.6,0.9); g.add(f); s.flames=[f];
+    const f=new THREE.Mesh(G.flame,FLAME.outer); f.position.set(0,0.45,2.0); f.scale.set(0.9,0.6,0.9); g.add(f); s.flames=[f];
   }
   else if(t==='sawmill'){
     bbRoom(b,6,4.4,3,'#8a6744',{open:true,roof:'#7a5236',beams:'#5a4434',win:false,floor:'#9a7a52'});
@@ -3718,7 +3756,7 @@ function buildWorkMesh(g,s,ry){
   else if(t==='forge'){
     bbRoom(b,5.6,4.6,3.2,'#7d786f',{open:true,roof:'#4a4e56',beams:'#3e3226',win:false,floor:'#5a5048'});
     b.put(B,-1.6,0.6,-1.6,1.6,1.2,1.0,0,'#5f5a54'); b.put(B,-1.6,2.3,-1.9,0.9,2.4,0.6,0,'#5f5a54'); b.col(-1.6,-1.6,0.8,0.5);
-    const f=new THREE.Mesh(G.flame,flameMat); f.position.set(-1.6,1.35,-1.5); g.add(f); s.flames=[f];
+    const f=new THREE.Mesh(G.flame,FLAME.outer); f.position.set(-1.6,1.35,-1.5); g.add(f); s.flames=[f];
     b.put(B,0.6,0.45,-0.2,0.5,0.9,0.4,0,'#3a3a40'); b.put(B,0.6,0.95,-0.2,0.8,0.18,0.35,0,'#4a4a50'); b.col(0.6,-0.2,0.4,0.25); b.station('anvil',0.6,-0.2); b.station('furnace',-1.6,-1.6);
     b.put(B,1.9,1.1,-1.3,0.3,2.2,0.3,0,'#5a4434'); b.put(B,1.3,1.6,-1.3,1.6,0.25,0.25,0.3,'#5a4434'); b.put(B,0.6,1.45,-1.3,0.4,0.4,0.4,0,'#3a3a40');
     bbBarrel(b,2.1,0.9,'#5a5048');
@@ -3785,7 +3823,7 @@ function buildStructMesh(s){
   else if(s.type==='campfire'){
     for(let i=0;i<7;i++) addMesh(g,G.orb,matOf('#7c7a76'),Math.cos(i*0.9)*0.55,0.1,Math.sin(i*0.9)*0.55,0.5,0.45,0.5);
     const l1=addMesh(g,G.pole,woodMat,0,0.2,0,1.2,1.1,1.2); l1.rotation.z=Math.PI/2; const l2=addMesh(g,G.pole,woodMat,0,0.25,0,1.2,1.1,1.2); l2.rotation.x=Math.PI/2;
-    const f1=new THREE.Mesh(G.flame,flameMat); f1.position.y=0.55; g.add(f1); const f2=new THREE.Mesh(G.flame,flameMat2); f2.position.y=0.45; f2.scale.set(0.55,0.6,0.55); g.add(f2); s.flames=[f1,f2];
+    const f1=new THREE.Mesh(G.flame,FLAME.outer); f1.position.y=0.55; f1.renderOrder=1; g.add(f1); const f2=new THREE.Mesh(G.flame,FLAME.inner); f2.renderOrder=2; f2.position.y=0.45; f2.scale.set(0.55,0.6,0.55); g.add(f2); s.flames=[f1,f2];
   }
   else if(s.type==='hut'){
     // a timber house: one long room with a bed, a table and a hearth, its door standing open
@@ -3795,7 +3833,7 @@ function buildStructMesh(s){
   }
   else if(s.type==='woodstore'){ b=BB(); for(const [x,z] of [[1.4,-1],[-1.4,-1],[1.4,0.8],[-1.4,0.8]]) b.put(CGEO.box,x,1.1,z,0.18,2.2,0.18,0,'#5a4434'); b.roof(CGEO.box,0,2.25,-0.1,3.2,0.14,2.4,0.15,'#7a5236'); bbLogs(b,0,-0.2,12,Math.PI/2); b.col(0,-0.1,1.5,1.1); }
   else if(s.type==='windmill'){ addMesh(g,G.cyl8,matOf('#d8d2c4'),0,3.5,0,1.3,7,1.3); addMesh(g,G.cone8,matOf('#7a5236'),0,7.8,0,1.6,1.8,1.6); addMesh(g,G.box,matOf('#4a3524'),0,1.1,1.42,0.9,2.1,0.12); const hub=new THREE.Group(); hub.position.set(0,6.4,1.55); for(let i=0;i<4;i++){ const p=new THREE.Group(); p.rotation.z=i*Math.PI/2; hub.add(p); addMesh(p,G.blade,matOf('#efe9dc'),0,2.2,0,1,1,1); } g.add(hub); s.spin=hub; }
-  else if(s.type==='gaswell'){ for(const [x,z] of [[0.9,0.9],[0.9,-0.9],[-0.9,0.9],[-0.9,-0.9]]){ const p=addMesh(g,G.box,matOf('#5f6670'),x*0.7,2.5,z*0.7,0.15,5,0.15); p.rotation.z=x*0.12; p.rotation.x=-z*0.12; } addMesh(g,G.box,matOf('#5f6670'),0,5,0,0.8,0.15,0.8); addMesh(g,G.cyl8,matOf('#3d434b'),0,0.4,0,0.6,0.8,0.6); const f=new THREE.Mesh(G.flame,gasMat); f.position.set(0,5.5,0); f.scale.set(0.6,1.1,0.6); g.add(f); s.flames=[f]; }
+  else if(s.type==='gaswell'){ for(const [x,z] of [[0.9,0.9],[0.9,-0.9],[-0.9,0.9],[-0.9,-0.9]]){ const p=addMesh(g,G.box,matOf('#5f6670'),x*0.7,2.5,z*0.7,0.15,5,0.15); p.rotation.z=x*0.12; p.rotation.x=-z*0.12; } addMesh(g,G.box,matOf('#5f6670'),0,5,0,0.8,0.15,0.8); addMesh(g,G.cyl8,matOf('#3d434b'),0,0.4,0,0.6,0.8,0.6); const f=new THREE.Mesh(G.flame,FLAME.gasO); f.position.set(0,5.5,0); f.scale.set(0.6,1.1,0.6); g.add(f); s.flames=[f]; }
   else if(s.type==='vent'){
     // a low hump of split, sooty rock with a dark crack through it and a thin wisp of vapour: nothing like a campfire
     for(let i=0;i<5;i++){ const a=i*1.257+0.4, r=0.55+hash2(i,Math.round(s.x),3)*0.5; addMesh(g,G.orb,matOf(i%2?'#6b665f':'#7a756c'),Math.cos(a)*r,0.02,Math.sin(a)*r,1.1+hash2(i,7,Math.round(s.z))*0.8,0.35,0.9,a); }
@@ -3819,7 +3857,7 @@ function buildStructMesh(s){
     b.put(CGEO.cyl,0,0.35,-0.5,3.6,0.7,3.6,0,'#c9a84a'); b.put(CGEO.cyl,0,0.55,-0.5,2.6,0.5,2.6,0,'#8a6a3a');
     for(let i=0;i<14;i++){ const a=i/14*6.283; b.put(B,Math.cos(a)*3.5,0.7,-0.5+Math.sin(a)*3.5,1.4,0.3,0.25,-a,'#7a5a3a'); }
     b.put(CGEO.cyl,5.2,0.6,-3.4,0.8,1.2,0.8,0,'#7d786f'); b.put(G.bowl,5.2,1.35,-3.4,1.2,1,1.2,0,'#6f6a62');
-    const f=new THREE.Mesh(G.flame,flameMat); f.position.set(5.2,1.75,-3.4); f.scale.set(1.3,1.5,1.3); g.add(f); s.flames=[f];
+    const f=new THREE.Mesh(G.flame,FLAME.outer); f.position.set(5.2,1.75,-3.4); f.scale.set(1.3,1.5,1.3); g.add(f); s.flames=[f];
     for(let i=0;i<5;i++) b.put(Ico(0.5,0),-5+i*0.8,0.35,3.6,1,0.6,1,i,'#d9c49a');
     s.inner={hx:7.5,hz:6};
   }
@@ -16734,7 +16772,7 @@ function render(dt){ rtMark(); introTick(dt);
       const lit=!!s.fac&&s.fuel>0, k=(0.85+Math.sin(t*13+s.x)*0.12+Math.sin(t*7.3)*0.08)*s.flameScale*(0.55+0.45*Math.min(1,s.fuel/(TIERS[s.tier].cap*0.25)));
       const elec=s.powered==='electric', gas=s.powered==='gas';
       s.flames[0].visible=lit&&!elec; s.flames[1].visible=lit&&!elec; s.flames[2].visible=lit&&elec;
-      s.flames[0].material=gas?gasMat:flameMat; s.flames[1].material=gas?gasMat2:flameMat2;
+      s.flames[0].material=gas?FLAME.gasO:FLAME.outer; s.flames[1].material=gas?FLAME.gasI:FLAME.inner;
       s.flames[0].scale.set(k,k*1.1,k); s.flames[1].scale.set(0.55*k,0.65*k,0.55*k);
       if(lit&&Math.abs(s.x-focusX)+Math.abs(s.z-focusZ)<260) for(const ch of s.flames[0].children){ const q=ch.userData.tongue; if(q!==undefined){ ch.visible=!gas; ch.rotation.z=Math.sin(t*3.1+q*1.7+s.x)*0.2; ch.rotation.x=Math.cos(t*2.7+q*2.3+s.z)*0.18; ch.scale.y=(q<4?0.85:1.15)*(0.8+0.32*Math.abs(Math.sin(t*(8+q*1.3)+q))); } else if(ch.userData.halo) ch.visible=!gas; }
       if(lit) fires.push(s);

@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -369,6 +369,16 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   snow's white (the tufts draw their colour squared and lit through): it is a grey-green. A lump (an icosahedron put by the
   realms' builder, `BB().put`: a mine's spoil heaps, the ore in a cart, heaps of clay and coal, sacks) is drawn plain: grey
   was taken for laid stone (`surfOf`), a heap of bricks on the hillside.
+- `edits33.py` is a realm's fire that burns and flags that fly (looks only). The fire at the heart of every realm was cones of
+  one flat colour each, six-sided, paper triangles over its bowl (73% of its drawn points in three colours): each flame is a
+  tongue now, a teardrop turned on a lathe (`G.flame`: round at its foot, widest a quarter of the way up, drawn to a point),
+  drawn as fire (`FLAME`: hot gold at its foot through orange to deep red at its tip, brighter at its heart, soft at its
+  outline and gone at its tip, its upper part licking on `FLAME.U.uT`, set in `lanternTick`), the inner flame and the core
+  tongue drawn after the outer ones (`renderOrder` 2 and 1), a brighter heart through them. So are a camp's fire, the
+  fires of kilns, smelters and forges, and a gas well's flame (blue). A realm's flags were flat boards each swinging stiffly
+  on its own: they are cloth (`FLAGCLOTH`: a plane of 20 by 4 pieces, folds running from the pole to the free end and
+  growing toward it, the end drooping a little, its light set by the slope of its folds), all streaming the way the wind
+  blows (`windDir`, as the clouds drift), each with a little flutter of its own.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -453,7 +463,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   a fishmonger's shop's fish silver; no window box on a shop's counter; a home's banner hung from a bracket by a front
   corner, out from the wall above head height, clear of its windows, shutters and door), `snow.test.mjs` (a town's open ground green while its roofs are bare: no snow, no pale thaw and no white tufts in
   its corner in cold country; no tuft on snow in cold country; the taiga's grass green in spring), `country.test.mjs` (a
-  mine's spoil heaps and the ore in its cart drawn plain, not laid stone), `blur.test.mjs` (far
+  mine's spoil heaps and the ore in its cart drawn plain, not laid stone), `fire.test.mjs` (a realm's fire not drawn in a few flat colours; its flag, lit across its length, light and shade
+  running along it, not one light all over), `blur.test.mjs` (far
   land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;
