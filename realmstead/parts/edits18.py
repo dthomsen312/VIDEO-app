@@ -47,4 +47,4 @@ r('''  let wd=99; for(let a=0;a<6.283;a+=0.785) for(const r of [5,11,18]){ if(r>
   const WM=waterMix(player.x,player.z), wk=inside?0.4:1; SND.wmix=WM; SND.loops.water.gain.setTargetAtTime(0,t,0.5);
   if(SND.wv){ const W=SND.wv; W.seaLo.g.gain.setTargetAtTime(0.11*WM.sea*wk,t,0.8); W.seaHi.g.gain.setTargetAtTime(0.045*WM.sea*wk,t,0.8); W.riv.g.gain.setTargetAtTime(0.07*WM.river*wk,t,0.6); W.rivHi.g.gain.setTargetAtTime(0.02*WM.river*wk,t,0.6); }
   if(sndOn()&&WM.still>0.05&&t>SND.nextLap){ SND.nextLap=t+0.7+Math.random()*1.9; sLap(300+Math.random()*260,0.45+Math.random()*0.35,0.05*WM.still*wk); if(Math.random()<0.06) sTone('sine',420,1250,0.06,0.03*WM.still*wk,0.2); }''')
-r('''window.realmstead={makeAvatar,''','''window.realmstead={waterMix,waterKind,rawCont,fbm,makeAvatar,''')
+r('''window.realmstead={makeAvatar,''','''window.realmstead={waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,''')
