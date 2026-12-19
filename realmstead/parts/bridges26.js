@@ -62,11 +62,23 @@ function bridgeHs(pts,raw,BS,W){ const N=raw.length, hs=new Array(N).fill(NaN);
 // bridge carries there, ends instead at the bridge's near foot, on a point of that road. So no two bridges stand side by
 // side or through each other, and no road is laid across the water by a bridge. The line is changed where it is kept
 // (it is the road's own), so a saved world or a guest has it as laid.
+// a bridge within 24 m of a road's crossing, over the same water and near its line (two roads that meet by a river):
+// the road goes over that bridge rather than a second one beside it
+function bridgeNear(p){ if(p.open) return null;
+  for(const b of BRIDGES){ if(Math.abs(p.ux*b.ux+p.uz*b.uz)<0.8) continue; const dx=b.x-p.mx, dz=b.z-p.mz;
+    if(Math.abs(dx*p.uz-dz*p.ux)>24||Math.abs(dx*p.ux+dz*p.uz)>(p.e1-p.e0)/2+b.L/2+4) continue;
+    const n=Math.max(1,Math.ceil(Math.hypot(dx,dz))); let wet=0; for(let i=0;i<=n;i++) if(heightAt(p.mx+dx*i/n,p.mz+dz*i/n)<BR_WET) wet++;
+    if(wet>=0.8*(n+1)) return b; }
+  return null; }
+// the stretch of a new line from point i0 to i1 crosses no water but on bridge b
+function bridgeDry(np,i0,i1,b){ for(let k=Math.max(0,i0);k<Math.min(i1,np.length-1);k++){ const [ax,az]=np[k], [bx,bz]=np[k+1], n=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)));
+    for(let i=0;i<=n;i++){ const x=ax+(bx-ax)*i/n, z=az+(bz-az)*i/n; if(heightAt(x,z)<BR_WET&&!bridgeOn(b,x,z,0.5)) return false; } } return true; }
 function bridgeJoin(pts){
   if(GEN<26||!BRIDGES.length||pts.length<2) return;
   for(let guard=0;guard<4;guard++){ const BS=bridgeSpans(pts,false); if(!BS) return; let moved=false;
     for(const p of BS.all){
-      const cand={x:p.mx,z:p.mz,ux:p.ux,uz:p.uz,L:p.e1-p.e0+12,W:4}, b=BRIDGES.find(b=>bridgeHit(b,cand,4)&&Math.abs(p.ux*b.ux+p.uz*b.uz)>0.3);
+      const cand={x:p.mx,z:p.mz,ux:p.ux,uz:p.uz,L:p.e1-p.e0+12,W:4}; let b=BRIDGES.find(b=>bridgeHit(b,cand,4)&&Math.abs(p.ux*b.ux+p.uz*b.uz)>0.3), par=false;
+      if(!b){ b=bridgeNear(p); par=!!b; }
       if(!b||(!p.open&&bridgeOn(b,p.mx,p.mz,0.3)&&Math.abs(p.ux*b.ux+p.uz*b.uz)>0.98)) continue;
       const dir=p.ux*b.ux+p.uz*b.uz>0?1:-1, ex=b.ux*dir, ez=b.uz*dir, h=b.L/2, P2=(x,z)=>[r2(x),r2(z)];
       const F0=P2(b.x-ex*h,b.z-ez*h), F1=P2(b.x+ex*h,b.z+ez*h), F0a=P2(F0[0]-ex*2,F0[1]-ez*2), F1a=P2(F1[0]+ex*2,F1[1]+ez*2);
@@ -76,11 +88,11 @@ function bridgeJoin(pts){
         if(sd<p.e0&&(q[0]-F0a[0])*ex+(q[1]-F0a[1])*ez<-0.5) before.push(q);
         else if(sd>p.e1&&(q[0]-F1a[0])*ex+(q[1]-F1a[1])*ez>0.5) after.push(q); }
       const endsBy=(q,F)=>Math.hypot(q[0]-F[0],q[1]-F[1])<14||bridgeOn(b,q[0],q[1],2);
-      let np=null;
-      if(!p.open&&before.length&&after.length) np=[...before,F0a,F0,F1,F1a,...after];
-      else if(before.length&&!after.length&&(p.open&&!p.atStart||endsBy(last,F1))) np=[...before,F0a,snap(F0)];
-      else if(after.length&&!before.length&&(p.atStart||endsBy(first,F0))) np=[snap(F1),F1a,...after];
-      if(!np||np.length<2) continue;
+      let np=null, i0=0, i1=0;
+      if(!p.open&&before.length&&after.length){ np=[...before,F0a,F0,F1,F1a,...after]; i0=before.length-1; i1=i0+5; }
+      else if(before.length&&!after.length&&(p.open&&!p.atStart||endsBy(last,F1))){ np=[...before,F0a,snap(F0)]; i0=before.length-1; i1=np.length-1; }
+      else if(after.length&&!before.length&&(p.atStart||endsBy(first,F0))){ np=[snap(F1),F1a,...after]; i0=0; i1=2; }
+      if(!np||np.length<2||(par&&!bridgeDry(np,i0,i1,b))) continue;
       pts.splice(0,pts.length,...np); moved=true; break; }
     if(!moved) return; }
 }

@@ -69,7 +69,11 @@ test('each crossing of a river by a road is a bridge: walked over dry, the river
       } else o.under = 'no deep water both sides';
     }
     const kinds = [...new Set(B.map(b => b.kind))].sort();
-    return { verdict, n: cross.length, nb: B.length, kinds, out };
+    // a world saved and loaded (as the site keeps it, and as a friend joining is sent its roads, to the centimetre)
+    // has its bridges where they stood, as long and as high
+    const key = b => [b.kind, Math.round(b.x * 10), Math.round(b.z * 10), Math.round(b.L * 10), Math.round(b.yD * 100)].join(' ');
+    const k0 = B.map(key).sort(); R.loadGame(JSON.parse(JSON.stringify(R.serialize()))); const k1 = (R.bridges || []).map(key).sort();
+    return { verdict, n: cross.length, nb: B.length, kinds, out, lost: k0.filter(k => !k1.includes(k)), gained: k1.filter(k => !k0.includes(k)) };
   });
   console.log(JSON.stringify({ n: r.n, nb: r.nb, kinds: r.kinds, verdict: r.verdict }), JSON.stringify(r.out));
   assert.ok(r.n >= 6, 'seed 4242 should cross rivers by road several times: ' + r.n);
@@ -79,5 +83,6 @@ test('each crossing of a river by a road is a bridge: walked over dry, the river
   assert.deepEqual(r.out.filter(o => o.under === false), [], 'bridges one could not swim under');
   assert.deepEqual(r.kinds, ['stone', 'wood'], 'bridges of timber and of stone');
   assert.equal(r.verdict.ok, true, 'the bots\' roads test: ' + r.verdict.info);
+  assert.deepEqual({ lost: r.lost, gained: r.gained }, { lost: [], gained: [] }, 'bridges after a save and load');
   assert.deepEqual(errors, []);
 });

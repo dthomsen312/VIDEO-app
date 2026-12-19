@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -238,6 +238,21 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   (soft laps now and then, a rare plop; to 18 m). What water a point is (`waterKind`): the sea where the land's coast
   value is below the shore, a river along the river noise's middle line (it runs on through the sea, uncut), the sea
   along the coast, still water elsewhere (ponds and lagoons in the low land behind the coasts, a town's lake).
+- `edits19.py` is bridges where the roads cross water, world version 26 (the owner, 19 December: "add little wooden and
+  cobblestone bridges over waterways where there's a path that intersects through the water"): `parts/bridges26.js`. A
+  road crossed a river on a bank of earth raised 0.3 m over the water, a dam the river stopped at. Now each stretch of a
+  road over water (the land as made, `heightAt`, over 0.15 m under the water's face) of 1.5 to 40 m, outside the towns
+  and the 12 m round them (their own bridges stand in their streets), is a bridge (`bridgeSpans`, `bridgesMake`): timber
+  on trestles or stone on arches (a hash of its place: stone for half the spans up to 24 m, a third of the longer), its
+  deck 1.35 m over the water at the least and 0.3 m over the higher bank, a ramp rising 16 cm a metre from each bank
+  (`bridgePlan`, from the land as made, so a loaded world's bridges stand where they stood), rails from 0.35 m under the
+  deck to a metre over it (`lo`/`hi`: a swimmer passes under, a walker cannot step off). No road's ground is laid on the
+  water under or beside a bridge (`bsSkip`, `bridgeWater`), so the river runs on under it; one walks over on its deck
+  (`deckAt` reads its ramps, sloped) and swims under it. A road whose line bends over the water is made straight from
+  foot to foot (`bridgeStraighten`); a road that ends on a bridge, crosses it, or crosses the same water within 24 m of it
+  near its line goes over that bridge, not a second one beside it (`bridgeJoin`, `bridgeNear`, `bridgeDry`), and no two
+  bridges overlap (`bridgeHit`). A bridge's mesh is made when the camera comes within 520 m (`bridgesTick`, one each
+  0.4 s) and drawn to 1100 m. Only new worlds: roads are saved with every world, and its bridges made again from them.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -281,7 +296,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   berry bushes and the undergrowth's shrubs in their land's colours),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
   closed seen from under it), `start.test.mjs` (a village grows round a fire
-  lit at the start or 22 m off; no realm's town, at the start or founded in play, crowds a fire that has no town yet;
+  lit at the start or 22 m off (the first way round where the ground has room); no realm's town, at the start or founded in play, crowds a fire that has no town yet;
   good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
   own town as its fire burns low; an AI realm's new buildings stand clear of its realm wall, and stay through a save and
   load; the bots' save test names what a load took down), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
@@ -306,7 +321,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   the battle map moved far from you makes no land there), `land.test.mjs` (a new world's wild land round its start: under 15% of it too steep to walk, under 7% cliff, not
   jagged, its mountains still standing; a saved version-25 world loads exactly as it was), `houses.test.mjs` (a home's gable,
   met by rays along its ridge, is in the plane and colour of the wall beneath it, not the roof's; a home's stair has a
-  metre before its foot and is walked straight up from there, its hearth not behind it, clashing with no bench or bed), `water.test.mjs` (on a sea shore the surf leads, by a river the river, by a pond its lapping, far from water none; the
+  metre before its foot and is walked straight up from there, its hearth not behind it, clashing with no bench or bed), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
+  of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;
+  a save and load puts every bridge back where it stood), `water.test.mjs` (on a sea shore the surf leads, by a river the river, by a pond its lapping, far from water none; the
   sound engine plays that mix, the surf swelling), and `folk.test.mjs` (a person read from the drawn frame as
   the model, the old figure and the far glimpse: given the same skin and hair, their clothes' and heads' colours close,
   as tall, and their heads and shoulders as broad (a camera looking down draws them leaning off the frame's middle: their
