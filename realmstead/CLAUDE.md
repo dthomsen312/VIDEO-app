@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -323,6 +323,13 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   moss on it) drew a green streak under every eave. The smithy's anvil and tub and the cathedral door's shafts, solid in
   every world since edits25 and edits26, are marked as fittings (`fx` on their colliders): the saved-world checks count a
   town's colliders without them.
+- `edits28.py` is a market stall that is a stall (looks only). Its awning was three slabs 10 cm thick, flat, rounded by
+  the clay look into cushions, on posts 20 cm square; its fruit and onions were balls of 21 and 22 cm and its fish pale blue
+  blobs. Now posts of 12 cm on stone pads, the back pair taller, a beam along each side; an awning of canvas 2 cm thick
+  sloping from the back posts' tops to past the front, six stripes of the realm's colour and cream, a scalloped valance on
+  its front edge (`CGEO.cyl` has a radius of 1: a scale of 0.5 is a metre across); a plank top proud of the counter;
+  produce at its true size, the crates full (apples of 8 cm); fish silver with darker backs and tails, on a board and hung
+  by the tail; hams of a ham's size, strings of sausage links; loaves, rolls in a basket and ring loaves (`CGEO.torus`).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -400,7 +407,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   finial, a lit lantern hung in the hall from a beam; a cathedral's west front an arched doorway with shafts, round-headed
   tower windows and a rose of tracery; a smithy's chimney over its hearth, a hood over the coals, its anvil solid at working height; a one-storey home's roof is in proportion to its walls; homes limewashed in several colours, each still plaster;
   about a third of the homes with a lantern by the door, lit at dusk; in a new world things by a home's walls, solid and clear
-  of doors, streets and passages, each drawn; a thatched home thatch all over its roof, no straw-coloured part drawn as tiles), `blur.test.mjs` (far
+  of doors, streets and passages, each drawn; a thatched home thatch all over its roof, no straw-coloured part drawn as tiles; a market stall's awning
+  thin cloth sloping to the front in stripes, a fishmonger's fish silver), `blur.test.mjs` (far
   land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;

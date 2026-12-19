@@ -540,3 +540,34 @@ test('a thatched home is thatch all over its roof: no straw-coloured part of it 
   assert.deepEqual(r.some, [], r.mixed + ' thatched homes with straw-coloured parts drawn as tiles');
   assert.deepEqual(errors, []);
 });
+
+// A market stall is a stall (the owner, 19 December: "A lot of the builds that you make feel very blockish ... I want it to
+// feel more real"). Its awning was three slabs 10 cm thick, flat, rounded by the clay look into cushions, and its fish were
+// pale blue blobs. Its awning is cloth now: thin, sloping down to the front from the taller back posts, in stripes; a
+// fishmonger's fish are silver-grey.
+test('a market stall has a cloth awning, thin, sloping to the front and striped; a fishmonger\'s fish are silver', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, ray = new THREE.Raycaster(), C = new THREE.Color(), hsl = {}, out = { stalls: 0, bad: [], fish: [] };
+    const T = []; R.scene.updateMatrixWorld(true); for (const c of R.cities) if (c.mesh) c.mesh.traverse(o => { if (o.isMesh && o.geometry && !(o.material && o.material.type === 'MeshBasicMaterial')) T.push(o); });
+    const colOf = q => { const A = q.object.geometry.attributes.color; return A ? C.setRGB(A.getX(q.face.a), A.getY(q.face.a), A.getZ(q.face.a)) : null; };
+    const cast = (x, y, z, dy) => { ray.set(new THREE.Vector3(x, y, z), new THREE.Vector3(0, dy, 0)); ray.far = 4; return ray.intersectObjects(T, false)[0]; };
+    for (const c of R.cities) for (const s of c.stalls || []) { if (out.stalls >= 24) break; out.stalls++;
+      const cs = Math.cos(s.ry), sn = Math.sin(s.ry), W = (lx, lz) => [s.x + lx * cs + lz * sn, s.z - lx * sn + lz * cs];
+      // the awning's top met from above, its underside from below, at the back and the front of its middle
+      const top = lz => { const [x, z] = W(-0.25, lz); const q = cast(x, s.y + 4, z, -1); return q ? q.point.y - s.y : null; };
+      const under = lz => { const [x, z] = W(-0.25, lz); const q = cast(x, s.y + 1.4, z, 1); return q ? q.point.y - s.y : null; };
+      const tb = top(-0.3), tf = top(0.3), ub = under(-0.3);
+      // stripes: the colour of the awning's top across its width
+      const cols = []; for (let i = 0; i < 12; i++) { const [x, z] = W(-1.0 + i * (2.0 / 11), 0); const q = cast(x, s.y + 4, z, -1); const k = q && colOf(q); cols.push(k ? k.getHexString() : '-'); }
+      let changes = 0; for (let i = 1; i < cols.length; i++) if (cols[i] !== cols[i - 1]) changes++;
+      const thick = tb !== null && ub !== null ? tb - ub : 9, slope = tb !== null && tf !== null ? tb - tf : 0;
+      if (!(thick < 0.05) || !(slope > 0.06) || changes < 4) out.bad.push({ kind: s.kind, thick: +thick.toFixed(3), slope: +slope.toFixed(3), changes });
+      if (s.kind === 'fishmonger') for (let i = 0; i < 9; i++) { const [x, z] = W(-0.8 + i * 0.2, 0.25); const q = cast(x, s.y + 1.6, z, -1); if (!q || q.point.y - s.y < 0.99) continue; const k = colOf(q); if (!k) continue; k.getHSL(hsl); out.fish.push([+hsl.s.toFixed(2), +hsl.l.toFixed(2)]); } }
+    return out; });
+  console.log('stalls', r.stalls, 'bad', r.bad.length, JSON.stringify(r.bad.slice(0, 3)), 'fish', JSON.stringify(r.fish.slice(0, 6)));
+  assert.ok(r.stalls >= 8, 'too few stalls to judge: ' + r.stalls);
+  assert.deepEqual(r.bad.slice(0, 4), [], 'stalls whose awning is not thin cloth sloping to the front in stripes');
+  assert.ok(r.fish.length >= 3, 'no fish met on a fishmonger\'s counter');
+  assert.deepEqual(r.fish.filter(([s, l]) => s > 0.2 || l < 0.35 || l > 0.85), [], 'fish that are not silver-grey');
+  assert.deepEqual(errors, []);
+});
