@@ -261,7 +261,9 @@ test('a child in town is as small up close as from afar', { timeout: 300000 }, a
   });
   assert.ok(!r.none, 'a child in some town');
   assert.ok(!r.noModel, 'the child up close has the artist model: ' + JSON.stringify(r));
-  assert.ok(r.model < 1.4, 'the child up close stands ' + r.model + ' m: ' + JSON.stringify(r));
+  // (a child is 0.78 of a grown person's height, 0.86 to 0.98 of the model's: at most 1.41 m; the grown are 1.55 m and up,
+  // and the grown body drawn at a grown size stood 1.7 m)
+  assert.ok(r.model < 1.45, 'the child up close stands ' + r.model + ' m: ' + JSON.stringify(r));
   assert.ok(Math.abs(r.model / r.clay - 1) < 0.12 && Math.abs(r.model / r.glimpse - 1) < 0.12, 'as tall near as far: ' + JSON.stringify(r));
 });
 

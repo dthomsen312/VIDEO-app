@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -253,6 +253,34 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   near its line goes over that bridge, not a second one beside it (`bridgeJoin`, `bridgeNear`, `bridgeDry`), and no two
   bridges overlap (`bridgeHit`). A bridge's mesh is made when the camera comes within 520 m (`bridgesTick`, one each
   0.4 s) and drawn to 1100 m. Only new worlds: roads are saved with every world, and its bridges made again from them.
+- `edits20.py` is buildings that read as built, part two (looks only). A timber-framed home in a realm whose wall colour
+  is a grey drew as rubble stone with studs over it (`surfOf` takes such greys for stone): its walls are limewashed
+  (`homeWall`), plaster between the timbers. A guild hall's roof ran across its stepped front, so the steps stood as slabs
+  before a roof slope and the roof's ends showed: its roof runs back from the front now, ended inside the walls (the
+  roof shape reaches 7.6% past its length, `(d-t)/1.076`), with a stepped gable at each end sized from the roof's real
+  outline (`Rh`, the eaves 1.1 m out past the walls), kneelers at the gable's foot over the eaves' ends, and windows on its
+  front. A one-storey home's roof is at most 4.6 m over its walls (it was 5.7 m on a deep cottage's 3 m walls).
+- `edits21.py` is far things drawn softer (the owner, 19 December: "a distance-based blur when objects are far away ...
+  not super blurry, just what is natural to the human eye"). Looks only. The final pass (`postFinal`) mixes the sharp
+  frame toward the half- and quarter-size copies the bloom already makes, by how far a point lies past what the camera
+  looks at (`DOF.f`: your head in play, the field under the battle map, the title's view): nothing within 60 m of it, 85%
+  of the half-size copy by 250 m, by 800 m that mixed with the quarter-size one. The sky writes no depth and is left sharp
+  (the stars). A point is blurred no more than its sharpest neighbour 2 pixels away (at 360 rows), so a near tree gets no
+  halo of itself over far land; by depth alone, open land seen from 3 m up counted as next to something near. The copies
+  are a size smaller on a bigger screen (`dl0`), so the blur is the same share of the picture on any screen.
+  `LOOK.dof` (1) sets its strength.
+- `edits22.py` is a soldier's helm the same near and far (looks only). The artist's model wears a deep helm 0.22 m across
+  with the hair tucked under it; the old figure wore a shallow cap on top of its head with a band of hair showing, and the
+  far glimpse a cap 1.22 times its hair: a soldier's helm changed as the twelve nearest people changed. Both are sized as
+  the model's now: the old figure's dome worn down to the brows with a guard over the nape (`PPL_NAPE`), its crests raised
+  with its top, no hair under it; the glimpse's top 1.48 times broad and 1.5 deep (`folkHelm`).
+- `edits23.py` is buildings that read as built, part three (looks only). A chapel's windows were dark slabs on its
+  plaster: each is set in a stone surround a little proud of the wall, with a round head and a sill; its corners stand on
+  stone pilasters and its foot on a stone plinth (split at the door), its east gable has a round window, and its belfry
+  round-headed openings front and back. A guild hall's round window lay flat, a dark disc 1.4 m across sticking out of
+  its gable 8.8 m up: it faces out now, glass in a stone ring. Glass is drawn as far as the wall it is set in (`PANE`
+  parts, `pn`, stay with the walls): a part under 0.75 m went with the details drawn within 58 m, so a window's round
+  glass head showed from farther off as the stone behind it.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -321,7 +349,12 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   the battle map moved far from you makes no land there), `land.test.mjs` (a new world's wild land round its start: under 15% of it too steep to walk, under 7% cliff, not
   jagged, its mountains still standing; a saved version-25 world loads exactly as it was), `houses.test.mjs` (a home's gable,
   met by rays along its ridge, is in the plane and colour of the wall beneath it, not the roof's; a home's stair has a
-  metre before its foot and is walked straight up from there, its hearth not behind it, clashing with no bench or bed), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
+  metre before its foot and is walked straight up from there, its hearth not behind it, clashing with no bench or bed; a
+  timber-framed home's walls are plaster, not stone; nothing of a guild hall's roof shows beside its stepped gables, met
+  by a grid of rays over its whole front; a guild hall's round window and a chapel's windows set in their walls, facing out,
+  their glass drawn as far as the wall; a one-storey home's roof is in proportion to its walls), `blur.test.mjs` (far
+  land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
+  each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;
   a save and load puts every bridge back where it stood), `water.test.mjs` (on a sea shore the surf leads, by a river the river, by a pond its lapping, far from water none; the
   sound engine plays that mix, the surf swelling), and `folk.test.mjs` (a person read from the drawn frame as

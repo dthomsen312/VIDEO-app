@@ -116,6 +116,45 @@ test('nothing of a guild hall\'s roof shows beside its stepped gable', { timeout
   assert.deepEqual(r.filter(o => o.hits.length), [], 'guild halls whose roof shows beside or over the stepped gable (across, height, how far behind the front)');
 });
 
+// A guild hall's round window and a chapel's windows are set in their walls, facing out: the guild's round window lay
+// flat, a dark disc 1.4 m across sticking out of its gable 8.8 m up (from the street a dark hole); a chapel's windows
+// were dark slabs on its plaster, with no surround, sill or head.
+test('a guild hall\'s round window and a chapel\'s windows are set in their walls, facing out', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, ray = new THREE.Raycaster(), nrm = new THREE.Vector3(), out = { guild: [], chapel: [] };
+    // the town's meshes drawn from afar: not the details (drawn only within 58 m), so the glass must be drawn as far
+    // as the wall it is set in
+    const town = () => { const L = []; R.scene.updateMatrixWorld(true); R.scene.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.hid && !o.userData.detail) L.push(o); }); return L; };
+    // what a ray from 1 m out (a neighbour's eave stands 1.85 m behind one chapel), straight at a wall's
+    // face (zs: +1 the front, -1 the back), meets first: its surface (0 dark glass, 1 stone, 3 plaster), how far in front
+    // of the face (+) or behind it, and whether it faces the ray
+    const meet = (h, T, lx, y, zs) => { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), lz = zs * (h.d / 2 + 1);
+      ray.set(new THREE.Vector3(h.x + lx * cs + lz * sn, y, h.z - lx * sn + lz * cs), new THREE.Vector3(-zs * sn, 0, -zs * cs)); ray.far = 2 + h.d;
+      const q = ray.intersectObjects(T, false)[0]; if (!q) return null; const S = q.object.geometry.attributes.surf;
+      nrm.copy(q.face.normal).transformDirection(q.object.matrixWorld);
+      return { s: S ? S.getX(q.face.a) : null, off: +(1 - q.distance).toFixed(2), facing: nrm.dot(ray.ray.direction) < -0.8 }; };
+    const go = h => { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), lz = h.d / 2 + 6, px = h.x + lz * sn, pz = h.z + lz * cs;
+      P.x = px; P.z = pz; P.y = R.groundAt(px, pz) + 0.05; P.vx = P.vz = P.vy = 0; R.step(10, 1 / 30); return town(); };
+    const all = []; for (const c of R.cities) for (const h of c.houses || []) all.push(h);
+    for (const h of all.filter(h => h.kind === 'guild').slice(0, 4)) { const T = go(h), y0 = h.y + 5.6 + 3.2, bad = [];
+      for (const dx of [-0.3, 0, 0.3]) for (const dy of [-0.3, 0, 0.3]) { const m = meet(h, T, dx, y0 + dy, 1); if (!m || m.s !== 0 || !m.facing || Math.abs(m.off) > 0.2) bad.push([dx, dy, m]); }
+      out.guild.push({ at: [Math.round(h.x), Math.round(h.z)], bad }); }
+    for (const h of all.filter(h => h.kind === 'chapel').slice(0, 4)) { const T = go(h), bad = [];
+      for (const zs of [1, -1]) for (const x of [-h.w * 0.3, h.w * 0.3]) {
+        // beside the glass: its surround of stone, standing a little proud of the plaster
+        for (const e of [-0.36, 0.36]) { const m = meet(h, T, x + e, h.y + 2.6, zs); if (!m || m.s !== 1 || m.off < 0) bad.push(['side', zs, +x.toFixed(1), e, m]); }
+        // its head is round: glass at the top of its middle, stone at the corners where a slab's square top was
+        { const m = meet(h, T, x, h.y + 3.62, zs); if (!m || m.s !== 0) bad.push(['head', zs, +x.toFixed(1), m]); }
+        for (const e of [-0.24, 0.24]) { const m = meet(h, T, x + e, h.y + 3.62, zs); if (!m || m.s === 0) bad.push(['corner', zs, +x.toFixed(1), e, m]); }
+      }
+      out.chapel.push({ at: [Math.round(h.x), Math.round(h.z)], bad }); }
+    return out; });
+  console.log('round window and windows', JSON.stringify(r).slice(0, 3000));
+  assert.ok(r.guild.length >= 1 && r.chapel.length >= 1, 'a guild hall and a chapel to look at: ' + JSON.stringify(r).slice(0, 300));
+  assert.deepEqual(r.guild.filter(o => o.bad.length), [], 'guild halls whose round window is not glass in the gable, facing out');
+  assert.deepEqual(r.chapel.filter(o => o.bad.length), [], 'chapels whose windows have no stone surround or no round head');
+});
+
 // A one-storey home's roof rises no more than half again the height of its walls above them (a deep cottage's roof
 // stood near twice its walls' height: a great roof on a little box).
 test('a one-storey home\'s roof is in proportion to its walls', { timeout: 600000 }, async () => {
