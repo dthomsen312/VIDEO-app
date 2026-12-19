@@ -437,3 +437,106 @@ test('a home\'s stair has room before its foot to walk straight up it, and no he
   assert.deepEqual(bad, [], 'homes whose stair has no room before it, cannot be walked straight up, or has the hearth behind it: ' + JSON.stringify(bad.slice(0, 5)));
   assert.deepEqual(errors, []);
 });
+
+// Homes differ (the owner, 19 December: "I want different types of houses. They shouldn't all be the exact same"). Their
+// limewash comes in colours, as it did: white, cream and ochre, pink, a pale sage. Each is still plaster (never taken for
+// stone), and no one colour is most of a town's homes.
+test('homes are limewashed in several colours, each still plaster', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => { const R = realmstead, fam = {}, stone = []; let n = 0; const C = new THREE.Color(), hsl = {};
+    for (const c of R.cities) for (const h of c.houses || []) { if (h.kind !== 'house' || h.style === 'stone') continue; const col = R.homeWall(h); if (!col) continue; n++;
+      C.set(col); const mx = Math.max(C.r, C.g, C.b), chroma = mx - Math.min(C.r, C.g, C.b); C.getHSL(hsl); const hue = hsl.h * 360;
+      const f = chroma < 0.1 ? 'white' : hue < 28 || hue >= 330 ? 'pink' : hue < 55 ? 'ochre' : hue < 150 ? 'green' : 'blue'; fam[f] = (fam[f] || 0) + 1;
+      if (R.surfOf({ userData: {} }, col) !== 3) stone.push([c.name, Math.round(h.x), Math.round(h.z), col]); }
+    return { n, fam, stone }; });
+  console.log('limewashed homes', r.n, JSON.stringify(r.fam));
+  assert.ok(r.n >= 40, 'too few homes to judge: ' + r.n);
+  const big = Object.entries(r.fam).filter(([, v]) => v >= r.n * 0.08);
+  assert.ok(big.length >= 3, 'colours with at least 8% of the homes: ' + JSON.stringify(r.fam));
+  assert.ok(Math.max(...Object.values(r.fam)) <= r.n * 0.6, 'one colour is most of the homes: ' + JSON.stringify(r.fam));
+  assert.deepEqual(r.stone.slice(0, 4), [], 'limewashed homes not drawn as plaster');
+});
+
+// Things by a home's walls (the owner, 19 December: "with different things around them"). In a new world a home may have
+// a woodpile against a side wall under its eaves, a water butt at a corner, a bench beside its door, barrels: each solid,
+// none in front of a door, on a street, or closing the way between two homes. Only new worlds: yards are worked out
+// again on every load, so an older world's are left as they were.
+test('a home in a new world has things by its walls: woodpiles, water butts, benches by doors, barrels; solid, and clear of doors, streets and passages', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, K = new Set(['woodpile', 'wbutt', 'dbench', 'barrels']), ray = new THREE.Raycaster(), out = { gen: R.GEN, homes: 0, props: 0, owners: 0, kinds: {}, bad: [] };
+    const door = h => h.kind === 'markethall' || h.kind === 'smithy' ? null : h.kind === 'guild' ? { dx: 0, dw: 2.2 } : h.kind === 'cathedral' ? { dx: 0, dw: 3.2 } : h.kind === 'chapel' ? { dx: 0, dw: 1.9 } : { dx: h.doorX || 0, dw: 1.4 };
+    // every mesh of every town (a detail mesh of yard things alone carries no house numbers, so no 'hid')
+    const T = []; R.scene.updateMatrixWorld(true); for (const c of R.cities) if (c.mesh) c.mesh.traverse(o => { if (o.isMesh && o.geometry && !(o.material && o.material.type === 'MeshBasicMaterial')) T.push(o); });
+    const rect = h => { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0); return { x: h.x, z: h.z, cs, sn, hx: h.hx, hz: h.hz }; };
+    const corners = b => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [b.x + i * b.hx * b.cs + j * b.hz * b.sn, b.z - i * b.hx * b.sn + j * b.hz * b.cs]);
+    const ptDist = (b, x, z) => { const dx = x - b.x, dz = z - b.z, u = Math.abs(dx * b.cs - dz * b.sn) - b.hx, v = Math.abs(dx * b.sn + dz * b.cs) - b.hz; return u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v, 0); };
+    const boxDist = (a, b) => Math.min(...corners(a).map(([x, z]) => ptDist(b, x, z)), ...corners(b).map(([x, z]) => ptDist(a, x, z)));
+    for (const c of R.cities) { if (!c.v23) continue;
+      const homes = c.houses.filter(h => h.kind === 'house'), P = R.plots23(c), HB = c.houses.map(h => rect({ x: h.x, z: h.z, ry: h.ry, hx: h.w / 2, hz: h.d / 2 }));
+      const sd = (x, z) => { const L = P.L, n = P.n, u = x - c.x + L, v = z - c.z + L; if (u < 0 || v < 0 || u >= n - 1 || v >= n - 1) return 9; const i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * n + i, S = P.sd; return (S[k] * (1 - f) + S[k + 1] * f) * (1 - g) + (S[k + n] * (1 - f) + S[k + n + 1] * f) * g; };
+      out.homes += homes.length; const own = new Set();
+      for (const o of c.outsk || []) { if (!K.has(o.t)) continue; out.props++; out.kinds[o.t] = (out.kinds[o.t] || 0) + 1;
+        const b = rect({ x: o.x, z: o.z, ry: o.ry, hx: o.hx, hz: o.hz }), why = [];
+        // against a home's wall
+        const d = HB.map(h => boxDist(b, h)), k = d.indexOf(Math.min(...d)), h = c.houses[k]; own.add(h);
+        if (d[k] > 0.12) why.push('off the wall ' + d[k].toFixed(2));
+        // the way between it and any other home is open
+        for (let i = 0; i < HB.length; i++) if (i !== k && d[i] < 1.0) why.push('passage ' + d[i].toFixed(2));
+        // no door before it
+        for (const h2 of c.houses) { const D = door(h2); if (!D) continue; const cs = Math.cos(h2.ry || 0), sn = Math.sin(h2.ry || 0);
+          for (const e of [0.3, 0.9, 1.5]) { const lx = D.dx, lz = h2.d / 2 + e, x = h2.x + lx * cs + lz * sn, z = h2.z - lx * sn + lz * cs; if (ptDist(b, x, z) < Math.max(0.25, D.dw / 2)) why.push('door'); } }
+        // off the streets
+        if (Math.min(...corners(b).map(([x, z]) => sd(x, z)), sd(o.x, o.z)) < 0.2) why.push('street');
+        // solid
+        const L = R.cityColsAt(o.x, o.z); if (!(L && L.some(w => R.colHit(w, o.x, o.z, 0.01)))) why.push('not solid');
+        // drawn: a ray at it from 60 cm before its face, toward its wall, meets it at its face
+        const g = R.groundAt(o.x, o.z), sn = Math.sin(o.ry), cs = Math.cos(o.ry), y = g + (o.t === 'dbench' ? 0.44 : 0.5);
+        ray.set(new THREE.Vector3(o.x + sn * (o.hz + 0.6), y, o.z + cs * (o.hz + 0.6)), new THREE.Vector3(-sn, 0, -cs)); ray.far = 3; const q = ray.intersectObjects(T, false)[0];
+        if (!q || Math.abs(q.distance - 0.6) > 0.25) why.push('drawn ' + (q ? q.distance.toFixed(2) : 'none'));
+        if (why.length) out.bad.push({ t: o.t, town: c.name, at: [o.x, o.z], why: [...new Set(why)] }); }
+      out.owners += homes.filter(h => own.has(h)).length; }
+    return out; });
+  console.log('world version', r.gen, 'homes', r.homes, 'things by their walls', r.props, 'homes with one', r.owners, JSON.stringify(r.kinds));
+  const tally = {}; for (const b of r.bad) for (const w of b.why) { const k = b.t + ' ' + w.split(' ')[0]; tally[k] = (tally[k] || 0) + 1; }
+  console.log('failing', JSON.stringify(tally), JSON.stringify(r.bad.filter(b => b.t !== 'woodpile').slice(0, 8)), JSON.stringify(r.bad.slice(0, 2)));
+  assert.ok(r.gen >= 26, 'a new world');
+  assert.ok(r.owners >= r.homes * 0.25, 'homes with something by their walls: ' + r.owners + ' of ' + r.homes);
+  assert.ok(Object.keys(r.kinds).length >= 4, 'kinds of things by the walls: ' + JSON.stringify(r.kinds));
+  assert.deepEqual(r.bad.slice(0, 6), [], 'things by a home\'s walls that are off the wall, close a passage, stand before a door or on a street, are not solid or not drawn');
+});
+
+// A lantern by the door: about a third of the homes have one on the wall beside the door, its glass lit at dusk with the
+// street lamps' (the town's lit glass). Looks only, every world.
+test('about a third of the homes have a lantern on the wall by the door, lit at dusk', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, out = { homes: 0, lit: 0 }, v = new THREE.Vector3();
+    const door = h => h.kind === 'markethall' || h.kind === 'smithy' ? null : h.kind === 'guild' ? { dx: 0, dw: 2.2 } : h.kind === 'cathedral' ? { dx: 0, dw: 3.2 } : h.kind === 'chapel' ? { dx: 0, dw: 1.9 } : { dx: h.doorX || 0, dw: 1.4 };
+    for (const c of R.cities) { if (!c.mesh) continue; const G = c.mesh.children.find(o => o.isMesh && o.material && o.material.type === 'MeshBasicMaterial'); if (!G) continue;
+      G.updateMatrixWorld(true); const pos = G.geometry.attributes.position, pts = []; for (let i = 0; i < pos.count; i += 3) { v.fromBufferAttribute(pos, i).applyMatrix4(G.matrixWorld); pts.push([v.x, v.y, v.z]); }
+      for (const h of c.houses) { if (h.kind !== 'house') continue; const D = door(h); if (!D) continue; out.homes++; const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0);
+        if (pts.some(([x, y, z]) => { const dx = x - h.x, dz = z - h.z, lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; return Math.abs(lx - D.dx) < D.dw / 2 + 1.0 && lz > h.d / 2 && lz < h.d / 2 + 0.5 && y - h.y > 1.8 && y - h.y < 2.6; })) out.lit++; } }
+    return out; });
+  console.log('homes with a door', r.homes, 'with a lantern by it', r.lit);
+  assert.ok(r.homes >= 40, 'too few homes to judge: ' + r.homes);
+  assert.ok(r.lit >= r.homes * 0.22 && r.lit <= r.homes * 0.5, 'homes with a lantern by the door: ' + r.lit + ' of ' + r.homes);
+  assert.deepEqual(errors, []);
+});
+
+// A thatched home is thatch all over its roof. The darker layer under its eaves, its door hood's little roof and its
+// dormers' roofs took their surface from their colour, and a thatch darkened or aged past straw is taken for tiles: the
+// tile picture, which keeps little of a part's own colour and has moss on it, drew a green streak under every eave.
+test('a thatched home is thatch all over its roof: no straw-coloured part of it drawn as tiles', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, homes = new Map(), seen = new Map(), C = new THREE.Color(), hsl = {};
+    for (const c of R.cities) for (const h of c.houses || []) if (h.kind === 'house' && h.hid) homes.set(h.hid, h);
+    for (const c of R.cities) if (c.mesh) c.mesh.traverse(o => { if (!o.isMesh || !o.geometry) return; const A = o.geometry.attributes; if (!A.surf || !A.hid) return;
+      for (let i = 0; i < A.surf.count; i++) { const id = Math.floor(Math.abs(A.hid.getX(i))); if (!homes.has(id)) continue; const s = A.surf.getX(i);
+        const e = seen.get(id) || { thatch: 0, tile: 0 }; if (s > 4.5 && s < 5.5) e.thatch++;
+        else if (s > 3.5 && s < 4.5 && A.color) { C.setRGB(A.color.getX(i), A.color.getY(i), A.color.getZ(i)).getHSL(hsl); if (hsl.h > 0.07 && hsl.h < 0.17 && hsl.s > 0.2) e.tile++; }   // straw drawn as tiles (a brick chimney, 14° of hue, is brick)
+        seen.set(id, e); } });
+    const thatched = [...seen.entries()].filter(([, e]) => e.thatch > 0), mixed = thatched.filter(([, e]) => e.tile > 0).map(([id, e]) => { const h = homes.get(id); return [Math.round(h.x), Math.round(h.z), e.thatch, e.tile]; });
+    return { thatched: thatched.length, mixed: mixed.length, some: mixed.slice(0, 4) }; });
+  console.log('thatched homes', r.thatched, 'with tiles', r.mixed);
+  assert.ok(r.thatched >= 30, 'too few thatched homes to judge: ' + r.thatched);
+  assert.deepEqual(r.some, [], r.mixed + ' thatched homes with straw-coloured parts drawn as tiles');
+  assert.deepEqual(errors, []);
+});

@@ -74,7 +74,7 @@ test('a world of version 25 loads exactly as it was', { timeout: 900000 }, async
     const roadsDone = () => { const t = performance.now(); while (performance.now() - t < 120000 && (R.roadQueue.length || !R.roadsSmoothed)) R.processRoads(50); };
     R.newWorld(5); R.loadGame(save); roadsDone();
     let h = 0; const add = v => { h = (h * 31 + Math.round(v * 100)) | 0; }; const out = { gen: R.GEN };
-    out.cities = R.cities.map(c => [c.kind, c.houses.length, c.gates.length, c.cols.length, c.nodes.length, c.outsk.length]);
+    out.cities = R.cities.map(c => [c.kind, c.houses.length, c.gates.length, c.cols.length - c.cols.filter(w => w.fx).length, c.nodes.length, c.outsk.length]);
     h = 0; for (const c of R.cities) for (const q of c.houses) { add(q.x); add(q.z); add(q.ry); add(q.w); add(q.fl); } out.houses = h;
     h = 0; for (const c of R.cities) for (const q of c.gates) { add(q.x); add(q.z); } out.gates = h;
     out.roads = [R.roads.length, R.roads.reduce((s, r) => s + r.pts.length, 0)];

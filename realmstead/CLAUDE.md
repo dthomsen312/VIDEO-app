@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -309,6 +309,20 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   rose window of coloured squares on a dark disc (a clock face). Its doorway's head is arched in the wall's thickness
   (`CGEO.arch`) under a stone hood, two shafts at each jamb (solid); its towers' windows are round-headed glass in stone
   surrounds with sills; its rose window has twelve stone spokes round a stepped boss.
+- `edits27.py` is homes that differ (the owner, 19 December: "I want different types of houses. They shouldn't all be the
+  exact same, with different things around them"). A home's limewash comes in five colours (`HOME_WASH`, `homeWash`:
+  white, cream, ochre, pink, a pale sage), deep enough to read in sunlight, never so dark it is no longer plaster (its
+  lightness 0.64 at least). About a third of the homes that are not shops have a lantern on the wall beside the door
+  (`doorLamp`: 1.45 m from the door's middle, clear of its hood), its glass lit at dusk with the street lamps'. In a new
+  world (version 26) things stand by a home's walls (`wallPiece`, in the yards): a woodpile along a side wall (its logs
+  drawn within 58 m, its dark core and board with the walls), a water butt under a downpipe at a corner, a bench beside the
+  door, barrels at the back; each solid, never on a door's approach, a street or within a metre of another home, and never
+  on the side of an outside stair or a wing. Yards are worked out again on every load, so an older world's stay as they
+  were. A thatched home is thatch all over its roof: the darker layer under its eaves, its door hood's roof and its
+  dormers' roofs, darker than straw, were taken for tiles, and the tile picture (it keeps 12% of a part's colour, and has
+  moss on it) drew a green streak under every eave. The smithy's anvil and tub and the cathedral door's shafts, solid in
+  every world since edits25 and edits26, are marked as fittings (`fx` on their colliders): the saved-world checks count a
+  town's colliders without them.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -384,7 +398,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   corners, roofed and closed below, and every lamp of every town hanging clear of the houses' walls and eaves; a guild
   hall's windows glass in a timber frame in its sides and front; a market hall's ridge lantern louvred under a roof with a
   finial, a lit lantern hung in the hall from a beam; a cathedral's west front an arched doorway with shafts, round-headed
-  tower windows and a rose of tracery; a smithy's chimney over its hearth, a hood over the coals, its anvil solid at working height; a one-storey home's roof is in proportion to its walls), `blur.test.mjs` (far
+  tower windows and a rose of tracery; a smithy's chimney over its hearth, a hood over the coals, its anvil solid at working height; a one-storey home's roof is in proportion to its walls; homes limewashed in several colours, each still plaster;
+  about a third of the homes with a lantern by the door, lit at dusk; in a new world things by a home's walls, solid and clear
+  of doors, streets and passages, each drawn; a thatched home thatch all over its roof, no straw-coloured part drawn as tiles), `blur.test.mjs` (far
   land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;
