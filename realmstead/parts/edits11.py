@@ -972,3 +972,34 @@ r("""    const across=(p,q)=>{ const c=cityOf(p.x,p.z,10)||cityOf(q.x,q.z,10)||c
       for(let i=0;i<=n;i++){ const a=a0+da*i/n, x=c.x+Math.cos(a)*Rr, z=c.z+Math.sin(a)*Rr; out.push(...leg(px,pz,mobFloor(px,undefined,pz,0.4),x,z,()=>[{x,z}],6000)); px=x; pz=z; }
       out.push(...leg(px,pz,mobFloor(px,undefined,pz,0.4),q.x,q.z,()=>[q],6000)); return out; };""")
 r("""const mid=[]; for(let k=0;k<rr.length;k++){ const q=rr[k]; if(k&&Math.hypot(q.x-rr[k-1].x,q.z-rr[k-1].z)>10){ const p=rr[k-1]; mid.push(...leg(p.x,p.z,mobFloor(p.x,undefined,p.z,0.4),q.x,q.z,()=>across(p,q))); } else mid.push(q); }""","""const mid=[]; for(let k=0;k<rr.length;k++){ const q=rr[k]; if(k&&Math.hypot(q.x-rr[k-1].x,q.z-rr[k-1].z)>10){ const p=rr[k-1], sc=shutOn(p,q); mid.push(...(sc?round(sc,p,q):leg(p.x,p.z,mobFloor(p.x,undefined,p.z,0.4),q.x,q.z,()=>across(p,q)))); } else mid.push(q); }""")
+
+# A load takes down whatever of a realm's own stands in the way of its town (absorbStructs: a work, a hut or a fire within
+# 3 m and its own reach of the town's edge), as a town growing over it does; but a realm set its new buildings from 4 m
+# past its town's edge (aiSite: cityOf(x,z,3), on the town's round reach), so a market, a kiln, a lumber camp or a hut
+# reached over that line and was gone after a save and load (seed 4242: 26 of 193 places picked; seed 27182: ten such
+# standing after the bots' run, a new world's own claypit among them). One rule now says what stands in a town's way
+# (inWayOf), and a realm builds nowhere in any town's way
+r("""    const dx=s.x-c.x, dz=s.z-c.z;
+    if(!(c.grid?Math.max(Math.abs(dx),Math.abs(dz))<c.gS+lim:Math.hypot(dx,dz)<(c.Rf?c.Rf(Math.atan2(dz,dx)):c.R)+lim)) continue;""","""    if(!inWayOf(c,s.x,s.z,lim)) continue;""")
+r("""function absorbStructs(c){""","""// does (x,z) stand within lim of the town's edge or inside it (a square-built town by its square, any other by its wall)?
+function inWayOf(c,x,z,lim){ const dx=x-c.x, dz=z-c.z; return c.grid?Math.max(Math.abs(dx),Math.abs(dz))<c.gS+lim:Math.hypot(dx,dz)<(c.Rf?c.Rf(Math.atan2(dz,dx)):c.R)+lim; }
+function absorbStructs(c){""")
+r("""    if(wallNear(x,z,footR(type)+3)) continue;""","""    if(wallNear(x,z,footR(type)+3)) continue;
+    if(CITIES.some(c=>inWayOf(c,x,z,4+footR(type)*0.8))) continue;""")
+
+# The bots' save test said only "fires 62→61" (seed 27182), counted after ten more ticks of play, so neither what was lost
+# nor whether the load took it was known, and the run that found it was never seen again. It now names whatever the load
+# itself took down, each with the town in whose way it stood (absorbStructs' own reach, wayLim)
+r("""    const rad=tw?Math.max(TIERS[s.tier].col||0,TOWER_CLEAR[Math.min(s.tier,TOWER_CLEAR.length-1)]||2):footR(s.type)*0.8, lim=3+rad;""","""    const lim=wayLim(s);""")
+r("""function absorbStructs(c){""","""// how far past a town's edge a work, a hut or a fire of its realm is in the town's way: 3 m and its own reach
+function wayLim(s){ return 3+(s.type==='tower'?Math.max(TIERS[s.tier].col||0,TOWER_CLEAR[Math.min(s.tier,TOWER_CLEAR.length-1)]||2):footR(s.type)*0.8); }
+function absorbStructs(c){""")
+r("""    if(CITIES.some(c=>inWayOf(c,x,z,4+footR(type)*0.8))) continue;""","""    if(CITIES.some(c=>inWayOf(c,x,z,1+wayLim({type})))) continue;""")
+r("""    const s=JSON.parse(JSON.stringify(serialize())), px=player.x, pz=player.z, nT=towers.length, nC=CITIES.length, coins=inv.coins||0;
+    loadGame(s); await tick(10);
+    const bad=[]; if(Math.hypot(player.x-px,player.z-pz)>2) bad.push('you moved'); if(towers.length!==nT) bad.push('fires '+nT+'→'+towers.length);""","""    const s=JSON.parse(JSON.stringify(serialize())), px=player.x, pz=player.z, nT=towers.length, nC=CITIES.length, coins=inv.coins||0, was=structs.slice();
+    loadGame(s); const nT1=towers.length, gone=was.filter(o=>!structById.has(o.id)); await tick(10);
+    const lostAs=o=>{ const c=CITIES.find(c=>c.t&&c.t.fac===o.fac&&inWayOf(c,o.x,o.z,wayLim(o)));
+      return (o.type==='tower'?'fire #'+o.id+' ('+TIERS[o.tier].name+')':o.type+' #'+o.id)+' of '+(facById[o.fac]?facById[o.fac].name:'no realm')+' at '+Math.round(o.x)+','+Math.round(o.z)+(c?' in the way of '+townName(c):''); };
+    const bad=[]; if(Math.hypot(player.x-px,player.z-pz)>2) bad.push('you moved'); if(nT1!==nT) bad.push('fires '+nT+'→'+nT1);
+    if(gone.length) bad.push('the load took down '+gone.slice(0,6).map(lostAs).join('; ')+(gone.length>6?' and '+(gone.length-6)+' more':''));""")

@@ -125,3 +125,45 @@ test('a realm sets its new buildings clear of its realm wall: no wall runs throu
   assert.equal(r.n, 0, 'new buildings a realm wall runs through (of ' + r.sites + ' places picked): ' + JSON.stringify(r.out));
   assert.deepEqual(errors, []);
 });
+
+// Found by the bots on seed 27182: a save and load lost a fire ("fires 62→61"). Loading takes down whatever of a realm's own
+// stands in the way of its town's walls (absorbStructs: within 3 m and the building's reach of the town's edge), as a town
+// that grows over it does; a realm set its new buildings from 4 m past its town's edge, so a lumber camp, a hut or a market
+// reached over the wall's line and was gone after a load (seed 27182: ten such after the bots' run).
+test('what a realm builds stays through a save and load: none of it stands where its own town would take it down', async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, WORK = ['farm', 'market', 'forge', 'sawmill', 'kiln', 'lumber', 'mine', 'claypit'];
+    const facs = [...new Set(R.towers.filter(t => t.fac && t.r > 0 && t.fac !== P.fac).map(t => t.fac))], placed = [];
+    const ids0 = new Set(R.structs.map(s => s.id));
+    for (const fac of facs) for (const type of [...WORK, 'hut']) for (let k = 0; k < 12; k++) {
+      const s = R.aiSite({ id: fac }, type); if (!s) continue;
+      const b = R.mp.addStruct(type, s.x, s.z, Object.assign(type === 'hut' ? { fac } : { fac, workers: [] }, s.extra)); if (b) placed.push({ id: b.id, type, fac, x: Math.round(s.x), z: Math.round(s.z) }); }
+    const save = JSON.parse(JSON.stringify(R.serialize())); R.loadGame(save);
+    const now = new Set(R.structs.map(s => s.id)), lost = placed.filter(p => !now.has(p.id)), before = [...ids0].filter(id => !now.has(id)).length;
+    return { facs, placed: placed.length, lost: lost.length, some: lost.slice(0, 8), lostOfBefore: before };
+  });
+  assert.ok(r.facs.length >= 2 && r.placed >= 100, 'realms and the buildings they set down: ' + JSON.stringify(r));
+  assert.equal(r.lost, 0, 'buildings a save and load took down (of ' + r.placed + '): ' + JSON.stringify(r));
+  assert.deepEqual(errors, []);
+});
+
+// The bots' save test said only "fires 62→61" (seed 27182) and counted after ten more ticks of play, so what was lost, and
+// whether the load took it, was never known. It now names whatever the load itself took down, and the town in whose way it stood
+test("the bots' save test names what a load took down, and the town it stood in the way of", async () => {
+  const r = await page.evaluate(async () => {
+    const R = realmstead, P = R.player, c = R.cities.find(c => c.t && c.t.fac && c.t.fac !== P.fac && !c.grid && c.kind === 'village');
+    const at = (a, d) => ({ x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d });
+    const p1 = at(1.1, c.R + 2), p2 = at(1.6, c.R + 2);
+    const t = R.mp.addStruct('tower', p1.x, p1.z, { fac: c.t.fac, tier: 0, noClear: true });
+    const m = R.mp.addStruct('market', p2.x, p2.z, { fac: c.t.fac, workers: [], noClear: true });
+    const rep = await R.bots.run({ tests: ['save'], fresh: false });
+    const s = rep.results.find(x => x.test === 'save');
+    const c2 = R.cities.find(o => Math.hypot(o.x - c.x, o.z - c.z) < 1);   // the town as the load made it again
+    return { id: t.id, mid: m.id, town: R.townName(c2), ok: s.ok, info: s.info };
+  });
+  assert.equal(r.ok, false, JSON.stringify(r));
+  assert.match(r.info, new RegExp('fire #' + r.id + '\\b'), JSON.stringify(r));
+  assert.match(r.info, new RegExp('market #' + r.mid + '\\b'), JSON.stringify(r));
+  assert.ok(r.info.includes(r.town), JSON.stringify(r));
+  assert.deepEqual(errors, []);
+});

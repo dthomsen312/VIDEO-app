@@ -4838,14 +4838,17 @@ function relayStep(budget){
 // (v114) nothing of a realm's own stands in the way of its town's walls: a kingdom's outlying watch-fire, work or hut
 // that the town has grown over, or that was lit on the line of its wall, is taken down and its workers freed to find
 // other work; the kingdom builds again outside. Never a player's own building, a capital, or another town's seat.
+// does (x,z) stand within lim of the town's edge or inside it (a square-built town by its square, any other by its wall)?
+function inWayOf(c,x,z,lim){ const dx=x-c.x, dz=z-c.z; return c.grid?Math.max(Math.abs(dx),Math.abs(dz))<c.gS+lim:Math.hypot(dx,dz)<(c.Rf?c.Rf(Math.atan2(dz,dx)):c.R)+lim; }
+// how far past a town's edge a work, a hut or a fire of its realm is in the town's way: 3 m and its own reach
+function wayLim(s){ return 3+(s.type==='tower'?Math.max(TIERS[s.tier].col||0,TOWER_CLEAR[Math.min(s.tier,TOWER_CLEAR.length-1)]||2):footR(s.type)*0.8); }
 function absorbStructs(c){
   if(!c||!c.t||!c.t.fac||net.guest()) return 0; const fac=c.t.fac; let n=0;
   for(const s of structs.slice()){
     if(s===c.t||s.fac!==fac||s.owner||s.isCapital||s.city) continue;
     const tw=s.type==='tower'; if(!tw&&!WORK_IDS.has(s.type)&&s.type!=='hut') continue;
-    const rad=tw?Math.max(TIERS[s.tier].col||0,TOWER_CLEAR[Math.min(s.tier,TOWER_CLEAR.length-1)]||2):footR(s.type)*0.8, lim=3+rad;
-    const dx=s.x-c.x, dz=s.z-c.z;
-    if(!(c.grid?Math.max(Math.abs(dx),Math.abs(dz))<c.gS+lim:Math.hypot(dx,dz)<(c.Rf?c.Rf(Math.atan2(dz,dx)):c.R)+lim)) continue;
+    const lim=wayLim(s);
+    if(!inWayOf(c,s.x,s.z,lim)) continue;
     if(s.workers) for(const m of s.workers) if(m.job===s){ m.job=null; m.working=false; m.cpath=null; if(m.toolMesh){ m.rig.handR.remove(m.toolMesh); m.toolMesh=null; } }
     removeStruct(s); n++;
   }
@@ -11764,6 +11767,7 @@ function aiSite(F,type){
     } else { const c=TIERS[t.tier].col, a=Math.random()*6.283, farm=type==='farm', lo=t.city?t.city.R+(farm?12:4):farm?Math.max(c+5,t.r*0.55):c+5, hi=t.city?t.r-3:farm?t.r-4:t.r*0.72, d=lo+Math.random()*Math.max(3,hi-lo); x=t.x+Math.cos(a)*d; z=t.z+Math.sin(a)*d; }
     const h=groundAt(x,z); if(h<1.2||ownerAt(x,z)!==F.id||(CITIES.length&&cityOf(x,z,3))) continue;
     if(wallNear(x,z,footR(type)+3)) continue;
+    if(CITIES.some(c=>inWayOf(c,x,z,1+wayLim({type})))) continue;
     const sl=slopeAt(x,z); if(sl>(type==='farm'?0.3:0.55)) continue;
     if(structs.some(s=>s.type!=='vent'&&s!==extra.cave&&Math.hypot(s.x-x,s.z-z)<(s.type==='tower'?TOWER_CLEAR[s.tier]+footR(type)*0.8+1:(BSIZE[s.type]?footR(s.type)*0.8:2)+footR(type)*0.8+1))) continue;
     if(onRoad(x,z,Math.min(4,footR(type)*0.8))||(type!=='cavemine'&&featAt(x,z))) continue;
@@ -17576,9 +17580,12 @@ const BOTS=(()=>{
   };
   T.save=async()=>{
     say('Saving and loading');
-    const s=JSON.parse(JSON.stringify(serialize())), px=player.x, pz=player.z, nT=towers.length, nC=CITIES.length, coins=inv.coins||0;
-    loadGame(s); await tick(10);
-    const bad=[]; if(Math.hypot(player.x-px,player.z-pz)>2) bad.push('you moved'); if(towers.length!==nT) bad.push('fires '+nT+'→'+towers.length); if(CITIES.length!==nC) bad.push('cities '+nC+'→'+CITIES.length); if((inv.coins||0)!==coins) bad.push('coins changed');
+    const s=JSON.parse(JSON.stringify(serialize())), px=player.x, pz=player.z, nT=towers.length, nC=CITIES.length, coins=inv.coins||0, was=structs.slice();
+    loadGame(s); const nT1=towers.length, gone=was.filter(o=>!structById.has(o.id)); await tick(10);
+    const lostAs=o=>{ const c=CITIES.find(c=>c.t&&c.t.fac===o.fac&&inWayOf(c,o.x,o.z,wayLim(o)));
+      return (o.type==='tower'?'fire #'+o.id+' ('+TIERS[o.tier].name+')':o.type+' #'+o.id)+' of '+(facById[o.fac]?facById[o.fac].name:'no realm')+' at '+Math.round(o.x)+','+Math.round(o.z)+(c?' in the way of '+townName(c):''); };
+    const bad=[]; if(Math.hypot(player.x-px,player.z-pz)>2) bad.push('you moved'); if(nT1!==nT) bad.push('fires '+nT+'→'+nT1);
+    if(gone.length) bad.push('the load took down '+gone.slice(0,6).map(lostAs).join('; ')+(gone.length>6?' and '+(gone.length-6)+' more':'')); if(CITIES.length!==nC) bad.push('cities '+nC+'→'+CITIES.length); if((inv.coins||0)!==coins) bad.push('coins changed');
     return {ok:!bad.length, info:bad.join(', ')||'everything came back'};
   };
   T.perf=async()=>{

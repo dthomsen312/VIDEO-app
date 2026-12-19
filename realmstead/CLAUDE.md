@@ -107,6 +107,11 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   building's reach and 3 m more, `wallNear`): a town fire's claim reaches 16 m past the town and the wall stands on its
   edge, so farms went across the wall at every walled town (seeds 4242 and 31337: about one place in six across a wall),
   and the bots stood stuck between one and the wall.
+  A load takes down whatever of a realm's own stands in its town's way (`absorbStructs`: within 3 m and its own reach,
+  `wayLim`, of the town's edge, `inWayOf`), as a town growing over it does, and a realm now builds nowhere in a town's way
+  (`aiSite`, with a metre to spare): it set buildings from 4 m past the town's round reach, so markets, kilns, lumber camps
+  and huts reached over that line and were gone after a save and load (seed 4242: 26 of 193 places picked). The bots' save
+  test names whatever the load itself took down, and the town in whose way it stood (seed 27182 said only "fires 62→61").
   Past a town whose gates shut on them, the bots' long walks go round it (`BOTS.route`: a ring between the town's wall
   and the realm wall, `townReach` and 6 m more, a short step search from point to point) where the roads give no way
   round: the roads meet at a great city, so with a fire of its own the bot went in at one gate and out at another, and
@@ -173,7 +178,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   closed seen from under it), `start.test.mjs` (a village grows round a fire
   lit at the start or 22 m off; no realm's town, at the start or founded in play, crowds a fire that has no town yet;
   good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
-  own town as its fire burns low; an AI realm's new buildings stand clear of its realm wall), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
+  own town as its fire burns low; an AI realm's new buildings stand clear of its realm wall, and stay through a save and
+  load; the bots' save test names what a load took down), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
   the whole way; a ride to a far town sets the bot down on a road that leads into it; a walk past a great city whose gates are shut on
   the bot goes round it), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`
   (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in; nothing unseen
