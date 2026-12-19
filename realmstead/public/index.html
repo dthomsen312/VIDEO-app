@@ -17317,6 +17317,7 @@ const BOTS=(()=>{
   async function tick(n){
     for(let i=0;i<(n||1);i++){
       if(stopReq) throw new Error('stopped');
+      if(player&&player.alive&&player.food<20){ log('meal',{food:Math.round(player.food),x:Math.round(player.x),z:Math.round(player.z)}); player.food=100; }
       if(watching) await new Promise(r=>requestAnimationFrame(()=>r()));
       else { if(running) update(DT); if(++simN%10===0) render(DT); if(simN%90===0) await new Promise(r=>setTimeout(r,0)); }
     }

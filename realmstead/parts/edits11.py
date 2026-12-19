@@ -929,3 +929,10 @@ r("""diffuseColor.rgb=sqrt(gt*t.rgb*t.rgb*mix(3.6,5.6,vH)*mix(0.82,1.2,vnz(vClay
 r("""uA:{value:1},uGF:PAINTU.gf};""","""uA:{value:1},uGF:PAINTU.gf,uCK:{value:new THREE.Vector4(1.8,1.8,2.6,0.35)}};""")
 # the land under a corn plot's green rows (shoots, peas) tinted as the wild grass's is, the tufts on it drawn as the grass
 r("""if(fl){ fieldColor(fl,tmpC,info[o+3]); if(fl.B.kind===1||fl.B.kind===2||fl.B.kind===5) gv=0; } }""","""if(fl){ fieldColor(fl,tmpC,info[o+3]); if(fl.B.kind===1||fl.B.kind===5||(fl.B.kind===2&&!cropTuft(fl).g)) gv=0; } }""")
+
+# The bots never ate: a whole run (half an hour of play and more) starved you in the safety test, a death no play would
+# come to, raised and logged. A hungry bot stops to eat, as you would (food under 20: a meal, logged)
+r("""      if(stopReq) throw new Error('stopped');
+      if(watching) await new Promise(r=>requestAnimationFrame(()=>r()));""","""      if(stopReq) throw new Error('stopped');
+      if(player&&player.alive&&player.food<20){ log('meal',{food:Math.round(player.food),x:Math.round(player.x),z:Math.round(player.z)}); player.food=100; }
+      if(watching) await new Promise(r=>requestAnimationFrame(()=>r()));""")

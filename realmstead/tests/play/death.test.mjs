@@ -101,3 +101,16 @@ test('a bot test that finds you fallen raises you first, and the report says so'
   assert.equal(r.alive, true);
   assert.deepEqual(errors, []);
 });
+
+// the bots never ate: a whole run (half an hour of play and more) starved you in the safety test, and the report
+// showed a death that no play would have come to; a hungry bot stops to eat, as you would
+test('a hungry bot stops to eat: a run begun nearly starving never starves', { timeout: 120000 }, async () => {
+  const r = await page.evaluate(async () => {
+    const R = realmstead, P = R.player; if (!P.alive) R.respawn(); P.food = 2; P.hp = 100;
+    const rep = await R.bots.run({ fresh: false, tests: ['fight'] });
+    return { meals: rep.events.filter(e => e.kind === 'meal').length, deaths: rep.events.filter(e => e.kind === 'death').length, food: Math.round(P.food), alive: P.alive };
+  });
+  assert.ok(r.meals >= 1, 'the bot stopped to eat: ' + JSON.stringify(r));
+  assert.ok(r.food > 50 && r.alive && r.deaths === 0, 'fed and on its feet: ' + JSON.stringify(r));
+  assert.deepEqual(errors, []);
+});

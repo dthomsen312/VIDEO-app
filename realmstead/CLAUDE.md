@@ -97,7 +97,8 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   before if all of those fail. Until its way comes an army keeps its place (`a._rj`), then goes on from the point of its
   way nearest where it stands. The bots raise a fallen player before their next test and log it (a `death` event
   with `before`): the drill heals but never raised one, so no troops came. A death names what killed you (`die` sets
-  `player.cause`; a fall into the deep kept the last blow's, so the bots blamed a wolf from minutes before).
+  `player.cause`; a fall into the deep kept the last blow's, so the bots blamed a wolf from minutes before). A hungry
+  bot stops to eat (food under 20 in the bots' `tick`: a `meal` event): they never ate, so a whole run starved you.
   The tour's ride to a far town sets one down on a road that leads into the town (`dropOff`: one with a point in it), not
   the nearest road in a ring round it, which can be one that only passes by (seed 27182: 100 m from a gate, 4.2 km by
   the roads).
@@ -155,7 +156,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   at the opening, no dark disc of grass round you; in play no paler band where the thick grass ends; a corn plot's
   crop round you in the plot's own colour through the year; all read from the drawn frame),
   `death.test.mjs` (where you rise again; a death that is no blow names itself; a bot test that finds you
-  fallen raises you first), `smoke.test.mjs` (chimney smoke, near and from 400 m),
+  fallen raises you first; a hungry bot stops to eat), `smoke.test.mjs` (chimney smoke, near and from 400 m),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
   closed seen from under it), `start.test.mjs` (a village grows round a fire
   lit at the start or 22 m off; no realm's town, at the start or founded in play, crowds a fire that has no town yet;
