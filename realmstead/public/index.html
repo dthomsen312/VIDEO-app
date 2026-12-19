@@ -807,7 +807,7 @@ const HAZE_GLSL=`{
  float sd=saturate(dot(rd,uSunD)); vec3 hc=fogColor*fogColor*vec3(0.62,0.80,1.02)+uSunC*(pow(sd,6.0)*0.16+pow(sd,48.0)*0.2); gl_FragColor.rgb=mix(gl_FragColor.rgb,hc,saturate(hz));
 #endif
  gl_FragColor.rgb=sqrt(max(gl_FragColor.rgb,0.0)); }`;
-const PAINTU={snow:{value:new THREE.Vector4(0,0,0,0)},cloud:{value:new THREE.Vector4(0,0,0,0)},wall:{value:new THREE.Vector4(0.18,0.8,0.28,0.9)},night:{value:0}};
+const PAINTU={gf:{value:new THREE.Vector4(1,1,1,0)},snow:{value:new THREE.Vector4(0,0,0,0)},cloud:{value:new THREE.Vector4(0,0,0,0)},wall:{value:new THREE.Vector4(0.18,0.8,0.28,0.9)},night:{value:0}};
 function surfUniforms(sh){ Object.assign(sh.uniforms,{uCloud:PAINTU.cloud,uWall:PAINTU.wall,uNight:PAINTU.night,uSnow:PAINTU.snow,tA:TEXU.tA,tN:TEXU.tN,tMean:TEXU.tMean,uSunD:TEXU.uSunD,uSunC:TEXU.uSunC,uHaze:TEXU.uHaze,uWin:TEXU.uWin}); }
 function clayShader(sh){
   sh.vertexShader='attribute float surf;\nvarying float vSurf;\nvarying vec3 vClayP;\nvarying vec3 vClayN;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n{ vec4 cp=vec4(transformed,1.0); vec3 cn=objectNormal;\n#ifdef USE_INSTANCING\ncp=instanceMatrix*cp; cn=mat3(instanceMatrix)*cn;\n#endif\nvClayP=(modelMatrix*cp).xyz; vClayN=mat3(modelMatrix)*cn; vSurf=surf; }');
@@ -825,10 +825,10 @@ function clayShader(sh){
 // grain of one stands through the other; cobbles in the towns and trodden earth on the roads
 const LAND_GLSL=`
 varying float vPave;
-vec3 gA; vec2 gN; float gW, gR, gH;
+uniform vec4 uGF; varying float vGrow; vec3 gA; vec2 gN; float gW, gR, gH, gG;
 void lay(float L,vec2 uv,vec4 g,float w,vec3 c2,float keep,float rough,float bump,float fk){
   vec3 a=textureGrad(tA,vec3(uv,L),g.xy,g.zw).rgb, n=textureGrad(tN,vec3(uv,L),g.xy,g.zw).rgb; if(fk>0.02) a=mix(a,textureGrad(tA,vec3(uv*0.173+0.37,L),g.xy*0.173,g.zw*0.173).rgb,fk);
-  float hw=w*(0.08+n.b*n.b+0.15*w); gA+=tinted(a,L,c2,keep)*hw; gN+=(n.xy*2.0-1.0)*bump*hw; gH+=n.b*hw; gR+=rough*hw; gW+=hw; }
+  float hw=w*(0.08+n.b*n.b+0.15*w); gA+=tinted(a,L,c2,keep)*hw; gN+=(n.xy*2.0-1.0)*bump*hw; gH+=n.b*hw; gR+=rough*hw; gW+=hw; if(L<0.5||abs(L-2.0)<0.5) gG+=hw; }
 void landSurface(inout vec3 c){
   vec3 N=normalize(vClayN), p=vClayP, dx=dFdx(p), dy=dFdy(p); float dist=1.0/gl_FragCoord.w, fk=smoothstep(9.0,55.0,dist)*0.62;
   float n1=vnz(p.xz*0.045+3.0), n2=vnz(p.xz*0.19+9.0), n3=vnz(p.xz*0.9+1.0), mac=0.74+0.34*n1+0.18*n2; vec3 c2=c*c;
@@ -837,11 +837,11 @@ void landSurface(inout vec3 c){
   float slope=N.y+(n2-0.5)*0.16+(n3-0.5)*0.07, wR=1.0-smoothstep(0.66,0.8,slope), road=clamp(-vPave,0.0,1.0), pave=clamp(vPave,0.0,1.0);
   road=smoothstep(0.3,0.62,road+(n3-0.5)*0.5*step(0.02,road)); pave=smoothstep(0.34,0.6,pave+(n3-0.5)*0.35*step(0.02,pave));
   float steep=1.0-smoothstep(0.72,0.86,N.y+(n2-0.5)*0.2+(n3-0.5)*0.08); if(wS>0.01){ wR=max(wR,wS*steep); c2=mix(c2,vec3(0.20,0.185,0.175),wS*wR); } wS*=1.0-wR;
-  gA=vec3(0.0); gN=vec2(0.0); gW=0.0001; gR=0.0; gH=0.0; float flatK=1.0-wR;
+  gA=vec3(0.0); gN=vec2(0.0); gW=0.0001; gR=0.0; gH=0.0; gG=0.0; float flatK=1.0-wR;
   vec2 u=p.xz*vec2(1.0,1.0); vec4 g=vec4(dx.xz,dy.xz);
   if(flatK>0.01){
     float fr=wG*smoothstep(0.35,0.75,n1*0.5+n2*0.45+smoothstep(0.52,0.42,c.g)*smoothstep(0.3,0.22,c.b)*0.55)*(1.0-road)*(1.0-pave), gr=wG-fr*0.75, bare=wB*(1.0-road)*(1.0-pave), sand=smoothstep(0.62,0.78,c.r)*smoothstep(0.36,0.5,br);
-    vec3 gc=mix(c2*vec3(1.08,0.96,0.66),c2*vec3(0.66,0.86,0.66),n2)*mac*0.86;
+    vec3 gc=mix(c2*vec3(1.08,0.96,0.66),c2*vec3(0.66,0.86,0.66),n2)*mac*0.86*mix(vec3(1.0),uGF.xyz,vGrow);
     float op=(1.0-road)*(1.0-pave);
     if(gr*op>0.01) lay(0.0,u*0.46,g*0.46,gr*op,gc,0.16,0.88,0.8,fk);
     if(fr>0.01) lay(2.0,u*0.34,g*0.34,fr*1.1,gc*vec3(1.5,1.02,0.9),0.5,0.92,1.0,fk);
@@ -860,10 +860,10 @@ void landSurface(inout vec3 c){
     float st=vnz(vec2(p.y*0.16+n1*2.2,3.0))*0.65+vnz(vec2(p.y*0.5+n2*1.6,7.0))*0.35; R*=0.66+0.62*st; R=mix(R,R*vec3(1.12,0.98,0.84),smoothstep(0.45,0.7,vnz(vec2(p.y*0.07+n1,11.0))));
     // moss and grass hold on wherever a ledge is flat enough
     float ledge=smoothstep(0.5,0.72,slope+rh*0.25)*wG; R=mix(R,A,ledge*0.8);
-    float k=smoothstep(0.0,1.0,clamp(wR*1.5+(rh-0.5)*0.7*wR*(1.0-wR)*4.0-0.25,0.0,1.0)); A=mix(A,R,k); nw=normalize(mix(nw,normalize(N+rn*0.85),k)); ro=mix(ro,0.86,k); hh=mix(hh,rh,k); }
+    float k=smoothstep(0.0,1.0,clamp(wR*1.5+(rh-0.5)*0.7*wR*(1.0-wR)*4.0-0.25,0.0,1.0)); A=mix(A,R,k); gG*=1.0-k; nw=normalize(mix(nw,normalize(N+rn*0.85),k)); ro=mix(ro,0.86,k); hh=mix(hh,rh,k); }
   // wet ground by the water's edge
   float wet=1.0-smoothstep(0.12,0.75+0.4*n2,p.y); A*=mix(1.0,0.52,wet); ro=mix(ro,0.4,wet); sSpec=mix(0.03,0.05,wet);
-  sAO=mix(0.6,1.0,smoothstep(0.0,0.5,hh)); sRough=ro; sWN=nw; sOn=1.0; c=sqrt(max(A,0.0)); }
+  sAO=mix(0.6,1.0,smoothstep(0.0,0.5,hh)); sRough=ro; sWN=nw; sOn=1.0; sTrans=gG/gW*uGF.w*vGrow; c=sqrt(max(A,0.0)); }
 `;
 const FACE_ROUND=0.12;
 // ---- the plants and rocks: shapes unpacked once, each in four levels of detail ----
@@ -1808,7 +1808,7 @@ const DIRT_GLSL=`
   diffuseColor.rgb=mix(diffuseColor.rgb*vec3(0.74,0.96,0.6),diffuseColor.rgb,vg);`;
 const terrainMat=toonMat({vertexColors:true});
 // the ground has a grain of its own: soft blotches a stride across and a fine speckle underfoot (fading with distance)
-const landShader=sh=>{ clayShader(sh); sh.vertexShader='attribute float pave;\nvarying float vPave;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvPave=pave;'); sh.fragmentShader=sh.fragmentShader.replace('void main() {',LAND_GLSL+'\nvoid main() {').replace('claySurface(diffuseColor.rgb);','landSurface(diffuseColor.rgb);').replace('if(vSurf<0.5){','if(false){'); };
+const landShader=sh=>{ clayShader(sh); sh.uniforms.uGF=PAINTU.gf; sh.vertexShader='attribute float pave;\nattribute float grow;\nvarying float vPave;\nvarying float vGrow;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvPave=pave; vGrow=grow;'); sh.fragmentShader=sh.fragmentShader.replace('void main() {',LAND_GLSL+'\nvoid main() {').replace('claySurface(diffuseColor.rgb);','landSurface(diffuseColor.rgb);').replace('if(vSurf<0.5){','if(false){'); };
 terrainMat.onBeforeCompile=landShader;
 terrainMat.extensions={derivatives:true};
 terrainMat.customProgramCacheKey=()=>'terrainGrain';
@@ -2365,7 +2365,7 @@ function* terrainGen(c){
   const nf=fcell.length;
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
-  geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(nf*9),3)); geo.setAttribute('pave',new THREE.BufferAttribute(new Float32Array(nf*3),1));   // (v118) pave: 1 where a town's streets and squares are, for the cobbles
+  geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(nf*9),3)); geo.setAttribute('pave',new THREE.BufferAttribute(new Float32Array(nf*3),1)); geo.setAttribute('grow',new THREE.BufferAttribute(new Float32Array(nf*3),1));   // (v118) pave: 1 where a town's streets and squares are, for the cobbles
   geo.computeVertexNormals(); yield; yield* smoothNormalsGen(geo); geo.computeBoundingSphere();
   const mesh=new THREE.Mesh(geo,terrainMat); mesh.receiveShadow=true; mesh.castShadow=true;
   return {terrain:mesh,info,fcell,nf,center:new THREE.Vector3(c.cx*CHUNK+CHUNK/2,(hmax+hmin)/2,c.cz*CHUNK+CHUNK/2),radius:CHUNK*0.75+Math.max(10,(hmax-hmin)/2+4)};
@@ -2454,7 +2454,7 @@ function rockColor(reg,depth,r,out){
 function colorChunk(c){ const key=SB.key+'|'+claimVersion; colorRun(c,c); c.colorKey=key; }
 function colorRun(c,T){ const g=colorGen(c,T); while(!g.next().done); }
 function* colorGen(c,T){
-  const info=T.info, a=T.terrain.geometry.attributes.color.array, pos=T.terrain.geometry.attributes.position.array;
+  const info=T.info, a=T.terrain.geometry.attributes.color.array, pos=T.terrain.geometry.attributes.position.array, GA=T.terrain.geometry.attributes.grow, gw=GA?GA.array:new Float32Array(T.nf*3);
   const x0=c.cx*CHUNK, z0=c.cz*CHUNK;
   const near=claimCircles().filter(t=>{ const r=t.r+2; return t.x+r>x0&&t.x-r<x0+CHUNK&&t.z+r>z0&&t.z-r<z0+CHUNK; });
   const cityNear=CITIES.filter(cc=>{ const r=cc.R+14; return cc.x+r>x0&&cc.x-r<x0+CHUNK&&cc.z+r>z0&&cc.z-r<z0+CHUNK; });
@@ -2463,7 +2463,7 @@ function* colorGen(c,T){
   const N=T.nf, trailF=new Uint8Array(N);
   for(let f=0;f<N;f++){
     if((f&255)===255) yield;
-    const o=f*6, kind=info[o+5];
+    const o=f*6, kind=info[o+5]; let gv=0;
     if(kind===1){ rockColor(info[o+4],info[o],info[o+3],tmpC); }
     else if(kind===2){ tmpC.copy(EARTH_C).multiplyScalar(0.9+info[o+3]*0.18); }
     else {
@@ -2483,14 +2483,15 @@ function* colorGen(c,T){
       // (v184, the critic of the city views: "a golf-course lawn ... a model village on a carpet"; the reference: a
       // sun-baked city on sandy ground) inside a city's walls the open ground is part trodden dust, more in some places
       // than others; a village keeps its green
-      if(cityNear.length&&!isPath&&info[o+1]>0.8) for(const cc of cityNear){ if(cc.kind==='village'||cc.site) continue; const dx=fpx-cc.x, dz=fpz-cc.z; if(dx*dx+dz*dz<cc.R*cc.R){ tmpC.lerp(CITY_DUST,0.26+0.3*vnoise(fpx/5.5,fpz/5.5,61)); break; } }
+      gv=isPath?0:mdwDensity(info[o+4],info[o])*smooth(0.72,0.86,info[o+1]);
+      if(cityNear.length&&!isPath&&info[o+1]>0.8) for(const cc of cityNear){ if(cc.kind==='village'||cc.site) continue; const dx=fpx-cc.x, dz=fpz-cc.z; if(dx*dx+dz*dz<cc.R*cc.R){ tmpC.lerp(CITY_DUST,0.26+0.3*vnoise(fpx/5.5,fpz/5.5,61)); gv=0; break; } }
       // (world version 15) worked land: ploughed earth, corn by its season, fallow and pasture
-      if(GEN>=15&&!isPath&&CITIES.length&&info[o]>1.5&&info[o+1]>0.8){ const fl=fieldAt(fpx,fpz); if(fl) fieldColor(fl,tmpC,info[o+3]); }
+      if(GEN>=15&&!isPath&&CITIES.length&&info[o]>1.5&&info[o+1]>0.8){ const fl=fieldAt(fpx,fpz); if(fl){ fieldColor(fl,tmpC,info[o+3]); if(fl.B.kind===1||fl.B.kind===2||fl.B.kind===5) gv=0; } }
       // (v124, the critic: "evenly spaced salmon polygons" at every wall's foot) trodden earth round a house is painted into
       // the ground itself: bare within a stride of the wall, shading off into the grass, in place of the flat patches laid there
       if(hsNear.length&&!isPath&&info[o+1]>0.8){ let k=0;
         for(const hh of hsNear){ const dx=fpx-hh.x, dz=fpz-hh.z; if(Math.abs(dx)+Math.abs(dz)>hh.w+hh.d+4) continue; const cs=Math.cos(hh.ry), sn=Math.sin(hh.ry), lx=Math.abs(dx*cs-dz*sn)-hh.w/2, lz=Math.abs(dx*sn+dz*cs)-hh.d/2, dd=Math.hypot(Math.max(lx,0),Math.max(lz,0)); if(dd<1.9) k=Math.max(k,1-dd/1.9); }
-        if(k>0) tmpC.lerp(APRON_C,Math.min(1,0.85*k*(0.45+1.1*vnoise(fpx/3.1,fpz/3.1,57)))); }   // (uneven: wide and bare here, a thin line there)
+        if(k>0){ const am=Math.min(1,0.85*k*(0.45+1.1*vnoise(fpx/3.1,fpz/3.1,57))); tmpC.lerp(APRON_C,am); gv*=1-am; } }   // (uneven: wide and bare here, a thin line there)
       if(near.length&&info[o]>0.2){
         const px=(pos[f*9]+pos[f*9+3]+pos[f*9+6])/3, pz=(pos[f*9+2]+pos[f*9+5]+pos[f*9+8])/3;
         let best=null,s1=1;
@@ -2498,15 +2499,15 @@ function* colorGen(c,T){
         if(best&&facById[best.fac]) tmpC.lerp(facById[best.fac].col3,0.08);
       }
     }
-    for(let v=0;v<3;v++){ a[f*9+v*3]=tmpC.r; a[f*9+v*3+1]=tmpC.g; a[f*9+v*3+2]=tmpC.b; }
+    for(let v=0;v<3;v++){ a[f*9+v*3]=tmpC.r; a[f*9+v*3+1]=tmpC.g; a[f*9+v*3+2]=tmpC.b; gw[f*3+v]=gv; }
   }
   yield;
   // soft ground: each corner takes mostly the average of the triangles that meet there, so the land shades in
   // gentle gradients instead of a patchwork of triangles
   { const n=N*3, acc=new Map(), ks=new Int32Array(n);
-    for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const k=ks[i]=(Math.round(pos[i*3]*8)*73856093)^(Math.round(pos[i*3+1]*8)*19349663)^(Math.round(pos[i*3+2]*8)*83492791); let s=acc.get(k); if(!s){ s=[0,0,0,0]; acc.set(k,s); } s[0]+=a[i*3]; s[1]+=a[i*3+1]; s[2]+=a[i*3+2]; s[3]++; }
+    for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const k=ks[i]=(Math.round(pos[i*3]*8)*73856093)^(Math.round(pos[i*3+1]*8)*19349663)^(Math.round(pos[i*3+2]*8)*83492791); let s=acc.get(k); if(!s){ s=[0,0,0,0,0]; acc.set(k,s); } s[0]+=a[i*3]; s[1]+=a[i*3+1]; s[2]+=a[i*3+2]; s[3]++; s[4]+=gw[i]; }
     yield;
-    for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const s=acc.get(ks[i]); a[i*3]=a[i*3]*0.06+s[0]/s[3]*0.94; a[i*3+1]=a[i*3+1]*0.06+s[1]/s[3]*0.94; a[i*3+2]=a[i*3+2]*0.06+s[2]/s[3]*0.94; } }   // (v124) almost wholly the average now (was three quarters): with the brush filter gone, the quarter each triangle kept of its own shade showed on a flat lawn as pale and dark triangles
+    for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const s=acc.get(ks[i]); a[i*3]=a[i*3]*0.06+s[0]/s[3]*0.94; a[i*3+1]=a[i*3+1]*0.06+s[1]/s[3]*0.94; a[i*3+2]=a[i*3+2]*0.06+s[2]/s[3]*0.94; gw[i]=s[4]/s[3]; } }   // (v124) almost wholly the average now (was three quarters): with the brush filter gone, the quarter each triangle kept of its own shade showed on a flat lawn as pale and dark triangles
   // (v118) which ground is a town's paving, for the cobbles: 1 on streets and squares, softened at the edges the
   // way the colours are, so the setts thin out into the grass instead of stopping on a triangle's edge
   // (v157, backlog (f) DIRT ROADS: "a flat tan band") a dirt road or worn path is marked below nought (-1), so the same
@@ -2522,7 +2523,7 @@ function* colorGen(c,T){
           // (v125) wholly the average: when each triangle kept a quarter of its own value the paving's edge jumped at every triangle's side, and the critic saw "straight mesh-triangle lines" along every path
           for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const s=acc.get(ks[i]); pv[i]=s[0]/s[1]; } } }
       pa.needsUpdate=true; } }
-  T.terrain.geometry.attributes.color.needsUpdate=true;
+  T.terrain.geometry.attributes.color.needsUpdate=true; if(GA) GA.needsUpdate=true;
 }
 const dummy=new THREE.Object3D(), ZERO=new THREE.Matrix4().makeScale(0,0,0);
 const MESH_KEYS=['trunk','dec','decB','decC','pine','rock','bush','fiber','shroom','log','clay','wheat','palm','jungle','cactus','willow','acacia','ice'];
@@ -2779,7 +2780,7 @@ FARL.mat.onBeforeCompile=sh=>{ landShader(sh); Object.assign(sh.uniforms,FARL.U)
 FARL.mat.customProgramCacheKey=()=>'farland';
 const farRingR=i=>FARL.R0*Math.pow(FARL.R1/FARL.R0,i/(FARL.RINGS-1));
 function farLandStart(cx,cz){
-  const n=FARL.RINGS*FARL.SEG+1; FARL.job={cx,cz,k:0,n,pos:new Float32Array(n*3),col:new Float32Array(n*3)};
+  const n=FARL.RINGS*FARL.SEG+1; FARL.job={cx,cz,k:0,n,pos:new Float32Array(n*3),col:new Float32Array(n*3),grow:new Float32Array(n)};
 }
 function farLandStep(ms){
   const J=FARL.job; if(!J) return; const t0=performance.now();
@@ -2787,7 +2788,7 @@ function farLandStep(ms){
     for(let q=0;q<24&&J.k<J.n;q++,J.k++){
       let lx=0,lz=0; if(J.k<J.n-1){ const i=Math.floor(J.k/FARL.SEG), j=J.k%FARL.SEG, r=farRingR(i), a=(j+(i%2)*0.5)/FARL.SEG*6.2832; lx=Math.cos(a)*r; lz=Math.sin(a)*r; }
       const x=J.cx+lx, z=J.cz+lz, h=heightAt(x,z), m=moistAt(x,z);
-      let c=mapColor(h,m,h,biomeAt(x,z,h,m,0)); if(CITIES.length){ const cc=cityMapColor(x,z); if(cc) c=tmpC.set(cc); }
+      const bio=biomeAt(x,z,h,m,0); let c=mapColor(h,m,h,bio), gv=mdwDensity(bio,h); if(CITIES.length){ const cc=cityMapColor(x,z); if(cc){ c=tmpC.set(cc); gv=0; } } J.grow[J.k]=gv;
       // sunk a little below the real land, more with distance, so the seams never stand proud
       const r=Math.hypot(lx,lz), y=Math.max(h,-0.4)-0.6-r*0.002;
       J.pos[J.k*3]=lx; J.pos[J.k*3+1]=y; J.pos[J.k*3+2]=lz; J.col[J.k*3]=c.r; J.col[J.k*3+1]=c.g; J.col[J.k*3+2]=c.b;
@@ -2799,7 +2800,7 @@ function farLandStep(ms){
   // (v123) wound so each face looks up: they had all faced down, so the far land was lit from underneath and its hills were drawn by their far, inner sides
   for(let i=0;i<FARL.RINGS-1;i++) for(let j=0;j<S;j++){ const a=i*S+j, b=i*S+(j+1)%S, c=(i+1)*S+j, d=(i+1)*S+(j+1)%S; if(i%2){ idx.push(a,d,c,a,b,d); } else { idx.push(a,b,c,b,d,c); } }
   // (v123) each facet takes the light for itself (no smoothed normals): a far mountain shows a lit side and a shaded side instead of standing as one flat cream shape
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(J.pos,3)); g.setAttribute('color',new THREE.BufferAttribute(J.col,3)); g.setIndex(idx); const gf=g; gf.computeVertexNormals(); gf.computeBoundingSphere();
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(J.pos,3)); g.setAttribute('color',new THREE.BufferAttribute(J.col,3)); g.setAttribute('grow',new THREE.BufferAttribute(J.grow,1)); g.setIndex(idx); const gf=g; gf.computeVertexNormals(); gf.computeBoundingSphere();
   if(!FARL.mesh){ FARL.mesh=new THREE.Mesh(gf,FARL.mat); FARL.mesh.frustumCulled=false; scene.add(FARL.mesh); } else { FARL.mesh.geometry.dispose(); FARL.mesh.geometry=gf; }
   FARL.mesh.position.set(J.cx,0,J.cz); FARL.cx=J.cx; FARL.cz=J.cz; FARL.job=null;
 }
@@ -17213,7 +17214,7 @@ const MDW=(()=>{ const N=150, S=0.5, n=N*N, R=N*S/2-1.2;
   g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
   g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(P.map((v,i)=>i%3===1?1:0),3)); g.setAttribute('aH',new THREE.Float32BufferAttribute(H,1)); g.setIndex(I);
   const p4=new Float32Array(n*4), c4=new Float32Array(n*4), aP=new THREE.InstancedBufferAttribute(p4,4), aC=new THREE.InstancedBufferAttribute(c4,4); aP.setUsage(THREE.DynamicDrawUsage); aC.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP',aP); g.setAttribute('aC',aC); g.instanceCount=n;
-  const U={uT:{value:0},uMe:{value:new THREE.Vector4(0,0,0,1)},uR:{value:R},uK:{value:1},uW:{value:1},uA:{value:1}};
+  const U={uT:{value:0},uMe:{value:new THREE.Vector4(0,0,0,1)},uR:{value:R},uK:{value:1},uW:{value:1},uA:{value:1},uGF:PAINTU.gf};
   const m=toonMat({side:THREE.DoubleSide});
   m.onBeforeCompile=s=>{ clayShader(s); Object.assign(s.uniforms,U);
     s.vertexShader='attribute float aH; attribute vec4 aP,aC; uniform float uT,uR,uK,uW,uA; uniform vec4 uMe; varying float vH; varying vec3 vG; varying vec2 vMu;\n'+s.vertexShader
@@ -17229,8 +17230,9 @@ const MDW=(()=>{ const N=150, S=0.5, n=N*N, R=N*S/2-1.2;
   const mesh=new THREE.Mesh(g,m); mesh.frustumCulled=false; mesh.receiveShadow=true; mesh.castShadow=false; scene.add(mesh);
   const at=new Int32Array(n*2).fill(0x7fffffff), off=[]; for(let j=-N/2;j<N/2;j++) for(let i=-N/2;i<N/2;i++) off.push([i,j,i*i+j*j]); off.sort((a,b)=>a[2]-b[2]);
   let on=true; try{ on=localStorage.getItem('realmstead.meadow')!=='off'; }catch(e){}
-  return {N,S,n,mesh,U,p4,c4,aP,aC,at,off,ptr:0,ci:1e9,cj:1e9,roll:0,key:'',on}; })();
+  return {N,S,n,mesh,U,p4,c4,aP,aC,at,off,ptr:0,ci:1e9,cj:1e9,roll:0,key:'',on,tint:[0.30,0.48,0.05,0.6]}; })();
 const _mc=new THREE.Color();
+function mdwDensity(bio,h){ if(h<0.85||h>44||h>SB.snow-3) return 0; let d=bio===B_DESERT||bio===B_MESA||bio===B_ICE?0:bio===B_TUNDRA?0.25:bio===B_TAIGA?0.42:bio===B_SAVANNA?0.85:bio===B_SWAMP?0.75:bio===REG_CLAY?0.25:1; if(h<1.9) d*=0.5; return d; }
 function mdwCell(i,j){ const M=MDW, N=M.N, a=((i%N)+N)%N, b=((j%N)+N)%N, k=b*N+a, r1=hash2(i,j,611), x=(i+0.15+0.7*r1)*M.S, z=(j+0.15+0.7*hash2(i,j,612))*M.S; M.at[k*2]=i; M.at[k*2+1]=j;
   let s=0; const h=groundAt(x,z);
   if(h>0.85&&SB.w<0.6){ const town=CITIES.length?cityOf(x,z,0):null, hi=h>44&&!town;
@@ -17241,7 +17243,7 @@ function mdwCell(i,j){ const M=MDW, N=M.N, a=((i%N)+N)%N, b=((j%N)+N)%N, k=b*N+a
       if(d>0&&hash2(i,j,613)<d*(0.9+0.6*drift)){ s=(town?0.24:0.34+0.2*drift*(0.4+big))*(0.75+0.5*hash2(i,j,614))*(bio===B_SAVANNA?1.3:corn?0.72:1);
         terrainColor(h,0.97,m,0.5,_mc,bio,0,x,z); const v=0.95+0.16*hash2(i,j,615); M.c4[k*4]=_mc.r*v; M.c4[k*4+1]=_mc.g*v; M.c4[k*4+2]=_mc.b*v*0.95; M.c4[k*4+3]=r1*6.283; } } }
   const o=k*4; if(M.p4[o+3]===s&&M.p4[o]===x&&s===0) return false; M.p4[o]=x; M.p4[o+1]=h-0.03; M.p4[o+2]=z; M.p4[o+3]=s; return true; }
-function meadowTick(dt){ const M=MDW; M.mesh.visible=M.on&&running&&!!player&&SB.w<0.6&&!(player.under)&&!BM.open&&(player.y-groundAt(player.x,player.z)<45); if(!M.mesh.visible) return;
+function meadowTick(dt){ const M=MDW, gk=running&&SB.w<0.6?(INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1):0, t=M.tint; PAINTU.gf.value.set(lerp(1,t[0],gk),lerp(1,t[1],gk),lerp(1,t[2],gk),t[3]*gk); M.mesh.visible=M.on&&running&&!!player&&SB.w<0.6&&!(player.under)&&!BM.open&&(player.y-groundAt(player.x,player.z)<45); if(!M.mesh.visible) return;
   const U=M.U; U.uT.value+=Math.min(dt||0,0.05)*(1+0.7*weather.amt); U.uW.value=1+0.6*weather.amt; U.uMe.value.set(player.x,player.y,player.z,player.alive&&player.grounded&&!player.riding?1:0); U.uK.value=QUAL.lvl>=2?0.45:QUAL.lvl===1?0.72:1; U.uA.value=INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1;
   if(M.key!==SB.key+SEED){ M.key=SB.key+SEED; M.at.fill(0x7fffffff); M.ptr=0; }
   const ci=Math.round(player.x/M.S), cj=Math.round(player.z/M.S); if(ci!==M.ci||cj!==M.cj){ M.ci=ci; M.cj=cj; M.ptr=0; }

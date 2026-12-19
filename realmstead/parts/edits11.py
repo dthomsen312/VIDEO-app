@@ -861,3 +861,46 @@ r("""const U={uT:{value:0},uMe:{value:new THREE.Vector4(0,0,0,1)},uR:{value:R},u
 r("""uniform float uT,uR,uK,uW; uniform vec4 uMe;""","""uniform float uT,uR,uK,uW,uA; uniform vec4 uMe;""")
 r("""float sz=aP.w*fd*step(fract(aC.w*7.31),uK);""","""float sz=aP.w*fd*uA*step(fract(aC.w*7.31),uK);""")
 r("""U.uK.value=QUAL.lvl>=2?0.45:QUAL.lvl===1?0.72:1;""","""U.uK.value=QUAL.lvl>=2?0.45:QUAL.lvl===1?0.72:1; U.uA.value=INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1;""")
+
+# The meadow's far edge: the thick grass's blades carry their own green (the blade picture's colour, squared, on the
+# land's tint) and are lit as thin leaves (light through them), the land's grass only the tint, lit as ground; so past
+# the 36 m of blades the land showed as a paler, yellower band. The land's grass is drawn in the blades' colour and lit
+# as they are (MDW.tint: a factor on its tint and its share of light through it, uGF) where the thick grass grows
+# (`grow`, worked out with the land's colours: the biome's grass, none on paths, ploughed land, corn and vegetable
+# fields or a city's trodden ground, less on the bare earth at a house's walls; on the far backdrop by its biome).
+# Set each frame with the grass: none on the title or in deep winter (no blades; the land as it was), and grown in
+# with the opening's grass from the air
+r("""const PAINTU={snow:{value:new THREE.Vector4(0,0,0,0)},""","""const PAINTU={gf:{value:new THREE.Vector4(1,1,1,0)},snow:{value:new THREE.Vector4(0,0,0,0)},""")
+r("""vec3 gA; vec2 gN; float gW, gR, gH;""","""uniform vec4 uGF; varying float vGrow; vec3 gA; vec2 gN; float gW, gR, gH, gG;""")
+r("""gR+=rough*hw; gW+=hw; }""","""gR+=rough*hw; gW+=hw; if(L<0.5||abs(L-2.0)<0.5) gG+=hw; }""")
+r("""gA=vec3(0.0); gN=vec2(0.0); gW=0.0001; gR=0.0; gH=0.0;""","""gA=vec3(0.0); gN=vec2(0.0); gW=0.0001; gR=0.0; gH=0.0; gG=0.0;""")
+r("""vec3 gc=mix(c2*vec3(1.08,0.96,0.66),c2*vec3(0.66,0.86,0.66),n2)*mac*0.86;""","""vec3 gc=mix(c2*vec3(1.08,0.96,0.66),c2*vec3(0.66,0.86,0.66),n2)*mac*0.86*mix(vec3(1.0),uGF.xyz,vGrow);""")
+r("""A=mix(A,R,k); nw=normalize""","""A=mix(A,R,k); gG*=1.0-k; nw=normalize""")
+r("""sAO=mix(0.6,1.0,smoothstep(0.0,0.5,hh)); sRough=ro; sWN=nw; sOn=1.0; c=sqrt(max(A,0.0)); }""","""sAO=mix(0.6,1.0,smoothstep(0.0,0.5,hh)); sRough=ro; sWN=nw; sOn=1.0; sTrans=gG/gW*uGF.w*vGrow; c=sqrt(max(A,0.0)); }""")
+r("""const landShader=sh=>{ clayShader(sh); sh.vertexShader='attribute float pave;\\nvarying float vPave;\\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\\nvPave=pave;');""","""const landShader=sh=>{ clayShader(sh); sh.uniforms.uGF=PAINTU.gf; sh.vertexShader='attribute float pave;\\nattribute float grow;\\nvarying float vPave;\\nvarying float vGrow;\\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\\nvPave=pave; vGrow=grow;');""")
+r("""uK:{value:1},uW:{value:1},uA:{value:1}};""","""uK:{value:1},uW:{value:1},uA:{value:1},uGF:PAINTU.gf};""")
+r("""return {N,S,n,mesh,U,p4,c4,aP,aC,at,off,ptr:0,ci:1e9,cj:1e9,roll:0,key:'',on}; })();""","""return {N,S,n,mesh,U,p4,c4,aP,aC,at,off,ptr:0,ci:1e9,cj:1e9,roll:0,key:'',on,tint:[0.30,0.48,0.05,0.6]}; })();""")
+r("""function meadowTick(dt){ const M=MDW; M.mesh.visible=""","""function meadowTick(dt){ const M=MDW, gk=running&&SB.w<0.6?(INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1):0, t=M.tint; PAINTU.gf.value.set(lerp(1,t[0],gk),lerp(1,t[1],gk),lerp(1,t[2],gk),t[3]*gk); M.mesh.visible=""")
+# how thick the meadow grows on a biome at a height (as mdwCell has it), for the land's own grass colour
+r("""function mdwCell(i,j){""","""function mdwDensity(bio,h){ if(h<0.85||h>44||h>SB.snow-3) return 0; let d=bio===B_DESERT||bio===B_MESA||bio===B_ICE?0:bio===B_TUNDRA?0.25:bio===B_TAIGA?0.42:bio===B_SAVANNA?0.85:bio===B_SWAMP?0.75:bio===REG_CLAY?0.25:1; if(h<1.9) d*=0.5; return d; }
+function mdwCell(i,j){""")
+r("""geo.setAttribute('pave',new THREE.BufferAttribute(new Float32Array(nf*3),1));""","""geo.setAttribute('pave',new THREE.BufferAttribute(new Float32Array(nf*3),1)); geo.setAttribute('grow',new THREE.BufferAttribute(new Float32Array(nf*3),1));""")
+r("""const info=T.info, a=T.terrain.geometry.attributes.color.array, pos=T.terrain.geometry.attributes.position.array;""","""const info=T.info, a=T.terrain.geometry.attributes.color.array, pos=T.terrain.geometry.attributes.position.array, GA=T.terrain.geometry.attributes.grow, gw=GA?GA.array:new Float32Array(T.nf*3);""")
+r("""const o=f*6, kind=info[o+5];""","""const o=f*6, kind=info[o+5]; let gv=0;""")
+r("""      if(cityNear.length&&!isPath&&info[o+1]>0.8) for(const cc of cityNear){ if(cc.kind==='village'||cc.site) continue; const dx=fpx-cc.x, dz=fpz-cc.z; if(dx*dx+dz*dz<cc.R*cc.R){ tmpC.lerp(CITY_DUST,0.26+0.3*vnoise(fpx/5.5,fpz/5.5,61)); break; } }""","""      gv=isPath?0:mdwDensity(info[o+4],info[o])*smooth(0.72,0.86,info[o+1]);
+      if(cityNear.length&&!isPath&&info[o+1]>0.8) for(const cc of cityNear){ if(cc.kind==='village'||cc.site) continue; const dx=fpx-cc.x, dz=fpz-cc.z; if(dx*dx+dz*dz<cc.R*cc.R){ tmpC.lerp(CITY_DUST,0.26+0.3*vnoise(fpx/5.5,fpz/5.5,61)); gv=0; break; } }""")
+r("""if(fl) fieldColor(fl,tmpC,info[o+3]); }""","""if(fl){ fieldColor(fl,tmpC,info[o+3]); if(fl.B.kind===1||fl.B.kind===2||fl.B.kind===5) gv=0; } }""")
+r("""if(k>0) tmpC.lerp(APRON_C,Math.min(1,0.85*k*(0.45+1.1*vnoise(fpx/3.1,fpz/3.1,57)))); }""","""if(k>0){ const am=Math.min(1,0.85*k*(0.45+1.1*vnoise(fpx/3.1,fpz/3.1,57))); tmpC.lerp(APRON_C,am); gv*=1-am; } }""")
+r("""for(let v=0;v<3;v++){ a[f*9+v*3]=tmpC.r; a[f*9+v*3+1]=tmpC.g; a[f*9+v*3+2]=tmpC.b; }""","""for(let v=0;v<3;v++){ a[f*9+v*3]=tmpC.r; a[f*9+v*3+1]=tmpC.g; a[f*9+v*3+2]=tmpC.b; gw[f*3+v]=gv; }""")
+r("""if(!s){ s=[0,0,0,0]; acc.set(k,s); } s[0]+=a[i*3]; s[1]+=a[i*3+1]; s[2]+=a[i*3+2]; s[3]++; }""","""if(!s){ s=[0,0,0,0,0]; acc.set(k,s); } s[0]+=a[i*3]; s[1]+=a[i*3+1]; s[2]+=a[i*3+2]; s[3]++; s[4]+=gw[i]; }""")
+r("""a[i*3+2]=a[i*3+2]*0.06+s[2]/s[3]*0.94; } }""","""a[i*3+2]=a[i*3+2]*0.06+s[2]/s[3]*0.94; gw[i]=s[4]/s[3]; } }""")
+r("""  T.terrain.geometry.attributes.color.needsUpdate=true;
+}
+const dummy=new THREE.Object3D()""","""  T.terrain.geometry.attributes.color.needsUpdate=true; if(GA) GA.needsUpdate=true;
+}
+const dummy=new THREE.Object3D()""")
+# the far backdrop: grass by its biome, none over a city
+r("""FARL.job={cx,cz,k:0,n,pos:new Float32Array(n*3),col:new Float32Array(n*3)};""","""FARL.job={cx,cz,k:0,n,pos:new Float32Array(n*3),col:new Float32Array(n*3),grow:new Float32Array(n)};""")
+r("""let c=mapColor(h,m,h,biomeAt(x,z,h,m,0)); if(CITIES.length){ const cc=cityMapColor(x,z); if(cc) c=tmpC.set(cc); }""","""const bio=biomeAt(x,z,h,m,0); let c=mapColor(h,m,h,bio), gv=mdwDensity(bio,h); if(CITIES.length){ const cc=cityMapColor(x,z); if(cc){ c=tmpC.set(cc); gv=0; } } J.grow[J.k]=gv;""")
+r("""g.setAttribute('color',new THREE.BufferAttribute(J.col,3)); g.setIndex(idx);""","""g.setAttribute('color',new THREE.BufferAttribute(J.col,3)); g.setAttribute('grow',new THREE.BufferAttribute(J.grow,1)); g.setIndex(idx);""")
+

@@ -102,3 +102,41 @@ test('from the air at the opening, the grass round you is no dark disc on the la
   assert.deepEqual([e.end, e.wide], [1, 1], 'the grass at full size');
   assert.deepEqual(errors, []);
 });
+
+// in play: the ground ahead (6-24 m) with the thick grass drawn, against the bare land under it. The land past the 36 m
+// of blades is bare land, so where the two differ a band shows where the blades end (it was a paler, yellower strip)
+const BAND = `async (day) => {
+  const R = realmstead, M = R.MDW, P = R.player;
+  R.setTime(Math.floor(R.time) + day); const w = R.weather; w.kind = 'clear'; w.until = R.time + 1; w.amt = 0;
+  R.cam.dist = 8; R.cam.pitch = 0.32;
+  for (let i = 0; i < 240; i++) { __pump(1, 16.7); if (i % 30 === 0) await new Promise(r => setTimeout(r, 0)); }
+  const shot = () => { window.__noDraw = false; for (let i = 0; i < 4; i++) __pump(1, 16.7); window.__noDraw = true;
+    const gl = R.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { W, H, px }; };
+  const cam = R.camera, v = new THREE.Vector3(), f = new THREE.Vector3(); cam.getWorldDirection(f); const fa = Math.atan2(f.z, f.x), pts = [];
+  for (let d = 6; d <= 24; d += 2) for (let a = -14; a <= 14; a++) { const ang = fa + a * 0.035, x = P.x + Math.cos(ang) * d, z = P.z + Math.sin(ang) * d; v.set(x, R.groundAt(x, z) + 0.05, z).project(cam); if (v.z > 1 || Math.abs(v.x) > 0.97 || Math.abs(v.y) > 0.97) continue; pts.push([(v.x + 1) / 2, (v.y + 1) / 2]); }
+  const lum = (S, p) => { const sx = Math.round(p[0] * S.W), sy = Math.round(p[1] * S.H); let s = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = sx + dx, y = sy + dy; if (x < 0 || y < 0 || x >= S.W || y >= S.H) continue; const o = (y * S.W + x) * 4; s += 0.2126 * S.px[o] + 0.7152 * S.px[o + 1] + 0.0722 * S.px[o + 2]; n++; } return s / n; };
+  const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+  const A = shot(); M.on = false; const B = shot(); M.on = true;
+  return { hour: +(((R.time % 1) * 24 + 6) % 24).toFixed(1), n: pts.length, grass: +med(pts.map(p => lum(A, p))).toFixed(1), bare: +med(pts.map(p => lum(B, p))).toFixed(1) };
+}`;
+
+test('in play the land past the thick grass is the grass\'s own colour: no paler band where the blades end', { timeout: 300000 }, async () => {
+  await page.evaluate(() => { document.getElementById('totitle').click(); document.getElementById('seed').value = '777'; });
+  const tint = () => page.evaluate(() => { __pump(1, 16.7); const g = realmstead.MDW.U.uGF; return g ? g.value.toArray().map(v => +v.toFixed(2)) : [1, 1, 1, 0]; });
+  assert.deepEqual(await tint(), [1, 1, 1, 0], 'the title\'s land as it was');
+  const s = await page.evaluate(`(${START})()`);
+  assert.equal(s.seed, 777);
+  assert.deepEqual(await tint(), [1, 1, 1, 0], 'from the air at the opening\'s start, the land as it was');
+  await page.evaluate(() => { const I = realmstead.INTRO; let k = 0; while (I.on && k++ < 600) __pump(1, 16.7); });
+  for (const day of [0.25, 0.45]) {
+    const r = await page.evaluate(`(${BAND})(${day})`);
+    assert.ok(r.n >= 100, 'ground in view ahead: ' + JSON.stringify(r));
+    const k = r.grass / r.bare;
+    assert.ok(k > 0.88 && k < 1.12, 'at ' + r.hour + ' h the grass round you is ' + k.toFixed(2) + ' of the brightness of the bare land (' + r.grass + ' / ' + r.bare + ')');
+  }
+  // deep winter: no blades, and the land as it was
+  const wt = await page.evaluate(() => { const R = realmstead; R.setTime(Math.floor(R.time / 12) * 12 + 9.5); for (let i = 0; i < 3; i++) __pump(1, 16.7); const g = R.MDW.U.uGF; return { blades: R.MDW.mesh.visible, tint: g ? g.value.toArray().map(v => +v.toFixed(2)) : [1, 1, 1, 0] }; });
+  assert.deepEqual(wt, { blades: false, tint: [1, 1, 1, 0] });
+  assert.deepEqual(errors, []);
+});
+
