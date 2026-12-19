@@ -82,7 +82,9 @@ test('a guest marches on an enemy, and the survivors come home to the pool', T, 
   await go(B, ([from, to]) => realmstead.mp.marchOn(from, to, 8), [fireB, fireA]);
   await until(A, f => realmstead.armies.some(a => a.fac === f && !a.gone && a.n === 8), { arg: RB, timeout: 20000 });
   assert.equal((await poolOn(A, RB)).army, 7);
-  // it turns for home and gets there
+  // its way is searched for a few ms a frame: once it has it, it turns for home and gets there (set home while the way
+  // was still being searched for, the way came after and it walked the whole march before it counted as home)
+  await until(A, f => { const a = realmstead.armies.find(a => a.fac === f && !a.gone); return a && !a._rj && a.route.length > 1; }, { arg: RB, timeout: 20000 });
   await go(A, f => { const a = realmstead.armies.find(a => a.fac === f && !a.gone); a.n = 6; a.state = 'home'; a.idx = a.route.length; }, RB);
   await until(A, f => Math.floor(realmstead.mp.troopsOf(f).army) === 13, { arg: RB, timeout: 20000 });
 });
