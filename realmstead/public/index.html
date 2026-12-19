@@ -1589,7 +1589,7 @@ const PALS={
   jungle:['#52823f','#4b7d3a','#5a7f3c','#578746'],   // (the jungle's floor, nearly all shade, drew neon: from a pure green to the woods' yellow-green, a little darker)
   swamp:['#6c8240','#647a3e','#7a763c','#99a092'],
   plains:['#63853c','#6f8a38','#dcba4e','#eef3f6'],
-  taiga:['#d1ded3','#8fb874','#bccab0','#f5f8fa'],
+  taiga:['#a7b68c','#8fb874','#adb789','#f5f8fa'],   // (edits32) spring and autumn were near the snow's white
   tundra:['#b5b591','#b2b582','#b0a57e','#eef2f4'],
   savanna:['#d6c763','#e2c656','#dcae4a','#e2cd7a'],
   ice:['#d4ecf5','#cce8f2','#d4ecf5','#e2f2f8'],
@@ -2512,6 +2512,16 @@ function settleObjs(c){
   }
   disposeDecor(c);
 }
+// (edits32) the height over which a point's ground is snow: lower in cold country (as terrainColor and snowTick have it)
+function snowLn(b){ return b===B_TAIGA||b===B_TUNDRA||b===B_ICE?SB.snow*0.45:SB.snow; }
+// a town's own country: the commonest under it (its ground and its grass are that country's, so it reads as one place)
+const TBIO=new WeakMap(), TSNOW=new WeakMap();
+function townBio(c){ let b=TBIO.get(c); if(b!==undefined) return b; const R=c.R||40, st=Math.max(10,R/6), n={};
+  for(let dx=-R;dx<=R;dx+=st) for(let dz=-R;dz<=R;dz+=st){ if(dx*dx+dz*dz>R*R) continue; const x=c.x+dx, z=c.z+dz, h=groundAt(x,z); if(h<1.5) continue; const k=biomeAt(x,z,h,moistAt(x,z),0); n[k]=(n[k]||0)+1; }
+  let bn=-1; for(const k in n) if(n[k]>bn){ bn=n[k]; b=+k; }
+  if(b===undefined){ const h=groundAt(c.x,c.z); b=biomeAt(c.x,c.z,h,moistAt(c.x,c.z),0); } TBIO.set(c,b); return b; }
+// is a town under snow, its roofs white (its middle over its country's line)? Its ground is snowy only then
+function townSnow(c){ let e=TSNOW.get(c); if(!e||e.k!==SB.key){ e={k:SB.key,v:groundAt(c.x,c.z)>snowLn(townBio(c))-2}; TSNOW.set(c,e); } return e.v; }
 function terrainColor(h,ny,m,r,out,reg,path,px,pz){
   const P=SB.pal;
   if(path>=3){ out.copy(path===4?PAVE_SQ:PAVE_ST).multiplyScalar(0.88+r*0.2); return; }
@@ -2596,12 +2606,12 @@ function* colorGen(c,T){
       const fpx=(pos[f*9]+pos[f*9+3]+pos[f*9+6])/3, fpz=(pos[f*9+2]+pos[f*9+5]+pos[f*9+8])/3;
       trailF[f]=isPath===1||isPath===2?1:0;   // (v157) a dirt road or worn path, for the ground shader (see the 'pave' below)
       // (v124) a town keeps green lawns however high it stands: Merryburg, at 47 m, had the pale scree of the heights between its houses
-      let th=info[o]; if(th>34&&cityNear.length) for(const cc of cityNear) if((fpx-cc.x)*(fpx-cc.x)+(fpz-cc.z)*(fpz-cc.z)<cc.R*cc.R){ th=34; break; }
-      terrainColor(th,info[o+1],info[o+2],info[o+3],tmpC,info[o+4],isPath,fpx,fpz);
+      let th=info[o], clr=false, rg=info[o+4]; if(cityNear.length) for(const cc of cityNear) if((fpx-cc.x)*(fpx-cc.x)+(fpz-cc.z)*(fpz-cc.z)<cc.R*cc.R){ if(GEN>=5) rg=townBio(cc); th=Math.min(th,34); if(!townSnow(cc)){ th=Math.min(th,snowLn(rg)-0.01); clr=true; } break; }   // (edits32) a town's ground its own country's, no snow on it while its roofs are bare
+      terrainColor(th,info[o+1],info[o+2],info[o+3],tmpC,rg,isPath,fpx,fpz);
       // (v184, the critic of the city views: "a golf-course lawn ... a model village on a carpet"; the reference: a
       // sun-baked city on sandy ground) inside a city's walls the open ground is part trodden dust, more in some places
       // than others; a village keeps its green
-      gv=isPath?0:mdwDensity(info[o+4],info[o])*smooth(0.72,0.86,info[o+1]);
+      gv=isPath||(!clr&&info[o]>snowLn(rg)-3)?0:mdwDensity(rg,clr?th:info[o])*smooth(0.72,0.86,info[o+1]);   // (edits32) none on snow
       if(cityNear.length&&!isPath&&info[o+1]>0.8) for(const cc of cityNear){ if(cc.kind==='village'||cc.site) continue; const dx=fpx-cc.x, dz=fpz-cc.z; if(dx*dx+dz*dz<cc.R*cc.R){ tmpC.lerp(CITY_DUST,0.26+0.3*vnoise(fpx/5.5,fpz/5.5,61)); gv=0; break; } }
       // (world version 15) worked land: ploughed earth, corn by its season, fallow and pasture
       if(GEN>=15&&!isPath&&CITIES.length&&info[o]>1.5&&info[o+1]>0.8){ const fl=fieldAt(fpx,fpz); if(fl){ fieldColor(fl,tmpC,info[o+3]); if(fl.B.kind===1||fl.B.kind===5||(fl.B.kind===2&&!cropTuft(fl).g)) gv=0; } }
@@ -2724,7 +2734,7 @@ function hitTick(dt){
 const SNOWT={t:0};
 function snowTick(){ const now=performance.now(); if(now<SNOWT.t) return; SNOWT.t=now+900; const u=PAINTU.snow.value; u.w=0;
   if(!player||!CITIES.length) return; let best=null, bd=1e9; for(const c of CITIES){ const d=Math.hypot(c.x-player.x,c.z-player.z)-(c.R||60); if(d<bd){ bd=d; best=c; } }
-  if(!best||bd>250) return; const h=groundAt(best.x,best.z), b=biomeAt(best.x,best.z,h,moistAt(best.x,best.z),0), cold=b===B_TAIGA||b===B_TUNDRA||b===B_ICE, line=cold?SB.snow*0.45:SB.snow, k=clamp((h-line+2)/6,0,1);
+  if(!best||bd>250) return; const h=groundAt(best.x,best.z), line=snowLn(townBio(best)), k=clamp((h-line+2)/6,0,1);
   if(k>0) u.set(best.x,best.z,(best.R||60)+25,k); }
 function canopyColor(o,out){
   const s=SB.s,k=SB.kq;
@@ -3416,7 +3426,7 @@ function structFootAt(x,z,pad){
   return null;
 }
 function BB(){ return {P:[],R:[],cols:[],
-  put(geo,x,y,z,sx,sy,sz,ry,c){ this.P.push({g:geo,m:TRS(x,y,z,ry||0,sx,sy,sz),c}); },
+  put(geo,x,y,z,sx,sy,sz,ry,c){ const p={g:geo,m:TRS(x,y,z,ry||0,sx,sy,sz),c}; if(geo.type==='IcosahedronGeometry') p.surf=0; this.P.push(p); },   // (edits32) a lump is no laid stone
   roof(geo,x,y,z,sx,sy,sz,ry,c){ this.R.push({g:geo,m:TRS(x,y,z,ry||0,sx,sy,sz),c}); },
   col(x,z,hx,hz,rot){ this.cols.push({x,z,hx,hz,rot:rot||0}); },
   station(kind,x,z,ry){ (this.st||(this.st=[])).push({kind,x,z,ry:ry||0}); } }; }
@@ -18067,11 +18077,11 @@ function mdwCell(i,j){ const M=MDW, N=M.N, a=((i%N)+N)%N, b=((j%N)+N)%N, k=b*N+a
   let s=0; const h=groundAt(x,z);
   if(h>0.85&&SB.w<0.6){ const town=CITIES.length?cityOf(x,z,0):null, hi=h>44&&!town;
     if(!hi&&!(CITIES.length&&cityDecorBlocked(x,z))&&!onRoad(x,z,0.35)&&!(paths.size&&paths.has(gk(Math.round(x/CELL),Math.round(z/CELL))))&&!structFootAt(x,z)&&!innFoot(x,z)&&slopeAt(x,z)<0.82&&!hiddenSurface(x,z,h)){
-      const m=moistAt(x,z), bio=GEN>=5?biomeAt(x,z,h,m,0):-1, fl=GEN>=15&&CITIES.length?fieldAt(x,z):null;
-      let d=bio===B_DESERT||bio===B_MESA||bio===B_ICE?0:bio===B_TUNDRA?0.25:bio===B_TAIGA?0.42:bio===B_SAVANNA?0.85:bio===B_SWAMP?0.75:bio===REG_CLAY?0.25:1; const corn=fl&&fl.B.kind===2, ct=corn?cropTuft(fl):null; if(fl&&fl.B.kind===1) d=0; else if(corn) d=ct.d; else if(fl&&fl.B.kind===5&&SB.s===3) d=0; if(h<1.9) d*=0.5; if(h>SB.snow-3) d=0;
+      const m=moistAt(x,z), bio=GEN>=5?(town?townBio(town):biomeAt(x,z,h,m,0)):-1, fl=GEN>=15&&CITIES.length?fieldAt(x,z):null;
+      let d=bio===B_DESERT||bio===B_MESA||bio===B_ICE?0:bio===B_TUNDRA?0.25:bio===B_TAIGA?0.42:bio===B_SAVANNA?0.85:bio===B_SWAMP?0.75:bio===REG_CLAY?0.25:1; const corn=fl&&fl.B.kind===2, ct=corn?cropTuft(fl):null; if(fl&&fl.B.kind===1) d=0; else if(corn) d=ct.d; else if(fl&&fl.B.kind===5&&SB.s===3) d=0; if(h<1.9) d*=0.5; const clr=!!town&&!townSnow(town), hc=town?Math.min(h,34,clr?snowLn(bio)-0.01:1e9):h; if(clr?hc>SB.snow-3:h>snowLn(bio)-3) d=0;
       const drift=smooth(0.28,0.74,vnoise(x/6.5,z/6.5,93)), big=vnoise(x/31,z/31,94);
       if(d>0&&hash2(i,j,613)<d*(0.9+0.6*drift)){ s=(town?0.24:0.34+0.2*drift*(0.4+big))*(0.75+0.5*hash2(i,j,614))*(bio===B_SAVANNA?1.3:corn?ct.s:1);
-        terrainColor(h,0.97,m,0.5,_mc,bio,0,x,z); let crop=0; if(fl&&fl.B.kind>=2&&fl.B.kind<=4){ fieldColor(fl,_mc,0.5); if(corn&&ct.b&&fl.m>2.9) crop=100; } const v=0.95+0.16*hash2(i,j,615); M.c4[k*4]=_mc.r*v; M.c4[k*4+1]=_mc.g*v; M.c4[k*4+2]=_mc.b*v*0.95; M.c4[k*4+3]=r1*6.283+crop; } } }
+        terrainColor(hc,0.97,m,0.5,_mc,bio,0,x,z); let crop=0; if(fl&&fl.B.kind>=2&&fl.B.kind<=4){ fieldColor(fl,_mc,0.5); if(corn&&ct.b&&fl.m>2.9) crop=100; } const v=0.95+0.16*hash2(i,j,615); M.c4[k*4]=_mc.r*v; M.c4[k*4+1]=_mc.g*v; M.c4[k*4+2]=_mc.b*v*0.95; M.c4[k*4+3]=r1*6.283+crop; } } }
   const o=k*4; if(M.p4[o+3]===s&&M.p4[o]===x&&s===0) return false; M.p4[o]=x; M.p4[o+1]=h-0.03; M.p4[o+2]=z; M.p4[o+3]=s; return true; }
 function meadowTick(dt){ const M=MDW, gk=running&&SB.w<0.6?(INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1):0, t=M.tint; PAINTU.gf.value.set(lerp(1,t[0],gk),lerp(1,t[1],gk),lerp(1,t[2],gk),t[3]*gk); M.mesh.visible=M.on&&running&&!!player&&SB.w<0.6&&!(player.under)&&!BM.open&&(player.y-groundAt(player.x,player.z)<45); if(!M.mesh.visible) return;
   const U=M.U; U.uT.value+=Math.min(dt||0,0.05)*(1+0.7*weather.amt); U.uW.value=1+0.6*weather.amt; U.uMe.value.set(player.x,player.y,player.z,player.alive&&player.grounded&&!player.riding?1:0); U.uK.value=QUAL.lvl>=2?0.45:QUAL.lvl===1?0.72:1; U.uA.value=INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1;
