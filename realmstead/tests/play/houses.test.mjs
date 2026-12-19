@@ -676,3 +676,33 @@ test('no window box stands on a shop\'s counter among its goods', { timeout: 300
   assert.deepEqual(r.boxed, [], 'shops with a window box on the counter');
   assert.deepEqual(errors, []);
 });
+
+test('a home\'s banner hangs from a bracket by a front corner, out at right angles to the wall, clear of its windows and door', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, ray = new THREE.Raycaster(), C = new THREE.Color(), out = { homes: 0, hung: 0, bad: [] };
+    const T = []; R.scene.updateMatrixWorld(true); for (const c of R.cities) if (c.mesh) c.mesh.traverse(o => { if (o.isMesh && o.geometry && !(o.material && o.material.type === 'MeshBasicMaterial')) T.push(o); });
+    const cast = (h, lx, ly, lz, dir, far) => { const cs = Math.cos(h.ry), sn = Math.sin(h.ry); ray.set(new THREE.Vector3(h.x + lx * cs + lz * sn, h.y + ly, h.z - lx * sn + lz * cs), dir === 'down' ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(-sn, 0, -cs)); ray.far = far; return ray.intersectObjects(T, false)[0]; };
+    const col = q => { const A = q.object.geometry.attributes.color; return A ? C.setRGB(A.getX(q.face.a), A.getY(q.face.a), A.getZ(q.face.a)).getHexString() : ''; };
+    for (const c of R.cities) for (const h of c.houses) {
+      if (!h.banner || out.homes >= 60) continue; out.homes++;
+      if (!h._ban) continue; out.hung++;
+      const bx = h._ban.x, shut = new THREE.Color(h.shutC || '#5a7a4a').getHexString(), why = [];
+      // the cloth, met from just under its bracket by rays down from 0.25 to 0.8 m out from the wall
+      let cloth = 0; for (const lz of [0.25, 0.4, 0.55, 0.7, 0.8]) { const q = cast(h, bx, 2.73, h.d / 2 + lz, 'down', 0.3); if (q && q.distance < 0.03) cloth++; }
+      if (cloth < 4) why.push('cloth ' + cloth);
+      // above head height: no cloth met by rays along the wall's face 1.85 m up, from 0.2 to 0.85 m out
+      for (const lz of [0.25, 0.5, 0.8]) { const q = cast(h, bx, 1.85, h.d / 2 + lz, 'down', 0.02); const q2 = (() => { const cs = Math.cos(h.ry), sn = Math.sin(h.ry), o = new THREE.Vector3(h.x + (bx - 0.4) * cs + (h.d / 2 + lz) * sn, h.y + 1.85, h.z - (bx - 0.4) * sn + (h.d / 2 + lz) * cs); ray.set(o, new THREE.Vector3(cs, 0, -sn)); ray.far = 0.8; return ray.intersectObjects(T, false)[0]; })();
+        if (q2 && Math.abs(q2.distance - 0.4) < 0.06) { why.push('cloth at head height'); break; } }
+      // between the wall and the cloth: the wall, not a window's glass or shutter, nor an opening
+      let open = 0; for (const ly of [2.0, 2.2, 2.45, 2.7]) for (const dx of [-0.06, 0, 0.06]) { const q = cast(h, bx + dx, ly, h.d / 2 + 0.13, 'in', 0.6);
+        const s = q && q.object.geometry.attributes.surf ? q.object.geometry.attributes.surf.getX(q.face.a) : 0; if (!q || q.distance > 0.2 || s === 6 || s === 7 || col(q) === shut) open++; }
+      if (open) why.push('over an opening or shutter ' + open);
+      if (why.length) out.bad.push((h.shop || 'home') + ' w' + h.w.toFixed(1) + ': ' + why.join(', '));
+    }
+    return out; });
+  console.log('bannered homes', r.homes, 'hung', r.hung, 'bad', JSON.stringify(r.bad.slice(0, 8)));
+  assert.ok(r.homes >= 8, 'too few homes with banners to judge: ' + r.homes);
+  assert.ok(r.hung >= r.homes * 0.7, 'banners with nowhere to hang: ' + (r.homes - r.hung) + ' of ' + r.homes);
+  assert.deepEqual(r.bad, [], 'banners not out from the wall on a bracket, or over a window, shutter or opening');
+  assert.deepEqual(errors, []);
+});

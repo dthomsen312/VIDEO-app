@@ -352,7 +352,14 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   on the line. Grey counts as stone (`surfOf`), so the silver fish of stall and shop were drawn with the stone picture:
   they are drawn plain (`PSURF=0`). A home's window box from the first worlds (before each window had its own) stood on
   the first opening of its front that is not a door: in a shop, the shop window, so on the counter among the goods, in a
-  third of the shops; it is kept for worlds before version 9 alone, and never on a shop window.
+  third of the shops; it is kept for worlds before version 9 alone, and never on a shop window. A home's banner hung flat
+  at one place on its front: across the left window (its shutters reach 0.46 m past it, its hood 0.22 m) of many homes,
+  across the shop window of most shops, and on a jettied home 27 cm out in the air before the ground floor's wall; a front
+  has little bare wall between its door, windows and shutters. It hangs as a street's banners do now: from an iron bracket
+  by a front corner, out across the street at right angles to the wall (`h._ban`; by the left corner, by the right where
+  the left has a shop's sign or the lantern by the door, `h._lampX`), clear of every window and seen from along the
+  street, above head height under the eaves (2.02 to 2.72 m; the eaves' lowest layer is 2.87 m up): cloth in four strips
+  folding to and fro, the outer two longer, a gold hem, a gold lozenge on each face.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -434,7 +441,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   of doors, streets and passages, each drawn; a thatched home thatch all over its roof, no straw-coloured part drawn as tiles; a market stall's awning
   thin cloth sloping to the front in stripes, a fishmonger's fish silver; a town's details dissolving in over half a
   second as you come near and out as you go, drawn at half as about half; a town's trees crowns of leafy clumps, not one ball,
-  a fishmonger's shop's fish silver; no window box on a shop's counter), `blur.test.mjs` (far
+  a fishmonger's shop's fish silver; no window box on a shop's counter; a home's banner hung from a bracket by a front
+  corner, out from the wall above head height, clear of its windows, shutters and door), `blur.test.mjs` (far
   land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;

@@ -87,3 +87,23 @@ r("""put(B,ball,x+0.036,1.91-L/2,0.5,0,0.026,L*0.42,0.028,'#6a7476'); }
 # on the counter among the goods (in every town, a third of the shops). Since world version 9 each window has its own
 # box (`!o.shop` there): this older one, under the one a window has, is kept for the older worlds alone, never a shop's
 r("""  if(h.flowers){ const fx=front.find(o=>!o.door); if(fx){""", """  if(h.flowers&&GEN<9){ const fx=front.find(o=>!o.door&&!o.shop); if(fx){""")
+
+# a home's banner hung flat at one place on its front, 0.3 of the way from the middle to the left: across the left window
+# (its shutters, its hood) of many homes and the shop window of most shops, and on a jettied home 27 cm out in the air
+# before the ground floor's wall. A front has little bare wall between its door, windows and shutters, so the banner
+# hangs as a street's do, from an iron bracket by a front corner, out across the street at right angles to the wall,
+# clear of every window and seen from along the street (`h._ban`): by the left corner, by the right where the left has
+# the shop's sign or the lantern by the door, or none
+r("""    for(const s of [s0,-s0]){ const lx=D.dx+s*(D.dw/2+0.75); if(Math.abs(lx)>w/2-0.3||front.some(o=>o.shop||(!o.door&&Math.abs(o.c-lx)<0.12))) continue; doorLamp(B,put,lx,d/2); break; } }""",
+"""    for(const s of [s0,-s0]){ const lx=D.dx+s*(D.dw/2+0.75); if(Math.abs(lx)>w/2-0.3||front.some(o=>o.shop||(!o.door&&Math.abs(o.c-lx)<0.12))) continue; doorLamp(B,put,lx,d/2); h._lampX=lx; break; } }""")
+r("""  // (edits27) a lantern on the wall by the door of about a third of the homes""", """  h._lampX=null;
+  // (edits27) a lantern on the wall by the door of about a third of the homes""")
+r("""  if(h.banner) put(B,box,-ow*0.3,g-0.8,od/2+0.07,0,0.55,1.3,0.05,fc,two?H:0);""",
+"""  h._ban=null;
+  if(h.banner){ const bx=[-(w/2-0.12),w/2-0.12].find(x=>!(h.shop&&x<0)&&(h._lampX==null||Math.abs(x-h._lampX)>0.45)&&front.every(o=>Math.abs(x-o.c)>o.w/2+(o.door?0.25:0.52)));   // a window's shutters reach 0.46 m past it
+    if(bx!==undefined){ const ir='#2e2e32', z0=d/2, hb=two?H:0; h._ban={x:bx};
+      // (above head height: the eaves' lowest layer is 2.87 m up, 0.33 m out; one walks under the cloth)
+      put(B,box,bx,2.75,z0+0.47,0,0.035,0.035,0.94,ir,hb); put(B,box,bx,2.54,z0+0.25,0,0.03,0.03,0.64,ir,hb,-0.7); put(B,box,bx,2.75,z0+0.02,0,0.08,0.16,0.04,ir,hb);
+      // the cloth in four strips folding to and fro, the outer two longer (a notched hem), gold at the hem, a gold lozenge
+      for(let i=0;i<4;i++){ const zc=z0+0.275+i*0.17, bot=i%3?2.02:1.94, ox=i%2?0.012:-0.012; put(B,box,bx+ox,(2.72+bot)/2,zc,0,0.03,2.72-bot,0.172,shade(fc,[0.84,0.98,0.88,1.02][i]),hb); put(B,box,bx+ox,bot+0.025,zc,0,0.038,0.05,0.174,'#c9a23a',hb); }
+      for(const s of [-1,1]) put(B,box,bx+s*0.03,2.36,z0+0.53,0,0.02,0.17,0.17,'#d4af37',hb,Math.PI/4); } }""")
