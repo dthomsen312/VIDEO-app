@@ -110,4 +110,109 @@ function warBar(){
 function warWatch(){""")
 
 # for the tests and the console
-r("""window.realmstead={walkMob:""","""window.realmstead={aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,walkMob:""")
+r("""window.realmstead={walkMob:""","""window.realmstead={aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:""")
+
+# ---- the soldiers walking up to your realm, as you see and hear them ----
+# An army marching on your realm that comes within sight of you (170 m, where its soldiers stand out) blows its horn,
+# and the edges of the screen darken a moment: once, while it stays in sight
+r("""var WAR={shown:[],known:null,fac:null,declT:-1e9,near:false,list:[]};""","""var WAR={shown:[],known:null,fac:null,declT:-1e9,near:false,list:[],sighted:[]};""")
+r("""  WAR.list=L; WAR.near=L.some(o=>o.a.state!=='march'||o.e<120);""","""  WAR.list=L; WAR.near=L.some(o=>o.a.state!=='march'||o.e<120);
+  for(const {a} of L){ const d=Math.hypot(a.x-player.x,a.z-player.z); if(d<170&&!a.sighted){ a.sighted=true; WAR.sighted.push(a.id); sfx('warhorn',0.6); const fx=$('warfx'); if(fx&&performance.now()-WAR.declT>3400){ fx.className=''; void fx.offsetWidth; fx.className='near'; } } else if(d>230) a.sighted=false; }""")
+# Its engines roll at the back of its column, as many as it brings (three rams and two trebuchets at most to be seen),
+# while it is in sight of you; out of sight they go with it. At a walled city the trebuchet stops within throwing range
+# of the walls (42 m out, on the army's side) and the ram rolls up to the nearest gate; each is then set there as a
+# siege engine of its realm, as yours are, and three of the army man the ram
+r("""function armyHide(a){ for(const m of a.vis) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } a.vis=[]; }""",
+  """function armyHide(a){ for(const m of a.vis) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } a.vis=[]; armyEngHide(a); }
+function armyEngHide(a){ if(a.engM) for(const e of a.engM) if(e.g.parent) scene.remove(e.g); }
+// where an engine rolls: behind the column, one behind the other, or (at a walled city's siege) to its post
+function engSlot(a,e){
+  let face=a.engFace;
+  if(a.route&&a.route.length&&!a.wire){ const q=a.route[Math.min(a.idx+1,a.route.length-1)]; if(Math.hypot(q[0]-a.x,q[1]-a.z)>1) face=Math.atan2(q[0]-a.x,q[1]-a.z); }
+  else if(a._px!==undefined&&Math.hypot(a.x-a._px,a.z-a._pz)>0.6){ face=Math.atan2(a.x-a._px,a.z-a._pz); a._px=a.x; a._pz=a.z; }
+  if(a._px===undefined){ a._px=a.x; a._pz=a.z; }
+  if(face===undefined) face=0; a.engFace=face;
+  if(e.post) return [[e.post.x,e.post.z],e.post.face,true];
+  const rows=Math.ceil(Math.min(ARMY_VIS,Math.ceil(a.n))/5), back=(rows-1)*0.8+3.5+e.i*7.5, side=e.i%2?1.7:-1.7;
+  return [rotL(a.x,a.z,face,side,-back),face,false];
+}
+function armyEngFrame(dt){
+  for(const a of armies){
+    if(!(a.ram||a.treb)) continue;
+    const seen=!a.gone&&a.state!=='home'&&(a.vis.length>0||a.wire&&Math.hypot(a.x-player.x,a.z-player.z)<170);
+    if(!seen){ armyEngHide(a); continue; }
+    if(!a.engM){ a.engM=[]; const kinds=[]; for(let i=0;i<Math.min(a.ram,3);i++) kinds.push('ram'); for(let i=0;i<Math.min(a.treb,2);i++) kinds.push('trebuchet');
+      kinds.forEach((kind,i)=>{ const s={type:kind,x:a.x,z:a.z,y:groundAt(a.x,a.z),face:0,fac:a.fac}; buildStructMesh(s); s.group.rotation.order='YXZ'; scene.remove(s.group); a.engM.push({kind,s,g:s.group,i,x:a.x,z:a.z,face:0,dep:null,post:null}); }); }
+    engPosts(a);
+    for(const e of a.engM){
+      if(e.dep) continue;
+      const [p,face,post]=engSlot(a,e);
+      if(!e.g.parent){ scene.add(e.g); e.x=p[0]; e.z=p[1]; e.face=face; }
+      const dx=p[0]-e.x, dz=p[1]-e.z, d=Math.hypot(dx,dz), st=Math.min(d,Math.max(armySpeed(a)*1.3,d>10?5:0)*dt);
+      if(d>0.02){ e.x+=dx/d*st; e.z+=dz/d*st; }
+      let tf=d>0.4?Math.atan2(dx,dz):face; if(post&&d<1.5) tf=face; let df=tf-e.face; df=Math.atan2(Math.sin(df),Math.cos(df)); e.face+=df*Math.min(1,dt*2.5);
+      const L=e.kind==='ram'?2.2:2.8, f=[Math.sin(e.face),Math.cos(e.face)], h=x=>Math.max(groundAt(x[0],x[1]),deckAt(x[0],x[1]));
+      const hf=h([e.x+f[0]*L,e.z+f[1]*L]), hb=h([e.x-f[0]*L,e.z-f[1]*L]);
+      e.g.position.set(e.x,(hf+hb)/2,e.z); e.g.rotation.y=e.face; e.g.rotation.x=-Math.atan2(hf-hb,2*L);
+      if(e.s.swing) e.s.swing.rotation.x=Math.sin(performance.now()/260+e.i)*0.04;
+      // at its post, the host sets it there for good
+      if(post&&d<0.6&&!net.guest()){
+        const s=addStruct(e.kind,e.x,e.z,{fac:a.fac,face:e.post.face,noClear:true});
+        e.dep=s; scene.remove(e.g); if(e.kind==='ram'&&!a.ramS) a.ramS=s.id;
+      }
+    }
+  }
+}
+// the posts at a walled city's siege, chosen once: the gate nearest the army for the rams (3.4 m out before it, one
+// beside the other), and for the trebuchets a spot 42 m out from the walls on the army's side (dry ground, 9 m apart)
+function engPosts(a){
+  if(a.state!=='siege'||a.wire||a.posted||!a.vis.length) return;
+  const T=structById.get(a.target), c=T&&T.city; if(!c||!c.K||!c.K.wallH) return;
+  a.posted=true;
+  let gi=-1, bd=1e9; c.gates.forEach((g,i)=>{ if(g.broken) return; const d=Math.hypot(g.x-a.x,g.z-a.z); if(d<bd){ bd=d; gi=i; } });
+  let nr=0, nt=0; const ox=a.x-c.x, oz=a.z-c.z, an=Math.atan2(ox,oz);
+  for(const e of a.engM){
+    if(e.kind==='ram'){ if(gi<0) continue; const g=c.gates[gi], L=Math.hypot(g.x-c.x,g.z-c.z)||1, ux=(g.x-c.x)/L, uz=(g.z-c.z)/L, k=nr++;
+      const x=g.x+ux*3.4-uz*(k?(k%2?2.9:-2.9):0), z=g.z+uz*3.4+ux*(k?(k%2?2.9:-2.9):0); e.post={x,z,face:Math.atan2(g.x-x,g.z-z)}; }
+    else { const k=nt++; for(let t=0;t<9;t++){ const aa=an+(k?(k%2?0.22:-0.22):0)+(t%2?1:-1)*Math.ceil(t/2)*0.12, x=c.x+Math.sin(aa)*(c.R+42), z=c.z+Math.cos(aa)*(c.R+42);
+        if(groundAt(x,z)>0.2&&!colsHit(x,z,2.4)&&!structsNear(x,z,6).some(o=>Math.hypot(o.x-x,o.z-z)<4.5)){ e.post={x,z,face:Math.atan2(c.x-x,c.z-z)}; break; } } }
+  }
+}""")
+r("""  if(!guest){ armyT+=dt; if(armyT>=0.5){ armyTick(armyT); armyT=0; } if(ARMYJ.size) armyJobs(2); }""",
+  """  if(!guest){ armyT+=dt; if(armyT>=0.5){ armyTick(armyT); armyT=0; } if(ARMYJ.size) armyJobs(2); }
+  armyEngFrame(dt);""")
+# three of the army man its ram: one at each side and one behind, until the gate is down or the ram is gone
+r("""    if(a.state==='siege'&&T&&T.fac&&atWar(m.fac,T.fac)){""","""    if(a.state==='siege'&&T&&T.fac&&atWar(m.fac,T.fac)){
+      const rs=a.ramS&&structById.get(a.ramS);
+      if(rs&&m.slot>=1&&m.slot<=3&&T.city&&T.city.gates.some(g=>!g.broken&&Math.hypot(g.x-rs.x,g.z-rs.z)<9)){
+        const p=rotL(rs.x,rs.z,rs.face||0,[0,-1.75,1.75,0][m.slot],[0,0.5,0.5,-2.9][m.slot]), dd=Math.hypot(p[0]-m.x,p[1]-m.z);
+        if(dd>0.6) moveMob(m,p[0],p[1],3.8,dt); else { m.moving=false; m.face=rs.face||0; }
+        return;
+      }""")
+
+# ---- a great host seen on the march walks on ----
+# Each soldier makes for his place in the column, laid out from a point 4 m ahead of the army's middle (where its men
+# stand on average). A column of 30 (six rows, 8 m deep) has its middle 4 m behind its front, so every place was where
+# its man already stood: a great host in sight stood still (seed 4242: 0 m in 5 s), and a band of 25 crept. The places are
+# now laid out from 4 m ahead of the column's own middle (`a.fr`, how far behind the front its men's rows stand on
+# average, worked out with the middle), and the men are set down round the army's point, not all behind it
+r("""      if(a.vis.length){ let sx=0,sz=0; for(const m of a.vis){ sx+=m.x; sz+=m.z; } a.x=sx/a.vis.length; a.z=sz/a.vis.length; }""",
+  """      if(a.vis.length){ let sx=0,sz=0,sr=0; for(const m of a.vis){ sx+=m.x; sz+=m.z; sr+=Math.floor((m.slot||0)/5)*1.6; } a.x=sx/a.vis.length; a.z=sz/a.vis.length; a.fr=sr/a.vis.length; }""")
+r("""    const lead=rotL(a.x,a.z,face,0,4), p=rotL(lead[0],lead[1],face,col*1.5,-row*1.6)""",
+  """    const lead=rotL(a.x,a.z,face,0,4+(a.fr||0)), p=rotL(lead[0],lead[1],face,col*1.5,-row*1.6)""")
+r("""    const row=Math.floor(i/5), col=i%5-2, p=rotL(a.x,a.z,face,col*1.5,-row*1.6);""",
+  """    const row=Math.floor(i/5), col=i%5-2, p=rotL(a.x,a.z,face,col*1.5,(Math.ceil(want/5)-1)*0.8-row*1.6);""")
+
+# ---- the camera and the land it asks for ----
+# A frame whose clock steps back (a browser's frame time can trail its clock by a few ms; the test pump's first frame by
+# most of a second) is a frame of no time: run backwards, the camera's jolt (a·e^(−16t)) and the opening's descent threw
+# the camera hundreds or thousands of metres
+r("""  qualityTick(now-last); const dt=Math.min(0.05,(now-last)/1000); last=now;""",
+  """  qualityTick(Math.max(0,now-last)); const dt=Math.min(0.05,Math.max(0,(now-last)/1000)); last=now;""")
+# The trees that might hide you from the camera are looked for between the two, and every piece of land in that square is
+# made to look: not with the battle map open (its camera looks down from wherever the map is moved to, as far as you
+# like), and never over more than the opening's 64 m from you
+r("""function updateFade(dt){
+  if(!running||!player) return;""","""function updateFade(dt){
+  if(!running||!player||BM.open) return;""")
+r("""  const reach=Math.hypot(cp.x-hx,cp.z-hz)+4;""","""  const reach=Math.min(72,Math.hypot(cp.x-hx,cp.z-hz)+4);""")

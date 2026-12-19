@@ -1,5 +1,10 @@
 # What makes games feel better, and what Realmstead takes from it (19 December 2026)
 
+> The owner, later the same day: "I don't really want you to study other games, though." The war is the game's own
+> (soldiers walking up to your realm to attack it, which they have not seen in any other game), and what they want
+> is for the game to look more realistic and feel more real. These notes are kept for the craft (sound, smoothing
+> land, far detail, free models), not as features to copy.
+
 The owner asked for research "on how to make better games", applied to the game. Notes from a search of
 designers' writing, engine documentation and free asset libraries, each with what it means here. Sources are
 listed at the end.

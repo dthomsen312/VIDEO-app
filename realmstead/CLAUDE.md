@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -152,6 +152,22 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   the savanna; one lime green everywhere stood out bright on the taiga's snow and the tundra's pale grass. So do the
   undergrowth's big-leafed shrubs, far more of them (`SHRUB_C` in `colorDecor`, by the land each keeps in `rg`): a dusty
   sage in the desert and the badlands, a dark juniper green in the taiga, an olive on the tundra, a dry olive on the savanna.
+- `edits12.py` is war you feel (the owner, 19 December). A war that begins for your realm, declared on you or started by
+  a blow of yours, shows the war card once (`warWatch`, `warCard`: a big red War over the realm's name, the screen's edges
+  darkening, a horn and drums, battle music while it is new); wars already on when a world is loaded show none. Each army
+  marching on your realm has a line at the top of the screen (`warBar`): its realm, its numbers and archers, its rams and
+  trebuchets, and the time left before it arrives (`armyEta`: the way still to go at its pace, `armySpeed`, slower for a
+  great host, a ram, a trebuchet); a guest is sent each army's time and engines (`armyWire`, 12 fields). An army raised
+  against a walled city brings rams, a great one a trebuchet (`armyEngines`), and takes walls faster (`siegeWalls`). One
+  marching on your realm that comes within 170 m of you sounds its horn once and the edges darken (`WAR.sighted`). In
+  sight its engines roll at the back of its column (`armyEngFrame`, `engSlot`); at a walled city the ram is set before
+  the nearest gate and the trebuchet within throwing range (`engPosts`), each a siege engine of its realm as yours are,
+  and three of the army man the ram until the gate is down. A column's places are laid out from 4 m ahead of its own
+  middle (`a.fr`): from the army's middle, a host of 30 in sight stood still and a band of 25 crept. A frame's step is
+  never below nought, and the trees that might hide you are looked for between the camera and you within 72 m only, and
+  not with the battle map open (`updateFade`): a frame whose clock stepped back ran the camera's jolt backwards and threw
+  it kilometres, and every piece of land in that square was made with its caves and arches and kept (seed 4242 after
+  lighting a fire: 7,000 regions, gigabytes, a tab that died); the battle map moved far did the same.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -177,7 +193,9 @@ through `net.req` → `hostReq`. The world is saved in the Durable Object as `wo
   again. Roads are saved to the centimetre (a whole-metre save moved their verges).
 - Nothing is placed in a town without passing `fits23`. Streets and walls never move as a town grows; more plots fill.
 - The owner's taste: crisp and matte, dark and gold interface, very few words on screen, no hints or instructions,
-  no reward for killing civilians.
+  no reward for killing civilians. The game's own ideas, not other games': the owner does not want features studied
+  from other games (19 Dec). The war is the game's own: soldiers you can see walking up to your realm to attack it.
+  What matters most now is that the game looks more realistic and feels more real.
 
 ## Testing
 Tests need Node 22, Playwright and Chromium. They serve a build and drive real pages (`tests/init.js` gives
@@ -210,7 +228,12 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   again when a road is laid across it half made, a road's ground laid as the old rule laid it in under half the time,
   a road searched for a slice at a time, an army's way searched for a few ms a frame, armies marching on fires away
   from the towns coming by the roads, an army moved meanwhile going on from where it stands), and `smooth.test.mjs`: a sprint through two towns where no
-  frame may take long, and the sliced walls and ground must come out as built at once).
+  frame may take long, and the sliced walls and ground must come out as built at once), and `war.test.mjs` (the war card
+  once for each war that begins for your realm, none for wars already on at a load; an army's countdown true to its
+  march, and a guest's; the horn once as an army comes into sight; a host of 30 in sight walks on at its pace as a band
+  of 12 does; its engines at the back of its column, gone with it out of sight; at a walled city its ram set before a
+  gate, manned and battering it, its trebuchet within range; a frame whose clock steps back leaves the camera with you;
+  the battle map moved far from you makes no land there).
 - Moving the clock (`realmstead.setTime`) rolls the weather again: a test that needs clear air sets `realmstead.weather`
   as well (`smoke.test.mjs`), for rain and snow rightly lay the smoke low and thicken the haze.
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).

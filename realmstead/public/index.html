@@ -338,6 +338,16 @@ input[type=range]{accent-color:var(--gold);border:none!important}
 .say23{position:absolute;left:0;top:0;padding:4px 11px;border-radius:12px;background:rgba(12,9,6,.86);color:#fff;font:800 14px var(--display);white-space:nowrap;border:1px solid rgba(255,120,90,.55)}
 #prompt .steal{border-color:rgba(255,110,80,.6)!important}#prompt .ri{display:inline-block;position:static;width:20px;height:20px;vertical-align:-5px;margin:0 5px 0 10px}#prompt .ri svg{position:static;display:block;width:20px;height:20px}
 #banner.bad .bt{color:#ff7a5c}
+#banner.war .bt{color:#ff5a46;font-size:clamp(52px,8vw,96px);letter-spacing:.06em;text-shadow:0 3px 0 rgba(0,0,0,.7),0 0 28px rgba(150,16,8,.85),0 8px 40px rgba(0,0,0,.8)}#banner.war .bs{font-size:22px;letter-spacing:.04em}
+#banner.war.in{animation:wbin .5s cubic-bezier(.2,1.5,.35,1) forwards}@keyframes wbin{from{opacity:0;transform:scale(1.7)}60%{opacity:1}to{opacity:1;transform:none}}
+#warfx{position:fixed;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(120,8,4,0) 40%,rgba(120,8,4,.5) 78%,rgba(40,2,0,.85) 100%)}
+#warfx.on{animation:warp 3.4s ease-out forwards}@keyframes warp{0%{opacity:0}7%{opacity:1}26%{opacity:.4}38%{opacity:.85}100%{opacity:0}}
+#warfx.near{animation:warp 2.2s ease-out forwards}
+#warbar{position:absolute;left:50%;top:calc(62px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:3}
+#warbar .wb{display:flex;align-items:center;gap:9px;padding:4px 14px;border-radius:999px;background:rgba(36,14,10,.92);border:2px solid rgba(214,92,70,.6);font:800 14px var(--body);color:#ede5d3;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#warbar .wb-f{max-width:180px;overflow:hidden;text-overflow:ellipsis}#warbar .wb-n,#warbar .wb-a{color:#e8dcc4}#warbar .wb-ram,#warbar .wb-treb{display:inline-flex;align-items:center;gap:2px}#warbar svg{width:20px;height:20px}
+#warbar .wb-t{font:800 16px var(--display);color:#ff7a5c;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}#warbar .wb.close .wb-t{animation:wbt 1s ease-in-out infinite}@keyframes wbt{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){#warfx.on,#warfx.near,#warbar .wb.close .wb-t,#banner.war.in{animation:none}#banner.war.in{opacity:1}}
 #mark{position:fixed;left:0;top:0;opacity:0;display:flex;flex-direction:column;align-items:center;gap:1px;font:800 14px var(--display);color:#fff;text-shadow:0 1px 4px #000,0 0 3px #000;transition:opacity .2s;will-change:transform}#mark span{order:-1}#mark i{width:16px;height:16px;background:var(--gold);border:2.5px solid #0c0a07;transform:rotate(45deg);border-radius:3px;margin:3px}
 #feed{position:absolute;left:calc(50% + 96px);top:54%;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
 .fd{display:flex;align-items:center;gap:6px;background:var(--glass);border-radius:999px;padding:3px 13px 3px 6px;font-weight:800;font-size:15px;white-space:nowrap;animation:fin .22s cubic-bezier(.2,1.6,.4,1);transition:opacity .35s,transform .35s}.fd .ri{width:24px;height:24px}.fd b{color:var(--gold);font-variant-numeric:tabular-nums}.fd.go{opacity:0;transform:translateX(18px)}.fd.bump{animation:bump .2s}@keyframes fin{from{opacity:0;transform:scale(.5)}}@keyframes bump{40%{transform:scale(1.14)}}
@@ -410,6 +420,7 @@ input[type=range]{accent-color:var(--gold);border:none!important}
 <div id="hud" hidden>
   <div id="hpbars"></div><div id="mark"><i></i><span></span></div><div id="fx"></div><div id="eye23" hidden></div><div id="hurtfx"></div>
   <canvas id="compass"></canvas>
+  <div id="warbar" hidden></div>
   <div id="tl">
     <div id="lvrow"><div id="lv"><span><b>1</b></span></div><div id="goals" class="card" hidden></div></div>
     <button id="giftbtn" hidden><kbd>N</kbd>Choose a gift</button>
@@ -437,7 +448,7 @@ input[type=range]{accent-color:var(--gold);border:none!important}
   <div id="tags"></div>
   <div id="mp-list" class="card" hidden></div>
   <div id="chat" hidden><div id="chat-log"></div><input id="chat-in" maxlength="240" placeholder="Say something" autocomplete="off" spellcheck="false" aria-label="Chat message" hidden></div>
-  <div id="flashfx"></div><div id="banner"></div>
+  <div id="flashfx"></div><div id="warfx"></div><div id="banner"></div>
   <div id="fade" style="position:fixed;inset:0;background:#060504;opacity:0;pointer-events:none;transition:opacity .4s;z-index:40"></div>
 </div>
 <div id="loading" hidden style="position:fixed;inset:0;z-index:60;display:grid;place-items:center;text-align:center"><div class="lw">Realmstead</div></div>
@@ -3008,10 +3019,10 @@ function segDist(ax,ay,az,bx,by,bz,px,py,pz){
   return Math.hypot(ax+dx*t-px,ay+dy*t-py,az+dz*t-pz);
 }
 function updateFade(dt){
-  if(!running||!player) return;
+  if(!running||!player||BM.open) return;
   const cp=camera.position, hx=player.x, hy=player.y+1.5, hz=player.z;
   const want=new Set();
-  const reach=Math.hypot(cp.x-hx,cp.z-hz)+4;
+  const reach=Math.min(72,Math.hypot(cp.x-hx,cp.z-hz)+4);
   // sample the line of sight and test each point against the tree's full height
   const N=16, pts=[];
   for(let i=0;i<=N;i++){ const k=i/N; pts.push([lerp(cp.x,hx,k),lerp(cp.y,hy,k),lerp(cp.z,hz,k)]); }
@@ -8384,7 +8395,7 @@ function caves23Tick(dt){
 function caves23Clear(){ for(const g of CAVES23.values()) scene.remove(g); CAVES23.clear(); }
 
 // ================= world setup =================
-function baseReset(seed){
+function baseReset(seed){ WAR.known=null; WAR.near=false;
   titleFresh=false; farLandReset();
   SEED=seed|0;
   for(const o of [...faded]) unfade(o);
@@ -8926,6 +8937,12 @@ function soldierAI(m,dt){
   if(m.role==='army'&&m.army){
     const a=m.army, T=structById.get(a.target);
     if(a.state==='siege'&&T&&T.fac&&atWar(m.fac,T.fac)){
+      const rs=a.ramS&&structById.get(a.ramS);
+      if(rs&&m.slot>=1&&m.slot<=3&&T.city&&T.city.gates.some(g=>!g.broken&&Math.hypot(g.x-rs.x,g.z-rs.z)<9)){
+        const p=rotL(rs.x,rs.z,rs.face||0,[0,-1.75,1.75,0][m.slot],[0,0.5,0.5,-2.9][m.slot]), dd=Math.hypot(p[0]-m.x,p[1]-m.z);
+        if(dd>0.6) moveMob(m,p[0],p[1],3.8,dt); else { m.moving=false; m.face=rs.face||0; }
+        return;
+      }
       const d=Math.hypot(T.x-m.x,T.z-m.z), reach=T.city&&T.city.castle&&T.tier>=4?T.city.castle+3:TIERS[T.tier].col+1.8;
       if(d>reach){ moveMob(m,T.x+Math.cos(m.slot)*3,T.z+Math.sin(m.slot)*3,3.8,dt); siegeBlocked(m); }
       else { m.moving=false; if(m.atk<=0){ m.atk=1; m.swing=1; m.face=Math.atan2(T.x-m.x,T.z-m.z);
@@ -8935,8 +8952,8 @@ function soldierAI(m,dt){
       return;
     }
     const q=a.route[Math.min(a.idx+1,a.route.length-1)]||[a.x,a.z], face=Math.atan2(q[0]-a.x,q[1]-a.z), row=Math.floor(m.slot/5), col=m.slot%5-2;
-    const lead=rotL(a.x,a.z,face,0,4), p=rotL(lead[0],lead[1],face,col*1.5,-row*1.6), dd=Math.hypot(p[0]-m.x,p[1]-m.z);
-    if(dd>0.8) moveMob(m,p[0],p[1],dd>6?4.6:3.2,dt); else m.moving=false;
+    const lead=rotL(a.x,a.z,face,0,4+(a.fr||0)), p=rotL(lead[0],lead[1],face,col*1.5,-row*1.6), dd=Math.hypot(p[0]-m.x,p[1]-m.z);
+    { const k=armySpeed(a)/3; if(dd>0.8) moveMob(m,p[0],p[1],dd>6?4.6*k:3.2*k,dt); else m.moving=false; }
     return;
   }
   if(m.role==='guard'||m.swayed){
@@ -9254,6 +9271,8 @@ function sfx(name,v){
     case 'level': [523,659,784,1047].forEach((f,i)=>{ sTone('triangle',f,f,0.5,0.1*v,i*0.1); sTone('sine',f*1.5,f*1.5,0.5,0.035*v,i*0.1); }); sNoise('highpass',5200,0.7,0.04*v,0.7,0.3); break;
     case 'crit': sTone('triangle',420*r,90,0.16,0.3*v); sNoise('bandpass',1900*r,0.1,0.22*v,1.2); sTone('sine',1568,2093,0.2,0.05*v,0.02); break;
     case 'dash': sNoise('bandpass',900*r,0.17,0.13*v,0.8); sNoise('highpass',2600,0.1,0.05*v,0.8,0.03); break;
+    case 'warhorn': sFilt('sawtooth',98,104,2.1,0.11*v,'lowpass',520,1.6,0,[4.5,1.2]); sFilt('sawtooth',147,152,2.0,0.07*v,'lowpass',760,1.4,0.06,[4.8,1.4]); sFilt('sawtooth',196,190,1.2,0.035*v,'lowpass',900,1.2,0.75,[5,2]); sNoise('lowpass',300,0.5,0.05*v,0.7,0.02); break;
+    case 'wardrum': [0.15,0.6,1.05,1.3].forEach((d,i)=>{ sTone('sine',i===3?62:72,34,0.42,0.3*v,d); sNoise('lowpass',420,0.12,0.2*v,1,d); }); break;
     case 'alarm23': [0,0.16,0.32].forEach(d=>{ sTone('square',660,660,0.1,0.05*v,d); sTone('square',880,880,0.1,0.04*v,d+0.07); }); break;
     case 'chest': sFilt('sawtooth',105,190,0.34,0.05*v,'bandpass',700,5,0,[21,14]); sTone('triangle',160,90,0.12,0.18*v,0.3); [1047,1319,1568,2093].forEach((f,i)=>sTone('sine',f,f,0.4,0.055*v,0.34+i*0.07)); break;
     case 'build': sTone('triangle',210*r,120,0.1,0.26*v); sNoise('bandpass',1000*r,0.07,0.16*v,1.2); sTone('triangle',260*r,150,0.09,0.2*v,0.11); break;
@@ -9293,7 +9312,7 @@ function drum(t,f,vol){
   const s=C.createBufferSource(), fl=C.createBiquadFilter(), gn=C.createGain(); s.buffer=SND.noise; fl.type='lowpass'; fl.frequency.value=900; gn.gain.setValueAtTime(vol*0.35,t); gn.gain.exponentialRampToValueAtTime(0.0001,t+0.08); s.connect(fl); fl.connect(gn); gn.connect(MUS.g); s.start(t,Math.random()); s.stop(t+0.1);
 }
 // which music fits now: fighting close by in the last few seconds, else night or day
-function musMode(){ const now=SND.ctx.currentTime; if(SND.fightT&&now-SND.fightT<7) return 'battle'; return nightAmount()>0.6?'night':'day'; }
+function musMode(){ const now=SND.ctx.currentTime; if(SND.fightT&&now-SND.fightT<7||warMood()) return 'battle'; return nightAmount()>0.6?'night':'day'; }
 function musTick(){
   musInit(); if(!MUS.g||!MUS.on||!sndOn()) return;
   const C=SND.ctx, now=C.currentTime, want=musMode();
@@ -9454,6 +9473,36 @@ function checkFallen(f){
   if(isFounded(f)){ noteFac(f.id,'Your last fire has gone out. Light a new torch to begin again.',f.color,true); if(net.active) gnote(f.name+' has fallen.',f.color); }
   else gnote(f.name+' has fallen. Its lands lie open.',f.color,true);
 }
+var WAR={shown:[],known:null,fac:null,declT:-1e9,near:false,list:[],sighted:[]};
+function armyTime(s){ s=Math.ceil(s); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+function warBar(){
+  const el=$('warbar'); if(!el) return; const me=player&&player.fac;
+  const L=me?armies.filter(a=>!a.gone&&!a.defend&&a.state!=='home'&&a.n>=3&&(structById.get(a.target)||{}).fac===me&&atWar(a.fac,me)).map(a=>({a,e:armyEta(a)})).sort((p,q)=>p.e-q.e).slice(0,3):[];
+  WAR.list=L; WAR.near=L.some(o=>o.a.state!=='march'||o.e<120);
+  for(const {a} of L){ const d=Math.hypot(a.x-player.x,a.z-player.z); if(d<170&&!a.sighted){ a.sighted=true; WAR.sighted.push(a.id); sfx('warhorn',0.6); const fx=$('warfx'); if(fx&&performance.now()-WAR.declT>3400){ fx.className=''; void fx.offsetWidth; fx.className='near'; } } else if(d>230) a.sighted=false; }
+  if(!L.length){ if(!el.hidden){ el.hidden=true; el.innerHTML=''; el._k=''; } return; }
+  const h=L.map(({a,e})=>{ const F=facById[a.fac]||{name:'',color:'#ccc'}, at=a.state==='siege'||a.state==='battle', arch=Math.min(a.arch|0,Math.round(a.n));
+    return '<div class="wb'+(at||e<60?' close':'')+'" data-army="'+a.id+'"><span class="wb-f" style="color:'+F.color+'">'+esc(F.name)+'</span><span class="wb-n">⚔ '+Math.round(a.n)+'</span>'+(arch?'<span class="wb-a">🏹 '+arch+'</span>':'')
+      +(a.ram?'<span class="wb-ram" data-n="'+a.ram+'">'+ICONS.ram+'<b>'+a.ram+'</b></span>':'')+(a.treb?'<span class="wb-treb" data-n="'+a.treb+'">'+ICONS.trebuchet+'<b>'+a.treb+'</b></span>':'')
+      +'<span class="wb-t">'+(at?'⚔':(a._rj||!a.route&&!a.wire?'~':'')+armyTime(e))+'</span></div>'; }).join('');
+  if(el._k!==h){ el.innerHTML=h; el._k=h; } if(el.hidden) el.hidden=false;
+}
+function warWatch(){
+  const me=player?player.fac:null; if(!me){ WAR.known=null; WAR.fac=null; return; }
+  const now=new Set(); for(const f of factions) if(f.id!==me&&!f.fallen&&atWar(me,f.id)) now.add(f.id);
+  if(WAR.fac!==me||!WAR.known){ WAR.fac=me; WAR.known=now; return; }
+  for(const id of now) if(!WAR.known.has(id)) warCard(id);
+  WAR.known=now;
+}
+function warCard(fid){
+  const F=facById[fid]; if(!F) return;
+  WAR.shown.push({fac:fid,t:time}); WAR.declT=performance.now();
+  bannerNow('War',F.name,'war'); sfx('warhorn'); sfx('wardrum'); flash('#3a0804',0.34); nudge(0.13);
+  const fx=$('warfx'); if(fx){ fx.className=''; void fx.offsetWidth; fx.className='on'; }
+}
+// the war mood (the battle music): for a while after a war begins, and while an army that marches on your realm is
+// within two minutes of it or at its walls
+function warMood(){ return performance.now()-WAR.declT<25000||WAR.near; }
 function setWar(a,b,war,quiet){
   const was=!!rel[relKey(a,b)];
   if(war){ rel[relKey(a,b)]=1; delete pacts[relKey(a,b)]; } else delete rel[relKey(a,b)];
@@ -9619,12 +9668,29 @@ function armyJobs(ms){
   }
   return ARMYJ.size>0;
 }
-function raiseArmy(fac,from,target,n,arch){
+function armySpeed(a){ let v=3*clamp(1.08-0.004*(a.n||0),0.72,1); if(a.ram) v=Math.min(v,2.2); if(a.treb) v=Math.min(v,1.5); return v; }
+function armyEngines(n,T){ const c=T&&T.city; if(!c||!c.K||!c.K.wallH) return {ram:0,treb:0}; return {ram:clamp(Math.round(n/25),1,3),treb:n>=40?clamp(Math.floor(n/45),1,2):0}; }
+function siegeWalls(w,a){ if(!(w>1)) return w; return 1+(w-1)*(a.ram?0.7:1)*(a.treb?0.55:1); }
+// the seconds until it reaches its target: the way left, at its pace, to where it lays siege (until its way is found,
+// as the crow flies and a quarter more); a guest has the host's figure, counted down since it came
+function armyReach(T){ return T?(T.isCapital&&T.city?T.city.R+18:28):0; }
+function armyEta(a){
+  if(a.wire&&a.eta!==undefined) return Math.max(0,a.eta-(performance.now()-(a.etaAt||0))/1000);
+  const T=structById.get(a.target), sp=armySpeed(a);
+  if(a._rj||!a.route){ const d=T?Math.hypot(T.x-a.x,T.z-a.z):0; return Math.max(0,d*1.25-armyReach(T))/sp; }
+  let d=0, x=a.x, z=a.z; for(let k=a.idx;k<a.route.length;k++){ const p=a.route[k]; d+=Math.hypot(p[0]-x,p[1]-z); x=p[0]; z=p[1]; }
+  return Math.max(0,d-armyReach(T))/sp;
+}
+// what the host sends of an army: id, realm, numbers, archers, place, target, state, defending, time, rams, trebuchets
+function armyWire(a){ return [a.id,a.fac,r2(a.n),a.arch|0,Math.round(a.x),Math.round(a.z),a.target||0,a.state,a.defend?1:0,Math.round(armyEta(a)),a.ram|0,a.treb|0]; }
+const ENG_WORD=(a)=>{ const w=[]; if(a.ram) w.push(a.ram===1?'a ram':a.ram+' rams'); if(a.treb) w.push(a.treb===1?'a trebuchet':a.treb+' trebuchets'); return w.length?', with '+w.join(' and ')+',':''; };
+function raiseArmy(fac,from,target,n,arch,eng){
   if(n<4) return null;
   const a={id:++armySeq,fac,n,arch:arch||Math.floor(n*0.25),x:from.x,z:from.z,route:[[from.x,from.z]],idx:0,target:target.id,state:'march',vis:[],home:{x:from.x,z:from.z},t:0};
+  { const E=eng||armyEngines(n,target); a.ram=E.ram|0; a.treb=E.treb|0; }
   armies.push(a); armyRoute(a,target.x,target.z);
   const T=facById[target.fac], A=facById[fac];
-  if(T&&humanRealm(T)) noteFac(T.id,'An army of '+n+' from '+A.name+' marches on your '+TIERS[target.tier].name+'. Station troops there (E at the fire) or meet them in the field.','#d0614f',true);
+  if(T&&humanRealm(T)) noteFac(T.id,'An army of '+n+' from '+A.name+ENG_WORD(a)+' marches on your '+TIERS[target.tier].name+'. Station troops there (E at the fire) or meet them in the field.','#d0614f',true);
   else if(A&&humanRealm(A)) noteFac(A.id,'Your army of '+n+' marches on the '+TIERS[target.tier].name+' of '+(T?T.name:'the enemy')+'.',A.color,true);
   else if(Math.hypot(target.x-player.x,target.z-player.z)<260) note('An army of '+A.name+' marches on '+(T?T.name:'a fire')+' nearby.',A.color);
   return a;
@@ -9634,12 +9700,66 @@ function armyMaterialize(a){
   a.vis=a.vis.filter(m=>!m.dead);
   const q=a.route[Math.min(a.idx+1,a.route.length-1)], face=Math.atan2(q[0]-a.x,q[1]-a.z);
   for(let i=a.vis.length;i<want;i++){
-    const row=Math.floor(i/5), col=i%5-2, p=rotL(a.x,a.z,face,col*1.5,-row*1.6);
+    const row=Math.floor(i/5), col=i%5-2, p=rotL(a.x,a.z,face,col*1.5,(Math.ceil(want/5)-1)*0.8-row*1.6);
     const m=spawnUnit('soldier',a.fac,p[0],p[1],'army',{army:a,slot:i,traffic:true,elite:i===0,archer:i>0&&i<=Math.min(a.arch,want-1)});
     a.vis.push(m);
   }
 }
-function armyHide(a){ for(const m of a.vis) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } a.vis=[]; }
+function armyHide(a){ for(const m of a.vis) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } a.vis=[]; armyEngHide(a); }
+function armyEngHide(a){ if(a.engM) for(const e of a.engM) if(e.g.parent) scene.remove(e.g); }
+// where an engine rolls: behind the column, one behind the other, or (at a walled city's siege) to its post
+function engSlot(a,e){
+  let face=a.engFace;
+  if(a.route&&a.route.length&&!a.wire){ const q=a.route[Math.min(a.idx+1,a.route.length-1)]; if(Math.hypot(q[0]-a.x,q[1]-a.z)>1) face=Math.atan2(q[0]-a.x,q[1]-a.z); }
+  else if(a._px!==undefined&&Math.hypot(a.x-a._px,a.z-a._pz)>0.6){ face=Math.atan2(a.x-a._px,a.z-a._pz); a._px=a.x; a._pz=a.z; }
+  if(a._px===undefined){ a._px=a.x; a._pz=a.z; }
+  if(face===undefined) face=0; a.engFace=face;
+  if(e.post) return [[e.post.x,e.post.z],e.post.face,true];
+  const rows=Math.ceil(Math.min(ARMY_VIS,Math.ceil(a.n))/5), back=(rows-1)*0.8+3.5+e.i*7.5, side=e.i%2?1.7:-1.7;
+  return [rotL(a.x,a.z,face,side,-back),face,false];
+}
+function armyEngFrame(dt){
+  for(const a of armies){
+    if(!(a.ram||a.treb)) continue;
+    const seen=!a.gone&&a.state!=='home'&&(a.vis.length>0||a.wire&&Math.hypot(a.x-player.x,a.z-player.z)<170);
+    if(!seen){ armyEngHide(a); continue; }
+    if(!a.engM){ a.engM=[]; const kinds=[]; for(let i=0;i<Math.min(a.ram,3);i++) kinds.push('ram'); for(let i=0;i<Math.min(a.treb,2);i++) kinds.push('trebuchet');
+      kinds.forEach((kind,i)=>{ const s={type:kind,x:a.x,z:a.z,y:groundAt(a.x,a.z),face:0,fac:a.fac}; buildStructMesh(s); s.group.rotation.order='YXZ'; scene.remove(s.group); a.engM.push({kind,s,g:s.group,i,x:a.x,z:a.z,face:0,dep:null,post:null}); }); }
+    engPosts(a);
+    for(const e of a.engM){
+      if(e.dep) continue;
+      const [p,face,post]=engSlot(a,e);
+      if(!e.g.parent){ scene.add(e.g); e.x=p[0]; e.z=p[1]; e.face=face; }
+      const dx=p[0]-e.x, dz=p[1]-e.z, d=Math.hypot(dx,dz), st=Math.min(d,Math.max(armySpeed(a)*1.3,d>10?5:0)*dt);
+      if(d>0.02){ e.x+=dx/d*st; e.z+=dz/d*st; }
+      let tf=d>0.4?Math.atan2(dx,dz):face; if(post&&d<1.5) tf=face; let df=tf-e.face; df=Math.atan2(Math.sin(df),Math.cos(df)); e.face+=df*Math.min(1,dt*2.5);
+      const L=e.kind==='ram'?2.2:2.8, f=[Math.sin(e.face),Math.cos(e.face)], h=x=>Math.max(groundAt(x[0],x[1]),deckAt(x[0],x[1]));
+      const hf=h([e.x+f[0]*L,e.z+f[1]*L]), hb=h([e.x-f[0]*L,e.z-f[1]*L]);
+      e.g.position.set(e.x,(hf+hb)/2,e.z); e.g.rotation.y=e.face; e.g.rotation.x=-Math.atan2(hf-hb,2*L);
+      if(e.s.swing) e.s.swing.rotation.x=Math.sin(performance.now()/260+e.i)*0.04;
+      // at its post, the host sets it there for good
+      if(post&&d<0.6&&!net.guest()){
+        const s=addStruct(e.kind,e.x,e.z,{fac:a.fac,face:e.post.face,noClear:true});
+        e.dep=s; scene.remove(e.g); if(e.kind==='ram'&&!a.ramS) a.ramS=s.id;
+      }
+    }
+  }
+}
+// the posts at a walled city's siege, chosen once: the gate nearest the army for the rams (3.4 m out before it, one
+// beside the other), and for the trebuchets a spot 42 m out from the walls on the army's side (dry ground, 9 m apart)
+function engPosts(a){
+  if(a.state!=='siege'||a.wire||a.posted||!a.vis.length) return;
+  const T=structById.get(a.target), c=T&&T.city; if(!c||!c.K||!c.K.wallH) return;
+  a.posted=true;
+  let gi=-1, bd=1e9; c.gates.forEach((g,i)=>{ if(g.broken) return; const d=Math.hypot(g.x-a.x,g.z-a.z); if(d<bd){ bd=d; gi=i; } });
+  let nr=0, nt=0; const ox=a.x-c.x, oz=a.z-c.z, an=Math.atan2(ox,oz);
+  for(const e of a.engM){
+    if(e.kind==='ram'){ if(gi<0) continue; const g=c.gates[gi], L=Math.hypot(g.x-c.x,g.z-c.z)||1, ux=(g.x-c.x)/L, uz=(g.z-c.z)/L, k=nr++;
+      const x=g.x+ux*3.4-uz*(k?(k%2?2.9:-2.9):0), z=g.z+uz*3.4+ux*(k?(k%2?2.9:-2.9):0); e.post={x,z,face:Math.atan2(g.x-x,g.z-z)}; }
+    else { const k=nt++; for(let t=0;t<9;t++){ const aa=an+(k?(k%2?0.22:-0.22):0)+(t%2?1:-1)*Math.ceil(t/2)*0.12, x=c.x+Math.sin(aa)*(c.R+42), z=c.z+Math.cos(aa)*(c.R+42);
+        if(groundAt(x,z)>0.2&&!colsHit(x,z,2.4)&&!structsNear(x,z,6).some(o=>Math.hypot(o.x-x,o.z-z)<4.5)){ e.post={x,z,face:Math.atan2(c.x-x,c.z-z)}; break; } } }
+  }
+}
 let armyT=0;
 function armyHome(a){ a.state='home'; const cap=capitalOf(a.fac); if(cap) armyRoute(a,cap.x,cap.z); }
 function armyTick(dt){
@@ -9671,19 +9791,19 @@ function armyTick(dt){
     if(near) armyMaterialize(a); else if(a.vis.length) armyHide(a);
     if(a.vis.length){
       a.vis=a.vis.filter(m=>!m.dead);
-      if(a.vis.length){ let sx=0,sz=0; for(const m of a.vis){ sx+=m.x; sz+=m.z; } a.x=sx/a.vis.length; a.z=sz/a.vis.length; }
+      if(a.vis.length){ let sx=0,sz=0,sr=0; for(const m of a.vis){ sx+=m.x; sz+=m.z; sr+=Math.floor((m.slot||0)/5)*1.6; } a.x=sx/a.vis.length; a.z=sz/a.vis.length; a.fr=sr/a.vis.length; }
       const p=a.route[a.idx]; if(p&&!a._rj&&Math.hypot(p[0]-a.x,p[1]-a.z)<6) a.idx++;
     } else {
       // reckoned on the march
       const p=a.route[a.idx];
-      if(p&&a.state!=="battle"&&!a._rj){ const dx=p[0]-a.x, dz=p[1]-a.z, d=Math.hypot(dx,dz), st=3*dt; if(d<=st){ a.x=p[0]; a.z=p[1]; a.idx++; } else { a.x+=dx/d*st; a.z+=dz/d*st; } }
+      if(p&&a.state!=="battle"&&!a._rj){ const dx=p[0]-a.x, dz=p[1]-a.z, d=Math.hypot(dx,dz), st=armySpeed(a)*dt; if(d<=st){ a.x=p[0]; a.z=p[1]; a.idx++; } else { a.x+=dx/d*st; a.z+=dz/d*st; } }
     }
     if(a.state==='march'&&!a.defend&&T&&Math.hypot(T.x-a.x,T.z-a.z)<(T.isCapital&&T.city?T.city.R+18:28)) a.state='siege';
     if(a.state==='home'&&a.idx>=a.route.length){ if(rulesFac(a.fac)&&colony||net.active&&humanRealm(A)){ const P=troopsOf(a.fac); P.army=(P.army||0)+Math.floor(a.n); noteFac(a.fac,'Your army is home: '+Math.floor(a.n)+' troops return to your host.',A.color); } else A.garrison=(A.garrison||0)+a.n; a.gone=true; armyHide(a); continue; }
     // a siege far from any player: reckoned each few seconds, walls on the defenders' side
     if(a.state==='siege'&&!a.vis.length&&T){
       a.t+=dt; if(a.t<3) continue; a.t=0;
-      const D=facById[T.fac], walls=T.isCapital&&T.city?wallFactor(T.city):1;
+      const D=facById[T.fac], walls=T.isCapital&&T.city?siegeWalls(wallFactor(T.city),a):1;
       let def=T.isCapital&&!isFounded(D)?(D.garrison||0):(T.guard||0);
       const rnd=0.6+Math.random()*0.8;
       a.n=Math.max(0,a.n-Math.ceil(Math.max(1,def)*0.05*walls*rnd));
@@ -14472,6 +14592,7 @@ function floatText(t){ floats.push({t,life:1.4}); }
 let hudTimer=0, lastPromptHtml='';
 function updateHUD(dt){
   hudTimer-=dt; if(hudTimer>0) return; hudTimer=0.1;
+  warWatch(); warBar();
   $('c-season').textContent=SEASONS[SB.s]; $('c-sub').textContent='Day '+(Math.floor(time)+1);
   const h=hourNow(), hh=Math.floor(h), mm=Math.floor((h-hh)*60);
   $('c-ic').textContent=weather.kind==='rain'?'🌧':weather.kind==='snow'?'🌨':nightAmount()>0.5?'🌙':'☀️';
@@ -15647,6 +15768,7 @@ function update(dt){
   if(!guest) for(const t of towers) if(t.fac&&time-t.lastHit>0.02&&t.hp<t.maxHp) t.hp=Math.min(t.maxHp,t.hp+dt*1.5);
   animalTimer-=dt; if(animalTimer<=0){ animalTimer=1.5; updateAnimals(); }
   if(!guest){ armyT+=dt; if(armyT>=0.5){ armyTick(armyT); armyT=0; } if(ARMYJ.size) armyJobs(2); }
+  armyEngFrame(dt);
   moraleTick(dt); workTick(dt); travelTick(dt); farTick(dt); sndTick(dt);
   respawnTimer-=dt; if(respawnTimer<=0){ respawnTimer=1; respawnTick(); }
   powerTimer-=dt; if(powerTimer<=0){ powerTimer=1; powerTick(1); if(guest) guestJobs(); else jobsTick(); }
@@ -16040,7 +16162,7 @@ let last=performance.now(), mapFrameN=0;
 function frame(now){
   if(botHold){ last=now; requestAnimationFrame(frame); return; }
   if(window.innerWidth!==vpW||window.innerHeight!==vpH||(window.devicePixelRatio||1)!==vpD) resize();
-  qualityTick(now-last); const dt=Math.min(0.05,(now-last)/1000); last=now;
+  qualityTick(Math.max(0,now-last)); const dt=Math.min(0.05,Math.max(0,(now-last)/1000)); last=now;
   try{
   if(running&&(!paused||net.active)&&!(giftOpen()&&!net.active)) update(dt);
   if(net.active) mpTick(dt);
@@ -16280,7 +16402,7 @@ function becomeHost(){
   }
   MP.pups.clear(); mobSeq=top+1000; structSeq+=100;
   // the armies in the field march on from where they were last seen
-  for(const a of armies){ a.vis=[]; a.t=0; a.home=a.home||{x:a.x,z:a.z}; if(!a.route){ const T=structById.get(a.target); if(a.state==='home'||!T) armyHome(a); else armyRoute(a,T.x,T.z); a.route=a.route||[[a.x,a.z]]; } }
+  for(const a of armies){ a.vis=[]; a.t=0; a.wire=false; a.home=a.home||{x:a.x,z:a.z}; if(!a.route){ const T=structById.get(a.target); if(a.state==='home'||!T) armyHome(a); else armyRoute(a,T.x,T.z); a.route=a.route||[[a.x,a.z]]; } }
   for(const a of armies) armySeq=Math.max(armySeq,a.id);
   MP.sent=new Map(); MP.facSent=new Map(); MP.roadsSent=roads.length; MP.saveT=8; MP.gone=[];
   lastEcon=Math.floor(time/0.04); lastDay=Math.floor(time);
@@ -16349,7 +16471,7 @@ function hostSendState(){
   const fl=[];
   for(const f of factions){ const j=JSON.stringify(facSync(f)); if(full||MP.facSent.get(f.id)!==j){ fl.push(JSON.parse(j)); MP.facSent.set(f.id,j); } }
   if(!MP.avatars.size) return;
-  sendChunks({t:'fs',always:1,time:r4(time),wx:[weather.kind,r4(weather.until)],rel:Object.keys(rel),off:MP.offers||[],ar:armies.filter(a=>!a.gone).map(a=>[a.id,a.fac,r2(a.n),a.arch|0,Math.round(a.x),Math.round(a.z),a.target||0,a.state,a.defend?1:0])},{f:fl});
+  sendChunks({t:'fs',always:1,time:r4(time),wx:[weather.kind,r4(weather.until)],rel:Object.keys(rel),off:MP.offers||[],ar:armies.filter(a=>!a.gone).map(armyWire)},{f:fl});
 }
 function hostSendRoads(){
   while(MP.roadsSent<roads.length){
@@ -16500,7 +16622,7 @@ function mirrorArmies(L){
   for(const e of L){
     if(!Array.isArray(e)||!facById[e[1]]) continue;
     const a=by.get(e[0])||{id:e[0],vis:[],route:null,idx:0,t:0,home:null};
-    Object.assign(a,{fac:e[1],n:+e[2]||0,arch:e[3]|0,x:+e[4]||0,z:+e[5]||0,target:e[6]||0,state:String(e[7]||'march'),defend:!!e[8],gone:false});
+    Object.assign(a,{fac:e[1],n:+e[2]||0,arch:e[3]|0,x:+e[4]||0,z:+e[5]||0,target:e[6]||0,state:String(e[7]||'march'),defend:!!e[8],gone:false,wire:true,eta:e[9]===undefined?undefined:+e[9],etaAt:performance.now(),ram:e[10]|0,treb:e[11]|0});
     next.push(a);
   }
   armies=next;
@@ -17176,7 +17298,8 @@ function setMark(x,z){ const p=pth(), S=MAP_SCALES[BIGMAP.zi]; if(p.wp&&Math.hyp
 // ---- banners, toasts and the take ----
 const BN={q:[],t:0,on:false};
 function banner(title,sub,kind){ if(BN.q.length>3) BN.q.shift(); BN.q.push({title,sub:sub||'',kind:kind||''}); if(!BN.on) bannerNext(); }
-function bannerNext(){ const b=BN.q.shift(), el=$('banner'); if(!b){ BN.on=false; return; } BN.on=true; el.className=b.kind; el.innerHTML='<div class="bt">'+esc(b.title)+'</div>'+(b.sub?'<div class="bs">'+esc(b.sub)+'</div>':''); void el.offsetWidth; el.classList.add('in'); setTimeout(()=>{ el.classList.remove('in'); el.classList.add('out'); setTimeout(bannerNext,360); },b.kind==='place'?2600:2300); }
+function bannerNext(){ const b=BN.q.shift(), el=$('banner'); if(!b){ BN.on=false; return; } BN.on=true; el.className=b.kind; el.innerHTML='<div class="bt">'+esc(b.title)+'</div>'+(b.sub?'<div class="bs">'+esc(b.sub)+'</div>':''); void el.offsetWidth; el.classList.add('in'); BN.tm=setTimeout(()=>{ el.classList.remove('in'); el.classList.add('out'); BN.tm=setTimeout(bannerNext,360); },b.kind==='war'?3800:b.kind==='place'?2600:2300); }
+function bannerNow(title,sub,kind){ clearTimeout(BN.tm); BN.q=BN.q.filter(b=>b.kind!==kind||b.title!==title||b.sub!==sub); BN.q.unshift({title,sub:sub||'',kind:kind||''}); bannerNext(); }
 function flash(col,a){ const f=$('flashfx'); f.style.transition='none'; f.style.background=col; f.style.opacity=a; void f.offsetWidth; f.style.transition='opacity .45s ease-out'; f.style.opacity=0; }
 function toast(t,c){ notesList.unshift({text:t,color:c||'#fff',t:performance.now()}); if(notesList.length>4) notesList.length=4; NOTE_K=''; drawNotes(); }
 const FEED=[];
@@ -17935,7 +18058,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,dropOff,T,get last(){return report;}};
 })();
-window.realmstead={walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

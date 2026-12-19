@@ -166,3 +166,126 @@ test("a guest's countdown: the host sends each army's time and engines with it",
   await page.evaluate(() => { realmstead.mirrorArmies([]); __pump(4, 33); });
   assert.deepEqual(errors, []);
 });
+
+// ---- the soldiers walking up to your realm: what you see and hear of them ----
+// where an army marching on a fire comes from, along the line from its realm's capital: from so far out, toward T
+const OUT = `([f, t1, far]) => { const R = realmstead, T = R.towers.find(t => t.id === t1), capF = R.towers.find(t => t.fac === f && t.isCapital);
+  const ux = T.x - capF.x, uz = T.z - capF.z, L = Math.hypot(ux, uz); return { T: { x: T.x, z: T.z }, u: [ux / L, uz / L], from: { x: T.x - ux / L * far, z: T.z - uz / L * far } }; }`;
+
+test('an army marching on your realm that comes into sight sounds its horn and darkens the edges, once', { timeout: 120000 }, async () => {
+  const o = await page.evaluate(`(${OUT})(${JSON.stringify([F, T1.id, 260])})`);
+  const r = await page.evaluate(([f, t1, o]) => { const R = realmstead, P = R.player, T = R.towers.find(t => t.id === t1);
+    for (const a of R.armies) a.gone = true; __pump(20, 33);
+    R.setWar(P.fac, f, true, true);
+    const a = R.raiseArmy(f, o.from, T, 24, 6, { ram: 1, treb: 0 }); a.route = [[o.from.x, o.from.z], [T.x, T.z]]; a.idx = 1; a._rj = null;
+    P.x = T.x - o.u[0] * 120; P.z = T.z - o.u[1] * 120; P.y = R.groundAt(P.x, P.z) + 0.2;
+    __pump(30, 33);
+    return { id: a.id, s: R.WAR.sighted.slice(), fx: document.getElementById('warfx').className }; }, [F, T1.id, o]);
+  assert.ok(r.s.includes(r.id), 'the army was sighted: ' + JSON.stringify(r.s));
+  assert.match(r.fx, /\bnear\b/, 'the edges darken: ' + r.fx);
+  const n = await page.evaluate(id => { __pump(60, 33); return realmstead.WAR.sighted.filter(x => x === id).length; }, r.id);
+  assert.equal(n, 1, 'one horn while it stays in sight');
+});
+
+test('an army in sight walks on at its pace, a great host of 30 as well as a band of 12', { timeout: 180000 }, async () => {
+  const o = await page.evaluate(`(${OUT})(${JSON.stringify([F, T1.id, 230])})`);
+  for (const n of [30, 12]) {
+    const r = await page.evaluate(([f, t1, o, n]) => { const R = realmstead, P = R.player, T = R.towers.find(t => t.id === t1);
+      for (const a of R.armies) a.gone = true; __pump(20, 33);
+      R.setWar(P.fac, f, true, true);
+      const a = R.raiseArmy(f, o.from, T, n, 3, { ram: 0, treb: 0 }); a.route = [[o.from.x, o.from.z], [T.x, T.z]]; a.idx = 1; a._rj = null;
+      P.x = T.x - o.u[0] * 110; P.z = T.z - o.u[1] * 110; P.y = R.groundAt(P.x, P.z) + 0.2;
+      __pump(45, 33); const x0 = a.x, z0 = a.z;
+      __pump(150, 33);
+      return { vis: a.vis.length, st: a.state, go: (a.x - x0) * o.u[0] + (a.z - z0) * o.u[1], secs: 150 * 0.033, v: R.armySpeed(a) }; }, [F, T1.id, o, n]);
+    assert.ok(r.vis > 0, n + ' in sight');
+    const pace = r.go / r.secs;
+    assert.ok(pace > 0.6 * r.v && pace < 1.4 * r.v, n + ' men walk on at about ' + r.v.toFixed(2) + ' m/s: ' + pace.toFixed(2) + ' m/s (' + r.go.toFixed(1) + ' m in ' + r.secs.toFixed(1) + ' s, ' + r.st + ')');
+  }
+});
+
+test('an army in sight brings its engines along at the back of its column, and takes them out of sight with it', { timeout: 180000 }, async () => {
+  const o = await page.evaluate(`(${OUT})(${JSON.stringify([F, T1.id, 230])})`);
+  const r = await page.evaluate(([f, t1, o]) => { const R = realmstead, P = R.player, T = R.towers.find(t => t.id === t1);
+    for (const a of R.armies) a.gone = true; __pump(20, 33);
+    R.setWar(P.fac, f, true, true);
+    const a = R.raiseArmy(f, o.from, T, 30, 6, { ram: 1, treb: 1 }); a.route = [[o.from.x, o.from.z], [T.x, T.z]]; a.idx = 1; a._rj = null;
+    P.x = T.x - o.u[0] * 110; P.z = T.z - o.u[1] * 110; P.y = R.groundAt(P.x, P.z) + 0.2;
+    __pump(90, 33);
+    return { id: a.id, cx: a.x, cz: a.z, E: (a.engM || []).map(e => ({ kind: e.kind, x: e.g.position.x, z: e.g.position.z, inScene: !!e.g.parent })), vis: a.vis.length }; }, [F, T1.id, o]);
+  assert.ok(r.vis > 0, 'the army is in sight');
+  assert.deepEqual(r.E.map(e => e.kind).sort(), ['ram', 'trebuchet'], 'a ram and a trebuchet: ' + JSON.stringify(r.E));
+  for (const e of r.E) {
+    const back = (e.x - r.cx) * o.u[0] + (e.z - r.cz) * o.u[1], d = Math.hypot(e.x - r.cx, e.z - r.cz);
+    assert.ok(e.inScene, e.kind + ' is drawn');
+    assert.ok(back < -2 && d < 35, e.kind + ' behind the column: ' + back.toFixed(1) + ' m along, ' + d.toFixed(1) + ' m off');
+  }
+  const r2 = await page.evaluate(id => { const R = realmstead, a = R.armies.find(a => a.id === id), p0 = a.engM.map(e => [e.g.position.x, e.g.position.z]);
+    __pump(150, 33); return { moved: a.engM.map((e, i) => Math.hypot(e.g.position.x - p0[i][0], e.g.position.z - p0[i][1])), gap: a.engM.map(e => Math.hypot(e.g.position.x - a.x, e.g.position.z - a.z)) }; }, r.id);
+  assert.ok(r2.moved.every(m => m > 3), 'they keep up as it marches: ' + r2.moved.map(m => m.toFixed(1)));
+  assert.ok(r2.gap.every(g => g < 35), 'and stay with it: ' + r2.gap.map(g => g.toFixed(1)));
+  const r3 = await page.evaluate(([id, o]) => { const R = realmstead, P = R.player, a = R.armies.find(a => a.id === id);
+    P.x = o.T.x + o.u[0] * 500; P.z = o.T.z + o.u[1] * 500; P.y = R.groundAt(P.x, P.z) + 0.2; __pump(40, 33);
+    return { vis: a.vis.length, inScene: (a.engM || []).map(e => !!e.g.parent) }; }, [r.id, o]);
+  assert.equal(r3.vis, 0, 'the army is out of sight');
+  assert.ok(r3.inScene.every(x => !x), 'its engines too: ' + JSON.stringify(r3.inScene));
+});
+
+test('at a walled city, the army in sight sets its ram before a gate and its trebuchet within range, and the ram is manned and batters the gate', { timeout: 420000 }, async () => {
+  const s = await page.evaluate(([f, g]) => { const R = realmstead, P = R.player;
+    for (const a of R.armies) a.gone = true; __pump(20, 33);
+    R.setWar(P.fac, f, false, true); R.setWar(P.fac, g, false, true); R.setWar(f, g, true, true);
+    const T = R.towers.find(t => t.fac === g && t.isCapital && t.city && t.city.K && t.city.K.wallH), c = T.city, capF = R.towers.find(t => t.fac === f && t.isCapital);
+    let gi = 0, bd = 1e9; c.gates.forEach((q, i) => { const d = Math.hypot(q.x - capF.x, q.z - capF.z); if (d < bd) { bd = d; gi = i; } });
+    const q = c.gates[gi], ux = (q.x - c.x) / Math.hypot(q.x - c.x, q.z - c.z), uz = (q.z - c.z) / Math.hypot(q.x - c.x, q.z - c.z);
+    const from = { x: q.x + ux * 110, z: q.z + uz * 110 };
+    const a = R.raiseArmy(f, from, T, 30, 4, { ram: 1, treb: 1 });
+    a.route = [[from.x, from.z], [q.x + ux * 6, q.z + uz * 6], [T.x, T.z]]; a.idx = 1; a._rj = null;
+    P.x = q.x + ux * 60 - uz * 100; P.z = q.z + uz * 60 + ux * 100; P.y = R.groundAt(P.x, P.z) + 0.2;
+    return { id: a.id, gi, ci: R.cities.indexOf(c), C: { x: c.x, z: c.z, R: c.R }, hp0: q.hp === undefined ? 420 : q.hp }; }, [F, G]);
+  let dep = null;
+  for (let i = 0; i < 90 && !dep; i++) dep = await page.evaluate(([id, f]) => { __pump(30, 33); const R = realmstead;
+    const ram = R.structs.find(s => s.type === 'ram' && s.fac === f), treb = R.structs.find(s => s.type === 'trebuchet' && s.fac === f);
+    return ram && treb ? { ram: { x: ram.x, z: ram.z, id: ram.id }, treb: { x: treb.x, z: treb.z } } : null; }, [s.id, F]);
+  assert.ok(dep, 'both engines are set');
+  const gates = await page.evaluate(ci => realmstead.cities[ci].gates.map(g => [g.x, g.z]), s.ci);
+  const dr = Math.min(...gates.map(g => Math.hypot(g[0] - dep.ram.x, g[1] - dep.ram.z)));
+  assert.ok(dr < 9, 'the ram before a gate: ' + dr.toFixed(1) + ' m');
+  const dt = Math.hypot(dep.treb.x - s.C.x, dep.treb.z - s.C.z);
+  assert.ok(dt > s.C.R + 12 && dt < s.C.R + 75, 'the trebuchet within throwing range of the walls: ' + Math.round(dt - s.C.R) + ' m out');
+  let crew = 0, hit = false;
+  for (let i = 0; i < 60 && !(hit && crew >= 3); i++) {
+    const q = await page.evaluate(([ci, gi, hp0, f, rid]) => { __pump(30, 33); const R = realmstead, g = R.cities[ci].gates[gi], ram = R.structs.find(s => s.id === rid);
+      const n = ram ? R.mobs.filter(m => !m.dead && m.fac === f && m.kind === 'soldier' && Math.hypot(m.x - ram.x, m.z - ram.z) < 9).length : 0;
+      return { n, hit: !!g.broken || (g.hp !== undefined && g.hp < hp0) }; }, [s.ci, s.gi, s.hp0, F, dep.ram.id]);
+    crew = Math.max(crew, q.n); hit = hit || q.hit;
+  }
+  assert.ok(crew >= 3, 'the ram is manned: ' + crew);
+  assert.ok(hit, 'the gate takes the blows');
+  assert.deepEqual(errors, []);
+});
+
+// The camera and the land it asks for. A frame whose clock steps back (a browser's frame time can trail its clock by a few
+// ms; the test pump's first frame trails it by most of a second) ran the camera's jolt backwards: its size is a·e^(−16t),
+// and with t below nought the camera was thrown hundreds or thousands of metres. The trees that might stand between the
+// camera and you were then looked for over all that ground, and every piece of land there was made (with its caves and
+// arches) and kept: 7,000 regions, gigabytes, a tab that died (seed 4242, the first frames after lighting a fire).
+test('a frame whose clock steps back leaves the camera with you', { timeout: 60000 }, async () => {
+  const r = await page.evaluate(() => { const R = realmstead, P = R.player, c = R.camera.position;
+    __pump(2, 33); const d0 = Math.hypot(c.x - P.x, c.z - P.z);
+    R.nudge(0.002); __pump(1, 33); __pump(1, -700);
+    const d1 = Math.hypot(c.x - P.x, c.z - P.z); __pump(3, 33);
+    return { d0, d1 }; });
+  assert.ok(r.d1 < r.d0 + 3, 'the camera stays where it was: ' + r.d0.toFixed(1) + ' m from you, then ' + r.d1.toFixed(1) + ' m');
+});
+
+// The battle map's camera looks down from wherever the map is moved to (60 m a second, as far as you like), and the
+// trees between the camera and you were looked for over all the ground between: every piece of land under the way made
+test('the battle map moved far from you makes no land there', { timeout: 180000 }, async () => {
+  const r = await page.evaluate(() => { const R = realmstead, P = R.player, B = R.BM;
+    __pump(2, 33); const n0 = R.chunkN, t0 = performance.now();
+    B.open = true; B.cx = P.x + 700; B.cz = P.z; __pump(1, 33);
+    const ms = performance.now() - t0, made = R.chunkN - n0;
+    B.open = false; __pump(2, 33); return { ms, made }; });
+  assert.ok(r.made < 40, 'no land made under it: ' + r.made + ' pieces (' + Math.round(r.ms) + ' ms)');
+});
