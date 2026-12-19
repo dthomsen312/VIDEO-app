@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -198,6 +198,29 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   is as thick as a spear (a 3.6 cm shaft), for the model too. Each body has its own build (`PPL_BUILD`, measured from its
   model: the peasant woman narrower in the body and shoulders, near and far), and the woman's buns sit high at the back of
   her head with a lock at each side, wide as her model's hair is.
+- `edits15.py` is world version 26, the land worn smooth (the owner, 19 December: "things are very pointy and like jagged
+  ... very geometric ... hard to traverse naturally"): `parts/land26.js`, `rawH26`, the same coasts, rivers, hills,
+  biomes and ranges as version 25, worn as weather wears land. A mountain is a broad massif, not a cluster of needles:
+  its ridges are rounded at the crest (`ridged26`, a soft crease), each octave turned against the one before, its height
+  rising as r^1.5 (was r^2) over ranges a third wider; a range falls away toward a river (`vf`), so the rivers run in
+  valleys between the mountains, not gorges through them; no crags of spikes or stepped ledges on the high ground, a
+  little rough rock instead; tablelands rise by slopes, badlands step down by gentle benches, spires are broad buttes and
+  fewer; a river's valley sides steepen smoothly with the height it cuts through (they changed at once at 22 m). Round a
+  new world's start the wild land too steep to walk fell from 11-21% to 6-11%, its cliffs from 8-15% to 2-4%.
+- `edits16.py` is buildings that read as one built whole (the owner, 19 December: "they feel like shapes put into the
+  form of a house"). Looks only, no world changes. A home's roof ended in triangles of the roof itself, roof-coloured and
+  standing 0.35 m out from the wall beneath: a roof set on a box. Roofs are made without those ends now (`CGEO.prismN`,
+  `prismGeo(open,ends)`: each verge closed by a strip from the roof's top to its underside) and the gable is the wall
+  carried up in its own plane, colour and surface to the roof's underside (`gableGeo(L,S,rh,off,sg)`: lit flat, its top
+  edge hidden inside the roof layer above it), with a tie beam along its foot; the same on a chapel's and a smithy's
+  walls (`townGables`), on the rooms players and realms build (`bbRoom`), and on a dormer's front and back. The
+  cathedral's roof ran across its nave, 5.5 m high over 27 m, a lid no one saw, so it stood as a white box: now a steep
+  slate roof runs the nave's length (9 m high) between gables of stone, its walls are dressed stone (surface 1.3, coursed
+  blocks), its west towers rise 6 m higher with their spires seated on them (each floated 0.6 m over its tower), a cone
+  caps the apse, the rose window stands upright (its disc lay flat: a black bar across the panes) and its stained glass is
+  dark from outside by day. A fairy-tale palace's white stone is laid stone (so pale it was taken for plaster: blank white
+  walls over the city). The rubble of town walls is drawn at a house's scale (`sc` 0.62, was 0.42: stones half as big
+  again as a real wall's).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -216,9 +239,9 @@ through `net.req` → `hostReq`. The world is saved in the Durable Object as `wo
 
 ## Rules to keep
 - `GEN` is the world version. Anything that changes how land is generated must only apply from a new version
-  (now 25), so saved and shared worlds load exactly as they were. Saves write `v`.
-  `tests/play/river.test.mjs` loads a saved version-23 world and `tests/play/hill.test.mjs` a saved version-24 world
-  (`tests/play/fixtures/`), and each checks nothing moved.
+  (now 26), so saved and shared worlds load exactly as they were. Saves write `v`.
+  `tests/play/river.test.mjs` loads a saved version-23 world, `tests/play/hill.test.mjs` a saved version-24 world and
+  `tests/play/land.test.mjs` a saved version-25 world (`tests/play/fixtures/`), and each checks nothing moved.
 - A world is made only from its seed. Towns save their gate angles (`an`); everything else about them is worked out
   again. Roads are saved to the centimetre (a whole-metre save moved their verges).
 - Nothing is placed in a town without passing `fits23`. Streets and walls never move as a town grows; more plots fill.
@@ -263,7 +286,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   march, and a guest's; the horn once as an army comes into sight; a host of 30 in sight walks on at its pace as a band
   of 12 does; its engines at the back of its column, gone with it out of sight; at a walled city its ram set before a
   gate, manned and battering it, its trebuchet within range; a frame whose clock steps back leaves the camera with you;
-  the battle map moved far from you makes no land there), and `folk.test.mjs` (a person read from the drawn frame as
+  the battle map moved far from you makes no land there), `land.test.mjs` (a new world's wild land round its start: under 15% of it too steep to walk, under 7% cliff, not
+  jagged, its mountains still standing; a saved version-25 world loads exactly as it was), `houses.test.mjs` (a home's gable,
+  met by rays along its ridge, is in the plane and colour of the wall beneath it, not the roof's), and `folk.test.mjs` (a person read from the drawn frame as
   the model, the old figure and the far glimpse: given the same skin and hair, their clothes' and heads' colours close,
   as tall, and their heads and shoulders as broad (a camera looking down draws them leaning off the frame's middle: their
   upright is read as drawn; each person's look is seeded, so a run draws the same people); a child as small near as far; a soldier close by has a model after a crowd of townsfolk; the ruler's
