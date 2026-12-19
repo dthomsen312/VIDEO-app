@@ -86,3 +86,37 @@ test('a ride to a far town sets the bot down on a road that leads into it, not o
   assert.ok(r.way < 900, 'the way in from where the ride set the bot down, (' + r.d + '), ' + r.from + ' m from the town: ' + r.way + ' m');
   assert.deepEqual(errors, []);
 });
+
+// Found by the bots on seeds 4242 and 993368: with a fire of its own, every other realm's gates shut on the bot, and the
+// roads meet at the Ashen Dominion's great city, so the way by road to an inn beyond it went in at one gate and out at
+// another. The walker stood at the shut gate ("gate -0.6"), was set down further on, and stood at the next. A walk now
+// goes round a town whose gates shut on it, between its wall and the realm wall, where the roads give no way round.
+test('a long walk past a great city whose gates are shut on you goes round it, not into it (seed 4242)', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(async () => {
+    const R = realmstead, B = R.bots;
+    await B.run({ seed: 4242, tests: ['spawn', 'gather', 'torch', 'realm'] }); R.INTRO.on = false;
+    const P = R.player;   // (a new world has a new player)
+    for (let k = 0; k < 6000 && (R.roadQueue.length || !R.roadsSmoothed || !R.roads.length); k++) { R.processRoads(60); __pump(1); if (k % 30 === 0) await new Promise(r => setTimeout(r, 0)); }
+    R.innScan && R.innScan();
+    const inn = R.INNS.find(n => /Golden Fox/.test(n.name)); if (!inn) return { err: 'no Golden Fox in this world' };
+    const st = inn.stations[0];
+    const c = R.cities.find(c => c.kind === 'empire' && c.t && c.t.fac === 'dom'); if (!c) return { err: 'no great city of the Dominion' };
+    if (!P.fac || P.fac === 'dom') return { err: 'the bot has no realm of its own: ' + P.fac };
+    // set off on the road north of the city, beyond its realm wall
+    let best = null, bd = 1e9; for (const rd of R.roads) for (const [x, z] of rd.pts || []) { const d = Math.hypot(x - c.x, z - (c.z + c.R + 90)); if (z > c.z + c.R + 40 && d < bd) { bd = d; best = [x, z]; } }
+    if (!best) return { err: 'no road north of the city' };
+    P.x = best[0]; P.z = best[1]; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; R.step(3, 1 / 30);
+    const pts = R.bots.route(st.x, st.z), inside = [];
+    let px = P.x, pz = P.z;
+    for (const q of pts) { const L = Math.hypot(q.x - px, q.z - pz) || 1;
+      for (let k = 0; k <= L; k += 1) { const x = px + (q.x - px) * k / L, z = pz + (q.z - pz) * k / L; if (Math.hypot(x - c.x, z - c.z) < c.R - 1) { inside.push([Math.round(x), Math.round(z)]); break; } }
+      px = q.x; pz = q.z; }
+    const w = await R.bots.goTo(st.x, st.z, { label: 'to the Fox', r: 1.4, timeout: 400 });
+    return { from: best.map(Math.round), city: [Math.round(c.x), Math.round(c.z), c.R], inn: [Math.round(st.x), Math.round(st.z)], inside: inside.slice(0, 6), nInside: inside.length, w };
+  });
+  assert.ok(!r.err, r.err);
+  assert.equal(r.nInside, 0, 'where the way goes inside the city\'s wall: ' + JSON.stringify(r));
+  assert.ok(r.w.ok, 'the walk arrives: ' + JSON.stringify(r.w));
+  assert.equal(r.w.skips, 0, 'times the walker was stuck and set down further on: ' + JSON.stringify(r.w));
+  assert.deepEqual(errors, []);
+});

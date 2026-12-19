@@ -960,3 +960,15 @@ function wallNear(x,z,r){ const i0=Math.floor((x-r)/WG)-1, i1=Math.floor((x+r)/W
   return false; }
 // find a spot inside a kingdom's claim that suits a building
 function aiSite(F,type){""")
+
+# The roads meet at a great city, and with a fire of its own every other realm's gates shut on the bot: where the way by
+# road had no way round (seeds 4242 and 993368, the Ashen Dominion's city), it went in at one gate and out at another,
+# and the walker stood at the shut gate, was set down further on and stood at the next. Past a town whose gates shut on
+# it the walk now goes round, a ring between the town's wall and the realm wall, a short step search from point to point
+r("""    const across=(p,q)=>{ const c=cityOf(p.x,p.z,10)||cityOf(q.x,q.z,10)||cityOf((p.x+q.x)/2,(p.z+q.z)/2,10); return c?[...cityRoute(c,p.x,p.z,q.x,q.z).map(P)]:[q]; };""","""    const across=(p,q)=>{ const c=cityOf(p.x,p.z,10)||cityOf(q.x,q.z,10)||cityOf((p.x+q.x)/2,(p.z+q.z)/2,10); return c?[...cityRoute(c,p.x,p.z,q.x,q.z).map(P)]:[q]; };
+    const shutOn=(p,q)=>{ const c=cityOf(p.x,p.z,10)||cityOf(q.x,q.z,10)||cityOf((p.x+q.x)/2,(p.z+q.z)/2,10); return c&&c!==ca&&c!==cb&&c.gates.length&&gateHostile(c,player)?c:null; };
+    const round=(c,p,q)=>{ const Rr=townReach(c)+6, a0=Math.atan2(p.z-c.z,p.x-c.x); let da=Math.atan2(q.z-c.z,q.x-c.x)-a0; while(da>Math.PI) da-=6.2832; while(da<-Math.PI) da+=6.2832;
+      const n=Math.max(1,Math.ceil(Math.abs(da)*Rr/10)), out=[]; let px=p.x, pz=p.z;
+      for(let i=0;i<=n;i++){ const a=a0+da*i/n, x=c.x+Math.cos(a)*Rr, z=c.z+Math.sin(a)*Rr; out.push(...leg(px,pz,mobFloor(px,undefined,pz,0.4),x,z,()=>[{x,z}],6000)); px=x; pz=z; }
+      out.push(...leg(px,pz,mobFloor(px,undefined,pz,0.4),q.x,q.z,()=>[q],6000)); return out; };""")
+r("""const mid=[]; for(let k=0;k<rr.length;k++){ const q=rr[k]; if(k&&Math.hypot(q.x-rr[k-1].x,q.z-rr[k-1].z)>10){ const p=rr[k-1]; mid.push(...leg(p.x,p.z,mobFloor(p.x,undefined,p.z,0.4),q.x,q.z,()=>across(p,q))); } else mid.push(q); }""","""const mid=[]; for(let k=0;k<rr.length;k++){ const q=rr[k]; if(k&&Math.hypot(q.x-rr[k-1].x,q.z-rr[k-1].z)>10){ const p=rr[k-1], sc=shutOn(p,q); mid.push(...(sc?round(sc,p,q):leg(p.x,p.z,mobFloor(p.x,undefined,p.z,0.4),q.x,q.z,()=>across(p,q)))); } else mid.push(q); }""")

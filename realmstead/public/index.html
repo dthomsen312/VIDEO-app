@@ -17374,11 +17374,16 @@ const BOTS=(()=>{
     if(ca&&ca!==cb&&ca.gates.length){ const g=outGate(ca,{x:x0,z:z0},x1,z1); ox=g.x+Math.cos(g.a)*6; oz=g.z+Math.sin(g.a)*6;
       exit.push(...walk(x0,z0,player.y,ox,oz,()=>[...cityRoute(ca,x0,z0,g.x,g.z).map(P),{x:ox,z:oz}])); }
     const across=(p,q)=>{ const c=cityOf(p.x,p.z,10)||cityOf(q.x,q.z,10)||cityOf((p.x+q.x)/2,(p.z+q.z)/2,10); return c?[...cityRoute(c,p.x,p.z,q.x,q.z).map(P)]:[q]; };
+    const shutOn=(p,q)=>{ const c=cityOf(p.x,p.z,10)||cityOf(q.x,q.z,10)||cityOf((p.x+q.x)/2,(p.z+q.z)/2,10); return c&&c!==ca&&c!==cb&&c.gates.length&&gateHostile(c,player)?c:null; };
+    const round=(c,p,q)=>{ const Rr=townReach(c)+6, a0=Math.atan2(p.z-c.z,p.x-c.x); let da=Math.atan2(q.z-c.z,q.x-c.x)-a0; while(da>Math.PI) da-=6.2832; while(da<-Math.PI) da+=6.2832;
+      const n=Math.max(1,Math.ceil(Math.abs(da)*Rr/10)), out=[]; let px=p.x, pz=p.z;
+      for(let i=0;i<=n;i++){ const a=a0+da*i/n, x=c.x+Math.cos(a)*Rr, z=c.z+Math.sin(a)*Rr; out.push(...leg(px,pz,mobFloor(px,undefined,pz,0.4),x,z,()=>[{x,z}],6000)); px=x; pz=z; }
+      out.push(...leg(px,pz,mobFloor(px,undefined,pz,0.4),q.x,q.z,()=>[q],6000)); return out; };
     const rr=roadRoute(ox,oz,x1,z1);
     if(rr&&Math.hypot(rr[0].x-ox,rr[0].z-oz)<320&&Math.hypot(rr[rr.length-1].x-x1,rr[rr.length-1].z-z1)<200){
       const a=rr[0], b=rr[rr.length-1], into=exit.length?[...exit,...leg(ox,oz,mobFloor(ox,undefined,oz,0.4),a.x,a.z,()=>[a],Math.hypot(a.x-ox,a.z-oz)>150?160000:0)]:Math.hypot(a.x-x0,a.z-z0)>150?leg(x0,z0,player.y,a.x,a.z,()=>[a],160000):walk(x0,z0,player.y,a.x,a.z,()=>[a]), out=walk(b.x,b.z,mobFloor(b.x,undefined,b.z,0.4),x1,z1,()=>[{x:x1,z:z1}]);
       // where the road route crosses a town, walk its streets step by step
-      const mid=[]; for(let k=0;k<rr.length;k++){ const q=rr[k]; if(k&&Math.hypot(q.x-rr[k-1].x,q.z-rr[k-1].z)>10){ const p=rr[k-1]; mid.push(...leg(p.x,p.z,mobFloor(p.x,undefined,p.z,0.4),q.x,q.z,()=>across(p,q))); } else mid.push(q); }
+      const mid=[]; for(let k=0;k<rr.length;k++){ const q=rr[k]; if(k&&Math.hypot(q.x-rr[k-1].x,q.z-rr[k-1].z)>10){ const p=rr[k-1], sc=shutOn(p,q); mid.push(...(sc?round(sc,p,q):leg(p.x,p.z,mobFloor(p.x,undefined,p.z,0.4),q.x,q.z,()=>across(p,q)))); } else mid.push(q); }
       return [...into,...mid,...out];
 
     }
