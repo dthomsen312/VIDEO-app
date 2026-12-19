@@ -97,3 +97,31 @@ test('nor through a square-built town, or into its wall, as its fire burns low',
   await page.evaluate(`(${BURN})(1, window.__grid)`);
   assert.deepEqual(errors, []);
 });
+
+// Found by the bots on seed 31337: walking to an inn, the bot stood stuck between a farm the Ashen Dominion had built and
+// the Dominion's realm wall. A realm set a new building anywhere its claim reached, up to 3 m short of its edge, but a farm
+// reaches 10.7 m from its middle and the tall wall stands 1.1 m inside the edge: asked for a farm's place, the realms'
+// own picker set a third of them across their wall. A realm's new buildings stand clear of its wall.
+test('a realm sets its new buildings clear of its realm wall: no wall runs through a farm, a market or a forge', async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player; R.rebuildWalls();
+    const walls = [], seen = new Set(); for (const L of R.wallsState().grid.values()) for (const w of L) if (w.wall && w.fac && w.fac !== P.fac && !seen.has(w)) { seen.add(w); walls.push(w); }
+    // each building's ground, as it is drawn (its width and depth, turned to face where it faces)
+    const SIZE = { farm: [13, 17], market: [9.5, 4.5], forge: [6.5, 6], sawmill: [8, 6], kiln: [5.5, 5.5], school: [8, 7] };
+    const across = (s, type) => { const [W, D] = SIZE[type], f = s.extra.face || 0, cf = Math.cos(f), sf = Math.sin(f);
+      for (const w of walls) { if (Math.hypot(w.x - s.x, w.z - s.z) > Math.hypot(W, D) / 2 + w.hx + 1) continue;
+        const c = Math.cos(w.rot), sn = Math.sin(w.rot);
+        for (let lx = -w.hx; lx <= w.hx + 1e-6; lx += 0.5) for (const lz of [-w.hz, 0, w.hz]) {
+          const dx = w.x + lx * c + lz * sn - s.x, dz = w.z - lx * sn + lz * c - s.z;
+          if (Math.abs(dx * cf - dz * sf) <= W / 2 && Math.abs(dx * sf + dz * cf) <= D / 2) return [Math.round(w.x), Math.round(w.z)]; } }
+      return null; };
+    const facs = [...new Set(walls.map(w => w.fac))], out = [], per = {}; let sites = 0;
+    for (const fac of facs) for (const type of Object.keys(SIZE)) for (let k = 0; k < 30; k++) {
+      const s = R.aiSite({ id: fac }, type); if (!s) continue; sites++; per[fac + ' ' + type] = (per[fac + ' ' + type] || 0) + 1;
+      const hit = across(s, type); if (hit) out.push({ fac, type, at: [Math.round(s.x), Math.round(s.z)], wall: hit }); }
+    return { facs, walls: walls.length, sites, per, n: out.length, out: out.slice(0, 6) };
+  });
+  assert.ok(r.facs.length >= 2 && r.sites >= 200, 'realms with walls, and places their picker found: ' + JSON.stringify(r));
+  assert.equal(r.n, 0, 'new buildings a realm wall runs through (of ' + r.sites + ' places picked): ' + JSON.stringify(r.out));
+  assert.deepEqual(errors, []);
+});

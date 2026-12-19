@@ -945,3 +945,18 @@ r("""col({x:x+ix*sd*1.75,z:z+iz*sd*1.75,rot:ry,hx:1.6,hz:0.22,hi:TOP+2.6,city:c,
 r("""col({x:t.x+ix*sd*2.1,z:t.z+iz*sd*2.1,rot:t.ry,hx:2,hz:0.22,hi:TOP+2.6,city:c,br:3});""","""col({x:t.x+ix*sd*2.1,z:t.z+iz*sd*2.1,rot:t.ry,hx:2,hz:0.22,lo:TOP,hi:TOP+2.6,city:c,br:3});""")
 r("""col({x:gx+ox*2.1,z:gz+oz*2.1,rot:ry,hx:2,hz:0.22,hi:TOP+2.6,city:c,br:3});""","""col({x:gx+ox*2.1,z:gz+oz*2.1,rot:ry,hx:2,hz:0.22,lo:TOP,hi:TOP+2.6,city:c,br:3});""")
 r("""col({x:x-ox*sd*1.75,z:z-oz*sd*1.75,rot:ry,hx:1.6,hz:0.22,hi:TOP+2.6,city:c,br:3});""","""col({x:x-ox*sd*1.75,z:z-oz*sd*1.75,rot:ry,hx:1.6,hz:0.22,lo:TOP,hi:TOP+2.6,city:c,br:3});""")
+
+# A realm set a new building anywhere its claim reached, up to 3 m short of its edge. A fire's claim reaches 16 m past its
+# town and the tall wall stands on that edge, and a farm (10.7 m from its middle) was set 12 to 13 m past the town: across
+# the wall at every walled town (seed 4242: 67 of 362 places picked; seed 31337: the bots stood stuck between such a farm
+# and the wall). Nothing a realm builds now stands across a realm wall or on the stairs up the inside of one
+r("""    const h=groundAt(x,z); if(h<1.2||ownerAt(x,z)!==F.id||(CITIES.length&&cityOf(x,z,3))) continue;""","""    const h=groundAt(x,z); if(h<1.2||ownerAt(x,z)!==F.id||(CITIES.length&&cityOf(x,z,3))) continue;
+    if(wallNear(x,z,footR(type)+3)) continue;""")
+r("""// find a spot inside a kingdom's claim that suits a building
+function aiSite(F,type){""","""// is a stretch of realm wall within r of (x,z) (to the nearest face of it)?
+function wallNear(x,z,r){ const i0=Math.floor((x-r)/WG)-1, i1=Math.floor((x+r)/WG)+1, j0=Math.floor((z-r)/WG)-1, j1=Math.floor((z+r)/WG)+1;
+  for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const L=wallGrid.get((i+5000)*10007+(j+5000)); if(L) for(const w of L){ if(!w.wall) continue;
+    const dx=x-w.x, dz=z-w.z, c=Math.cos(w.rot), s=Math.sin(w.rot), lx=dx*c-dz*s, lz=dx*s+dz*c; if(Math.hypot(Math.max(0,Math.abs(lx)-w.hx),Math.max(0,Math.abs(lz)-w.hz))<r) return true; } }
+  return false; }
+// find a spot inside a kingdom's claim that suits a building
+function aiSite(F,type){""")

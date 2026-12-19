@@ -11744,6 +11744,11 @@ function aiBuildWork(F,works,only){
     return;
   }
 }
+// is a stretch of realm wall within r of (x,z) (to the nearest face of it)?
+function wallNear(x,z,r){ const i0=Math.floor((x-r)/WG)-1, i1=Math.floor((x+r)/WG)+1, j0=Math.floor((z-r)/WG)-1, j1=Math.floor((z+r)/WG)+1;
+  for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const L=wallGrid.get((i+5000)*10007+(j+5000)); if(L) for(const w of L){ if(!w.wall) continue;
+    const dx=x-w.x, dz=z-w.z, c=Math.cos(w.rot), s=Math.sin(w.rot), lx=dx*c-dz*s, lz=dx*s+dz*c; if(Math.hypot(Math.max(0,Math.abs(lx)-w.hx),Math.max(0,Math.abs(lz)-w.hz))<r) return true; } }
+  return false; }
 // find a spot inside a kingdom's claim that suits a building
 function aiSite(F,type){
   const own=facTowers(F.id).filter(t=>t.r>0);
@@ -11758,6 +11763,7 @@ function aiSite(F,type){
       x=cv.x+Math.sin(cv.face)*3; z=cv.z+Math.cos(cv.face)*3; extra.face=cv.face; extra.cave=cv;
     } else { const c=TIERS[t.tier].col, a=Math.random()*6.283, farm=type==='farm', lo=t.city?t.city.R+(farm?12:4):farm?Math.max(c+5,t.r*0.55):c+5, hi=t.city?t.r-3:farm?t.r-4:t.r*0.72, d=lo+Math.random()*Math.max(3,hi-lo); x=t.x+Math.cos(a)*d; z=t.z+Math.sin(a)*d; }
     const h=groundAt(x,z); if(h<1.2||ownerAt(x,z)!==F.id||(CITIES.length&&cityOf(x,z,3))) continue;
+    if(wallNear(x,z,footR(type)+3)) continue;
     const sl=slopeAt(x,z); if(sl>(type==='farm'?0.3:0.55)) continue;
     if(structs.some(s=>s.type!=='vent'&&s!==extra.cave&&Math.hypot(s.x-x,s.z-z)<(s.type==='tower'?TOWER_CLEAR[s.tier]+footR(type)*0.8+1:(BSIZE[s.type]?footR(s.type)*0.8:2)+footR(type)*0.8+1))) continue;
     if(onRoad(x,z,Math.min(4,footR(type)*0.8))||(type!=='cavemine'&&featAt(x,z))) continue;

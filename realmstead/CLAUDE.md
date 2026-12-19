@@ -103,6 +103,10 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   top and no bottom they stood from the ground up, their ends out past the round tower's foot (0.8 m at a gate tower),
   unseen corners at the foot of every tower (seed 4242: 1585 of 2979 points on open ground just outside a tower pushed a
   walker away); the tour, turning in at a gateway close by its tower, stopped dead against one (seed 31337).
+  A realm sets a new building clear of its realm walls (`aiSite` refuses a place with a stretch of wall within the
+  building's reach and 3 m more, `wallNear`): a town fire's claim reaches 16 m past the town and the wall stands on its
+  edge, so farms went across the wall at every walled town (seeds 4242 and 31337: about one place in six across a wall),
+  and the bots stood stuck between one and the wall.
   The tour's ride to a far town sets one down on a road that leads into the town (`dropOff`: one with a point in it), not
   the nearest road in a ring round it, which can be one that only passes by (seed 27182: 100 m from a gate, 4.2 km by
   the roads).
@@ -165,7 +169,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   closed seen from under it), `start.test.mjs` (a village grows round a fire
   lit at the start or 22 m off; no realm's town, at the start or founded in play, crowds a fire that has no town yet;
   good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
-  own town as its fire burns low), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
+  own town as its fire burns low; an AI realm's new buildings stand clear of its realm wall), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
   the whole way; a ride to a far town sets the bot down on a road that leads into it), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`
   (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in; nothing unseen
   at the foot of a town's towers, and turning in at a gateway close by its tower you are not stopped dead), `squads.test.mjs`
