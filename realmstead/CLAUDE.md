@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py`, `edits46.py`, `edits47.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py`, `edits46.py`, `edits47.py`, `edits48.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -428,6 +428,18 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   size (`QUAL`), the graphics card's name, the screen, alone or host or guest, the players, mobs and buildings, the heap.
   No name, id or world code. The Worker writes each to its log (`server/src/perf.js`, `perf {...}`; nothing stored), read
   back through Cloudflare's logs API (`workers/observability/telemetry/query`, filtered on the message `perf`).
+- `edits48.py` is walking into new land without a stutter (the owner, 20 December, the same). Each time one crossed into a new
+  48 m square of land, the new squares' ground (5 ms a frame), their grass (3 ms a frame), the far forest's new squares (one a
+  frame, 2 to 7 ms each) and, for each far square, the whole forest's instances laid out again (`forestSync`, 4 to 7 ms) fell
+  in the same frames: ten frames of 33 ms in a row where a frame takes 11 (the forest laid out 34 frames running on a sprint
+  over seed 4242). In play now the far forest waits for frames the ground and grass leave free (`FARM.wait`, 90 frames at
+  most), its new squares wait (`farM.pend`) and are shown together at the forest's next layout or 0.3 s after the last,
+  never in the frame one is made; the ground and the grass take turns while both have work (the ground first when it is
+  within two squares and has fallen behind); a layout for the camera's walk alone (2.5 to 6 m) waits for a frame they left
+  quiet; the forest is never laid out two frames running (what comes up meanwhile goes in a frame later). `CHW` is the
+  frame's record of it (`gms`, `dran`, `far`, `fs`: why the forest was laid out). The forest's key is a sum, so a square
+  shown late adds what it would have in its turn. A square unloaded behind the player after the far forest's queue had passed
+  it went without far trees until the next crossing (a ring 280 m behind): it goes back on the queue (`disposeChunk`).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -522,7 +534,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;
   a save and load puts every bridge back where it stood), `water.test.mjs` (on a sea shore the surf leads, by a river the river, by a pond its lapping, far from water none; the
-  sound engine plays that mix, the surf swelling), `quality.test.mjs` (the drawing-size steps, played by frame times that grow with the pixels drawn: a machine at a frame a second steps down to under half size, one at 28 frames a second settles where frames come in about 20 ms and the next visit starts there, one with room to spare climbs back to full size, and the smallest size draws a whole picture), `perf.test.mjs` (on the live site a report of the last 30 s of frames goes to the server every 30 s, none from a page that is not the live site, no name or id in it), `meter.test.mjs` (the frame meter: off at first, switched on it shows about 60 frames a second at 16 ms a frame, a 120 ms frame as the slowest and as one hitch, the game's work and the sharpness, the hitch gone after a quiet minute, the switch remembered after a reload), and `folk.test.mjs` (a person read from the drawn frame as
+  sound engine plays that mix, the surf swelling), `walk.test.mjs` (a 300 m sprint over open land: the forest never laid out two frames running nor in over a sixth of the frames, the far forest's new squares never made with the ground or grass, the ground and grass taking turns, a layout for the walk alone only in a quiet frame, and every far square in reach made and shown once one stands still), `quality.test.mjs` (the drawing-size steps, played by frame times that grow with the pixels drawn: a machine at a frame a second steps down to under half size, one at 28 frames a second settles where frames come in about 20 ms and the next visit starts there, one with room to spare climbs back to full size, and the smallest size draws a whole picture), `perf.test.mjs` (on the live site a report of the last 30 s of frames goes to the server every 30 s, none from a page that is not the live site, no name or id in it), `meter.test.mjs` (the frame meter: off at first, switched on it shows about 60 frames a second at 16 ms a frame, a 120 ms frame as the slowest and as one hitch, the game's work and the sharpness, the hitch gone after a quiet minute, the switch remembered after a reload), and `folk.test.mjs` (a person read from the drawn frame as
   the model, the old figure and the far glimpse: given the same skin and hair, their clothes' and heads' colours close,
   as tall, and their heads and shoulders as broad (a camera looking down draws them leaning off the frame's middle: their
   upright is read as drawn; each person's look is seeded, so a run draws the same people); a child as small near as far; a soldier close by has a model after a crowd of townsfolk; the ruler's
