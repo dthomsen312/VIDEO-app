@@ -18598,6 +18598,10 @@ newWorld(+seedIn.value); titleFresh=true;
 $('title-guide').addEventListener('click',()=>showOverlay('guide'));
 $('reroll').addEventListener('click',()=>{ seedIn.value=newSeed(); newWorld(+seedIn.value); titleFresh=true; });
 seedIn.addEventListener('change',()=>{ const v=parseInt(seedIn.value,10); if(!isNaN(v)){ newWorld(v); titleFresh=true; } });
+function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.now();
+  try{ if(POST.on) postTargets(); const rt=renderer.getRenderTarget(); renderer.setRenderTarget(POST.on?POST.rt:null); renderer.compile(scene,camera); renderer.setRenderTarget(rt); render(0.001); render(0.001); }
+  catch(e){ console.error(e); }
+  PROF.warm=performance.now()-t0; }
 function startGame(setup,msg){
   // building a new world takes some seconds: a loading card shows meanwhile (the world is made just after it paints)
   requestLock(); $("loading").hidden=false;
@@ -18606,7 +18610,7 @@ function startGame(setup,msg){
     hideOverlay('title'); $('hud').hidden=false; running=true; paused=false; autosaveTimer=120;
     QUAL.clock=0; QUAL.slow=QUAL.easy=0; QUAL.chk=0;   // (v124) a fresh start for the drawing-size steps: no verdict in a world's first seconds (see qualityTick)
     if(msg) note(msg,'#d8ae57',true);
-    cvs.focus(); beginPlay(!msg&&time<0.11); done(); },60));
+    cvs.focus(); beginPlay(!msg&&time<0.11); prewarm(); done(); },60));
 }
 $('start').addEventListener('click',()=>{
   const v=parseInt(seedIn.value,10);
@@ -19240,7 +19244,7 @@ window.realmstead={get growQ(){ return growQ; },get growJob(){ return growJob; }
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,
   forceRule:()=>{ if(!player.fac) foundRealm(); }, upgradeTower, TIERS, facWorks, facVillagers, surplusOf, shortOf, econLine, covets,
   get cities(){return CITIES;}, cityTick, cityPave, cityOf, cityRoute,
-  earthAt, get featCols(){return featCols;}, get rampGrid(){return rampGrid;}, get BIGMAP(){return BIGMAP;}, setTierFn:(t,k)=>setTier(t,k), growCity, spawnAnimal, FAUNA, VARIANTS, spawnDragon, takeEgg, mountDragon, feedDragon, get keys(){return keys;}, get armies(){return armies;}, raiseArmy, towerHeld, recruit, giveOrder, runScheme, SCHEMES, attemptCoup, get colonyRef(){return colony;}, get peaks(){return peaks;}, mountainPath, findPeaks, scene, get renderer(){return renderer;}, primary, digAim, placeBlock, aimRay, blocks, carve, get features(){return features;}, floorAt, solidAt, featAt, claimCircles, TIERS, setTier, roadH, edits, mobFloor, BSIZE, buildFor, trafficTick:()=>typeof trafficTick==="function"&&trafficTick(),
+  earthAt, get featCols(){return featCols;}, get renderer(){return renderer;}, get rampGrid(){return rampGrid;}, get BIGMAP(){return BIGMAP;}, setTierFn:(t,k)=>setTier(t,k), growCity, spawnAnimal, FAUNA, VARIANTS, spawnDragon, takeEgg, mountDragon, feedDragon, get keys(){return keys;}, get armies(){return armies;}, raiseArmy, towerHeld, recruit, giveOrder, runScheme, SCHEMES, attemptCoup, get colonyRef(){return colony;}, get peaks(){return peaks;}, mountainPath, findPeaks, scene, get renderer(){return renderer;}, primary, digAim, placeBlock, aimRay, blocks, carve, get features(){return features;}, floorAt, solidAt, featAt, claimCircles, TIERS, setTier, roadH, edits, mobFloor, BSIZE, buildFor, trafficTick:()=>typeof trafficTick==="function"&&trafficTick(),
   MP, net, saveWorld, gather, attackMob, hitStruct, strikePlayer, upgradeTower, fuelTower, get notes(){return notesList.map(n=>n.text);}, get MY_ID(){return MY_ID;}, get MY_REALM(){return MY_REALM;}, structById, setWar, atWar, hostReq,
   realmGoods, goodsLine, BIGMAP, get DECO(){ return DECO; }, get chunks(){ return chunks; }, openTown, cartState, buyCart, crateDo, crateGoods, trailSearch, summitRoute, FOOT, footBands, setFolkFar:v=>{FOLK_FAR=v;}, townLines, get SND(){ return SND; }, get MUS(){ return MUS; }, sfx, sndTick, musSet, onPeerMsg, get MP(){ return MP; }, get pvpDuel(){ return pvpDuel; }, get net(){ return net; }, FRAME_MS, QUAL, qualityTick, get weather(){ return weather; }, PAINTU, SEE, paveOne, duelTick, roadHAt:(x,z)=>roadH.get(gk(Math.round(x/CELL),Math.round(z/CELL)))||null, CELL,
   step:(n,dt)=>{ dt=dt||1/30; for(let i=0;i<n;i++){ if(running&&(!paused||net.active)) update(dt); if(net.active) mpTick(dt); if(i%10===9||i===n-1) render(dt); } }};
