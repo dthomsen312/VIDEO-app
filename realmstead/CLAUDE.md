@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py`, `edits46.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py`, `edits46.py`, `edits47.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -421,6 +421,13 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   18 ms (about a full 60); frames over 250 ms count from the sixth in a row, and over 45 ms it steps down two at a time. The
   level a machine settles at is remembered (`realmstead.qual`, `qualKeep`: once a step down passes its four-second trial,
   or a level is held for 30 s) and the next visit starts there; easy frames still climb a step every 12 s.
+- `edits47.py` is frame reports (the owner, 20 December, the same). On the live site (https only: the tests' pages send none)
+  the page sends its own server a short report every 30 s of play (`parts/perf47.js`: `PERF`, `perfTick`): the last 30 s
+  of frames from the frame meter's record (`FM`, kept now whether or not the meter shows; its panel is made once it is
+  switched on), the median, 90th and 99th frame, the slowest, the hitches over 50 ms, the game's own work, the drawing
+  size (`QUAL`), the graphics card's name, the screen, alone or host or guest, the players, mobs and buildings, the heap.
+  No name, id or world code. The Worker writes each to its log (`server/src/perf.js`, `perf {...}`; nothing stored), read
+  back through Cloudflare's logs API (`workers/observability/telemetry/query`, filtered on the message `perf`).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -515,7 +522,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;
   a save and load puts every bridge back where it stood), `water.test.mjs` (on a sea shore the surf leads, by a river the river, by a pond its lapping, far from water none; the
-  sound engine plays that mix, the surf swelling), `quality.test.mjs` (the drawing-size steps, played by frame times that grow with the pixels drawn: a machine at a frame a second steps down to under half size, one at 28 frames a second settles where frames come in about 20 ms and the next visit starts there, one with room to spare climbs back to full size, and the smallest size draws a whole picture), `meter.test.mjs` (the frame meter: off at first, switched on it shows about 60 frames a second at 16 ms a frame, a 120 ms frame as the slowest and as one hitch, the game's work and the sharpness, the hitch gone after a quiet minute, the switch remembered after a reload), and `folk.test.mjs` (a person read from the drawn frame as
+  sound engine plays that mix, the surf swelling), `quality.test.mjs` (the drawing-size steps, played by frame times that grow with the pixels drawn: a machine at a frame a second steps down to under half size, one at 28 frames a second settles where frames come in about 20 ms and the next visit starts there, one with room to spare climbs back to full size, and the smallest size draws a whole picture), `perf.test.mjs` (on the live site a report of the last 30 s of frames goes to the server every 30 s, none from a page that is not the live site, no name or id in it), `meter.test.mjs` (the frame meter: off at first, switched on it shows about 60 frames a second at 16 ms a frame, a 120 ms frame as the slowest and as one hitch, the game's work and the sharpness, the hitch gone after a quiet minute, the switch remembered after a reload), and `folk.test.mjs` (a person read from the drawn frame as
   the model, the old figure and the far glimpse: given the same skin and hair, their clothes' and heads' colours close,
   as tall, and their heads and shoulders as broad (a camera looking down draws them leaning off the frame's middle: their
   upright is read as drawn; each person's look is seeded, so a run draws the same people); a child as small near as far; a soldier close by has a model after a crowd of townsfolk; the ruler's
@@ -525,7 +532,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):
   `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`).
-- Server alone: `cd server && npm test`.
+- Server alone: `cd server && npm test` (`perf.test.mjs`: a frame report is logged, a long one, one that is not a report or a GET refused).
 - The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.
 - The older `tests/*.txt` checks (Python, `/home/claude/...` paths) were used for world version 23.
