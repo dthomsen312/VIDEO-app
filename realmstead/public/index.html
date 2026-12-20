@@ -17103,7 +17103,7 @@ function render(dt){ rtMark(); introTick(dt);
   // (performance, part 8) the shadow picture is drawn afresh every second frame only: in a town it costs as much as
   // the picture itself, and the sun does not move between two frames. On the frames between, the shadow box stays
   // exactly where it was (so no shadow swims) and the light keeps its direction
-  const shFrame=(QUAL.lvl===0?0:QUAL.lvl>=6?(SHADOW_N++)%3:(SHADOW_N++)&1)===0||!running;
+  const shFrame=true;   // (edits65) every frame at every level, so every frame is the same work
   if(shFrame) sun.position.set(focusX+lightDir.x*330,Math.max(sunUp?64:110,lightDir.y*285),focusZ+lightDir.z*330+30);   // (v123) a low sun throws long shadows (it used to be held 14 degrees up); the moon rides higher
   // the sky, clouds, wind and water all move with time
   skyU.uTime.value=t; windU.time.value=t; windU.strength.value=1+weather.amt*1.6;
