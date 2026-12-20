@@ -1633,6 +1633,16 @@ function nightAmount(){ return 1-smooth(-0.14,0.22,sunElev()); }
 
 // ================= three.js setup =================
 const cvs=$('game');
+let MWSKIP=false;
+{ const P=THREE.Object3D.prototype;
+  P.updateMatrixWorld=function(force){
+    if(this.matrixAutoUpdate) this.updateMatrix();
+    if(this.matrixWorldNeedsUpdate||force){ if(this.parent===null) this.matrixWorld.copy(this.matrix); else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix); this.matrixWorldNeedsUpdate=false; force=true; }
+    const ch=this.children;
+    if(MWSKIP){ for(let i=0,l=ch.length;i<l;i++){ const c=ch[i]; if(c.visible!==false) c.updateMatrixWorld(force); } }
+    else for(let i=0,l=ch.length;i<l;i++) ch[i].updateMatrixWorld(force);
+  };
+  THREE.Scene.prototype.updateMatrixWorld=function(force){ if(MWSKIP) return P.updateMatrixWorld.call(this,force); MWSKIP=true; try{ P.updateMatrixWorld.call(this,force); } finally { MWSKIP=false; } }; }
 const renderer=new THREE.WebGLRenderer({canvas:cvs,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
 renderer.shadowMap.enabled=true;
