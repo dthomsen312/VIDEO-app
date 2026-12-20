@@ -980,13 +980,26 @@ function hash2(x,y,s){
   h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15;
   return (h>>>0)/4294967296;
 }
-function vnoise(x,y,s){
-  const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi;
-  const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
-  const a=hash2(xi,yi,s), b=hash2(xi+1,yi,s), c=hash2(xi,yi+1,s), d=hash2(xi+1,yi+1,s);
-  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
+function vnoise(x,y,s){   // (edits74) the corners' hashes worked out here as hash2 works them: no call to box its answer
+  const X_=(x), Y_=(y), xi=Math.floor(X_), yi=Math.floor(Y_), xf=X_-xi, yf=Y_-yi, u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+    const S=Math.imul((((s)|0)+Math.imul(SEED,31))|0,1442695041), X0=Math.imul(xi|0,374761393), X1=Math.imul((xi+1)|0,374761393), Y0=Math.imul(yi|0,668265263), Y1=Math.imul((yi+1)|0,668265263); let h;
+    h=X0^Y0^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c00=(h>>>0)/4294967296;
+    h=X1^Y0^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c10=(h>>>0)/4294967296;
+    h=X0^Y1^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c01=(h>>>0)/4294967296;
+    h=X1^Y1^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c11=(h>>>0)/4294967296;
+    const nv=c00+(c10-c00)*u+(c01-c00)*v+(c00-c10-c01+c11)*u*v;
+  return nv;
 }
-function fbm(x,y,s,o){ let t=0,a=1,f=1,n=0; for(let i=0;i<o;i++){ t+=vnoise(x*f,y*f,s+i*17)*a; n+=a; a*=0.5; f*=2.03; } return t/n; }
+function fbm(x,y,s,o){ let t=0,a=1,f=1,n=0; const SD=Math.imul(SEED,31);   // (edits74) each octave's noise worked out here, as vnoise does
+  for(let i=0;i<o;i++){ const X_=(x*f), Y_=(y*f), xi=Math.floor(X_), yi=Math.floor(Y_), xf=X_-xi, yf=Y_-yi, u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+    const S=Math.imul((((s+i*17)|0)+SD)|0,1442695041), X0=Math.imul(xi|0,374761393), X1=Math.imul((xi+1)|0,374761393), Y0=Math.imul(yi|0,668265263), Y1=Math.imul((yi+1)|0,668265263); let h;
+    h=X0^Y0^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c00=(h>>>0)/4294967296;
+    h=X1^Y0^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c10=(h>>>0)/4294967296;
+    h=X0^Y1^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c01=(h>>>0)/4294967296;
+    h=X1^Y1^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c11=(h>>>0)/4294967296;
+    const nv=c00+(c10-c00)*u+(c01-c00)*v+(c00-c10-c01+c11)*u*v;
+    t+=nv*a; n+=a; a*=0.5; f*=2.03; }
+  return t/n; }
 function ridged(x,y,s,o){ let t=0,a=0.5,f=1,w=1,n=0; for(let i=0;i<o;i++){ let v=1-Math.abs(vnoise(x*f,y*f,s+i*13)*2-1); v*=v; v*=w; w=clamp(v*1.6,0,1); t+=v*a; n+=a; a*=0.5; f*=2.1; } return t/n*1.6; }
 
 // ================= terrain =================
@@ -1081,8 +1094,16 @@ function rawH6(x,z){
 // - a river's valley widens with the height it cuts through, smoothly (it changed at once at 22 m: a step along it).
 function softAbs26(t,k){ return Math.sqrt(t*t+k*k)-k; }
 const RIDGE26_K=0.16, RIDGE26_M=Math.sqrt(1+RIDGE26_K*RIDGE26_K)-RIDGE26_K, RIDGE26_C=Math.cos(0.62), RIDGE26_S=Math.sin(0.62);
-function ridged26(x,y,s,o){ let t=0,a=0.5,f=1,w=1,n=0;
-  for(let i=0;i<o;i++){ let v=1-softAbs26(vnoise(x*f,y*f,s+i*13)*2-1,RIDGE26_K)/RIDGE26_M; v*=v; v*=w; w=clamp(v*1.6,0,1); t+=v*a; n+=a; a*=0.5; f*=2.1;
+function ridged26(x,y,s,o){ let t=0,a=0.5,f=1,w=1,n=0; const SD=Math.imul(SEED,31);   // (edits74) each octave's noise worked out here, as vnoise does
+  for(let i=0;i<o;i++){ let r6; { const X_=(x*f), Y_=(y*f), xi=Math.floor(X_), yi=Math.floor(Y_), xf=X_-xi, yf=Y_-yi, u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+    const S=Math.imul((((s+i*13)|0)+SD)|0,1442695041), X0=Math.imul(xi|0,374761393), X1=Math.imul((xi+1)|0,374761393), Y0=Math.imul(yi|0,668265263), Y1=Math.imul((yi+1)|0,668265263); let h;
+    h=X0^Y0^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c00=(h>>>0)/4294967296;
+    h=X1^Y0^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c10=(h>>>0)/4294967296;
+    h=X0^Y1^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c01=(h>>>0)/4294967296;
+    h=X1^Y1^S; h=Math.imul(h^(h>>>13),1274126177); h=Math.imul(h^(h>>>16),2246822519); h^=h>>>15; const c11=(h>>>0)/4294967296;
+    const nv=c00+(c10-c00)*u+(c01-c00)*v+(c00-c10-c01+c11)*u*v;
+    const q=nv*2-1; r6=Math.sqrt(q*q+RIDGE26_K*RIDGE26_K)-RIDGE26_K; }
+    let v=1-r6/RIDGE26_M; v*=v; v*=w; { const c=v*1.6; w=c<0?0:c>1?1:c; } t+=v*a; n+=a; a*=0.5; f*=2.1;
     const nx=x*RIDGE26_C-y*RIDGE26_S; y=x*RIDGE26_S+y*RIDGE26_C; x=nx; }
   return t/n*1.6; }
 function rawH26(x,z){
@@ -3191,15 +3212,17 @@ function forestSync(){
   F.dirty=false; F.key=key; F.t=now; F.lastFr=FARM.fr; F.x=cp.x; F.z=cp.z; F.bare=bare;
   const q=QUAL.lvl>=4?0.5:QUAL.lvl>=2?0.6:QUAL.lvl===1?0.8:1, D0=(26*q)**2, D1=(62*q)**2, D2=(170*q)**2, cnt=F.cnt||(F.cnt={}), L=F.list||(F.list=[]); for(const k in cnt) cnt[k]=0; L.length=0;
   // count first, then fill
-  for(const c of chunks.values()){ if(!c.fv) continue; if(c.fv===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))) cnt[a+3]=(cnt[a+3]||0)+1; if(b) cnt[b+3]=(cnt[b+3]||0)+1; } continue; }
+  for(const c of chunks.values()){ if(!c.fv) continue; if(c.fv===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))){ const ka=flk(a)[3]; cnt[ka]=(cnt[ka]||0)+1; } if(b){ const kb=flk(b)[3]; cnt[kb]=(cnt[kb]||0)+1; } } continue; }
     for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], n=c.objCnt[k], G=FLORA[k]||GLOD[k], nl=G?G.length:1; if(!v||!v.visible) continue; const lv=c.lod&&c.lod[k]&&c.lod[k].length===n?c.lod[k]:((c.lod||(c.lod={}))[k]=new Int8Array(n));
-      for(let i=0;i<n;i++){ const o=i*16; if(M[o+5]===0&&M[o]===0&&M[o+2]===0){ lv[i]=-1; continue; } const dx=M[o+12]-cp.x, dz=M[o+14]-cp.z, dy=M[o+13]-cp.y, s=Math.max(0.6,M[o+5]), d=(dx*dx+dz*dz+dy*dy)/(s*s); const l=Math.min(nl-1,d<D0?0:d<D1?1:d<D2?2:3); lv[i]=l; const kk=k+l; cnt[kk]=(cnt[kk]||0)+1; } } }
+      const LK=flk(k); for(let i=0;i<n;i++){ const o=i*16; if(M[o+5]===0&&M[o]===0&&M[o+2]===0){ lv[i]=-1; continue; } const dx=M[o+12]-cp.x, dz=M[o+14]-cp.z, dy=M[o+13]-cp.y, s=Math.max(0.6,M[o+5]), d=(dx*dx+dz*dz+dy*dy)/(s*s); const l=Math.min(nl-1,d<D0?0:d<D1?1:d<D2?2:3); lv[i]=l; const kk=LK[l]; cnt[kk]=(cnt[kk]||0)+1; } } }
   const at=F.at||(F.at={}); for(const kk in cnt){ at[kk]=0; const n=cnt[kk]; let m=F.m[kk]; if(n&&(!m||m.instanceMatrix.count<n)){ if(m){ scene.remove(m); m.dispose(); } const k=kk.slice(0,-1), l=+kk.slice(-1), G=FLORA[k], H=G||GLOD[k], cap=Math.ceil(n*1.35/32)*32; m=F.m[kk]=new THREE.InstancedMesh(H?H[l]:GEO[k],G?floraMat:vcMat,cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.frustumCulled=false; m.castShadow=l<2&&k!=='shroom'&&k!=='fiber'&&k!=='wheat'; m.receiveShadow=true; if(G) m.customDepthMaterial=floraDepth; scene.add(m); } if(m){ m.count=n; m.visible=n>0; } }
   const put=(kk,M,o,C,p)=>{ const m=F.m[kk], i=at[kk]++, A=m.instanceMatrix.array, B=m.instanceColor.array, a=i*16; for(let j=0;j<16;j++) A[a+j]=M[o+j]; B[i*3]=C[p]; B[i*3+1]=C[p+1]; B[i*3+2]=C[p+2]; };
-  for(const c of chunks.values()){ if(!c.fv) continue; if(c.fv===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))) put(a+3,f.M,i*16,f.C,i*3); if(b) put(b+3,f.M,i*16,GREY3,0); } continue; }
-    for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], C=c.objC[k], n=c.objCnt[k]; if(!v||!v.visible) continue; const lv=c.lod[k]; for(let i=0;i<n;i++) if(lv[i]>=0) put(k+lv[i],M,i*16,C,i*3); } }
+  for(const c of chunks.values()){ if(!c.fv) continue; if(c.fv===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))) put(flk(a)[3],f.M,i*16,f.C,i*3); if(b) put(flk(b)[3],f.M,i*16,GREY3,0); } continue; }
+    for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], C=c.objC[k], n=c.objCnt[k]; if(!v||!v.visible) continue; const lv=c.lod[k], LK=flk(k); for(let i=0;i<n;i++) if(lv[i]>=0) put(LK[lv[i]],M,i*16,C,i*3); } }
   for(const kk in cnt){ const m=F.m[kk]; if(m&&cnt[kk]){ m.instanceMatrix.needsUpdate=true; m.instanceColor.needsUpdate=true; m.instanceMatrix.updateRange.count=cnt[kk]*16; m.instanceColor.updateRange.count=cnt[kk]*3; } } }
 const GREY3=new Float32Array([0.85,0.85,0.85]);
+const FLK={};   // (edits74) a kind's key at each level, made once: [k+0, k+1, k+2, k+3]
+function flk(k){ return FLK[k]||(FLK[k]=[k+0,k+1,k+2,k+3]); }
 
 const ghostPool=[];
 for(let i=0;i<16;i++){
@@ -14109,14 +14132,15 @@ function* trailSearch(pk,sx,sz,steep){
   const pi=Math.round(pk.x/C), pj=Math.round(pk.z/C), si=Math.round(sx/C), sj=Math.round(sz/C), RMAX=Math.hypot(sx-pk.x,sz-pk.z)+160;
   const key=(i,j)=>(i+32768)*65536+(j+32768), unkey=k=>[Math.floor(k/65536)-32768,k%65536-32768], g=new Map(), from=new Map(), dirOf=new Map(), closed=new Set();
   // the open list: a binary heap on estimated cost
-  const heap=[], push=(f,k)=>{ heap.push([f,k]); let n=heap.length-1; while(n){ const p=(n-1)>>1; if(heap[p][0]<=heap[n][0]) break; [heap[p],heap[n]]=[heap[n],heap[p]]; n=p; } };
-  const pop=()=>{ const t=heap[0], l=heap.pop(); if(heap.length){ heap[0]=l; let n=0; for(;;){ const a=2*n+1, b=a+1; let m=n; if(a<heap.length&&heap[a][0]<heap[m][0]) m=a; if(b<heap.length&&heap[b][0]<heap[m][0]) m=b; if(m===n) break; [heap[m],heap[n]]=[heap[n],heap[m]]; n=m; } } return t; };
+  // (edits74) the costs and keys side by side, swapped by hand: no array made a step
+  const hF=[], hK=[], push=(f,k)=>{ hF.push(f); hK.push(k); let n=hF.length-1; while(n){ const p=(n-1)>>1; if(hF[p]<=hF[n]) break; const tf=hF[p], tk=hK[p]; hF[p]=hF[n]; hK[p]=hK[n]; hF[n]=tf; hK[n]=tk; n=p; } };
+  const pop=()=>{ const k0=hK[0], lf=hF.pop(), lk=hK.pop(); if(hF.length){ hF[0]=lf; hK[0]=lk; let n=0; for(;;){ const a=2*n+1, b=a+1; let m=n; if(a<hF.length&&hF[a]<hF[m]) m=a; if(b<hF.length&&hF[b]<hF[m]) m=b; if(m===n) break; const tf=hF[m], tk=hK[m]; hF[m]=hF[n]; hK[m]=hK[n]; hF[n]=tf; hK[n]=tk; n=m; } } return k0; };
   const est=(i,j)=>Math.max(Math.hypot(i-pi,j-pj)*C,(top-H(i,j))/G)*1.15;
   const k0=key(si,sj); g.set(k0,0); dirOf.set(k0,-1); push(est(si,sj),k0);
   let goal=-1, n=0;
-  while(heap.length){
-    const [,k]=pop(); if(closed.has(k)) continue; closed.add(k);
-    const [i,j]=unkey(k), h=H(i,j), dp=Math.hypot(i-pi,j-pj)*C;
+  while(hF.length){
+    const k=pop(); if(closed.has(k)) continue; closed.add(k);
+    const i=Math.floor(k/65536)-32768, j=k%65536-32768, h=H(i,j), dp=Math.hypot(i-pi,j-pj)*C;   // (edits74) as unkey, no array
     // at the summit, or close under a summit too steep for the grade
     // (by this summit: a neighbouring one nearly as high is not the goal)
     if((dp<=40&&h>=top-5)||(dp<=26&&h>=top-34)){ goal=k; break; }
