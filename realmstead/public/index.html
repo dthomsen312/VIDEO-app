@@ -8080,7 +8080,8 @@ function animRig0(R,walk,moving,swing,climb,dt,swim,run){
 // moves by the artist's animations, mixed by animModel. If the pack is missing or fails, the old figure is used
 const PEOPLE={ready:false,failed:false,bodies:{},clips:{}};
 function pplB64(s,T){ const bin=atob(s), n=bin.length, u8=new Uint8Array(n); for(let i=0;i<n;i++) u8[i]=bin.charCodeAt(i); return T===Uint8Array?u8:new T(u8.buffer); }
-function pplTex(url){ const img=new Image(), t=new THREE.Texture(img); t.flipY=false; t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy()); img.onload=()=>{ t.needsUpdate=true; }; img.src=url; return t; }
+const PPL_TEX=new Map();   // (edits68) a picture several bodies wear is one picture, sent to the graphics card once
+function pplTex(url){ if(PPL_TEX.has(url)) return PPL_TEX.get(url); const img=new Image(), t=new THREE.Texture(img); PPL_TEX.set(url,t); t.flipY=false; t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy()); img.onload=()=>{ t.needsUpdate=true; }; img.src=url; return t; }
 function pplBody(b){
   const n=b.nv, P=pplB64(b.pos,Uint16Array), N=pplB64(b.nrm,Int8Array), U=pplB64(b.uv,Uint16Array), pos=new Float32Array(n*3), nrm=new Float32Array(n*3), uv=new Float32Array(n*2);
   for(let i=0;i<n;i++){ for(let k=0;k<3;k++){ pos[i*3+k]=b.plo[k]+P[i*3+k]*b.psc[k]; nrm[i*3+k]=N[i*3+k]/127; } for(let k=0;k<2;k++) uv[i*2+k]=b.ulo[k]+U[i*2+k]*b.usc[k]; }
@@ -18730,7 +18731,8 @@ function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.n
   const kinds=warmKinds(); for(const o of kinds){ o.position.copy(camera.position); scene.add(o); }
   try{ if(POST.on) postTargets(); const rt=renderer.getRenderTarget(); renderer.setRenderTarget(POST.on?POST.rt:null); renderer.compile(scene,camera);
     for(const m of [fxCopy,fxAO,fxAOB,fxTAA,fxDown,fxUp,postFinal]){ postQuad.material=m; renderer.compile(postScene,postCam); }   // (edits67) every pass of the picture's development, whichever the drawing size uses now
-    renderer.setRenderTarget(rt); render(0.001); render(0.001); }
+    renderer.setRenderTarget(rt); if(pplInit()) for(const t of PPL_TEX.values()) if(t.version>0) renderer.initTexture(t);
+    render(0.001); render(0.001); }
   catch(e){ console.error(e); }
   for(const o of kinds) scene.remove(o);
   pinShaders(); PROF.warm=performance.now()-t0; }
