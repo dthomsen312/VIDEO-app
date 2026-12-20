@@ -564,7 +564,7 @@ function connect(opts){
   const url=opts.url, uid=opts.uid, tab=opts.tab||rand(10,B36), name=cleanName(opts.name), timeout=opts.timeout||20000;
   let ws=null, peer=null, up=false, ended=false, tries=0, retryT=null, staleT=null, peersT=null, openedAt=0, lastRx=0, pingAt=0, seq=0;
   let myPres={}, others=new Map();   // others: peer -> {peer, by, name, p}
-  const topicH=Object.create(null), peerH=[], connH=[], pending=new Map(), names=new Map([[uid,name]]);
+  const topicH=Object.create(null), peerH=[], connH=[], presH=[], pending=new Map(), names=new Map([[uid,name]]);
   const safe=(fn,...a)=>{ try{ fn(...a); }catch(e){ console.error(e); } };
 
   function peers(){
@@ -606,7 +606,7 @@ function connect(opts){
           return;
         case 'join': others.set(m.peer,{peer:m.peer,by:m.by,name:m.name,p:m.p||{}}); if(m.by&&m.name) names.set(m.by,m.name); firePeers(); return;
         case 'leave': if(others.delete(m.peer)) firePeers(); return;
-        case 'pres': { const o=others.get(m.peer); if(o){ o.p=m.p||{}; firePeers(); } return; }
+        case 'pres': { const o=others.get(m.peer); if(o){ o.p=m.p||{}; for(const h of presH.slice()) safe(h,m.peer,o.p); firePeers(); } return; }
         case 'ev': deliver(m.topic,{topic:m.topic,data:m.data,peer:m.peer,by:m.by,isMe:m.by===uid,sameTab:false,kind:'viewer',guest:false}); return;
         case 'res': { const r=pending.get(m.id); if(r){ pending.delete(m.id); clearTimeout(r.t); if(m.ok) r.res(m); else r.rej({code:m.code||'error'}); } return; }
         case 'bye':
@@ -675,6 +675,8 @@ function connect(opts){
       },
       peers,
       onPeers(fn){ peerH.push(fn); setTimeout(()=>safe(fn,{peers:peers(),joined:[],left:[],updated:[]}),0); return ()=>{ const i=peerH.indexOf(fn); if(i>=0) peerH.splice(i,1); }; },
+      // (edits55) each player's presence the moment it comes in: (peer, presence)
+      onPres(fn){ presH.push(fn); return ()=>{ const i=presH.indexOf(fn); if(i>=0) presH.splice(i,1); }; },
       connected:()=>up,
       // when anything last came in on this line (Date.now()), and a ping the server answers at once
       heard:()=>lastRx,
@@ -13598,8 +13600,8 @@ function bridgeMesh(b){
 }
 
 function markTrail(pts,mtn,hsIn){ const g=markTrailGen(pts,mtn,hsIn); while(!g.next().done); }
-function* markTrailGen(pts,mtn,hsIn){
-  if(!mtn){ bridgeJoin(pts); bridgeStraighten(pts); }
+function* markTrailGen(pts,mtn,hsIn,asIs){
+  if(!mtn&&!asIs){ bridgeJoin(pts); bridgeStraighten(pts); }
   const touched=new Set(), HW=mtn?MTN_HW:ROAD_HW, BS=mtn?null:bridgeSpans(pts,false);
   yield;
   for(let k=0;k<pts.length-1;k++){
@@ -13689,8 +13691,8 @@ function flattenRoad(pts,touched,mtn,hsIn,force,BSin){
   }
   psCache.clear();
 }
-function addRoad(pts,from,mtn,hs){ const g=addRoadGen(pts,from,mtn,hs); let x; while(!(x=g.next()).done); return x.value; }
-function* addRoadGen(pts,from,mtn,hs){ const r={pts,from}; if(mtn) r.mtn=1; if(hs) r.hs=hs; roads.push(r); yield* markTrailGen(pts,!!mtn,hs); routeCache.clear(); if(!mtn&&!smoothFull&&!net.guest()) roadsDirty(null,pts); return r; }
+function addRoad(pts,from,mtn,hs,asIs){ const g=addRoadGen(pts,from,mtn,hs,asIs); let x; while(!(x=g.next()).done); return x.value; }
+function* addRoadGen(pts,from,mtn,hs,asIs){ const r={pts,from}; if(mtn) r.mtn=1; if(hs) r.hs=hs; roads.push(r); yield* markTrailGen(pts,!!mtn,hs,asIs); routeCache.clear(); if(!mtn&&!smoothFull&&!net.guest()) roadsDirty(null,pts); return r; }
 // ---- the great peaks, and the winding paths cut up them ----
 // summits are found from the seed alone; the highest of them hold dragon nests
 let peaks=[];
@@ -16286,7 +16288,7 @@ function loadGame(d){
   for(const s of structs) if(s.type==='ladder'&&Array.isArray(s.seg)){ const c=CITIES[s.seg[0]], sg=c&&c.segs[s.seg[1]]; if(sg) sg.ladder=s.fac; }
   // trails: restore the network, or grow one for saves made before trails existed
   const pairs=a=>{ const o=[]; for(let i=0;i+1<a.length;i+=2) o.push([a[i],a[i+1]]); return o; };
-  for(const r of d.roads||[]){ const rr=addRoad(pairs(r.p),r.f,r.m,r.h); if(r.k) rr.pk=r.k; }
+  for(const r of d.roads||[]){ const rr=addRoad(pairs(r.p),r.f,r.m,r.h,true); if(r.k) rr.pk=r.k; }
   // worlds from before mountain paths get them now
   peaks=d.peaks||findPeaks(spawnPt.x,spawnPt.z,1100);
   roadQueue=(d.roadQueue||[]).map(j=>{ const o=Object.assign({},j); delete o.gen; return o; });   // (a search under way is started again)
@@ -17424,7 +17426,7 @@ function sendPresence(force){
   // (v115) how content your people are goes with you, so the others' maps can show it by your realm
   if(net.active&&p&&playerRules()&&colony&&colony.court) pr.md=Math.round(colony.court.mood);
   const sig=JSON.stringify(pr); if(!force&&sig===MP.lastPres) return;
-  MP.lastPres=sig; MP.room.presence(pr).catch(()=>{});
+  MP.lastPres=sig; if(pr.x!==undefined) pr.ts=Math.round(performance.now()); MP.room.presence(pr).catch(()=>{});
 }
 
 // ---- the host's side ----
@@ -17489,7 +17491,7 @@ function hostSendMobs(slow){
     const near=far.some(v=>Math.abs(v.x-m.x)+Math.abs(v.z-m.z)<170);
     if(near||slow) a.push(encMob(m));
   }
-  sendChunks({t:'mobs'},{g:gone,a});
+  sendChunks({t:'mobs',ts:Math.round(performance.now())},{g:gone,a});
 }
 function structSig(s){ return (s.egg===undefined?'':s.egg)+'|'+(s.fac||'')+'|'+(s.tier===undefined?'':s.tier)+'|'+Math.round(s.hp)+'|'+(s.fuel===undefined?'':Math.round(s.fuel))+'|'+(s.isCapital?1:0)+'|'+(s.store===undefined?'':Math.round(s.store))+'|'+(s.rich===undefined?'':Math.round(s.rich))+'|'+(s.owner||'')+'|'+(s.guard?Math.round(s.guard):'')+'|'+(s.reserve||''); }
 function structUpd(s){ return {id:s.id,egg:s.egg,fac:s.fac||null,tier:s.tier,hp:Math.round(s.hp),fuel:s.fuel!==undefined?Math.round(s.fuel):undefined,isCapital:s.isCapital?1:0,store:s.store!==undefined?Math.round(s.store):undefined,rich:s.rich!==undefined?Math.round(s.rich):undefined,owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined,reserve:s.reserve||undefined}; }
@@ -17622,14 +17624,14 @@ function* guestRoadGen(){
     if(d.m&&Array.isArray(d.pk)){
       const mp=Array.isArray(d.hs)&&d.hs.length===pts.length&&pts.length>1?{pts,hs:d.hs.map(Number)}:mtnRoute({x:d.pk[0],z:d.pk[1],h:d.pk[2]}); yield;
       if(mp){ const r=yield* addRoadGen(mp.pts,null,true,mp.hs); r.pk=d.pk; } }
-    else if(pts.length>1) yield* addRoadGen(pts,d.f||null);
+    else if(pts.length>1) yield* addRoadGen(pts,d.f||null,false,undefined,true);
     yield; }
 }
 function guestRoadTick(){ if(!MP.rdJob){ if(!MP.rdQ.length) return; MP.rdJob=guestRoadGen(); }
   const t0=performance.now(); for(;;){ if(MP.rdJob.next().done){ MP.rdJob=null; return; } if(performance.now()-t0>3) return; } }
 function onHostMsg(d){
   switch(d.t){
-    case 'mobs': applyMobs(d.a||[],d.g||[]); return;
+    case 'mobs': applyMobs(d.a||[],d.g||[],d.ts); return;
     case 'st': for(const id of d.rm||[]){ const s=structById.get(id); if(s){ for(const m of mobs) if(m.job===s) m.job=null; removeStruct(s); } } for(const u of d.upd||[]) applyStructUpd(u); for(const a of d.add||[]) applyStructFull(a); return;
     case 'ids': { const keep=new Set(d.ids); for(const s of [...structs]) if(s.id>=d.lo&&s.id<=d.hi&&!keep.has(s.id)) removeStruct(s); return; }
     case 'fs': applyState(d); return;
@@ -17708,8 +17710,16 @@ function makePuppet(id,kind,fac,x,z,ex){
   m.id=id; m.pup=true; m.tx=x; m.tz=z; m.tface=m.face; m.seen=performance.now();
   MP.pups.set(id,m); return m;
 }
-function applyMobs(list,gone){
-  const now=performance.now();
+const MOB_D=320;
+function applyMobs(list,gone,ts){
+  const now=performance.now(), hasTs=typeof ts==='number'&&isFinite(ts);
+  // (edits57) the host's clock mapped to ours by the quickest a message came in the last 3 s; a new host has a clock of its own
+  if(hasTs){
+    if(MP.mobClock!==MP.hostPeer){ MP.mobClock=MP.hostPeer; MP.mobOffs=[]; MP.mobOff=undefined; MP.mobOffS=undefined; for(const m of MP.pups.values()) m.snaps=null; }
+    const O=MP.mobOffs; O.push([now,now-ts]); while(O.length&&(O[0][0]<now-3000||O.length>40)) O.shift();
+    let off=Infinity; for(const o of O) if(o[1]<off) off=o[1];
+    MP.mobOff=off; if(MP.mobOffS===undefined) MP.mobOffS=off;
+  }
   for(const [id,died] of gone){ const m=MP.pups.get(id); if(!m) continue; MP.pups.delete(id); if(player.riding===m){ player.riding=null; } if(died) burst(m.x,m.y+1,m.z,m.fac&&facById[m.fac]?facById[m.fac].color:'#8a2a2a',14); m.dead=true; scene.remove(m.rig.g); }
   for(const e of list){
     const [id,ki,fac,x10,z10,f100,hp,bits,ex]=e, kind=MOB_KINDS[ki];
@@ -17719,6 +17729,8 @@ function applyMobs(list,gone){
     m.seen=now;
     if(player.riding===m) continue;
     m.tx=x10/10; m.tz=z10/10; m.tface=f100/100;
+    if(hasTs){ const S=m.snaps||(m.snaps=[]), last=S[S.length-1];
+      if(!last||ts>last.t){ if(last&&ts-last.t>600) S.length=0; S.push({t:ts,x:m.tx,y:0,z:m.tz,f:m.tface}); if(S.length>6) S.shift(); } }
     if(hp<m.hp-0.5) m.hurt=0.2; m.hp=hp; if(hp>m.maxHp) m.maxHp=hp;
     m.netMoving=!!(bits&1); if(bits&2){ if(!m.swBit) m.swing=1; m.swBit=1; } else m.swBit=0;
     m.working=!!(bits&4); m.hidden=!!(bits&8); m.speedNow=bits&16?6:2; m.tamed=!!(bits&32); m.ridden=!!(bits&64); m.swayed=!!(bits&128); m.managed=!!(bits&256);
@@ -17733,10 +17745,18 @@ function applyMobs(list,gone){
 function pupStep(m,dt){
   m.hurt-=dt; m.swing=Math.max(0,(m.swing||0)-dt/0.32);
   if(player.riding===m) return;
+  if(m.snaps&&m.snaps.length>1&&MP.mobOffS!==undefined){
+    // where it was a moment ago by the host's clock, eased onto in about 40 ms
+    presAt(m,performance.now()-MP.mobOffS-MOB_D,presO,250);
+    const dx=presO.x-m.x, dz=presO.z-m.z, d=Math.hypot(dx,dz), k=Math.min(1,dt*25);
+    if(d>14){ m.x=presO.x; m.z=presO.z; m.face=presO.f; }
+    else { m.x+=dx*k; m.z+=dz*k; m.walk+=d*k; m.face=angLerp(m.face||0,presO.f,k); }
+    m.moving=m.netMoving||d*k>dt*0.3;
+  } else {
   const dx=m.tx-m.x, dz=m.tz-m.z, d=Math.hypot(dx,dz);
   if(d>14){ m.x=m.tx; m.z=m.tz; }
   else if(d>0.001){ const k=Math.min(1,dt*7); m.x+=dx*k; m.z+=dz*k; m.walk+=d*k; }
-  m.moving=m.netMoving||d>0.15; m.face=m.tface;
+  m.moving=m.netMoving||d>0.15; m.face=m.tface; }
   if(m.kind==="dragon"){ if(m.ty!==undefined) m.y+=(m.ty-m.y)*Math.min(1,dt*6); return; }
   m.y=Math.max(mobFloor(m.x,m.y,m.z,m.r),frozen()?0:-0.9);
 }
@@ -17843,7 +17863,7 @@ function mpTick(dt){
   const wall=Date.now(); if(MP.wall&&wall-MP.wall>10000){ MP.heard=wall; if(net.isHost) cutOff(2500); } MP.wall=wall;
   cutTick();
   if(player&&player.alive) duelTick();
-  MP.presT-=dt; if(MP.presT<=0){ MP.presT=0.1; sendPresence(); }
+  MP.presT-=dt; if(MP.presT<=0){ MP.presT+=0.1; if(MP.presT<=0) MP.presT=0.1; sendPresence(); }
   if(document.hidden){ MP.hiddenFor+=dt; if(net.isHost&&MP.hiddenFor>15&&MP.avatars.size&&!MP.yield){ MP.yield=true; sendPresence(true); refreshPeers(); } }
   else { MP.hiddenFor=0; if(MP.yield){ MP.yield=false; sendPresence(true); } }
   if(net.isHost){
@@ -17857,22 +17877,62 @@ function mpTick(dt){
     for(const a of net.avatars){ if(!a.ride) continue; const m=mobs.find(x=>x.id===a.ride&&x.kind==='horse'&&!x.dead); if(m){ m.ridden=a.uid||true; m.x=a.x; m.z=a.z; m.face=a.tface; m.moving=a.moving; m.speedNow=a.moving?(a.sprint?17:11.5):0; if(a.moving) m.walk+=(a.sprint?17:11.5)*dt*0.55; } }
   } else {
     MP.gcT-=dt;
+    if(MP.mobOffS!==undefined){ const lim=dt*100; MP.mobOffS+=clamp(MP.mobOff-MP.mobOffS,-lim,lim); }
     if(MP.gcT<=0){ MP.gcT=1; const now=performance.now(); for(const m of mobs) if(m.pup&&!m.dead&&now-m.seen>7000&&player.riding!==m){ m.dead=true; scene.remove(m.rig.g); MP.pups.delete(m.id); } }
     silentHost();
   }
 }
+// (edits55) a friend's places as they were sent, and where they were at a moment of their own clock
+const PRES_D=140, PRES_X=120;
+function presSnap(a,p){
+  if(p.x===undefined||p.py===undefined) return;
+  const rt=performance.now(), ts=typeof p.ts==='number'&&isFinite(p.ts)?p.ts:rt, S=a.snaps||(a.snaps=[]), O=a.offs||(a.offs=[]);
+  const s={t:ts,x:+p.x,y:+p.py,z:+p.z,f:+p.f||0}, last=S[S.length-1];
+  if(last&&s.t<=last.t) return;
+  // after a pause in what they sent they stood at their last place until just before this one
+  if(last&&s.t-last.t>250) S.push({t:s.t-100,x:last.x,y:last.y,z:last.z,f:last.f});
+  S.push(s); while(S.length>10) S.shift();
+  O.push([rt,rt-ts]); while(O.length&&(O[0][0]<rt-3000||O.length>40)) O.shift();
+  let off=Infinity; for(const o of O) if(o[1]<off) off=o[1];
+  a.off=off; if(a.offS===undefined) a.offS=off;
+}
+function presAt(a,T,out,X){
+  const S=a.snaps, n=S.length; let i=n-1;
+  if(T>=S[i].t){
+    const s=S[i], p=n>1?S[i-1]:null, k=p&&s.t>p.t?Math.min(T-s.t,X||PRES_X)/(s.t-p.t):0;
+    if(!p||k<=0||Math.hypot(s.x-p.x,s.z-p.z)>15){ out.x=s.x; out.y=s.y; out.z=s.z; out.f=s.f; return; }
+    out.x=s.x+(s.x-p.x)*k; out.y=s.y+(s.y-p.y)*k; out.z=s.z+(s.z-p.z)*k; out.f=s.f; return;
+  }
+  while(i>0&&S[i-1].t>T) i--;
+  if(i===0){ const s=S[0]; out.x=s.x; out.y=s.y; out.z=s.z; out.f=s.f; return; }
+  const p=S[i-1], s=S[i], k=(T-p.t)/(s.t-p.t);
+  if(Math.hypot(s.x-p.x,s.z-p.z)>15){ const q=k<0.5?p:s; out.x=q.x; out.y=q.y; out.z=q.z; out.f=q.f; return; }
+  out.x=p.x+(s.x-p.x)*k; out.y=p.y+(s.y-p.y)*k; out.z=p.z+(s.z-p.z)*k;
+  let df=s.f-p.f; df=((df+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI; out.f=p.f+df*k;
+}
+const presO={x:0,y:0,z:0,f:0};
 const tagV=new THREE.Vector3();
 function mpRender(dt){
   if(!net.active) return;
   for(const a of MP.avatars.values()){
     const R=a.rig, show=a.alive&&a.ty>-900&&!a.gone;
     if(!show){ R.g.visible=false; if(a.tag) a.tag.style.display='none'; continue; }
+    if(a.snaps&&a.snaps.length){
+      // where they were a moment ago by their own clock, eased onto in about 40 ms
+      const ms=dt*1000, lim=ms*0.1; a.offS+=clamp(a.off-a.offS,-lim,lim);
+      presAt(a,performance.now()-a.offS-PRES_D,presO);
+      const dx=presO.x-a.x, dz=presO.z-a.z, d=Math.hypot(dx,dz);
+      if(!a.placed||d>15){ a.x=presO.x; a.z=presO.z; a.y=presO.y; a.placed=true; a.faceS=presO.f; }
+      else { const k=Math.min(1,dt*25); a.x+=dx*k; a.z+=dz*k; a.y+=(presO.y-a.y)*k; a.walk+=d*k*0.55; }
+      a.tfaceI=presO.f;
+    } else {
     const dx=a.tx-a.x, dz=a.tz-a.z, d=Math.hypot(dx,dz);
     if(!a.placed||d>15){ a.x=a.tx; a.z=a.tz; a.y=a.ty; a.placed=true; }
     else { const k=Math.min(1,dt*12); a.x+=dx*k; a.z+=dz*k; a.y+=(a.ty-a.y)*k; a.walk+=d*k*0.55; }
+    a.tfaceI=undefined; }
     R.g.visible=Math.abs(a.x-player.x)+Math.abs(a.z-player.z)<160;
     R.riding=a.riding; R.g.position.set(a.x,a.y+(a.riding?1.05:0),a.z);
-    a.faceS=angLerp(a.faceS,a.tface,dt*12); R.g.rotation.y=a.faceS;
+    a.faceS=a.tfaceI!==undefined?angLerp(a.faceS,a.tfaceI,Math.min(1,dt*25)):angLerp(a.faceS,a.tface,dt*12); R.g.rotation.y=a.faceS;
     a.swing=Math.max(0,a.swing-dt/0.32); a.hurtT-=dt;
     animRig(R,a.walk,a.moving,a.swing,a.climb,dt,a.swim,a.sprint);
     for(const k in a.tools) a.tools[k].visible=k===a.tool&&!a.swim;
@@ -17896,7 +17956,8 @@ function renderPlayers(){
   const rows=[{uid:MY_ID,fac:player&&player.fac,me:true,host:net.isHost}];
   for(const a of MP.avatars.values()) rows.push({uid:a.uid,fac:a.fac,host:a.peer===MP.hostPeer});
   const pwr=r=>r.fac&&facById[r.fac]?powerOf(facById[r.fac]):0, best=Math.max(0,...rows.map(pwr));   // (the crown marks the strongest of the players here)
-  box.innerHTML='<div class="h"><span>Shared world · '+rows.length+' here'+(MP.room&&!MP.room.connected()?' · reconnecting':'')+'</span><button class="mp-link" title="Copy invite link" aria-label="Copy invite link">🔗</button></div>'+rows.map(r=>{ const F=r.fac&&facById[r.fac], pw=pwr(r); return '<div class="p"><i style="background:'+(F?F.color:'#7a6a5a')+'"></i><span>'+(pw&&pw===best&&rows.length>1?'👑 ':'')+esc(r.me?'You':nameOf(r.uid))+(F?' <span class="muted">· '+esc(F.name)+' · '+pw+'</span>':'')+(r.host?' <span class="muted">· hosting</span>':'')+'</span></div>'; }).join('');
+  const html='<div class="h"><span>Shared world · '+rows.length+' here'+(MP.room&&!MP.room.connected()?' · reconnecting':'')+'</span><button class="mp-link" title="Copy invite link" aria-label="Copy invite link">🔗</button></div>'+rows.map(r=>{ const F=r.fac&&facById[r.fac], pw=pwr(r); return '<div class="p"><i style="background:'+(F?F.color:'#7a6a5a')+'"></i><span>'+(pw&&pw===best&&rows.length>1?'👑 ':'')+esc(r.me?'You':nameOf(r.uid))+(F?' <span class="muted">· '+esc(F.name)+' · '+pw+'</span>':'')+(r.host?' <span class="muted">· hosting</span>':'')+'</span></div>'; }).join('');
+  if(box._html!==html){ box._html=html; box.innerHTML=html; }
 }
 function addChat(uid,text){
   text=text.replace(/[\u0000-\u001f]/g,' ').trim(); if(!text) return;
@@ -17928,6 +17989,7 @@ setInterval(()=>{ if(net.active) fetchNames(); },30000);
 function wireRoom(){
   MP.wired=true; const R=MP.room;
   R.onPeers(()=>{ if(MP.inWorld) refreshPeers(); },()=>{});
+  if(R.onPres) R.onPres((peer,p)=>{ const a=MP.avatars.get(peer); if(a&&MP.inWorld) presSnap(a,p); });
   R.onConnection(()=>{ if(net.active) renderPlayers(); },()=>{});
   R.onConnection(up=>{ if(!net.active) return; if(!up){ if(net.isHost) cutOff(Infinity); } else { if(MP.cut) MP.cutCheck=performance.now()+2500; if(MP.outbox.length) setTimeout(mpFlush,1200); } },()=>{});
   R.on('h',msg=>{
