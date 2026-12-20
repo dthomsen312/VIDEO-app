@@ -8830,14 +8830,35 @@ function spawnFlock(){
   const fl={cx,cz,alt:Math.max(groundAt(cx,cz),0)+rand(14,26),R:rand(10,20),ang:Math.random()*6.28,spd:rand(0.25,0.45)*(Math.random()<0.5?-1:1),birds:[],drift:Math.random()*6.28};
   const n=3+((Math.random()*4)|0);
   for(let i=0;i<n;i++){
-    const g=new THREE.Group(); const b=new THREE.Mesh(birdBody,birdMat); g.add(b);
-    const wl=new THREE.Mesh(wingGeo,wingMat), wr=new THREE.Mesh(wingGeo,wingMat); wr.rotation.y=Math.PI; g.add(wl); g.add(wr);
-    scene.add(g); fl.birds.push({g,wl,wr,off:i*0.35+Math.random()*0.2,rr:rand(-2,2),ph:Math.random()*6,h:rand(-1.5,1.5)});
+    // (edits78) a bird is placed and turned as a group of its body and two wings, out of the scene, drawn by birdsDraw
+    const g=new THREE.Object3D();
+    const wl=new THREE.Object3D(), wr=new THREE.Object3D(); wr.rotation.y=Math.PI; g.add(wl); g.add(wr);
+    fl.birds.push({g,wl,wr,off:i*0.35+Math.random()*0.2,rr:rand(-2,2),ph:Math.random()*6,h:rand(-1.5,1.5)});
   }
   flocks.push(fl);
 }
+// (edits78) every bird's body one instance of one mesh, every wing one of another: two draws however many fly
+const BIRDS={max:0,body:null,wings:null};
+function birdsMesh(need){
+  if(BIRDS.body&&need<=BIRDS.max){ if(!BIRDS.body.parent){ scene.add(BIRDS.body); scene.add(BIRDS.wings); } return; }
+  if(BIRDS.body){ scene.remove(BIRDS.body); scene.remove(BIRDS.wings); BIRDS.body.dispose(); BIRDS.wings.dispose(); }
+  const max=Math.max(24,need*2), mk=(geo,mat,n)=>{ const m=new THREE.InstancedMesh(geo,mat,n); m.count=0; m.visible=false;
+    m.frustumCulled=false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
+  BIRDS.max=max; BIRDS.body=mk(birdBody,birdMat,max); BIRDS.wings=mk(wingGeo,wingMat,2*max);
+}
+function birdsDraw(){
+  let n=0; for(const fl of flocks) n+=fl.birds.length;
+  birdsMesh(n);
+  const B=BIRDS.body, W=BIRDS.wings; let i=0;
+  for(const fl of flocks) for(const b of fl.birds){
+    b.g.updateMatrixWorld(true);   // (out of the scene: the group's world is its own matrix, each wing's under it)
+    B.setMatrixAt(i,b.g.matrixWorld); W.setMatrixAt(2*i,b.wl.matrixWorld); W.setMatrixAt(2*i+1,b.wr.matrixWorld); i++;
+  }
+  B.count=n; W.count=2*n; B.visible=W.visible=n>0;
+  if(n){ B.instanceMatrix.needsUpdate=true; W.instanceMatrix.needsUpdate=true; }
+}
 function updateBirds(dt,t){
-  if(!player) return;
+  if(!player){ birdsDraw(); return; }
   const day=nightAmount()<0.5;
   for(let i=flocks.length-1;i>=0;i--){
     const fl=flocks[i];
@@ -8855,6 +8876,7 @@ function updateBirds(dt,t){
     }
   }
   if(day&&flocks.length<2&&Math.random()<dt*0.2) spawnFlock();
+  birdsDraw();
 }
 
 // ================= game state =================
@@ -18883,7 +18905,7 @@ function warmKinds(){
   const tex=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1); tex.needsUpdate=true;
   const L=[], mesh=m=>{ const o=new THREE.Mesh(g,m); L.push(o); return o; }, inst=m=>{ const o=new THREE.InstancedMesh(g,m,1); L.push(o); return o; };
   mesh(cityMat).customDepthMaterial=cityDepthMat; mesh(detailMat(1)).customDepthMaterial=cityDepthMat;
-  mesh(FARL.mat); mesh(wingMat); inst(rock23); mesh(birdMat); mesh(FOOT_MAT[0]); mesh(signPostMat); mesh(new THREE.MeshLambertMaterial({map:tex}));
+  mesh(FARL.mat); mesh(wingMat); inst(wingMat); inst(rock23); inst(birdMat); mesh(FOOT_MAT[0]); mesh(signPostMat); mesh(new THREE.MeshLambertMaterial({map:tex}));
   mesh(ghostPool[0].mt); inst(capM23); inst(crysMat23[0]); mesh(pool23);
   L.push(new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:false,map:tex})));
   for(const o of L){ o.frustumCulled=false; o.castShadow=true; o.receiveShadow=true; }
