@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py`, `edits46.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -411,6 +411,16 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   limit (`FM`, `fmTick`, called at the end of each `frame`; the panel is made the first time it shows, inside `#hud`).
   It is numbered 45 because edits36-44 are being built in other worktrees (death pouch, digging, gates, abandoning a realm,
   first person, grounding, blocks, the siege ladder, war fixes); they apply before it when they land.
+- `edits46.py` is smooth on any machine (the owner, 20 December: "It's literally unplayable because it's so choppy and so
+  laggy ... It needs to play smooth as possible"). The drawing-size steps (`QUAL`) went only to 0.55 of full sharpness,
+  stepped down only under about 31 frames a second, never at all on a machine drawing a frame in over a quarter of a second
+  (each such frame was taken for a one-off), and began every visit at full size again. Now seven steps (down to 0.33), and
+  on the way down the costly passes go (counted from 0: no history pass from 3, where TAA and the shade are both off and it
+  was a full-size copy; no distance blur or sun's rays from 4; no bloom from 5; at 6 a 512 shadow picture drawn every third
+  frame), the grass and far trees thinner from 4. Slow is an average frame over 22 ms (under about 45 a second), easy under
+  18 ms (about a full 60); frames over 250 ms count from the sixth in a row, and over 45 ms it steps down two at a time. The
+  level a machine settles at is remembered (`realmstead.qual`, `qualKeep`: once a step down passes its four-second trial,
+  or a level is held for 30 s) and the next visit starts there; easy frames still climb a step every 12 s.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -505,7 +515,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;
   a save and load puts every bridge back where it stood), `water.test.mjs` (on a sea shore the surf leads, by a river the river, by a pond its lapping, far from water none; the
-  sound engine plays that mix, the surf swelling), `meter.test.mjs` (the frame meter: off at first, switched on it shows about 60 frames a second at 16 ms a frame, a 120 ms frame as the slowest and as one hitch, the game's work and the sharpness, the hitch gone after a quiet minute, the switch remembered after a reload), and `folk.test.mjs` (a person read from the drawn frame as
+  sound engine plays that mix, the surf swelling), `quality.test.mjs` (the drawing-size steps, played by frame times that grow with the pixels drawn: a machine at a frame a second steps down to under half size, one at 28 frames a second settles where frames come in about 20 ms and the next visit starts there, one with room to spare climbs back to full size, and the smallest size draws a whole picture), `meter.test.mjs` (the frame meter: off at first, switched on it shows about 60 frames a second at 16 ms a frame, a 120 ms frame as the slowest and as one hitch, the game's work and the sharpness, the hitch gone after a quiet minute, the switch remembered after a reload), and `folk.test.mjs` (a person read from the drawn frame as
   the model, the old figure and the far glimpse: given the same skin and hair, their clothes' and heads' colours close,
   as tall, and their heads and shoulders as broad (a camera looking down draws them leaning off the frame's middle: their
   upright is read as drawn; each person's look is seeded, so a run draws the same people); a child as small near as far; a soldier close by has a model after a crowd of townsfolk; the ruler's
