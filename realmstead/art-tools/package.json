@@ -1,0 +1,9 @@
+{
+  "name": "realmstead-art-tools",
+  "private": true,
+  "type": "module",
+  "description": "Bakes art for Realmstead: node peoplelod.mjs (the people's simpler levels)",
+  "dependencies": {
+    "meshoptimizer": "1.3.0"
+  }
+}
