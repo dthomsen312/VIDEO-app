@@ -7,7 +7,7 @@
 //      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 realmstead/tests/play/roadlay.test.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, waitReady, sleep } from '../online/harness.mjs';
+import { chromium, ARGS, waitReady, sleep } from '../online/harness.mjs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
@@ -15,9 +15,11 @@ const URL = process.env.URL || 'http://127.0.0.1:8125/';
 const INIT = join(dirname(fileURLToPath(import.meta.url)), '..', 'init.js');
 let browser, page;
 const errors = [];
+let walk = null;   // the road job's steps timed by the guard below, for the laying test after it
 
 before(async () => {
-  browser = await launch();
+  // (the heap measured exactly, so a step in which memory was cleared can be told: see the laying test)
+  browser = await chromium.launch({ args: [...ARGS, '--enable-precise-memory-info'] });
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
   await ctx.addInitScript({ path: INIT });
   await ctx.addInitScript(() => { window.__noDraw = true; });
@@ -71,20 +73,35 @@ test('the road job never holds a frame: no step of a road search or of laying a 
       if (!job || job.mtn || !job.gen) { if (!job && !R.roadQueue.length && pumps > 600) break; __pump(1, 16.7); pumps++; continue; }
       let laying = false, res;
       for (let k = 0; k < 20000; k++) {
-        const n0 = R.roads.length, t = performance.now(); res = job.gen.next(); const ms = performance.now() - t;
+        const n0 = R.roads.length, h0 = performance.memory.usedJSHeapSize, t = performance.now(); res = job.gen.next(); const ms = performance.now() - t, gc = performance.memory.usedJSHeapSize < h0;
         if (R.roads.length !== n0) { laying = true; roads++; }
-        steps.push({ ms: +ms.toFixed(1), phase: laying ? 'lay' : 'search' });
+        steps.push({ ms: +ms.toFixed(1), phase: laying ? 'lay' : 'search', gc });
         if (res.done) break;
       }
       job.gen = null; R.roadQueue.shift();
     }
-    const slow = steps.filter(s => s.ms > 10).sort((a, b) => b.ms - a.ms);
-    return { roads, steps: steps.length, slow: slow.slice(0, 8), over: slow.length, max: steps.reduce((m, s) => Math.max(m, s.ms), 0) };
+    const slow = steps.filter(s => s.ms > 10).sort((a, b) => b.ms - a.ms), lay = steps.filter(s => s.phase === 'lay'), lay4 = lay.filter(s => s.ms > 4 && !s.gc).map(s => s.ms).sort((a, b) => b - a), layGc4 = lay.filter(s => s.ms > 4 && s.gc).map(s => s.ms).sort((a, b) => b - a);
+    return { roads, steps: steps.length, slow: slow.slice(0, 8), over: slow.length, max: steps.reduce((m, s) => Math.max(m, s.ms), 0), lay: lay.length, lay4: lay4.slice(0, 10), layOver4: lay4.length, layGc4: layGc4.slice(0, 10), gcSteps: steps.filter(s => s.gc).length };
   });
+  walk = r;
   console.log('road steps', JSON.stringify(r));
   assert.ok(r.roads >= 2, 'too few roads laid to tell: ' + JSON.stringify(r));
   assert.ok(r.over <= 1, r.over + ' steps of the road job over 10 ms: ' + JSON.stringify(r));
   assert.deepEqual(errors, []);
+});
+
+// Laying a road found, in a new world's first minutes, in slices each within the road job's 4 ms a frame (one over is let
+// pass). A slice in which memory was cleared (the heap smaller after it than before) is not counted: the young objects of
+// everything since the last clearing are gone through then, 2 to 4.5 ms here whatever the slice was doing, which slicing
+// does not shorten (seed 4242: most of the slices over 4 ms left once the laying was sliced). The first slice of laying found its bridges' water three times over (joining the
+// bridges near it, straightening its line over the water, then for its own spans: a reading of the land's height every metre
+// of the road each time, 2,000 to 4,000 readings, 8 to 19 ms), and its ground was levelled in one slice (7 to 14 ms; seed
+// 4242 after edits72). Now each is found a slice at a time, the spans once for a line that does not move, and the ground is
+// levelled 64 segments a slice.
+test('laying a road: no slice of it over 4 ms', { timeout: 600000 }, async () => {
+  assert.ok(walk && walk.lay > 100, 'the walk above laid roads: ' + JSON.stringify(walk));
+  assert.ok(walk.gcSteps > 0, 'memory was never seen cleared, so it cannot be told apart: ' + JSON.stringify(walk));
+  assert.ok(walk.layOver4 <= 1, walk.layOver4 + ' slices of laying a road over 4 ms, memory not cleared in them: ' + JSON.stringify(walk));
 });
 
 // The signposts at the junctions were all taken down and made again in one frame whenever the roads changed (every 20 s in
