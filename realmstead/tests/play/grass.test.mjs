@@ -36,17 +36,21 @@ test('standing still the grass is not sent again; walking, the cells that change
     const M = realmstead.MDW, R = realmstead, fill = () => { for (let i = 0; i < 4000 && M.ptr < M.off.length; i++) __pump(1, 16.7); __pump(5, 16.7); };
     fill();
     // standing still for two seconds
-    let v0 = M.aP.version; for (let i = 0; i < 120; i++) __pump(1, 16.7); const still = M.aP.version - v0;
+    // (the grass is kept in blocks, each its own drawing over its own part of the arrays: its cells k0..k0+n-1)
+    const parts = M.blocks || [{ aP: M.aP, aC: M.aC, k0: 0, n: M.n }], ver = () => parts.reduce((s, b) => s + b.aP.version, 0);
+    let v0 = ver(); for (let i = 0; i < 120; i++) __pump(1, 16.7); const still = ver() - v0;
     // walking a few metres: every cell whose grass changed lies in the span to be sent (nothing is drawn here, so nothing goes)
-    const p0 = M.p4.slice(), c0 = M.c4.slice(); M.aP.updateRange.count = -1; M.aC.updateRange.count = -1;
+    const p0 = M.p4.slice(), c0 = M.c4.slice(); for (const b of parts) { b.aP.updateRange.count = -1; b.aC.updateRange.count = -1; }
     const P = R.player; for (let i = 0; i < 40; i++) { P.x += 0.15; P.y = R.groundAt(P.x, P.z); P.vy = 0; __pump(1, 16.7); } fill();
-    let lo = 1e9, hi = -1; for (let k = 0; k < M.n; k++) { const o = k * 4; if (p0[o] !== M.p4[o] || p0[o + 1] !== M.p4[o + 1] || p0[o + 2] !== M.p4[o + 2] || p0[o + 3] !== M.p4[o + 3] || c0[o] !== M.c4[o] || c0[o + 1] !== M.c4[o + 1] || c0[o + 2] !== M.c4[o + 2] || c0[o + 3] !== M.c4[o + 3]) { if (k < lo) lo = k; if (k > hi) hi = k; } }
-    const span = A => A.updateRange.count === -1 ? [0, M.n * 4] : [A.updateRange.offset, A.updateRange.offset + A.updateRange.count];
-    const sP = span(M.aP), sC = span(M.aC), covered = hi < 0 || (sP[0] <= lo * 4 && sP[1] >= hi * 4 + 4 && sC[0] <= lo * 4 && sC[1] >= hi * 4 + 4);
+    // (each block's span is counted from its own first cell)
+    const span = (A, b) => A.updateRange.count === -1 ? [0, b.n * 4] : [A.updateRange.offset, A.updateRange.offset + A.updateRange.count];
+    let moved = 0, covered = true; for (const b of parts) { let lo = 1e9, hi = -1;
+      for (let k = b.k0; k < b.k0 + b.n; k++) { const o = k * 4; if (p0[o] !== M.p4[o] || p0[o + 1] !== M.p4[o + 1] || p0[o + 2] !== M.p4[o + 2] || p0[o + 3] !== M.p4[o + 3] || c0[o] !== M.c4[o] || c0[o + 1] !== M.c4[o + 1] || c0[o + 2] !== M.c4[o + 2] || c0[o + 3] !== M.c4[o + 3]) { const l = k - b.k0; if (l < lo) lo = l; if (l > hi) hi = l; moved++; } }
+      const sP = span(b.aP, b), sC = span(b.aC, b); if (hi >= 0 && !(sP[0] <= lo * 4 && sP[1] >= hi * 4 + 4 && sC[0] <= lo * 4 && sC[1] >= hi * 4 + 4)) covered = false; }
     // all of it worked out again from nothing: the same grass, and nothing to send
-    const p1 = M.p4.slice(), c1 = M.c4.slice(); v0 = M.aP.version; M.key = ''; fill();
+    const p1 = M.p4.slice(), c1 = M.c4.slice(); v0 = ver(); M.key = ''; fill();
     let diff = 0; for (let k = 0; k < M.n * 4; k++) if (p1[k] !== M.p4[k] || (M.p4[(k >> 2) * 4 + 3] > 0 && c1[k] !== M.c4[k])) diff++;
-    return { still, moved: hi >= 0 ? hi - lo + 1 : 0, covered, again: M.aP.version - v0, diff };
+    return { still, moved, covered, again: ver() - v0, diff };
   });
   console.log(JSON.stringify(r));
   assert.ok(r.still <= 2, 'standing still two seconds, the grass is sent at most twice: ' + JSON.stringify(r));
