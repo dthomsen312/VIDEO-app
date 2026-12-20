@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py`, `edits46.py`, `edits47.py`, `edits48.py`, `edits49.py`, `edits50.py`, `edits51.py`, `edits52.py`, `edits53.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py`, `edits46.py`, `edits47.py`, `edits48.py`, `edits49.py`, `edits50.py`, `edits51.py`, `edits52.py`, `edits53.py`, `edits54.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -468,6 +468,13 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   before); an envoy's road is searched for 2 ms a frame (`envoyJobs`); and the grown city's mesh gives the frame back after
   each stall, parcel, lamp and tree, after the walls and while sorting its parts (`cityMeshGen`: slices of up to 115 ms).
   The day's frame is now 17-40 ms there. `buildTowerMesh` notes the tier it built (`t.builtTier`).
+- `edits54.py` is a friend's game taking the host's roads without a stall (the same). In a new world's first minutes the host
+  lays a road every few seconds and sends each ('rd'); a guest laid each again in the message's handler, outside any frame's
+  budget (64 roads: median 8.7 ms, up to 352 ms). A mountain path came as its peak alone and the guest searched for its trail
+  again by an older rule than the host's (`mtnRoute`, not `mtnRouteGen`), so 15 of 16 mountain paths a guest walked were not
+  the host's. Now the guest queues them (`MP.rdQ`) and lays them 3 ms a frame (`guestRoadGen`, `guestRoadTick`: `addRoadGen`),
+  and a mountain path comes with its trail and heights (`p`, `hs`), laid as the host laid it (from an older host's page it is
+  searched for as before).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -571,7 +578,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   as well (`smoke.test.mjs`), for rain and snow rightly lay the smoke low and thicken the haze.
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):
-  `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`).
+  `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`, and `roads`: the
+  host's roads reach a guest without holding it 8 ms where they come in, and each mountain path the guest has is the host's).
 - Server alone: `cd server && npm test` (`perf.test.mjs`: a frame report is logged, a long one, one that is not a report or a GET refused).
 - The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.

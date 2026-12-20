@@ -8654,7 +8654,7 @@ const net={active:false,isHost:true,avatars:[],
   hurtRemote(a,dmg,cause){ this.toPeer(a.uid,{t:'hurt',dmg:Math.round(dmg),cause}); },
 };
 const MP={room:null,db:null,user:null,world:'main',peer:null,since:0,inWorld:false,hostPeer:null,avatars:new Map(),pups:new Map(),names:new Map(),online:new Set(),
-  chat:[],gone:[],sent:new Map(),facSent:new Map(),offers:[],roadsSent:0,roadSeen:new Set(),buffer:[],roll:0,
+  chat:[],gone:[],sent:new Map(),facSent:new Map(),offers:[],roadsSent:0,roadSeen:new Set(),rdQ:[],rdJob:null,buffer:[],roll:0,
   presT:0,mobT:0,slowT:0,stT:0,saveT:60,gcT:1,hiddenFor:0,yield:false,outbox:[],held:[],heldT:0,leftAt:new Map()};
 let time=0.1, timeSpeed=1, running=false, paused=false;
 let player=null, spawnPt={x:0,z:0};
@@ -17005,7 +17005,7 @@ function render(dt){ rtMark(); introTick(dt);
   wallTimer-=dt;
   if(wallJob){ const J=wallJob; if(wallRun(J,running?3:12)){ wallJob=null; if(wallsFor===-2) wallsFor=J.v; } }
   else if(wallsFor!==claimVersion&&wallTimer<=0){ wallTimer=0.5; wallJob=wallJobNew(); }
-  rtMark('walls'); growStep(6); towerJobsTick(); envoyTick(); rtMark('grow'); meshJobsTick(); townBannerTick(); signpostTick(dt); platesTick(dt); cityDetailTick(dt); fishingTick(dt); rtMark('towns');
+  rtMark('walls'); growStep(6); towerJobsTick(); envoyTick(); guestRoadTick(); rtMark('grow'); meshJobsTick(); townBannerTick(); signpostTick(dt); platesTick(dt); cityDetailTick(dt); fishingTick(dt); rtMark('towns');
   if(!net.active||net.isHost){ processRoads(running?4:12); processCaravans(3); } rtMark('roads');
   if(player){ discTick(dt); stepMap(minimap,10,2); mapPrewarm(); } rtMark('maps');
   cullChunks(); rtMark('cull'); farFolk(); rigShadows(); blobTick(); gateTick(Math.min(dt,0.1)); rtMark('folk'); if(running||player) farLandTick(focusX,focusZ); rtMark('farland');
@@ -17519,7 +17519,7 @@ function hostSendRoads(){
     const i=MP.roadsSent++, r=roads[i];
     const pts=r.pts;
     if(!MP.avatars.size) continue;
-    if(r.pk) mpSend('h',{t:'rd',i,m:1,pk:r.pk}); else mpSend('h',{t:'rd',i,p:pts.flat().map(r2),f:r.from});
+    if(r.pk) mpSend('h',{t:'rd',i,m:1,pk:r.pk,p:pts.flat().map(r2),hs:r.hs}); else mpSend('h',{t:'rd',i,p:pts.flat().map(r2),f:r.from});
   }
 }
 function worldData(){ const d=serialize(); delete d.player; delete d.inv; delete d.colony; delete d.skills; delete d.disc; d.realm=null; d.label='Shared world'; d.offers=MP.offers||[]; return d; }
@@ -17616,14 +17616,24 @@ function hostReq(d,uid){
 }
 
 // ---- everyone else's side: applying what the host sends ----
+// (edits54) the host's roads, laid a slice a frame in the order they came
+function* guestRoadGen(){
+  while(MP.rdQ.length){ const d=MP.rdQ.shift(), pts=[]; if(Array.isArray(d.p)) for(let i=0;i+1<d.p.length;i+=2) pts.push([+d.p[i],+d.p[i+1]]);
+    if(d.m&&Array.isArray(d.pk)){
+      const mp=Array.isArray(d.hs)&&d.hs.length===pts.length&&pts.length>1?{pts,hs:d.hs.map(Number)}:mtnRoute({x:d.pk[0],z:d.pk[1],h:d.pk[2]}); yield;
+      if(mp){ const r=yield* addRoadGen(mp.pts,null,true,mp.hs); r.pk=d.pk; } }
+    else if(pts.length>1) yield* addRoadGen(pts,d.f||null);
+    yield; }
+}
+function guestRoadTick(){ if(!MP.rdJob){ if(!MP.rdQ.length) return; MP.rdJob=guestRoadGen(); }
+  const t0=performance.now(); for(;;){ if(MP.rdJob.next().done){ MP.rdJob=null; return; } if(performance.now()-t0>3) return; } }
 function onHostMsg(d){
   switch(d.t){
     case 'mobs': applyMobs(d.a||[],d.g||[]); return;
     case 'st': for(const id of d.rm||[]){ const s=structById.get(id); if(s){ for(const m of mobs) if(m.job===s) m.job=null; removeStruct(s); } } for(const u of d.upd||[]) applyStructUpd(u); for(const a of d.add||[]) applyStructFull(a); return;
     case 'ids': { const keep=new Set(d.ids); for(const s of [...structs]) if(s.id>=d.lo&&s.id<=d.hi&&!keep.has(s.id)) removeStruct(s); return; }
     case 'fs': applyState(d); return;
-    case 'rd': if(d.m&&Array.isArray(d.pk)&&!MP.roadSeen.has(d.i)){ MP.roadSeen.add(d.i); const mp=mtnRoute({x:d.pk[0],z:d.pk[1],h:d.pk[2]}); if(mp) addRoad(mp.pts,null,true,mp.hs).pk=d.pk; return; }
-      if(!MP.roadSeen.has(d.i)){ MP.roadSeen.add(d.i); const pts=[]; for(let i=0;i+1<d.p.length;i+=2) pts.push([d.p[i],d.p[i+1]]); if(pts.length>1) addRoad(pts,d.f||null); } return;
+    case 'rd': if(!MP.roadSeen.has(d.i)){ MP.roadSeen.add(d.i); MP.rdQ.push(d); } return;
     case 'note': note(String(d.text||''),d.color,!!d.big); return;
   }
 }
@@ -18016,7 +18026,7 @@ function loadShared(world,mine,guest){
   if(!player.fac){ const F=factions.find(f=>f.ruler===MY_ID&&!f.fallen&&isFounded(f)); if(F) player.fac=F.id; }
   setRigColors(player.rig,player.fac);
   MP.offers=world.offers||[];
-  MP.sent=new Map(); MP.facSent=new Map(); MP.roadsSent=roads.length; MP.roadSeen=new Set(roads.map((r,i)=>i)); MP.pups.clear(); MP.gone=[];
+  MP.sent=new Map(); MP.facSent=new Map(); MP.roadsSent=roads.length; MP.roadSeen=new Set(roads.map((r,i)=>i)); MP.rdQ=[]; MP.rdJob=null; MP.pups.clear(); MP.gone=[];
 }
 function leaveShared(){
   if(!net.active) return;
