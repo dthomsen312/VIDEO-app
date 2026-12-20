@@ -61,6 +61,32 @@ test('a road laid in play: its trail, its ground and the land along it each laid
   assert.deepEqual(errors, []);
 });
 
+// A guard: the road job's steps, timed one by one over a new world's first roads laid in play, stay under 10 ms (one over
+// is let pass, for the odd pause to clear memory). Seed 4242 after edits49: the slowest of 3177 steps over 18 roads, 11 ms.
+test('the road job never holds a frame: no step of a road search or of laying a road over 10 ms', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, steps = []; let roads = 0;
+    for (let pumps = 0; pumps < 9000 && roads < 16;) {
+      const job = R.roadQueue[0];
+      if (!job || job.mtn || !job.gen) { if (!job && !R.roadQueue.length && pumps > 600) break; __pump(1, 16.7); pumps++; continue; }
+      let laying = false, res;
+      for (let k = 0; k < 20000; k++) {
+        const n0 = R.roads.length, t = performance.now(); res = job.gen.next(); const ms = performance.now() - t;
+        if (R.roads.length !== n0) { laying = true; roads++; }
+        steps.push({ ms: +ms.toFixed(1), phase: laying ? 'lay' : 'search' });
+        if (res.done) break;
+      }
+      job.gen = null; R.roadQueue.shift();
+    }
+    const slow = steps.filter(s => s.ms > 10).sort((a, b) => b.ms - a.ms);
+    return { roads, steps: steps.length, slow: slow.slice(0, 8), over: slow.length, max: steps.reduce((m, s) => Math.max(m, s.ms), 0) };
+  });
+  console.log('road steps', JSON.stringify(r));
+  assert.ok(r.roads >= 2, 'too few roads laid to tell: ' + JSON.stringify(r));
+  assert.ok(r.over <= 1, r.over + ' steps of the road job over 10 ms: ' + JSON.stringify(r));
+  assert.deepEqual(errors, []);
+});
+
 // The signposts at the junctions were all taken down and made again in one frame whenever the roads changed (every 20 s in
 // the first minutes; 28 ms on seed 4242). Now they are made a slice at a time into a new group, the old ones standing until
 // the new are whole.
@@ -85,5 +111,33 @@ test('signposts made again a slice at a time, the old ones standing until the ne
   assert.ok(r.oldWhileJob >= 1, 'the old signposts were taken down before the new were whole: ' + JSON.stringify(r));
   assert.equal(r.n1, r.n2, 'boards made a slice at a time and at once differ: ' + JSON.stringify(r));
   assert.equal(r.p1, r.p2, 'posts made a slice at a time and at once differ: ' + JSON.stringify(r));
+  assert.deepEqual(errors, []);
+});
+
+// Every junction's signpost in the world was drawn wherever it stood in the 3.6 km view: 39 posts and 160 boards, each
+// board a draw of its own, 34% of the drawing at a town square and 46% at a great city's gate, 191 of 199 over 500 m off
+// (the study of 20 December). A board cannot be read past about 30 m: only those within 150 m are drawn now, looked at
+// twice a second.
+test('signposts far off are not drawn, those near are', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player;
+    for (let i = 0; i < 8000 && (!R.signs || R.signJob || !R.signs.children.length); i++) __pump(1, 16.7);
+    __pump(40, 16.7);
+    const count = () => { let near = 0, nearOn = 0, far = 0, farOn = 0; for (const o of R.signs.children) { const d = Math.hypot(o.position.x - P.x, o.position.z - P.z); if (d < 100) { near++; if (o.visible) nearOn++; } else if (d > 220) { far++; if (o.visible) farOn++; } } return { near, nearOn, far, farOn }; };
+    const at = count();
+    // walk up to the farthest post: it is drawn within a second of coming near
+    let best = null, bd = 0; for (const o of R.signs.children) { const d = Math.hypot(o.position.x - P.x, o.position.z - P.z); if (d > bd) { bd = d; best = o; } }
+    const px = P.x, pz = P.z; P.x = best.position.x + 20; P.z = best.position.z; P.y = R.groundAt(P.x, P.z);
+    __pump(70, 16.7);
+    const there = count(); const shownThere = best.visible;
+    P.x = px; P.z = pz; P.y = R.groundAt(px, pz); __pump(70, 16.7);
+    return { at, there, shownThere, farthest: Math.round(bd), kids: R.signs.children.length };
+  });
+  console.log('signs drawn', JSON.stringify(r));
+  assert.ok(r.at.far >= 10, 'too few signposts far off to tell: ' + JSON.stringify(r));
+  assert.equal(r.at.farOn, 0, r.at.farOn + ' signpost parts over 220 m off drawn: ' + JSON.stringify(r));
+  assert.equal(r.there.farOn, 0, 'far parts drawn after a walk: ' + JSON.stringify(r));
+  assert.ok(r.shownThere, 'the signpost walked up to was not drawn: ' + JSON.stringify(r));
+  assert.equal(r.there.nearOn, r.there.near, 'signpost parts within 100 m not drawn: ' + JSON.stringify(r));
   assert.deepEqual(errors, []);
 });

@@ -4886,7 +4886,7 @@ function signBoardTex(text){
 function buildSignposts(){ signJob=null; const g=signGen(); while(!g.next().done); }
 function signSwap(grp,boards,posts){
   if(signGroup){ scene.remove(signGroup); signGroup.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material&&o.material!==signPostMat) o.material.dispose(); }); signGroup=null; }
-  if(grp){ signGroup=grp; scene.add(grp); grp.userData.n=boards; grp.userData.posts=posts; }
+  if(grp){ signGroup=grp; signCull(); scene.add(grp); grp.userData.n=boards; grp.userData.posts=posts; }
 }
 function* signGen(){
   signFor=roads.length; if(!CITIES.length){ signSwap(null,0,0); return; }
@@ -4927,8 +4927,13 @@ function* signGen(){
   signSwap(grp,boards,spots.length);
 }
 const signPostGeo=new THREE.BoxGeometry(0.16,2.7,0.16), signPostMat=new THREE.MeshLambertMaterial({color:'#6b4f37'}), signBoardGeo=new THREE.PlaneGeometry(1.7,0.34);
-let signWait=0, signJob=null;
-function signpostTick(dt){ if(signJob){ const t0=performance.now(); for(;;){ if(signJob.next().done){ signJob=null; break; } if(performance.now()-t0>2) break; } return; } signTimer-=dt; signWait+=dt; if(signTimer>0) return; signTimer=3; if(roads.length!==signFor&&(!roadQueue.length||signWait>20)){ signWait=0; signJob=signGen(); } }
+let signWait=0, signJob=null, signSeen=0;
+function signCull(now){
+  if(!signGroup||(now!==undefined&&now-signSeen<500)) return; signSeen=performance.now();
+  const cx=camera.position.x, cz=camera.position.z;
+  for(const o of signGroup.children){ const dx=o.position.x-cx, dz=o.position.z-cz, v=dx*dx+dz*dz<22500; if(o.visible!==v) o.visible=v; }
+}
+function signpostTick(dt){ signCull(performance.now()); if(signJob){ const t0=performance.now(); for(;;){ if(signJob.next().done){ signJob=null; break; } if(performance.now()-t0>2) break; } return; } signTimer-=dt; signWait+=dt; if(signTimer>0) return; signTimer=3; if(roads.length!==signFor&&(!roadQueue.length||signWait>20)){ signWait=0; signJob=signGen(); } }
 // trees and rocks keep clear of a town: (world version 14) further out round towns without a castle, whose square walls
 // and corner towers reach past the round of the town itself
 const objPad=c=>GEN>=14&&!c.K.castle?c.R*0.05+8:2;
@@ -7895,6 +7900,7 @@ function animRig(R,walk,moving,swing,climb,dt,swim,run){
   if(R.pole){ if(walking&&!(swing>0)) R.armR.rotation.x*=0.4;
     if(swing>0) R.handR.quaternion.identity(); else R.handR.quaternion.copy(R.armR.quaternion).multiply(R.foreR.quaternion).invert(); }
 }
+function rigEase(R,moving,dt,run){ const k=Math.min(1,dt*8); R.amt=lerp(R.amt,moving?(run?1.3:1):0,k); R.swimK=lerp(R.swimK,0,Math.min(1,dt*4)); R.head.rotation.x=lerp(R.head.rotation.x,-(run?0.1:0.03)*R.amt,k); }
 function animRig0(R,walk,moving,swing,climb,dt,swim,run){
   const k=Math.min(1,dt*8), now=performance.now()/1000;
   R.amt=lerp(R.amt,moving?(run?1.3:1):0,k);
@@ -17075,7 +17081,7 @@ function render(dt){ rtMark(); introTick(dt);
     if(m.pose==='sleep'){ R.g.rotation.order='YXZ'; R.g.rotation.x=-Math.PI/2; } else if(R.g.rotation.x!==0) R.g.rotation.x=0;
     R.sitting=m.pose==='sit';
     if(R.legL){
-      animRig(R,m.walk*0.55,m.moving,m.swing,false,dt,false,(m.speedNow||0)>4);
+      if(R.g.visible||R.model) animRig(R,m.walk*0.55,m.moving,m.swing,false,dt,false,(m.speedNow||0)>4); else rigEase(R,m.moving,dt,(m.speedNow||0)>4);
       rigFlash(R,m.hurt>0);
       if(m.ppl) pplFollow(m,dt);
       pplNear(m);
