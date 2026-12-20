@@ -1643,7 +1643,7 @@ scene.fog=new THREE.Fog(0xa9c8dc,70,212);
 const camera=new THREE.PerspectiveCamera(62,1,0.1,3600);
 const hemi=new THREE.HemisphereLight(0xe2efff,0x5b5440,0.62); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0d8,0.85);
-sun.castShadow=true; sun.shadow.mapSize.set(4096,4096);
+sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
 const sc=sun.shadow.camera; sc.left=-55; sc.right=55; sc.top=55; sc.bottom=-55; sc.near=1; sc.far=760;
 sun.shadow.bias=-0.0005; sun.shadow.normalBias=0.05;
 scene.add(sun); scene.add(sun.target);
@@ -17036,7 +17036,7 @@ function render(dt){ rtMark(); introTick(dt);
   // (performance, part 8) the shadow picture is drawn afresh every second frame only: in a town it costs as much as
   // the picture itself, and the sun does not move between two frames. On the frames between, the shadow box stays
   // exactly where it was (so no shadow swims) and the light keeps its direction
-  const shFrame=(QUAL.lvl>=6?(SHADOW_N++)%3:(SHADOW_N++)&1)===0||!running;
+  const shFrame=(QUAL.lvl===0?0:QUAL.lvl>=6?(SHADOW_N++)%3:(SHADOW_N++)&1)===0||!running;
   if(shFrame) sun.position.set(focusX+lightDir.x*330,Math.max(sunUp?64:110,lightDir.y*285),focusZ+lightDir.z*330+30);   // (v123) a low sun throws long shadows (it used to be held 14 degrees up); the moon rides higher
   // the sky, clouds, wind and water all move with time
   skyU.uTime.value=t; windU.time.value=t; windU.strength.value=1+weather.amt*1.6;
@@ -17157,7 +17157,7 @@ function render(dt){ rtMark(); introTick(dt);
 // stayed soft for good. Now each step is a share of the screen's own sharpness; a step down has to earn its keep (if
 // frames are not a tenth faster for it, fewer pixels were not the cure, and the sharpness comes straight back); and
 // whenever frames run easy for a while it tries a step up again, less often each time that fails
-const QUAL={ema:16,lvl:0,steps:[[1,4096],[0.85,2048],[0.7,2048],[0.55,1024],[0.47,1024],[0.4,1024],[0.33,512]],slow:0,easy:0,was:0,chk:0,fail:0,block:0,wait:12,upAt:-1e9,downAt:0,clock:0,jump:1,longN:0,kept:-1};
+const QUAL={ema:16,lvl:0,steps:[[1,2048],[0.85,2048],[0.7,2048],[0.55,1024],[0.47,1024],[0.4,1024],[0.33,512]],slow:0,easy:0,was:0,chk:0,fail:0,block:0,wait:12,upAt:-1e9,downAt:0,clock:0,jump:1,longN:0,kept:-1};
 function applyQuality(){
   const [k,sm]=QUAL.steps[QUAL.lvl];
   pixK=k; resize();
@@ -19244,7 +19244,7 @@ window.realmstead={get growQ(){ return growQ; },get growJob(){ return growJob; }
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,
   forceRule:()=>{ if(!player.fac) foundRealm(); }, upgradeTower, TIERS, facWorks, facVillagers, surplusOf, shortOf, econLine, covets,
   get cities(){return CITIES;}, cityTick, cityPave, cityOf, cityRoute,
-  earthAt, get featCols(){return featCols;}, get renderer(){return renderer;}, get rampGrid(){return rampGrid;}, get BIGMAP(){return BIGMAP;}, setTierFn:(t,k)=>setTier(t,k), growCity, spawnAnimal, FAUNA, VARIANTS, spawnDragon, takeEgg, mountDragon, feedDragon, get keys(){return keys;}, get armies(){return armies;}, raiseArmy, towerHeld, recruit, giveOrder, runScheme, SCHEMES, attemptCoup, get colonyRef(){return colony;}, get peaks(){return peaks;}, mountainPath, findPeaks, scene, get renderer(){return renderer;}, primary, digAim, placeBlock, aimRay, blocks, carve, get features(){return features;}, floorAt, solidAt, featAt, claimCircles, TIERS, setTier, roadH, edits, mobFloor, BSIZE, buildFor, trafficTick:()=>typeof trafficTick==="function"&&trafficTick(),
+  earthAt, get featCols(){return featCols;}, get rampGrid(){return rampGrid;}, get BIGMAP(){return BIGMAP;}, setTierFn:(t,k)=>setTier(t,k), growCity, spawnAnimal, FAUNA, VARIANTS, spawnDragon, takeEgg, mountDragon, feedDragon, get keys(){return keys;}, get armies(){return armies;}, raiseArmy, towerHeld, recruit, giveOrder, runScheme, SCHEMES, attemptCoup, get colonyRef(){return colony;}, get peaks(){return peaks;}, mountainPath, findPeaks, scene, get renderer(){return renderer;}, primary, digAim, placeBlock, aimRay, blocks, carve, get features(){return features;}, floorAt, solidAt, featAt, claimCircles, TIERS, setTier, roadH, edits, mobFloor, BSIZE, buildFor, trafficTick:()=>typeof trafficTick==="function"&&trafficTick(),
   MP, net, saveWorld, gather, attackMob, hitStruct, strikePlayer, upgradeTower, fuelTower, get notes(){return notesList.map(n=>n.text);}, get MY_ID(){return MY_ID;}, get MY_REALM(){return MY_REALM;}, structById, setWar, atWar, hostReq,
   realmGoods, goodsLine, BIGMAP, get DECO(){ return DECO; }, get chunks(){ return chunks; }, openTown, cartState, buyCart, crateDo, crateGoods, trailSearch, summitRoute, FOOT, footBands, setFolkFar:v=>{FOLK_FAR=v;}, townLines, get SND(){ return SND; }, get MUS(){ return MUS; }, sfx, sndTick, musSet, onPeerMsg, get MP(){ return MP; }, get pvpDuel(){ return pvpDuel; }, get net(){ return net; }, FRAME_MS, QUAL, qualityTick, get weather(){ return weather; }, PAINTU, SEE, paveOne, duelTick, roadHAt:(x,z)=>roadH.get(gk(Math.round(x/CELL),Math.round(z/CELL)))||null, CELL,
   step:(n,dt)=>{ dt=dt||1/30; for(let i=0;i<n;i++){ if(running&&(!paused||net.active)) update(dt); if(net.active) mpTick(dt); if(i%10===9||i===n-1) render(dt); } }};

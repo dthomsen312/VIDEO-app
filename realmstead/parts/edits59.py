@@ -13,4 +13,3 @@ r("""function startGame(setup,msg){""",
 function startGame(setup,msg){""")
 r("""    cvs.focus(); beginPlay(!msg&&time<0.11); done(); },60));""",
   """    cvs.focus(); beginPlay(!msg&&time<0.11); prewarm(); done(); },60));""")
-r("""get featCols(){return featCols;},""", """get featCols(){return featCols;}, get renderer(){return renderer;},""")
