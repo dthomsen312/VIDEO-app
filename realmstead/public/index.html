@@ -17224,8 +17224,9 @@ function render(dt){ rtMark(); introTick(dt);
 // stayed soft for good. Now each step is a share of the screen's own sharpness; a step down has to earn its keep (if
 // frames are not a tenth faster for it, fewer pixels were not the cure, and the sharpness comes straight back); and
 // whenever frames run easy for a while it tries a step up again, less often each time that fails
-const QUAL={ema:16,lvl:0,steps:[[1,2048],[0.85,2048],[0.7,2048],[0.55,1024],[0.47,1024],[0.4,1024],[0.33,512]],slow:0,easy:0,was:0,chk:0,fail:0,block:0,wait:12,upAt:-1e9,downAt:0,clock:0,jump:1,longN:0,kept:-1};
+const QUAL={mr:0,mrWas:0,tn:0,tm:0,ema:16,lvl:0,steps:[[1,2048],[0.85,2048],[0.7,2048],[0.55,1024],[0.47,1024],[0.4,1024],[0.33,512]],slow:0,easy:0,was:0,chk:0,fail:0,block:0,wait:12,upAt:-1e9,downAt:0,clock:0,jump:1,longN:0,kept:-1};
 function applyQuality(){
+  QUAL.mr=0;   // (edits66) each level counts its own missed frames
   const [k,sm]=QUAL.steps[QUAL.lvl];
   pixK=k; resize();
   if(sun.shadow.mapSize.x!==sm){ sun.shadow.mapSize.set(sm,sm); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } renderer.shadowMap.needsUpdate=true; }
@@ -17242,18 +17243,19 @@ function qualityTick(ms){
   // (v124) nor do a world's first twelve seconds: roads and towns are still being built and every frame runs slow, whatever the drawing size
   if(QUAL.clock<12){ QUAL.clock+=dt; QUAL.ema=lerp(QUAL.ema,m,0.05); return; }
   QUAL.ema=lerp(QUAL.ema,m,long?0.25:0.05); QUAL.clock+=dt; if(QUAL.block>0) QUAL.block-=dt;
+  const miss=ms>22; QUAL.mr+=((miss?1:0)-QUAL.mr)/120; QUAL.tn++; if(miss) QUAL.tm++;   // (edits66) frames the screen showed late
   // (edits46) under about 45 frames a second is slow (it was 31); about a full 60 is easy (it was 50)
-  QUAL.slow=QUAL.ema>22?QUAL.slow+dt:0; QUAL.easy=QUAL.ema<18?QUAL.easy+dt:0;
+  QUAL.slow=QUAL.ema>22||QUAL.mr>0.05?QUAL.slow+dt:0; QUAL.easy=QUAL.ema<18&&QUAL.mr<0.01?QUAL.easy+dt:0;
   if(QUAL.chk){   // a step down is on trial for four seconds
     if(QUAL.clock-QUAL.downAt<4) return;
     QUAL.chk=0;
-    if(QUAL.ema>QUAL.was*0.9){ QUAL.lvl-=QUAL.jump; QUAL.fail++; QUAL.block=Math.min(600,60*Math.pow(2,QUAL.fail-1)); QUAL.slow=0; applyQuality(); return; }
+    if(QUAL.ema>QUAL.was*0.9&&QUAL.tm>Math.max(1,QUAL.tn*QUAL.mrWas*0.5)){ QUAL.lvl-=QUAL.jump; QUAL.fail++; QUAL.block=Math.min(600,60*Math.pow(2,QUAL.fail-1)); QUAL.slow=0; applyQuality(); return; }
     QUAL.fail=0; qualKeep();
   }
   if(QUAL.slow>=2&&QUAL.lvl<QUAL.steps.length-1&&QUAL.block<=0){
     if(QUAL.clock-QUAL.upAt<15) QUAL.wait=Math.min(300,QUAL.wait*2);   // it had only just stepped up: try that less often
     QUAL.jump=Math.min(QUAL.ema>45?2:1,QUAL.steps.length-1-QUAL.lvl);   // (edits46) under about 22 frames a second, two steps at once
-    QUAL.was=QUAL.ema; QUAL.chk=1; QUAL.downAt=QUAL.clock; QUAL.lvl+=QUAL.jump; QUAL.slow=0; applyQuality(); }
+    QUAL.was=QUAL.ema; QUAL.mrWas=QUAL.mr; QUAL.tn=QUAL.tm=0; QUAL.chk=1; QUAL.downAt=QUAL.clock; QUAL.lvl+=QUAL.jump; QUAL.slow=0; applyQuality(); }
   else if(QUAL.easy>=QUAL.wait&&QUAL.lvl>0){ QUAL.lvl--; QUAL.easy=0; QUAL.upAt=QUAL.clock; applyQuality(); }
   else if(QUAL.lvl===0&&QUAL.easy>90) QUAL.wait=12;
   // (edits46) a level held for half a minute is remembered for the next visit (and one that passed its trial at once)
