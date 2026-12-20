@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -402,6 +402,15 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   downstairs at the front right, else upstairs beside the stairwell (a one-storey home's front left, else its front right);
   else it is left out. A library's bookcase on the hearth's side ran 10 cm into the fireplace: it stops 10 cm short of it
   (`libCase`, for its drawing and its collider).
+- `edits45.py` is the frame meter (the owner, 20 December: "Feels so choppy right now"; `parts/meter45.js`). The tests here
+  draw with software graphics and cannot say what the owner's laptop does, so the pause panel has a switch, Frame meter
+  (off until switched on, remembered as `realmstead.fps`): while playing, a small panel above the menu bar shows the frames
+  a second (the median frame of the last 2 s), the slowest frame of the last 5 s, the hitches (frames over 50 ms) of the
+  last minute, the game's own work per frame (the time spent in `frame`, drawing calls included, not the graphics card's)
+  and the sharpness `QUAL` has settled on; where frames are slow, a line says whether drawing or the game's work is the
+  limit (`FM`, `fmTick`, called at the end of each `frame`; the panel is made the first time it shows, inside `#hud`).
+  It is numbered 45 because edits36-44 are being built in other worktrees (death pouch, digging, gates, abandoning a realm,
+  first person, grounding, blocks, the siege ladder, war fixes); they apply before it when they land.
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -496,7 +505,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
   of timber or stone, walked over dry, the river not dammed under it, swum under; the bots' roads test finds no cliff;
   a save and load puts every bridge back where it stood), `water.test.mjs` (on a sea shore the surf leads, by a river the river, by a pond its lapping, far from water none; the
-  sound engine plays that mix, the surf swelling), and `folk.test.mjs` (a person read from the drawn frame as
+  sound engine plays that mix, the surf swelling), `meter.test.mjs` (the frame meter: off at first, switched on it shows about 60 frames a second at 16 ms a frame, a 120 ms frame as the slowest and as one hitch, the game's work and the sharpness, the hitch gone after a quiet minute, the switch remembered after a reload), and `folk.test.mjs` (a person read from the drawn frame as
   the model, the old figure and the far glimpse: given the same skin and hair, their clothes' and heads' colours close,
   as tall, and their heads and shoulders as broad (a camera looking down draws them leaning off the frame's middle: their
   upright is read as drawn; each person's look is seeded, so a run draws the same people); a child as small near as far; a soldier close by has a model after a crowd of townsfolk; the ruler's
