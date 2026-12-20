@@ -1291,7 +1291,20 @@ function slopeAt(x,z){ return Math.hypot(groundAt(x+0.6,z)-groundAt(x-0.6,z),gro
 const VC=2, FREG=192;
 // the steepest ground people and animals can walk up (about 42 degrees), and horses and carts (about 35)
 const MAX_WALK=1.0, MAX_RIDE=0.75;
-const edits=new Map(), editCols=new Map(), featCols=new Map(), regGen=new Set(), regReady=new Set(), psCache=new Map();
+// (edits72) a Map from gk(i,j) to a cell's caves and arches, kept in 64 by 64 cell tiles of plain arrays (get, has, set, delete,
+// clear, size, as a Map's): taking a cave's thousands of cells is a write each, and it never stalls growing as a big Map does
+class CellMap{
+  constructor(){ this.T=new Map(); this.size=0; this.lk=NaN; this.lt=undefined; }
+  _t(tk){ if(tk!==this.lk){ this.lk=tk; this.lt=this.T.get(tk); } return this.lt; }
+  get(k){ const a=Math.floor(k/100003), i=a-50000, j=k-a*100003-50000, t=this._t(((i>>6)+8192)*16384+((j>>6)+8192)); return t?t.c[((i&63)<<6)|(j&63)]:undefined; }
+  has(k){ return this.get(k)!==undefined; }
+  set(k,v){ const a=Math.floor(k/100003), i=a-50000, j=k-a*100003-50000, tk=((i>>6)+8192)*16384+((j>>6)+8192); let t=this._t(tk);
+    if(!t){ t={c:new Array(4096),n:0}; this.T.set(tk,t); this.lt=t; } const q=((i&63)<<6)|(j&63); if(t.c[q]===undefined){ t.n++; this.size++; } t.c[q]=v; return this; }
+  delete(k){ const a=Math.floor(k/100003), i=a-50000, j=k-a*100003-50000, tk=((i>>6)+8192)*16384+((j>>6)+8192), t=this._t(tk); if(!t) return false;
+    const q=((i&63)<<6)|(j&63); if(t.c[q]===undefined) return false; t.c[q]=undefined; this.size--; if(--t.n===0){ this.T.delete(tk); this.lt=undefined; } return true; }
+  clear(){ this.T.clear(); this.size=0; this.lk=NaN; this.lt=undefined; }
+}
+const edits=new Map(), editCols=new Map(), featCols=new CellMap(), regGen=new Set(), regReady=new Set(), psCache=new Map();
 let features=[];
 const k3=(i,k,j)=>gk(i,j)*1024+(k+512);
 function ensureReg(x,z){
@@ -1299,6 +1312,10 @@ function ensureReg(x,z){
   if(regReady.has(key)) return; regReady.add(key);
   for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++) genReg(rx+a,rz+b);
 }
+// (edits72) the regions round a place made one at a time (in ensureReg's order), for a search that gives the frame back between them
+function regLack(x,z){ if(GEN<6) return false; const rx=Math.floor(x/FREG), rz=Math.floor(z/FREG), key=(rx+50000)*100003+(rz+50000); if(regReady.has(key)) return false;
+  for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++) if(!regGen.has((rx+a+50000)*100003+(rz+b+50000))) return true; regReady.add(key); return false; }
+function regOne(x,z){ const rx=Math.floor(x/FREG), rz=Math.floor(z/FREG); for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++) if(!regGen.has((rx+a+50000)*100003+(rz+b+50000))){ genReg(rx+a,rz+b); return; } }
 function colFeat(i,j){ if(GEN>=6) ensureReg(i*CELL,j*CELL); const k=gk(i,j); return featCols.has(k)||editCols.has(k); }
 function cellFeat(i,j){ return colFeat(i,j)||colFeat(i+1,j)||colFeat(i,j+1)||colFeat(i+1,j+1); }
 const featAt=(x,z)=>cellFeat(Math.floor(x/CELL),Math.floor(z/CELL));
@@ -1326,7 +1343,12 @@ function barCity(c){
 function addFeature(f){
   features.push(f);
   const i0=Math.floor(f.x0/CELL)-1, i1=Math.ceil(f.x1/CELL)+1, j0=Math.floor(f.z0/CELL)-1, j1=Math.ceil(f.z1/CELL)+1;
-  for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ if(f.has&&!f.has(i*CELL,j*CELL)) continue; const k=gk(i,j); let L=featCols.get(k); if(!L){ L=[]; featCols.set(k,L); } L.push(f); }
+  if(f.has&&f.GB&&CELL===2){ // (edits72) a cell's point (2i,2j) is in the cave if it or the point 2 m beside it along a row or a column lies in one of its
+    // 8 m squares: a square (bi,bj) gives the cells 4bi-1..4bi+4 by 4bj..4bj+3 and 4bi..4bi+3 by 4bj-1..4bj+4
+    const W=j1-j0+1, M=new Uint8Array((i1-i0+1)*W), Q=f.GB, one=[f], mk=(a0,a1,b0,b1)=>{ for(let i=Math.max(a0,i0);i<=Math.min(a1,i1);i++) for(let j=Math.max(b0,j0);j<=Math.min(b1,j1);j++) M[(i-i0)*W+j-j0]=1; };
+    for(let q=0;q<Q.length;q+=2){ const a=4*Q[q], b=4*Q[q+1]; mk(a-1,a+4,b,b+3); mk(a,a+3,b-1,b+4); }
+    for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ if(!M[(i-i0)*W+j-j0]) continue; const k=gk(i,j), L=featCols.get(k); featCols.set(k,L?L.concat(one):one); } }
+  else for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ if(f.has&&!f.has(i*CELL,j*CELL)) continue; const k=gk(i,j), L=featCols.get(k); featCols.set(k,L?L.concat([f]):[f]); }
   psCache.clear();
   dirtyGround(f.x0-CELL,f.x1+CELL,f.z0-CELL,f.z1+CELL,false);
   return f;
@@ -9046,13 +9068,14 @@ function boltCave23(id,px,pz,ux,uz,H,rnd,barred){
     return c; }
   if(S.length<7) return null;
   // ---- the rock about it, as a field: each spot looks only at the stretches near it ----
-  const B=8, G=new Map(), key=(i,j)=>i*100003+j; let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,y0=1e9,y1=-1e9;
-  const file=(o,ax,az,bx,bz,pad,lo,hi)=>{ const i0=Math.floor((Math.min(ax,bx)-pad)/B), i1=Math.floor((Math.max(ax,bx)+pad)/B), j0=Math.floor((Math.min(az,bz)-pad)/B), j1=Math.floor((Math.max(az,bz)+pad)/B); for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const k=key(i,j); let L=G.get(k); if(!L) G.set(k,L={s:[],h:[],lo:1e9,hi:-1e9}); L[o.n1?'s':'h'].push(o); L.lo=Math.min(L.lo,lo); L.hi=Math.max(L.hi,hi); } x0=Math.min(x0,i0*B); x1=Math.max(x1,i1*B+B); z0=Math.min(z0,j0*B); z1=Math.max(z1,j1*B+B); y0=Math.min(y0,lo); y1=Math.max(y1,hi); };
+  const B=8, G=new Map(), GB=[], key=(i,j)=>i*100003+j; let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,y0=1e9,y1=-1e9;
+  const file=(o,ax,az,bx,bz,pad,lo,hi)=>{ const i0=Math.floor((Math.min(ax,bx)-pad)/B), i1=Math.floor((Math.max(ax,bx)+pad)/B), j0=Math.floor((Math.min(az,bz)-pad)/B), j1=Math.floor((Math.max(az,bz)+pad)/B); for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const k=key(i,j); let L=G.get(k); if(!L){ G.set(k,L={s:[],h:[],lo:1e9,hi:-1e9}); GB.push(i,j); } L[o.n1?'s':'h'].push(o); L.lo=Math.min(L.lo,lo); L.hi=Math.max(L.hi,hi); } x0=Math.min(x0,i0*B); x1=Math.max(x1,i1*B+B); z0=Math.min(z0,j0*B); z1=Math.max(z1,j1*B+B); y0=Math.min(y0,lo); y1=Math.max(y1,hi); };
   for(const s of S) file(s,s.a[0],s.a[1],s.b[0],s.b[1],s.R+2.4,Math.min(s.a[2],s.b[2])-1.2,Math.max(s.a[2],s.b[2])+s.R*1.5*s.v+1.6); for(const c of halls) file(c,c.x,c.z,c.x,c.z,Math.max(c.rx,c.rz)+2.4,c.f-1.2,c.f+c.h*1.3+1.6);
   const M={x:r2(px),z:r2(pz),y:r2(fl0),face:Math.atan2(-ux,-uz)};
   const f={id,kind:'cave',deep:1,S,halls,ends,deco,ch:null,pts:[[M.x,M.z,fl0,R0*1.25]],mouth:M,ores,x0,x1,z0,z1,y0,y1,low:y0};
   f.cell=(x,z)=>G.get(key(Math.floor(x/B),Math.floor(z/B)));
   f.has=(x,z)=>!!f.cell(x,z)||!!f.cell(x+2,z)||!!f.cell(x-2,z)||!!f.cell(x,z+2)||!!f.cell(x,z-2);
+  Object.defineProperty(f,'GB',{value:GB});   // (edits72) its 8 m squares, for addFeature
   f.span=(x,z)=>{ let lo=1e9, hi=-1e9; for(const [a,b] of [[0,0],[2,0],[-2,0],[0,2],[0,-2]]){ const L=f.cell(x+a,z+b); if(L){ lo=Math.min(lo,L.lo); hi=Math.max(hi,L.hi); } } return lo>hi?null:[lo,hi]; };
   f.fn=(s,x,y,z)=>{ const L=f.cell(x,z); if(!L||y<L.lo-2||y>L.hi+2) return s; let c=1e9;
     // the walls are rough: worn in folds and hollows, never a pipe
@@ -12820,15 +12843,20 @@ function* way23Gen(x0,z0,x1,z1,H,avoid,lim,onr,hard){   // (a slice at a time, s
   const g=new Map(), came=new Map(), open=new Heap(), hf=(i,j)=>Math.hypot(tx-i,tz-j)*S*(onr?0.62:1); g.set(key(si,sj),0); open.push([hf(si,sj),si,sj]); let it=0, found=false;
   while(open.size&&it++<(lim||30000)){ if((it&31)===0||JOB.stop&&(it&3)===0&&performance.now()>=JOB.stop) yield; const [f,i,j]=open.pop(), k=key(i,j), gc=g.get(k); if(f-hf(i,j)>gc+1e-6) continue; if(i===tx&&j===tz){ found=true; break; }
     const A=at(i,j); if(!A) continue;
-    for(const [di,dj] of WAYD){ const ni=i+di, nj=j+dj, B=at(ni,nj); if(!B) continue; if(hard&&(hard((i+di/4)*S,(j+dj/4)*S)||hard((i+di/2)*S,(j+dj/2)*S)||hard((i+di*0.75)*S,(j+dj*0.75)*S))) continue; let c; const d=Math.hypot(di,dj)*S;
+    for(const [di,dj] of WAYD){ const ni=i+di, nj=j+dj;
+      if(avoid&&avoid.reg&&!cell.has(key(ni,nj))&&!((Math.abs(ni-si)<3&&Math.abs(nj-sj)<3)||(Math.abs(ni-tx)<3&&Math.abs(nj-tz)<3))){ const p=avoid.reg(ni*S,nj*S); if(p) while(regLack(p[0],p[1])){ regOne(p[0],p[1]); yield; } }   // (edits72) its land's caves and arches a region a step
+      const B=at(ni,nj); if(!B) continue; if(hard&&(hard((i+di/4)*S,(j+dj/4)*S)||hard((i+di/2)*S,(j+dj/2)*S)||hard((i+di*0.75)*S,(j+dj*0.75)*S))) continue; let c; const d=Math.hypot(di,dj)*S;
       if(Math.abs(di)+Math.abs(dj)===3){ const hm=h23(i*2+di,j*2+dj), M={h:hm,n:B.n,r:B.r}; c=step(A,M,d/2)+step(M,B,d/2); } else c=step(A,B,d);
       if(c===Infinity) continue; const nk=key(ni,nj), ng=gc+c, o=g.get(nk); if(o===undefined||ng<o){ g.set(nk,ng); came.set(nk,k); open.push([ng+hf(ni,nj),ni,nj]); } } }
   way23.it=it; if(!found) return null;
   let P=[], k=key(tx,tz); while(k!==undefined){ const i=Math.floor(k/16384)-8192, j=k-(i+8192)*16384-8192; P.push([i*S,j*S]); k=came.get(k); } P.reverse(); P[0]=[x0,z0]; P[P.length-1]=[x1,z1]; if(P.length<2) P=[[x0,z0],[x1,z1]];
   P.cost=g.get(key(tx,tz));
   // pull it taut where a straight line is as easy, then round its corners
-  const lineCost=(a,b)=>{ const L=Math.hypot(b[0]-a[0],b[1]-a[1]), n=Math.max(1,Math.ceil(L/8)); let c=0, q={h:H(a[0],a[1]),n:1,r:1}; for(let s=1;s<=n;s++){ const x=lerp(a[0],b[0],s/n), z=lerp(a[1],b[1],s/n); if(s<n&&((avoid&&avoid(x,z))||(hard&&hard(x,z)))) return Infinity; const w={h:H(x,z),n:1+0.5*vnoise(x/90+3.1,z/90-7.7,77),r:onr?onr(x,z):1}, e=step(q,w,L/n); if(e===Infinity) return Infinity; c+=e; q=w; } return c; };
-  const Q=[P[0]], sc=[]; const SC=q=>sc[q]===undefined?(sc[q]=lineCost(P[q],P[q+1])):sc[q]; let i=0; while(i<P.length-1){ let best=i+1; for(let j=Math.min(P.length-1,i+7);j>i+1;j--){ let pc=0; for(let q=i;q<j;q++) pc+=SC(q); const lc=lineCost(P[i],P[j]); if(lc<Infinity&&lc<=pc*1.04){ best=j; break; } } Q.push(P[best]); i=best; yield; }
+  let lack=null; const lineCost=(a,b)=>{ const L=Math.hypot(b[0]-a[0],b[1]-a[1]), n=Math.max(1,Math.ceil(L/8)); let c=0, q={h:H(a[0],a[1]),n:1,r:1}; for(let s=1;s<=n;s++){ const x=lerp(a[0],b[0],s/n), z=lerp(a[1],b[1],s/n); if(s<n&&avoid&&avoid.reg){ const p=avoid.reg(x,z); if(p){ lack=p; return NaN; } } if(s<n&&((avoid&&avoid(x,z))||(hard&&hard(x,z)))) return Infinity; const w={h:H(x,z),n:1+0.5*vnoise(x/90+3.1,z/90-7.7,77),r:onr?onr(x,z):1}, e=step(q,w,L/n); if(e===Infinity) return Infinity; c+=e; q=w; } return c; };
+  const Q=[P[0]], sc=[]; const SC=q=>sc[q]===undefined||sc[q]!==sc[q]?(sc[q]=lineCost(P[q],P[q+1])):sc[q]; let i=0; while(i<P.length-1){ let best=i+1;
+    for(;;){ lack=null; best=i+1; for(let j=Math.min(P.length-1,i+7);j>i+1;j--){ let pc=0; for(let q=i;q<j&&!lack;q++) pc+=SC(q); if(lack) break; const lc=lineCost(P[i],P[j]); if(lack) break; if(lc<Infinity&&lc<=pc*1.04){ best=j; break; } }
+      if(!lack) break; while(regLack(lack[0],lack[1])){ regOne(lack[0],lack[1]); yield; } }   // (edits72) a stretch tried over land whose caves are not made: made a region a step, then tried again
+    Q.push(P[best]); i=best; yield; }
   return smooth23(Q);
 }
 // round the corners of a line and set its points 4 m apart
@@ -12892,6 +12920,7 @@ function exitTo23(c,a,tx,tz){ let b=null, bs=1e9; for(const e of exits23(c)){ co
 // lay a road: {a, b: towns by number, ga, gb: the gates} or {x, z: from here to the nearest road, or to tx, tz}
 function* road23Gen(job){
   const avoid=(x,z)=>{ for(const c of CITIES){ const r=(c.grid?c.gS*1.2:c.R)+14, dx=x-c.x, dz=z-c.z; if(dx*dx+dz*dz<r*r&&!(c.grid&&Math.max(Math.abs(dx),Math.abs(dz))>c.gS+16)) return true; } const i=Math.round(x/CELL), j=Math.round(z/CELL); if(colFeat(i,j)&&featBlocks(i,j)) return true; return structs.length?near23(x,z):false; };
+  avoid.reg=(x,z)=>{ const i=Math.round(x/CELL), j=Math.round(z/CELL); if(!regLack(i*CELL,j*CELL)) return null; for(const c of CITIES){ const r=(c.grid?c.gS*1.2:c.R)+14, dx=x-c.x, dz=z-c.z; if(dx*dx+dz*dz<r*r&&!(c.grid&&Math.max(Math.abs(dx),Math.abs(dz))>c.gS+16)) return null; } return [i*CELL,j*CELL]; };   // (edits72) the place avoid would make regions round, or null
   const near23=(x,z)=>{ for(const s of structs) if(s.type!=='vent'&&!s.city&&Math.abs(s.x-x)<9&&Math.abs(s.z-z)<9&&!(s.x===job.x&&s.z===job.z)&&!(s.x===job.tx&&s.z===job.tz)) return true; return false; };
   const onr=(x,z)=>{ const i=Math.round(x/CELL), j=Math.round(z/CELL); let on=1; for(const [a,b] of [[0,0],[2,0],[-2,0],[0,2],[0,-2],[4,0],[-4,0],[0,4],[0,-4]]){ const k=gk(i+a,j+b), v=roadH.get(k); if(v&&v[3]) return Math.abs(v[0]-heightAt((i+a)*CELL,(j+b)*CELL))>1.5?45:4; if(a*a+b*b<9&&trails.has(k)) on=0.5; } return on; };   // (a mountain trail's shelf is crossed, never followed)
   let pre=null, post=null, s, t; const A=job.a!==undefined?CITIES[job.a]:cityOf(job.x,job.z,4); let B=job.b!==undefined?CITIES[job.b]:job.tx!==undefined?cityOf(job.tx,job.tz,4):null;
