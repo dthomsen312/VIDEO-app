@@ -706,3 +706,28 @@ test('a home\'s banner hangs from a bracket by a front corner, out at right angl
   assert.deepEqual(r.bad, [], 'banners not out from the wall on a bracket, or over a window, shutter or opening');
   assert.deepEqual(errors, []);
 });
+
+test('no two pieces of a home\'s furniture stand in each other: a workbench clear of the hearth, a library\'s shelves clear of it', { timeout: 300000 }, async () => {
+  // Every home of every town: its furniture as it stands on each floor (houseWalls, the boxes the drawing is made to: [x,
+  // z, half-width, half-depth, bottom, top]) and its inner walls; the outer walls and anything out in the street (a shop's
+  // counter, an outside stair) left out. A household's craft stood in the second bed upstairs of a two-storey home with
+  // two bedrooms, and in the settle of a short one-storey home. A home cut down to one storey after its workbench was placed kept the workbench where a two-storey home's
+  // goes, in the corner where a one-storey home's hearth stands; a library's left bookcase ran 10 cm into its hearth.
+  const r = await page.evaluate(() => {
+    const R = realmstead, out = []; let homes = 0;
+    for (const c of R.cities) for (const h of c.houses || []) {
+      if (h.kind !== 'house') continue; homes++;
+      const w = h.w, d = h.d, t = R.HT || 0.28, B = R.houseWalls(h).filter(b => !(b[2] < 0.17 && Math.abs(Math.abs(b[0]) - (w / 2 - t / 2)) < 0.03) && !(b[3] < 0.17 && Math.abs(Math.abs(b[1]) - (d / 2 - t / 2)) < 0.03) && Math.abs(b[0]) < w / 2 && Math.abs(b[1]) < d / 2);
+      const lo = b => b[4] === undefined ? -1 : b[4], hi = b => b[5] === undefined ? 99 : b[5];
+      for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+        const a = B[i], b = B[j], ox = a[2] + b[2] - Math.abs(a[0] - b[0]), oz = a[3] + b[3] - Math.abs(a[1] - b[1]), oy = Math.min(hi(a), hi(b)) - Math.max(lo(a), lo(b));
+        if (ox > 0.02 && oz > 0.02 && oy > 0.05) out.push({ at: [Math.round(h.x), Math.round(h.z)], fl: h.fl, shop: h.shop || '', a: a.slice(0, 4).map(v => +v.toFixed(2)), b: b.slice(0, 4).map(v => +v.toFixed(2)) });
+      }
+    }
+    return { homes, out };
+  });
+  assert.ok(r.homes >= 100, 'too few homes to judge: ' + r.homes);
+  const kinds = {}; for (const o of r.out) { const k = o.fl + (o.shop ? ' ' + o.shop : '') + ' ' + JSON.stringify(o.a.slice(2)) + '+' + JSON.stringify(o.b.slice(2)); kinds[k] = (kinds[k] || 0) + 1; }
+  assert.equal(r.out.length, 0, r.out.length + ' pairs of furniture standing in each other (storeys, shop, the two boxes\' half sizes: count): ' + JSON.stringify(kinds) + ' e.g. ' + JSON.stringify(r.out.slice(0, 3)));
+  assert.deepEqual(errors, []);
+});

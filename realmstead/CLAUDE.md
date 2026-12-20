@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -379,6 +379,29 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   on its own: they are cloth (`FLAGCLOTH`: a plane of 20 by 4 pieces, folds running from the pole to the free end and
   growing toward it, the end drooping a little, its light set by the slope of its folds), all streaming the way the wind
   blows (`windDir`, as the clouds drift), each with a little flutter of its own.
+- `edits34.py` is fish and dragons modelled as the creatures are (the owner, 19 December: "find some better assets for the
+  dragons and the fish ... Right now they feel very limited"; looks only). A fish was a body of a few lumps: each kind is
+  modelled as itself now (`FISH_SP`, `fishParts`: trout, salmon, carp, perch), its body lathed from its own outline (deep
+  or slim, a narrow stalk before a forked tail), its fins tapered and set where the kind has them, the paired ones
+  drooping back, its eyes sunk into its head, its own colours and spots; it bends as one skin from head to tail as it
+  swims (a point's share of two bones: `wz`, a function, in `SkinB.add`). The dragon was boxes and cones on a frame of
+  joints, and its snout, eyes, legs and feet were never drawn (added with no size, so scaled by NaN): it is one skin now
+  (`parts/dragon34.js`, `makeDragonRig`), a body lofted along its spine from the snout to the spade of its tail, a crest
+  of blades down its back, a skull, a jaw that opens, teeth, horns, amber eyes with slit pupils, four legs with clawed
+  toes, and wings of membrane spread between four fingers and scalloped between their tips. Each finger is a bone (a
+  point of the membrane weighted to up to four bones), so on the ground the wing folds as a fan over its back
+  (`DRAGON_FOLD`) and in flight it spreads 16 m and beats (`animDragon`, which also sways the tail, walks the legs and
+  tucks them in flight). `realmstead.spawnDragon`, `makeDragonRig`, `animDragon` and `DRAGON_FOLD` are there for the tests.
+- `edits35.py` is furniture that stands clear of the rest (the owner, 19 December: "fix the spacing on some of the furniture
+  inside of the house"; inside only, no world changes). A home cut down to one storey after its workbench was placed (the
+  poorer towns) kept the workbench by where a two-storey home's stair head is, in the corner where a one-storey home's hearth
+  stands: inside the fireplace. It goes back to the middle of the back wall (`benchX` 0.22). A household's craft (loom,
+  wheel, quern, larder) stood in the second bed upstairs of every two-storey home with two bedrooms, and in the settle of a
+  short one-storey home: it stands at the first of its places that is clear of the home's furniture, inner walls and stair,
+  the door's way in and the stair's foot, with room to stand at it (`craftClear`): upstairs at the front right, else
+  downstairs at the front right, else upstairs beside the stairwell (a one-storey home's front left, else its front right);
+  else it is left out. A library's bookcase on the hearth's side ran 10 cm into the fireplace: it stops 10 cm short of it
+  (`libCase`, for its drawing and its collider).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -461,9 +484,13 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   thin cloth sloping to the front in stripes, a fishmonger's fish silver; a town's details dissolving in over half a
   second as you come near and out as you go, drawn at half as about half; a town's trees crowns of leafy clumps, not one ball,
   a fishmonger's shop's fish silver; no window box on a shop's counter; a home's banner hung from a bracket by a front
-  corner, out from the wall above head height, clear of its windows, shutters and door), `snow.test.mjs` (a town's open ground green while its roofs are bare: no snow, no pale thaw and no white tufts in
+  corner, out from the wall above head height, clear of its windows, shutters and door; no two pieces of a home's furniture
+  standing in each other, nor in its inner walls), `snow.test.mjs` (a town's open ground green while its roofs are bare: no snow, no pale thaw and no white tufts in
   its corner in cold country; no tuft on snow in cold country; the taiga's grass green in spring), `country.test.mjs` (a
-  mine's spoil heaps and the ore in its cart drawn plain, not laid stone), `fire.test.mjs` (a realm's fire not drawn in a few flat colours; its flag, lit across its length, light and shade
+  mine's spoil heaps and the ore in its cart drawn plain, not laid stone), `creatures.test.mjs` (a fish of each kind deep in the body with a
+  narrow stalk and a forked tail, read from its silhouette; a fish bends as one skin; a dragon is one skin with its neck,
+  head and tail among its bones; seen from above each of its wings is scalloped between four fingers; folded close on the
+  ground and spread over 12 m wide in flight, beating, with no page errors while drawn), `fire.test.mjs` (a realm's fire not drawn in a few flat colours; its flag, lit across its length, light and shade
   running along it, not one light all over), `blur.test.mjs` (far
   land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge
