@@ -46,7 +46,9 @@ test('on the live site a report of the last 30 s of frames goes to the server ev
   assert.ok(o.n > 1000 && o.n < 1300, 'frames in the last 30 s: ' + o.n);
   assert.ok(typeof o.cpu === 'number' && o.cpu >= 0, 'the game\u2019s own work');
   assert.ok(typeof o.gpu === 'string' && o.gpu.length > 0, 'the graphics card: ' + o.gpu);
-  for (const k of ['lvl', 'pr', 'w', 'h', 'dpr', 'mp', 'hitch', 'max', 'p90']) assert.ok(k in o, 'has ' + k);
+  for (const k of ['lvl', 'pr', 'w', 'h', 'dpr', 'mp', 'hitch', 'max', 'p90', 'bl', 'bt', 'min', 'p10']) assert.ok(k in o, 'has ' + k);
+  // (edits88) the first visit's timing, none here (tests/init.js turns it off), and the quickest frames: about the screen's own rate
+  assert.equal(o.bl, -1); assert.ok(Math.abs(o.min - 25) < 1.5 && Math.abs(o.p10 - 25) < 1.5, 'quickest frames: ' + o.min + ' ' + o.p10);
   assert.equal(o.mp, 'solo');
   const all = page.posts.map(p => p.body).join(' ');
   assert.ok(!/Zebedee|u_testreportname01/.test(all), 'no name or id in a report');
