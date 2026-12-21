@@ -10715,10 +10715,11 @@ function garrisonTick(){
     for(const w of c.wtowers){ const L=Math.hypot(w.x-c.x,w.z-c.z)||1, k=Math.min(0.9,w.r*0.45); posts.push({x:w.x+(w.x-c.x)/L*k,z:w.z+(w.z-c.z)/L*k,perch:w.top!==undefined?w.top+2.95:w.y+w.h+0.15,archer:true,face:Math.atan2(w.x-c.x,w.z-c.z)}); }
     if(c.court) for(let i=0;i<4;i++) posts.push({x:c.court.x+(i-1.5)*2.2,z:c.court.z+2.5});
     for(let i=c.garr.length;i<want&&i<posts.length+6;i++){
+      if(!appearOk()){ APPEAR.garr=true; break; } const tA=performance.now();   // (edits94)
       const p=posts[i%Math.max(1,posts.length)]||{x:c.x,z:c.z}, archer=!!p.archer&&i<posts.length;
       const m=spawnUnit('soldier',F.id,p.x+(i>=posts.length?rand(-2,2):0),p.z+(i>=posts.length?rand(-2,2):0),'garrison',{post:p,archer,traffic:true,garrOf:c.t.id});
       if(p.perch!==undefined&&archer) m.perch=p.perch;
-      c.garr.push(m);
+      c.garr.push(m); appearMade(tA);
     }
   }
   // fires outside cities: their guards keep the gateways and walk the lanes of the settlement
@@ -10729,10 +10730,11 @@ function garrisonTick(){
     const want=Math.min(Math.ceil(t.guard),8);
     const gs=gates.filter(g=>g.tower===t&&!g.road).slice(0,2);
     for(let i=t.gv.length;i<want;i++){
+      if(!appearOk()){ APPEAR.garr=true; break; } const tA=performance.now();   // (edits94)
       let p;
       if(i<gs.length*2){ const g=gs[i>>1], side=i%2?1:-1, ia=g.a+Math.PI, sx=Math.cos(g.a+Math.PI/2)*side*2.2, sz=Math.sin(g.a+Math.PI/2)*side*2.2; p={x:g.x+Math.cos(ia)*1.6+sx,z:g.z+Math.sin(ia)*1.6+sz,face:Math.atan2(Math.cos(g.a),Math.sin(g.a))}; }
       else { const rr=Math.max(TOWER_CLEAR[t.tier]+3,t.r*0.55), a0=i*2.1+0.3, route=[]; for(let k=0;k<6;k++){ const a=a0+k*1.047; route.push(landward(t,t.x+Math.cos(a)*rr*(k%2?0.8:1),t.z+Math.sin(a)*rr*(k%2?0.8:1))); } p={x:route[0].x,z:route[0].z,route,ri:0}; }
-      t.gv.push(spawnUnit('soldier',t.fac,p.x,p.z,'garrison',{post:p,traffic:true,guardOf:t.id,archer:i%3===2}));
+      t.gv.push(spawnUnit('soldier',t.fac,p.x,p.z,'garrison',{post:p,traffic:true,guardOf:t.id,archer:i%3===2})); appearMade(tA);
     }
   }
 }
@@ -10828,17 +10830,34 @@ function raiseArmy(fac,from,target,n,arch,eng){
   else if(Math.hypot(target.x-player.x,target.z-player.z)<260) note('An army of '+A.name+' marches on '+(T?T.name:'a fire')+' nearby.',A.color);
   return a;
 }
+// (edits94) soldiers who appear as someone comes near (an army in sight, a city's garrison, a fire's guards) are made a few a
+// frame: each while the frame has time for it (what is left of the frame up to 2 ms, at least one a frame, another only while the
+// last one's time still fits); what is left is made in the frames after (`appearStep`); behind the loading card all at once
+const APPEAR={t0:0,last:0,L:2,all:false,garr:false,armies:new Set()};
+function appearOk(){ if(APPEAR.all) return true; const t=performance.now();
+  if(!APPEAR.t0){ APPEAR.t0=t; APPEAR.last=0; APPEAR.L=jobMs(2,0.5); return true; }
+  return t-APPEAR.t0+APPEAR.last<=APPEAR.L; }
+function appearMade(t){ APPEAR.last=performance.now()-t||1e-3; }
+function appearStep(){
+  if(APPEAR.garr){ APPEAR.garr=false; garrisonTick(); }
+  for(const a of APPEAR.armies){ if(a.gone||!(nearestHuman(a.x,a.z).d<170)){ APPEAR.armies.delete(a); a._ap=null; continue; } armyMaterialize(a); }
+}
 function armyMaterialize(a){
   const want=Math.min(ARMY_VIS,Math.ceil(a.n));
   a.vis=a.vis.filter(m=>!m.dead);
-  const q=a.route[Math.min(a.idx+1,a.route.length-1)], face=Math.atan2(q[0]-a.x,q[1]-a.z);
+  if(a.vis.length>=want){ a._ap=null; APPEAR.armies.delete(a); return; }
+  // (edits94) the column laid out as it comes into sight, its places kept until it is whole
+  if(!a._ap||a._ap.want!==want){ const q=a.route[Math.min(a.idx+1,a.route.length-1)]; a._ap={x:a.x,z:a.z,face:Math.atan2(q[0]-a.x,q[1]-a.z),want}; }
+  const A=a._ap;
   for(let i=a.vis.length;i<want;i++){
-    const row=Math.floor(i/5), col=i%5-2, p=rotL(a.x,a.z,face,col*1.5,(Math.ceil(want/5)-1)*0.8-row*1.6);
+    if(!appearOk()){ APPEAR.armies.add(a); return; }
+    const t=performance.now(), row=Math.floor(i/5), col=i%5-2, p=rotL(A.x,A.z,A.face,col*1.5,(Math.ceil(want/5)-1)*0.8-row*1.6);
     const m=spawnUnit('soldier',a.fac,p[0],p[1],'army',{army:a,slot:i,traffic:true,elite:i===0,archer:i>0&&i<=Math.min(a.arch,want-1)});
-    a.vis.push(m);
+    a.vis.push(m); appearMade(t);
   }
+  a._ap=null; APPEAR.armies.delete(a);
 }
-function armyHide(a){ for(const m of a.vis) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } a.vis=[]; armyEngHide(a); }
+function armyHide(a){ a._ap=null; APPEAR.armies.delete(a); for(const m of a.vis) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } a.vis=[]; armyEngHide(a); }
 function armyEngHide(a){ if(a.engM) for(const e of a.engM) if(e.g.parent) scene.remove(e.g); }
 // where an engine rolls: behind the column, one behind the other, or (at a walled city's siege) to its post
 function engSlot(a,e){
@@ -17254,6 +17273,7 @@ function fuelTick(dtDays){
 let HITSTOP=0;
 const SHK={a:0,t:0}, nudge=(a,stop)=>{ SHK.a=Math.max(SHK.a*Math.exp(-SHK.t*16),a); SHK.t=0; if(stop&&!net.active) HITSTOP=Math.max(HITSTOP,stop); };   // (v170) a camera jolt of a metres, and a hit-stop of stop seconds
 function update(dt){
+  APPEAR.t0=0;   // (edits94)
   if(HITSTOP>0&&!net.active){ HITSTOP-=dt; return; }
   if(BM.open) dt*=0.3;   // time crawls while you plan on the battle map
   // in a shared world only the host runs the kingdoms; everyone else mirrors what the host sends
@@ -17290,6 +17310,7 @@ function update(dt){
   if(!guest) for(const t of towers) if(t.fac&&time-t.lastHit>0.02&&t.hp<t.maxHp) t.hp=Math.min(t.maxHp,t.hp+dt*1.5);
   animalTimer-=dt; if(animalTimer<=0){ animalTimer=1.5; updateAnimals(); }
   if(!guest){ armyT+=dt; if(armyT>=0.5){ armyTick(armyT); armyT=0; } if(ARMYJ.size) armyJobs(2); }
+  if(!guest&&(APPEAR.garr||APPEAR.armies.size)) appearStep();   // (edits94)
   armyEngFrame(dt);
   moraleTick(dt); workTick(dt); travelTick(dt); farTick(dt); sndTick(dt);
   respawnTimer-=dt; if(respawnTimer<=0){ respawnTimer=1; respawnTick(); }
@@ -19213,7 +19234,7 @@ function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.n
 const SETTLE={n:5};
 function playSettle(){
   if(!running||!player) return;
-  for(let i=0;i<SETTLE.n;i++){ JOB.t0=performance.now(); JOB.te=0; JOB.end=0; update(1/60); }
+  APPEAR.all=true; try{ for(let i=0;i<SETTLE.n;i++){ JOB.t0=performance.now(); JOB.te=0; JOB.end=0; update(1/60); } } finally { APPEAR.all=false; }   // (edits94)
   MDW.all=true; try{ meadowTick(0); } finally { MDW.all=false; }
 }
 function startGame(setup,msg){
