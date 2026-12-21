@@ -9263,14 +9263,30 @@ const BCOAT={
 // ---- lent to the creatures near you ----
 const BNEAR=62, BFAR=78, BMAX=30, BGRAZE=new Set(['deer','sheep','cow','goat','horse','mule','pig','boar']), bHide=new THREE.MeshBasicMaterial({visible:false,skinning:true});
 const beastFetch=()=>artGet('beasts.json',r=>r.json()).then(j=>{ const s=atob(j.b), n=s.length, u=new Uint8Array(n); for(let i=0;i<n;i++) u[i]=s.charCodeAt(i); beastLoad(u.buffer); }).catch(e=>console.warn('beasts',e));
-function beastTake(R,m){ const L=BCOAT[R.kind], b=L[(R.v|0)%L.length]; let c=b.c, key=R.kind+(R.v|0); if(R.kind==='horse'&&(m.coat||R.coatC)){ const k=m.coat||R.coatC, pale=new THREE.Color(k).getHSL({h:0,s:0,l:0}).l>0.68; c={Main:k,Main_Dark:shade(k,0.72),Main_Light:shade(k,1.25),Hair:pale?'#cfc6b4':shade(k,0.36)}; key='horse'+k; }
+// (edits92) which beast, coat and colours an animal wears, by its kind, its variety and a horse's coat
+function beastPick(kind,v,coat){ const L=BCOAT[kind], b=L[(v|0)%L.length]; let c=b.c, key=kind+(v|0); if(kind==='horse'&&coat){ const k=coat, pale=new THREE.Color(k).getHSL({h:0,s:0,l:0}).l>0.68; c={Main:k,Main_Dark:shade(k,0.72),Main_Light:shade(k,1.25),Hair:pale?'#cfc6b4':shade(k,0.36)}; key='horse'+k; } return {b,c,key}; }
+// (edits92) every kind in every coat made before it is wanted: behind the loading card all at once, or when the art comes after it
+// a step each frame in what the frame has left (a kind's shape, its motions, a coat's colours: each a step)
+const BWARM={q:null,done:false,jit:false,asked:new Set()};
+function beastWarmQ(){ const q=[], seen=new Set(), add=(kind,v,coat)=>{ const {b,c,key}=beastPick(kind,v,coat); if(!seen.has(b.k)){ seen.add(b.k); q.push(()=>beastBase(b.k),()=>beastClips(b.k)); } q.push(()=>beastGeo(b.k,key,c,b.f)); };
+  for(const kind in BCOAT) for(let v=0;v<BCOAT[kind].length;v++) add(kind,v,null); for(const k of COATS) add('horse',0,k); return q; }
+// (one step at least; another only while the last one's time still fits in what is left: a step takes up to 1.7 ms)
+function beastWarm(ms){ if(BWARM.done||!BEASTS.ready) return; if(!BWARM.q) BWARM.q=beastWarmQ(); const t0=performance.now(), q=BWARM.q; let last=0;
+  while(q.length){ const t=performance.now(); if(last&&t-t0+last>ms) break; q.shift()(); last=performance.now()-t||1e-3; } if(!q.length) BWARM.done=true; }
+// behind the loading card: all of them, and one model made and moved once, unseen, so the code that makes and moves one is ready
+function beastWarmAll(){ if(!BEASTS.ready) return; beastWarm(1e9); if(BWARM.jit) return; BWARM.jit=true;
+  const p=beastPick('deer',0,null), B=makeBeast(p.b.k,p.key,p.c,p.b.f,p.b.s); try{ beastPlay(B,'Walk',1,1/60); beastPlay(B,'Idle',1,1/60); } finally { B.mixer.stopAllAction(); B.mesh.skeleton.dispose(); } }
+// an animal coming near before its kind is made waits as it is drawn now, its kind made first, a step a frame
+function beastWant(R,m){ if(BWARM.done) return true; const p=beastPick(R.kind,R.v,m.coat||R.coatC), id=p.b.k+'|'+p.key; if(BEASTS.geo.has(id)&&BEASTS.clips.has(p.b.k)) return true;
+  if(!BWARM.q) BWARM.q=beastWarmQ(); if(!BWARM.asked.has(id)){ BWARM.asked.add(id); BWARM.q.unshift(()=>beastBase(p.b.k),()=>beastClips(p.b.k),()=>beastGeo(p.b.k,p.key,p.c,p.b.f)); } return false; }
+function beastTake(R,m){ const {b,c,key}=beastPick(R.kind,R.v,m.coat||R.coatC);
   const B=makeBeast(b.k,key,c,b.f,b.s); B.gr=BGRAZE.has(R.kind); B.hy=b.s; B.lx=m.x; B.lz=m.z;
   if(R.saddle){ B.g.updateMatrixWorld(true); const t=B.bones[BEASTS.meta[b.k].names.indexOf('Torso2')]||B.bones[0], S=new THREE.Group(); const a=new THREE.Mesh(G.box,matOf('#5a3a24')), q=new THREE.Mesh(G.box,matOf('#7a2f24')); a.scale.set(0.5,0.12,0.62); a.position.y=0.05; q.scale.set(0.72,0.05,0.8); for(const o of [a,q]){ o.castShadow=true; S.add(o); } const bx=new THREE.Box3().setFromObject(B.mesh); const M=new THREE.Matrix4().copy(t.matrixWorld).invert().multiply(new THREE.Matrix4().makeTranslation(0,1.63,0)); M.decompose(S.position,S.quaternion,S.scale); t.add(S); B.saddle=S; }
   R.beast=B; R.g.add(B.g); R.mesh.material=bHide; R.matOld=R.mat; BEASTS.list.add(R); return B; }
 function beastDrop(R){ const B=R.beast; if(!B) return; B.mixer.stopAllAction(); B.g.parent&&B.g.parent.remove(B.g); B.mesh.skeleton.dispose(); R.beast=null; R.mesh.material=R.mat||rigMat; BEASTS.list.delete(R); }
 function beastStep(R,m,dt){
   if(!BEASTS.ready||!BCOAT[R.kind]) return false; const fx=player?player.x:m.x, fz=player?player.z:m.z, d=Math.hypot(m.x-fx,m.z-fz); let B=R.beast;
-  if(!B){ if(d>BNEAR||BEASTS.list.size>=BMAX||!R.mesh||m.pup) return false; B=beastTake(R,m); } else if(d>BFAR){ beastDrop(R); return false; }
+  if(!B){ if(d>BNEAR||BEASTS.list.size>=BMAX||!R.mesh||m.pup||BEASTS.took||!beastWant(R,m)) return false; BEASTS.took=1; B=beastTake(R,m); } else if(d>BFAR){ beastDrop(R); return false; }
   if(B.saddle) B.saddle.visible=R.saddle.visible;
   const v=dt>0?Math.hypot(m.x-B.lx,m.z-B.lz)/dt:0; B.lx=m.x; B.lz=m.z; B.spd=lerp(B.spd,Math.min(v,14),Math.min(1,dt*7)); B.t-=dt;
   const W=B.C.Walk, gw=(W&&W.g||5)*B.size, gr=(B.C.Run&&B.C.Run.g||gw*4/B.size)*B.size; let want='Idle', ts=1;
@@ -9284,7 +9300,7 @@ function beastStep(R,m,dt){
   B.acc=(B.acc||0)+dt; if(d>30&&(B.skip=!B.skip)) return true; beastPlay(B,want,ts,B.acc); B.acc=0; return true; }
 // it falls where it stood, and lies there a while
 function beastDie(m){ const R=m.rig, B=R&&R.beast; if(!B||!B.C.Die) return; const g=R.g; BEASTS.list.delete(R); R.beast=null; B.g.position.copy(g.position); B.g.rotation.set(B.pitch,g.rotation.y,0,'YXZ'); B.mesh.material=beastMat; if(B.saddle) B.saddle.visible=false; scene.add(B.g); beastShot(B,'Die',1.15); B.sw=0.6; BEASTS.dying.push({B,t:0,y:g.position.y}); }
-function beastsTick(dt){ for(const R of BEASTS.list) if(!R.g.parent){ R.beast.mesh.skeleton.dispose(); R.beast=null; BEASTS.list.delete(R); }
+function beastsTick(dt){ BEASTS.took=0; for(const R of BEASTS.list) if(!R.g.parent){ R.beast.mesh.skeleton.dispose(); R.beast=null; BEASTS.list.delete(R); }
   for(let i=BEASTS.dying.length-1;i>=0;i--){ const D=BEASTS.dying[i]; D.t+=dt; if(D.t<2){ const a=D.B.shot; D.B.sw=1; if(a){ a.setEffectiveWeight(1); if(D.B.cur) D.B.cur.setEffectiveWeight(0); D.B.mixer.update(dt); } } if(D.t>6) D.B.g.position.y=D.y-(D.t-6)*0.45; if(D.t>8.5){ scene.remove(D.B.g); D.B.mesh.skeleton.dispose(); BEASTS.dying.splice(i,1); } } }
 
 // ================= other people's things (16 Dec) =================
@@ -17488,6 +17504,7 @@ function render(dt){ rtMark(); introTick(dt);
   wallTimer-=dt;
   if(wallJob){ const J=wallJob, L=running?jobMs(3,0):12; if(L>0&&wallRun(J,L)){ wallJob=null; if(wallsFor===-2) wallsFor=J.v; } }
   else if(wallsFor!==claimVersion&&wallTimer<=0){ wallTimer=0.5; wallJob=wallJobNew(); }
+  if(!BWARM.done&&BEASTS.ready){ const L=running?jobMs(1,0):3; if(L>0) beastWarm(L); }   // (edits92) the animals' art come after the loading card
   rtMark('walls'); { const L=jobMs(6,0); if(L>0) growStep(L); } towerJobsTick(); envoyTick(); guestRoadTick(); rtMark('grow'); meshJobsTick(); townBannerTick(); signpostTick(dt); platesTick(dt); cityDetailTick(dt); fishingTick(dt); rtMark('towns');
   if(!net.active||net.isHost){ processRoads(running?jobMs(4,0.5):12); { const L=jobMs(3,0); if(L>0) processCaravans(L); } } rtMark('roads');
   if(player){ discTick(dt); stepMap(minimap,10,jobMs(2,0.3)); mapPrewarm(); } rtMark('maps'); JOB.te=performance.now();
@@ -19166,6 +19183,8 @@ function warmKinds(){
   mesh(cityMat).customDepthMaterial=cityDepthMat; mesh(detailMat(1)).customDepthMaterial=cityDepthMat;
   mesh(FARL.mat); mesh(wingMat); inst(wingMat); inst(rock23); inst(birdMat); inst(vcMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); inst(GEAR.colMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FOOT_MAT[0]); mesh(signPostMat); mesh(new THREE.MeshLambertMaterial({map:tex}));
   mesh(ghostPool[0].mt); inst(capM23); inst(crysMat23[0]); mesh(pool23);
+  { const sg=g.clone(); sg.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Array(12).fill(0),4)); sg.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4));
+    const sk=new THREE.SkinnedMesh(sg,rigFlashMat), bone=new THREE.Bone(); sk.add(bone); sk.bind(new THREE.Skeleton([bone])); L.push(sk); }   // (edits92) the white of a blow on a figure
   L.push(new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:false,map:tex})));
   for(const o of L){ o.frustumCulled=false; o.castShadow=true; o.receiveShadow=true; }
   return WARM.list=L;
@@ -19196,7 +19215,7 @@ function startGame(setup,msg){
   // building a new world takes some seconds: a loading card shows meanwhile (the world is made just after it paints)
   requestLock(); $("loading").hidden=false;
   return new Promise(done=>
-  setTimeout(()=>{ const _ts=performance.now(); try{ setup(); try{ rebuildWalls(); }catch(e){ console.error(e); } try{ farLandNow(); }catch(e){ console.error(e); } } finally { titleFresh=false; $('loading').hidden=true; PROF.total=performance.now()-_ts; }
+  setTimeout(()=>{ const _ts=performance.now(); try{ setup(); try{ rebuildWalls(); }catch(e){ console.error(e); } try{ farLandNow(); }catch(e){ console.error(e); } try{ beastWarmAll(); }catch(e){ console.error(e); } } finally { titleFresh=false; $('loading').hidden=true; PROF.total=performance.now()-_ts; }
     hideOverlay('title'); $('hud').hidden=false; running=true; paused=false; autosaveTimer=120;
     QUAL.clock=0; QUAL.slow=QUAL.easy=0; QUAL.chk=0;   // (v124) a fresh start for the drawing-size steps: no verdict in a world's first seconds (see qualityTick)
     if(msg) note(msg,'#d8ae57',true);
