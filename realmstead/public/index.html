@@ -18975,7 +18975,7 @@ function meadowTick(dt){ const M=MDW, gk=running&&SB.w<0.6?(INTRO.on?smooth(0.55
   if(M.key!==SB.key+SEED){ M.key=SB.key+SEED; M.at.fill(0x7fffffff); M.ptr=0; }
   const ci=Math.round(player.x/M.S), cj=Math.round(player.z/M.S); if(ci!==M.ci||cj!==M.cj){ M.ci=ci; M.cj=cj; M.ptr=0; }
   const t0=performance.now(), N=M.N; let ch=false, q=0;
-  while(M.ptr<M.off.length){ const o=M.off[M.ptr++], i=ci+o[0], j=cj+o[1], k=mdwK(((i%N)+N)%N,((j%N)+N)%N)*2; if(M.at[k]===i&&M.at[k+1]===j) continue; if(mdwCell(i,j)) ch=true; if((++q&15)===0&&performance.now()-t0>(INTRO.on?5:2)) break; }
+  while(M.ptr<M.off.length){ const o=M.off[M.ptr++], i=ci+o[0], j=cj+o[1], k=mdwK(((i%N)+N)%N,((j%N)+N)%N)*2; if(M.at[k]===i&&M.at[k+1]===j) continue; if(mdwCell(i,j)) ch=true; if((++q&15)===0&&performance.now()-t0>(M.all?1e9:INTRO.on?5:2)) break; }
   if(M.ptr>=M.off.length) for(let r=0;r<40;r++){ M.roll=(M.roll+1)%M.n; const i=M.at[M.roll*2]; if(i!==0x7fffffff&&mdwCell(i,M.at[M.roll*2+1])) ch=true; }
   if(ch) for(let B=0;B<M.blocks.length;B++){ if(M.bhi[B]<M.blo[B]) continue; const bl=M.blocks[B], a=M.blo[B]*4, b=(M.bhi[B]+1)*4;
     for(const A of [bl.aP,bl.aC]){ const R=A.updateRange; if(R.count!==-1){ const e=Math.max(R.offset+R.count,b); R.offset=Math.min(R.offset,a); R.count=e-R.offset; } else { R.offset=a; R.count=b-a; } A.needsUpdate=true; }
@@ -19120,6 +19120,14 @@ function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.n
   catch(e){ console.error(e); }
   for(const o of kinds) scene.remove(o);
   pinShaders(); PROF.warm=performance.now()-t0; }
+// (edits85) the game's first steps taken behind the loading card, and the thick grass round you grown whole there: each step as a
+// frame takes it (the jobs' clock started as frame starts it), the grass with no limit on its time (MDW.all)
+const SETTLE={n:5};
+function playSettle(){
+  if(!running||!player) return;
+  for(let i=0;i<SETTLE.n;i++){ JOB.t0=performance.now(); JOB.te=0; JOB.end=0; update(1/60); }
+  MDW.all=true; try{ meadowTick(0); } finally { MDW.all=false; }
+}
 function startGame(setup,msg){
   // building a new world takes some seconds: a loading card shows meanwhile (the world is made just after it paints)
   requestLock(); $("loading").hidden=false;
@@ -19128,7 +19136,7 @@ function startGame(setup,msg){
     hideOverlay('title'); $('hud').hidden=false; running=true; paused=false; autosaveTimer=120;
     QUAL.clock=0; QUAL.slow=QUAL.easy=0; QUAL.chk=0;   // (v124) a fresh start for the drawing-size steps: no verdict in a world's first seconds (see qualityTick)
     if(msg) note(msg,'#d8ae57',true);
-    cvs.focus(); beginPlay(!msg&&time<0.11); prewarm(); done(); },60));
+    cvs.focus(); beginPlay(!msg&&time<0.11); try{ playSettle(); }catch(e){ console.error(e); } prewarm(); done(); },60));
 }
 $('start').addEventListener('click',()=>{
   const v=parseInt(seedIn.value,10);
