@@ -1591,6 +1591,9 @@ const blockMesh={}; let blocksDirty=true;
 function blockAt(i,k,j){ return blocks.get(bkey(i,k,j)); }
 function blockSolid(x,y,z){ return blocks.size>0&&!!blocks.get(bkey(Math.floor(x),Math.floor(y),Math.floor(z))); }
 function setBlock(i,k,j,t,owner){ const key=bkey(i,k,j); if(t) blocks.set(key,{i,k,j,t,owner:owner||null}); else blocks.delete(key); blocksDirty=true; }
+// (edits86) an instanced drawing's copies sent to the graphics card from the first to the n-th, not its whole room; none for none
+// (three.js sends a range of no length as the whole buffer). Its copies are written from the first, so those drawn are all sent.
+function imSend(a,n){ if(n>0){ const R=a.updateRange; R.offset=0; R.count=Math.min(n*a.itemSize,a.array.length); a.needsUpdate=true; } }
 function renderBlocks(){
   if(!blocksDirty) return; blocksDirty=false;
   const by={stone:[],wood:[]}; for(const b of blocks.values()) (by[b.t]||by.stone).push(b);
@@ -1598,7 +1601,7 @@ function renderBlocks(){
     const L=by[t]; let m=blockMesh[t];
     if(!m||m.userData.cap<L.length){ if(m){ scene.remove(m); m.dispose(); } const cap=Math.max(64,Math.ceil(L.length*1.5)); m=new THREE.InstancedMesh(blockGeoF()[t],blockMat,cap); m.userData.cap=cap; m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3); m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; scene.add(m); blockMesh[t]=m; }
     L.forEach((b,n)=>{ const q=hash2(b.i,b.j*7+b.k,812); dummy.position.set(b.i+0.5,b.k+0.5,b.j+0.5); dummy.rotation.set(0,Math.floor(q*4)*Math.PI/2+(t==='stone'?(q-0.5)*0.08:0),0); const sc=t==='stone'?0.99+q*0.05:1; dummy.scale.set(sc,t==='stone'?0.98+hash2(b.k,b.i,813)*0.05:1,sc); dummy.updateMatrix(); m.setMatrixAt(n,dummy.matrix); m.setColorAt(n,tmpC.copy(blockCol[t]).multiplyScalar(0.86+hash2(b.i*3,b.k+b.j,814)*0.24)); });
-    m.count=L.length; m.visible=L.length>0; m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true;
+    m.count=L.length; m.visible=L.length>0; imSend(m.instanceMatrix,L.length); if(m.instanceColor) imSend(m.instanceColor,L.length);
   }
 }
 // top of the highest block under a footprint, at or below height y
@@ -3025,7 +3028,7 @@ function syncDecor(){
     if(!m) continue;
     const MA=m.instanceMatrix.array, CA=m.instanceColor.array; let o=0;
     for(const c of vis){ const q=c.decorN[k]||0; if(!q) continue; MA.set(q===c.decorList[k].length?c.decorM[k]:c.decorM[k].subarray(0,q*16),o*16); CA.set(q===c.decorList[k].length?c.decorC[k]:c.decorC[k].subarray(0,q*3),o*3); o+=q; }
-    m.count=o; m.visible=o>0; m.instanceMatrix.needsUpdate=true; m.instanceColor.needsUpdate=true;
+    m.count=o; m.visible=o>0; imSend(m.instanceMatrix,o); imSend(m.instanceColor,o);
   }
 }
 function disposeChunk(c){
@@ -3503,7 +3506,7 @@ function lampPools(){
   if(player&&nightAmount()>0.02){ const add=(x,z)=>{ if(n>=160||Math.abs(x-player.x)+Math.abs(z-player.z)>110) return; _lpM.makeScale(6.4,1,6.4).setPosition(x,groundAt(x,z)+0.06,z); M.setMatrixAt(n++,_lpM); };
     for(const c of CITIES){ if(Math.hypot(c.x-player.x,c.z-player.z)>c.R+110) continue; for(const d of c.decor||[]) if(d.k==='lamp') add(d.x,d.z); }
     for(const s of towers) if(s.lamps&&s.lamps.length&&Math.abs(s.x-player.x)+Math.abs(s.z-player.z)<160) for(const q of s.lamps) add(q.x,q.z); }
-  M.count=n; M.instanceMatrix.needsUpdate=true;
+  M.count=n; imSend(M.instanceMatrix,n);
 }
 const G={
   pole:new THREE.CylinderGeometry(0.07,0.09,1,6),
@@ -3564,7 +3567,7 @@ function flagsTick(t){
   const cx=camera.position.x, cz=camera.position.z; let n=0; FLAGCLOTH.U.uT.value=t; FLAGCLOTH.yaw=Math.atan2(-Math.sin(windDir),Math.cos(windDir));   // (edits33) downwind
   for(const s of towers){ if(!s.flagDefs||!s.flagDefs.length||!s.fac||!s.group||Math.abs(s.x-cx)+Math.abs(s.z-cz)>900) continue; const F=facById[s.fac]; if(!F) continue; flagCol.set(F.color); const ry=FLAGCLOTH.yaw+Math.sin(t*1.3+s.x)*0.12;
     for(const d of s.flagDefs){ if(n>=FLAG_MAX) break; dummy.position.set(s.x+d.x,s.y+d.y,s.z+d.z); dummy.rotation.set(0,ry,0); dummy.scale.set(d.sx,d.sy,1); dummy.updateMatrix(); flagIM.setMatrixAt(n,dummy.matrix); flagIM.setColorAt(n,flagCol); n++; } }
-  flagIM.count=n; flagIM.instanceMatrix.needsUpdate=true; if(flagIM.instanceColor) flagIM.instanceColor.needsUpdate=true;
+  flagIM.count=n; imSend(flagIM.instanceMatrix,n); if(flagIM.instanceColor) imSend(flagIM.instanceColor,n);
 }
 // (edits53) in play a great city's keep is made over a few frames and put up whole (the old one stands meanwhile)
 const towerJobs=new Map(), CASTLE_PRE=new Map();
@@ -8442,7 +8445,7 @@ function gearBefore(){ const S=GEAR.sets; for(const e of S.values()){ e.n=0; e.p
     for(let i=0;i<4;i++){ const a=GEAR.pick[i](F); if(!a||!a.visible||!a.children.length) continue;
       let ok=true; for(let p=a.parent;p&&p!==M;p=p.parent) if(!p.visible){ ok=false; break; } if(ok) gearScan(a); } }
   for(const [key,e] of S){ const I=e.mesh; I.count=e.n;
-    if(e.n){ e.idle=0; I.visible=e.pic; I.instanceMatrix.needsUpdate=true; if(e.k==='col') I.instanceColor.needsUpdate=true; GEAR.live.push(I); }
+    if(e.n){ e.idle=0; I.visible=e.pic; imSend(I.instanceMatrix,e.n); if(e.k==='col') imSend(I.instanceColor,e.n); GEAR.live.push(I); }
     else if(++e.idle>1800){ scene.remove(I); I.dispose(); S.delete(key); } } }   // (a shape no one has carried for a while)
 // (the shadow picture is drawn after the picture's list is made: every shape with a piece that casts a shadow is drawn in it,
 // in view or not; a shadow from out of view can fall in it)
@@ -9049,7 +9052,7 @@ function birdsDraw(){
     B.setMatrixAt(i,b.g.matrixWorld); W.setMatrixAt(2*i,b.wl.matrixWorld); W.setMatrixAt(2*i+1,b.wr.matrixWorld); i++;
   }
   B.count=n; W.count=2*n; B.visible=W.visible=n>0;
-  if(n){ B.instanceMatrix.needsUpdate=true; W.instanceMatrix.needsUpdate=true; }
+  if(n){ imSend(B.instanceMatrix,n); imSend(W.instanceMatrix,2*n); }
 }
 function updateBirds(dt,t){
   if(!player){ birdsDraw(); return; }
@@ -17008,7 +17011,7 @@ function blobTick(){
   if(player.alive&&!player.riding&&!player.swimming&&!player.gliding&&player.grounded!==false) put(player.x,player.y,player.z,1.55,player.indoors?0:shade(player));
   for(const m of mobs){ if(m.dead||m.hidden||!m.rig||!m.rig.g||(!m.rig.g.visible&&!m.rig.far)||m.pose||m.kind==='fish'||m.kind==='bird'||m.kind==='dragon'||m.y===undefined) continue;
     if(Math.abs(m.x-player.x)+Math.abs(m.z-player.z)>45) continue; put(m.x,m.y,m.z,(m.r||0.4)*3.6,shade(m)); }
-  for(let k=0;k<2;k++){ BLOBS[k].count=n[k]; BLOBS[k].instanceMatrix.needsUpdate=true; }
+  for(let k=0;k<2;k++){ BLOBS[k].count=n[k]; imSend(BLOBS[k].instanceMatrix,n[k]); }
   propBlobs(); homeBlobs(); lampPools();
 }
 // (v127) the same soft patch, fainter and stretched to fit, under the street furniture of the nearest town (its
@@ -17043,7 +17046,7 @@ function propBlobs(){
   if(best){ for(const s of best.stalls||[]) add(s.x,s.z,2.9,1.9,s.ry||0);
     for(const w of best.cols||[]){ if(w.own||w.gate||w.animal||!w.house) continue;
       if(w.post){ if(w.pr>0.3&&w.pr<2) add(w.x,w.z,2*w.pr+0.8,2*w.pr+0.8,0); } else if(w.hx<=1.6&&w.hz<=1.6) add(w.x,w.z,2*w.hx+0.7,2*w.hz+0.7,w.rot||0); } }
-  M.count=n; M.instanceMatrix.needsUpdate=true;
+  M.count=n; imSend(M.instanceMatrix,n);
 }
 // (v164, the critic of the first-person rooms: "nothing casts a shadow on the floor", furniture stood on it like a
 // paste-on) the same soft patch, darker, under every piece of furniture of the home you are in, on the floor you are
@@ -17056,7 +17059,7 @@ function homeBlobs(){
   if(h&&h._fp){ const rel=player.y-h.y, cs=Math.cos(h.ry), sn=Math.sin(h.ry);
     for(const f of h._fp){ const fy=f.L===0?FLOOR_TOP():f.L; if(rel<fy-0.4||rel>fy+1.4||n>=BLOB_MAX) continue;
       _blobM.makeRotationY(h.ry+f.ry).scale(_blobV.set(f.sx+0.9,1,f.sz+0.9)).setPosition(h.x+f.x*cs+f.z*sn,h.y+fy+0.035,h.z-f.x*sn+f.z*cs); M.setMatrixAt(n++,_blobM); } }
-  M.count=n; M.instanceMatrix.needsUpdate=true;
+  M.count=n; imSend(M.instanceMatrix,n);
 }
 const shSphere=new THREE.Sphere();
 function rigShadows(){
@@ -17106,7 +17109,7 @@ function farFolk(){
     for(let k=0;k<5;k++){ folkIM[k].setMatrixAt(n,k===2&&Fc.wide?folkM2:folkM); folkIM[k].setColorAt(n,Fc.cols[k]); }
     n++;
   }
-  for(const im of folkIM){ im.count=n; im.visible=n>0; im.instanceMatrix.needsUpdate=true; im.instanceColor.needsUpdate=true; }
+  for(const im of folkIM){ im.count=n; im.visible=n>0; imSend(im.instanceMatrix,n); imSend(im.instanceColor,n); }
 }
 // which wild creature might be met here, by the lie of the land
 function wildKind(x,z,h,night){
