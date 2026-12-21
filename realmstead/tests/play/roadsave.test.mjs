@@ -20,13 +20,20 @@ before(async () => {
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
   await ctx.addInitScript({ path: INIT });
   await ctx.addInitScript(() => { window.__noDraw = true; });
+  // (laying a road a slice at a time is the game's own, inside its block: a door to it for the second test)
+  await ctx.route(u => u.pathname === '/' || u.pathname === '/index.html', async route => {
+    const resp = await route.fetch(); let body = await resp.text(); const at = body.lastIndexOf('requestAnimationFrame(frame);');
+    body = body.slice(0, at) + '\n;window.__E=s=>eval(s);\n' + body.slice(at);
+    await route.fulfill({ response: resp, body, headers: { ...resp.headers(), 'content-length': String(Buffer.byteLength(body)) } });
+  });
   page = await ctx.newPage();
   page.on('pageerror', e => errors.push(String(e && e.stack || e).slice(0, 400)));
   await page.goto(URL, { waitUntil: 'load', timeout: 180000 });
   await waitReady(page);
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, 1234);
-  for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined))) break; await sleep(500); }
-  await page.evaluate(() => __pump(5));
+  // (the world of the seed, once it has started: before, the title's own world, of a seed of its own, has a player too)
+  for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden))) break; await sleep(500); }
+  await sleep(1000); await page.evaluate(() => __pump(5));
 });
 after(async () => { if (browser) await browser.close(); });
 
@@ -53,5 +60,28 @@ test('winding roads laid over water come back from a save, and reach a friend, e
   assert.ok(r.back.some(b => b.n < 600), 'some of these roads cross water (straightened as laid): ' + JSON.stringify(r.back));
   assert.deepEqual(r.back.filter(b => !b.same), [], 'roads after a save and load');
   assert.equal(r.copiesSame, 2, 'the friend\'s copy of the road is the road (the loaded road and the copy): ' + JSON.stringify(r));
+  assert.deepEqual(errors, []);
+});
+
+// A friend's game is sent each road the host lays as it appears in the roads ('rd', looked for once a second), once. Since
+// edits73 a road's line was joined to the bridges near it and straightened over the water over several slices after it was
+// in the roads, so a road sent in between went to the friend as its line was before (seed 4242: 6 of a new world's first 36
+// roads moved by it, one across frames). A road goes into the roads once its line is final now.
+test('a road is in the roads only with its points as laid, so a friend is never sent it half joined to its bridges', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, addRoadGen = __E('addRoadGen'), out = [];
+    for (const [ox, oz] of [[40.37, 30.61], [-60.2, 20.3], [10.1, -80.7], [120.4, 60.2], [-150.3, -40.1], [200.7, -120.3]]) {
+      const pts = []; for (let i = 0; i < 600; i++) pts.push([P.x + ox + i * 0.37, P.z + oz + 7 + Math.sin(i / 9) * 6.13]);
+      const j0 = JSON.stringify(pts), g = addRoadGen(pts, null); let first = null, steps = 0, res;
+      do { res = g.next(); steps++; if (first === null && R.roads.some(x => x.pts === pts)) first = { step: steps, j: JSON.stringify(pts) }; } while (!res.done && steps < 100000);
+      const j1 = JSON.stringify(pts);
+      out.push({ steps, firstStep: first ? first.step : -1, n: pts.length, moved: j1 !== j0, same: !!first && first.j === j1 });
+    }
+    return out;
+  });
+  console.log('roads as they went into the roads', JSON.stringify(r));
+  assert.ok(r.every(x => x.firstStep > 0), 'a road laid was never in the roads: ' + JSON.stringify(r));
+  assert.ok(r.some(x => x.moved), 'no road was joined to a bridge or straightened as it was laid, so this cannot tell: ' + JSON.stringify(r));
+  assert.deepEqual(r.filter(x => !x.same), [], 'roads in the roads with their line not yet final (as a friend would be sent them)');
   assert.deepEqual(errors, []);
 });

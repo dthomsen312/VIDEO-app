@@ -14054,8 +14054,8 @@ function bridgeMesh(b){
 }
 
 function markTrail(pts,mtn,hsIn){ const g=markTrailGen(pts,mtn,hsIn); while(!g.next().done); }
-function* markTrailGen(pts,mtn,hsIn,asIs){
-  let BS0; if(!mtn&&!asIs){ BS0=yield* bridgeJoinGen(pts); BS0=yield* bridgeStraightenGen(pts,BS0); }   // (edits73) a slice at a time, and the spans found once
+function* markTrailGen(pts,mtn,hsIn,asIs,pre){
+  let BS0; if(pre) BS0=pre.BS; else if(!mtn&&!asIs){ BS0=yield* bridgeJoinGen(pts); BS0=yield* bridgeStraightenGen(pts,BS0); }   // (edits90: pre, the spans addRoadGen found)   // (edits73) a slice at a time, and the spans found once
   const touched=new Set(), HW=mtn?MTN_HW:ROAD_HW; let BS=null; if(!mtn){ if(BS0!==undefined) BS=BS0; else BS=yield* bridgeSpansGen(pts,false); }
   yield;
   for(let k=0;k<pts.length-1;k++){
@@ -14150,7 +14150,9 @@ function* flattenRoadGen(pts,touched,mtn,hsIn,force,BSin){   // (edits73) a slic
   psCache.clear();
 }
 function addRoad(pts,from,mtn,hs,asIs){ const g=addRoadGen(pts,from,mtn,hs,asIs); let x; while(!(x=g.next()).done); return x.value; }
-function* addRoadGen(pts,from,mtn,hs,asIs,pk){ const r={pts,from}; if(mtn) r.mtn=1; if(hs) r.hs=hs; if(pk) r.pk=pk; roads.push(r); yield* markTrailGen(pts,!!mtn,hs,asIs); routeCache.clear(); if(!mtn&&!smoothFull&&!net.guest()) roadsDirty(null,pts); return r; }
+function* addRoadGen(pts,from,mtn,hs,asIs,pk){ const r={pts,from}; if(mtn) r.mtn=1; if(hs) r.hs=hs; if(pk) r.pk=pk;
+  let pre=null; if(!mtn&&!asIs){ let BS=yield* bridgeJoinGen(pts); BS=yield* bridgeStraightenGen(pts,BS); pre={BS}; }   // (edits90) its line final before it is in the roads (a friend is sent each road as it appears there)
+  roads.push(r); yield* markTrailGen(pts,!!mtn,hs,asIs,pre); routeCache.clear(); if(!mtn&&!smoothFull&&!net.guest()) roadsDirty(null,pts); return r; }
 // ---- the great peaks, and the winding paths cut up them ----
 // summits are found from the seed alone; the highest of them hold dragon nests
 let peaks=[];
