@@ -61,16 +61,24 @@ test('a nest set on a far peak makes no land there, and the land made later is c
 // it: the longest slice of those two chunks, worked out twice (the second time, when the page has warmed to it).
 test('carved land is worked out in short slices: none takes long', { timeout: 300000 }, async () => {
   const r = await page.evaluate(() => {
-    const R = realmstead; let worst = 0, at = null, nf = 0;
+    const R = realmstead; let worst = 0, at = null, nf = 0, diff = null;
     for (let pass = 0; pass < 2; pass++) for (const [cx, cz] of [[12, 8], [13, 8]]) {
       const c = R.chunkAt(cx, cz); let TT = null;
       const g = (function* () { const T = yield* R.terrainGen(c); TT = T; yield; yield* R.colorGen(c, T); })();
       for (;;) { const t = performance.now(), s = g.next(), d = performance.now() - t; if (pass && d > worst) { worst = d; at = [cx, cz]; } if (s.done) break; }
       nf = Math.max(nf, TT.nf);
+      // (edits98) its light, worked out a slice at a time, is what three.js's computeVertexNormals makes of the same points,
+      // to the bit (each corner's normal compared as its 32 bits)
+      if (pass) {
+        const P = TT.terrain.geometry.attributes.position.array, mk = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); return g; };
+        const A = mk(); A.computeVertexNormals();
+        if (!R.vnormGen) diff = -1; else { const B = mk(), g = R.vnormGen(B); while (!g.next().done); const a = new Uint32Array(A.attributes.normal.array.buffer), b = new Uint32Array(B.attributes.normal.array.buffer); diff = Math.max(0, diff); if (a.length !== b.length) diff = 1e9; else for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++; }
+      }
     }
-    return { worst: Math.round(worst * 10) / 10, at, nf };
+    return { worst: Math.round(worst * 10) / 10, at, nf, diff };
   });
   assert.ok(r.nf > 20000, 'that land is no longer carved: ' + JSON.stringify(r));
+  assert.equal(r.diff, 0, 'the light worked out a slice at a time differs from three.js\'s (-1: none worked out so): ' + JSON.stringify(r));
   assert.ok(r.worst < 6, 'a slice of the land took ' + r.worst + ' ms: ' + JSON.stringify(r));
 });
 

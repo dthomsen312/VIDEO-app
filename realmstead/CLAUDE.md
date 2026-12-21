@@ -8,7 +8,7 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 
 ## Build
 `python3 build.py` takes `parts/orig.html`, applies `edits.py`, `edits2.py`, `edits3.py`, `edits4.py`, `edits5.py`,
-`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py`, `edits46.py`, `edits47.py`, `edits48.py`, `edits49.py`, `edits50.py`, `edits51.py`, `edits52.py`, `edits53.py`, `edits54.py`, `edits55.py`, `edits56.py`, `edits57.py`, `edits58.py`, `edits59.py`, `edits60.py`, `edits61.py`, `edits62.py`, `edits63.py`, `edits64.py`, `edits65.py`, `edits66.py`, `edits67.py`, `edits68.py`, `edits69.py`, `edits70.py`, `edits71.py`, `edits72.py`, `edits73.py`, `edits74.py`, `edits75.py`, `edits76.py`, `edits77.py`, `edits78.py`, `edits79.py`, `edits80.py`, `edits81.py`, `edits82.py`, `edits83.py`, `edits84.py`, `edits85.py`, `edits86.py`, `edits87.py`, `edits88.py`, `edits89.py`, `edits90.py`, `edits91.py`, `edits92.py`, `edits93.py`, `edits94.py`, `edits95.py`, `edits96.py`, `edits97.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
+`edits6.py`, `edits7.py`, `edits8.py`, `edits9.py`, `edits10.py`, `edits11.py`, `edits12.py`, `edits13.py`, `edits14.py`, `edits15.py`, `edits16.py`, `edits17.py`, `edits18.py`, `edits19.py`, `edits20.py`, `edits21.py`, `edits22.py`, `edits23.py`, `edits24.py`, `edits25.py`, `edits26.py`, `edits27.py`, `edits28.py`, `edits29.py`, `edits30.py`, `edits31.py`, `edits32.py`, `edits33.py`, `edits34.py`, `edits35.py`, `edits45.py`, `edits46.py`, `edits47.py`, `edits48.py`, `edits49.py`, `edits50.py`, `edits51.py`, `edits52.py`, `edits53.py`, `edits54.py`, `edits55.py`, `edits56.py`, `edits57.py`, `edits58.py`, `edits59.py`, `edits60.py`, `edits61.py`, `edits62.py`, `edits63.py`, `edits64.py`, `edits65.py`, `edits66.py`, `edits67.py`, `edits68.py`, `edits69.py`, `edits70.py`, `edits71.py`, `edits72.py`, `edits73.py`, `edits74.py`, `edits75.py`, `edits76.py`, `edits77.py`, `edits78.py`, `edits79.py`, `edits80.py`, `edits81.py`, `edits82.py`, `edits83.py`, `edits84.py`, `edits85.py`, `edits86.py`, `edits87.py`, `edits88.py`, `edits89.py`, `edits90.py`, `edits91.py`, `edits92.py`, `edits93.py`, `edits94.py`, `edits95.py`, `edits96.py`, `edits97.py`, `edits98.py` in order (exact-text replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 `RS_OUT=<path> python3 build.py` writes elsewhere: build there to test without touching `public/`.
 Change the game by editing the files in `parts/` or adding replacements at the end of the newest `edits*.py`.
 `public/` is what gets published: `index.html` and `art/`.
@@ -862,6 +862,14 @@ Change the game by editing the files in `parts/` or adding replacements at the e
   weighted along its length is built afresh as before; at most 96 shapes are kept, the least lately taken let go first (the
   figures wearing one keep it). On seed 4242, 75 people made near the start wear 29 shapes, and a figure made again takes
   0.1 ms (0.4 afresh).
+- `edits98.py` is carved land made without a long step (the owner, 20 December, the same). A square of land that caves or arches
+  cut into is some 30,000 triangles (seed 2024, version 25), and once its cells were laid one step of the ground job copied its
+  points into the drawing's array, made its other arrays and worked out its light in one go (three.js's `computeVertexNormals`):
+  2.6 to 7 ms in one step that cannot be split, where the ground job is given 1.5 to 5 ms of a frame. Now the points are copied
+  32,768 a step (`f32Gen`), the arrays made in a step of their own and the light worked out a slice at a time (`vnormGen`: each
+  corner its face's cross product kept in 32 bits, 12,288 corners a step, then each made one long), as three.js works it out
+  for loose triangles, to the bit. The slowest steps left there are 2 to 4.5 ms, at a different step each run (memory being
+  cleared).
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
@@ -918,7 +926,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   (your troops' lines and ranks on a beach stay on land, a man left in deep water walks out, and no one steps off a deck
   into the water), `guards.test.mjs` (a fire's guards in a river town keep out of the river, and no one is set down
   over deep water), `spurs.test.mjs` (no cliff on the roads from the mountain paths' feet, and most feet still joined to
-  the roads), `hitches.test.mjs` (what held up frames: far land never made at once, carved land and the round map
+  the roads), `hitches.test.mjs` (what held up frames: far land never made at once, carved land (its light as three.js works it out, to the bit) and the round map
   worked out in slices, the map over a great city as quick as over open land, grass made a few rows a frame and made
   again when a road is laid across it half made, a road's ground laid as the old rule laid it in under half the time,
   a road searched for a slice at a time, an army's way searched for a few ms a frame, armies marching on fires away
