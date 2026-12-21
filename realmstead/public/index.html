@@ -3142,7 +3142,7 @@ function streamChunks(px,pz,budget){
   want.sort((a,b)=>a[0]-b[0]);
   let built=0;
   for(const w of want){
-    const c=chunkAt(w[1],w[2]);
+    let c=chunks.get(ck(w[1],w[2])); if(!c||!c.objs){ c=budget<=1&&w[0]>2?objReady(w[1],w[2],jobMs(1.5,0.3)):chunkAt(w[1],w[2]); if(!c) break; }   // (edits84)
     if(!c.group){
       if(budget<=1&&w[0]>2){ if(!gJob) gJob=groundJob(c,'build'); break; }
       if(built>=budget) break; buildChunk(c); built++; }
@@ -3195,6 +3195,32 @@ function cullChunks(){
   for(const sc of superChunks.values()) for(const k in sc.meshes){ let v=false; for(const c of sc.members){ const w=c.meshes&&c.meshes[k]; if(w&&w.vis){ v=true; break; } } sc.meshes[k].visible=v; }
 }
 const OBJWANT=new Set();
+// (edits84) a square's trees and stones made only once the land's heights it reads (the 27 by 27 corners of its 2 m cells and the
+// ring round them, cached in hcache) and its caves' regions are worked out: the regions one a step, then the heights a row at a
+// time, within ms, then the making itself if the frame's time is not spent; until then null. Not in play (behind the loading card,
+// on the title): at once
+const HW={k:NaN,h:null,j:0,r:0};
+function objReady(cx,cz,ms){
+  const k=ck(cx,cz), c=chunks.get(k); if(c&&c.objs) return c;
+  if(!running) return chunkAt(cx,cz);
+  const t0=performance.now(), x0=cx*CHUNK, z0=cz*CHUNK;
+  if(HW.k!==k||HW.h!==hcache){ HW.k=k; HW.h=hcache; HW.j=cz*CS-1; HW.r=0; }
+  while(HW.r<4){ const x=HW.r&1?x0+CHUNK:x0, z=HW.r&2?z0+CHUNK:z0; if(!regLack(x,z)){ HW.r++; continue; } if(performance.now()-t0>=ms) return null; regOne(x,z); }
+  const i0=cx*CS-1, i1=cx*CS+CS+1, j1=cz*CS+CS+1;
+  while(HW.j<=j1){ if(performance.now()-t0>=ms) return null; const j=HW.j; for(let i=i0;i<=i1;i++) gridH(i,j); HW.j++; }
+  if(performance.now()-t0>=ms) return null;
+  HW.k=NaN; return chunkAt(cx,cz);
+}
+// (edits84) the trees and stones round a place on land already made; a square not made is asked for (OBJWANT) and OBJK.miss set
+const OBJK={miss:false};
+function objsNearKnown(x,z,r){
+  const out=[], cx0=Math.floor((x-r)/CHUNK), cx1=Math.floor((x+r)/CHUNK), cz0=Math.floor((z-r)/CHUNK), cz1=Math.floor((z+r)/CHUNK);
+  for(let cz=cz0;cz<=cz1;cz++) for(let cx=cx0;cx<=cx1;cx++){
+    const k=ck(cx,cz), c=chunks.get(k); if(!c||!c.objs){ OBJWANT.add(k); OBJK.miss=true; continue; }
+    for(const o of c.objs){ if(!o.alive) continue; const dx=o.x-x, dz=o.z-z; if(dx*dx+dz*dz<r*r) out.push(o); }
+  }
+  return out;
+}
 function objsNearMade(x,z,r){
   const cx0=Math.floor((x-r)/CHUNK), cx1=Math.floor((x+r)/CHUNK), cz0=Math.floor((z-r)/CHUNK), cz1=Math.floor((z+r)/CHUNK); let ok=true;
   for(let cz=cz0;cz<=cz1;cz++) for(let cx=cx0;cx<=cx1;cx++){ const c=chunks.get(ck(cx,cz)); if(!c||!c.objs){ OBJWANT.add(ck(cx,cz)); ok=false; } }
@@ -3202,7 +3228,7 @@ function objsNearMade(x,z,r){
 }
 function objWantStep(){
   if(!OBJWANT.size||gJob||(running&&(dJob||CHW.far))) return;
-  for(const k of OBJWANT){ OBJWANT.delete(k); const c=chunks.get(k); if(c&&c.objs) continue; chunkAt(Math.floor(k/65536)-32768,(k%65536)-32768); return; }
+  for(const k of OBJWANT){ const c=chunks.get(k); if(c&&c.objs){ OBJWANT.delete(k); continue; } if(objReady(Math.floor(k/65536)-32768,(k%65536)-32768,running?jobMs(1,0.3):1e9)) OBJWANT.delete(k); return; }
 }
 function objsNear(x,z,r){
   const out=[], cx0=Math.floor((x-r)/CHUNK), cx1=Math.floor((x+r)/CHUNK), cz0=Math.floor((z-r)/CHUNK), cz1=Math.floor((z+r)/CHUNK);
@@ -3251,7 +3277,7 @@ function farPlants(c){ chunkAt(c.cx,c.cz); const L=[]; for(const o of c.objs) if
 const CROWN_C={15:new THREE.Color('#6f9a3e'),16:new THREE.Color('#3f7a30'),18:new THREE.Color('#86a455'),19:new THREE.Color('#86963f')};
 function farForest(px,pz,ms){ CHW.far=false; CHW.gms=0; CHW.dran=false; CHW.gNear=false; CHW.fs=''; FARM.fr=(FARM.fr||0)+1; const pcx=Math.floor(px/CHUNK), pcz=Math.floor(pz/CHUNK), R=QUAL.lvl>=2?8:FARM.R, at=pcx+','+pcz+','+R+','+SEED; if(FARM.at!==at){ FARM.at=at; FARM.q=[]; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ const d=x*x+z*z; if(d<=R*R) FARM.q.push([d,pcx+x,pcz+z]); } FARM.q.sort((a,b)=>a[0]-b[0]); FARM.pc=[pcx,pcz,R]; for(const c of chunks.values()) if(c.farM&&(Math.abs(c.cx-pcx)>R+2||Math.abs(c.cz-pcz)>R+2)){ c.farM=null; } FOREST.dirty=true; }
   if(running){ if((gJob||dJob)&&(FARM.wait=(FARM.wait||0)+1)<90) return; FARM.wait=0; }
-  const t0=performance.now(); while(FARM.q.length&&performance.now()-t0<ms){ const [d,x,z]=FARM.q.shift(); let c=chunks.get(ck(x,z)); if(c&&(c.group||(c.farM&&c.farM.key===SB.key))) continue; if(d<=LOAD_R*LOAD_R&&!running) continue; c=chunkAt(x,z); if(!c.center0) c.center0=new THREE.Vector3((x+0.5)*CHUNK,groundAt((x+0.5)*CHUNK,(z+0.5)*CHUNK),(z+0.5)*CHUNK); const had=!!c.farM; farPlants(c); if(running&&!had){ c.farM.pend=1; FOREST.madeFr=FARM.fr; CHW.far=true; break; } FOREST.dirty=true; } }
+  const t0=performance.now(); while(FARM.q.length&&performance.now()-t0<ms){ const [d,x,z]=FARM.q.shift(); let c=chunks.get(ck(x,z)); if(c&&(c.group||(c.farM&&c.farM.key===SB.key))) continue; if(d<=LOAD_R*LOAD_R&&!running) continue; c=objReady(x,z,ms-(performance.now()-t0)); if(!c){ FARM.q.unshift([d,x,z]); break; } if(!c.center0) c.center0=new THREE.Vector3((x+0.5)*CHUNK,groundAt((x+0.5)*CHUNK,(z+0.5)*CHUNK),(z+0.5)*CHUNK); const had=!!c.farM; farPlants(c); if(running&&!had){ c.farM.pend=1; FOREST.madeFr=FARM.fr; CHW.far=true; break; } FOREST.dirty=true; } }
 // (edits82) the camera's view widened by FOREST.mh to each side, FOREST.mu up and FOREST.md down: the land the forest is laid out for
 const FVIEW={P:new THREE.Matrix4(),M:new THREE.Matrix4(),F:new THREE.Frustum()};
 function forestView(){
@@ -9765,7 +9791,7 @@ function pushOut(e,withObjs){
   // the level they stand on: things far above or below (a hill over a cave, a cave under a hill) don't touch them
   const ey=e.y!==undefined?e.y:e.y0;
   if(withObjs){
-    for(const o of objsNear(e.x,e.z,4)){
+    for(const o of (withObjs===2?objsNearKnown(e.x,e.z,4):objsNear(e.x,e.z,4))){
       const D=OBJ[o.t]; if(!D.col) continue;
       if(ey!==undefined&&(o.y-ey>2.4||ey-o.y>(TALL[o.t]?TALL[o.t][0]*o.s:3))) continue;
       const cr=D.col*(D.top?o.s*1.15:o.s*Math.min(1.2,o.ys));
@@ -10131,11 +10157,12 @@ function workSpot(s,idx,m){
   let W=WSPOT.get(s); if(!W){ W=[]; WSPOT.set(s,W); }
   const now=performance.now(), c=W[idx]; if(c&&now-c.t<30000) return c;
   const a0=idx*2.1+0.8, r0=s.type==='farm'?2.2:3.4, e={x:0,z:0,r:m.r||0.42,y0:s.y||0,fac:m.fac};
-  const clear=(x,z)=>{ if(groundAt(x,z)<-0.8) return false; e.x=x; e.z=z; pushOut(e,true); return Math.hypot(e.x-x,e.z-z)<0.05; };
+  const clear=(x,z)=>{ if(groundAt(x,z)<-0.8) return false; e.x=x; e.z=z; pushOut(e,2); return Math.hypot(e.x-x,e.z-z)<0.05; };   // (edits84) land already made
+  OBJK.miss=false;
   let best=null;
   for(const da of [0,0.35,-0.35,0.7,-0.7]){ const a=a0+da; for(let r=r0;r<=r0+5;r+=0.25){ const x=s.x+Math.cos(a)*r, z=s.z+Math.sin(a)*r; if(clear(x,z)){ best={x,z}; break; } } if(best) break; }
   if(!best) best={x:s.x+Math.cos(a0)*r0,z:s.z+Math.sin(a0)*r0};
-  best.t=now; W[idx]=best; return best;
+  best.t=OBJK.miss?now-27500:now; W[idx]=best; return best;
 }
 function villagerAI(m,dt){
   m.think-=dt;
