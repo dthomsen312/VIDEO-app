@@ -5419,12 +5419,12 @@ function absorbStructs(c){
   if(n) wallsFor=-1;
   return n;
 }
-function growRest(c,lap){ if(c.v23){ c.capNow=false; absorbStructs(c); hcache.clear(); clearCityGround(c); c.stations=null; rampsRefile(c); if(running) cityMeshLater(c); else buildCityMesh(c); if(c.t) towerSoon(c.t); wallsFor=-1; if(c.folk&&c.folk.length) spawnFolk(c,c.folkFac); return; }
+function growRest(c,lap){ if(c.v23){ c.capNow=false; absorbStructs(c); hcache.clear(); clearCityGround(c); c.stations=null; rampsRefile(c); if(running) cityMeshLater(c); else buildCityMesh(c); if(c.t) towerSoon(c.t); wallsFor=-1; if(c.folk&&c.folk.length||c.folkQ) spawnFolk(c,c.folkFac); return; }
   c.sk=null; for(const o of CITIES) o.fb=null; c.capNow=false; absorbStructs(c); if(c.blockedBy){ const o=c.blockedBy; c.blockedBy=null; if(CITIES.includes(o)) borderQuarrel(c,o); }
   // (world version 14 on) a road that ran up to the old wall keeps no height of its own on the ground the town has
   // grown over: there the town's level ground stands, and the meeting of road and town is eased again
   if(GEN>=14&&roadH.size){ const r2=(c.R+10)*(c.R+10); let any=false; for(const k of [...roadH.keys()]){ const ij=gkDecode(k), x=ij[0]*CELL-c.x, z=ij[1]*CELL-c.z; if(x*x+z*z<r2){ roadH.delete(k); any=true; } } if(any) roadsDirty(c); }
-  if(GEN>=9){ hcache.clear(); clearCityGround(c); c.stations=null; rampsRefile(c); } lap("ground"); if(GEN>=14) relayRoadsNear(c); lap("relay"); if(running) cityMeshLater(c); else buildCityMesh(c); lap("mesh"); if(c.t) towerSoon(c.t); lap("tower"); wallsFor=-1; if(c.folk&&c.folk.length) spawnFolk(c,c.folkFac); lap("folk"); }
+  if(GEN>=9){ hcache.clear(); clearCityGround(c); c.stations=null; rampsRefile(c); } lap("ground"); if(GEN>=14) relayRoadsNear(c); lap("relay"); if(running) cityMeshLater(c); else buildCityMesh(c); lap("mesh"); if(c.t) towerSoon(c.t); lap("tower"); wallsFor=-1; if(c.folk&&c.folk.length||c.folkQ) spawnFolk(c,c.folkFac); lap("folk"); }
 let growJob=null, growQ=[];
 function growStep(budget){
   const J=growJob; if(!J) return; const t0=performance.now(), live=cityGrid, lc=hcache; let done=false;
@@ -7789,17 +7789,37 @@ function folkJobs(c){
 }
 function spawnFolk(c,fac){
   for(const m of c.folk) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); }
-  c.folk=[]; c.folkFac=fac;
+  c.folk=[]; c.folkFac=fac; c.folkQ=null;
   const homes=c.houses.filter(h=>h.kind==='house'); if(!homes.length||!c.nodes.length) return;
-  const J=folkJobs(c), night=nightAmount()>0.55;
-  for(let i=0;i<c.K.folk;i++){
-    const home=homes[(i*5)%homes.length], n=c.nodes[(Math.random()*c.nodes.length)|0];
+  // (edits96) made while the frame has time, the rest in the frames after (folkStep), from what the town is now
+  c.folkQ={i:0,n:c.K.folk,g:0,G:c.guardPosts.slice(0,4),homes,J:folkJobs(c),night:nightAmount()>0.55,fac};
+  folkMore(c);
+}
+function folkOk(){ return !running||appearOk(); }
+function folkMore(c){
+  const Q=c.folkQ, homes=Q.homes, J=Q.J, night=Q.night, fac=Q.fac;
+  while(Q.i<Q.n){
+    if(!folkOk()){ APPEAR.folk.add(c); return; }
+    const t=performance.now(), i=Q.i++, home=homes[(i*5)%homes.length], n=c.nodes[(Math.random()*c.nodes.length)|0];
     const p=night?home.door:{x:n.x+rand(-1,1),z:n.z+rand(-1,1)};
     const m=makeCitizen(c,J[i%J.length],fac,p.x,p.z,home);
     if(night){ m.hidden=true; m.goal='home'; if(!poseAt(m,'sleep')) m.rig.g.visible=false; }
-    c.folk.push(m);
+    c.folk.push(m); appearMade(t);
   }
-  for(const gp of c.guardPosts.slice(0,4)){ const m=makeCitizen(c,'guard',fac,gp.x,gp.z,null); m.post=gp; c.folk.push(m); }
+  while(Q.g<Q.G.length){
+    if(!folkOk()){ APPEAR.folk.add(c); return; }
+    const t=performance.now(), gp=Q.G[Q.g++], m=makeCitizen(c,'guard',fac,gp.x,gp.z,null); m.post=gp; c.folk.push(m); appearMade(t);
+  }
+  c.folkQ=null; APPEAR.folk.delete(c);
+}
+// (edits96) each frame, on every page: the towns whose folk are still being made go on, while the frame has time; one you
+// are out of reach of waits (its folk go at its next tick, cityTick; back in reach before that, it goes on)
+function folkStep(){
+  for(const c of APPEAR.folk){
+    if(!c.spawned||!c.folkQ||!CITIES.includes(c)){ APPEAR.folk.delete(c); c.folkQ=null; continue; }
+    if(Math.hypot(player.x-c.x,player.z-c.z)>c.R+120) continue;
+    folkMore(c); if(c.folkQ) return;
+  }
 }
 function nearNode(c,x,z){ let b=-1,bd=1e12; const N=c.nodes; for(let i=0;i<N.length;i++){ const d=(N[i].x-x)*(N[i].x-x)+(N[i].z-z)*(N[i].z-z); if(d<bd){bd=d;b=i;} } return b; }
 function cityRoute(c,x0,z0,x1,z1){
@@ -7937,7 +7957,7 @@ function cityTick(){
     if(c.builtFac!==(t&&t.fac||null)) buildCityMesh(c);
     c.folk=c.folk.filter(m=>!m.dead);
     const d=Math.hypot(player.x-c.x,player.z-c.z);
-    if(c.spawned&&(d>c.R+120||c.folkFac!==fac)){ for(const m of c.folk){ m.dead=true; scene.remove(m.rig.g); } c.folk=[]; c.spawned=false; }
+    if(c.spawned&&(d>c.R+120||c.folkFac!==fac)){ for(const m of c.folk){ m.dead=true; scene.remove(m.rig.g); } c.folk=[]; c.spawned=false; c.folkQ=null; }
     if(!c.spawned&&fac&&d<c.R+95){ spawnFolk(c,fac); c.spawned=true; }
   }
 }
@@ -10833,7 +10853,7 @@ function raiseArmy(fac,from,target,n,arch,eng){
 // (edits94) soldiers who appear as someone comes near (an army in sight, a city's garrison, a fire's guards) are made a few a
 // frame: each while the frame has time for it (what is left of the frame up to 2 ms, at least one a frame, another only while the
 // last one's time still fits); what is left is made in the frames after (`appearStep`); behind the loading card all at once
-const APPEAR={t0:0,last:0,L:2,all:false,garr:false,armies:new Set()};
+const APPEAR={t0:0,last:0,L:2,all:false,garr:false,armies:new Set(),folk:new Set()};
 function appearOk(){ if(APPEAR.all) return true; const t=performance.now();
   if(!APPEAR.t0){ APPEAR.t0=t; APPEAR.last=0; APPEAR.L=jobMs(2,0.5); return true; }
   return t-APPEAR.t0+APPEAR.last<=APPEAR.L; }
@@ -17312,6 +17332,7 @@ function update(dt){
   if(!guest){ armyT+=dt; if(armyT>=0.5){ armyTick(armyT); armyT=0; } if(ARMYJ.size) armyJobs(2); }
   if(!guest&&(APPEAR.garr||APPEAR.armies.size)) appearStep();   // (edits94)
   if(MP.pupQ.size) pupMake();   // (edits95)
+  if(APPEAR.folk.size) folkStep();   // (edits96)
   armyEngFrame(dt);
   moraleTick(dt); workTick(dt); travelTick(dt); farTick(dt); sndTick(dt);
   respawnTimer-=dt; if(respawnTimer<=0){ respawnTimer=1; respawnTick(); }
