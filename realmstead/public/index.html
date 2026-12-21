@@ -9106,7 +9106,7 @@ const net={active:false,isHost:true,avatars:[],
   toPeer(uid,d){ if(!this.active||!uid) return; if(uid===MY_ID) onPeerMsg(d,{by:MY_ID}); else mpSend('p',Object.assign({to:uid},d)); },
   hurtRemote(a,dmg,cause){ this.toPeer(a.uid,{t:'hurt',dmg:Math.round(dmg),cause}); },
 };
-const MP={room:null,db:null,user:null,world:'main',peer:null,since:0,inWorld:false,hostPeer:null,avatars:new Map(),pups:new Map(),names:new Map(),online:new Set(),
+const MP={room:null,db:null,user:null,world:'main',peer:null,since:0,inWorld:false,hostPeer:null,avatars:new Map(),pups:new Map(),pupQ:new Map(),names:new Map(),online:new Set(),
   chat:[],gone:[],sent:new Map(),facSent:new Map(),offers:[],roadsSent:0,roadSeen:new Set(),rdQ:[],rdJob:null,buffer:[],roll:0,
   presT:0,mobT:0,slowT:0,stT:0,saveT:60,gcT:1,hiddenFor:0,yield:false,outbox:[],held:[],heldT:0,leftAt:new Map()};
 let time=0.1, timeSpeed=1, running=false, paused=false;
@@ -17311,6 +17311,7 @@ function update(dt){
   animalTimer-=dt; if(animalTimer<=0){ animalTimer=1.5; updateAnimals(); }
   if(!guest){ armyT+=dt; if(armyT>=0.5){ armyTick(armyT); armyT=0; } if(ARMYJ.size) armyJobs(2); }
   if(!guest&&(APPEAR.garr||APPEAR.armies.size)) appearStep();   // (edits94)
+  if(MP.pupQ.size) pupMake();   // (edits95)
   armyEngFrame(dt);
   moraleTick(dt); workTick(dt); travelTick(dt); farTick(dt); sndTick(dt);
   respawnTimer-=dt; if(respawnTimer<=0){ respawnTimer=1; respawnTick(); }
@@ -18000,7 +18001,7 @@ function becomeHost(){
     if(m.kind==='villager'){ m.job=structById.get(m.jobId)||null; m.working=false; }
     if(m.kind==='horse'&&m.ridden&&player.riding!==m&&!net.avatars.some(a=>a.ride===m.id)) m.ridden=false;
   }
-  MP.pups.clear(); mobSeq=top+1000; structSeq+=100;
+  MP.pups.clear(); MP.pupQ.clear(); mobSeq=top+1000; structSeq+=100;
   // the armies in the field march on from where they were last seen
   for(const a of armies){ a.vis=[]; a.t=0; a.wire=false; a.home=a.home||{x:a.x,z:a.z}; if(!a.route){ const T=structById.get(a.target); if(a.state==='home'||!T) armyHome(a); else armyRoute(a,T.x,T.z); a.route=a.route||[[a.x,a.z]]; } }
   for(const a of armies) armySeq=Math.max(armySeq,a.id);
@@ -18278,14 +18279,17 @@ function applyMobs(list,gone,ts){
     let off=Infinity; for(const o of O) if(o[1]<off) off=o[1];
     MP.mobOff=off; if(MP.mobOffS===undefined) MP.mobOffS=off;
   }
-  for(const [id,died] of gone){ const m=MP.pups.get(id); if(!m) continue; MP.pups.delete(id); if(player.riding===m){ player.riding=null; } if(died) burst(m.x,m.y+1,m.z,m.fac&&facById[m.fac]?facById[m.fac].color:'#8a2a2a',14); m.dead=true; scene.remove(m.rig.g); }
-  for(const e of list){
+  for(const [id,died] of gone){ MP.pupQ.delete(id); const m=MP.pups.get(id); if(!m) continue; MP.pups.delete(id); if(player.riding===m){ player.riding=null; } if(died) burst(m.x,m.y+1,m.z,m.fac&&facById[m.fac]?facById[m.fac].color:'#8a2a2a',14); m.dead=true; scene.remove(m.rig.g); }
+  for(const e of list) pupEntry(e,ts,hasTs,now,false);
+}
+// (edits95) one entry of the host's message taken up: a new one waits in the queue with the newest sent of it, made by pupMake
+function pupEntry(e,ts,hasTs,now,make){
     const [id,ki,fac,x10,z10,f100,hp,bits,ex]=e, kind=MOB_KINDS[ki];
     let m=MP.pups.get(id);
     if(m&&(m.kind!==kind||m.dead)){ MP.pups.delete(id); if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } m=null; }
-    if(!m){ m=makePuppet(id,kind,fac,x10/10,z10/10,ex); if(!m) continue; }
+    if(!m){ if(!make){ MP.pupQ.set(id,[e,ts,hasTs]); return; } m=makePuppet(id,kind,fac,x10/10,z10/10,ex); if(!m) return; }
     m.seen=now;
-    if(player.riding===m) continue;
+    if(player.riding===m) return;
     m.tx=x10/10; m.tz=z10/10; m.tface=f100/100;
     if(hasTs){ const S=m.snaps||(m.snaps=[]), last=S[S.length-1];
       if(!last||ts>last.t){ if(last&&ts-last.t>600) S.length=0; S.push({t:ts,x:m.tx,y:0,z:m.tz,f:m.tface}); if(S.length>6) S.shift(); } }
@@ -18297,8 +18301,10 @@ function applyMobs(list,gone,ts){
     if(kind==='horse'&&ex){ m.owner=ex[1]||undefined; if(m.rig.saddle) m.rig.saddle.visible=m.tamed; }
     if(kind==='dragon'&&ex){ m.ty=ex[1]/10; m.age=ex[2]/10; m.flying=!!ex[3]; }
     if(kind==='soldier'&&Array.isArray(ex)&&ex[0]&&!m.troop){ m.troop=true; m.lord=String(ex[0]); m.archer=!!ex[1]; m.slot=ex[2]|0; m.myTroop=m.lord===MY_ID; m.role='guard'; m.traffic=true; }
-  }
 }
+// (edits95) the host's people new to this page, made while the frame has time (edits94's share), first come first made
+function pupMake(){ const now=performance.now();
+  for(const [id,q] of MP.pupQ){ if(!appearOk()) return; MP.pupQ.delete(id); const t=performance.now(); pupEntry(q[0],q[1],q[2],now,true); appearMade(t); } }
 // mirrored people and animals glide toward where the host says they are
 function pupStep(m,dt){
   m.hurt-=dt; m.swing=Math.max(0,(m.swing||0)-dt/0.32);
@@ -18646,14 +18652,14 @@ function loadShared(world,mine,guest){
   if(!player.fac){ const F=factions.find(f=>f.ruler===MY_ID&&!f.fallen&&isFounded(f)); if(F) player.fac=F.id; }
   setRigColors(player.rig,player.fac);
   MP.offers=world.offers||[];
-  MP.sent=new Map(); MP.facSent=new Map(); MP.roadsSent=roads.length; MP.roadSeen=new Set(roads.map((r,i)=>i)); MP.rdQ=[]; MP.rdJob=null; MP.pups.clear(); MP.gone=[];
+  MP.sent=new Map(); MP.facSent=new Map(); MP.roadsSent=roads.length; MP.roadSeen=new Set(roads.map((r,i)=>i)); MP.rdQ=[]; MP.rdJob=null; MP.pups.clear(); MP.pupQ.clear(); MP.gone=[];
 }
 function leaveShared(){
   if(!net.active) return;
   saveMine(); if(net.isHost) saveWorld();
   if(MP.room) MP.room.presence({w:null,x:null,py:null,z:null,h:null,s:null}).catch(()=>{});
   for(const a of MP.avatars.values()) removeAvatar(a);
-  MP.avatars.clear(); net.avatars=[]; MP.pups.clear(); MP.chat=[];
+  MP.avatars.clear(); net.avatars=[]; MP.pups.clear(); MP.pupQ.clear(); MP.chat=[];
   net.active=false; net.isHost=true; MP.inWorld=false; MY_ID='player'; MY_REALM='you'; MP.outbox=[]; MP.held=[];
   $('mp-list').hidden=true; $('chat').hidden=true; $('tags').innerHTML='';
 }
