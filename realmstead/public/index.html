@@ -5349,7 +5349,7 @@ function borderQuarrel(c,o){
   if(theirs) setWar(A.id,B.id,true); else setWar(B.id,A.id,true);
 }
 // when a capital rises a tier its city grows: new homes on the outer plots, a grander palace
-function growCity(c){ if(growJob){ if(running&&GEN>=9&&CITIES.includes(c)){ if(!growQ.includes(c)) growQ.push(c); return; } growStep(1e9); } c.capNow=true; if(GEN>=14) mtnBefore(c);
+function growCity(c){ if(growJob){ if(running&&GEN>=9&&CITIES.includes(c)){ if(!growQ.includes(c)) growQ.push(c); return; } growStep(1e9); } c.capNow=true; if(mtnLay) mtnLayStep(1e9); if(GEN>=14) mtnBefore(c);
   // during play the new town is laid out a few milliseconds each frame on a copy of the city (its own colliders and
   // height cache, put in place only while it is being worked on), and swapped in whole once it is done
   if(running&&GEN>=9&&CITIES.includes(c)){ const grid=new Map(); for(const [k,L] of cityGrid) grid.set(k,L.slice()); const n=Object.create(c);
@@ -9484,7 +9484,7 @@ function baseReset(seed){ WAR.known=null; WAR.near=false;
   edits.clear(); editCols.clear(); featCols.clear(); regGen.clear(); regReady.clear(); psCache.clear(); features=[]; NOFEAT=[]; blocks.clear(); blocksDirty=true; roadH.clear(); claimCache.v=-1;
   clearCities(); caves23Clear();
   colony=newColony(); skills=newSkills(); terra.clear(); paths.clear(); flowCache.clear(); foam.length=0;
-  bridgesClear(); roads=[]; trails.clear(); roadQueue=[]; relayJob=null; crownFac=null; discReset(); BIGMAP.roadKey=''; caravanQueue=[]; routeCache.clear(); peaks=[]; roadJoinRounds=0; roadSpurs=false; roadsSmoothed=false; smoothJob=null; smoothFull=true; smoothZ=null; roadJoinTried=new Set(); FAR=[]; GREAT=null; UNION=null;
+  bridgesClear(); roads=[]; trails.clear(); roadQueue=[]; relayJob=null; mtnLay=null; crownFac=null; discReset(); BIGMAP.roadKey=''; caravanQueue=[]; routeCache.clear(); peaks=[]; roadJoinRounds=0; roadSpurs=false; roadsSmoothed=false; smoothJob=null; smoothFull=true; smoothZ=null; roadJoinTried=new Set(); FAR=[]; GREAT=null; UNION=null;
   for(const n of [...INNS,...DOCKS]) if(n.mesh) scene.remove(n.mesh); INNS=[]; DOCKS=[]; innJob=null; innGrid=new Map(); if(player&&player.boat){ player.boat=null; } if(boatMesh) boatMesh.visible=false; JOBRT.clear();
   time=0.1; timeSpeed=1; SB.key='';
   weather={kind:'clear',until:0.3,amt:0};
@@ -11814,6 +11814,7 @@ function realmsGrow(day){
   }
 }
 function foundTown(f,cap){
+  if(mtnLay) mtnLayStep(1e9);   // (edits89) the shelves of a mountain path being laid, all cut before a town is placed
   const kind=cap.tier>=12?'town':'village', K=cityK(kind);
   for(let tr=0;tr<6;tr++){
     // (world version 14) clear of the capital's own ground and of every other town's: two levelled grounds never meet in a cliff
@@ -13724,6 +13725,7 @@ function flat25(x,z,ry,hx,hz){ const cs=Math.cos(ry), sn=Math.sin(ry); let a=1e9
 // ================= trails and caravans =================
 // trails are grid points marked as worn earth; roads are the polylines between towns
 const trails=new Set(), routeCache=new Map(); let roads=[], roadQueue=[], caravanQueue=[];
+let mtnLay=null;   // (edits89) a mountain path being laid: its laying (addRoadGen), its points and its job
 const RS=4, DIRS8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 class Heap{ constructor(){ this.a=[]; } get size(){ return this.a.length; }
   push(v){ const a=this.a; a.push(v); let i=a.length-1; while(i>0){ const p=(i-1)>>1; if(a[p][0]<=a[i][0]) break; [a[p],a[i]]=[a[i],a[p]]; i=p; } }
@@ -14101,7 +14103,8 @@ function* flattenRoadGen(pts,touched,mtn,hsIn,force,BSin){   // (edits73) a slic
   // the squares touched are noted in the order they were first touched. The road is taken 64 segments at a time, which
   // gives the same answers, since a later piece's visits all came after an earlier piece's)
   const NS=pts.length-1, SHM=SH*SH*(1+1e-9)+1e-9, pad=force?3:10;
-  for(let s0=0;s0<NS;s0+=64){ const s1=Math.min(NS,s0+64), B=flatBuf('B',(s1-s0)*4); let I0=Infinity,I1=-Infinity,J0=Infinity,J1=-Infinity,NV=0;
+  const PS=mtn?16:64;   // (edits89) a mountain path's shelves 16 segments a slice
+  for(let s0=0;s0<NS;s0+=PS){ const s1=Math.min(NS,s0+PS), B=flatBuf('B',(s1-s0)*4); let I0=Infinity,I1=-Infinity,J0=Infinity,J1=-Infinity,NV=0;
     for(let k=s0;k<s1;k++){ const ax=pts[k][0], az=pts[k][1], bx=pts[k+1][0], bz=pts[k+1][1], q=(k-s0)*4;
       const i0=Math.floor((Math.min(ax,bx)-SH)/CELL), i1=Math.ceil((Math.max(ax,bx)+SH)/CELL), j0=Math.floor((Math.min(az,bz)-SH)/CELL), j1=Math.ceil((Math.max(az,bz)+SH)/CELL);
       B[q]=i0; B[q+1]=i1; B[q+2]=j0; B[q+3]=j1; NV+=(i1-i0+1)*(j1-j0+1); if(i0<I0) I0=i0; if(i1>I1) I1=i1; if(j0<J0) J0=j0; if(j1>J1) J1=j1; }
@@ -14147,7 +14150,7 @@ function* flattenRoadGen(pts,touched,mtn,hsIn,force,BSin){   // (edits73) a slic
   psCache.clear();
 }
 function addRoad(pts,from,mtn,hs,asIs){ const g=addRoadGen(pts,from,mtn,hs,asIs); let x; while(!(x=g.next()).done); return x.value; }
-function* addRoadGen(pts,from,mtn,hs,asIs){ const r={pts,from}; if(mtn) r.mtn=1; if(hs) r.hs=hs; roads.push(r); yield* markTrailGen(pts,!!mtn,hs,asIs); routeCache.clear(); if(!mtn&&!smoothFull&&!net.guest()) roadsDirty(null,pts); return r; }
+function* addRoadGen(pts,from,mtn,hs,asIs,pk){ const r={pts,from}; if(mtn) r.mtn=1; if(hs) r.hs=hs; if(pk) r.pk=pk; roads.push(r); yield* markTrailGen(pts,!!mtn,hs,asIs); routeCache.clear(); if(!mtn&&!smoothFull&&!net.guest()) roadsDirty(null,pts); return r; }
 // ---- the great peaks, and the winding paths cut up them ----
 // summits are found from the seed alone; the highest of them hold dragon nests
 let peaks=[];
@@ -14657,7 +14660,15 @@ function joinRoadNetwork(){
     if(best){ const a=CITIES[best[0]].anchor, b=CITIES[best[1]].anchor; roadQueue.push({x:a.x,z:a.z,tx:b.x,tz:b.z,join:GEN>=13?1:undefined}); } }
   return true;
 }
+// (edits89) a slice of the mountain path being laid, then the next while time is left (one at the least); true once it is down
+function mtnLayStep(ms){ const L=mtnLay, t0=performance.now();
+  for(;;){ if(L.g.next().done) break; if(performance.now()-t0>=ms) return false; }
+  mtnLay=null; const pts=L.pts, job=L.job; roadQueue.push({x:pts[0][0],z:pts[0][1],foot:1});
+  // the four highest peaks hold dragon nests at the top of their paths
+  const rank=peaks.slice().sort((a,b)=>b.h-a.h).findIndex(p=>p.x===job.x&&p.z===job.z); if(rank>=0&&rank<4) placeNest(job,pts[pts.length-1]);
+  return true; }
 function processRoads(budgetMs){
+  if(mtnLay){ const t=performance.now(); if(!mtnLayStep(budgetMs)) return; budgetMs-=performance.now()-t; }   // (edits89) a mountain path being laid: nothing else until it is down
   if(relayJob){ relayStep(budgetMs); return; }   // a grown town's roads are being laid again: nothing else until that is done
   if(smoothJob){ smoothStep(budgetMs); return; }   // and the same while the roads are being eased
   const t0=performance.now(), PENDING={};
@@ -14675,9 +14686,8 @@ function processRoads(budgetMs){
     if(job.mtn){
 
       const mp=search(job,()=>mtnRouteGen(job)); if(mp===PENDING){ roadQueue.unshift(job); break; } const pts=mp&&mp.pts;
-      if(pts&&pts.length>3){ addRoad(pts,null,true,mp.hs).pk=[job.x,job.z,job.h]; roadQueue.push({x:pts[0][0],z:pts[0][1],foot:1});
-        // the four highest peaks hold dragon nests at the top of their paths
-        const rank=peaks.slice().sort((a,b)=>b.h-a.h).findIndex(p=>p.x===job.x&&p.z===job.z); if(rank>=0&&rank<4) placeNest(job,pts[pts.length-1]); }
+      // (edits89) laid a slice at a time from here, in what is left of the road job's time (mtnLayStep)
+      if(pts&&pts.length>3){ mtnLay={g:addRoadGen(pts,null,true,mp.hs,undefined,[job.x,job.z,job.h]),pts,job}; if(!mtnLayStep(budgetMs-(performance.now()-t0))) return; }
       continue;
     }
     if(GEN>=23){ if(search(job,()=>road23Gen(job))===PENDING){ roadQueue.unshift(job); break; } continue; }
@@ -16697,6 +16707,7 @@ function writeSlot(id,data){
   })();
 }
 function serialize(){
+  if(mtnLay) mtnLayStep(1e9);   // (edits89) a mountain path being laid is saved whole
   const harvested=[];
   for(const c of chunks.values()){ if(!c.objs) continue; const list=[]; c.objs.forEach((o,i)=>{ if(!o.alive&&!o.cleared) list.push([i,r2(o.respawnAt||0)]); }); if(list.length) harvested.push([c.cx,c.cz,list]); }
   for(const ph of pendingHarvest.values()) harvested.push([ph.cx,ph.cz,ph.list]);
@@ -17946,6 +17957,7 @@ function becomeGuest(){
   net.isHost=false;
   const now=performance.now();
   for(const m of mobs){ if(m.dead||m.kind==='citizen'||m.pup||!m.id) continue; m.pup=true; m.tx=m.x; m.tz=m.z; m.tface=m.face; m.seen=now; m.netMoving=false; if(m.kind==='villager') m.jobId=m.job?m.job.id:0; MP.pups.set(m.id,m); }
+  if(mtnLay) mtnLayStep(1e9);   // (edits89) a mountain path being laid, laid whole on this page before it hands the world over
   caravanQueue=[]; roadQueue=[];
   sendPresence(true);
 }
