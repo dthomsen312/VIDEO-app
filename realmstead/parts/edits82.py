@@ -17,7 +17,7 @@
 # next layout, so making them no longer marks the whole forest to be laid out again unless they were laid out already
 # (`buildObjMeshes`: a square made again). Everything else lays it out as before: a square's plants changed, the far
 # forest's reach moved, its new squares (shown together, at most 0.3 s late), the camera's walk (2.5 m in a quiet frame, 6 m
-# in a busy one), winter's bare trees, and never two frames running. The same walk: 63 layouts in 1200 frames, every square
+# in a busy one), winter's bare trees, and never two frames running. The same walk: 66 layouts in 1200 frames, every square
 # in view drawn.
 
 r("const FOREST={m:{},dirty:true,x:1e9,y:0,z:1e9,key:0};",

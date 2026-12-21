@@ -3051,8 +3051,13 @@ FARL.mat=toonMat({vertexColors:true});
 FARL.mat.onBeforeCompile=sh=>{ landShader(sh); Object.assign(sh.uniforms,FARL.U); sh.fragmentShader='uniform sampler2D mask; uniform vec2 maskO; uniform float maskS;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n{ vec2 mu=(vClayP.xz-maskO)/maskS; if(mu.x>0.0&&mu.y>0.0&&mu.x<1.0&&mu.y<1.0&&texture2D(mask,mu).r>0.5) discard; }'); };
 FARL.mat.customProgramCacheKey=()=>'farland';
 const farRingR=i=>FARL.R0*Math.pow(FARL.R1/FARL.R0,i/(FARL.RINGS-1));
+// (edits83) the rings knit into one surface, the same for every far land, wound so each face looks up (v123): made once
+FARL.IDX=(()=>{ const S=FARL.SEG, I=new Uint16Array((FARL.RINGS-1)*S*6); let o=0;
+  for(let i=0;i<FARL.RINGS-1;i++) for(let j=0;j<S;j++){ const a=i*S+j, b=i*S+(j+1)%S, c=(i+1)*S+j, d=(i+1)*S+(j+1)%S;
+    if(i%2){ I[o++]=a; I[o++]=d; I[o++]=c; I[o++]=a; I[o++]=b; I[o++]=d; } else { I[o++]=a; I[o++]=b; I[o++]=c; I[o++]=b; I[o++]=d; I[o++]=c; } }
+  return I; })();
 function farLandStart(cx,cz){
-  const n=FARL.RINGS*FARL.SEG+1; FARL.job={cx,cz,k:0,n,pos:new Float32Array(n*3),col:new Float32Array(n*3),grow:new Float32Array(n)};
+  const n=FARL.RINGS*FARL.SEG+1; FARL.job={cx,cz,k:0,n,pos:new Float32Array(n*3),col:new Float32Array(n*3),grow:new Float32Array(n),nrm:new Float32Array(n*3),f:0,nd:false};
 }
 function farLandStep(ms){
   const J=FARL.job; if(!J) return; const t0=performance.now();
@@ -3067,13 +3072,25 @@ function farLandStep(ms){
     }
   }
   if(J.k<J.n) return;
-  // done: knit the rings into one surface and swap it in
-  const idx=[], S=FARL.SEG;
-  // (v123) wound so each face looks up: they had all faced down, so the far land was lit from underneath and its hills were drawn by their far, inner sides
-  for(let i=0;i<FARL.RINGS-1;i++) for(let j=0;j<S;j++){ const a=i*S+j, b=i*S+(j+1)%S, c=(i+1)*S+j, d=(i+1)*S+(j+1)%S; if(i%2){ idx.push(a,d,c,a,b,d); } else { idx.push(a,b,c,b,d,c); } }
-  // (v123) each facet takes the light for itself (no smoothed normals): a far mountain shows a lit side and a shaded side instead of standing as one flat cream shape
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(J.pos,3)); g.setAttribute('color',new THREE.BufferAttribute(J.col,3)); g.setAttribute('grow',new THREE.BufferAttribute(J.grow,1)); g.setIndex(idx); const gf=g; gf.computeVertexNormals(); gf.computeBoundingSphere();
-  if(!FARL.mesh){ FARL.mesh=new THREE.Mesh(gf,FARL.mat); FARL.mesh.frustumCulled=false; scene.add(FARL.mesh); } else { FARL.mesh.geometry.dispose(); FARL.mesh.geometry=gf; }
+  // (edits83) done: its light worked out a slice at a time, as three.js's computeVertexNormals works it out (each face's cross
+  // product added to its corners in the faces' order, each sum kept in 32 bits, then each corner's made one long), then swapped
+  // in whole. In one go, with the rings knit afresh, it was the job's last frame: 5 to 16 ms
+  const I=FARL.IDX, P=J.pos, N=J.nrm, nf=I.length/3;
+  while(J.f<nf){ if(performance.now()-t0>=ms) return;
+    for(let q=0;q<256&&J.f<nf;q++,J.f++){ const i=J.f*3, a=I[i]*3, b=I[i+1]*3, c=I[i+2]*3;
+      const bx=P[b], by=P[b+1], bz=P[b+2], cbx=P[c]-bx, cby=P[c+1]-by, cbz=P[c+2]-bz, abx=P[a]-bx, aby=P[a+1]-by, abz=P[a+2]-bz;
+      const x=cby*abz-cbz*aby, y=cbz*abx-cbx*abz, z=cbx*aby-cby*abx;
+      const ax=N[a]+x, ay=N[a+1]+y, az=N[a+2]+z, bx2=N[b]+x, by2=N[b+1]+y, bz2=N[b+2]+z, cx=N[c]+x, cy=N[c+1]+y, cz=N[c+2]+z;
+      N[a]=ax; N[a+1]=ay; N[a+2]=az; N[b]=bx2; N[b+1]=by2; N[b+2]=bz2; N[c]=cx; N[c+1]=cy; N[c+2]=cz; } }
+  // each corner's made one long, then the swap, each a step of its own (made at once, behind the loading card, all in one)
+  const once=ms>=1e6;
+  if(!J.nd){ if(!once&&performance.now()-t0>0.25) return;
+    for(let i=0;i<N.length;i+=3){ const x=N[i], y=N[i+1], z=N[i+2], k=1/(Math.sqrt(x*x+y*y+z*z)||1); N[i]=x*k; N[i+1]=y*k; N[i+2]=z*k; }
+    J.nd=true; if(!once) return; }
+  if(!once&&performance.now()-t0>0.25) return;
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(J.pos,3)); g.setAttribute('color',new THREE.BufferAttribute(J.col,3)); g.setAttribute('grow',new THREE.BufferAttribute(J.grow,1));
+  g.setAttribute('normal',new THREE.BufferAttribute(N,3)); g.setIndex(new THREE.BufferAttribute(I,1)); g.computeBoundingSphere();
+  if(!FARL.mesh){ FARL.mesh=new THREE.Mesh(g,FARL.mat); FARL.mesh.frustumCulled=false; scene.add(FARL.mesh); } else { FARL.mesh.geometry.dispose(); FARL.mesh.geometry=g; }
   FARL.mesh.position.set(J.cx,0,J.cz); FARL.cx=J.cx; FARL.cz=J.cz; FARL.job=null;
 }
 function farLandTick(px,pz){
@@ -3084,6 +3101,12 @@ function farLandTick(px,pz){
   D.fill(0);
   for(let dz=-7;dz<=7;dz++) for(let dx=-7;dx<=7;dx++){ const cx=pcx+M/2+dx, cz=pcz+M/2+dz, c=chunks.get(ck(cx,cz)); if(c&&c.terrain&&c.group&&c.group.visible!==false){ const o=((cz-pcz)*M+(cx-pcx))*4; D[o]=255; } }
   FARL.maskTex.needsUpdate=true; FARL.U.maskO.value.set(pcx*CHUNK,pcz*CHUNK);
+}
+// (edits83) the far land made at once round the player: behind the loading card, so play begins with the horizon there
+function farLandNow(){
+  if(!player) return; const px=player.x, pz=player.z;
+  if(FARL.mesh&&!FARL.job&&Math.hypot(px-FARL.cx,pz-FARL.cz)<=220) return;
+  farLandStart(Math.round(px/24)*24,Math.round(pz/24)*24); farLandStep(1e9);
 }
 function farLandReset(){ if(FARL.mesh){ scene.remove(FARL.mesh); FARL.mesh.geometry.dispose(); FARL.mesh=null; } FARL.job=null; FARL.cx=FARL.cz=1e9; }
 let gJob=null;
@@ -19074,7 +19097,7 @@ function startGame(setup,msg){
   // building a new world takes some seconds: a loading card shows meanwhile (the world is made just after it paints)
   requestLock(); $("loading").hidden=false;
   return new Promise(done=>
-  setTimeout(()=>{ const _ts=performance.now(); try{ setup(); try{ rebuildWalls(); }catch(e){ console.error(e); } } finally { titleFresh=false; $('loading').hidden=true; PROF.total=performance.now()-_ts; }
+  setTimeout(()=>{ const _ts=performance.now(); try{ setup(); try{ rebuildWalls(); }catch(e){ console.error(e); } try{ farLandNow(); }catch(e){ console.error(e); } } finally { titleFresh=false; $('loading').hidden=true; PROF.total=performance.now()-_ts; }
     hideOverlay('title'); $('hud').hidden=false; running=true; paused=false; autosaveTimer=120;
     QUAL.clock=0; QUAL.slow=QUAL.easy=0; QUAL.chk=0;   // (v124) a fresh start for the drawing-size steps: no verdict in a world's first seconds (see qualityTick)
     if(msg) note(msg,'#d8ae57',true);
