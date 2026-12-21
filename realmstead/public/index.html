@@ -3217,39 +3217,53 @@ const TRK={1:['trunk','trunkB','trunkC'],2:'trunkP',6:'trunkW',7:'trunkD',15:'pa
 const hasTrunk=o=>TRK[o.t]!==undefined;
 function trunkKey(o){ const k=TRK[o.t]; return o.t===TREE?(meshKey(o)==='mapl'?'trunkM':k[o.var||0]):k; }
 const BARE=new Set(['dec','decB','decC','mapl','birch']), FARM={R:13,q:[],at:''}, CHW={far:false,gms:0,dran:false,gNear:false,n:0,fs:''};
-const FOREST={m:{},dirty:true,x:1e9,y:0,z:1e9,key:0};
+const FOREST={m:{},dirty:true,x:1e9,y:0,z:1e9,key:0,mh:0.16,mu:0.05,md:0};
 function plantView(c,k,n){ const A=c.objM[k]=new Float32Array(n*16), C=c.objC[k]=new Float32Array(n*3).fill(1); return {visible:true,setMatrixAt(i,m){ A.set(m.elements,i*16); FOREST.dirty=true; },setColorAt(i,q){ C[i*3]=q.r; C[i*3+1]=q.g; C[i*3+2]=q.b; FOREST.dirty=true; },instanceMatrix:{set needsUpdate(v){}},instanceColor:{set needsUpdate(v){}},dispose(){}}; }
 function buildObjMeshes(c){
-  const cnt={}; for(const o of c.objs){ if(hasTrunk(o)){ const k=trunkKey(o); o.ti=cnt[k]||0; cnt[k]=o.ti+1; } const mk=meshKey(o); if(mk){ o.mi=cnt[mk]||0; cnt[mk]=o.mi+1; } }
+  const d0=FOREST.dirty, cnt={}; for(const o of c.objs){ if(hasTrunk(o)){ const k=trunkKey(o); o.ti=cnt[k]||0; cnt[k]=o.ti+1; } const mk=meshKey(o); if(mk){ o.mi=cnt[mk]||0; cnt[mk]=o.mi+1; } }
   c.objCnt=cnt; c.objM={}; c.objC={}; c.meshes={}; c.farM=null; for(const k in cnt) c.meshes[k]=plantView(c,k,cnt[k]);
-  for(const o of c.objs) writeObj(o); c.objKey=null; colorObjs(c); FOREST.dirty=true; }
+  for(const o of c.objs) writeObj(o); c.objKey=null; colorObjs(c); FOREST.dirty=d0||c.fl===1; }
 // the trees of a square too far off to walk in yet: only where they stand, how big, what colour
 function farPlants(c){ chunkAt(c.cx,c.cz); const L=[]; for(const o of c.objs) if(o.alive&&hasTrunk(o)) L.push(o); const M=new Float32Array(L.length*16), C=new Float32Array(L.length*3), K=[]; L.forEach((o,i)=>{ const m=objMatrix(o,'main'); M.set(m.elements,i*16); M[i*16+13]-=1.2; const mk=meshKey(o); if(o.t===TREE||o.t===BIRCH||o.t===PINE) canopyColor(o,tmpC); else tmpC.copy(CROWN_C[o.t]||TRUNK_COL[7]); C[i*3]=tmpC.r; C[i*3+1]=tmpC.g; C[i*3+2]=tmpC.b; K.push([mk,trunkKey(o)]); }); c.farM={n:L.length,M,C,K,key:SB.key}; c.objs0=true; }
 const CROWN_C={15:new THREE.Color('#6f9a3e'),16:new THREE.Color('#3f7a30'),18:new THREE.Color('#86a455'),19:new THREE.Color('#86963f')};
 function farForest(px,pz,ms){ CHW.far=false; CHW.gms=0; CHW.dran=false; CHW.gNear=false; CHW.fs=''; FARM.fr=(FARM.fr||0)+1; const pcx=Math.floor(px/CHUNK), pcz=Math.floor(pz/CHUNK), R=QUAL.lvl>=2?8:FARM.R, at=pcx+','+pcz+','+R+','+SEED; if(FARM.at!==at){ FARM.at=at; FARM.q=[]; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ const d=x*x+z*z; if(d<=R*R) FARM.q.push([d,pcx+x,pcz+z]); } FARM.q.sort((a,b)=>a[0]-b[0]); FARM.pc=[pcx,pcz,R]; for(const c of chunks.values()) if(c.farM&&(Math.abs(c.cx-pcx)>R+2||Math.abs(c.cz-pcz)>R+2)){ c.farM=null; } FOREST.dirty=true; }
   if(running){ if((gJob||dJob)&&(FARM.wait=(FARM.wait||0)+1)<90) return; FARM.wait=0; }
   const t0=performance.now(); while(FARM.q.length&&performance.now()-t0<ms){ const [d,x,z]=FARM.q.shift(); let c=chunks.get(ck(x,z)); if(c&&(c.group||(c.farM&&c.farM.key===SB.key))) continue; if(d<=LOAD_R*LOAD_R&&!running) continue; c=chunkAt(x,z); if(!c.center0) c.center0=new THREE.Vector3((x+0.5)*CHUNK,groundAt((x+0.5)*CHUNK,(z+0.5)*CHUNK),(z+0.5)*CHUNK); const had=!!c.farM; farPlants(c); if(running&&!had){ c.farM.pend=1; FOREST.madeFr=FARM.fr; CHW.far=true; break; } FOREST.dirty=true; } }
+// (edits82) the camera's view widened by FOREST.mh to each side, FOREST.mu up and FOREST.md down: the land the forest is laid out for
+const FVIEW={P:new THREE.Matrix4(),M:new THREE.Matrix4(),F:new THREE.Frustum()};
+function forestView(){
+  const C=camera, n=C.near, tv=Math.tan(THREE.MathUtils.DEG2RAD*0.5*C.fov)/(C.zoom||1), th=tv*C.aspect;
+  const a=Math.atan(tv), H=Math.tan(Math.min(1.45,Math.atan(th)+FOREST.mh)), U=Math.tan(Math.min(1.45,a+FOREST.mu)), D=Math.tan(Math.min(1.45,a+FOREST.md));
+  FVIEW.P.makePerspective(-n*H,n*H,n*U,-n*D,n,C.far); FVIEW.M.multiplyMatrices(FVIEW.P,C.matrixWorldInverse); FVIEW.F.setFromProjectionMatrix(FVIEW.M);
+  return FVIEW.F; }
 function forestSync(){
-  const cp=camera.position, F=FOREST; let key=0, pend=0; const bare=SB.w>=0.5, now=performance.now();
-  // (edits48) the key is a sum, so a far square shown late adds what it would have added in its turn; a far square made in
-  // play waits (pend) and is shown with the others made meanwhile, at the next layout or 0.3 s after the last
-  const fk=c=>(((c.cx*73856093)^(c.cz*19349663))+c.fv*83492791)|0;
-  for(const c of chunks.values()){ if(!c.group){ if(c.farM){ if(c.farM.pend){ pend++; c.fv=0; continue; } tmpSphere.center.copy(c.center0); tmpSphere.radius=CHUNK*0.8+22; c.fv=frustum.intersectsSphere(tmpSphere)?2:0; } else c.fv=0; } if(c.fv) key=(key+fk(c))|0; }
+  const cp=camera.position, F=FOREST; let need=0, pend=0; const bare=SB.w>=0.5, now=performance.now();
+  // (edits48) a far square made in play waits (pend) and is shown with the others made meanwhile, at the next layout or 0.3 s
+  // after the last. (edits82) What is laid out is the land in a wider view (forestView), each square keeping what it was laid
+  // out as (c.fl: 2 its far trees, 1 its own, 0 none); the forest is laid out again for the view only when a square in the
+  // camera's own view (c.fv) is not laid out as it is now
+  for(const c of chunks.values()){
+    if(!c.group){ if(c.farM){ if(c.farM.pend){ pend++; c.fv=0; continue; } tmpSphere.center.copy(c.center0); tmpSphere.radius=CHUNK*0.8+22; c.fv=frustum.intersectsSphere(tmpSphere)?2:0; } else c.fv=0; }
+    if(c.fv&&c.fl!==c.fv) need++; }
   const mv=Math.abs(cp.x-F.x)+Math.abs(cp.z-F.z), flush=pend>0&&now-(F.t||0)>300&&F.madeFr!==FARM.fr;
-  if(!flush&&!F.dirty&&key===F.key&&mv<2.5&&bare===F.bare) return;
-  if(!flush&&!F.dirty&&key===F.key&&bare===F.bare&&mv<6&&(CHW.gms>2||CHW.dran||CHW.far)) return;   // the walk alone waits for a quiet frame
+  if(!flush&&!F.dirty&&!need&&mv<2.5&&bare===F.bare) return;
+  if(!flush&&!F.dirty&&!need&&bare===F.bare&&mv<6&&(CHW.gms>2||CHW.dran||CHW.far)) return;   // the walk alone waits for a quiet frame
   if(bare===F.bare&&F.lastFr===FARM.fr-1) return;   // never two frames running: what came up meanwhile is laid out together a frame later
-  if(pend) for(const c of chunks.values()) if(!c.group&&c.farM&&c.farM.pend){ c.farM.pend=0; tmpSphere.center.copy(c.center0); tmpSphere.radius=CHUNK*0.8+22; c.fv=frustum.intersectsSphere(tmpSphere)?2:0; if(c.fv) key=(key+fk(c))|0; }
-  CHW.fs=flush?'flush':F.dirty?'dirty':key!==F.key?'key':bare!==F.bare?'bare':'walk';
-  F.dirty=false; F.key=key; F.t=now; F.lastFr=FARM.fr; F.x=cp.x; F.z=cp.z; F.bare=bare;
+  const OF=forestView();
+  for(const c of chunks.values()){ let l=0;
+    if(!c.group){ if(c.farM){ c.farM.pend=0; tmpSphere.center.copy(c.center0); tmpSphere.radius=CHUNK*0.8+22; l=c.fv||OF.intersectsSphere(tmpSphere)?2:0; } }
+    else { tmpSphere.center.copy(c.center); tmpSphere.radius=c.radius+30; l=c.fv||OF.intersectsSphere(tmpSphere)?1:0; }
+    c.fl=l; }
+  CHW.fs=flush?'flush':F.dirty?'dirty':need?'key':bare!==F.bare?'bare':'walk';
+  F.dirty=false; F.key=(F.key+1)|0; F.t=now; F.lastFr=FARM.fr; F.x=cp.x; F.z=cp.z; F.bare=bare;
   const q=QUAL.lvl>=4?0.5:QUAL.lvl>=2?0.6:QUAL.lvl===1?0.8:1, D0=(26*q)**2, D1=(62*q)**2, D2=(170*q)**2, cnt=F.cnt||(F.cnt={}), L=F.list||(F.list=[]); for(const k in cnt) cnt[k]=0; L.length=0;
   // count first, then fill
-  for(const c of chunks.values()){ if(!c.fv) continue; if(c.fv===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))){ const ka=flk(a)[3]; cnt[ka]=(cnt[ka]||0)+1; } if(b){ const kb=flk(b)[3]; cnt[kb]=(cnt[kb]||0)+1; } } continue; }
+  for(const c of chunks.values()){ if(!c.fl) continue; if(c.fl===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))){ const ka=flk(a)[3]; cnt[ka]=(cnt[ka]||0)+1; } if(b){ const kb=flk(b)[3]; cnt[kb]=(cnt[kb]||0)+1; } } continue; }
     for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], n=c.objCnt[k], G=FLORA[k]||GLOD[k], nl=G?G.length:1; if(!v||!v.visible) continue; const lv=c.lod&&c.lod[k]&&c.lod[k].length===n?c.lod[k]:((c.lod||(c.lod={}))[k]=new Int8Array(n));
       const LK=flk(k); for(let i=0;i<n;i++){ const o=i*16; if(M[o+5]===0&&M[o]===0&&M[o+2]===0){ lv[i]=-1; continue; } const dx=M[o+12]-cp.x, dz=M[o+14]-cp.z, dy=M[o+13]-cp.y, s=Math.max(0.6,M[o+5]), d=(dx*dx+dz*dz+dy*dy)/(s*s); const l=Math.min(nl-1,d<D0?0:d<D1?1:d<D2?2:3); lv[i]=l; const kk=LK[l]; cnt[kk]=(cnt[kk]||0)+1; } } }
   const at=F.at||(F.at={}); for(const kk in cnt){ at[kk]=0; const n=cnt[kk]; let m=F.m[kk]; if(n&&(!m||m.instanceMatrix.count<n)){ if(m){ scene.remove(m); m.dispose(); } const k=kk.slice(0,-1), l=+kk.slice(-1), G=FLORA[k], H=G||GLOD[k], cap=Math.ceil(n*1.35/32)*32; m=F.m[kk]=new THREE.InstancedMesh(H?H[l]:GEO[k],G?floraMat:vcMat,cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.frustumCulled=false; m.castShadow=l<2&&k!=='shroom'&&k!=='fiber'&&k!=='wheat'; m.receiveShadow=true; if(G) m.customDepthMaterial=floraDepth; scene.add(m); } if(m){ m.count=n; m.visible=n>0; } }
   const put=(kk,M,o,C,p)=>{ const m=F.m[kk], i=at[kk]++, A=m.instanceMatrix.array, B=m.instanceColor.array, a=i*16; for(let j=0;j<16;j++) A[a+j]=M[o+j]; B[i*3]=C[p]; B[i*3+1]=C[p+1]; B[i*3+2]=C[p+2]; };
-  for(const c of chunks.values()){ if(!c.fv) continue; if(c.fv===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))) put(flk(a)[3],f.M,i*16,f.C,i*3); if(b) put(flk(b)[3],f.M,i*16,GREY3,0); } continue; }
+  for(const c of chunks.values()){ if(!c.fl) continue; if(c.fl===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))) put(flk(a)[3],f.M,i*16,f.C,i*3); if(b) put(flk(b)[3],f.M,i*16,GREY3,0); } continue; }
     for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], C=c.objC[k], n=c.objCnt[k]; if(!v||!v.visible) continue; const lv=c.lod[k], LK=flk(k); for(let i=0;i<n;i++) if(lv[i]>=0) put(LK[lv[i]],M,i*16,C,i*3); } }
   for(const kk in cnt){ const m=F.m[kk]; if(m&&cnt[kk]){ m.instanceMatrix.needsUpdate=true; m.instanceColor.needsUpdate=true; m.instanceMatrix.updateRange.count=cnt[kk]*16; m.instanceColor.updateRange.count=cnt[kk]*3; } } }
 const GREY3=new Float32Array([0.85,0.85,0.85]);

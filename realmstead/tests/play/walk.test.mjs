@@ -49,7 +49,7 @@ async function sprint(secs, speed, yaw) {
         const t = performance.now(); __pump(1, 16.7); const ms = performance.now() - t;
         const W = R.CHW || {};
         out.push({ ms: +ms.toFixed(1), rebuilt: (d0 && !F.dirty) || x0 !== F.x || z0 !== F.z || k0 !== F.key,
-          ground: W.gms || 0, decor: !!W.dran, far: !!W.far, gNear: !!W.gNear, fs: W.fs || '' });
+          ground: W.gms || 0, decor: !!W.dran, far: !!W.far, gNear: !!W.gNear, fs: W.fs || '', mv: Math.abs(F.x - x0) + Math.abs(F.z - z0) });
       }
       return out;
     }, [Math.min(60, secs * 60 - i), speed, yaw]));
@@ -77,8 +77,9 @@ test('crossing into new land: the far forest, the ground, the grass and the fore
   const both = rows.filter(r => r.ground > 0 && r.decor && !r.gNear).length;
   assert.ok(rows.filter(r => r.ground > 0).length >= 20 && rows.filter(r => r.decor).length >= 20, 'little ground or grass was made: ' + JSON.stringify(info));
   assert.ok(both <= 3, both + ' frames made ground and grass both');
-  // the forest is laid out again for the camera's walk alone only in a frame the ground and grass left quiet
-  const walkBusy = rows.filter(r => r.fs === 'walk' && (r.ground > 2 || r.decor || r.far)).length;
+  // the forest is laid out again for the camera's walk alone only in a frame the ground and grass left quiet, until the camera
+  // has gone 6 m since the last layout (then in the frame it gets there: the plants' levels of detail must not lag further)
+  const walkBusy = rows.filter(r => r.fs === 'walk' && (r.ground > 2 || r.decor || r.far) && r.mv < 6).length;
   assert.ok(rows.filter(r => r.fs === 'walk').length >= 20, 'the forest was hardly laid out for the walk: ' + JSON.stringify(info));
   assert.ok(walkBusy <= 2, walkBusy + ' walk-only layouts in busy frames');
   // standing still, every far square in reach comes and is shown
