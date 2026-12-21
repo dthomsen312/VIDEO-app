@@ -17369,7 +17369,8 @@ function camWall(x,y,z,skip){
 let SUNLIT=0, DAYK=1, INDOOR_K=0;
 let FPK=0; const _fpT=new THREE.Vector3();   // (v163) how far the camera has gone into your eyes, 0 to 1 (see FPON)
 let camD=0, lookSeen=false, lookT=0, INPITCH=0;   // (v117) the camera boom's eased length; whether the look hint has done its job
-const JOB={t0:0,te:0,end:0,after:6,tgt:14,floor:2,stop:0};   // (edits69) a frame's start, when its jobs ended, their end time, the average time after them, its aim
+// (edits87) the aim 12 ms of a frame (it was 14), so what varies has room before a 60 Hz screen's 16.7
+const JOB={t0:0,te:0,end:0,after:6,tgt:12,floor:2,stop:0};   // (edits69) a frame's start, when its jobs ended, their end time, the average time after them, its aim
 function jobMs(nom,min){ if(!running||window.__noDraw) return nom; const now=performance.now(); if(!JOB.end) JOB.end=Math.max(JOB.t0+JOB.tgt-JOB.after,now+JOB.floor);
   const left=JOB.end-now; return left>=nom?nom:left>min?left:min; }
 const FRAME_MS={}; let rt0=0; const rtMark=k=>{ const n=performance.now(); if(k) FRAME_MS[k]=(FRAME_MS[k]||0)*0.9+(n-rt0)*0.1; rt0=n; };

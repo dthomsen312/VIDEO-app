@@ -7,6 +7,7 @@
 // after the jobs in the last frames), never more than before, and a full frame leaves the rest for a frame with time (edits69).
 // Machines differ, so the frames are measured with the frame's aim and without it, by turns in the same walk. And each slice of the
 // road job stops when its time is up: its searches gave the frame back only every 30 or 32 steps, so it ran past its time (edits70).
+// And the aim itself leaves room: at 14 ms of the 16.7 a frame has, what varies carried 9% of the frames past it; at 12 ms 3% (edits87).
 // Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then
 //      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 realmstead/tests/play/deadline.test.mjs
 import { test, before, after } from 'node:test';
@@ -69,6 +70,7 @@ after(async () => { if (browser) await browser.close(); });
 test('walking through a new world, the background work takes what the frame has left: far fewer frames miss a 60 Hz screen', { timeout: 900000 }, async () => {
   const on = walk.on.over / walk.on.n, off = walk.off.over / walk.off.n;
   assert.ok(on <= 0.75 * off, `with the frame's aim ${walk.on.over} of ${walk.on.n} frames over 16.7 ms, without it ${walk.off.over} of ${walk.off.n}`);
+  assert.ok(on <= 0.05, `with the frame's aim at most one frame in twenty over 16.7 ms (${walk.on.over} of ${walk.on.n})`);
   assert.ok(walk.on.p90 <= walk.off.p90 - 1, `the 90th frame ${walk.on.p90} ms with the frame's aim, ${walk.off.p90} ms without it`);
   assert.deepEqual(errors, []);
 });
