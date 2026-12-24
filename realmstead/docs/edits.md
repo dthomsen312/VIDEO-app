@@ -1049,3 +1049,19 @@ of the code you are about to touch; add one for each new edits file.
   shallow (the earth `kind` for any face of a dug cell more than 10 cm off the land as made; it was grass less than 0.6 m
   down). The aim (`aimRay`): from your eyes when the point 0.3 m ahead of them is already in the earth (in a pit it began
   inside the wall and dug level), and with the small downward tilt eased off as you look up, none at the top of your look.
+
+**edits117: rivers flow** (the owner, 20 December, the rendering list: "Flow map distortion ... Some of them are for
+  water, some of them are for the way that water interacts once it meets still water"). A map of the rivers' current
+  round the camera (`FLOWM`, `parts/flow.js`): 64 by 64 of `riverFlow`'s own 6 m cells (384 m across), a ring that rolls
+  with the camera, each texel holding the cell of the window that falls on it (`flowTick`: at most 1024 texels looked at
+  and half a millisecond a frame; `flowCell`): the current (R, G, to 4 m/s each way), river, still water at a river's
+  mouth (it carries half its river neighbours' current on) or neither (B), water or land (A). In the water shader (`tF`,
+  `uFC`), moving water carries its two near ripple layers downstream at the current's own pace, in two phases half a
+  cycle apart (1.67 s), each starting again while its weight is nil and the two crossed over, so the ripples run with the
+  river and never stretch where it bends; each pixel's phase is offset by the slow swell's texture, so the crossover is
+  not one beat across the water; the slow swell holds still there and counts half. Where a river runs out into still
+  water its current runs on and dies away over two cells, choppier (`sea`); foam flecks drift along the seam's middle
+  and over water faster than 2.3 m/s: each phase's wave crests are cut at a level and the two cross-faded (cut after the
+  cross-fade, they made regular blobs that pulse; streaks turned into the current's frame made fans, world coordinates
+  being hundreds of metres from the origin). Past the map's window (150 to 178 m out) and on ice the water is as before.
+  `FLOWM.read(i,j)` is the tests' view of a cell.
