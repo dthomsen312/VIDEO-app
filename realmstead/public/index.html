@@ -12288,8 +12288,8 @@ const JOBRT=new Map(), JR=j=>{ let r=JOBRT.get(j.id); if(!r) JOBRT.set(j.id,r={}
 function outlawFac(){ if(!facById[OUT]) facById[OUT]={id:OUT,name:'Outlaws',color:'#4a3e34',res:{},stock:{},tech:{},garrison:0,standing:0,grudges:{},outlaw:true}; return facById[OUT]; }
 const HUNT_ICON={wolf:'🐺',bear:'🐻',tiger:'🐅',lion:'🦁',snake:'🐍',boar:'🐗'};
 const JOB_ICON={deliver:'📦',hunt:'🐺',bandits:'⚔',bounty:'🎯',gather:'🧺',tourney:'🏆',race:'🐎',envoy:'✉',joust:'🛡',rescue:'🔓',escort:'🛒',lost:'✨'};
-const GOODS=['wood','stone','iron','coal','grain','fiber','meat','bread','planks','bricks','silver','gold','fish'];
-const GOOD_ICON={fish:'🐟',wood:'🪵',stone:'🪨',iron:'⛓',coal:'⚫',grain:'🌾',fiber:'🧵',meat:'🥩',bread:'🍞',planks:'🪚',bricks:'🧱',silver:'🥈',gold:'🥇',coins:'🪙'};
+const GOODS=['wood','stone','iron','coal','grain','fiber','meat','bread','planks','bricks','silver','gold','fish','steel','clay'];
+const GOOD_ICON={fish:'🐟',wood:'🪵',stone:'🪨',iron:'⛓',coal:'⚫',grain:'🌾',fiber:'🧵',meat:'🥩',bread:'🍞',planks:'🪚',bricks:'🧱',silver:'🥈',gold:'🥇',coins:'🪙',steel:'🔩',clay:'🏺'};
 const OUTLAW_NAMES=['Black Odo','Red Maud','Grim Aldric','Silent Wenna','Tobin the Knife','Mother Hask','Crooked Piers','Ivo Ashhand'];
 const cityName=c=>c?townName(c):'the town';
 const cityIdx=c=>CITIES.indexOf(c);
@@ -12827,7 +12827,7 @@ function rentHorse(st,buy){
 // ---- your trade cart: bought at a stable or coach house, it rolls behind you or your horse and carries up to six
 // crates bought wholesale where a realm makes the goods, to sell where they fetch more. Laden carts tempt outlaws ----
 const CART_COST=40, CART_MAX=6;
-const CRATE_COL={wood:'#8a5a32',stone:'#a8a39a',iron:'#7d8590',coal:'#3f3d3b',grain:'#e3c45a',fiber:'#cfd9a0',meat:'#b8574a',bread:'#d9a45a',planks:'#c9a06a',bricks:'#b5523b',silver:'#d6dade',gold:'#e8c440',fish:'#7fb2c9'};
+const CRATE_COL={wood:'#8a5a32',stone:'#a8a39a',iron:'#7d8590',coal:'#3f3d3b',grain:'#e3c45a',fiber:'#cfd9a0',meat:'#b8574a',bread:'#d9a45a',planks:'#c9a06a',bricks:'#b5523b',silver:'#d6dade',gold:'#e8c440',fish:'#7fb2c9',steel:'#8ea2b8',clay:'#b06a48'};
 let cartMesh=null, crateMesh=null, cartKey='', cartAmbushT=0;
 const cartState=()=>colony&&colony.cart||null;
 function buyCart(x,z){
