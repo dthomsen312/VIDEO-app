@@ -3241,6 +3241,15 @@ function objsNearKnown(x,z,r){
   }
   return out;
 }
+// (edits104) how many trees (up to want) stand within r of a place, on land already made: no square made or asked for
+function woodsNear(x,z,r,want){
+  const cx0=Math.floor((x-r)/CHUNK), cx1=Math.floor((x+r)/CHUNK), cz0=Math.floor((z-r)/CHUNK), cz1=Math.floor((z+r)/CHUNK), r2=r*r; let n=0;
+  for(let cz=cz0;cz<=cz1;cz++) for(let cx=cx0;cx<=cx1;cx++){
+    const c=chunks.get(ck(cx,cz)); if(!c||!c.objs) continue;
+    for(const o of c.objs){ if(!o.alive||!isWoody(o.t)) continue; const dx=o.x-x, dz=o.z-z; if(dx*dx+dz*dz<r2&&++n>=want) return n; }
+  }
+  return n;
+}
 function objsNearMade(x,z,r){
   const cx0=Math.floor((x-r)/CHUNK), cx1=Math.floor((x+r)/CHUNK), cz0=Math.floor((z-r)/CHUNK), cz1=Math.floor((z+r)/CHUNK); let ok=true;
   for(let cz=cz0;cz<=cz1;cz++) for(let cx=cx0;cx<=cx1;cx++){ const c=chunks.get(ck(cx,cz)); if(!c||!c.objs){ OBJWANT.add(ck(cx,cz)); ok=false; } }
@@ -15264,7 +15273,7 @@ function placementSpot(id){
   if(ok&&structs.some(s=>s.type!=='vent'&&s!==cave&&Math.hypot(s.x-x,s.z-z)<(s.type==='tower'?TOWER_CLEAR[s.tier]+foot*0.7:BSIZE[s.type]?footR(s.type)*0.75+foot*0.75:s.type==='cave'?3+foot*0.5:foot))){ok=false;why='Something is in the way';}
   if(ok&&isWork){
     if(!playerRules()){ok=false;why='Only a ruler can build workplaces';}
-    else if(id==='lumber'&&objsNear(x,z,24).filter(o=>isWoody(o.t)).length<6){ok=false;why='Needs a forest nearby';}
+    else if(id==='lumber'&&woodsNear(x,z,80,6)<6){ok=false;why='Needs trees nearby';}
     else if(id==='icecut'&&!structsNearIce(x,z)){ok=false;why='Build it at the edge of a frozen lake';}
     else if(id==='mine'&&!mine.adit&&objsNear(x,z,24).filter(o=>isRock(o.t)).length<3){ok=false;why='Stand at the foot of a hillside, or near rock, iron or coal';}
     else if(id==='cavemine'&&!cave){ok=false;why='Stand at a cave mouth';}
