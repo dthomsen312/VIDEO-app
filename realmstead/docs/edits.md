@@ -1031,3 +1031,21 @@ of the code you are about to touch; add one for each new edits file.
   slope, seated again if the ground is dug), marked on the compass and both maps (`pouchMapMarks`, `pouchGlyph`), and
   taken with E (`pouchActions`, `takePouch`). The game saves as you fall, as if risen, and again as you rise
   (`pouchSave`), so a reload never undoes a death; a line on rising says where it went (`PCH.line`).
+
+**edits116: digging** (the owner, 20 December: "when I dig the ground, I need you to make sure that the grass that's
+  touching that ground breaks as well ... Also want you to make it a little bit easier for somebody to be able to dig
+  upwards in order to dig themselves out of the hole"). A cell is dug when digging or packing reshaped one of its corner
+  columns and no cave or arch shapes it (`digCell`: four lookups of `editCols` first); the land as made there is known
+  exactly, its corner heights on the diagonal the 3D field splits a cell by (`natT`), and `dugBy` is how far the floor is
+  off it. Ground dug or packed more than 6 cm grows nothing (`hiddenSurface`): the thick grass, the ground cover, and the
+  small things without a collider (bush, flax, mushrooms, wheat, clay), which are gone, a harvested one too, so it never
+  grows back in the air; trees, rocks and logs move with the ground and fall only when it is 0.8 m off the land as made
+  (`settleObj`, which `settleObjs` now calls for each thing). What stands round a dig stands on the real floor (blades in
+  `mdwCell`, tufts in the decor, things in `settleObj`). The moment ground is dug or packed, by you or a friend, in 3D or
+  on the height map (`carve`, `applyDigs`, `terraform`, a friend's `terra`, `digWorks`), `digSettle` looks the place over:
+  each standing blade in the cells it reshaped is put straight onto the floor or taken away (the full placement cost 2 ms
+  a stroke; this costs about 0.3 ms), the ground cover's lists of the chunks there are cut and re-seated (`colorDecor`
+  recounts them), and the things there settle; a stroke costs about 1 ms in all. The faces of a hole are bare earth however
+  shallow (the earth `kind` for any face of a dug cell more than 10 cm off the land as made; it was grass less than 0.6 m
+  down). The aim (`aimRay`): from your eyes when the point 0.3 m ahead of them is already in the earth (in a pit it began
+  inside the wall and dug level), and with the small downward tilt eased off as you look up, none at the top of your look.

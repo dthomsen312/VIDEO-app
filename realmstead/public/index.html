@@ -1543,6 +1543,7 @@ function featuresIn(x0,x1,z0,z1){
 // is this spot of open ground hidden: inside a cave mouth, or under the span of an arch?
 function hiddenSurface(x,z,h){
   if(!featAt(x,z)) return false;
+  if(digCell(x,z)) return Math.abs(dugBy(x,z))>0.06;   // (edits116) dug or packed ground grows nothing
   if(Math.abs(floorAt(x,h+0.5,z)-h)>0.5) return true;
   return solidAt(x,h+4,z)||solidAt(x,h+9,z);
 }
@@ -1557,6 +1558,53 @@ function onRoad(x,z,m){
 // ---- digging: carving the field out (or packing earth back in) around a point ----
 function markEditCol(i,k,j){ const key=gk(i,j); let e=editCols.get(key); if(!e){ e=[k,k]; editCols.set(key,e); } else { if(k<e[0]) e[0]=k; if(k>e[1]) e[1]=k; } }
 function setEdit(i,k,j,v){ edits.set(k3(i,k,j),v); markEditCol(i,k,j); }
+// (edits116) the land as made in a cell the 3D field draws: its corner heights, on the diagonal its tetrahedra split it by
+function natT(x,z){ const gx=x/CELL, gz=z/CELL, i=Math.floor(gx), j=Math.floor(gz), fx=gx-i, fz=gz-j, a=gridH(i,j), d=gridH(i+1,j+1);
+  if(fx>=fz){ const b=gridH(i+1,j); return a+(b-a)*fx+(d-b)*fz; } const b=gridH(i,j+1); return a+(b-a)*fz+(d-b)*fx; }
+// a cell reshaped by digging or packing alone (no cave or arch shapes it too)
+// (asked of every blade and tuft placed: the usual answer, no corner dug, is found in four lookups)
+function digCell(x,z){ if(!editCols.size) return false; const i=Math.floor(x/CELL), j=Math.floor(z/CELL), k=gk(i,j), k1=gk(i+1,j), k2=gk(i,j+1), k3=gk(i+1,j+1);
+  if(!(editCols.has(k)||editCols.has(k1)||editCols.has(k2)||editCols.has(k3))) return false;
+  return !(featCols.has(k)||featCols.has(k1)||featCols.has(k2)||featCols.has(k3)); }
+// how far the ground here was dug (more than 0) or packed (less), off the land as made; 0 where nothing was
+function dugBy(x,z){ if(!digCell(x,z)) return 0; const n=natT(x,z); return n-floorAt(x,n+0.5,z); }
+// the moment ground is dug or packed: the thick grass, the ground cover and the things standing there are looked over at
+// once (not when the land is next built), so nothing is left in the air or on ground dug away
+function digSettle(xa,xb,za,zb){
+  xa-=CELL; xb+=CELL; za-=CELL; zb+=CELL;
+  // the thick grass: a dig only takes blades away or moves them, so each standing blade in the cells it reshaped is put
+  // straight onto the floor or taken away (the full placement, biome and colour and all, cost 7 microseconds a cell: 2 ms
+  // a stroke; the slow pass that comes round later places them the same way)
+  { const M=MDW, N=M.N, BB=MDW_BS*MDW_BS;
+    for(let i=Math.floor(xa/M.S);i<=Math.ceil(xb/M.S);i++) for(let j=Math.floor(za/M.S);j<=Math.ceil(zb/M.S);j++){
+      const k=mdwK(((i%N)+N)%N,((j%N)+N)%N); if(M.at[k*2]!==i||M.at[k*2+1]!==j) continue;
+      const o=k*4; if(!(M.p4[o+3]>0)) continue;
+      const x=M.p4[o], z=M.p4[o+2];
+      let y=M.p4[o+1], hide=false;
+      if(digCell(x,z)){ const n=natT(x,z), f=floorAt(x,n+0.5,z); if(Math.abs(n-f)>0.06) hide=true; else y=Math.fround(f-0.03); }
+      else if(paths.size&&paths.has(gk(Math.round(x/CELL),Math.round(z/CELL)))) hide=true;
+      else y=Math.fround(groundAt(x,z)-0.03);
+      if(!hide&&y===M.p4[o+1]) continue;
+      if(hide) M.p4[o+3]=0; else M.p4[o+1]=y;
+      const B=(k/BB)|0, l=k-B*BB; if(l<M.blo[B]) M.blo[B]=l; if(l>M.bhi[B]) M.bhi[B]=l; M.bd[B]=1; } }
+  for(let cx=Math.floor(xa/CHUNK);cx<=Math.floor(xb/CHUNK);cx++) for(let cz=Math.floor(za/CHUNK);cz<=Math.floor(zb/CHUNK);cz++){
+    const c=chunks.get(ck(cx,cz)); if(!c) continue;
+    for(const o of c.objs||[]) if(o.x>=xa&&o.x<=xb&&o.z>=za&&o.z<=zb) settleObj(o);
+    if(!c.decorList) continue;
+    let any=false;
+    for(const k of Object.keys(c.decorList)){ const L=c.decorList[k], keep=[]; let ch=false;
+      for(const it of L){ if(it.x<xa||it.x>xb||it.z<za||it.z>zb){ keep.push(it); continue; }
+        const h=groundAt(it.x,it.z); if(hiddenSurface(it.x,it.z,h)){ ch=true; continue; }
+        const y=digCell(it.x,it.z)?floorAt(it.x,h+0.5,it.z):h; if(Math.abs(y-it.y)>0.005){ it.y=y; ch=true; }
+        keep.push(it); }
+      if(!ch) continue; any=true;
+      if(!keep.length){ delete c.decorList[k]; delete c.decorM[k]; delete c.decorC[k]; delete c.decorN[k]; continue; }
+      const M=new Float32Array(keep.length*16);
+      keep.forEach((it,idx)=>{ dummy.position.set(it.x,it.y-0.05,it.z); dummy.rotation.set(0,it.rot,0); dummy.scale.set(it.s,it.s,it.s); dummy.updateMatrix(); dummy.matrix.toArray(M,idx*16); });
+      c.decorList[k]=keep; c.decorM[k]=M; c.decorC[k]=new Float32Array(keep.length*3); }
+    if(any) colorDecor(c);
+  }
+}
 function carve(x,y,z,R,fill){
   const i0=Math.floor((x-R)/CELL), i1=Math.ceil((x+R)/CELL), j0=Math.floor((z-R)/CELL), j1=Math.ceil((z+R)/CELL), k0=Math.floor((y-R)/VC), k1=Math.ceil((y+R)/VC);
   const out=[];
@@ -1568,14 +1616,14 @@ function carve(x,y,z,R,fill){
   }
   if(!out.length) return out;
   psCache.clear();
-  dirtyGround(x-R,x+R,z-R,z+R,false);
+  dirtyGround(x-R,x+R,z-R,z+R,false); digSettle(x-R,x+R,z-R,z+R);   // (edits116)
   if(net.active) for(let q=0;q<out.length;q+=150) net.ev({t:'dig',c:out.slice(q,q+150)});
   return out;
 }
 function applyDigs(list){
   let xa=1e9,xb=-1e9,za=1e9,zb=-1e9;
   for(const e of list.slice(0,600)){ const [i,k,j,v]=e; if(![i,k,j,v].every(Number.isFinite)) continue; setEdit(i,k,j,clamp(v,-9,9)); xa=Math.min(xa,i*CELL); xb=Math.max(xb,i*CELL); za=Math.min(za,j*CELL); zb=Math.max(zb,j*CELL); }
-  psCache.clear(); if(xa<1e9) dirtyGround(xa,xb,za,zb,false);
+  psCache.clear(); if(xa<1e9){ dirtyGround(xa,xb,za,zb,false); digSettle(xa,xb,za,zb); }
 }
 
 // ---- building blocks: rough-hewn stone and timber, about a step on each side ----
@@ -1628,7 +1676,9 @@ function blockHead(x,y,z,r){ if(!blocks.size) return false; const k=Math.floor(y
 const _ro=new THREE.Vector3(), _rd=new THREE.Vector3();
 function aimRay(reach){
 // from your eyes, along the way the camera looks (tilted a little down, so the ground in front of you is in reach)
-  camera.getWorldDirection(_rd); _rd.y-=0.12; _rd.normalize();  const hx=player.x, hy=player.y+1.65, hz=player.z; _ro.set(hx+_rd.x*0.3,hy,hz+_rd.z*0.3);  const t0=0; let px=_ro.x, py=_ro.y, pz=_ro.z;
+  // (edits116: looking up, less of the tilt, none at the top of your look; and from your eyes when the earth is already in
+  // front of them, in a pit or against a bank: the ray began inside the wall and dug level at eye height)
+  camera.getWorldDirection(_rd); _rd.y-=0.12*clamp((cam.pitch+0.25)/0.25,0,1); _rd.normalize();  const hx=player.x, hy=player.y+1.65, hz=player.z; _ro.set(hx+_rd.x*0.3,hy,hz+_rd.z*0.3); if(solidAt(_ro.x,_ro.y,_ro.z)) _ro.set(hx,hy,hz);  const t0=0; let px=_ro.x, py=_ro.y, pz=_ro.z;
   for(let t=t0;t<t0+reach+3;t+=0.12){
     const x=_ro.x+_rd.x*t, y=_ro.y+_rd.y*t, z=_ro.z+_rd.z*t;
     if(Math.hypot(x-hx,y-hy,z-hz)>reach) break;
@@ -2598,7 +2648,7 @@ function* terrainGen(c){
           const cx=(A[0]+B[0]+C[0])/3, cy=(A[1]+B[1]+C[1])/3, cz=(A[2]+B[2]+C[2])/3, fx=clamp((cx-X0)/CELL,0,1), fz=clamp((cz-Z0)/CELL,0,1);
           const hb=lerp(lerp(h00,h10,fx),lerp(h01,h11,fx),fz), nyy=ny/L;
           // open ground, worked earth, or bare rock (cave walls, ceilings and arches)
-          const nat=featCols.has(gk(Math.round(cx/CELL),Math.round(cz/CELL))), dirt=!nat&&cy<hb-0.6&&hb-cy<DIRT_DEPTH;
+          const nat=featCols.has(gk(Math.round(cx/CELL),Math.round(cz/CELL))), dirt=!nat&&(cy<hb-0.6||digCell(cx,cz)&&Math.abs(natT(cx,cz)-cy)>0.1)&&hb-cy<DIRT_DEPTH;
           const kind=dirt?2:nyy<-0.25?1:cy<hb-1.1?(nat?1:2):cy>hb+1.3?1:0;
           info.push(kind===1?cy-hb:cy,nyy,m,hash2(Math.floor(cx),Math.floor(cz)*7+Math.floor(cy),43),reg,kind); fcell.push(gk(Math.floor(cx/CELL),Math.floor(cz/CELL)));
           if(cy>hmax) hmax=cy;
@@ -2634,15 +2684,20 @@ function rebuildTerrain(c){
 }
 // the trees, rocks and ore of a chunk settle onto its new ground (and what the ground now covers is gone)
 function settleObjs(c){
-  for(const o of c.objs){
-    if(o.ore){ if(o.alive&&featAt(o.x,o.z)&&floorAt(o.x,o.y+0.4,o.z)<o.y-0.8){ o.alive=false; o.cleared=true; writeObj(o); } continue; }
-    const ny=groundAt(o.x,o.z);
-    if(o.alive&&!o.cleared&&hiddenSurface(o.x,o.z,ny)){ if(o.faded) unfade(o); o.alive=false; o.cleared=true; writeObj(o); continue; }
-    if(Math.abs(ny-o.y)<0.05) continue;
-    if(o.alive&&(ny<o.y-0.8||ny<0.3)){ if(o.faded) unfade(o); o.alive=false; o.cleared=true; }
-    o.y=ny; writeObj(o);
-  }
+  for(const o of c.objs) settleObj(o);
   disposeDecor(c);
+}
+// (edits116) one thing settles. On dug ground it stands on the real floor. A small thing (no collider: a bush, flax,
+// mushrooms, wheat, clay) whose ground was dug or packed under it is gone, as grass is, and a harvested one there does
+// not grow back; a tree, rock or log moves with the ground and falls when the ground under it is 0.8 m off the land as
+// made (the drop that has always felled a thing standing on ground: dug beside, a tree no longer vanishes)
+function settleObj(o){
+  if(o.ore){ if(o.alive&&featAt(o.x,o.z)&&floorAt(o.x,o.y+0.4,o.z)<o.y-0.8){ o.alive=false; o.cleared=true; writeObj(o); } return; }
+  const dc=digCell(o.x,o.z), ny=dc?floorAt(o.x,groundAt(o.x,o.z)+0.5,o.z):groundAt(o.x,o.z), big=!!(OBJ[o.t]&&OBJ[o.t].col>0);
+  if(!o.cleared&&(dc?!big:o.alive)&&hiddenSurface(o.x,o.z,ny)){ if(o.faded) unfade(o); o.alive=false; o.cleared=true; writeObj(o); return; }
+  if(Math.abs(ny-o.y)<0.05) return;
+  if(o.alive&&(dc&&big?Math.abs(natT(o.x,o.z)-ny)>0.8:ny<o.y-0.8)||o.alive&&ny<0.3){ if(o.faded) unfade(o); o.alive=false; o.cleared=true; }
+  o.y=ny; writeObj(o);
 }
 // (edits32) the height over which a point's ground is snow: lower in cold country (as terrainColor and snowTick have it)
 function snowLn(b){ return b===B_TAIGA||b===B_TUNDRA||b===B_ICE?SB.snow*0.45:SB.snow; }
@@ -2923,7 +2978,7 @@ function* buildDecorGen(c){
     if(slopeAt(x,z)>0.9) continue;
     // (rg, mo: the biome and the damp of the spot, so grass can be given the very colour the ground under it is painted: see colorDecor)
     const bio=GEN>=5?biomeAt(x,z,h,m,0):undefined;
-    const item={x,z,y:h,rot:hash2(gx,gz,74)*6.28,s:0.7+hash2(gx,gz,75)*0.6,hue:(hash2(gx,gz,76)*5)|0,v:0.9+hash2(gx,gz,77)*0.2,rg:bio,mo:m};
+    const item={x,z,y:digCell(x,z)?floorAt(x,h+0.5,z):h,rot:hash2(gx,gz,74)*6.28,s:0.7+hash2(gx,gz,75)*0.6,hue:(hash2(gx,gz,76)*5)|0,v:0.9+hash2(gx,gz,77)*0.2,rg:bio,mo:m};
     // (v125) grass grows in drifts: thick here, thin there, never evenly peppered
     const drift=smooth(0.3,0.7,vnoise(x/7,z/7,93));
     if(lawn){
@@ -4224,7 +4279,7 @@ function digWorks(s){
       const d=Math.hypot(i*CELL-cx,j*CELL-cz); if(d>R) continue; const k=gk(i,j), want=-1.3*(1-smooth(R*0.5,R,d)), cur=terra.get(k)||0;
       if(want<cur-0.02){ terra.set(k,r2(want)); sent.push([i,j,r2(want)]); }
     }
-    if(sent.length){ hcache.clear(); dirtyGround(cx-R,cx+R,cz-R,cz+R,false); if(net.active) net.ev({t:'terra',path:0,c:sent}); }
+    if(sent.length){ hcache.clear(); dirtyGround(cx-R,cx+R,cz-R,cz+R,false); digSettle(cx-R,cx+R,cz-R,cz+R); if(net.active) net.ev({t:'terra',path:0,c:sent}); }
   }
 }
 // where an adit should open: the face of the hill behind the mine
@@ -15735,7 +15790,7 @@ function terraform(mode,x,z,big){
     terra.set(k,nd); moved+=cur-nd; n++; sent.push([i,j,r2(nd)]);
   }
   if(!n) return 0;
-  dirtyGround(x-R,x+R,z-R,z+R,mode==='path');
+  dirtyGround(x-R,x+R,z-R,z+R,mode==='path'); digSettle(x-R,x+R,z-R,z+R);
   // everyone in a shared world sees the ground change
   if(net.active) net.ev({t:'terra',path:mode==='path'?1:0,c:sent});
   return mode==='path'?n:moved;
@@ -19035,7 +19090,7 @@ function onWorldEv(d){
     let xa=1e9,xb=-1e9,za=1e9,zb=-1e9;
     for(const c of d.c.slice(0,400)){ const [i,j,v]=c; if(d.path) paths.add(gk(i,j)); else terra.set(gk(i,j),clamp(+v||0,-7,7)); xa=Math.min(xa,i*CELL); xb=Math.max(xb,i*CELL); za=Math.min(za,j*CELL); zb=Math.max(zb,j*CELL); }
     hcache.clear();
-    if(xa<1e9) dirtyGround(xa,xb,za,zb,!!d.path);
+    if(xa<1e9){ dirtyGround(xa,xb,za,zb,!!d.path); digSettle(xa,xb,za,zb); }
   }
 }
 // messages meant for you alone
@@ -19786,7 +19841,7 @@ function mdwCell(i,j){ const M=MDW, N=M.N, a=((i%N)+N)%N, b=((j%N)+N)%N, k=mdwK(
       if(d>0&&hash2(i,j,613)<d*(0.9+0.6*drift)){ s=(town?0.24:0.34+0.2*drift*(0.4+big))*(0.75+0.5*hash2(i,j,614))*(bio===B_SAVANNA?1.3:corn?ct.s:1);
         terrainColor(hc,0.97,m,0.5,_mc,bio,0,x,z); let crop=0; if(fl&&fl.B.kind>=2&&fl.B.kind<=4){ fieldColor(fl,_mc,0.5); if(corn&&ct.b&&fl.m>2.9) crop=100; } const v=0.95+0.16*hash2(i,j,615), q=k*4, c0=Math.fround(_mc.r*v), c1=Math.fround(_mc.g*v), c2=Math.fround(_mc.b*v*0.95), c3=Math.fround(r1*6.283+crop);
           if(M.c4[q]!==c0||M.c4[q+1]!==c1||M.c4[q+2]!==c2||M.c4[q+3]!==c3){ M.c4[q]=c0; M.c4[q+1]=c1; M.c4[q+2]=c2; M.c4[q+3]=c3; cch=true; } } } }
-  const o=k*4, fx=Math.fround(x), fy=Math.fround(h-0.03), fz=Math.fround(z), fs=Math.fround(s);
+  const o=k*4, fx=Math.fround(x), fy=Math.fround((s>0&&digCell(x,z)?floorAt(x,h+0.5,z):h)-0.03), fz=Math.fround(z), fs=Math.fround(s);
   if(!cch&&M.p4[o+3]===fs&&M.p4[o]===fx&&(s===0||(M.p4[o+1]===fy&&M.p4[o+2]===fz))) return false;
   M.p4[o]=fx; M.p4[o+1]=fy; M.p4[o+2]=fz; M.p4[o+3]=fs; const B=(k/(MDW_BS*MDW_BS))|0, l=k-B*MDW_BS*MDW_BS; if(l<M.blo[B]) M.blo[B]=l; if(l>M.bhi[B]) M.bhi[B]=l; M.bd[B]=1; return true; }
 function meadowTick(dt){ const M=MDW, gk=running&&SB.w<0.6?(INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1):0, t=M.tint; PAINTU.gf.value.set(lerp(1,t[0],gk),lerp(1,t[1],gk),lerp(1,t[2],gk),t[3]*gk); M.mesh.visible=M.on&&running&&!!player&&SB.w<0.6&&!(player.under)&&!BM.open&&(player.y-groundAt(player.x,player.z)<45); if(!M.mesh.visible) return;

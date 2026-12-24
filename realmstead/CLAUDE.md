@@ -62,11 +62,12 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - economy, workers, settlers, building: newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo.
   - towns, houses, walls, gates: houses, realm, gates, grow, start, route; walljob and wallcull for the walls.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
+  - digging and what grows on the ground: dig, death, teach, land, river, hill, grass, ground; online dig.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, ...).
   - teaching, menus, the path: teach, ladder, solo, stations.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,
-  `roads`, `motion`, `conquest`, `raiders`).
+  `roads`, `motion`, `conquest`, `raiders`, `dig`).
 - Server alone: `cd server && npm test`. The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.
 

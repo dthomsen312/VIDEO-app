@@ -14,7 +14,11 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   untouched, E Take brings it all back, a beast eats only its food, a bite then the deep leaves the food on dry ground,
   bandits carry it to their camp and refuse it until beaten, another player is sent it all and their page takes only
   what is sane, risen with nothing you can still make a first tool, it rests on level and sloping ground, a reload after
-  a death brings nothing back), `smoke.test.mjs` (chimney smoke, near and from 400 m), `ground.test.mjs` (the land's light runs on across the
+  a death brings nothing back), `dig.test.mjs` (a fresh pit, dug at three pitches: the grass, flowers and plants round it
+  stand on its floor or are gone, at once and later; its faces are earth; looking up from a 3 m pit the aim rises; you
+  dig out of it within four strokes facing each way, at 30, 60 and 120 frames a second alike; a harvested plant dug under
+  does not grow back in the air; a tree beside a dig moves down with the ground and falls only when dug far under; its page
+  helpers are `tests/play/dighelp.mjs`), `smoke.test.mjs` (chimney smoke, near and from 400 m), `ground.test.mjs` (the land's light runs on across the
   edges of its pieces: no seam; the jungle's grass no louder than the temperate wood's, read from the drawn frame; the
   berry bushes and the undergrowth's shrubs in their land's colours),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
@@ -82,7 +86,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, whose last test has a friend's Hearth draw settlers from the host at its pace, `away`, `blip`, `host`, `pvp`, and `roads`: the
   host's roads reach a guest without holding it 8 ms where they come in, and each mountain path the guest has is the host's;
   `raiders`: the host sends a warband against a friend's realm of two fires, the friend is told and the war bar counts it down, an unguarded fire taken shows on the friend's page as the outlaws' with word of it; `conquest`: a friend's guards cut down stay down while they live and stand again at their death, every one cut down and
-  the friend takes the fire for a realm of their own, a friend's page is sent each realm's garrison; `motion`: a friend walking a steady line is drawn at their pace frame by frame, under 0.3 s behind where they are, and so is one
+  the friend takes the fire for a realm of their own, a friend's page is sent each realm's garrison; `dig`: a friend's pit near you takes the grass and plants with the ground on your page the moment it arrives; `motion`: a friend walking a steady line is drawn at their pace frame by frame, under 0.3 s behind where they are, and so is one
   of the host's people walked along a line, on a friend's screen).
 - Server alone: `cd server && npm test` (`perf.test.mjs`: a frame report is logged, a long one, one that is not a report or a GET refused).
 - The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
