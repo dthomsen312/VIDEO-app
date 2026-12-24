@@ -1065,3 +1065,13 @@ of the code you are about to touch; add one for each new edits file.
   cross-fade, they made regular blobs that pulse; streaks turned into the current's frame made fans, world coordinates
   being hundreds of metres from the origin). Past the map's window (150 to 178 m out) and on ice the water is as before.
   `FLOWM.read(i,j)` is the tests' view of a cell.
+
+**edits118: what calm water reflects** (the owner, 20 December: "I also want you to add reflective layers on water so it
+  looks more realistic"; the list's "Planar reflection"). Two layers the water lacked. The clouds overhead: the water's
+  sky (`skyc`) was a bare gradient; it now carries the sky's own clouds, from the same texture, drift, amount and light
+  (`tC`, `uCT`, `uCA`, `uSL`, `uCC`, the sky's uniforms shared), heavy weather as a grey. What stands far across the
+  water: the reflections' search along the ray ran 26 steps to about 115 m, so a mountain or a far shore never showed in
+  a lake; it now runs 6 more steps growing by three fifths each, to about 2 km, and every hit is narrowed by four halvings
+  between the last step short of it and the step past it, so near reflections sit true as well. A frame's search starts
+  at a jittered point per pixel as before, which the accumulated frames smooth (a single frame after a reset is grainy
+  far out).

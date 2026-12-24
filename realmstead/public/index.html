@@ -2096,7 +2096,12 @@ const WATR={on:true,scene:new THREE.Scene(),U:{tS:{value:null},tD:{value:null},t
 WATR.mat=new THREE.ShaderMaterial({uniforms:WATR.U,depthTest:false,depthWrite:false,vertexShader:'varying vec3 wp; void main(){ vec4 p=modelMatrix*vec4(position,1.0); wp=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
 fragmentShader:LZ+`uniform sampler2D tS,tW,tF; uniform vec2 res,uFC; uniform mat4 VP; uniform float uT,uIce,ssr,rough,fr; uniform vec3 uCol,hor,top,uSunD,uSunC,uAmb; uniform vec4 uHaze; varying vec3 wp;
 float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-vec3 skyc(vec3 d){ float h=max(d.y,0.0); vec3 c=mix(hor,top,(sqrt(h+0.004)-0.0632)/0.9388); c*=c; float s=max(dot(d,uSunD),0.0); return c*1.1+uSunC*(pow(s,8.0)*0.12+pow(s,64.0)*0.3); }
+uniform sampler2D tC; uniform float uCT,uCA; uniform vec3 uSL,uCC;
+vec3 skyc(vec3 d){ float h=max(d.y,0.0); vec3 c=mix(hor,top,(sqrt(h+0.004)-0.0632)/0.9388); c*=c; float s=max(dot(d,uSunD),0.0); vec3 col=c*1.1+uSunC*(pow(s,8.0)*0.12+pow(s,64.0)*0.3);
+ if(d.y>0.002){ vec3 q=texture2D(tC,vec2(atan(d.z,d.x)*0.159155+uCT*0.00035,asin(min(d.y,1.0))*0.63662)).rgb; float th=mix(0.62,0.12,smoothstep(0.3,0.75,uCA)), cov=smoothstep(th*0.6,th*0.6+0.42,q.g)*smoothstep(0.004,0.07,d.y);
+  vec3 sh=mix(hor*hor,top*top,0.35)*0.95+vec3(0.02), li=uSL*1.35+mix(hor*hor,top*top,0.2)*0.75+uCC*uCC*0.04, cc=mix(sh,li,smoothstep(0.12,0.95,pow(q.r,1.7))); cc+=uSL*pow(s,10.0)*(1.0-cov)*1.4*q.g; cc=mix(cc,c*1.12,(1.0-smoothstep(0.0,0.22,d.y))*0.55);
+  float ov=smoothstep(0.55,0.92,uCA); cc=mix(cc,hor*hor*0.84,ov); cov=mix(cov,1.0,ov*smoothstep(0.0,0.12,d.y)*0.87); col=mix(col,cc,cov*0.97); }
+ return col; }
 void main(){ vec2 su=gl_FragCoord.xy/res; float zw=1.0/gl_FragCoord.w, zs=lz(su); if(zs<zw-0.015-zw*0.0025) discard;
  vec3 V=cameraPosition-wp; float dist=length(V); V/=dist; vec2 q=wp.xz;
  vec4 fm=texture2D(tF,q*0.0026041667); float fw=1.0-smoothstep(150.0,178.0,max(abs(q.x-uFC.x),abs(q.y-uFC.y))); vec2 fv=(fm.xy-0.50196)*8.0315*fw; float spd=length(fv), kf=smoothstep(0.04,0.3,spd)*(1.0-uIce), mk=fm.z*fw;
@@ -2112,7 +2117,7 @@ void main(){ vec2 su=gl_FragCoord.xy/res; float zw=1.0/gl_FragCoord.w, zs=lz(su)
  vec2 of=N.xz*0.055/(1.0+zw*0.07); float z2=lz(su+of); if(z2<zw){ of=vec2(0.0); z2=zs; } float th=max(0.0,z2-zw)*dist/zw, vd=max(0.0,zs-zw)*dist/zw*max(V.y,0.04); vec3 bed=texture2D(tS,su+of).rgb; bed*=bed;
  vec3 lit=uAmb*0.55+uSunC*max(uSunD.y,0.0)*0.32, body=bed*exp(-th*vec3(0.42,0.13,0.095))+uCol*uCol*lit*(1.0-exp(-th*0.4));
  vec3 R=reflect(-V,N); R.y=abs(R.y)+0.002; R=normalize(R); vec3 rf=skyc(R); 
- if(ssr>0.5&&uIce<0.5){ float t=0.5+0.6*fract(52.98*fract(dot(gl_FragCoord.xy+fr*5.588,vec2(0.0671,0.00584)))), hit=0.0; vec2 hu=vec2(0.0); for(int i=0;i<26;i++){ vec3 p=wp+R*t; vec4 k=VP*vec4(p,1.0); if(k.w<0.1) break; vec2 u=k.xy/k.w*0.5+0.5; if(u.x<0.0||u.x>1.0||u.y>1.0||u.y<0.0) break; float zz=lz(u), dz=k.w-zz; if(dz>0.05&&dz<t*0.3+0.8){ hu=u; hit=1.0; break; } t*=1.22; } if(hit>0.5){ vec2 ed=smoothstep(vec2(0.0),vec2(0.12),hu)*smoothstep(vec2(0.0),vec2(0.12),1.0-hu); vec3 g=texture2D(tS,hu).rgb; rf=mix(rf,g*g,ed.x*ed.y*0.92); } }
+ if(ssr>0.5&&uIce<0.5){ float t=0.5+0.6*fract(52.98*fract(dot(gl_FragCoord.xy+fr*5.588,vec2(0.0671,0.00584)))), hit=0.0; vec2 hu=vec2(0.0); float t0=0.0; for(int i=0;i<32;i++){ vec3 p=wp+R*t; vec4 k=VP*vec4(p,1.0); if(k.w<0.1) break; vec2 u=k.xy/k.w*0.5+0.5; if(u.x<0.0||u.x>1.0||u.y>1.0||u.y<0.0) break; float zz=lz(u), dz=k.w-zz; if(dz>0.05&&dz<t*0.3+0.8){ hu=u; hit=1.0; break; } t0=t; t*=i<25?1.22:1.62; } if(hit>0.5){ float ta=t0, tb=t; for(int j=0;j<4;j++){ float tm=(ta+tb)*0.5; vec4 k=VP*vec4(wp+R*tm,1.0); vec2 u=k.xy/k.w*0.5+0.5; if(k.w-lz(u)>0.05){ tb=tm; hu=u; } else ta=tm; } vec2 ed=smoothstep(vec2(0.0),vec2(0.12),hu)*smoothstep(vec2(0.0),vec2(0.12),1.0-hu); vec3 g=texture2D(tS,hu).rgb; rf=mix(rf,g*g,ed.x*ed.y*0.92); } }
  float fz=0.02+0.98*pow(1.0-max(dot(N,V),0.0),5.0); fz*=1.0-uIce*0.6; vec3 col=mix(body,rf,fz);
  float sp=pow(max(dot(normalize(V+uSunD),N),0.0),mix(900.0,260.0,smoothstep(30.0,300.0,dist))); col+=uSunC*sp*9.0*step(0.0,uSunD.y)*(1.0-uIce*0.7);
  float lap=0.5+0.5*sin(vd*9.0-uT*1.7+a.z*7.0), fo=(1.0-smoothstep(0.02,0.42,vd+(b.z-0.5)*0.35))*(0.45+0.55*lap)*smoothstep(0.3,0.62,b.z*0.6+a.z*0.4)*(1.0-uIce); fo=max(fo,(smoothstep(2.3,3.8,spd)*0.6+smoothstep(0.8,1.0,sea)*0.3)*sk*(1.0-uIce)); col=mix(col,(uAmb*0.8+uSunC*0.75)*vec3(0.82,0.87,0.9),clamp(fo,0.0,0.85)*(1.0-smoothstep(60.0,220.0,dist)));
@@ -2131,7 +2136,7 @@ const FLOWM={N:64,S:6,ptr:0,at:new Int32Array(64*64*2).fill(-2147483647),data:ne
 for(let t=0;t<64*64;t++){ FLOWM.data[t*4]=FLOWM.data[t*4+1]=128; }
 FLOWM.tex=new THREE.DataTexture(FLOWM.data,64,64,THREE.RGBAFormat);
 FLOWM.tex.wrapS=FLOWM.tex.wrapT=THREE.RepeatWrapping; FLOWM.tex.magFilter=FLOWM.tex.minFilter=THREE.LinearFilter; FLOWM.tex.generateMipmaps=false; FLOWM.tex.needsUpdate=true;
-WATR.U.tF={value:FLOWM.tex}; WATR.U.uFC={value:new THREE.Vector2(1e6,1e6)};
+WATR.U.tF={value:FLOWM.tex}; WATR.U.tC=TEXU.tC; WATR.U.uCT=skyU.uTime; WATR.U.uCA=skyU.cloudAmt; WATR.U.uSL=skyU.sunLin; WATR.U.uCC=skyU.cloudCol; WATR.U.uFC={value:new THREE.Vector2(1e6,1e6)};
 // one cell: a river's own current; still water by a river's mouth carries half its river neighbours' current on
 function flowCell(i,j,o){ const D=FLOWM.data, X=i*6+3, Z=j*6+3, f=riverFlow(X,Z), wt=heightAt(X,Z)<-0.4;
   let vx=0, vz=0, mk=0;
