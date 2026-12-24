@@ -49,7 +49,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   the alert says where it comes from and names no key; an army besieging an outlying fire 140 m from you (in sight, the
   fire beyond its guards' 110 m): its guards are shown, fight, and the fire is taken; two of a fire's four guards
   wounded to 0.3 and 0.5, you out of sight and straight back: they are wounded still, the others whole; three minutes on,
-  all whole; about three minutes),
+  all whole; 100 m outside the imperial capital's wall with its 22 shown, the realm left with a third: as many shown as
+  it keeps there, its count not cut again for those who left; about four minutes),
   `fieldbattle.test.mjs` (two equal armies of two realms at war meeting 700 m from you, every roll the same: equal losses
   and both breaking in the same step, whichever was raised first, each with its archers fallen in proportion; an army
   shown near you: an archer cut down is one man and one archer fewer, a man of its foot one man and no archer; your army

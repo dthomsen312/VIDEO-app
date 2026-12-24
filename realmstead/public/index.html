@@ -11382,6 +11382,7 @@ function garrisonTick(){
     if(!near){ dropGarrison(c); continue; }
     c.garr=(c.garr||[]).filter(m=>!m.dead&&m.fac===F.id);
     const want=Math.min(Math.ceil(F.garrison||0),c.K.wallH?22:12);
+    thinShown(c.garr,want);   // (edits134)
     if(c.garr.length>=want) continue;
     const posts=[];
     for(const gp of c.guardPosts) posts.push({x:gp.x,z:gp.z,face:gp.face});
@@ -11401,6 +11402,7 @@ function garrisonTick(){
     if(nearestHuman(t.x,t.z).d>110&&!SIEGE_SEEN.has(t.id)){ if(t.gv) dropGuards(t); continue; }
     t.gv=(t.gv||[]).filter(m=>!m.dead&&m.fac===t.fac);
     const want=Math.min(Math.ceil(t.guard),8);
+    thinShown(t.gv,want);   // (edits134)
     const gs=gates.filter(g=>g.tower===t&&!g.road).slice(0,2);
     for(let i=t.gv.length;i<want;i++){
       if(!appearOk()){ APPEAR.garr=true; break; } const tA=performance.now();   // (edits94)
@@ -11410,6 +11412,12 @@ function garrisonTick(){
       { const m=spawnUnit('soldier',t.fac,p.x,p.z,'garrison',{post:p,traffic:true,guardOf:t.id,archer:i%3===2}); giveWound(t,m); t.gv.push(m); } appearMade(tA);
     }
   }
+}
+// (edits134) more shown than the realm now keeps there: one who is not fighting and is out of everyone's reach leaves
+function thinShown(L,want){
+  if(!L||L.length<=want) return; let best=null, bd=45;
+  for(const m of L){ if(m.dead||m.enemy) continue; const d=nearestHuman(m.x,m.z).d; if(d>bd){ bd=d; best=m; } }
+  if(best){ L.splice(L.indexOf(best),1); best.dead=true; if(best.rig) scene.remove(best.rig.g); }
 }
 function dropGarrison(c){ if(!c.garr) return; c.wnd=keepWounds(c.garr,c.t&&c.t.fac); for(const m of c.garr) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } c.garr=null; }
 function dropGuards(t){ t.wnd=keepWounds(t.gv,t.fac); for(const m of t.gv) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } t.gv=null; }

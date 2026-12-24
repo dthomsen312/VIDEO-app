@@ -208,3 +208,26 @@ test("a fire's guards you wounded are still wounded when you come back from out 
   assert.ok(r.later.length >= 4 && r.later.every(x => x === 1), `three minutes on they are whole: ${JSON.stringify(r)}`);
   assert.deepEqual(errors, []);
 });
+
+// (edits134) the garrison shown only ever added men: a realm that sent most of its garrison to war still showed every
+// man it had before, and they fought as if it had them
+test('a city\'s shown garrison thins when its realm sends most of it to war: the men it no longer has leave, unseen', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    if (!__emp) return { none: true };
+    const R = realmstead, P = R.player, { city, F } = __emp, live = () => (city.garr || []).filter(m => !m.dead).length;
+    if (P.fac && __E('atWar')(P.fac, F.id)) R.setWar(P.fac, F.id, false); for (const m of R.mobs) if (m.enemy === P) m.enemy = null;
+    // stand 100 m outside its wall: its garrison is shown, and no post is within 45 m of you
+    const a = 0.4, d = city.R + 100; P.x = city.x + Math.sin(a) * d; P.z = city.z + Math.cos(a) * d; P.y = R.groundAt(P.x, P.z); P.vx = P.vz = P.vy = 0;
+    for (let k = 0; k < 10; k++) { __E('garrisonTick')(); __play(15); }
+    const before = live();
+    // most of it marches off to war, as planArmies takes it
+    const left = Math.max(1, Math.floor(before / 3)); F.garrison = left;
+    for (let k = 0; k < 30; k++) { __E('garrisonTick')(); __play(15); }
+    return { before, left, after: live(), pool: F.garrison, want: Math.min(Math.ceil(F.garrison), city.K.wallH ? 22 : 12), near: (city.garr || []).filter(m => !m.dead && Math.hypot(m.x - P.x, m.z - P.z) < 45).length };
+  });
+  assert.ok(!r.none, 'seed 4242 has an imperial capital');
+  assert.ok(r.before >= 12, `its garrison stood at its posts: ${JSON.stringify(r)}`);
+  assert.ok(r.pool >= r.left, `the men who left were the realm's already: its count is not cut again: ${JSON.stringify(r)}`);
+  assert.equal(r.after, r.want, `as many shown as it keeps there now: ${JSON.stringify(r)}`);
+  assert.deepEqual(errors, []);
+});

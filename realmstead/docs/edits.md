@@ -1272,3 +1272,9 @@ of the code you are about to touch; add one for each new edits file.
     and grows it with its fire (`applyStructUpd` calls `growCity` when the tier rises); a run of a road the town cut is not
     laid twice when the host sends it (`roadHave`); a far realm's capital marks it raised there too (`fr.built`), so a
     friend who becomes host does not raise it again. `realmstead.FAR` for tests.
+- **edits134: a shown garrison thins when its realm has fewer men** (#87, the critic's survey A7). A city's garrison
+  stands at its posts only while someone is near (`garrisonTick`), as many as its realm keeps there, and the tick only ever
+  added men: a realm that sent half its garrison to war (`planArmies`, a great host's levy) or whose men deserted hungry
+  still showed every man it had before, and they fought as if it had them. Now the men it no longer has leave one a tick
+  (`thinShown`), one not fighting (`m.enemy`) and out of everyone's reach (45 m), farthest first; the realm's count is not
+  cut again for them. The same for a fire's shown guards.
