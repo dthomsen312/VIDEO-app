@@ -4417,8 +4417,8 @@ function* wallPrepGen(m){
     let t=T.get(k); if(!t){ t={ix:[],b:[1e9,1e9,1e9,-1e9,-1e9,-1e9],r:0}; T.set(k,t); } t.ix.push(i); const b=t.b;
     if(x<b[0]) b[0]=x; if(y<b[1]) b[1]=y; if(z<b[2]) b[2]=z; if(x>b[3]) b[3]=x; if(y>b[4]) b[4]=y; if(z>b[5]) b[5]=z;
     const s=Math.sqrt(Math.max(A[o]*A[o]+A[o+1]*A[o+1]+A[o+2]*A[o+2],A[o+4]*A[o+4]+A[o+5]*A[o+5]+A[o+6]*A[o+6],A[o+8]*A[o+8]+A[o+9]*A[o+9]+A[o+10]*A[o+10]))*gr; if(s>t.r) t.r=s; }
-  const tiles=[...T.values()], M0=new Float32Array(n*16), C0=C?new Float32Array(n*3):null; let p=0;
-  let q=0; for(const t of tiles){ if(q>=512){ q=0; yield; } t.a=p; for(const i of t.ix){ M0.set(A.subarray(i*16,i*16+16),p*16); if(C0) C0.set(C.subarray(i*3,i*3+3),p*3); p++; } t.e=p; q+=t.e-t.a; const b=t.b;
+  yield; const tiles=[...T.values()], M0=new Float32Array(n*16), C0=C?new Float32Array(n*3):null; let p=0;
+  let q=0; for(const t of tiles){ t.a=p; for(const i of t.ix){ if(++q>512){ q=1; yield; } const si=i*16, di=p*16; for(let k=0;k<16;k++) M0[di+k]=A[si+k]; if(C0){ const sc=i*3, dc=p*3; C0[dc]=C[sc]; C0[dc+1]=C[sc+1]; C0[dc+2]=C[sc+2]; } p++; } t.e=p; const b=t.b;
     t.s=new THREE.Sphere(new THREE.Vector3((b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2),Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2+t.r); t.ix=null; }
   m.userData.wc={tiles,M0,C0,vis:new Uint8Array(tiles.length),n:-1};
 }
@@ -4436,13 +4436,35 @@ function wallCull(){
       if(C&&W.C0){ const Q=m.instanceColor.updateRange; Q.offset=0; Q.count=p*3; m.instanceColor.needsUpdate=true; } }
   }
 }
+// (edits111) the walls job's helpers, made once: made afresh with each build, a call to one failed the optimized job's check
+// of its callee and threw the job out of its optimized code
+function wallAdd(w){ const k=(Math.floor(w.x/WG)+5000)*10007+(Math.floor(w.z/WG)+5000); let L=wallGrid.get(k); if(!L){ L=[]; wallGrid.set(k,L); } L.push(w); }
+function wallEdge(t,a){ return ownerAt(t.x+Math.cos(a)*(t.r-1.6),t.z+Math.sin(a)*(t.r-1.6))===t.fac&&ownerAt(t.x+Math.cos(a)*(t.r+1.6),t.z+Math.sin(a)*(t.r+1.6))!==t.fac; }
+function wallClimbs0(s){ const c=Math.cos(s.rot), sn=Math.sin(s.rot); let y=s.y0;
+  const nq=Math.max(12,Math.ceil(s.hx*2/0.35)); for(let q=0;q<=nq;q++){ const lx=-s.hx+q/nq*2*s.hx, st=navStep(s.x+lx*c,s.z-lx*sn,y); if(!st) return false; y=st.y; }
+  for(let q=1;q<=5;q++){ const lx=s.hx-0.3, lz=-q*0.2, st=navStep(s.x+lx*c+lz*sn,s.z-lx*sn+lz*c,y); if(!st) return false; y=st.y; }
+  return y>=s.y1-0.4; }
+// (each stair is tried once: the answer is kept for later rebuilds, as claims grow during play)
+function wallClimbs(s){ const k=Math.round(s.x*2)+","+Math.round(s.z*2)+","+Math.round(s.y1*2); let v=stairOK.get(k); if(v===undefined){ v=wallClimbs0(s); stairOK.set(k,v); } return v; }
+// each mesh made 128 parts a step and coloured 256 a step (every setup sets the shared dummy's place, turn and size, and each
+// colour is set as it is worked out, so other work between the steps changes nothing), and not put in the scene: wallRun puts
+// the new walls in as the old come out, once they are whole
+function* wallMk(geo,mat,list,setup){
+  if(!list.length) return null;
+  const m=new THREE.InstancedMesh(geo,mat,list.length); m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false;
+  for(let i=0;i<list.length;i++){ setup(list[i],i); dummy.updateMatrix(); m.setMatrixAt(i,dummy.matrix); if((i&127)===127) yield; }
+  wallMeshes.push(m); return m;
+}
+function* wallTint(m,list,col){ if(!m) return; for(let i=0;i<list.length;i++){ m.setColorAt(i,col(list[i],i)); if((i&255)===255) yield; } m.instanceColor.needsUpdate=true; }
+function wallShadeC(w){ return tmpC.setRGB(w.v,w.v,w.v); }
+function wallShadeW(m,list){ return wallTint(m,list,wallShadeC); }
 function* wallsGen(){ const _t0=performance.now();
   for(const c of CITIES){ for(const r of (c.ramps||[])){ r._town=c; gridAdd(rampGrid,r,r.hx+1); } yield; }
   for(const b of BRIDGES) for(const r of b.ramps) gridAdd(rampGrid,r,r.hx+1);
   const segs=[], tall=[], posts=[], flags=[], steps=[], rails=[], stones=[];
   for(const b of BRIDGES) for(const w of b.cols){ const k=(Math.floor(w.x/WG)+5000)*10007+(Math.floor(w.z/WG)+5000); let L=wallGrid.get(k); if(!L){ L=[]; wallGrid.set(k,L); } L.push(w); }
-  const add=w=>{ const k=(Math.floor(w.x/WG)+5000)*10007+(Math.floor(w.z/WG)+5000); let L=wallGrid.get(k); if(!L){ L=[]; wallGrid.set(k,L); } L.push(w); };
-  const edge=(t,a)=>ownerAt(t.x+Math.cos(a)*(t.r-1.6),t.z+Math.sin(a)*(t.r-1.6))===t.fac&&ownerAt(t.x+Math.cos(a)*(t.r+1.6),t.z+Math.sin(a)*(t.r+1.6))!==t.fac;
+  const add=wallAdd;
+  const edge=wallEdge;
   for(const t of claimCircles()){
     const big=circleTier(t)>=3, r=t.r-(big?1.1:0.8), n=Math.max(12,Math.ceil(Math.PI*2*r/2.2)), da=6.2832/n, segLen=6.2832*r/n+0.3;
     const ng=t.t?2+Math.floor(Math.min(t.t.tier,8)/2):1, g0=hash2(Math.round(t.x),Math.round(t.z),61)*6.283, gapHalf=2.3/r;
@@ -4453,11 +4475,11 @@ function* wallsGen(){ const _t0=performance.now();
     // a stretch shorter than about 15 m, left over where claims meet, is not built at all
     if(!t.t) continue;
     const live=new Uint8Array(n), runLen=new Uint16Array(n); let liveN=0;
-    for(let i=0;i<n;i++){ if(i&&(i&31)===0) yield; const a=i/n*6.283; live[i]=(edge(t,a)||edge(t,a-da*0.5)||edge(t,a+da*0.5))&&groundAt(t.x+Math.cos(a)*r,t.z+Math.sin(a)*r)>=0.3?1:0; liveN+=live[i]; }
+    for(let i=0;i<n;i++){ if(i&&(i&15)===0) yield; const a=i/n*6.283; live[i]=(edge(t,a)||edge(t,a-da*0.5)||edge(t,a+da*0.5))&&groundAt(t.x+Math.cos(a)*r,t.z+Math.sin(a)*r)>=0.3?1:0; liveN+=live[i]; }
     if(liveN===n) runLen.fill(n);
     else if(liveN){ let s=0; while(live[s]) s++; for(let k=0;k<n;){ if(!live[(s+k)%n]){ k++; continue; } let L=0; while(L<n&&live[(s+k+L)%n]) L++; for(let q=0;q<L;q++) runLen[(s+k+q)%n]=L; k+=L; } }
     for(let i=0;i<n;i++){
-      if(i&&(i&15)===0) yield;   // (edits91) a pause every 16 stretches of the ring
+      if(i&&(i&7)===0) yield;   // (edits91, edits111) a pause every 8 stretches of the ring
       const a=i/n*6.283;
       // a stretch is wall if it, or either end of it, lies on the edge of the realm: no gaps where claims meet
       if(!live[i]||runLen[i]<(big?7:3)) { run=0; continue; }
@@ -4488,7 +4510,7 @@ function* wallsGen(){ const _t0=performance.now();
     // railing on its open side (jumpable, but it keeps you on), as on the town walls
     if(GEN>=10&&ring.size){
       for(const w of ring.values()) w.base=w.hi;
-      for(let it=0;it<10;it++){ yield; for(let i=0;i<n;i++){ const w1=ring.get(i), w2=ring.get((i+1)%n); if(!w1||!w2||Math.abs(w1.base-w2.base)>4) continue;
+      for(let it=0;it<10;it++){ yield; for(let i=0;i<n;i++){ if(i&&(i&127)===0) yield; const w1=ring.get(i), w2=ring.get((i+1)%n); if(!w1||!w2||Math.abs(w1.base-w2.base)>4) continue;
         for(const [lo,hi] of [[w1,w2],[w2,w1]]){ const d=hi.hi-lo.hi-0.5; if(d<=0) continue;
           const down=Math.min(d/2,hi.hi-(hi.base-1.2)), up=Math.min(d-down,lo.base+2.5-lo.hi); hi.hi-=down; lo.hi+=up; } } }
       // an easy step up from one stretch to the next; where they still differ more, a short ramp along the top
@@ -4526,12 +4548,9 @@ function* wallsGen(){ const _t0=performance.now();
   // (world version 10) every railed stair is tried once all the walls stand: one that can't be climbed from its foot
   // to the walk (a hut or a tower in the way, a cliff at its foot) is taken down again
   if(GEN>=10){
-    const climbs0=s=>{ const c=Math.cos(s.rot), sn=Math.sin(s.rot); let y=s.y0;
-      const nq=Math.max(12,Math.ceil(s.hx*2/0.35)); for(let q=0;q<=nq;q++){ const lx=-s.hx+q/nq*2*s.hx, st=navStep(s.x+lx*c,s.z-lx*sn,y); if(!st) return false; y=st.y; }
-      for(let q=1;q<=5;q++){ const lx=s.hx-0.3, lz=-q*0.2, st=navStep(s.x+lx*c+lz*sn,s.z-lx*sn+lz*c,y); if(!st) return false; y=st.y; }
-      return y>=s.y1-0.4; };
+    const climbs0=wallClimbs0;
     // (each stair is tried once: the answer is kept for later rebuilds, as claims grow during play)
-    const climbs=s=>{ const k=Math.round(s.x*2)+","+Math.round(s.z*2)+","+Math.round(s.y1*2); let v=stairOK.get(k); if(v===undefined){ v=climbs0(s); stairOK.set(k,v); } return v; };
+    const climbs=wallClimbs;
     const _tc=performance.now(); const gone=new Set(); for(const s of steps) if(s.rail){ if(!climbs(s)) gone.add(s); yield; } wallDebugClimb=performance.now()-_tc;
     if(gone.size){ yield;
       let nq=0; for(const L of rampGrid.values()){ if((++nq&255)===0) yield; for(let i=L.length-1;i>=0;i--) if(gone.has(L[i])) L.splice(i,1); }
@@ -4545,14 +4564,9 @@ function* wallsGen(){ const _t0=performance.now();
   // (edits91) each mesh made and coloured a step of 512 parts at a time (every setup sets the shared dummy's place, turn and
   // size, and each colour is set as it is worked out, so other work between the steps changes nothing), and not put in the
   // scene: wallRun puts the new walls in as the old come out, once they are whole
-  const mk=function*(geo,mat,list,setup){
-    if(!list.length) return null;
-    const m=new THREE.InstancedMesh(geo,mat,list.length); m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false;
-    for(let i=0;i<list.length;i++){ setup(list[i],i); dummy.updateMatrix(); m.setMatrixAt(i,dummy.matrix); if((i&255)===255) yield; }
-    wallMeshes.push(m); return m;
-  };
-  const tint=function*(m,list,col){ if(!m) return; for(let i=0;i<list.length;i++){ m.setColorAt(i,col(list[i],i)); if((i&511)===511) yield; } m.instanceColor.needsUpdate=true; };
-  const shadeW=(m,list)=>tint(m,list,w=>tmpC.setRGB(w.v,w.v,w.v));
+  const mk=wallMk;
+  const tint=wallTint;
+  const shadeW=wallShadeW;
   yield* shadeW(yield* mk(wallGeo,wallMat,segs,w=>{ dummy.position.set(w.x,w.y-0.35,w.z); dummy.rotation.set(0,w.rot,0); dummy.scale.set(w.sx,1,1); }),segs);
   yield* shadeW(yield* mk(tallWallGeo,wallMat,tall,w=>{ dummy.position.set(w.x,w.y,w.z); dummy.rotation.set(0,w.rot,0); dummy.scale.set(w.sx,Math.max(0.6,(w.hi-w.y)/TALL_WALL),1); }),tall);
   { const sm=yield* mk(markGeo,wallMat,stones,p=>{ dummy.position.set(p.x,p.y-0.12,p.z); dummy.rotation.set(0,p.rot,0); dummy.scale.set(p.k,p.k,p.k); });
@@ -4561,7 +4575,7 @@ function* wallsGen(){ const _t0=performance.now();
     if(bm){ bm.name='claim-bands'; yield* tint(bm,stones,p=>tmpC.copy(facById[p.fac]?facById[p.fac].col3:BAND_NONE)); } }
   yield* mk(postGeo,postMat,posts,p=>{ dummy.position.set(p.x,p.y-0.3,p.z); dummy.rotation.set(0,p.rot,0); const k=p.big?1.5:1; dummy.scale.set(k,k*(p.big?1.25:1),k); });
   // each flight of stairs: a run of stone steps, one box per step
-  yield; const stepList=[]; for(const s of steps){ const n=Math.max(4,Math.round((s.y1-s.y0)/0.42)); for(let k=0;k<n;k++){ const f=(k+0.5)/n, lx=-s.hx+f*2*s.hx, c=Math.cos(s.rot), sn=Math.sin(s.rot), top=s.y0+(s.y1-s.y0)*(k+1)/n; stepList.push({x:s.x+lx*c,z:s.z-lx*sn,rot:s.rot,w:2*s.hx/n+0.02,top,d:s.hz*2,base:Math.min(s.y0,s.y1)-1}); } }
+  yield; const stepList=[]; let sq=0; for(const s of steps){ if((++sq&15)===0) yield; const n=Math.max(4,Math.round((s.y1-s.y0)/0.42)); for(let k=0;k<n;k++){ const f=(k+0.5)/n, lx=-s.hx+f*2*s.hx, c=Math.cos(s.rot), sn=Math.sin(s.rot), top=s.y0+(s.y1-s.y0)*(k+1)/n; stepList.push({x:s.x+lx*c,z:s.z-lx*sn,rot:s.rot,w:2*s.hx/n+0.02,top,d:s.hz*2,base:Math.min(s.y0,s.y1)-1}); } }
   const sm=yield* mk(stepGeo,wallMat,stepList,q=>{ dummy.position.set(q.x,(q.top+q.base)/2,q.z); dummy.rotation.set(0,q.rot,0); dummy.scale.set(q.w,q.top-q.base,q.d); });
   yield* tint(sm,stepList,()=>tmpC.setRGB(0.62,0.6,0.56));
   // the stair railings: a post and a length of rail for each stretch, stepping up with the stair

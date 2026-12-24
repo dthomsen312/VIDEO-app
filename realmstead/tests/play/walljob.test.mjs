@@ -96,3 +96,41 @@ test('the realm walls built again in play: every slice within its time, the new 
   assert.ok(r.same, 'the walls built a slice at a time the same as built at once: parts, places, colours, colliders, stairs and gates');
   assert.deepEqual(errors, []);
 });
+
+// (edits111) each step of the job between two of its pauses timed, named by the pause it starts after and the one it ends
+// at (the pauses numbered in the job's own text for the test): the step into the making of the meshes took about a
+// millisecond in most builds, though it did next to nothing (the job's helpers were made afresh with each build, and the
+// first call to each threw the optimized job out of its optimized code), and put a slice ending on it a millisecond past
+// its time. A step's kind is its pair of pauses: the largest of each kind in a build, memory clearing aside, taken in the
+// middle of five builds (a step held up once by the machine counts in one build alone)
+test('each step of the realm walls job short: of each kind, the largest in a build at most 0.4 ms in the middle build of five', { timeout: 900000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead; let id = 0; const where = {};
+    for (const name of ['wallsGen', 'wallPrepGen', 'wallMk', 'wallTint']) {
+      if (__E('typeof ' + name) !== 'function') continue;   // (the helpers made once since edits111)
+      const s = __E(name + '.toString()').replace(/\byield\b(?!\s*\*)/g, (m, at, all) => { id++; where[id] = all.slice(Math.max(0, at - 90), at).replace(/\s+/g, ' '); return 'yield ' + id; });
+      __E(name + '=' + s);
+    }
+    window.__ST = null;
+    __E(`wallRun=(f=>function(J,ms){ const g=J.g; if(!g.__t){ g.__t=1; const nx=g.next.bind(g);
+      g.next=function(){ const h=performance.memory.usedJSHeapSize, a=performance.now(), it=nx(), to=it.done?'end':it.value;
+        if(window.__ST) window.__ST.push({dt:performance.now()-a,k:(J.at===undefined?'start':J.at)+'>'+to,gc:performance.memory.usedJSHeapSize<h}); J.at=to; return it; }; }
+      return f(J,ms); })(wallRun)`);
+    const builds = [];
+    for (let rep = 0; rep < 5; rep++) {
+      __E('claimVersion++; wallTimer=0;'); window.__ST = [];
+      let fr = 0; for (; fr < 900; fr++) { __pump(1, 16.7); const W = R.wallsState(); if (!W.job && W.wallsFor === W.v) break; }
+      const big = {}; for (const s of window.__ST) if (!s.gc && !(s.dt <= big[s.k])) big[s.k] = s.dt;
+      builds.push({ frames: fr, steps: window.__ST.length, big });
+    }
+    window.__ST = null;
+    const kinds = {}; for (const b of builds) for (const k in b.big) (kinds[k] = kinds[k] || []).push(b.big[k]);
+    const mid = Object.entries(kinds).map(([k, L]) => { L.sort((a, b) => a - b); return { k, mid: +L[Math.floor(L.length / 2)].toFixed(2), max: +L[L.length - 1].toFixed(2), n: L.length }; }).sort((a, b) => b.mid - a.mid);
+    const at = k => k.split('>').map(x => where[x] ? '…' + where[x].slice(-60) : x);
+    return { builds: builds.map(b => ({ frames: b.frames, steps: b.steps })), worst: mid.slice(0, 6).map(m => ({ ...m, at: at(m.k) })), kinds: mid.length };
+  });
+  console.log(JSON.stringify(r.builds), 'kinds of step', r.kinds); for (const w of r.worst) console.log(JSON.stringify(w));
+  assert.ok(r.builds.every(b => b.frames < 900 && b.steps > 100), 'each build finished, over many steps');
+  assert.ok(r.worst[0].mid <= 0.4, `of each kind of step the largest in a build at most 0.4 ms in the middle build: ${JSON.stringify(r.worst.filter(w => w.mid > 0.4))}`);
+  assert.deepEqual(errors, []);
+});
