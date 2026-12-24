@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const TIMING = new Set(['deadline', 'smooth', 'hitches', 'walljob', 'firstframes', 'beasts', 'appear', 'pupmake',
-  'townfolk', 'peoplegeo', 'landobjs', 'farland', 'startlevel', 'quality', 'daily', 'walk', 'forestlay', 'mtnlay', 'roadlay',
+  'townfolk', 'peoplegeo', 'landobjs', 'farland', 'folk', 'startlevel', 'quality', 'daily', 'walk', 'forestlay', 'mtnlay', 'roadlay',
   'regions', 'garbage', 'townwork', 'motion', 'pvp']);
 
 const args = process.argv.slice(2);
