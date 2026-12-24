@@ -4457,12 +4457,12 @@ function ladChoose(m,c,gx,gz){
     if(dE<140&&sc<bs){ bs=sc; best={L,from}; } }
   if(!best) return;
   const g=cityGate(c,m,gx,gz); if(g&&(g.broken||!gateHostile(c,m))&&Math.hypot(g.x-m.x,g.z-m.z)+Math.hypot(g.x-gx,g.z-gz)<bs+10) return;
-  m.ladR={L:best.L,from:best.from,st:0,t:time+120/DAY_SEC}; m.via=null; m.nav=null;
+  m.ladR={L:best.L,from:best.from,st:0,t:simT+120}; m.via=null; m.nav=null;
 }
 // where a soldier on its way over a ladder heads now: null once it is done with the ladder, false while it waits its turn
 function ladStep(m,gx,gz){
   const R=m.ladR, L=R.L;
-  if(!L.live||time>R.t){ m.ladR=null; return null; }
+  if(!L.live||simT>R.t){ m.ladR=null; return null; }
   if(R.st===0){
     if(ladSide(L,gx,gz)===R.from){ m.ladR=null; return null; }   // (where it is going is on this side after all)
     const E=R.from>0?L.A:L.B; if(Math.hypot(E[0]-m.x,E[1]-m.z)>0.7) return E;
@@ -4476,13 +4476,13 @@ function ladStep(m,gx,gz){
 // is there footing for a ladder at this stretch: away from gates and towers, not too high, dry open ground at its foot and
 // where its rope comes down (looked at again after ten seconds)
 function ladRoom(c,sg){
-  if(sg._lr&&Math.abs(time-sg._lr.t)<10/DAY_SEC) return sg._lr.ok;
+  if(sg._lr&&Math.abs(simT-sg._lr.t)<10) return sg._lr.ok;
   let ok=!c.gates.some(q=>Math.hypot(q.x-sg.x,q.z-sg.z)<9)&&!c.wtowers.some(q=>Math.hypot(q.x-sg.x,q.z-sg.z)<(q.r||2)+1.6);
   if(ok){ const L=ladGeo(sg), S=L.segs;
     if(L.HT-Math.min(S[0].h1,S[8].h0)>22) ok=false;
     for(const u of [S[0].u0,S[0].u1,S[8].u0,S[8].u1]) for(const v of [-0.35,0,0.35]){ if(!ok) break; const p=L.at(u,v), h=groundAt(p[0],p[1]); if(h<-0.3||!navStep(p[0],p[1],h)) ok=false; }
   }
-  sg._lr={t:time,ok}; return ok;
+  sg._lr={t:simT,ok}; return ok;
 }
 // the ghost you place it with is the ladder itself, as long as the wall it would stand against
 const LGHOST={key:null};
@@ -9597,6 +9597,7 @@ const MP={room:null,db:null,user:null,world:'main',peer:null,since:0,inWorld:fal
   chat:[],gone:[],sent:new Map(),facSent:new Map(),offers:[],roadsSent:0,roadSeen:new Set(),rdQ:[],rdJob:null,buffer:[],roll:0,
   presT:0,mobT:0,slowT:0,stT:0,saveT:60,gcT:1,hiddenFor:0,yield:false,outbox:[],held:[],heldT:0,leftAt:new Map()};
 let time=0.1, timeSpeed=1, running=false, paused=false;
+let simT=0;   // (edits129) seconds of play as people live them: the clock of their walking, at any speed of time
 let player=null, spawnPt={x:0,z:0};
 let weather={kind:'clear',until:0.3,amt:0};
 let notesList=[];
@@ -10407,14 +10408,14 @@ function moveMob(m,gx,gz,spd,dt){
   // stuck on the way: follow a path found round the obstacle (one search a frame, only where someone can see)
   if(ladT){}
   else if(m.nav){
-    const N=m.nav; if(Math.abs(N.gx-gx)+Math.abs(N.gz-gz)>3||time>N.t) m.nav=null;
+    const N=m.nav; if(Math.abs(N.gx-gx)+Math.abs(N.gz-gz)>3||simT>N.t) m.nav=null;
     else { while(N.i<N.pts.length&&Math.hypot(N.pts[N.i].x-m.x,N.pts[N.i].z-m.z)<0.9) N.i++; if(N.i>=N.pts.length) m.nav=null; else { gx=N.pts[N.i].x; gz=N.pts[N.i].z; m.via=null; } }
   }
-  else if(m.stuck>1.2&&navBudget>0&&!m.ridden&&!(m.navCool>time)&&(Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<150||(lodFrame&7)===0)){
-    navBudget--; m.navCool=time+5/DAY_SEC; const close=Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<70; const n=navPath(m.x,m.z,m.y!==undefined?m.y:groundAt(m.x,m.z),gx,gz,{max:close?520:180,cell:close?1:1.5,fac:m.fac,reach:1.5});
-    if(n.pts.length>1){ m.nav={pts:n.pts,i:1,gx,gz,t:time+12/DAY_SEC}; m.stuck=0; m.jam=0; } else { m.stuck=0.4; m.jam=(m.jam||0)+1; }
+  else if(m.stuck>1.2&&navBudget>0&&!m.ridden&&!(m.navCool>simT)&&(Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<150||(lodFrame&7)===0)){
+    navBudget--; m.navCool=simT+5; const close=Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<70; const n=navPath(m.x,m.z,m.y!==undefined?m.y:groundAt(m.x,m.z),gx,gz,{max:close?520:180,cell:close?1:1.5,fac:m.fac,reach:1.5});
+    if(n.pts.length>1){ m.nav={pts:n.pts,i:1,gx,gz,t:simT+12}; m.stuck=0; m.jam=0; } else { m.stuck=0.4; m.jam=(m.jam||0)+1; }
   }
-  if(m.via&&!ladT){ if(time>m.via.t||Math.hypot(m.via.x-m.x,m.via.z-m.z)<1.2) m.via=null; else { gx=m.via.x; gz=m.via.z; via=true; } }
+  if(m.via&&!ladT){ if(simT>m.via.t||Math.hypot(m.via.x-m.x,m.via.z-m.z)<1.2) m.via=null; else { gx=m.via.x; gz=m.via.z; via=true; } }
   const goalX=gx, goalZ=gz;
   const dx=gx-m.x, dz=gz-m.z, d=Math.hypot(dx,dz);
   if(d<0.3){ m.moving=false; if(via){ m.via=null; return false; } return true; }
@@ -10432,7 +10433,7 @@ function moveMob(m,gx,gz,spd,dt){
   const nearP=Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<70;
   const saveY=m.y; m.y0=saveY; m.y=undefined; pushOut(m,nearP); m.y=saveY;
   if(m.blockedWall&&!m.ladR&&LADS.length&&m.blockedWall.city) ladChoose(m,m.blockedWall.city,gx0,gz0);
-  if(m.blockedWall&&!m.via&&!m.ladR){ const bw=m.blockedWall, g=bw.city?cityGate(bw.city,m,goalX,goalZ):nearestGate(m,bw.fac,goalX,goalZ); if(g) m.via={x:g.x,z:g.z,t:time+0.06}; }
+  if(m.blockedWall&&!m.via&&!m.ladR){ const bw=m.blockedWall, g=bw.city?cityGate(bw.city,m,goalX,goalZ):nearestGate(m,bw.fac,goalX,goalZ); if(g) m.via={x:g.x,z:g.z,t:simT+36}; }
   // pushed back by a wall: no running on the spot
   const moved=Math.hypot(m.x-ox,m.z-oz); m.face=Math.atan2(dx,dz); m.walk+=moved; m.moving=moved>st*0.3;
   if(m.onLad&&m.onLad.k){ m.face=m.onLad.fc; m.walk+=moved*(m.onLad.sl*7.9-1); }   // (edits124) on the rungs or the rope: facing the wall, hand over hand
@@ -10572,7 +10573,7 @@ function soldierAI(m,dt){
         return;
       }
       const d=Math.hypot(T.x-m.x,T.z-m.z), reach=T.city&&T.city.castle&&T.tier>=4?T.city.castle+3:TIERS[T.tier].col+1.8;
-      if(d>reach){ moveMob(m,T.x+Math.cos(m.slot)*3,T.z+Math.sin(m.slot)*3,3.8,dt); siegeBlocked(m); }
+      if(d>reach){ const ar=Math.min(3,reach-0.5); moveMob(m,T.x+Math.cos(m.slot)*ar,T.z+Math.sin(m.slot)*ar,3.8,dt); siegeBlocked(m); }
       else { m.moving=false; if(m.atk<=0){ m.atk=1; m.swing=1; m.face=Math.atan2(T.x-m.x,T.z-m.z);
         // a water castle: first the moat must be bridged (every blow goes into the bridge until it stands)
         if(T.isCapital&&T.city&&T.city.cstyle==="water"&&(a.bridge||0)<3){ a.bprog=(a.bprog||0)+1; if(a.bprog===1) gnote("The besiegers of "+townName(T.city)+" start to bridge the castle moat.","#d0614f"); if(a.bprog>=40){ a.bridge=3; gnote("The moat of "+townName(T.city)+" is bridged!","#d0614f",true); } }
@@ -10893,9 +10894,9 @@ function villagerAI(m,dt){
 // castle goes out by its gate first: nobody walks straight at a castle wall and stands there
 function commute(m,px,pz,spd,dt){
   let P=m.cpath;
-  if(P&&(Math.abs(P.gx-px)+Math.abs(P.gz-pz)>4||time>P.t)) P=m.cpath=null;
+  if(P&&(Math.abs(P.gx-px)+Math.abs(P.gz-pz)>4||simT>P.t)) P=m.cpath=null;
   if(!P){
-    if(m.cpathCool>time) return false; m.cpathCool=time+6/DAY_SEC;
+    if(m.cpathCool>simT) return false; m.cpathCool=simT+6;
     const c=cityOf(m.x,m.z,0); if(!c||!c.nodes||!c.nodes.length) return false;
     const pts=[]; let sx=m.x, sz=m.z;
     if(c.castle&&Math.abs(m.x-c.x)<c.castle&&Math.abs(m.z-c.z)<c.castle){ if(c.court&&Math.hypot(c.court.x-m.x,c.court.z-m.z)>3) pts.push({x:c.court.x,z:c.court.z}); sx=c.x; sz=c.z+c.castle+5; pts.push({x:sx,z:sz}); }
@@ -10903,7 +10904,7 @@ function commute(m,px,pz,spd,dt){
     if(Math.hypot(px-c.x,pz-c.z)>c.R-3){ let best=null,bs=1e12; for(const k of (c.gateOut||[])){ const n=c.nodes[k]; if(!n) continue; const s=Math.hypot(n.x-px,n.z-pz)+0.35*Math.hypot(n.x-sx,n.z-sz); if(s<bs){ bs=s; best=n; } } if(!best) return false; tx=best.x; tz=best.z; }
     for(const p of cityRoute(c,sx,sz,tx,tz)) pts.push(p);
     if(pts.length<2) return false;
-    P=m.cpath={pts,i:0,gx:px,gz:pz,t:time+300/DAY_SEC};
+    P=m.cpath={pts,i:0,gx:px,gz:pz,t:simT+300};
   }
   const p=P.pts[P.i];
   if(Math.hypot(p.x-m.x,p.z-m.z)<1){ P.i++; if(P.i>=P.pts.length){ m.cpath=null; return false; } return true; }
@@ -11371,10 +11372,12 @@ function ensureKingsguard(F,free){
   }
 }
 // ---- garrisons appear when someone comes near: at the gates, on the wall towers (archers), and in the court ----
+const SIEGE_SEEN=new Set();   // (edits128) the fires an army in sight besieges
 function garrisonTick(){
+  SIEGE_SEEN.clear(); for(const a of armies) if(!a.gone&&a.state==='siege'&&a.vis.length) SIEGE_SEEN.add(a.target);
   for(const c of CITIES){
     const t=c.t, F=t&&t.fac&&facById[t.fac]; if(!F||F.fallen||isFounded(F)){ dropGarrison(c); continue; }
-    const near=nearestHuman(c.x,c.z).d<c.R+130;
+    const near=nearestHuman(c.x,c.z).d<c.R+130||SIEGE_SEEN.has(t.id);
     if(!near){ dropGarrison(c); continue; }
     c.garr=(c.garr||[]).filter(m=>!m.dead&&m.fac===F.id);
     const want=Math.min(Math.ceil(F.garrison||0),c.K.wallH?22:12);
@@ -11394,7 +11397,7 @@ function garrisonTick(){
   // fires outside cities: their guards keep the gateways and walk the lanes of the settlement
   for(const t of towers){
     if(!t.fac||t.isCapital||!(t.guard>0)){ if(t.gv) dropGuards(t); continue; }
-    if(nearestHuman(t.x,t.z).d>110){ if(t.gv) dropGuards(t); continue; }
+    if(nearestHuman(t.x,t.z).d>110&&!SIEGE_SEEN.has(t.id)){ if(t.gv) dropGuards(t); continue; }
     t.gv=(t.gv||[]).filter(m=>!m.dead&&m.fac===t.fac);
     const want=Math.min(Math.ceil(t.guard),8);
     const gs=gates.filter(g=>g.tower===t&&!g.road).slice(0,2);
@@ -11589,7 +11592,7 @@ function raiseArmy(fac,from,target,n,arch,eng){
   { const E=eng||armyEngines(n,target); a.ram=E.ram|0; a.treb=E.treb|0; }
   armies.push(a); armyRoute(a,target.x,target.z);
   const T=facById[target.fac], A=facById[fac];
-  if(T&&humanRealm(T)&&fac!==OUT) noteFac(T.id,'An army of '+n+' from '+A.name+ENG_WORD(a)+' marches on your '+TIERS[target.tier].name+'. Station troops there (E at the fire) or meet them in the field.','#d0614f',true);
+  if(T&&humanRealm(T)&&fac!==OUT) noteFac(T.id,'An army of '+n+' from '+A.name+ENG_WORD(a)+' marches on your '+TIERS[target.tier].name+' from the '+RAID_DIR[Math.round(((Math.atan2(from.x-target.x,-(from.z-target.z))+6.2832)%6.2832)/0.7854)%8]+'.','#d0614f',true);
   else if(A&&humanRealm(A)) noteFac(A.id,'Your army of '+n+' marches on the '+TIERS[target.tier].name+' of '+(T?T.name:'the enemy')+'.',A.color,true);
   else if(Math.hypot(target.x-player.x,target.z-player.z)<260) note('An army of '+A.name+' marches on '+(T?T.name:'a fire')+' nearby.',A.color);
   return a;
@@ -11919,7 +11922,7 @@ function issueOrder(o,sq,at){
       const ax=Math.atan2(foe.x-player.x,foe.z-player.z), side=o==='flankL'?-1:1;
       fp={x:foe.x+Math.cos(ax)*side*16+Math.sin(ax)*3,z:foe.z-Math.sin(ax)*side*16+Math.cos(ax)*3};
     }
-    player.ord[s]={o,at:{x:cx,z:cz},face,fp,t:time};
+    player.ord[s]={o,at:{x:cx,z:cz},face,fp,t:simT};
     for(const m of mine){ m.order=o; m.holdAt={x:cx,z:cz}; m.flankDone=false; m.enemy=null; if(m.rout&&player.alive&&Math.hypot(player.x-m.x,player.z-m.z)<16){ m.rout=false; m.mor=40; } }
   }
   player.order=o; player.holdAt={x:player.x,z:player.z}; tally('order');
@@ -11953,7 +11956,7 @@ function squadGoalRaw(m){
     if(m.flankDone) return null;
     const p=O.fp, row=Math.floor(i/6), col=i%6-2.5, a=Math.atan2(p.x-LD.x,p.z-LD.z)+(O.o==='flankL'?-1:1)*1.57;
     const q=rotL(p.x,p.z,a,col*1.5,-row*1.6);
-    if(Math.hypot(q[0]-m.x,q[1]-m.z)<3||time-O.t>16/DAY_SEC) m.flankDone=true;
+    if(Math.hypot(q[0]-m.x,q[1]-m.z)<3||simT-O.t>16) m.flankDone=true;
     return {x:q[0],z:q[1],leash:3,run:true};
   }
   if(O.o==='fallback'){ const q=rotL(LD.x,LD.z,LD.face||0,(i%6-2.5)*1.5,-12-Math.floor(i/6)*1.6); return {x:q[0],z:q[1],leash:2.2,run:true,face:LD.face}; }
@@ -12643,9 +12646,13 @@ function econTick(){
     if(Math.random()<0.2&&!aslHeld(capT)) ensureKingsguard(f,false);
     // at war, a strong kingdom sends an army against its enemy's nearest fire
     if(ai&&f.garrison>=26&&!armies.some(a=>a.fac===f.id&&!a.gone&&a.state!=='home')&&Math.random()<0.12){
-      let best=null,bd=900;
-      for(const t of towers){ if(!t.fac||!atWar(f.id,t.fac)) continue; const d=Math.hypot(t.x-(capT?capT.x:0),t.z-(capT?capT.z:0))+(t.isCapital?220:0); if(d<bd){ bd=d; best=t; } }
-      if(best&&capT){ const n=Math.floor(f.garrison*0.5); f.garrison-=n; raiseArmy(f.id,capT,best,n); }
+      // (edits128) measured from its own fire nearest each enemy fire (from its capital alone, a realm whose capital stood
+      // over 900 m off never came on a war it declared), and its army sets out from that fire; a capital is still the last choice
+      let best=null,bs=1e9,from=null; const own=facTowers(f.id);
+      for(const t of towers){ if(!t.fac||!atWar(f.id,t.fac)) continue;
+        let o=null,od=900; for(const s of own){ const d=Math.hypot(t.x-s.x,t.z-s.z); if(d<od){ od=d; o=s; } }
+        const sc=od+(t.isCapital?220:0); if(o&&sc<bs){ bs=sc; best=t; from=o; } }
+      if(best&&from&&capT){ const n=Math.floor(f.garrison*0.5); f.garrison-=n; raiseArmy(f.id,from,best,n); }
     }
     const units=facUnits(f.id).length, cap=Math.min(26,Math.round((3+nb+(capT?capT.tier*2:0))*(1+f.aggression)));
     if(f.kingDeadAt>0&&time-f.kingDeadAt>1&&capT&&f.ruler==='ai'&&!aslHeld(capT)&&!mobs.some(m=>m.kind==='king'&&m.fac===f.id&&!m.dead)){ { const ct=capT.city&&capT.city.court; spawnUnit('king',f.id,ct?ct.x:capT.x+3,ct?ct.z:capT.z+3); } f.kingDeadAt=-9; gnote(f.name+' crowns a new ruler.',f.color); }
@@ -12992,7 +12999,7 @@ function colonyTick(){
 // one workplace's output for one colony tick; works the same for you and for the AI kingdoms.
 // st is the store it draws from and fills (your inventory, or a kingdom's stockpile). Returns research points.
 function runWork(s,fm,st,S,tech){
-  const n=(s.workers||[]).filter(m=>m.working).length*fm;
+  const n=(s.workers||[]).filter(m=>m.working||timeSpeed>1&&m.job===s&&!m.threat&&!m.dead).length*fm;   // (edits129) on its way, at fast time
   s.status=!s.workers||!s.workers.length?'No workers':n?'Working':'Workers on the way';
   if(!n) return 0;
   const acc=s.acc||(s.acc={});
@@ -18132,7 +18139,7 @@ function slideAlong(x,z,vx,vz,want){
   if(s>=0.3&&along(x+tx/s*1.1,z+tz/s*1.1,g0,1.1)){ player.slideSide=0; const k=l*Math.max(0.45,s)*0.9/s; return {vx:tx*k,vz:tz*k}; }
   // head on (or that way is shut): which way along it opens up first, looked for up to 12 m each way
   const tryS=sd=>{ const ax=-uz*sd, az=ux*sd; return along(x+ax*1.1,z+az*1.1,g0,1.1)?{vx:ax*l*0.7,vz:az*l*0.7}:null; };
-  let side=player.slideSide&&time-player.slideT<1/DAY_SEC?player.slideSide:0;   // (time counts days)
+  let side=player.slideSide&&simT-player.slideT<1?player.slideSide:0;   // (time counts days)
   if(!side){
     let best=0, bestK=1e9; const far={1:0,'-1':0};
     for(const sd of [1,-1]){ let ph=g0;
@@ -18143,7 +18150,7 @@ function slideAlong(x,z,vx,vz,want){
   // a pocket with no way on either side: one turn back, then you stop
   let r=tryS(side);
   if(!r&&(player.slideFlips||0)<1){ side=-side; r=tryS(side); player.slideFlips=(player.slideFlips||0)+1; }
-  if(r){ player.slideSide=side; player.slideT=time; }
+  if(r){ player.slideSide=side; player.slideT=simT; }
   return r;
 }
 function faceAhead(x,z,vx,vz){ const l=Math.hypot(vx,vz)||1, g0=groundAt(x,z); return groundAt(x+vx/l*2.2,z+vz/l*2.2)-g0>1.2||groundAt(x+vx/l*1.1,z+vz/l*1.1)-g0>0.75; }
@@ -18544,7 +18551,7 @@ function update(dt){
   // in a shared world only the host runs the kingdoms; everyone else mirrors what the host sends
   const guest=net.guest();
   const dDays=dt/DAY_SEC*timeSpeed;
-  time+=dDays;
+  time+=dDays; simT+=dt;   // (edits129)
   updateSeason();
   let et=Math.floor(time/0.04), guard=0;
   while(lastEcon<et&&guard++<6){ lastEcon++; if(!guest) econTick(); colonyTick(); }
@@ -19432,7 +19439,7 @@ function hostReq(d,uid){
       marchFor(fac,A,T,clamp(+d.n|0,0,999)); return; }
     case 'order': { if(!mine||!h||h===player||!SQ_BY[d.o]) return; const L=lordState(h), pt=p=>p&&typeof p==='object'?{x:+p.x||0,z:+p.z||0}:null;
       for(const s of ['inf','arch']){ const O=d.ord&&d.ord[s]; if(!O||!SQ_BY[O.o]) continue;
-        L.ord[s]={o:O.o,at:pt(O.at)||{x:h.x,z:h.z},face:+O.face||0,fp:pt(O.fp),t:time};
+        L.ord[s]={o:O.o,at:pt(O.at)||{x:h.x,z:h.z},face:+O.face||0,fp:pt(O.fp),t:simT};
         for(const m of mobs) if(m.troop&&m.lord===uid&&!m.dead&&sqOf(m)===s){ m.order=O.o; m.holdAt=L.ord[s].at; m.flankDone=false; m.enemy=null; } }
       L.order=d.o; L.holdAt={x:h.x,z:h.z}; return; }
     case 'fell': { if(!mine) return; const P=troopsOf(fac); if(P.army){ P.army-=Math.ceil(P.army*0.3); P.archers=Math.min(P.archers||0,P.army); } return; }

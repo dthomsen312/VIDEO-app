@@ -88,3 +88,85 @@ test('its garrison regrows while its granaries are full, and at war it sends out
   assert.ok(r.regrown > 10, `its garrison regrows while fed: ${JSON.stringify(r)}`);
   assert.deepEqual(errors, []);
 });
+
+// A realm at war sent its army only on an enemy fire within 900 m of its capital (A13), a rule of the old, closer world:
+// a realm that declared war on you (its nearest fire within 800 m of yours) but whose capital stood farther off never
+// came, though you were told it would march on your lands. Now it measures from its own fire nearest the enemy's, and
+// its army sets out from there.
+test('a realm at war with you whose capital is far marches on your fire, setting out from its own fire nearest it; you are told from where', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, econ = __E('econTick'), atWar = __E('atWar'), CITIES = __E('CITIES'), capitalOf = __E('capitalOf');
+    if (!P.fac) __E('foundRealm')();
+    // an AI realm's outlying fire, and dry open ground 600 m from it, over 1150 m from its capital and over 640 m from
+    // every other fire
+    let pick = null;
+    for (const F of R.factions) {
+      if (pick) break; if (F.ruler !== 'ai' || F.fallen || F.id === 'outlaws') continue;
+      const cap = capitalOf(F.id); if (!cap) continue;
+      for (const S of R.towers.filter(t => t.fac === F.id && t !== cap)) {
+        if (pick) break;
+        for (let k = 0; k < 36; k++) { const a = k * 0.1745, x = S.x + Math.sin(a) * 600, z = S.z + Math.cos(a) * 600;
+          if (Math.hypot(x - cap.x, z - cap.z) < 1150 || R.towers.some(t => t !== S && Math.hypot(t.x - x, t.z - z) < 640)) continue;
+          if (R.groundAt(x, z) < 0.4 || CITIES.some(c => Math.hypot(c.x - x, c.z - z) < c.R + 60)) continue;
+          pick = { F, cap, S, x, z }; break; }
+      }
+    }
+    if (!pick) return { noSpot: true };
+    const { F, cap, S } = pick, T = R.mp.addStruct('tower', pick.x, pick.z, { fac: P.fac, tier: 1, noClear: true });
+    // at war with you alone, nothing of its own out in the field, a full garrison: on such a tick an army sets out
+    for (const o of R.factions) if (o.id !== F.id && o.id !== P.fac && atWar(F.id, o.id)) R.setWar(F.id, o.id, false);
+    if (!atWar(F.id, P.fac)) R.setWar(F.id, P.fac, true);
+    for (const a of __E('armies')) if (a.fac === F.id) a.gone = true;
+    F.garrison = 60; F.hungry = false; __E('notesList').length = 0;
+    const M = Math.random; Math.random = () => 0.05; try { econ(); } finally { Math.random = M; }
+    const a = __E('armies').filter(o => o.fac === F.id && !o.gone).pop();
+    // the alert you are given: where it comes from (the compass of a raid's alert: north is -z)
+    const ang = Math.atan2(S.x - T.x, -(S.z - T.z)), dir = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(((ang + 6.2832) % 6.2832) / 0.7854) % 8];
+    window.__m3 = { F, S, T };
+    return { fac: F.id, fromCap: Math.round(Math.hypot(T.x - cap.x, T.z - cap.z)), fromFire: Math.round(Math.hypot(T.x - S.x, T.z - S.z)),
+      army: a ? Math.floor(a.n) : 0, target: !!a && a.target === T.id, start: a ? Math.round(Math.hypot(a.home.x - S.x, a.home.z - S.z)) : null,
+      dir, told: __E('notesList').map(n => n.text).filter(t => /marches on your/.test(t)) };
+  });
+  assert.ok(!r.noSpot && r.fromCap > 1100 && r.fromFire < 800, `your fire within a war's reach of its outlying fire, far from its capital: ${JSON.stringify(r)}`);
+  assert.ok(r.army >= 20 && r.target, `it sends an army on your fire: ${JSON.stringify(r)}`);
+  assert.ok(r.start < 15, `setting out from its fire nearest yours: ${JSON.stringify(r)}`);
+  assert.ok(r.told.length === 1 && r.told[0].includes('from the ' + r.dir + '.'), `you are told where it comes from: ${JSON.stringify(r.told)} (${r.dir})`);
+  assert.ok(!/E at the fire|Station troops/.test(r.told[0]), `and given no instructions: ${JSON.stringify(r.told)}`);
+  assert.deepEqual(errors, []);
+});
+
+// An outlying fire's guards were shown only within 110 m of a player, an army within 170 m: from 110 to 170 m off, an
+// army besieging the fire was in sight (so its siege was not reckoned out of sight) and hammered the fire down to 55%,
+// while its guards, not shown, could neither fight nor fall: the siege stood still for as long as you watched. Now a
+// fire's guards are shown whenever an army besieging it is.
+test('an army besieging an outlying fire 140 m from you: its guards are there to fight it, and the siege goes on', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, atWar = __E('atWar'), CITIES = __E('CITIES');
+    const F = __emp.F, G = R.factions.find(f => f.id !== F.id && f.ruler === 'ai' && !f.fallen && f.id !== 'outlaws' && R.towers.some(t => t.fac === f.id));
+    // open dry ground, 300 m from any fire or town, and dry ground 140 m west of it for you
+    let at = null; const C = __emp.t;
+    for (let k = 0; k < 72 && !at; k++) { const d = 700 + (k % 3) * 120, a = k * 0.35, x = C.x + Math.sin(a) * d, z = C.z + Math.cos(a) * d;
+      if (R.groundAt(x, z) < 0.4 || R.groundAt(x - 140, z) < 0.4 || R.groundAt(x + 12, z) < 0.4) continue;
+      if (R.towers.some(t => Math.hypot(t.x - x, t.z - z) < 300) || CITIES.some(c => Math.hypot(c.x - x, c.z - z) < c.R + 200)) continue;
+      at = { x, z }; }
+    if (!at) return { noSpot: true };
+    const T = R.mp.addStruct('tower', at.x, at.z, { fac: F.id, tier: 1, noClear: true }); T.guard = 4;
+    for (const o of [F.id, G.id]) if (P.fac && atWar(P.fac, o)) R.setWar(P.fac, o, false);
+    if (!atWar(F.id, G.id)) R.setWar(F.id, G.id, true);
+    // an army of 20 already at the fire, besieging it
+    const a = __E('raiseArmy')(G.id, { x: at.x + 12, z: at.z }, T, 20, 0, { ram: 0, treb: 0 });
+    a.route = [[a.x, a.z]]; a.idx = 1; a._rj = null; a.state = 'siege';
+    // you 140 m off: the army in sight (within 170 m), the fire beyond its guards' 110 m
+    P.x = at.x - 140; P.z = at.z; P.y = R.groundAt(P.x, P.z); P.vx = P.vz = P.vy = 0;
+    let shown = 0, inSight = 0, lowHp = 1;
+    for (let k = 0; k < 30; k++) { __E('garrisonTick')(); __play(90); P.x = at.x - 140; P.z = at.z; P.y = R.groundAt(P.x, P.z);
+      shown = Math.max(shown, (T.gv || []).filter(m => !m.dead).length); inSight = Math.max(inSight, a.vis.length); lowHp = Math.min(lowHp, T.hp / T.maxHp);
+      if (T.fac !== F.id) break; }
+    return { fac: F.id, foe: G.id, guard: T.guard, shown, inSight, hp: +lowHp.toFixed(2), taken: T.fac === G.id, armyLeft: Math.round(a.n), state: a.state };
+  });
+  assert.ok(!r.noSpot, `open ground for the fire: ${JSON.stringify(r)}`);
+  assert.ok(r.inSight > 0, `the army is in sight: ${JSON.stringify(r)}`);
+  assert.ok(r.shown > 0, `the fire's guards are there: ${JSON.stringify(r)}`);
+  assert.ok(r.taken, `they fight and fall, and the fire is taken: ${JSON.stringify(r)}`);
+  assert.deepEqual(errors, []);
+});

@@ -61,7 +61,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Which to run for a change (then whatever else the change touches):
   - war, guards, troops, conquest, raids, sieges: war, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,
     fieldbattle; online troops, conquest, raiders, ladder.
-  - economy, workers, settlers, building: newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo.
+  - economy, workers, settlers, building: newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
+    timespeed.
   - towns, houses, walls, gates: houses, realm, gates, grow, start, route; walljob and wallcull for the walls.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging and what grows on the ground: dig, death, teach, land, river, hill, grass, ground; online dig.

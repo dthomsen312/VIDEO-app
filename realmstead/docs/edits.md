@@ -1210,3 +1210,31 @@ of the code you are about to touch; add one for each new edits file.
   (`defenderFell0`). An army you sent with no archers was given a quarter of its men as archers (`raiseArmy` took 0 for
   none given); now it has none, and only a realm's own army with no number given takes a quarter. The archers of your
   army came home to your host as men of the foot; now they come home as archers.
+- **edits128: a realm at war marches from its own fire nearest the enemy's; the army alert says from where; a siege in
+  sight goes on** (#87, the critic's war survey A13 and two of its bugs). A realm at war sent its army only on an enemy
+  fire within 900 m of its capital (a capital counted 220 m farther), a rule of the old, closer world that edits3 did not
+  widen when it widened war: a realm that declared war on you (its nearest fire within 800 m of yours) but whose capital
+  stood farther off never came, though you were told it would march on your lands (in each of five worlds probed, at
+  least one realm), and a lone fire of yours that was a capital could not be marched on from 680 m. Now each enemy fire
+  is measured from the realm's own fire nearest it, within 900 m, a capital still the last choice, and the army sets out
+  from that fire (`econTick`; it goes home to the capital as before). The alert of an army marching on your fire said
+  "Station troops there (E at the fire)", where E adds fuel and G stations troops; now it says where the army comes from,
+  as a raid's alert does (`RAID_DIR`), and names no key. An outlying fire's guards were shown within 110 m of a player
+  and an army within 170 m, so from 110 to 170 m off an army besieging the fire was in sight (not reckoned out of sight)
+  and battered it down to 55% (the floor while it is held), while its guards, not shown, could neither fight nor fall:
+  the siege stood still for as long as you watched. Now a fire's guards, or a capital's garrison, are shown whenever an
+  army besieging it is in sight (`SIEGE_SEEN`, made each `garrisonTick`). And the besiegers made for a ring 3 m from the
+  fire, beyond their reach at a campfire or a hearth fire (struck from 2.15 and 2.8 m), so those standing on the ring
+  never struck; they now close in to their reach less half a metre.
+- **edits129: people's walking keeps its own clock when time runs fast; at fast time a worker on its way to its work is
+  at it** (#87, the critic's survey: at 10x and 60x workers walk in real seconds and the AI realms starve). People walk
+  in real seconds whatever the speed of time (T: 10x, 60x, in a world of your own), but the timers of their walking were
+  kept on the game's clock: a worker's way to its work (`commute`, `cpath`) lasted 300 game seconds, 5 real seconds at
+  60x, and was planned again from where it stood, so workers walked to and fro (at 60x, in twenty seconds, a walking
+  worker was given its way five times); a soldier's way round an obstacle (`nav`) lasted 12 game seconds, a way to a gate
+  (`via`) 36, a ladder (`ladR`) 120, a flank order 16, your slide along a wall 1. Now they run on `simT`, seconds of play
+  as people live them (advanced with the day clock in `update`, slowed with the battle map and stopped by a hit-stop as
+  their walking is), so at 1x nothing changes. And even walking well, a farm 200 m off is eight game days' walk at 60x:
+  every kingdom was hungry by the third day and the Dominion's garrison of 108 was 9 by the sixth. So while time runs
+  fast, `runWork` counts a worker on its way to its work (not fleeing, not dead) as at it; at 1x, and online, where time
+  is never sped, only those at their work count, as before.

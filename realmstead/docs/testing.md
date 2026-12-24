@@ -44,11 +44,17 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   needs a pickaxe; about 2 minutes),
   `garrison.test.mjs` (seed 4242's imperial capital: its realm keeps a garrison above a great city's, at least 12 of its
   soldiers at its posts and wall towers as you come near; at war, with an enemy fire within an army's march, it sends out
-  an army of at least 20 on that fire; cut to 10 and fed, its garrison grows back; about a minute),
+  an army of at least 20 on that fire; cut to 10 and fed, its garrison grows back; a realm at war with you whose capital
+  is over 1150 m from your fire, its outlying fire 600 m from it, sends an army on your fire from that outlying fire, and
+  the alert says where it comes from and names no key; an army besieging an outlying fire 140 m from you (in sight, the
+  fire beyond its guards' 110 m): its guards are shown, fight, and the fire is taken; about two minutes),
   `fieldbattle.test.mjs` (two equal armies of two realms at war meeting 700 m from you, every roll the same: equal losses
   and both breaking in the same step, whichever was raised first, each with its archers fallen in proportion; an army
   shown near you: an archer cut down is one man and one archer fewer, a man of its foot one man and no archer; your army
   sent with no archers has none, and one sent with 8 brings its 8 home to your host as archers; about a minute),
+  `timespeed.test.mjs` (seed 4242 at 60x time in a world of your own: in twenty seconds a worker walking to its work is
+  given its way once or twice, not every few seconds; nine days on at most one kingdom hungry and each keeping at least
+  seven tenths of its garrison; about three minutes),
   `siegeladder.test.mjs` (seed 4242, the Dominion capital's 12 m wall at war: the ladder you set stands on the ground and
   leans on the breastwork's top at the crenel, about one out for three and a half up, with a rope down the inside; you
   climb it facing the wall at a climber's pace, never through the wall nor a leap, over the top and down the rope to the
