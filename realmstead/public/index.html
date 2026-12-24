@@ -3582,6 +3582,14 @@ const humanRealm=f=>!!f&&(isFounded(f)||(f.ruler!==undefined&&f.ruler!=='ai'));
 const rulesFac=fid=>!!fid&&(fid===MY_REALM||(facById[fid]&&facById[fid].ruler===MY_ID));
 // grudges: one per kingdom in single player, one per player in a shared world
 const grudgeOf=(f,uid)=>net.active?((f.grudges&&f.grudges[uid])||-1):f.grudge;
+// (edits119) affronts: a blow on one of a realm's people that left them standing. For two minutes (AFFRONT_DAYS of the
+// day's DAY_SEC) its soldiers come for you within a.r of (a.x,a.z): the town where it happened, out to just past its
+// gates, or 30 m round the place out of town; and every gate of the realm shuts on you (gateHostile)
+const AFFRONT_DAYS=0.2;
+const affrontOf=(f,uid)=>net.active?((f.affronts&&f.affronts[uid])||null):(f.affront||null);
+function setAffront(f,uid,a){ if(net.active){ const g=f.affronts||(f.affronts={}); for(const k in g) if(g[k].t<time) delete g[k]; if(a) g[uid]=a; else delete g[uid]; } else f.affront=a||null; }
+function affronted(h,fid){ const f=facById[fid]; if(!f) return false; const a=affrontOf(f,h===player?MY_ID:h.uid); return !!a&&a.t>time; }
+function affrontHere(h,f){ const a=affrontOf(f,h===player?MY_ID:h.uid); return !!a&&a.t>time&&(h.x-a.x)*(h.x-a.x)+(h.z-a.z)*(h.z-a.z)<a.r*a.r; }
 function setGrudge(f,uid,t){ if(net.active){ const g=f.grudges||(f.grudges={}); if(t<0) delete g[uid]; else g[uid]=t; } else f.grudge=t; }
 const playerRules=()=>rulesFac(player.fac);
 const rankOf=F=>{ let r=0; RANKS.forEach((k,i)=>{ if((F.standing||0)>=k.at) r=i; }); return r; };
@@ -9565,6 +9573,18 @@ function hunt23(g){
 function heatOff(msg){ const F=facById[HEAT.fac]; if(HEAT.on&&F){ setGrudge(F,MY_ID,-1); if(net.active&&!net.isHost) net.req({op:'thief',f2:F.id,on:0}); for(const m of mobs) if(m.hunt23){ m.hunt23=0; if(m.enemy===player) m.enemy=null; } } HEAT.on=false; HEAT.tell=null; HEAT.hot={}; HEAT.worth=0; HEAT.cool=0; if(msg) feed(null,0,msg,EYE23.shut); }
 const fine23=()=>Math.min(Math.floor(inv.coins||0),10+Math.round(HEAT.worth*0.5));
 function takeBack(){ for(const k in HEAT.hot){ const n=Math.min(Math.floor(inv[k]||0),HEAT.hot[k]); if(n>0) inv[k]-=n; } const f=fine23(); inv.coins=(inv.coins||0)-f; renderRes(); return f; }
+// (edits119) chased off for a blow on one of a realm's people, and beaten down by its watch: put out of its gate, not
+// killed (out of town, past the edge of where they chase you). Not at war with it, nor under its grudge: then it is real
+const AFFB={busy:false};
+function affrontBlow(dmg,cause){
+  if(AFFB.busy) return true; if(player.hp-dmg>34) return false;
+  const s=String(cause); let F=null, a=null; for(const f of factions){ const q=affrontOf(f,MY_ID); if(q&&q.t>time&&s.indexOf(f.name)>=0){ F=f; a=q; break; } }
+  if(!F||(player.fac&&atWar(player.fac,F.id))||grudgeOf(F,MY_ID)>time) return false;
+  AFFB.busy=true; player.hurt=0.35;
+  fadeTo(()=>{ AFFB.busy=false; if(player.riding) dismount(); player.hp=Math.max(player.hp,45); player.vx=player.vz=player.vy=0; const c=a.c>=0?CITIES[a.c]:null;
+    let e; if(c) e=exitTo23Any(c); else { const dx=player.x-a.x, dz=player.z-a.z, d=Math.hypot(dx,dz)||1, k=(a.r+12)/d; e=[a.x+dx*k,a.z+dz*k,Math.atan2(dx,dz)]; }
+    player.x=e[0]; player.z=e[1]; player.y=groundAt(e[0],e[1])+0.05; player.face=e[2]; cam.yaw=e[2]; });
+  return true; }
 // caught: no one dies for a loaf. The goods go home, the fine is paid, and you wake by the road outside the gate
 function caught23(){
   const F=facById[HEAT.fac], c=HEAT.c; if(HEAT.busy) return; HEAT.busy=true; player.alive&&(player.hurt=0); const f=takeBack(); if(F&&F.standing) F.standing=Math.max(0,Math.floor(F.standing*0.75)-4); heatOff(); tally('caught');
@@ -10009,6 +10029,8 @@ function killMob(m,byPlayer){
     if(duel&&duel.king===m&&byPlayer){ duel=null; becomeRuler(F,'You defeated the ruler of '+F.name+' in single combat. The crown is yours.'); return; }
     if(F&&!F.fallen&&F.ruler==='ai') gnote('The ruler of '+F.name+' has been slain.',F.color,true);
   }
+  // (edits119) felling one of a realm's people is war, as a blow on one of its soldiers is (or a grudge, with no realm)
+  if(byPlayer&&m.fac&&civilian(m)&&!net.guest()){ const h=byPlayer===true?player:net.avatars.find(a=>a.uid===byPlayer); if(h) aggressionBy(h,m.fac,null); }
   if(byPlayer&&byPlayer!==true){ net.toPeer(byPlayer,{t:'kill',kind:m.kind,fac:m.fac,job:typeof m.job==='string'?m.job:undefined}); return; }
   if(byPlayer) killRewards(m.kind,m.fac,m.job);
 }
@@ -10145,6 +10167,7 @@ function hostileTo(h,fid,m){
   if(h===player&&HEAT.on&&HEAT.fac===fid) return true;
   if(h.fac===fid) return false;
   if(grudgeOf(f,h===player?MY_ID:h.uid)>time) return true;
+  if(affrontHere(h,f)) return true;
   return !!(h.fac&&atWar(fid,h.fac));
 }
 // you, plus everyone else walking a shared world
@@ -10902,7 +10925,7 @@ function hurtFair(h){
   return h.fall>=7;                          // a short drop never hurts
 }
 function hurtPlayer(dmg,cause,ctx,by){
-  if(!player.alive||guardBlow23(dmg,cause)) return;
+  if(!player.alive||guardBlow23(dmg,cause)||affrontBlow(dmg,cause)) return;
   if(dodging()&&!(ctx&&ctx.kind==='fall')&&dmg>=0.25){ popNum(player.x,player.y+2.2,player.z,'Dodged','heal'); return; }
   if(dmg>=0.25) dmg*=1-0.1*gift('hide');
   { const L=HURTS[HURTS.length-1];
@@ -11823,11 +11846,12 @@ function updateProjectiles(dt){
 // ---- city gates close against enemies; rams break them, ladders cross walls, trebuchets bring them down ----
 function gateHostile(c,e){
   const fac=c.t&&c.t.fac; if(!fac) return false;
-  // (v133, the owner, 28 Nov: "when you're sworn to one civilization, you can't go past the first ring of ... another
-  // civilization's town ... there's going to be a gate that closes every time you get close. But if you're part of
-  // that civilization, you can walk into the center") sworn to another realm, and not its ally, the gates shut on you
-  if(e===player) return hostileToPlayer(fac)||(!net.active&&!!player.fac&&player.fac!==fac&&!pacts[relKey(player.fac,fac)]);
-  if(e.isAvatar) return hostileTo(e,fac);
+  // (edits119, the owner, 20 Dec: "I also don't think the city gates should always close on people all the time. Even
+  // if you have your own realm ... They should only close on you when you're at war or you pose a threat to them") at
+  // war, under a grudge, and for two minutes after a blow on one of its people; no longer for being sworn to another
+  // realm (v133, 28 Nov)
+  if(e===player) return hostileToPlayer(fac)||affronted(player,fac);
+  if(e.isAvatar) return hostileTo(e,fac)||affronted(e,fac);
   return !!(e.fac&&e.fac!==fac&&atWar(e.fac,fac))||beast(e);
 }
 // (v133) the portcullis you can see: it drops in its arch when someone it shuts out comes within 24 m, and rises when
@@ -11838,7 +11862,7 @@ function gateTick(dt){
   for(const c of CITIES){ if(!c.gates||!c.gates.length||!c.arches||Math.hypot(c.x-player.x,c.z-player.z)>c.R+40) continue;
     const shut=gateHostile(c,player);
     c.gates.forEach((g,gi)=>{ const a=c.arches[gi]; if(!a) return; const near=!g.broken&&shut&&Math.hypot(g.x-player.x,g.z-player.z)<24, was=g.drop||0;
-      g.drop=clamp(was+(near?dt*1.6:-dt*0.8),0,1); if(was<1&&g.drop>=1) sfx('clash',0.5); if(near&&was===0) note('🚧 The gate of '+townName(c)+' closes against you: you are sworn to '+facById[player.fac].name+'.',facById[c.t.fac]?facById[c.t.fac].color:'#d0614f');
+      g.drop=clamp(was+(near?dt*1.6:-dt*0.8),0,1); if(was<1&&g.drop>=1) sfx('clash',0.5); if(near&&was===0) note('🚧 The gate of '+townName(c)+' closes against you.',facById[c.t.fac]?facById[c.t.fac].color:'#d0614f');
       if(g.drop>0.01){ let P=PORTC.pool.find(q=>q.g===g)||PORTC.pool.find(q=>!q.g||(q.g.drop||0)<=0.01);
         if(!P){ if(!PORTC.mat) PORTC.mat=toonMat({color:0x3a3a40}); const grp=new THREE.Group(); for(let i=0;i<6;i++){ const m=new THREE.Mesh(CGEO.box,PORTC.mat); m.position.x=(i-2.5)*0.95; m.scale.set(0.13,1,0.13); m.castShadow=true; grp.add(m); } for(let i=0;i<3;i++){ const m=new THREE.Mesh(CGEO.box,PORTC.mat); m.scale.set(5.2,0.13,0.13); grp.add(m); m.userData.h=i; } scene.add(grp); P={grp,g:null}; PORTC.pool.push(P); }
         P.g=g; const wh=c.K.wallH, lo=Math.max(wh-2.2,4.2), hi=wh+0.9, up=Math.min(lo,hi-lo), y0=(1-g.drop)*up; P.grp.visible=true; P.grp.position.set(a.x,a.y,a.z); P.grp.rotation.y=a.ry;
@@ -15605,6 +15629,7 @@ function attackMob(m){
   if(!civilian(m)) addXp('combat',1);
   const S=strike(), d=toolDamage()*S.k;
   burst(m.x,m.y+1.2,m.z,'#b33a2e',5);
+  if(civilian(m)&&m.fac&&m.fac!==player.fac) say23(m,'Guards!');   // (edits119)
   // the host's people and animals: ask the host to land the blow
   if(m.pup){ m.hurt=0.2; strikeFeel(m,S,d); net.req({op:'hit',id:m.id,dmg:d}); return; }
   const sk=sneakBlow(player,m);
@@ -15620,10 +15645,21 @@ function aggressionBy(h,fid,m){
   if(m&&!net.guest()){ const ft=aslFire(m); if(ft&&ft.fac===fid) aslOpen(ft,uid); }   // (edits112; edits113: an outlaw hold's too)
   if(fid==='outlaws') return;
   const f=facById[fid]; if(!f) return;
+  if(m&&civilian(m)&&!m.dead&&!(h.fac&&atWar(h.fac,fid))){ affrontBy(h,f,m,uid); return; }   // (edits119)
   if(h.fac&&facById[h.fac]&&(h===player?playerRules():facById[h.fac].ruler===uid)){ if(!atWar(h.fac,fid)){ setWar(h.fac,fid,true,true); noteTo(uid,'You struck at '+f.name+'. Your realm is now at war with them.','#d0614f',true); if(net.active) gnote(facById[h.fac].name+' is now at war with '+f.name+'.','#d0614f'); } return; }
   if(h.fac&&atWar(h.fac,fid)) return;
   if(grudgeOf(f,uid)<time) noteTo(uid,f.name+' will remember this.',f.color);
   setGrudge(f,uid,time+1);
+}
+// (edits119) the watch turns out against h: the town's soldiers near, and two from its nearest post if there are none
+function affrontBy(h,f,m,uid){
+  const c=cityOf(m.x,m.z,4), town=c&&c.t&&c.t.fac===f.id?c:null; let x=m.x, z=m.z, r=30;
+  if(town){ const og=(town.gates||[]).filter(g=>g.ring!=='inner'); x=town.x; z=town.z; r=(og.length?Math.max(...og.map(g=>Math.hypot(g.x-town.x,g.z-town.z))):town.R)+3; }
+  const was=affronted(h,f.id); setAffront(f,uid,{t:time+AFFRONT_DAYS,x:r2(x),z:r2(z),r:r2(r),c:town?CITIES.indexOf(town):-1});
+  const A=mobs.filter(o=>o.kind==='soldier'&&!o.dead&&o.fac===f.id&&!o.myTroop&&!o.troop&&!o.swayed&&o.perch===undefined&&Math.hypot(o.x-h.x,o.z-h.z)<60&&(o.x-x)*(o.x-x)+(o.z-z)*(o.z-z)<r*r);
+  for(const o of A.slice(0,6)){ o.enemy=h; o.think=3; }
+  if(A.length<2&&town&&!was){ const gp=(town.guardPosts&&town.guardPosts.length?town.guardPosts:town.nodes||[]).slice().sort((a,b)=>Math.hypot(a.x-h.x,a.z-h.z)-Math.hypot(b.x-h.x,b.z-h.z)).find(p=>Math.hypot(p.x-h.x,p.z-h.z)>16);
+    if(gp) for(let i=0;i<2-A.length;i++){ const o=spawnUnit('soldier',f.id,gp.x+i*1.2,gp.z,'patrol'); if(o){ o.enemy=h; o.think=3; } } }
 }
 function hitStruct(s){
   if(s.type==='cave'){
@@ -18853,7 +18889,7 @@ function hostSendStructs(){
   MP.idT=(MP.idT||0)-1;
   if(MP.idT<=0){ MP.idT=10; const ids=[...cur].sort((a,b)=>a-b); for(let i=0;i<ids.length;i+=500){ const part=ids.slice(i,i+500); mpSend('h',{t:'ids',lo:i?part[0]:0,hi:i+500>=ids.length?structSeq:part[part.length-1],ids:part}); } }
 }
-function facSync(f){ return {id:f.id,name:f.name,color:f.color,pw:realmPower(f),res:Math.round(f.res),fallen:f.fallen,fallenAt:r2(f.fallenAt||0),ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,kingDeadAt:r2(f.kingDeadAt||0),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,Math.round(v)])):undefined,tech:f.tech,hungry:f.hungry?1:0,garrison:f.garrison===undefined?undefined:r2(f.garrison),grudges:f.grudges,lastOffer:f.lastOffer,tp:f.tp?{army:Math.floor(f.tp.army||0),archers:Math.floor(f.tp.archers||0)}:undefined}; }
+function facSync(f){ return {id:f.id,name:f.name,color:f.color,pw:realmPower(f),res:Math.round(f.res),fallen:f.fallen,fallenAt:r2(f.fallenAt||0),ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,kingDeadAt:r2(f.kingDeadAt||0),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,Math.round(v)])):undefined,tech:f.tech,hungry:f.hungry?1:0,garrison:f.garrison===undefined?undefined:r2(f.garrison),grudges:f.grudges,affronts:f.affronts,lastOffer:f.lastOffer,tp:f.tp?{army:Math.floor(f.tp.army||0),archers:Math.floor(f.tp.archers||0)}:undefined}; }
 function hostSendState(){
   MP.fsFull=(MP.fsFull||0)-1; const full=MP.fsFull<=0; if(full) MP.fsFull=10;
   const fl=[];

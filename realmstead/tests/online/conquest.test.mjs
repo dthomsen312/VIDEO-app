@@ -110,3 +110,75 @@ test("a friend's page is sent each realm's garrison", T, async () => {
   assert.ok(await shows(17), 'the friend sees a garrison of 17');
   assert.ok(await shows(0), 'and then of none');
 });
+
+// A friend's blow on one of a realm's townsfolk, through the host (the owner, 20 December: "harming a civilian would not
+// put you at war. Only killing a civilian will put you at war ... they won't chase you past the gates. But then after 2
+// minutes, you're able to walk back in"). The host's watch turns on the friend, the friend's page has the town's gate shut
+// on them, and two minutes on it opens again; a townsperson felled by the friend's blow is war (the friend rules a realm
+// now) or a grudge.
+test("a friend's blow on a townsperson: no war, the host's watch turns on them and the town's gate shuts on them for two minutes; one felled is war", T, async () => {
+  const RB = await ev(B, () => realmstead.player.fac);
+  // on the host: a walled town of a realm the AI rules, at peace with the friend's; the gate farthest out from its middle
+  const t = await ev(A, rb => {
+    const R = realmstead, F = id => R.mp.facById[id], S = R.spawn;
+    const all = R.cities.map((c, i) => ({ c, i })).filter(({ c }) => c.t && c.t.fac && c.anchor && F(c.t.fac) && F(c.t.fac).ruler === 'ai' && !F(c.t.fac).fallen
+      && c.t.fac !== rb && !(rb && R.atWar(rb, c.t.fac)) && (c.gates || []).some(g => g.ring !== 'inner'))
+      .sort((a, b) => Math.hypot(a.c.x - S.x, a.c.z - S.z) - Math.hypot(b.c.x - S.x, b.c.z - S.z));
+    if (!all.length) return null;
+    const { c, i } = all[0];
+    const outer = c.gates.map((g, gi) => ({ g, gi, d: Math.hypot(g.x - c.x, g.z - c.z) })).filter(o => o.g.ring !== 'inner').sort((a, b) => b.d - a.d)[0];
+    const k = (outer.d + 14) / outer.d;
+    return { i, fac: c.t.fac, gi: outer.gi, r: outer.d + 3, cx: c.x, cz: c.z, a: { x: c.anchor.x, z: c.anchor.z }, out: { x: c.x + (outer.g.x - c.x) * k, z: c.z + (outer.g.z - c.z) * k } };
+  }, RB);
+  assert.ok(t, "a walled town of a realm at peace with the friend's");
+  // the host's player in the town too (its townsfolk come out near the host), and the friend by its middle
+  await go(A, a => { const R = realmstead, P = R.player; if (!P.alive) R.respawn(); P.hp = 100; P.x = a.x + 3; P.z = a.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; }, t.a);
+  await go(B, a => { const R = realmstead, P = R.player; if (!P.alive) R.respawn(); P.hp = 100; P.food = 90; P.x = a.x; P.z = a.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; }, t.a);
+  await until(A, ([u, a]) => { const v = realmstead.mp.avByUid(u); return v && v.alive && Math.hypot(v.x - a.x, v.z - a.z) < 4; }, { arg: [uB, t.a], timeout: 30000 });
+  // one of its townsfolk near the middle, standing
+  const civ = `(t) => { const R = realmstead; return R.mobs.filter(m => !m.dead && m.fac === t.fac && (m.kind === 'villager' || (m.kind === 'citizen' && m.job !== 'guard' && m.job !== 'noble')) && !m.hidden && Math.hypot(m.x - t.cx, m.z - t.cz) < t.r - 9)
+    .sort((a, b) => Math.hypot(a.x - t.a.x, a.z - t.a.z) - Math.hypot(b.x - t.a.x, b.z - t.a.z)).map(m => m.id)[0] || null; }`;
+  // (by day: at night they sleep in their homes, so on through the day an eighth at a time until they are about)
+  const findCiv = async () => { for (let k = 0; k < 9; k++) {
+    const id = await until(A, `(${civ})(${JSON.stringify(t)})`, { timeout: 8000 }).catch(() => null); if (id) return id;
+    await go(A, () => realmstead.setTime(realmstead.time + 0.125)); } return null; };
+  const mid = await findCiv();
+  assert.ok(mid, 'one of its townsfolk about');
+  await go(A, id => { const m = realmstead.mobs.find(m => m.id === id); m.hp = m.maxHp = 400; }, mid);
+  await go(B, id => { realmstead.player.hp = 100; realmstead.mp.net.req({ op: 'hit', id, dmg: 20 }); }, mid);
+  const host = await until(A, ([u, t, rb, id]) => {
+    const R = realmstead, F = R.mp.facById[t.fac], a = F.affronts && F.affronts[u], v = R.mp.avByUid(u);
+    if (!a || !(a.t > R.time)) return null;
+    return { left: +(a.t - R.time).toFixed(3), war: !!(rb && R.atWar(rb, t.fac)), grudge: !!(F.grudges && F.grudges[u] > R.time),
+      standing: R.mobs.some(m => m.id === id && !m.dead), roused: R.mobs.filter(o => !o.dead && o.fac === t.fac && o.kind === 'soldier' && o.enemy === v).length };
+  }, { arg: [uB, t, RB, mid], timeout: 20000 });
+  assert.ok(host.left > 0.19 && host.left <= 0.2, 'two minutes on the host: ' + JSON.stringify(host));
+  assert.equal(host.war, false, 'no war: ' + JSON.stringify(host));
+  assert.equal(host.grudge, false, 'no grudge: ' + JSON.stringify(host));
+  assert.equal(host.standing, true, 'the townsperson stands');
+  assert.ok(host.roused >= 1, "the host's watch turns on the friend: " + JSON.stringify(host));
+  // the friend steps out past the gate: the watch lets them go, and the friend's page shuts the gate on them
+  await go(B, o => { const R = realmstead, P = R.player; P.hp = 100; P.x = o.x; P.z = o.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; }, t.out);
+  await until(A, ([u, o]) => { const v = realmstead.mp.avByUid(u); return v && Math.hypot(v.x - o.x, v.z - o.z) < 4; }, { arg: [uB, t.out], timeout: 30000 });
+  await until(A, ([u, f]) => { const v = realmstead.mp.avByUid(u); return !realmstead.mobs.some(o => !o.dead && o.fac === f && o.kind === 'soldier' && o.enemy === v); }, { arg: [uB, t.fac], timeout: 20000 });
+  await until(B, ([i, gi]) => { realmstead.player.hp = 100; return (realmstead.cities[i].gates[gi].drop || 0) > 0.9; }, { arg: [t.i, t.gi], timeout: 20000 });
+  // two minutes on, on the host's clock: the friend's page opens the gate
+  await go(A, () => realmstead.setTime(realmstead.time + 0.21));
+  await until(B, ([i, gi]) => { realmstead.player.hp = 100; return (realmstead.cities[i].gates[gi].drop || 0) < 0.05; }, { arg: [t.i, t.gi], timeout: 20000 });
+  // a townsperson felled by the friend's blow: war, for a friend who rules a realm; a grudge for one who does not
+  await go(B, a => { const R = realmstead, P = R.player; P.hp = 100; P.x = a.x; P.z = a.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; }, t.a);
+  await until(A, ([u, a]) => { const v = realmstead.mp.avByUid(u); return v && Math.hypot(v.x - a.x, v.z - a.z) < 4; }, { arg: [uB, t.a], timeout: 30000 });
+  const mid2 = await findCiv();
+  const why = mid2 ? null : await ev(A, t => { const R = realmstead, P = R.player, F = m => !m.dead && m.fac === t.fac && (m.kind === 'villager' || m.kind === 'citizen');
+    const all = R.mobs.filter(F); return { time: +R.time.toFixed(3), host: [Math.round(P.x), Math.round(P.z), P.alive], n: all.length, hidden: all.filter(m => m.hidden).length,
+      near: all.filter(m => !m.hidden).map(m => Math.round(Math.hypot(m.x - t.cx, m.z - t.cz))).sort((a, b) => a - b).slice(0, 8), r: t.r,
+      kinds: [...new Set(all.map(m => m.kind + ':' + (m.job || '')))].slice(0, 8), vis: document.visibilityState }; }, t);
+  assert.ok(mid2, 'one of its townsfolk about, two minutes on: ' + JSON.stringify(why));
+  await go(A, id => { const m = realmstead.mobs.find(m => m.id === id); m.hp = m.maxHp = 1; }, mid2);
+  await go(B, id => { realmstead.mp.net.req({ op: 'hit', id, dmg: 20 }); }, mid2);
+  const felled = await until(A, ([u, t, rb, id]) => { const R = realmstead, F = R.mp.facById[t.fac];
+    if (R.mobs.some(m => m.id === id && !m.dead)) return null;
+    const r = { war: !!(rb && R.atWar(rb, t.fac)), grudge: !!(F.grudges && F.grudges[u] > R.time) }; return r.war || r.grudge ? r : null; }, { arg: [uB, t, RB, mid2], timeout: 20000 });
+  assert.ok(RB ? felled.war : felled.grudge, (RB ? 'war, for a friend who rules a realm: ' : 'a grudge: ') + JSON.stringify(felled));
+  if (RB) await go(A, ([rb, f]) => realmstead.setWar(rb, f, false, true), [RB, t.fac]);
+});

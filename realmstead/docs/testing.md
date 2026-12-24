@@ -29,10 +29,13 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   own town as its fire burns low; an AI realm's new buildings stand clear of its realm wall, and stay through a save and
   load; the bots' save test names what a load took down), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
   the whole way; a ride to a far town sets the bot down on a road that leads into it; a walk past a great city whose gates are shut on
-  the bot goes round it; a short walk the roads would take kilometres round goes across the land, and one along the
+  the bot (an affront of its realm's, since edits119 opened gates at peace) goes round it; a short walk the roads would take kilometres round goes across the land, and one along the
   outside of a great city's wall never stalls), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`
-  (sworn to a realm, you walk out of another realm's town by its gate, and it still shuts on you coming in; nothing unseen
-  at the foot of a town's towers, and turning in at a gateway close by its tower you are not stopped dead), `squads.test.mjs`
+  (sworn to a realm, you walk out of another realm's town by its gate; at peace you walk in by it, at war it shuts on you;
+  nothing unseen at the foot of a town's towers, and turning in at a gateway close by its tower you are not stopped dead; a
+  blow on a townsperson is no war: the watch comes for you inside the walls and not past them, the gate shuts on you for
+  two minutes, and beaten down by the watch you are put out of the gate, not killed; a townsperson felled is war; with no
+  realm of your own, no grudge, and the gate's closing note reads no realm), `squads.test.mjs`
   (your troops' lines and ranks on a beach stay on land, a man left in deep water walks out, and no one steps off a deck
   into the water), `guards.test.mjs` (a fire's guards in a river town keep out of the river, and no one is set down
   over deep water), `spurs.test.mjs` (no cliff on the roads from the mountain paths' feet, and most feet still joined to
@@ -90,7 +93,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, whose last test has a friend's Hearth draw settlers from the host at its pace, `away`, `blip`, `host`, `pvp`, and `roads`: the
   host's roads reach a guest without holding it 8 ms where they come in, and each mountain path the guest has is the host's;
   `raiders`: the host sends a warband against a friend's realm of two fires, the friend is told and the war bar counts it down, an unguarded fire taken shows on the friend's page as the outlaws' with word of it; `conquest`: a friend's guards cut down stay down while they live and stand again at their death, every one cut down and
-  the friend takes the fire for a realm of their own, a friend's page is sent each realm's garrison; `dig`: a friend's pit near you takes the grass and plants with the ground on your page the moment it arrives; `motion`: a friend walking a steady line is drawn at their pace frame by frame, under 0.3 s behind where they are, and so is one
+  the friend takes the fire for a realm of their own, a friend's page is sent each realm's garrison, and a friend's blow on a townsperson is no war: the host's watch turns on them, lets them go past the gate, the town's gate shuts on them on their own page and opens two minutes on, and a townsperson felled by them is war; `dig`: a friend's pit near you takes the grass and plants with the ground on your page the moment it arrives; `motion`: a friend walking a steady line is drawn at their pace frame by frame, under 0.3 s behind where they are, and so is one
   of the host's people walked along a line, on a friend's screen).
 - Server alone: `cd server && npm test` (`perf.test.mjs`: a frame report is logged, a long one, one that is not a report or a GET refused).
 - The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.

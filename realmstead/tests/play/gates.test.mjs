@@ -1,8 +1,10 @@
-// The gates of a realm you are not sworn to. The owner's rule (28 Nov): sworn to one realm, you cannot go past the first
-// ring of another's town; its gate shuts every time you come near. But a sworn stranger can find themselves inside such a
-// town (the coach sets you down in the town you ride to, a boat at its landing stage, a town of yours may be taken while
-// you are in it), and the gate shut on them both ways: there was no walking out. A gate keeps strangers out; it lets
-// anyone out.
+// The gates of a realm you are not sworn to. The owner's rule of 28 Nov was that, sworn to one realm, you could not go past
+// the first ring of another's town. The owner, 20 Dec: "I also don't think the city gates should always close on people all
+// the time. Even if you have your own realm, period. They should only close on you when you're at war or you pose a threat
+// to them." A blow on a townsperson is such a threat, for two minutes: "it will make you get chased away. But after 2
+// minutes, the guards will forget and stop chasing you. Or if you leave the city, they won't chase you past the gates. But
+// then after 2 minutes, you're able to walk back in." Only killing one is war ("harming a civilian would not put you at
+// war"). And a gate shut on you still lets you out: you can find yourself inside a town whose gate is shut on you.
 // Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then
 //      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 realmstead/tests/play/gates.test.mjs
 import { test, before, after } from 'node:test';
@@ -35,10 +37,11 @@ before(async () => {
 });
 after(async () => { if (browser) await browser.close(); });
 
-// walk straight at a point for six seconds, from a spot by a town's gate in its outer wall: how near did you come?
+// walk straight at a point for six seconds, from a spot by a town's gate in its outer wall: how near did you come? (kept
+// in health: at war the town's archers shoot at you)
 const WALK = `async (c, from, to) => { const R = realmstead, P = R.player, K = R.keys;
   P.x = from.x; P.z = from.z; P.y = R.groundAt(from.x, from.z) + 0.1; P.vx = P.vz = P.vy = 0; R.step(5);
-  K.KeyW = true; for (let i = 0; i < 180; i++) { R.cam.yaw = Math.atan2(to.x - P.x, to.z - P.z); R.step(1); } K.KeyW = false; R.step(5);
+  K.KeyW = true; for (let i = 0; i < 180; i++) { R.cam.yaw = Math.atan2(to.x - P.x, to.z - P.z); R.step(1); if (P.alive) P.hp = Math.max(P.hp, 80); } K.KeyW = false; R.step(5);
   return +Math.hypot(P.x - to.x, P.z - to.z).toFixed(1); }`;
 const TOWNS = `() => { const R = realmstead, P = R.player;
   return R.cities.filter(c => c.K.wallH && c.t && c.t.fac && c.t.fac !== P.fac && c.gates.some(g => !g.ring)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, 3).map(c => {
@@ -54,11 +57,21 @@ test('sworn to your own realm, you walk out of another realm\'s walled town by i
   }
 });
 
-test('and its gate still shuts on you as you come in', async () => {
+test('at peace with its realm, sworn to your own, you walk in by its gate', async () => {
   const T = await page.evaluate(`(${TOWNS})()`);
   for (const t of T) {
     const left = await page.evaluate(`(${WALK})(realmstead.cities[${t.i}], ${JSON.stringify(t.outs)}, ${JSON.stringify(t.ins)})`);
-    assert.ok(left > 7, 'walked into the ' + t.kind + ' of ' + t.fac + ' by its gate at ' + t.gate + ' (' + left + ' m from the street inside)');
+    assert.ok(left < 3, 'the gate of the ' + t.kind + ' of ' + t.fac + ' at ' + t.gate + ' shut on you at peace (' + left + ' m from the street inside)');
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('at war with its realm, its gate shuts on you as you come in', async () => {
+  const T = await page.evaluate(`(${TOWNS})()`);
+  for (const t of T) {
+    const r = await page.evaluate(`(async () => { const R = realmstead, P = R.player; R.setWar(P.fac, '${t.fac}', true, true); P.hp = 100;
+      try { return { left: await (${WALK})(R.cities[${t.i}], ${JSON.stringify(t.outs)}, ${JSON.stringify(t.ins)}), alive: P.alive }; } finally { R.setWar(P.fac, '${t.fac}', false, true); P.hp = 100; } })()`);
+    assert.ok(r.alive && r.left > 7, 'walked into the ' + t.kind + ' of ' + t.fac + ' at war by its gate at ' + t.gate + ': ' + JSON.stringify(r));
   }
   assert.deepEqual(errors, []);
 });
@@ -116,5 +129,84 @@ test('turning in at a gateway close by its tower\'s foot, you are not stopped de
     // (unhindered a walker is 32 m past the gate in six seconds; against the unseen corner it stood 2.7 m outside it, or got 3 m in)
     assert.ok(inside > 20, 'turning in at the gateway by the tower at ' + t.tower + ' of the ' + t.kind + ' of ' + t.fac + ': ' + inside + ' m past the gate in six seconds');
   }
+  assert.deepEqual(errors, []);
+});
+
+// ---- a blow on a townsperson ----
+// walk into the town (its folk come out as you near) and strike the nearest of them inside the walls, at peace with its
+// realm; hp is what the townsperson can take (400: the blow leaves them standing; 1: it fells them). Then a second of play.
+const AFF = `(i, hp) => { const R = realmstead, P = R.player, c = R.cities[i], fac = c.t.fac;
+  if (P.fac) R.setWar(P.fac, fac, false, true); P.hp = 100;
+  const gr = Math.max(...c.gates.filter(g => !g.ring).map(g => Math.hypot(g.x - c.x, g.z - c.z)));
+  const civ = m => !m.dead && m.fac === fac && (m.kind === 'villager' || (m.kind === 'citizen' && m.job !== 'guard' && m.job !== 'noble')) && !m.hidden && !m.pose && Math.hypot(m.x - c.x, m.z - c.z) < gr - 6;
+  P.x = c.anchor.x; P.z = c.anchor.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0;
+  let m = null;
+  for (let k = 0; k < 16 && !m; k++) { if (k === 6 || k === 11) R.setTime(R.time + 0.12);   // (asleep in their homes at night: on to the morning)
+    R.step(15); P.hp = 100; m = R.mobs.filter(civ).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; }
+  if (!m) return { none: true };
+  m.hp = m.maxHp = hp; P.x = m.x + 1.1; P.z = m.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = 0; R.cam.yaw = Math.atan2(m.x - P.x, m.z - P.z); P.face = R.cam.yaw;
+  R.attackMob(m); const dead = !!m.dead; R.step(30); P.hp = Math.max(P.hp, 60);
+  const roused = R.mobs.filter(o => !o.dead && o.fac === fac && (o.kind === 'soldier' || o.kind === 'king') && o.enemy === P).length;
+  return { gr: +gr.toFixed(1), kind: m.kind, dead, war: !!(P.fac && R.atWar(P.fac, fac)), roused, at: [Math.round(m.x), Math.round(m.z)] }; }`;
+const CHASERS = `(fac) => realmstead.mobs.filter(o => !o.dead && o.fac === fac && (o.kind === 'soldier' || o.kind === 'king') && o.enemy === realmstead.player).length`;
+const OUTSIDE = `(t) => { const R = realmstead, P = R.player; P.x = t.outs.x; P.z = t.outs.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; P.hp = 100;
+  R.step(120); P.hp = 100; return (${CHASERS})(t.fac); }`;
+const walkIn = t => page.evaluate(`(async () => { realmstead.player.hp = 100; return await (${WALK})(realmstead.cities[${t.i}], ${JSON.stringify(t.outs)}, ${JSON.stringify(t.ins)}); })()`);
+
+test('strike one of its townsfolk: no war; its watch comes for you inside its walls, not past them; its gate shuts on you for two minutes', { timeout: 300000 }, async () => {
+  const T = await page.evaluate(`(${TOWNS})()`), t = T[0];
+  const r = await page.evaluate(`(${AFF})(${t.i}, 400)`);
+  assert.ok(!r.none && !r.dead, 'a townsperson struck, standing: ' + JSON.stringify(r));
+  assert.ok(!r.war, 'a blow on a townsperson is not war: ' + JSON.stringify(r));
+  assert.ok(r.roused >= 1, 'the watch comes for you: ' + JSON.stringify(r));
+  const chasing = await page.evaluate(`(${OUTSIDE})(${JSON.stringify(t)})`);
+  assert.equal(chasing, 0, 'soldiers of the town still after you outside its gate');
+  const shut = await walkIn(t);
+  assert.ok(shut > 7, 'walked back in at once (' + shut + ' m from the street inside)');
+  await page.evaluate(() => realmstead.setTime(realmstead.time + 0.15));
+  const still = await walkIn(t);
+  assert.ok(still > 7, 'walked back in after a minute and a half (' + still + ' m from the street inside)');
+  await page.evaluate(() => realmstead.setTime(realmstead.time + 0.06));
+  const open = await walkIn(t);
+  assert.ok(open < 3, 'two minutes on, its gate still shut on you (' + open + ' m from the street inside)');
+  const war = await page.evaluate(f => realmstead.atWar(realmstead.player.fac, f), t.fac);
+  assert.ok(!war, 'at war after all');
+  assert.deepEqual(errors, []);
+});
+
+test('beaten down by its watch while it chases you, you are put out of its gate, not killed', { timeout: 300000 }, async () => {
+  const T = await page.evaluate(`(${TOWNS})()`), t = T[1];
+  const r = await page.evaluate(`(${AFF})(${t.i}, 400)`);
+  assert.ok(!r.none && !r.war, 'struck, at peace: ' + JSON.stringify(r));
+  const b = await page.evaluate(async (a) => { const R = realmstead, P = R.player, c = R.cities[a.i], F = R.factions.find(f => f.id === c.t.fac);
+    P.hp = 30; R.hurtPlayer(12, 'Soldiers of ' + F.name + ' cut you down.', undefined, { k: 'soldier' });
+    await new Promise(res => setTimeout(res, 1000)); R.step(3);
+    return { alive: P.alive, hp: Math.round(P.hp), out: +(Math.hypot(P.x - c.x, P.z - c.z) - a.gr).toFixed(1) }; }, { i: t.i, gr: r.gr });
+  assert.ok(b.alive && b.hp >= 45 && b.out > 2, 'beaten down by the watch: ' + JSON.stringify(b));
+  await page.evaluate(() => realmstead.setTime(realmstead.time + 0.21));
+  assert.deepEqual(errors, []);
+});
+
+test('a townsperson felled by your blow is war', { timeout: 300000 }, async () => {
+  const T = await page.evaluate(`(${TOWNS})()`), t = T[0];
+  const r = await page.evaluate(`(${AFF})(${t.i}, 1)`);
+  await page.evaluate(f => { const R = realmstead; R.setWar(R.player.fac, f, false, true); R.player.hp = 100; }, t.fac);
+  assert.ok(!r.none && r.dead && r.war, 'felled, and war: ' + JSON.stringify(r));
+});
+
+test('with no realm of your own, a blow on a townsperson is no grudge: its gate shuts on you, and opens two minutes later', { timeout: 300000 }, async () => {
+  const T = await page.evaluate(`(${TOWNS})()`), t = T[2] || T[1];
+  const fac0 = await page.evaluate(() => { const P = realmstead.player, f = P.fac; P.fac = null; return f; });
+  try {
+    const r = await page.evaluate(`(${AFF})(${t.i}, 400)`);
+    assert.ok(!r.none && !r.dead, 'a townsperson struck, standing: ' + JSON.stringify(r));
+    const g = await page.evaluate(f => { const R = realmstead, F = R.factions.find(x => x.id === f); return { grudge: +(+(F.grudge ?? -1)).toFixed(3), time: +R.time.toFixed(3) }; }, t.fac);
+    assert.ok(!(g.grudge > g.time + 0.21), 'a grudge outlasting two minutes: ' + JSON.stringify(g));
+    const shut = await walkIn(t);
+    assert.ok(shut > 7, 'walked back in at once (' + shut + ' m from the street inside)');
+    await page.evaluate(() => realmstead.setTime(realmstead.time + 0.21));
+    const open = await walkIn(t);
+    assert.ok(open < 3, 'two minutes on, its gate still shut on you (' + open + ' m from the street inside)');
+  } finally { await page.evaluate(f => { realmstead.player.fac = f; realmstead.player.hp = 100; }, fac0); }
   assert.deepEqual(errors, []);
 });

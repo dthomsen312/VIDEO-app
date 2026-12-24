@@ -1075,3 +1075,20 @@ of the code you are about to touch; add one for each new edits file.
   between the last step short of it and the step past it, so near reflections sit true as well. A frame's search starts
   at a jittered point per pixel as before, which the accumulated frames smooth (a single frame after a reset is grainy
   far out).
+
+**edits119: gates shut only on enemies and threats** (the owner, 20 December: "I also don't think the city gates should
+  always close on people all the time. Even if you have your own realm ... They should only close on you when you're at war
+  or you pose a threat to them ... harming a civilian would not put you at war. Only killing a civilian will put you at war.
+  So if you accidentally click one and hit it, it will make you get chased away. But after 2 minutes, the guards will forget
+  ... they won't chase you past the gates. But then after 2 minutes, you're able to walk back in"). Being sworn to a realm
+  of your own no longer shuts another's gates on you (`gateHostile`; the rule of 28 November, v133, set aside): war, a
+  grudge or an affront does. An affront (`affrontBy`, from `aggressionBy` when the one struck is a `civilian` and the blow
+  leaves them standing) lasts two minutes (`AFFRONT_DAYS`, 0.2 of a day): the realm's soldiers come for you within reach of
+  the place (`affrontHere`, in `hostileTo`: the town where it happened, out to 3 m past its outer gates, or 30 m round the
+  place out of town), the soldiers near are turned on you and two come from the town's nearest post if there are none, the
+  one struck cries 'Guards!' (`say23`), and every gate of the realm shuts on you wherever you are (`affronted`). Beaten
+  down below 35 health by its watch while it lasts, you are put out of the gate (`affrontBlow`, in `hurtPlayer`, as a thief
+  is caught), unless at war with the realm or under its grudge. A blow that fells one of its people is war, as a blow on a
+  soldier is (`killMob` calls `aggressionBy` with no one: war for a ruler, a grudge for anyone else). One affront per realm
+  in single player (`F.affront`), one per player in a shared world (`F.affronts`, sent to friends with the realm as grudges
+  are; not saved). The gate's note no longer names the realm you are sworn to (it read `player.fac` and threw with none).

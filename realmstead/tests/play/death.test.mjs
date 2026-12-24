@@ -204,12 +204,13 @@ test('killed by a beast: your pouch stays where you fell, lying on its side, but
     const at = (${OPEN})([${T1.x} - 40, ${T1.z} + 60, 0, 0.3]); if (!at) return null;
     const kit = (${KIT})(), n0 = (R.pouches || []).length;
     P.hp = 4; const w = R.spawnAnimal ? R.spawnAnimal('wolf', at.x + 1.2, at.z) : null; if (w) { w.calm = 0; w.atk = 0; }
-    for (let i = 0; i < 400 && P.alive; i++) __pump(1);
+    // (what you carry in your last moment: your lands' taxes can come in while the wolf closes)
+    let last = null; for (let i = 0; i < 400 && P.alive; i++) { last = (${CARRIED})().inv; __pump(1); }
     const alive = P.alive, cause = P.cause; if (w) w.dead = true;
     for (let i = 0; i < 12; i++) __pump(1);
     const made = (R.pouches || []).slice(n0).map(p => Object.assign({ x: p.x, z: p.z, goods: p.goods, tools: p.tools, held: !!p.held }, { seat: (${SEAT})(p.id) }));
     if (!P.alive) R.respawn();
-    return { at, kit, made, cause, alive, notes: document.getElementById('notes').textContent };
+    return { at, kit, last, made, cause, alive, notes: document.getElementById('notes').textContent };
   })()`);
   assert.ok(r, 'open ground to fall on');
   assert.equal(r.alive, false, 'the wolf killed you');
@@ -219,8 +220,10 @@ test('killed by a beast: your pouch stays where you fell, lying on its side, but
   assert.ok(Math.hypot(p.x - r.at.x, p.z - r.at.z) < 2, 'it lies where you fell');
   assert.equal(p.held, false, 'the beast did not carry it off');
   for (const k of FOOD) assert.ok(!(p.goods[k] > 0), 'no ' + k + ' left in it: ' + JSON.stringify(p.goods));
-  const kept = Object.fromEntries(Object.entries(r.kit.goods).filter(([k]) => !FOOD.includes(k)));
+  const TOOLS = ['hatchet', 'pickaxe', 'sword', 'shovel', 'gear', 'glider'];
+  const kept = Object.fromEntries(Object.entries(r.last || {}).filter(([k]) => !FOOD.includes(k) && !TOOLS.includes(k)));
   assert.deepEqual(p.goods, kept, 'the rest is all there');
+  for (const k in r.kit.goods) if (k !== 'coins' && !FOOD.includes(k)) assert.equal(kept[k], r.kit.goods[k], 'what you carried: ' + k);
   assert.deepEqual(p.tools, r.kit.tools, 'the tools are all there');
   assert.ok(p.seat && p.seat.lo > -0.035 && p.seat.lo < 0.005, 'lying on the ground, not floating or sunk: ' + JSON.stringify(p.seat));
   assert.match(r.notes, /ate the food in your pouch/, 'a line on rising says so: ' + r.notes);
@@ -258,7 +261,9 @@ test('killed by bandits: they carry your pouch to their camp; Take is refused wh
     for (let i = 0; i < 60 && !R.JR(J).units; i++) __pump(1);
     const n = (R.JR(J).units || []).length, kit = (${KIT})(), n0 = (R.pouches || []).length;
     // (what you carry in your last moment: coin can come in while they close on you)
-    let last = null; P.hp = 6; for (let i = 0; i < 1200 && P.alive; i++) { last = (${CARRIED})().inv; __pump(1); }
+    // (a realm's soldiers passing by the camp fight the band instead, and you live: none comes near it while it closes on you)
+    const away = () => { for (const m of R.mobs) if (!m.dead && m.fac && m.fac !== 'outlaws' && (m.kind === 'soldier' || m.kind === 'king') && Math.hypot(m.x - c.x, m.z - c.z) < 90) m.dead = true; };
+    let last = null; P.hp = 6; for (let i = 0; i < 1200 && P.alive; i++) { if (i % 20 === 0) away(); last = (${CARRIED})().inv; __pump(1); }
     const T = ${JSON.stringify(['hatchet', 'pickaxe', 'sword', 'shovel', 'gear', 'glider'])}, carry = { goods: {}, tools: {} };
     for (const k in last || {}) (T.includes(k) ? carry.tools : carry.goods)[k] = last[k];
     const fell = { x: P.x, z: P.z }, alive = P.alive, cause = P.cause;
