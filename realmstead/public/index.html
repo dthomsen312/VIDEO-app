@@ -9878,7 +9878,7 @@ function spawnAnimal(kind,x,z,extra){
 function killMob(m,byPlayer){
   if(m.kind==='dragon'&&!m.dead){ if(player.riding===m) dismountDragon(true); if(m.wild&&byPlayer===true){ give('meat',12); give('gold',6); note('The wild dragon falls. Its hoard glitters in the nest.','#d8ae57',true); } else if(m.tamed) noteTo(m.owner||MY_ID,dragonLabel(m)+' has died.','#d0614f',true); }
   if(m.dead) return;
-  defenderFell(m); moraleBlow(m); if(byPlayer===true) jobKill(m);
+  workerFell(m); defenderFell(m); moraleBlow(m); if(byPlayer===true) jobKill(m);
   beastDie(m); m.dead=true; m.killed=true; scene.remove(m.rig.g);
   burst(m.x,m.y+1,m.z,m.fac&&facById[m.fac]?facById[m.fac].color:'#8a2a2a',14);
   // a robbed caravan's cargo goes to whoever took it
@@ -10073,7 +10073,7 @@ function soldierAI(m,dt){
     for(const a of net.avatars){ if(!a.alive||m.swayed||!hostileTo(a,m.fac,m)) continue; const d2=(a.x-m.x)**2+(a.z-m.z)**2; if(d2<bd){bd=d2;m.enemy=a;} }
     for(const o of mobs){
       if(o===m||o.dead) continue;
-      const foe=!m.duelist&&!o.duelist&&!o.jailed&&!o.captive&&!o.yielded&&((o.fac&&o.fac!==m.fac&&atWar(m.fac,o.fac)&&o.kind!=='villager'&&o.kind!=='citizen')||beast(o))||(o.kind==='dragon'&&o.wild&&Math.abs(o.x-m.x)<sight&&Math.abs(o.z-m.z)<sight);
+      const foe=!m.duelist&&!o.duelist&&!o.jailed&&!o.captive&&!o.yielded&&((o.fac&&o.fac!==m.fac&&atWar(m.fac,o.fac)&&(o.kind==='villager'?(o.exposed===true&&!m.troop&&!m.myTroop&&!humanRealm(facById[m.fac])&&!lossCool(o.fac)):o.kind!=='citizen'))||beast(o))||(o.kind==='dragon'&&o.wild&&Math.abs(o.x-m.x)<sight&&Math.abs(o.z-m.z)<sight);
       if(foe){ const d2=(o.x-m.x)**2+(o.z-m.z)**2; if(d2<bd){bd=d2;m.enemy=o;} }
     }
     if(m.kind==='king'&&duel&&duel.king===m) m.enemy=player;
@@ -10085,7 +10085,7 @@ function soldierAI(m,dt){
   }
   if(m.enemy){
     const e=m.enemy;
-    if(e.dead||(e===player&&(!player.alive||!hostileToPlayer(m.fac,m)))||(e.isAvatar&&(!e.alive||e.gone||!hostileTo(e,m.fac,m)))){ m.enemy=null; return; }
+    if(e.dead||(e.kind==='villager'&&(e.exposed!==true||lossCool(e.fac)))||(e===player&&(!player.alive||!hostileToPlayer(m.fac,m)))||(e.isAvatar&&(!e.alive||e.gone||!hostileTo(e,m.fac,m)))){ m.enemy=null; return; }
     const d=Math.hypot(e.x-m.x,e.z-m.z), who=(m.kind==='king'?'The ruler of ':m.archer?'Archers of ':'Soldiers of ')+facById[m.fac].name;
     // archers loose arrows from range (and from the tops of towers)
     if(m.archer&&(d>3.5||m.perch!==undefined)){
@@ -10383,9 +10383,73 @@ function woodJob(m,s,px,pz,dj,dt){
   m.cut=(m.cut||0)+dt; if(m.cut>=m.cutT) woodFell(m,o);
   return true;
 }
+// (edits110) workers alone outside the walls: see edits110.py
+// outside every walled circle of realm fid (its fires from the Town Square up, inside their wall ring) and its towns
+function beyondWalls(fid,x,z){
+  for(const c of claimCircles()) if(c.fac===fid&&c.t&&circleTier(c)>=3){ const r=c.r-1.1, dx=x-c.x, dz=z-c.z; if(dx*dx+dz*dz<r*r) return false; }
+  for(const k of CITIES) if(k.t&&k.t.fac===fid){ const dx=x-k.x, dz=z-k.z; if(dx*dx+dz*dz<k.R*k.R) return false; }
+  return true;
+}
+// within five minutes (half a day) of realm fid's last worker killed outside its walls
+const lossCool=fid=>{ const F=facById[fid]; return !!(F&&F.lossT!==undefined&&time>=F.lossT&&time-F.lossT<0.5); };
+// a soldier or the ruler of its realm or an ally, or a player of one, within 30 m
+function workerGuarded(m){
+  const f=m.fac;
+  for(const o of mobs){ if(o.dead||(o.kind!=='soldier'&&o.kind!=='king')||!o.fac||o.captive||o.jailed||(o.fac!==f&&!allied(o.fac,f))) continue; const dx=o.x-m.x, dz=o.z-m.z; if(dx*dx+dz*dz<900) return true; }
+  for(const h of humans()){ if(!h.fac||(h.fac!==f&&!allied(h.fac,f))) continue; const dx=h.x-m.x, dz=h.z-m.z; if(dx*dx+dz*dz<900) return true; }
+  return false;
+}
+const workerFoe=(o,m)=>beast(o)||(!!o.fac&&atWar(o.fac,m.fac)&&o.kind==='soldier');
+// sets m.exposed; for an exposed worker sets what it sees and answers true, else false (the look round as before follows)
+function villagerLook(m){
+  const prev=m.threat;
+  const ex=!!m.job&&(m.working||(m.exposed===true&&!!prev))&&!!m.fac&&m.fac!=='outlaws'&&!lossCool(m.fac)&&beyondWalls(m.fac,m.x,m.z)&&!workerGuarded(m);
+  m.exposed=ex;
+  if(!ex) return false;
+  m.threat=null;
+  // what it has seen it watches while near
+  if(prev&&!prev.dead){
+    const hu=prev===player||!!prev.isAvatar, d=Math.hypot(prev.x-m.x,prev.z-m.z);
+    if(hu?(prev.alive!==false&&!prev.gone&&d<10&&hostileTo(prev,m.fac)):(d<12&&workerFoe(prev,m))){ m.threat=prev; return true; }
+  }
+  // busy, it sees only what comes within 4 m in front of it
+  const fx=Math.sin(m.face||0), fz=Math.cos(m.face||0); let bd=16;
+  for(const o of mobs){ if(o.dead||o===m) continue; const dx=o.x-m.x, dz=o.z-m.z, d2=dx*dx+dz*dz; if(d2<bd&&dx*fx+dz*fz>=0&&workerFoe(o,m)){ bd=d2; m.threat=o; } }
+  for(const h of humans()){ const dx=h.x-m.x, dz=h.z-m.z, d2=dx*dx+dz*dz; if(d2<bd&&dx*fx+dz*fz>=0&&hostileTo(h,m.fac)){ bd=d2; m.threat=h; } }
+  return true;
+}
+// a blow struck by h (you or a friend) on an exposed worker that has not seen it coming, h's realm at war with its realm
+const sneakBlow=(h,m)=>!!(h&&m&&m.kind==='villager'&&!m.dead&&m.exposed===true&&!m.threat&&h.fac&&m.fac&&h.fac!==m.fac&&atWar(h.fac,m.fac)&&!lossCool(m.fac));
+// an exposed worker killed: its realm told, and none of its workers exposed for five minutes
+function workerFell(m){
+  if(m.kind!=='villager'||m.exposed!==true||!m.fac||lossCool(m.fac)) return;
+  const F=facById[m.fac]; if(!F) return;
+  F.lossT=time;
+  if(humanRealm(F)) noteFac(F.id,'A worker was killed outside your walls.','#d0614f',true);
+}
+// a hunter with no one near goes for the nearest exposed worker within its sense, and gives up after 7 s
+function preyHunt(m,F,sense,dt){
+  let v=m.prey;
+  if(v&&(v.dead||v.exposed!==true||lossCool(v.fac)||Math.hypot(v.x-m.x,v.z-m.z)>sense*1.6)) v=m.prey=null;
+  m.pk=(m.pk||0)-dt;
+  if(!v&&m.pk<=0){
+    m.pk=0.5; let bd=sense*sense;
+    for(const o of mobs){ if(o.kind!=='villager'||o.dead||o.exposed!==true) continue; const dx=o.x-m.x, dz=o.z-m.z, d2=dx*dx+dz*dz; if(d2<bd){ bd=d2; v=o; } }
+    if(v&&lossCool(v.fac)) v=null;
+    m.prey=v; m.pchase=0;
+  }
+  if(!v) return false;
+  m.pchase=(m.pchase||0)+dt;
+  if(m.pchase>7){ m.prey=null; m.pchase=0; m.calm=12; return false; }
+  const d=Math.hypot(v.x-m.x,v.z-m.z);
+  if(d>F.r+1.1){ moveMob(m,v.x,v.z,F.chase*uphillK(m.x,m.z,v.x,v.z),dt); return true; }
+  m.moving=false; m.face=Math.atan2(v.x-m.x,v.z-m.z);
+  if(m.atk<=0){ m.atk=F.rate; m.swing=1; hurtMob(v,v.threat?F.bite*0.6:F.bite,false); if(v.dead){ m.prey=null; m.calm=12; } }
+  return true;
+}
 function villagerAI(m,dt){
   m.think-=dt;
-  if(m.think<=0){ m.think=1; m.threat=null; for(const o of mobs){ if(o.dead||o===m) continue; if((beast(o)||(o.fac&&atWar(o.fac,m.fac)&&o.kind==='soldier'))&&Math.hypot(o.x-m.x,o.z-m.z)<12){ m.threat=o; break; } } for(const h of humans()) if(hostileTo(h,m.fac)&&Math.hypot(h.x-m.x,h.z-m.z)<10){ m.threat=h; break; } }
+  if(m.think<=0){ m.think=1; if(!villagerLook(m)){ m.threat=null; for(const o of mobs){ if(o.dead||o===m) continue; if((beast(o)||(o.fac&&atWar(o.fac,m.fac)&&o.kind==='soldier'))&&Math.hypot(o.x-m.x,o.z-m.z)<12){ m.threat=o; break; } } for(const h of humans()) if(hostileTo(h,m.fac)&&Math.hypot(h.x-m.x,h.z-m.z)<10){ m.threat=h; break; } } }
   if(m.threat){ m.working=false; const a=Math.atan2(m.x-m.threat.x,m.z-m.threat.z); moveMob(m,m.x+Math.sin(a)*5,m.z+Math.cos(a)*5,5,dt); return; }
   // travellers walk the road to its end, side by side
   if(m.role==='traveler'&&m.route){
@@ -10453,6 +10517,7 @@ function animalAI(m,dt){
       else if(dp>F.r+1.1){ moveMob(m,P.x,P.z,F.chase*uphillK(m.x,m.z,P.x,P.z),dt); return; }
       else { m.moving=false; m.face=Math.atan2(P.x-m.x,P.z-m.z); if(m.atk<=0){ m.atk=F.rate; m.swing=1; hurtHuman(P,F.bite,F.hunt); } return; }
     } else m.chasing=0;
+    if(m.kind!=='boar'&&m.calm<=0&&!want&&preyHunt(m,F,sense,dt)) return;
     if(m.calm>0&&dp<sense){ away(F.walk*1.8,P); return; }
     // the pack keeps together
     if(F.pack&&m.think<=0){ const mate=mobs.find(o=>o!==m&&o.kind===m.kind&&!o.dead&&Math.hypot(o.x-m.x,o.z-m.z)<30&&Math.hypot(o.x-m.x,o.z-m.z)>6); if(mate){ m.think=rand(3,6); m.goal={x:mate.x+rand(-3,3),z:mate.z+rand(-3,3)}; } }
@@ -10709,6 +10774,7 @@ function hurtMob(m,dmg,byPlayer){
   if(m.kind==="king") dmg*=byPlayer===true&&curTool()==="sword"?0.6:0.4;
   if(m.elite) dmg*=0.75;
   if(m.dead) return;
+  if(byPlayer===false&&dmg>0&&m.kind==='villager'&&m.exposed===true&&!m.threat&&!lossCool(m.fac)) dmg=Math.max(dmg,m.hp);
   m.hp-=dmg; m.hurt=0.2;
   if(FAUNA[m.kind]){ m.flee=FAUNA[m.kind].chase?8:3; m.calm=0; }
   if(byPlayer===true){ const a=Math.atan2(m.x-player.x,m.z-player.z); m.x+=Math.sin(a)*0.5; m.z+=Math.cos(a)*0.5; }
@@ -15242,13 +15308,14 @@ function takeBlock(b){
   if(net.active) net.ev({t:'blk',r:[b.i,b.k,b.j]});
 }
 function attackMob(m){
-  addXp('combat',1);
+  if(!civilian(m)) addXp('combat',1);
   const S=strike(), d=toolDamage()*S.k;
   burst(m.x,m.y+1.2,m.z,'#b33a2e',5);
   // the host's people and animals: ask the host to land the blow
   if(m.pup){ m.hurt=0.2; strikeFeel(m,S,d); net.req({op:'hit',id:m.id,dmg:d}); return; }
+  const sk=sneakBlow(player,m);
   if(m.fac){ if(net.guest()) net.req({op:'aggr',fid:m.fac}); else aggression(m.fac,m); }
-  const h0=m.hp; hurtMob(m,d*hitMult(player,m),true); strikeFeel(m,S,h0-m.hp);
+  const h0=m.hp; hurtMob(m,sk?m.hp:d*hitMult(player,m),true); strikeFeel(m,S,h0-m.hp);
 }
 function aggression(fid,m){ aggressionBy(player,fid,m); }
 // h struck at kingdom fid: a realm's ruler goes to war, anyone else earns a grudge
@@ -18365,7 +18432,7 @@ function hostReq(d,uid){
   const n=v=>clamp(+v||0,0,60);
   switch(d.op){
     case 'hello': saveWorld().then(ver=>mpSend('h',{t:'snap',ver:ver||0})); return;
-    case 'hit': { const m=M(d.id); if(!m||!h) return; if(m.fac) aggressionBy(h,m.fac,m); hurtMob(m,n(d.dmg),uid===MY_ID?true:uid); return; }
+    case 'hit': { const m=M(d.id); if(!m||!h) return; const sk=sneakBlow(h,m); if(m.fac) aggressionBy(h,m.fac,m); hurtMob(m,sk?m.hp:n(d.dmg),uid===MY_ID?true:uid); return; }
     case 'aggr': if(h&&facById[d.fid]) aggressionBy(h,d.fid,null); return;
     case 'shit': { const s=S(d.id); if(!s) return;
       const own=s.owner===uid||(fac&&s.fac===fac);
@@ -20138,7 +20205,7 @@ window.realmstead={VCUL,vnormGen,qualBench,get chunks(){ return chunks; },DECO,G
   get cities(){return CITIES;}, cityTick, cityPave, cityOf, cityRoute,
   earthAt, get featCols(){return featCols;}, get rampGrid(){return rampGrid;}, get BIGMAP(){return BIGMAP;}, setTierFn:(t,k)=>setTier(t,k), growCity, spawnAnimal, FAUNA, VARIANTS, spawnDragon, takeEgg, mountDragon, feedDragon, get keys(){return keys;}, get armies(){return armies;}, raiseArmy, towerHeld, recruit, giveOrder, runScheme, SCHEMES, attemptCoup, get colonyRef(){return colony;}, get peaks(){return peaks;}, mountainPath, findPeaks, scene, get renderer(){return renderer;}, primary, digAim, placeBlock, aimRay, blocks, carve, get features(){return features;}, floorAt, solidAt, featAt, claimCircles, TIERS, setTier, roadH, edits, mobFloor, BSIZE, buildFor, trafficTick:()=>typeof trafficTick==="function"&&trafficTick(),
   MP, net, saveWorld, gather, attackMob, hitStruct, strikePlayer, upgradeTower, fuelTower, get notes(){return notesList.map(n=>n.text);}, get MY_ID(){return MY_ID;}, get MY_REALM(){return MY_REALM;}, structById, setWar, atWar, hostReq,
-  realmGoods, goodsLine, BIGMAP, get DECO(){ return DECO; }, get chunks(){ return chunks; }, openTown, cartState, buyCart, crateDo, crateGoods, trailSearch, summitRoute, FOOT, footBands, setFolkFar:v=>{FOLK_FAR=v;}, townLines, get SND(){ return SND; }, get MUS(){ return MUS; }, sfx, sndTick, musSet, onPeerMsg, get MP(){ return MP; }, get pvpDuel(){ return pvpDuel; }, get net(){ return net; }, FRAME_MS, QUAL, qualityTick, get weather(){ return weather; }, PAINTU, SEE, paveOne, duelTick, roadHAt:(x,z)=>roadH.get(gk(Math.round(x/CELL),Math.round(z/CELL)))||null, CELL,
+  realmGoods, goodsLine, BIGMAP, get DECO(){ return DECO; }, get NEWC(){ return NEWC; }, get chunks(){ return chunks; }, openTown, cartState, buyCart, crateDo, crateGoods, trailSearch, summitRoute, FOOT, footBands, setFolkFar:v=>{FOLK_FAR=v;}, townLines, get SND(){ return SND; }, get MUS(){ return MUS; }, sfx, sndTick, musSet, onPeerMsg, get MP(){ return MP; }, get pvpDuel(){ return pvpDuel; }, get net(){ return net; }, FRAME_MS, QUAL, qualityTick, get weather(){ return weather; }, PAINTU, SEE, paveOne, duelTick, roadHAt:(x,z)=>roadH.get(gk(Math.round(x/CELL),Math.round(z/CELL)))||null, CELL,
   step:(n,dt)=>{ dt=dt||1/30; for(let i=0;i<n;i++){ if(running&&(!paused||net.active)) update(dt); if(net.active) mpTick(dt); if(i%10===9||i===n-1) render(dt); } }};
 // ---- local profiling: add ?prof to the address to time each part of a frame (window.realmsteadProf) ----
 if(/[?&]prof\b/.test(location.search)){

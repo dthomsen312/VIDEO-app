@@ -34,6 +34,9 @@ before(async () => {
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, 4242);
   for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden))) break; await sleep(500); }
   await sleep(1000); await page.evaluate(() => __pump(5));
+  // (since edits110 a hunting beast takes a woodcutter alone at its tree, pinned by exposed.test.mjs: this test is about the
+  // felling, so none is let near the camp)
+  await page.evaluate(() => { window.__calm = () => { const s = window.__camp; if (!s) return; for (const b of __E('mobs')) if (!b.dead && __E('beast')(b) && Math.hypot(b.x - s.x, b.z - s.z) < 160) __E('killMob')(b, false); }; });
   // a fire lit where the world began, raised to the Hearth, and a lumber camp of yours on its land with no tree within 22 m
   // of it (the nearer ones taken away for the test and put back at its end) and trees between 22 and 80 m in the land in view
   T = await page.evaluate(() => {
@@ -60,7 +63,7 @@ before(async () => {
     // two villagers by the camp, set to work there (any settler already come is sent away, so the fire has no room for more)
     for (const m of __E('myVillagers')()) m.dead = true;
     for (let i = 0; i < 2; i++) __E('spawnUnit')('villager', P.fac, s.x + 2 - 4 * i, s.z + 2);
-    __E('jobsTick')();
+    __E('jobsTick')(); window.__calm();
     // you stand 15 m from the camp, away from where its trees are
     const a = Math.atan2(t.x - s.x, t.z - s.z); P.x = s.x + Math.sin(a) * 15; P.z = s.z + Math.cos(a) * 15; P.y = R.groundAt(P.x, P.z);
     return { tier: t.tier, camp: { x: s.x, z: s.z }, killed: killed.length, ring: trees(s.x, s.z, 22, 80, true).length, workers: (s.workers || []).length };
@@ -75,10 +78,10 @@ test("a camp's woodcutters walk out to a tree 22 to 80 m off and work it, at wor
   const r = await page.evaluate(() => {
     const R = realmstead, s = window.__camp, chunks = __E('chunks'), isWoody = __E('isWoody');
     const nearTree = m => { let td = 99, drawn = false; for (const c of chunks.values()) if (c.objs) for (const o of c.objs) { if (!o.alive || !isWoody(o.t)) continue; const e = Math.hypot(o.x - m.x, o.z - m.z); if (e < td) { td = e; drawn = !!c.group; } } return { td, drawn }; };
-    R.step(60, 1 / 30);
+    window.__calm(); R.step(60, 1 / 30);
     const out = [], far = [], idle = [];
     for (let k = 0; k < 75; k++) {
-      R.step(30, 1 / 30);
+      window.__calm(); R.step(30, 1 / 30);
       for (const m of s.workers) { const d = Math.hypot(m.x - s.x, m.z - s.z); if (d > 12) { out.push(!!m.working || !!m.threat); if (!m.working) idle.push({ k, d: Math.round(d), threat: m.threat ? m.threat.kind : null, tree: !!m.tree, back: !!m.wback, stuck: +(m.stuck || 0).toFixed(1) }); } far.push(Math.round(d)); }
     }
     const now = s.workers.map(m => { const d = Math.hypot(m.x - s.x, m.z - s.z), n = nearTree(m); return { d: +d.toFixed(1), td: +n.td.toFixed(2), drawn: n.drawn, working: !!m.working, moving: !!m.moving, own: m.tree ? +Math.hypot(m.tree.x - m.x, m.tree.z - m.z).toFixed(2) : null, cr: m.tree ? +m.wcr.toFixed(2) : null, stuck: +(m.stuck || 0).toFixed(1), back: !!m.wback }; });
@@ -97,7 +100,8 @@ test("a camp's woodcutters walk out to a tree 22 to 80 m off and work it, at wor
 
 test('a tree worked long enough falls: gone from the land and its drawing, growing back, the forest laid out once for it', async () => {
   const r = await page.evaluate(() => {
-    const R = realmstead, s = window.__camp, m = s.workers.find(m => m.tree && m.cutT), o = m && m.tree;
+    window.__calm();
+    const R = realmstead, s = window.__camp, m = s.workers.find(m => !m.dead && m.tree && m.cutT), o = m && m.tree;
     if (!o) return { none: true };
     m.cut = m.cutT - 0.1;
     const fs = []; let fellAt = -1;
@@ -135,7 +139,7 @@ test("in a shared world a woodcutter's fallen tree is sent to friends as a tree 
     const R = realmstead, P = R.player, s = window.__camp, t = window.__fire;
     // back by the camp, until a woodcutter is out at a tree again
     const a = Math.atan2(t.x - s.x, t.z - s.z); P.x = s.x + Math.sin(a) * 15; P.z = s.z + Math.cos(a) * 15; P.y = R.groundAt(P.x, P.z);
-    let m = null; for (let k = 0; k < 90 && !m; k++) { R.step(30, 1 / 30); m = s.workers.find(m => m.tree); }
+    let m = null; for (let k = 0; k < 90 && !m; k++) { window.__calm(); R.step(30, 1 / 30); m = s.workers.find(m => !m.dead && m.tree); }
     if (!m) return { none: true };
     // the room as online.js makes it (a stand-in that writes each message as text), the page the host
     const o = m.tree, net = __E('net'), MP = __E('MP'), room0 = MP.room, act0 = net.active, host0 = net.isHost, sent = [];

@@ -83,8 +83,9 @@ test('a guest marches on an enemy, and the survivors come home to the pool', T, 
   await until(A, f => realmstead.armies.some(a => a.fac === f && !a.gone && a.n === 8), { arg: RB, timeout: 20000 });
   assert.equal((await poolOn(A, RB)).army, 7);
   // its way is searched for a few ms a frame: once it has it, it turns for home and gets there (set home while the way
-  // was still being searched for, the way came after and it walked the whole march before it counted as home)
-  await until(A, f => { const a = realmstead.armies.find(a => a.fac === f && !a.gone); return a && !a._rj && a.route.length > 1; }, { arg: RB, timeout: 20000 });
+  // was still being searched for, the way came after and it walked the whole march before it counted as home); the host
+  // page here draws a few frames a second, so the search can take past 20 s
+  await until(A, f => { const a = realmstead.armies.find(a => a.fac === f && !a.gone); return a && !a._rj && a.route.length > 1; }, { arg: RB, timeout: 60000 });
   await go(A, f => { const a = realmstead.armies.find(a => a.fac === f && !a.gone); a.n = 6; a.state = 'home'; a.idx = a.route.length; }, RB);
   await until(A, f => Math.floor(realmstead.mp.troopsOf(f).army) === 13, { arg: RB, timeout: 20000 });
 });
@@ -116,7 +117,6 @@ test('the pools are saved with the world', T, async () => {
 // (edits107) a guest's realm at the Hearth draws settlers: its page asks the host, which sends them to its fire at its pace
 test("settlers come to a guest's Hearth: its page asks, and the host sends them at its pace", T, async () => {
   const vil = (p, f) => ev(p, f => realmstead.mobs.filter(m => !m.dead && m.kind === 'villager' && m.fac === f).length, f);
-  const n0 = await vil(A, RB);
   // B raises its fire to the Hearth, each step asked of the host, once B's page has the fire as its own
   await until(B, ([id, rb]) => { const t = realmstead.structById.get(id); return !!t && t.fac === rb; }, { arg: [fireB, RB], timeout: 30000 });
   for (let k = 0; k < 3; k++) {
@@ -126,14 +126,21 @@ test("settlers come to a guest's Hearth: its page asks, and the host sends them 
     await until(A, ([id, n]) => realmstead.structById.get(id).tier >= n, { arg: [fireB, tier + 1], timeout: 20000 });
     await until(B, ([id, n]) => realmstead.structById.get(id).tier >= n, { arg: [fireB, tier + 1], timeout: 20000 });
   }
+  // a settler may have come, or been asked for, while B's fire stood at the Hearth (the levy's test): B's page would not
+  // ask again for 0.15 of a day (NEWC) and the host would hold the next one for 0.12 (F.ncT), about 90 and 72 s, so both
+  // are put back as if long ago, the host's first; newcomers are counted from here, by who is new on the host's page
+  const had = await ev(A, f => { delete realmstead.mp.facById[f].ncT; window.__had = new Set(realmstead.mobs.filter(m => !m.dead && m.kind === 'villager' && m.fac === f)); return window.__had.size; }, RB);
+  assert.ok(had < 2, 'room at B\'s Hearth for one more: ' + had);
+  const fresh = f => realmstead.mobs.filter(m => !m.dead && m.kind === 'villager' && m.fac === f && !window.__had.has(m)).length;
   // fed and at the Hearth, B's colony asks for a newcomer, and one of B's realm comes to B's fire on both pages
-  await go(B, () => { realmstead.colony.foodDebt = 0; realmstead.colonyTick(); });
-  await until(A, ([f, n]) => realmstead.mobs.filter(m => !m.dead && m.kind === 'villager' && m.fac === f).length === n, { arg: [RB, n0 + 1], timeout: 20000 });
-  await until(B, ([f, n]) => realmstead.mobs.filter(m => !m.dead && m.kind === 'villager' && m.fac === f).length === n, { arg: [RB, n0 + 1], timeout: 20000 });
-  const at = await ev(A, ([f, id]) => { const t = realmstead.structById.get(id), m = realmstead.mobs.find(m => !m.dead && m.kind === 'villager' && m.fac === f); return Math.hypot(m.x - t.x, m.z - t.z); }, [RB, fireB]);
+  await go(B, () => { realmstead.NEWC.t = -9; realmstead.colony.foodDebt = 0; realmstead.colonyTick(); });
+  await until(A, fresh, { arg: RB, timeout: 20000 });
+  const nA = await vil(A, RB);
+  await until(B, ([f, n]) => realmstead.mobs.filter(m => !m.dead && m.kind === 'villager' && m.fac === f).length === n, { arg: [RB, nA], timeout: 20000 });
+  const at = await ev(A, ([f, id]) => { const t = realmstead.structById.get(id), m = realmstead.mobs.find(m => !m.dead && m.kind === 'villager' && m.fac === f && !window.__had.has(m)); return Math.hypot(m.x - t.x, m.z - t.z); }, [RB, fireB]);
   assert.ok(at < 12, 'the newcomer at B\'s fire: ' + at);
   // asked again at once: the host keeps to its pace
   await go(B, f => { realmstead.mp.net.req({ op: 'newcomer', fac: f, h: 2 }); realmstead.mp.net.req({ op: 'newcomer', fac: f, h: 2 }); }, RB);
   await sleep(3000);
-  assert.equal(await vil(A, RB), n0 + 1, 'one newcomer, not three');
+  assert.equal(await ev(A, fresh, RB), 1, 'one newcomer, not three');
 });
