@@ -1314,3 +1314,44 @@ of the code you are about to touch; add one for each new edits file.
 - **edits137: the farmhouse and the bakery in the build menu.** edits135 and edits136 put them in `WORK`, `ICONS` and the
   district list but not in the menu's own list (`WSEC.work`), so no card showed for either and they could not be built from
   the B menu. The farmhouse goes under Gather after the farm, the bakery under Make after the water mill.
+- **edits138: contentment** (#80, the owner, 24 December: "If that score drops below 25, the citizens will not fight, nor
+  the soldiers. Above 25%, and they will both fight, but not at full capacity... Above 50%... The soldiers and citizens will
+  fight against attackers and will defend the land"). Every realm has one number from 0 to 100 (your court's `mood`, an AI
+  realm's `F.md`, a friend's from their presence, `moodOf`) in one of three bands (`bandOf`: below 25 none fight, 25 to 49
+  weary, 50 up full; `CONTENT_REFUSE`, `CONTENT_FULL`). Once a game day it moves 30% of the way (`CONTENT_RATE`) toward
+  its aim (`contentAim`: 60 plus the census `contentParts`, each part a ratio to the realm's people so a hamlet and a city
+  live by one rule): stores (days of food, `MEALS`, its variety, `MEAL_GROUPS`, the purse; hungry -20 and the aim capped at
+  35), wars (-4 a war, three at most, and -4 with an enemy army at its fires), battles (`F.wl`, wins and losses from
+  `battleWon`: a fire taken, an army broken, a siege failed, a raid beaten off; 2 a win, -3 a loss, fading x0.85 a day),
+  rule (your taxes, `TAXES[].mood` now 8/0/-10/-24, and the Chancellor; Crushing caps the aim at 15), room (the land of its
+  fires per head, and -3 for each of your people without a roof, `newcomerRoom`), leisure (places in its `COMMUNAL`
+  buildings and a town's chapel, cathedral, market hall and guild, `TOWN_PLACES`, per head, half where the keeper's post is
+  empty, and +1 for each of the four `LEISURE4` kinds), spending (what stands for war, `WAR_BUILDS` and 6 a man under arms,
+  against what stands for the community, `buildValue`, `TOWN_VALUE`) and pay (-6 unpaid). Who fights: `armyWill` (0 in
+  band 0 or unpaid, `WEARY` 0.8 in band 1, else 1) and `willing` drop a soldier's foe each frame (rulers, the kingsguard,
+  duellists and outlaws always fight), `willMul` weakens blows and arrows in band 1 (`hitMult`, `shoot`) and morale holds
+  10 less; armies come home and do not march in band 0 (`marchFor`), the unseen battles, raids and sieges are weighed by it,
+  and in an unseen siege a walled fire's people count a fifth of a soldier each (`militiaAt`). Your people (villagers)
+  take up arms (`militiaStep`, `m.armed`, bit 512 to friends) against a soldier or an enemy at war with their realm, four at
+  most to a foe, only inside their own walls (`beyondWalls`), and drop them outside; an armed one is no civilian. Pay: half
+  a coin a man a day (`ARMY_PAY`, `menOf`), yours 25 times a day from your purse then the bank (`payTick`, `colony.payDebt`),
+  over two days owed and `colony.unpaid`; AI realms pay from their treasury, then by selling stores they can spare
+  (`contentDay`, `F.up`). AI realms declare no war in band 0, make peace sooner below 50 and build a chapel when unhappy.
+  Four buildings (Leisure in the build menu): the Chapel (one keeper), the Library (one keeper; Intellect, `STATS` `int`,
+  6% more from every workplace a level, `runWork`), the Flower Shop (one keeper) and the Statue (none); the chapel, library
+  and flower shop widen the claim like the school. The Realm tab shows a Contentment card (`contentHtml`: the bar and the
+  parts, Pay only while unpaid); the HUD number and the court's bar take their band's colour (`BAND_COL`); one feast a day
+  (`C.feastDay`); the map's number is the same one (`realmMood`). Online: an AI realm's `md` and `wl` go out with the
+  realms (`facSync`) and are saved; a ruler's presence carries `md` and `up` (sent as null when paid: presence is a patch);
+  a guest's court turns its own day (taxes and mood) once a day (`guestCourtDay`: the host's clock moving it back over the
+  turn does not turn it again), and riots and rebel houses wait for the host. Found by the review: villagers arm only inside
+  real walls (`inWalls`: a realm wall or a walled town; a village has none), never against a captive, a jailed or yielded
+  soldier or a duellist, and count again when their foe changes (`m.milE`), so four at most stay on one foe; a raid is
+  recorded once (by `raidTick`); AI realms carry a pay debt (`F.pd`) and go unpaid only past two days owed; a realm lit
+  again after it fell begins at 62 with no record (`foundRealm`), and a throne taken keeps its people's mood (`becomeRuler`);
+  records keep fading for fallen realms; the face follows the rounded number; the map's plates show the realm's number on
+  its towns too; and a building with no jobs (the statue, the barracks) no longer promises any when built. Lighting,
+  relighting or taking a fire while your realm has fallen (`realmGone`: its last fire out, not only given up) founds it
+  anew, and the host clears a guest's fallen realm's record when its 'realm' frame comes; a far realm's great host owes
+  no pay (it lives off the lands it crosses); and a worker hired from another realm, which a friend's page knows only by
+  `hiredFrom`, is no citizen and takes no room.

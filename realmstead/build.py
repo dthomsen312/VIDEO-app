@@ -139,6 +139,7 @@ exec(rd('edits134.py'))
 exec(rd('edits135.py'))
 exec(rd('edits136.py'))
 exec(rd('edits137.py'))
+exec(rd('edits138.py'))
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: exec(rd(f))
