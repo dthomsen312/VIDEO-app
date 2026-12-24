@@ -1184,3 +1184,29 @@ of the code you are about to touch; add one for each new edits file.
   (`structFull`/`applyStructFull` carry `seg` for a ladder), and a host's soldiers on a ladder are drawn on it on a friend's
   page (`pupStep`). A load lays each ladder's way once that city's walls are laid (they are laid after the saved things),
   and `baseReset` clears `LADS`. Old saves' ladders come back as the new ladder on their stretch.
+- **edits125: a realm makes no peace of its own while you fight for one of its fires** (#87). Every new day after the
+  first, an AI realm at war with a player's realm made peace at random (`dailyTick`: 15% less its aggression). In the
+  middle of your fight for one of its fires that was a truce you never asked for, and a truce ends the fight (`aslTick`:
+  no longer its enemy), so its fallen soldiers and its ruler stood again. It was why the conquest test's capital check
+  ("its slain ruler does not return while you live") failed now and then, in a whole-file run only, since the first
+  day's dealings return before the war rolls. Now the roll is skipped while one of that side's people is in a fight for
+  one of the realm's fires (`aslFoughtBy`: you by `MY_ID`, a friend by their avatar's realm, on the host); you can still
+  offer peace yourself, and once the fight is over the roll comes back.
+- **edits126: the imperial capital keeps a garrison** (#87, the critic's war survey A1). The garrison table
+  (`GARRISON_OF`) named a great city, a city, a town and a village, but not the imperial capital (`empire`), so the realm
+  that holds one (the Ashen Dominion) began with its garrison undefined: no soldier at its posts or on its wall towers
+  (`garrisonTick` showed `F.garrison||0`, the ruler and the knights alone held it), no regrowth (the most it may hold
+  came out as no number) and no army ever sent out. Now it keeps 90, the next step above a great city's 70, and the help
+  line names it. An undefined garrison is not saved, so a saved or shared world takes 90 on load or at its next economy
+  tick (`initMilitary`).
+- **edits127: armies that fight out of sight fight fairly, and their archers fall with them** (#87, the critic's war
+  survey). In the half-second step that reckons a field battle no one sees (`armyTick`), the army first in the list lost
+  men by its foe's full numbers, then the foe lost men by the first army's numbers already cut: of two equal armies the
+  one raised second always won, the first breaking a step before. And an army's archers (`a.arch`) never fell, not in the
+  field, at a siege or when one was cut down in sight, so a beaten army's archers outnumbered its men and its blows grew
+  harder as it died. Now every army in a battle is reckoned from the numbers both sides had as the step began (`fought`),
+  then each takes its losses and, broken, runs for home; an army losing men loses archers in proportion (`armyLose`, also
+  at a siege and for the guards it leaves at a fire it takes), and an archer cut down in sight is one archer fewer
+  (`defenderFell0`). An army you sent with no archers was given a quarter of its men as archers (`raiseArmy` took 0 for
+  none given); now it has none, and only a realm's own army with no number given takes a quarter. The archers of your
+  army came home to your host as men of the foot; now they come home as archers.

@@ -378,3 +378,34 @@ test('a realm raises no fire it is being fought for to a higher tier', { timeout
   assert.equal(r.tier, r.tier0, `not raised while it is fought for: ${JSON.stringify(r)}`);
   assert.deepEqual(errors, []);
 });
+
+test('a realm makes no peace of its own while you fight for one of its fires; with the fight over it may', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, atWar = __E('atWar');
+    const skip = [window.__t1 && window.__t1.id, window.__t2 && window.__t2.id].filter(Boolean);
+    const t = __pick(skip); if (!t) return { none: true };
+    const F = R.factions.find(f => f.id === t.fac), full = 3 + t.tier * 2; t.guard = full; F.garrison = 60; F.hungry = false;
+    if (!P.fac) __E('foundRealm')();
+    R.setWar(P.fac, t.fac, true);
+    __put(t.x, t.z, 6); __play(20); __E('garrisonTick')(); __play(10);
+    const gs = __guards(t); if (gs.length < 2) return { few: gs.length };
+    __blow(gs[0]); __play(3);
+    const cut = t.guard, open = __E('ASL').has(t.id);
+    // a day of the realms' dealings past the first ones, every roll falling for peace
+    const peaceDay = () => { const M = Math.random; Math.random = () => 0.001; try { __E('dailyTick')(Math.max(5, Math.floor(R.time) + 1)); } finally { Math.random = M; } };
+    peaceDay(); __play(60);
+    const during = { war: atWar(P.fac, t.fac), open: __E('ASL').has(t.id), guard: t.guard };
+    // you die: the fight is lost and its guards stand again; then such a day makes peace
+    R.die('Cut down at the fire.'); __play(30); R.respawn(); __play(5);
+    const lost = { open: __E('ASL').has(t.id), guard: t.guard };
+    peaceDay(); __play(5);
+    return { fac: t.fac, full, cut, open, during, lost, after: { war: atWar(P.fac, t.fac) } };
+  });
+  assert.ok(!r.none && !r.few, `a fire with guards to cut down: ${JSON.stringify(r)}`);
+  assert.ok(r.open && r.cut < r.full, `a guard cut down opens the fight: ${JSON.stringify(r)}`);
+  assert.ok(r.during.war, `while you fight for its fire its realm makes no peace of its own: ${JSON.stringify(r)}`);
+  assert.ok(r.during.open && r.during.guard === r.cut, `and the fight holds, its guard still down: ${JSON.stringify(r)}`);
+  assert.ok(!r.lost.open && r.lost.guard === r.full, `you die: the fight is lost: ${JSON.stringify(r)}`);
+  assert.ok(!r.after.war, `with no fight on, such a day makes peace: ${JSON.stringify(r)}`);
+  assert.deepEqual(errors, []);
+});

@@ -59,8 +59,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   deadline, smooth, hitches, walljob, firstframes, beasts, appear, pupmake, townfolk, peoplegeo, startlevel, quality,
   daily, walk, forestlay, mtnlay, roadlay, regions, garbage, townwork; partly landobjs, farland, folk and online motion.
 - Which to run for a change (then whatever else the change touches):
-  - war, guards, troops, conquest, raids, sieges: war, conquest, raiders, guards, squads, exposed, death, siegeladder; online troops,
-    conquest, raiders, ladder.
+  - war, guards, troops, conquest, raids, sieges: war, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,
+    fieldbattle; online troops, conquest, raiders, ladder.
   - economy, workers, settlers, building: newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo.
   - towns, houses, walls, gates: houses, realm, gates, grow, start, route; walljob and wallcull for the walls.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.

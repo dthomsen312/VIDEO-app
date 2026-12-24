@@ -11319,7 +11319,7 @@ function setWar(a,b,war,quiet){
 // No fire falls while anyone still defends it. A capital is held by its garrison and its ruler's guard; a fire
 // outside a city by a few guards of its own. Armies march out of the capitals to besiege their enemies; far from
 // any player the fighting is reckoned, near one it is fought for real, with reserves marching in as soldiers fall.
-const GARRISON_OF={grand:70,city:50,town:32,village:18};
+const GARRISON_OF={empire:90,grand:70,city:50,town:32,village:18};   // (edits126) the imperial capital too
 const guardsFor=t=>3+t.tier*2;
 const ARMY_VIS=30, FOLLOW_MAX=24;
 let armies=[], armySeq=0, projectiles=[];
@@ -11431,6 +11431,13 @@ function aslOpen(t,uid){
 }
 // is a fire being fought for: then nothing joins it
 function aslHeld(t){ return !!t&&ASL.size>0&&ASL.has(t.id); }
+// (edits125) is one of a side's people (you, or a friend: their realm) in a fight for one of this realm's fires
+function aslFoughtBy(fid,side){
+  if(!ASL.size||!side) return false;
+  for(const A of ASL.values()){ if(A.fac!==fid) continue;
+    for(const uid of A.by.keys()){ const f=uid===MY_ID?player.fac:(net.avatars.find(a=>a.uid===uid&&!a.gone)||{}).fac; if(f===side) return true; } }
+  return false;
+}
 // the fight is over: lost (or left), every defender that fell in it stands again, no more; won or moot, nothing comes
 // back. (Whatever else came and went meanwhile stays as it is: soldiers home from the field, an army marched out.)
 function aslClose(A,restore){
@@ -11502,7 +11509,7 @@ function defenderFell0(m){
   if(m.garrOf){ const t=structById.get(m.garrOf), F=t&&facById[t.fac]; if(F) F.garrison=Math.max(0,(F.garrison||0)-1); }
   if(m.guardOf){ const t=structById.get(m.guardOf); if(t) t.guard=Math.max(0,(t.guard||0)-1); }
   if(m.kg){ const F=facById[m.fac]; if(F) F.garrison=Math.max(0,(F.garrison||0)-0.5); }
-  if(m.army&&!m.army.gone) m.army.n=Math.max(0,m.army.n-1);
+  if(m.army&&!m.army.gone){ const a=m.army; a.n=Math.max(0,a.n-1); if(m.archer) a.arch=Math.max(0,(a.arch||0)-1); else if(a.arch>a.n) a.arch=a.n; }   // (edits127) an archer cut down is one archer fewer
   if((m.troop||m.myTroop)&&!m.pup){ const P=troopsOf(m.fac); if(P){ P.army=Math.max(0,(P.army||0)-1); if(m.archer) P.archers=Math.max(0,(P.archers||0)-1); } }
 }
 // ---- the war room: the map table in a keep shows its realm's plans. For a day the world map marks every army of
@@ -11578,7 +11585,7 @@ function armyWire(a){ return [a.id,a.fac,r2(a.n),a.arch|0,Math.round(a.x),Math.r
 const ENG_WORD=(a)=>{ const w=[]; if(a.ram) w.push(a.ram===1?'a ram':a.ram+' rams'); if(a.treb) w.push(a.treb===1?'a trebuchet':a.treb+' trebuchets'); return w.length?', with '+w.join(' and ')+',':''; };
 function raiseArmy(fac,from,target,n,arch,eng){
   if(n<4) return null;
-  const a={id:++armySeq,fac,n,arch:arch||Math.floor(n*0.25),x:from.x,z:from.z,route:[[from.x,from.z]],idx:0,target:target.id,state:'march',vis:[],home:{x:from.x,z:from.z},t:0};
+  const a={id:++armySeq,fac,n,arch:arch==null?Math.floor(n*0.25):Math.max(0,Math.min(arch,n)),x:from.x,z:from.z,route:[[from.x,from.z]],idx:0,target:target.id,state:'march',vis:[],home:{x:from.x,z:from.z},t:0};
   { const E=eng||armyEngines(n,target); a.ram=E.ram|0; a.treb=E.treb|0; }
   armies.push(a); armyRoute(a,target.x,target.z);
   const T=facById[target.fac], A=facById[fac];
@@ -11762,20 +11769,27 @@ function fireOut(t,F){
 // what the guards at a realm's fires eat in a colony tick: half what a villager eats (a posted reserve is the host's)
 function guardFood(fid){ let n=0; for(const t of towers) if(t.fac===fid) n+=Math.max(0,(t.guard||0)-(t.reserve||0)); return n*0.02; }
 function armyHome(a){ a.state='home'; const cap=a.raid?null:capitalOf(a.fac); if(cap) armyRoute(a,cap.x,cap.z); else if(a.raid&&a.home) armyRoute(a,a.home.x,a.home.z); }
+// (edits127) an army loses k men: its archers fall with it, in proportion
+function armyLose(a,k){ const n0=a.n; a.n=Math.max(0,a.n-k); if(a.arch>0) a.arch=n0>0?Math.min(a.arch,a.arch*a.n/n0):0; }
 function armyTick(dt){
-  // two hostile armies that meet fight it out in the field
+  // two hostile armies that meet fight it out in the field (edits127: every battle reckoned before any takes its losses)
+  const fought=[];
   for(const a of armies){
     if(a.gone||a.state==='home') continue;
     let foe=null; for(const b of armies){ if(b===a||b.gone||b.state==='home'||!atWar(a.fac,b.fac)) continue; if(Math.hypot(a.x-b.x,a.z-b.z)<60){ foe=b; break; } }
     if(foe&&a.state!=='battle'){ a.prev=a.state; a.state='battle'; a.n0=a.n; if(a.id<foe.id&&nearestHuman(a.x,a.z).d<300) note('⚔ '+facById[a.fac].name+' and '+facById[foe.fac].name+' clash in the field!','#d0614f',true); }
     if(a.state==='battle'){
       if(!foe){ a.state=a.prev||'march'; continue; }
-      // seen by no one: numbers, archers and spirit decide it
-      if(!a.vis.length&&!foe.vis.length){ const pw=foe.n*(1+(foe.arch||0)/Math.max(1,foe.n)*0.3)*(0.7+Math.random()*0.6); a.n=Math.max(0,a.n-pw*0.05*dt); }
-      // a broken army runs for home
-      const routed=a.vis.length>=4?a.vis.filter(m=>m.rout).length/a.vis.length:0;
-      if(routed>0.6||a.n<a.n0*0.4){ armyHome(a); if(player.fac&&atWar(a.fac,player.fac)&&nearestHuman(a.x,a.z).d<300) courtVictory(); if(nearestHuman(a.x,a.z).d<300) note('🏳 The army of '+facById[a.fac].name+' breaks and flees!',facById[foe.fac].color,true); }
+      // seen by no one: numbers, archers and spirit decide it (from the numbers both had as the step began)
+      a._loss=0; if(!a.vis.length&&!foe.vis.length){ const pw=foe.n*(1+(foe.arch||0)/Math.max(1,foe.n)*0.3)*(0.7+Math.random()*0.6); a._loss=pw*0.05*dt; }
+      fought.push([a,foe]);
     }
+  }
+  // (edits127) then each takes its losses; a broken army runs for home
+  for(const [a,foe] of fought){
+    if(a._loss) armyLose(a,a._loss);
+    const routed=a.vis.length>=4?a.vis.filter(m=>m.rout).length/a.vis.length:0;
+    if(routed>0.6||a.n<a.n0*0.4){ armyHome(a); if(player.fac&&atWar(a.fac,player.fac)&&nearestHuman(a.x,a.z).d<300) courtVictory(); if(nearestHuman(a.x,a.z).d<300) note('🏳 The army of '+facById[a.fac].name+' breaks and flees!',facById[foe.fac].color,true); }
   }
   for(const a of armies){
     if(a.gone) continue;
@@ -11799,14 +11813,14 @@ function armyTick(dt){
       if(p&&a.state!=="battle"&&!a._rj){ const dx=p[0]-a.x, dz=p[1]-a.z, d=Math.hypot(dx,dz), st=armySpeed(a)*dt; if(d<=st){ a.x=p[0]; a.z=p[1]; a.idx++; } else { a.x+=dx/d*st; a.z+=dz/d*st; } }
     }
     if(a.state==='march'&&!a.defend&&T&&Math.hypot(T.x-a.x,T.z-a.z)<(T.isCapital&&T.city?T.city.R+18:28)) a.state='siege';
-    if(a.state==='home'&&a.idx>=a.route.length){ if(rulesFac(a.fac)&&colony||net.active&&humanRealm(A)){ const P=troopsOf(a.fac); P.army=(P.army||0)+Math.floor(a.n); noteFac(a.fac,'Your army is home: '+Math.floor(a.n)+' troops return to your host.',A.color); } else A.garrison=(A.garrison||0)+a.n; a.gone=true; armyHide(a); continue; }
+    if(a.state==='home'&&a.idx>=a.route.length){ if(rulesFac(a.fac)&&colony||net.active&&humanRealm(A)){ const P=troopsOf(a.fac), k=Math.floor(a.n); P.army=(P.army||0)+k; P.archers=(P.archers||0)+Math.min(k,Math.floor(a.arch||0)); noteFac(a.fac,'Your army is home: '+Math.floor(a.n)+' troops return to your host.',A.color); } else A.garrison=(A.garrison||0)+a.n; a.gone=true; armyHide(a); continue; }
     // a siege far from any player: reckoned each few seconds, walls on the defenders' side
     if(a.state==='siege'&&!a.vis.length&&T){
       a.t+=dt; if(a.t<3) continue; a.t=0;
       const D=facById[T.fac], walls=T.isCapital&&T.city?siegeWalls(wallFactor(T.city),a):1;
       let def=T.isCapital&&!isFounded(D)?(D.garrison||0):(T.guard||0);
       const rnd=0.6+Math.random()*0.8;
-      a.n=Math.max(0,a.n-Math.ceil(Math.max(1,def)*0.05*walls*rnd));
+      armyLose(a,Math.ceil(Math.max(1,def)*0.05*walls*rnd));   // (edits127) its archers fall with it
       def=Math.max(0,def-Math.ceil(a.n*0.06/walls*rnd));
       if(T.isCapital&&!isFounded(D)) D.garrison=def; else T.guard=def;
       // starving cities are taken faster
@@ -11815,7 +11829,7 @@ function armyTick(dt){
         // a water castle's moat: the besiegers must bridge it before they can reach the ruler
         if(T.isCapital&&T.city&&T.city.cstyle==='water'&&(a.bridge||0)<3){ a.bridge=(a.bridge||0)+1; if(a.bridge===1) gnote('The besiegers of '+townName(T.city)+' lay a bridge across the castle moat.','#d0614f'); continue; }
         const k=kingOf(T.fac); if(T.isCapital&&k){ k.hp-=a.n*3; if(k.hp<=0) killMob(k,false); continue; }
-        captureTower(T,a.fac); T.guard=Math.min(Math.floor(a.n*0.4),guardsFor(T)); a.n-=T.guard; a.state='home';
+        captureTower(T,a.fac); T.guard=Math.min(Math.floor(a.n*0.4),guardsFor(T)); armyLose(a,T.guard); a.state='home';
       }
     }
   }
@@ -12760,7 +12774,7 @@ function dailyTick(day){
       // a kingdom short of something your land produces is more likely to come for it
       const why=covets(ai,pSide);
       if(!atWar(a.id,b.id)){ if(grace&&Math.random()<0.06+ai.aggression*0.35+(why?0.15:0)&&minDist(a.id,b.id)<(GEN>=23?800:240)){ setWar(ai.id,pSide.id,true); noteFac(pSide.id,(why||ai.name+' will march on your lands.')+' Build walls and raise levies.',ai.color,true); } }
-      else if(Math.random()<0.15*(1-ai.aggression)) setWar(ai.id,pSide.id,false);
+      else if(!aslFoughtBy(ai.id,pSide.id)&&Math.random()<0.15*(1-ai.aggression)) setWar(ai.id,pSide.id,false);   // (edits125) not while that side fights for one of its fires
       continue;
     }
     const agg=(a.aggression+b.aggression)/2, why=covets(a,b)||covets(b,a);
@@ -16957,7 +16971,7 @@ const GUIDE=[
   <p>See <b>War and armies</b>. A capital only falls when its <b>whole garrison</b> is gone <b>and</b> its ruler is dead. That needs armies.</p>`},
  {id:'war',name:'War and armies',html:()=>`
   <h3>What defends a kingdom</h3>
-  <ul><li><b>The garrison</b>: ${Object.entries(GARRISON_OF).map(([k,v])=>v+' in a '+({grand:'great city',city:'city',town:'town',village:'village'})[k]).join(', ')}. Archers stand on the wall towers. Garrisons regrow while the granaries are full.</li>
+  <ul><li><b>The garrison</b>: ${Object.entries(GARRISON_OF).map(([k,v])=>v+' in '+({empire:'the imperial capital',grand:'a great city',city:'a city',town:'a town',village:'a village'})[k]).join(', ')}. Archers stand on the wall towers. Garrisons regrow while the granaries are full.</li>
   <li><b>The ruler's guard</b>: eight knights who never leave the king.</li>
   <li><b>Guards</b> at every fire outside the walls. No fire can be taken while anyone still defends it.</li>
   <li><b>Gates</b> close against enemies.</li></ul>
