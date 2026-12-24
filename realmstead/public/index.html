@@ -3802,8 +3802,8 @@ function bbRails(b,x,z,ry,z0,z1){ const B=CGEO.box, L=z1-z0, c=(z0+z1)/2; for(co
 function bbBench(b,x,z,ry){ const B=CGEO.box; ry=ry||0; b.put(B,x,0.86,z,1.5,0.1,0.7,ry,'#9a7448'); for(const [a,c] of [[0.66,0.28],[-0.66,0.28],[0.66,-0.28],[-0.66,-0.28]]){ const p=rotL(x,z,ry,a,c); b.put(B,p[0],0.42,p[1],0.1,0.84,0.1,ry,'#6b4f37'); } let p=rotL(x,z,ry,0,0); b.put(B,p[0],0.3,p[1],1.35,0.06,0.55,ry,'#6b4f37'); p=rotL(x,z,ry,-0.55,0.1); b.put(B,p[0],1.0,p[1],0.22,0.18,0.3,ry,'#4a4a50'); p=rotL(x,z,ry,0.25,0.05); b.put(B,p[0],0.93,p[1],0.55,0.03,0.14,ry+0.3,'#b9bcc2'); p=rotL(x,z,ry,0.4,-0.18); b.put(B,p[0],0.95,p[1],0.08,0.06,0.32,ry,'#5a4030'); p=rotL(x,z,ry,0,-0.32); b.put(B,p[0],1.35,p[1],1.3,0.7,0.05,ry,'#7a5a3e'); b.col(x,z,0.75,0.36,ry); b.station('bench',x,z,ry); }
 function bbAnvil(b,x,z,ry){ const B=CGEO.box; ry=ry||0; b.put(CGEO.cyl,x,0.32,z,0.38,0.64,0.38,0,'#6b4f37'); b.put(B,x,0.74,z,0.3,0.2,0.62,ry,'#3a3c42'); b.put(B,x,0.92,z,0.36,0.16,0.78,ry,'#4a4c54'); const p=rotL(x,z,ry,0,0.5); b.put(CGEO.cone4||CGEO.box,p[0],0.92,p[1],0.16,0.3,0.16,ry,'#4a4c54'); const q=rotL(x,z,ry,0.3,-0.2); b.put(B,q[0],1.02,q[1],0.06,0.06,0.34,ry+0.6,'#5a4030'); b.col(x,z,0.32,0.42,ry); b.station('anvil',x,z,ry); }
 function bbFurnace(b,x,z,ry,h){ const B=CGEO.box; ry=ry||0; h=h||3; b.put(B,x,0.75,z,1.35,1.5,1.2,ry,'#7d786f'); b.put(B,x,1.55,z,1.15,0.12,1.0,ry,'#6f6a62'); const p=rotL(x,z,ry,0,0.58); b.put(B,p[0],0.6,p[1],0.62,0.5,0.06,ry,'#e0702f'); b.put(B,p[0],0.95,p[1],0.8,0.12,0.1,ry,'#5a5650'); b.put(B,x,1.6+h/2,z,0.55,h,0.55,ry,'#7d786f'); b.col(x,z,0.7,0.62,ry); b.station('furnace',x,z,ry); }
-const STATION_NAME={bench:'workbench',anvil:'anvil',furnace:'furnace',hearth:'hearth',bed:'bed'};
-const PLATE_OF={anvil:['Anvil','iron pickaxe · iron sword'],bench:['Workbench','tools · climbing gear · paraglider'],furnace:['Furnace','cook · bake bread'],hearth:['Hearth','cook · bake bread'],
+const STATION_NAME={bench:'workbench',anvil:'anvil',furnace:'furnace',hearth:'hearth',bed:'bed',saw:'saw bench'};
+const PLATE_OF={saw:['Saw bench','planks'],anvil:['Anvil','iron pickaxe · iron sword'],bench:['Workbench','tools · climbing gear · paraglider'],furnace:['Furnace','cook · bake bread'],hearth:['Hearth','cook · bake bread'],
   altar:['Altar','pray'],market:['Trading post','buy · sell'],coach:['Coach house','travel'],board:['Notice board','jobs · bounties'],bank:['Bank','savings · loans'],guild:['Guild','work · learn'],
   loom:['Loom','cloth · a cloak'],wheel:["Potter's wheel",'pots'],quern:['Hand quern','flour'],larder:['Larder','bread']};
 const PLATES={pool:[],on:[],t:0,px:1e9,pz:1e9,tex:new Map(),fw:new THREE.Vector3()};
@@ -4019,6 +4019,7 @@ function buildWorkMesh(g,s,ry){
     b.roof(CGEO.prismO,0,2.8,-1.4,3.4,1.2,6,Math.PI/2,'#7a5236');
     b.put(B,0,0.75,-1.4,2.6,0.14,0.6,0,'#8a6744'); for(const sx of [-1,1]) b.put(B,sx*1.1,0.36,-1.4,0.12,0.72,0.5,0,'#6b4f37');
     b.put(CGEO.cyl,0.2,0.95,-1.4,2,0.22,0.22,0,'#7a5a3a'); b.P[b.P.length-1].m.multiply(M4().makeRotationZ(Math.PI/2));
+    b.station('saw',0,-0.6);
     bbLogs(b,-1.5,2.2,10,Math.PI/2); b.col(-1.5,2.2,1.4,0.8);
     b.put(CGEO.cyl,2.4,0.35,2.2,0.42,0.7,0.42,0,'#8a6440'); b.put(B,2.4,0.95,2.2,0.05,0.5,0.06,0.5,'#6b4f37'); b.put(B,2.48,1.18,2.2,0.06,0.2,0.24,0.5,'#8b8a86');
     for(const [x,z] of [[3.6,-3],[-3.7,3.2],[3.4,0.8]]) b.put(CGEO.cyl,x,0.2,z,0.4,0.4,0.4,0,'#8a6440');
@@ -15487,6 +15488,12 @@ function dismount(){
   if(net.guest()) net.req({op:'ride',id:m.id,on:0,x:r2(m.x),z:r2(m.z)});
   player.riding=null; player.x+=Math.cos(player.face)*1.2; player.z-=Math.sin(player.face)*1.2;
 }
+function sawCamp(st){ return structs.find(s=>s.type==='lumber'&&s.stations&&s.stations.includes(st))||null; }
+function sawPlanks(n){
+  n=Math.min(n,Math.floor((inv.wood||0)/2)); if(n<1) return;
+  inv.wood-=2*n; give('planks',n); addXp('wood',n); sfx('chop'); burst(player.x,player.y+1,player.z,'#c9a06a',4+2*Math.min(n,5));
+  floatText('🪚 +'+n+(n>1?' planks':' plank'));
+}
 function getActions(){
   const acts=[]; if(!player.alive) return acts;
   if(player.boat){ travelActions(acts); return acts; }
@@ -15527,6 +15534,9 @@ function getActions(){
       acts.push({key:'G',label:'🧰 Take everything out · '+nSt+' stored'+(nSt?' · '+stashText():''),ok:nSt>0,run:stashOut}); }
     else acts.push({key:'E',label:player.cupDay===day?'🍞 The cupboard is bare till tomorrow':'🍞 Take a loaf from the cupboard',ok:player.cupDay!==day,run:()=>{ player.cupDay=day; give('bread',1); floatText('🍞 +1 bread'); }}); }
   else if(stn&&stn.kind==='well'){ const ready=time-(player.wellT===undefined?-9:player.wellT)>0.02; acts.push({key:'E',label:ready?'💧 Drink from the well · +10 health':'💧 You have drunk your fill for now',ok:ready,run:()=>{ player.wellT=time; player.hp=Math.min(100,player.hp+10); floatText('💧 Cool water'); }}); }
+  else if(stn&&stn.kind==='saw'){ const camp=sawCamp(stn), mine=!!camp&&(camp.owner===MY_ID||(!!player.fac&&camp.fac===player.fac)), n=Math.floor((inv.wood||0)/2), m=Math.max(2,Math.min(10,n));
+    if(!mine){ const F=camp&&facById[camp.fac]; acts.push({key:'',label:'🪚 '+(F?F.name+'’s':'Their')+' saw bench',ok:false}); }
+    else { acts.push({key:'E',label:'🪚 Saw a plank · 2 wood',ok:n>=1,run:()=>sawPlanks(1)}); acts.push({key:'G',label:'🪚 Saw '+m+' planks · '+2*m+' wood',ok:n>=2,run:()=>sawPlanks(10)}); } }
   else if(stn&&stn.kind==='bed') acts.push({key:'E',label:nightAmount()>0.5?'🛏 Sleep till morning · health full':'🛏 Lie down and rest · health '+Math.round(player.hp),ok:true,run:useBed});
   else if(stn){ if(stn.kind==='bench'||stn.kind==='anvil') acts.push({key:'E',label:'Work at the '+STATION_NAME[stn.kind]+(stn.kind==='anvil'?' · forge an iron pickaxe, an iron sword':' · tools, climbing gear, a paraglider'),ok:true,run:()=>toggleWheel('craft')}); else acts.push({key:'E',label:'Cook at the '+STATION_NAME[stn.kind]+' · '+(inv.meat||0)+' raw meat'+(inv.fish?', '+inv.fish+' fish':'')+((inv.flour||0)>=2?', bake bread':''),ok:(inv.meat||0)>0||(inv.fish||0)>0||(inv.flour||0)>=2,run:cookAll}); }
   // dragons: an egg on a peak, your roost, your dragons
