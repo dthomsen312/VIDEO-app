@@ -47,11 +47,15 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   an army of at least 20 on that fire; cut to 10 and fed, its garrison grows back; a realm at war with you whose capital
   is over 1150 m from your fire, its outlying fire 600 m from it, sends an army on your fire from that outlying fire, and
   the alert says where it comes from and names no key; an army besieging an outlying fire 140 m from you (in sight, the
-  fire beyond its guards' 110 m): its guards are shown, fight, and the fire is taken; about two minutes),
+  fire beyond its guards' 110 m): its guards are shown, fight, and the fire is taken; two of a fire's four guards
+  wounded to 0.3 and 0.5, you out of sight and straight back: they are wounded still, the others whole; three minutes on,
+  all whole; about three minutes),
   `fieldbattle.test.mjs` (two equal armies of two realms at war meeting 700 m from you, every roll the same: equal losses
   and both breaking in the same step, whichever was raised first, each with its archers fallen in proportion; an army
   shown near you: an archer cut down is one man and one archer fewer, a man of its foot one man and no archer; your army
-  sent with no archers has none, and one sent with 8 brings its 8 home to your host as archers; about a minute),
+  sent with no archers has none, and one sent with 8 brings its 8 home to your host as archers; your army of 30 on the
+  march when the game is saved is home in your host when it is loaded, its 10 archers as archers, a friend's host saved
+  with their marching men and archers, and the world loaded has none of the armies of the one before; about a minute),
   `timespeed.test.mjs` (seed 4242 at 60x time in a world of your own: in twenty seconds a worker walking to its work is
   given its way once or twice, not every few seconds; nine days on at most one kingdom hungry and each keeping at least
   seven tenths of its garrison; about three minutes),
@@ -130,7 +134,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   as well (`smoke.test.mjs`), for rain and snow rightly lay the smoke low and thicken the haze.
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).
 - Online (starts `wrangler dev` itself; `RS_PUBLIC=<dir>` serves another build):
-  `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, whose last test has a friend's Hearth draw settlers from the host at its pace, `away`, `blip`, `host`, `pvp`, and `roads`: the
+  `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, whose last test has a friend's Hearth draw settlers from the host at its pace, `away`, `blip` (what a friend asks while its line is down arrives when it is back, but no blow struck meanwhile lands: on the host, on a villager or on a fire), `host`, `pvp`, and `roads`: the
   host's roads reach a guest without holding it 8 ms where they come in, and each mountain path the guest has is the host's;
   `raiders`: the host sends a warband against a friend's realm of two fires, the friend is told and the war bar counts it down, an unguarded fire taken shows on the friend's page as the outlaws' with word of it; `conquest`: a friend's guards cut down stay down while they live and stand again at their death, every one cut down and
   the friend takes the fire for a realm of their own, a friend's page is sent each realm's garrison, and a friend's blow on a townsperson is no war: the host's watch turns on them, lets them go past the gate, the town's gate shuts on them on their own page and opens two minutes on, and a townsperson felled by them is war, and a friend who abandons their realm with P twice belongs to no realm on both pages while the host puts out its fires and it falls; `dig`: a friend's pit near you takes the grass and plants with the ground on your page the moment it arrives; `ladder`: a friend at war with a walled city sets a siege ladder through the host, it stands on the same stretch of wall on both pages, worked out the same, and the friend climbs it to the top while the host sees them up there; `motion`: a friend walking a steady line is drawn at their pace frame by frame, under 0.3 s behind where they are, and so is one

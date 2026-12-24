@@ -118,3 +118,40 @@ test('your army: sent with no archers it has none, and its archers come home as 
   assert.equal(r.tp3.archers, r.tp2.archers + 8, `and its archers back as archers: ${JSON.stringify(r)}`);
   assert.deepEqual(errors, []);
 });
+
+// (the critic's survey A12) your army on the march was lost with a save: the save folded an AI realm's armies back into
+// its garrison and a friend's into their host, but not yours into your own; and a world begun or loaded anew kept the
+// armies of the one before
+test('your army on the march when the game is saved: loaded again, its men and archers are home in your host, and no army of the world before is left', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player;
+    if (!P.fac) __E('foundRealm')();
+    const s = __spot(60), home = R.mp.addStruct('tower', s.x, s.z, { fac: P.fac, tier: 1, noClear: true });
+    const T = __AB.tA; R.setWar(P.fac, T.fac, true);
+    const TP = R.mp.troopsOf(P.fac); TP.army = 50; TP.archers = 10;
+    const a = __E('marchFor')(P.fac, home, T, 30);
+    const out = { sent: a && { n: a.n, arch: a.arch }, left: { army: TP.army, archers: TP.archers } };
+    // a friend's realm's army out, as a shared world's host would save it (its host of 12 and 3 archers, 9 and 4 of them marching)
+    const G = R.factions.find(f => f.id !== P.fac && f.id !== T.fac && f.ruler === 'ai' && !f.fallen && R.towers.some(t => t.fac === f.id));
+    G.tp = { army: 12, archers: 3 }; const gt = R.towers.find(t => t.fac === G.id);
+    const ga = __E('raiseArmy')(G.id, gt, T, 9, 4, { ram: 0, treb: 0 });
+    out.friend = ga && { n: ga.n, arch: ga.arch };
+    out.before = __E('armies').filter(x => !x.gone).length;
+    const d = JSON.parse(JSON.stringify(__E('serialize')()));
+    out.friendSaved = (d.factions.find(f => f.id === G.id) || {}).tp;
+    R.loadGame(d);
+    const TP2 = R.mp.troopsOf(R.player.fac);
+    out.after = { army: TP2.army, archers: TP2.archers, armies: __E('armies').length };
+    return out;
+  });
+  console.log('save:', JSON.stringify(r));
+  assert.ok(r.sent && r.sent.n === 30 && r.sent.arch === 10, `your army of 30 with its 10 archers set out: ${JSON.stringify(r)}`);
+  assert.equal(r.after.army, r.left.army + r.sent.n, `loaded again, its men are home in your host: ${JSON.stringify(r)}`);
+  assert.equal(r.after.archers, r.left.archers + r.sent.arch, `and its archers home as archers: ${JSON.stringify(r)}`);
+  assert.ok(r.friend && r.friendSaved, `a friend's army out and their host saved: ${JSON.stringify(r)}`);
+  assert.equal(r.friendSaved.army, 12 + 9, `a friend's marching men saved home in their host: ${JSON.stringify(r)}`);
+  assert.equal(r.friendSaved.archers, 3 + 4, `and their archers as archers: ${JSON.stringify(r)}`);
+  assert.ok(r.before >= 2, `armies were out before the load: ${JSON.stringify(r)}`);
+  assert.equal(r.after.armies, 0, `the world loaded has none of the armies of the one before: ${JSON.stringify(r)}`);
+  assert.deepEqual(errors, []);
+});

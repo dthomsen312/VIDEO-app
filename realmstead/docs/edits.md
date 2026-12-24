@@ -1238,3 +1238,21 @@ of the code you are about to touch; add one for each new edits file.
   every kingdom was hungry by the third day and the Dominion's garrison of 108 was 9 by the sixth. So while time runs
   fast, `runWork` counts a worker on its way to its work (not fleeing, not dead) as at it; at 1x, and online, where time
   is never sped, only those at their work count, as before.
+- **edits130: your army on the march is saved home in your host; a world begun or loaded anew keeps none of the last
+  one's armies** (#87, the critic's survey A12). Armies are not saved: a save folds each AI realm's marching armies back
+  into its garrison and a friend's into their host (`tp`), so on load they are home. Yours, in a world of your own, were
+  left out, and the men you sent were lost with the save (made every so often and on leaving the page); now `colonySave`
+  saves them home in your host (`colony`), their archers as archers, and a friend's archers are saved as archers too
+  (since edits127 an army's archers come home as archers). And no world begun or loaded anew (`baseReset`) cleared the
+  armies of the one before: they walked on in the new world, aimed at the old one's fires; now they are put away.
+- **edits131: soldiers going out of sight keep their wounds** (#87, the critic's survey A6). A fire's guards are shown
+  only within 110 m of a player and a city's garrison within its reach and 130 m; out of sight they were taken away, and
+  coming back you met them made afresh, whole, however you had wounded them. Now the wounds of those going out of sight
+  are kept on the fire or the city (`wnd`, by `keepWounds` in `dropGuards` and `dropGarrison`, the worst first) and given
+  to those made when you come back (`giveWound`), healed in full over the three minutes in which those cut down stand
+  again (`ASL_AWAY`), and only to soldiers of the same realm.
+- **edits132: a blow struck while a friend's line is down is not kept** (#87, the critic's survey A10). What a friend's
+  page asks the host while its line is down is kept and sent when it is back (#14), up to 300 asks (`mpSend`, `MP.outbox`).
+  Their blows went with them: a blow on a person (`hit`) or a building (`shit`) struck in a drop landed seconds later on
+  whoever stood there then, and a blow on a realm's people or fire is a blow against that realm (`aggressionBy`), so a wifi
+  hiccup in a fight could start a war. Now a blow is not kept, as a blow on a player (`hurt`) already was not.

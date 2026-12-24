@@ -10001,6 +10001,7 @@ function caves23Clear(){ for(const g of CAVES23.values()) scene.remove(g); CAVES
 
 // ================= world setup =================
 function baseReset(seed){ WAR.known=null; WAR.near=false;
+  for(const a of armies) armyHide(a); armies=[];   // (edits130) none of the last world's armies
   titleFresh=false; farLandReset();
   SEED=seed|0;
   for(const o of [...faded]) unfade(o);
@@ -11391,7 +11392,7 @@ function garrisonTick(){
       const p=posts[i%Math.max(1,posts.length)]||{x:c.x,z:c.z}, archer=!!p.archer&&i<posts.length;
       const m=spawnUnit('soldier',F.id,p.x+(i>=posts.length?rand(-2,2):0),p.z+(i>=posts.length?rand(-2,2):0),'garrison',{post:p,archer,traffic:true,garrOf:c.t.id});
       if(p.perch!==undefined&&archer) m.perch=p.perch;
-      c.garr.push(m); appearMade(tA);
+      giveWound(c,m); c.garr.push(m); appearMade(tA);
     }
   }
   // fires outside cities: their guards keep the gateways and walk the lanes of the settlement
@@ -11406,12 +11407,17 @@ function garrisonTick(){
       let p;
       if(i<gs.length*2){ const g=gs[i>>1], side=i%2?1:-1, ia=g.a+Math.PI, sx=Math.cos(g.a+Math.PI/2)*side*2.2, sz=Math.sin(g.a+Math.PI/2)*side*2.2; p={x:g.x+Math.cos(ia)*1.6+sx,z:g.z+Math.sin(ia)*1.6+sz,face:Math.atan2(Math.cos(g.a),Math.sin(g.a))}; }
       else { const rr=Math.max(TOWER_CLEAR[t.tier]+3,t.r*0.55), a0=i*2.1+0.3, route=[]; for(let k=0;k<6;k++){ const a=a0+k*1.047; route.push(landward(t,t.x+Math.cos(a)*rr*(k%2?0.8:1),t.z+Math.sin(a)*rr*(k%2?0.8:1))); } p={x:route[0].x,z:route[0].z,route,ri:0}; }
-      t.gv.push(spawnUnit('soldier',t.fac,p.x,p.z,'garrison',{post:p,traffic:true,guardOf:t.id,archer:i%3===2})); appearMade(tA);
+      { const m=spawnUnit('soldier',t.fac,p.x,p.z,'garrison',{post:p,traffic:true,guardOf:t.id,archer:i%3===2}); giveWound(t,m); t.gv.push(m); } appearMade(tA);
     }
   }
 }
-function dropGarrison(c){ if(!c.garr) return; for(const m of c.garr) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } c.garr=null; }
-function dropGuards(t){ for(const m of t.gv) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } t.gv=null; }
+function dropGarrison(c){ if(!c.garr) return; c.wnd=keepWounds(c.garr,c.t&&c.t.fac); for(const m of c.garr) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } c.garr=null; }
+function dropGuards(t){ t.wnd=keepWounds(t.gv,t.fac); for(const m of t.gv) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } t.gv=null; }
+// (edits131) the wounds of soldiers going out of sight, kept for those made when you come back, healing in full over the
+// three minutes in which those cut down stand again
+function keepWounds(L,fac){ const f=[]; for(const m of L||[]) if(!m.dead&&m.hp<m.maxHp) f.push(m.hp/m.maxHp); return f.length?{f:f.sort((a,b)=>a-b),t:time,fac}:null; }
+function giveWound(o,m){ const W=o.wnd; if(!W) return; if(W.fac!==m.fac){ o.wnd=null; return; }
+  const f=W.f.shift(); if(f!==undefined) m.hp=Math.max(1,Math.min(m.maxHp,m.maxHp*(f+(time-W.t)*600/ASL_AWAY))); if(!W.f.length) o.wnd=null; }
 // a defender has fallen: the pool it came from is one smaller
 // (edits112) a fight for a realm's fire, won or lost in one life: by the fire's id, who fights it (uid -> the last moment
 // they were at it), everyone who has fought in it, and what has fallen in it: its guards, soldiers of its realm's garrison,
@@ -18023,7 +18029,7 @@ function serialize(){
   for(const ph of pendingHarvest.values()) harvested.push([ph.cx,ph.cz,ph.list]);
   return {
     v:GEN>=26?26:GEN>=25?25:GEN>=24?24:GEN>=23?23:OLD_BIAS?2:GEN<5?4:GEN<6?5:GEN<7?6:GEN<8?7:GEN<9?8:GEN<10?9:GEN<11?10:GEN<12?11:GEN<13?12:GEN<14?13:GEN<15?14:GEN<16?15:GEN<17?16:GEN<18?17:GEN<19?18:GEN<20?19:GEN<21?20:GEN<22?21:22, seed:SEED,
-    colony, skills, disc:discSave(),
+    colony:colonySave(), skills, disc:discSave(),
     terra:[...terra].map(([k,v])=>[...gkDecode(k),r2(v)]), paths:[...paths].map(k=>gkDecode(k)),
     dig:[...edits].map(([k,v])=>{ const g=Math.floor(k/1024), ij=gkDecode(g); return [ij[0],k-g*1024-512,ij[1],v]; }),
     blocks:[...blocks.values()].map(b=>[b.i,b.k,b.j,b.t==="wood"?1:0,b.owner||0,b.pc||0]),
@@ -18032,13 +18038,20 @@ function serialize(){
     realm:player.fac?facById[player.fac].name:null,
     player:{x:r2(player.x),z:r2(player.z),y:r2(player.y),hp:r2(player.hp),food:r2(player.food),warm:r2(player.warm),fac:player.fac,sel:player.sel,yaw:r2(cam.yaw)},
     inv:Object.assign({},inv), stash:Object.assign({},stash), spawn:spawnPt, far:FAR, great:GREAT, union:UNION,
-    factions:factions.map(f=>({id:f.id,name:f.name,color:f.color,res:r2(f.res),grudge:r2(f.grudge),grudges:f.grudges,fallen:f.fallen,fallenAt:r2(f.fallenAt),standing:r2(f.standing||0),away:f.away||undefined,keyHeld:f.keyHeld||undefined,ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,lastOffer:f.lastOffer,kingDeadAt:r2(f.kingDeadAt),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,r2(v)])):undefined,tech:f.tech,foodDebt:r2(f.foodDebt||0),garrison:f.garrison===undefined?undefined:r2(f.garrison+(f.tp?0:armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0))),tp:f.tp?{army:r2((f.tp.army||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0)),archers:f.tp.archers||0}:undefined,turned:f.turned,claim:f.claim,heirSince:f.heirSince})),
+    factions:factions.map(f=>({id:f.id,name:f.name,color:f.color,res:r2(f.res),grudge:r2(f.grudge),grudges:f.grudges,fallen:f.fallen,fallenAt:r2(f.fallenAt),standing:r2(f.standing||0),away:f.away||undefined,keyHeld:f.keyHeld||undefined,ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,lastOffer:f.lastOffer,kingDeadAt:r2(f.kingDeadAt),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,r2(v)])):undefined,tech:f.tech,foodDebt:r2(f.foodDebt||0),garrison:f.garrison===undefined?undefined:r2(f.garrison+(f.tp?0:armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0))),tp:f.tp?{army:r2((f.tp.army||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0)),archers:(f.tp.archers||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+Math.min(Math.floor(a.n),Math.floor(a.arch||0)),0)}:undefined,turned:f.turned,claim:f.claim,heirSince:f.heirSince})),
     rel:Object.keys(rel), pacts:Object.keys(pacts), embargo:Object.keys(embargo), chron:chronicle.slice(-120),
     structs:structs.map(s=>({id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs})),
     cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,rv:c.rv24?1:undefined,hl:c.hl25?[c.hl25.gx,c.hl25.gz]:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
     mobs:mobs.filter(m=>!m.dead&&!m.traffic&&!m.jailed&&!m.captive&&!m.yielded&&m.kind!=='citizen'&&(m.fac||m.tamed)).map(m=>({coat:m.coat,tamed:m.tamed,owner:m.owner,kind:m.kind,fac:m.fac,x:r2(m.x),z:r2(m.z),hp:r2(m.hp),role:m.role,swayed:!!m.swayed,roll:r2(m.roll),hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom,route:m.kind==='caravan'?m.route.slice(m.idx).flat().map(v=>Math.round(v)):undefined,cargo:m.cargo,dest:m.dest,dg:m.kind==='dragon'?{col:m.col,age:r2(m.age),sex:m.sex,name:m.name,hunger:r2(m.hunger),roost:m.roost,lastLay:r2(m.lastLay),hp:r2(m.hp)}:undefined})),
     harvested, clear:clearZones.map(c=>[c.x,c.z,c.r]),
   };
+}
+// (edits130) your armies on the march saved as home in your host, as an AI realm's are in its garrison, with their archers
+function colonySave(){
+  if(!colony||net.active||!player||!player.fac) return colony;
+  const mine=armies.filter(a=>!a.gone&&a.fac===player.fac); if(!mine.length) return colony;
+  const k=mine.reduce((s,a)=>s+Math.floor(a.n),0), ka=mine.reduce((s,a)=>s+Math.min(Math.floor(a.n),Math.floor(a.arch||0)),0);
+  return Object.assign({},colony,{army:(colony.army||0)+k,archers:(colony.archers||0)+ka});
 }
 function saveGame(id){ if(!player||!running||botOn) return; if(net.active){ saveMine(); if(net.isHost) saveWorld(); return; } try{ writeSlot(id,JSON.parse(JSON.stringify(serialize()))); }catch(e){ note('Could not save the world.','#d0614f'); } }
 function loadGame(d){
@@ -19114,7 +19127,7 @@ const avByUid=uid=>{ for(const a of MP.avatars.values()) if(a.uid===uid) return 
 const canStrike=a=>!!(player&&(inDuelWith(a)||(player.fac&&a.fac&&a.fac!==player.fac&&atWar(player.fac,a.fac))));
 function mpSend(topic,data){
   if(!MP.room) return;
-  if(!MP.room.connected()){ if(net.active&&(topic==='q'||topic==='w'||(topic==='p'&&data&&data.t!=='hurt'))&&MP.outbox.length<300) MP.outbox.push([topic,data]); return; }
+  if(!MP.room.connected()){ if(net.active&&(topic==='q'&&!(data&&(data.op==='hit'||data.op==='shit'))||topic==='w'||(topic==='p'&&data&&data.t!=='hurt'))&&MP.outbox.length<300) MP.outbox.push([topic,data]); return; }   // (edits132) a blow struck while the line is down is not kept
   MP.room.emit(topic,data).catch(()=>{});
 }
 function mpFlush(){

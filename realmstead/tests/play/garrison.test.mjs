@@ -170,3 +170,41 @@ test('an army besieging an outlying fire 140 m from you: its guards are there to
   assert.ok(r.taken, `they fight and fall, and the fire is taken: ${JSON.stringify(r)}`);
   assert.deepEqual(errors, []);
 });
+
+// (the critic's survey A6) a fire's guards are shown only within 110 m of a player, a city's garrison within its reach
+// and 130 m: stepping out of sight and back brought them back made afresh, whole, however you had wounded them
+test("a fire's guards you wounded are still wounded when you come back from out of sight, and whole three minutes on", { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, atWar = __E('atWar'), CITIES = __E('CITIES'), gt = __E('garrisonTick');
+    const F = __emp.F, C = __emp.t;
+    let at = null;
+    for (let k = 0; k < 72 && !at; k++) { const d = 700 + (k % 3) * 120, a = k * 0.35 + 0.17, x = C.x + Math.sin(a) * d, z = C.z + Math.cos(a) * d;
+      if (R.groundAt(x, z) < 0.4 || R.groundAt(x - 40, z) < 0.4) continue;
+      if (R.towers.some(t => Math.hypot(t.x - x, t.z - z) < 300) || CITIES.some(c => Math.hypot(c.x - x, c.z - z) < c.R + 200)) continue;
+      at = { x, z }; }
+    if (!at) return { noSpot: true };
+    if (P.fac && atWar(P.fac, F.id)) R.setWar(P.fac, F.id, false);
+    const T = R.mp.addStruct('tower', at.x, at.z, { fac: F.id, tier: 1, noClear: true }); T.guard = 4;
+    const stand = d => { P.x = at.x - d; P.z = at.z; P.y = R.groundAt(P.x, P.z); P.vx = P.vz = P.vy = 0; P.hp = 100; };
+    const show = () => { for (let k = 0; k < 20; k++) { stand(40); gt(); __pump(1); } return (T.gv || []).filter(m => !m.dead); };
+    const hp = gv => gv.map(m => +(m.hp / m.maxHp).toFixed(2)).sort((x, y) => x - y);
+    let gv = show(); const out = { shown: gv.length };
+    if (gv.length < 4) return out;
+    gv[0].hp = gv[0].maxHp * 0.3; gv[1].hp = gv[1].maxHp * 0.5;
+    // out of sight, and straight back
+    stand(400); gt(); out.dropped = !T.gv;
+    out.back = hp(show());
+    // out of sight three minutes and more, and back
+    stand(400); gt(); __E('time+=200/600');
+    out.later = hp(show());
+    return out;
+  });
+  console.log('wounds:', JSON.stringify(r));
+  assert.ok(!r.noSpot, `open ground for the fire: ${JSON.stringify(r)}`);
+  assert.equal(r.shown, 4, `its four guards shown as you come near: ${JSON.stringify(r)}`);
+  assert.ok(r.dropped, `out of sight they are not shown: ${JSON.stringify(r)}`);
+  assert.ok(r.back.length === 4 && r.back[0] <= 0.35 && r.back[1] <= 0.55 && r.back[2] === 1, `back at once, the two you wounded are wounded still: ${JSON.stringify(r)}`);
+  // (in those minutes the realm may have sent the fire another guard from its garrison)
+  assert.ok(r.later.length >= 4 && r.later.every(x => x === 1), `three minutes on they are whole: ${JSON.stringify(r)}`);
+  assert.deepEqual(errors, []);
+});
