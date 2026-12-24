@@ -10982,6 +10982,7 @@ function conquer(O,N){
   if(player.fac===O.id){ player.fac=null; setRigColors(player.rig,null); }
   gnote('⚔ '+N.name+' conquers '+O.name+' · its fires and soldiers change sides',N.color,true); chron('🏴',N.name+' conquers '+O.name,N.color);
 }
+var ABANDONING=null;   // (edits120) the realm being given up, while it falls
 function checkFallen(f){
   if(!f||f.fallen||f.outlaw||facTowers(f.id).length) return;
   if(f.far&&!(FAR.find(o=>o.id===f.id)||{}).built) return;   // a far realm whose city you have not yet seen still stands
@@ -10989,7 +10990,8 @@ function checkFallen(f){
   for(const o of factions) if(o!==f) delete rel[relKey(f.id,o.id)];
   for(const m of mobs) if(m.fac===f.id&&!m.dead&&!(m.swayed)){ m.dead=true; scene.remove(m.rig.g); }
   if(player.fac===f.id&&f.id!==MY_REALM){ player.fac=null; setRigColors(player.rig,null); }
-  if(isFounded(f)){ noteFac(f.id,'Your last fire has gone out. Light a new torch to begin again.',f.color,true); if(net.active) gnote(f.name+' has fallen.',f.color); }
+  if(isFounded(f)&&ABANDONING===f.id){ if(net.active) gnote(f.name+' lies abandoned.',f.color); }
+  else if(isFounded(f)){ noteFac(f.id,'Your last fire has gone out. Light a new torch to begin again.',f.color,true); if(net.active) gnote(f.name+' has fallen.',f.color); }
   else gnote(f.name+' has fallen. Its lands lie open.',f.color,true);
 }
 var WAR={shown:[],known:null,fac:null,declT:-1e9,near:false,list:[],sighted:[]};
@@ -15952,8 +15954,47 @@ function gainStanding(F,n){
     if(after===4){ F.heirSince=Math.floor(time); chron('👑','You are named Heir of '+F.name,F.color,1); note('👑 Heir · the crown is yours when the ruler dies, or in 12 days',F.color,true); }
   }
 }
+// (edits120) abandon your realm: asked once (a note, or the Kingdoms page's button saying so), given up when asked again
+// within 5 s, but not by a double tap (ABANDON_GAP ms). A kingdom whose crown you wear: you step down from its throne
+const ABANDON={until:0,at:0}, ABANDON_GAP=450;
+const abandonArmed=()=>ABANDON.until>performance.now();
+function abandonAsk(how){
+  const F=player.fac&&facById[player.fac], now=performance.now(); if(!F) return;
+  if(abandonArmed()){ if(now-ABANDON.at>=ABANDON_GAP){ ABANDON.until=0; abandonRealm(); } return; }
+  ABANDON.until=now+5000; ABANDON.at=now;
+  if(how!=='page') note(isFounded(F)?'🏳 Abandon '+F.name+'? Its fires go out and its land lies open. Press P again to abandon it.':'👑 Step down from the throne of '+F.name+'? Press P again.',F.color,true);
+}
+function abandonRealm(){
+  const F=player.fac&&facById[player.fac]; if(!F) return;
+  player.fac=null; setRigColors(player.rig,null);
+  if(!isFounded(F)){
+    // the kingdom goes on without you: it rules itself again, and in a day crowns a ruler of its own
+    F.ruler='ai'; F.keyHeld=false; F.kingDeadAt=time; F.away=true;
+    note('👑 You step down from the throne of '+F.name+'.',F.color,true); chron('👑','You stepped down from the throne of '+F.name,F.color);
+  } else {
+    note('🏳 You abandoned '+F.name+'. Its fires are out and its land lies open.',F.color,true); chron('🏳','You abandoned '+F.name,F.color,1);
+    if(net.guest()) net.req({op:'abandon',id:F.id}); else realmAbandoned(F);
+  }
+  renderRes();
+}
+// the world's part (the host's, for a friend's realm): every fire out and its land open, its soldiers sent home and not
+// kept, then the fall of a realm with no fire (checkFallen: its people gone, its wars over), told as an abandoning
+function realmAbandoned(F){
+  if(!F||F.fallen) return;
+  for(const t of towers) if(t.fac===F.id){ fireOut(t,F); t.fac=null; t.fuel=0; t.reserve=0; buildTowerMesh(t); updateClaim(t,true); }
+  const tp=troopsOf(F.id); tp.army=0; tp.archers=0;
+  ABANDONING=F.id; try{ checkFallen(F); } finally { ABANDONING=null; }
+}
+// the Kingdoms page's way out: the same asking, by clicks
+function abandonButton(body){
+  const F=player.fac&&facById[player.fac]; if(!F||F.fallen||!playerRules()) return;
+  const b=document.createElement('button'); b.className='btn'; b.style.margin='0 0 14px';
+  b.textContent=(isFounded(F)?'🏳 Abandon ':'👑 Step down from the throne of ')+F.name+(abandonArmed()?' · again to confirm':'');
+  b.onclick=()=>{ abandonAsk('page'); renderRealm(); setTimeout(()=>{ if(!$('realm').hidden) renderRealm(); },5100); }; body.appendChild(b);
+}
 let LEAVE_ARM=0;
 function pledge(sure){
+  if(player.fac&&playerRules()&&facById[player.fac]&&!facById[player.fac].fallen){ abandonAsk(); return; }   // (edits120)
   if(net.active){ note('Swearing yourself to a kingdom is not part of shared worlds yet. Found your own realm with a torch.','#d8ae57'); return; }
   if(player.fac&&playerRules()&&!(player.fac==='you'&&facById.you.fallen)){ note('You rule '+facById[player.fac].name+' and kneel to no one.','#d8ae57'); return; }
   // (v131, the owner, 28 Nov: "I don't want you to get stuck being in one clan ... After you swear in, you should be
@@ -16797,6 +16838,7 @@ function renderRealm(){
     row.innerHTML='<label for="realm-name-input" class="muted">Name your realm</label><input id="realm-name-input" maxlength="28" value="'+esc(facById[MY_REALM].name)+'">';
     body.appendChild(row);
     row.querySelector('input').addEventListener('input',e=>{ facById[MY_REALM].name=e.target.value.trim()||'Your Realm'; if(net.active){ clearTimeout(MP.renameT); MP.renameT=setTimeout(()=>net.req({op:'rename',id:MY_REALM,name:facById[MY_REALM].name}),700); } });
+    abandonButton(body);   // (edits120)
   } else {
     const p=document.createElement('p'); p.className='muted'; p.style.margin='0 0 14px'; p.style.lineHeight='1.5';
     p.textContent=!player.fac?'':playerRules()?'You rule '+facById[player.fac].name:'Sworn to '+facById[player.fac].name;
@@ -16804,6 +16846,7 @@ function renderRealm(){
     // (v135) the way out, with its price, as a button on this page
     if(player.fac&&!playerRules()&&!net.active&&facById[player.fac]){ const F=facById[player.fac], st=Math.floor(F.standing||0), b=document.createElement('button'); b.className='btn'; b.style.margin='0 0 14px';
       b.textContent='🏳 Leave '+F.name+' · standing '+st+' → '+Math.floor(st/2); b.onclick=()=>{ pledge(true); renderRealm(); }; body.appendChild(b); }
+    if(player.fac&&playerRules()) abandonButton(body);   // (edits120)
   }
   // the struggle for power: who wears the crown, and where you stand
   { const PR=powerRanks(); if(PR.length){ const p=document.createElement('p'); p.className='muted'; p.style.margin='0 0 14px'; p.style.lineHeight='1.5'; const mi=player.fac?PR.findIndex(r=>r.f.id===player.fac):-1;
@@ -18967,6 +19010,7 @@ function hostReq(d,uid){
       else if(R.ruler===uid) R.fallen=false;
       if(h&&R.ruler===uid) h.fac=R.id; return; }
     case 'rename': { const R=facById[d.id]; if(R&&R.ruler===uid) R.name=cleanName(d.name); return; }
+    case 'abandon': { const R=facById[d.id]; if(R&&R.ruler===uid&&isFounded(R)&&!R.fallen){ if(h) h.fac=null; realmAbandoned(R); } return; }   // (edits120)
     case 'levy': if(mine) spawnUnit('soldier',fac,+d.x||h.x,+d.z||h.z,'guard'); return;
     // (edits107) a friend's realm asks for a newcomer: counted again here, one at most every 0.12 of a day for each realm
     case 'newcomer': if(mine&&time-(F.ncT===undefined?-9:F.ncT)>=0.12&&newcomerRoom(fac,clamp(+d.h||2,2,3))>0){ F.ncT=time; newcomerCome(fac); } return;

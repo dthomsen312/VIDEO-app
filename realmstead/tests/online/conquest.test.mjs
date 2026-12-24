@@ -144,6 +144,8 @@ test("a friend's blow on a townsperson: no war, the host's watch turns on them a
     await go(A, () => realmstead.setTime(realmstead.time + 0.125)); } return null; };
   const mid = await findCiv();
   assert.ok(mid, 'one of its townsfolk about');
+  // (and another, kept for the felling blow at the end)
+  const other = await ev(A, ([t, id]) => { const R = realmstead; return R.mobs.filter(m => !m.dead && m.id !== id && m.fac === t.fac && (m.kind === 'villager' || (m.kind === 'citizen' && m.job !== 'guard' && m.job !== 'noble'))).map(m => m.id)[0] || null; }, [t, mid]);
   await go(A, id => { const m = realmstead.mobs.find(m => m.id === id); m.hp = m.maxHp = 400; }, mid);
   await go(B, id => { realmstead.player.hp = 100; realmstead.mp.net.req({ op: 'hit', id, dmg: 20 }); }, mid);
   const host = await until(A, ([u, t, rb, id]) => {
@@ -168,11 +170,11 @@ test("a friend's blow on a townsperson: no war, the host's watch turns on them a
   // a townsperson felled by the friend's blow: war, for a friend who rules a realm; a grudge for one who does not
   await go(B, a => { const R = realmstead, P = R.player; P.hp = 100; P.x = a.x; P.z = a.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; }, t.a);
   await until(A, ([u, a]) => { const v = realmstead.mp.avByUid(u); return v && Math.hypot(v.x - a.x, v.z - a.z) < 4; }, { arg: [uB, t.a], timeout: 30000 });
-  const mid2 = await findCiv();
-  const why = mid2 ? null : await ev(A, t => { const R = realmstead, P = R.player, F = m => !m.dead && m.fac === t.fac && (m.kind === 'villager' || m.kind === 'citizen');
+  const mid2 = (other && await ev(A, id => realmstead.mobs.some(m => m.id === id && !m.dead), other)) ? other : await findCiv();
+  const why = mid2 ? null : await ev(A, t => { let tried; try { tried = (0, eval)('(' + t.civ + ')')(t); } catch (e) { tried = 'threw: ' + String(e).slice(0, 160); } const R = realmstead, P = R.player, F = m => !m.dead && m.fac === t.fac && (m.kind === 'villager' || m.kind === 'citizen');
     const all = R.mobs.filter(F); return { time: +R.time.toFixed(3), host: [Math.round(P.x), Math.round(P.z), P.alive], n: all.length, hidden: all.filter(m => m.hidden).length,
       near: all.filter(m => !m.hidden).map(m => Math.round(Math.hypot(m.x - t.cx, m.z - t.cz))).sort((a, b) => a - b).slice(0, 8), r: t.r,
-      kinds: [...new Set(all.map(m => m.kind + ':' + (m.job || '')))].slice(0, 8), vis: document.visibilityState }; }, t);
+      kinds: [...new Set(all.map(m => m.kind + ':' + (m.job || '')))].slice(0, 8), vis: document.visibilityState, tried }; }, { ...t, civ });
   assert.ok(mid2, 'one of its townsfolk about, two minutes on: ' + JSON.stringify(why));
   await go(A, id => { const m = realmstead.mobs.find(m => m.id === id); m.hp = m.maxHp = 1; }, mid2);
   await go(B, id => { realmstead.mp.net.req({ op: 'hit', id, dmg: 20 }); }, mid2);
@@ -181,4 +183,26 @@ test("a friend's blow on a townsperson: no war, the host's watch turns on them a
     const r = { war: !!(rb && R.atWar(rb, t.fac)), grudge: !!(F.grudges && F.grudges[u] > R.time) }; return r.war || r.grudge ? r : null; }, { arg: [uB, t, RB, mid2], timeout: 20000 });
   assert.ok(RB ? felled.war : felled.grudge, (RB ? 'war, for a friend who rules a realm: ' : 'a grudge: ') + JSON.stringify(felled));
   if (RB) await go(A, ([rb, f]) => realmstead.setWar(rb, f, false, true), [RB, t.fac]);
+});
+
+// (edits120) the friend gives up the realm they founded at the fire: P asks once and P again gives it up. The host puts
+// out its fires and the realm falls; the friend belongs to no realm, on the host and on their own page, where its fires
+// show out too
+test('a friend abandons their realm: the host puts out its fires and it falls; the friend belongs to no realm', T, async () => {
+  const RB = await ev(B, () => realmstead.player.fac);
+  assert.ok(RB, 'the friend rules a realm');
+  await until(A, ([rb]) => realmstead.towers.some(t => t.fac === rb), { arg: [RB], timeout: 20000 });
+  await B.keyboard.press('KeyP');
+  await sleep(300);
+  assert.equal(await ev(B, () => realmstead.player.fac), RB, 'one press gives up nothing');
+  assert.ok(await ev(B, () => realmstead.notes.some(t => /Abandon/.test(t))), 'asked');
+  await sleep(500); await B.keyboard.press('KeyP');
+  await until(B, () => realmstead.player.fac == null, { timeout: 10000 });
+  const host = await until(A, ([rb, u, id]) => { const R = realmstead, F = R.mp.facById[rb], v = R.mp.avByUid(u);
+    if (!F || !F.fallen || R.towers.some(t => t.fac === rb) || !v || v.fac) return null;
+    return { fire: R.structById.get(id).fac || null, people: R.mobs.filter(m => !m.dead && m.fac === rb).length }; }, { arg: [RB, uB, FIRE], timeout: 20000 });
+  assert.equal(host.fire, null, 'the fire the friend took is out');
+  assert.equal(host.people, 0, 'the realm\'s soldiers and people are gone');
+  await until(B, ([rb, id]) => !realmstead.towers.some(t => t.fac === rb) && !realmstead.structById.get(id).fac, { arg: [RB, FIRE], timeout: 20000 });
+  assert.ok(await ev(B, () => realmstead.notes.some(t => /You abandoned/.test(t)) && !realmstead.notes.some(t => /Light a new torch/.test(t))), 'told, with no word to begin again');
 });

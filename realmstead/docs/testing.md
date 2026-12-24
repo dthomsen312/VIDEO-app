@@ -21,6 +21,11 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   helpers are `tests/play/dighelp.mjs`), `smoke.test.mjs` (chimney smoke, near and from 400 m), `ground.test.mjs` (the land's light runs on across the
   edges of its pieces: no seam; the jungle's grass no louder than the temperate wood's, read from the drawn frame; the
   berry bushes and the undergrowth's shrubs in their land's colours),
+  `abandon.test.mjs` (ruling a realm of your own, P asks once, a double tap is not an answer, and P again abandons it:
+  both its fires out and their land open, its soldiers gone and none kept, its war over, all you carry kept, told with
+  no word to begin again; a torch lit after founds a realm of yours again while the old fires stay out, and the Kingdoms
+  page's button asks once more before it gives the realm up; wearing a kingdom's crown, P twice steps you down: the
+  kingdom rules itself, keeps its fires and soldiers, and a day on crowns a ruler of its own),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
   closed seen from under it, a town's benches and the bench by a home's door sat on, facing the way one came and out
   from the home), `start.test.mjs` (a village grows round a fire
@@ -93,7 +98,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, whose last test has a friend's Hearth draw settlers from the host at its pace, `away`, `blip`, `host`, `pvp`, and `roads`: the
   host's roads reach a guest without holding it 8 ms where they come in, and each mountain path the guest has is the host's;
   `raiders`: the host sends a warband against a friend's realm of two fires, the friend is told and the war bar counts it down, an unguarded fire taken shows on the friend's page as the outlaws' with word of it; `conquest`: a friend's guards cut down stay down while they live and stand again at their death, every one cut down and
-  the friend takes the fire for a realm of their own, a friend's page is sent each realm's garrison, and a friend's blow on a townsperson is no war: the host's watch turns on them, lets them go past the gate, the town's gate shuts on them on their own page and opens two minutes on, and a townsperson felled by them is war; `dig`: a friend's pit near you takes the grass and plants with the ground on your page the moment it arrives; `motion`: a friend walking a steady line is drawn at their pace frame by frame, under 0.3 s behind where they are, and so is one
+  the friend takes the fire for a realm of their own, a friend's page is sent each realm's garrison, and a friend's blow on a townsperson is no war: the host's watch turns on them, lets them go past the gate, the town's gate shuts on them on their own page and opens two minutes on, and a townsperson felled by them is war, and a friend who abandons their realm with P twice belongs to no realm on both pages while the host puts out its fires and it falls; `dig`: a friend's pit near you takes the grass and plants with the ground on your page the moment it arrives; `motion`: a friend walking a steady line is drawn at their pace frame by frame, under 0.3 s behind where they are, and so is one
   of the host's people walked along a line, on a friend's screen).
 - Server alone: `cd server && npm test` (`perf.test.mjs`: a frame report is logged, a long one, one that is not a report or a GET refused).
 - The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.

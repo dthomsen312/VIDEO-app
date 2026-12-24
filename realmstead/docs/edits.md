@@ -1092,3 +1092,15 @@ of the code you are about to touch; add one for each new edits file.
   soldier is (`killMob` calls `aggressionBy` with no one: war for a ruler, a grudge for anyone else). One affront per realm
   in single player (`F.affront`), one per player in a shared world (`F.affronts`, sent to friends with the realm as grudges
   are; not saved). The gate's note no longer names the realm you are sworn to (it read `player.fac` and threw with none).
+- **edits120: abandon your realm** (the owner, 20 December: "Right now, I don't know if there's a way to abandon my realm,
+  period. I want you to be able to abandon your realm."). Ruling a realm that stands, P asks once (`abandonAsk`: a note
+  naming the realm) and P again within 5 s gives it up (`abandonRealm`); a second press within `ABANDON_GAP` (450 ms) is a
+  double tap and not an answer. The Kingdoms page has the same way out under the realm's name (`abandonButton`: its text
+  says "again to confirm" while it waits). A realm of your own (`isFounded`) is given up as one whose last fire burns out
+  (`realmAbandoned`): every fire goes out and its land lies open (dark fires anyone may light again), its soldiers are
+  sent home and not kept (`troopsOf` emptied), then `checkFallen` takes its people and ends its wars; told as abandoned,
+  with no word to begin again (`ABANDONING` while it falls). You belong to no realm and keep all you carry; a torch lit
+  after founds a realm of yours again (its old workplaces, still marked as its own, come back with it). A kingdom whose
+  crown you wear (`becomeRuler`) is not put out: you step down, it rules itself again (`ruler:'ai'`, the key no longer
+  yours) and a day on crowns a ruler of its own (`kingDeadAt`). A friend's realm is given up on the host (`op:'abandon'`,
+  only by its ruler), which sends the rest to every page as for any fall.
