@@ -1256,3 +1256,19 @@ of the code you are about to touch; add one for each new edits file.
   Their blows went with them: a blow on a person (`hit`) or a building (`shit`) struck in a drop landed seconds later on
   whoever stood there then, and a blow on a realm's people or fire is a blow against that realm (`aggressionBy`), so a wifi
   hiccup in a fight could start a war. Now a blow is not kept, as a blow on a player (`hurt`) already was not.
+- **edits133: towns in online play** (#87, the critic's survey A9, and what it led to). Only the host founds towns, and
+  nothing sent a town made in play to a friend's page: a realm's new town (`foundTown`), a far realm raised (`farBuild`),
+  your own fire grown into a town (`playerTown`). A friend's page had the fire alone, the host's townsfolk walking streets
+  it did not have, and no walls to stop the friend. A friend's own fire raised to a Town Square grew no town anywhere (the
+  host's `upg` raised its tier and nothing more). And `farTick` raised a far realm on whichever page came near it: a friend
+  near one raised it on their own page alone, with building numbers of their own, and the host never did. Now:
+  - the host alone raises a far realm, when anyone comes within 1150 m (`nearestHuman`); its news goes to whoever came near;
+  - a friend's fire grows a town on the host as yours does (`playerTown(t,friend)`), its notes sent to the friend (`noteFac`);
+  - the host sends each town as it stands (`hostSendCities`, `cityWire`: what a saved world keeps of a town, to the last
+    digit), after its fire and before its roads in the same second, and one town again every three seconds for a friend
+    who joined from a world saved before it stood;
+  - a friend's page raises it with the host's own steps (`guestCity`: ground, roads cut, trees cleared, layout, walls; the
+    mountain trails laid again when the host did, `relaid`), waiting for its fire if it is not there yet (`MP.cityWait`),
+    and grows it with its fire (`applyStructUpd` calls `growCity` when the tier rises); a run of a road the town cut is not
+    laid twice when the host sends it (`roadHave`); a far realm's capital marks it raised there too (`fr.built`), so a
+    friend who becomes host does not raise it again. `realmstead.FAR` for tests.
