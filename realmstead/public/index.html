@@ -18912,6 +18912,16 @@ function allyChance(f){ const me=player.fac; if(!me) return 0; const common=fact
 const GIFT_COST=15;
 function sendGift(f){ if((inv.coins||0)<GIFT_COST) return; inv.coins-=GIFT_COST; const p=pth(); p.good=p.good||{}; p.good[f.id]=Math.min(100,(p.good[f.id]||0)+Math.round(22-f.aggression*14)); setGrudge(f,MY_ID,-1); sfx('coin'); renderRes(); renderRealm(); }
 const boardAt=()=>{ const c=nearTown(); if(!c) return null; if(!cityOf(player.x,player.z,0)) return gateOf(c); return townSpots(c).find(s=>s.kind==='board')||gateOf(c); };
+// (edits106) where a good the path asks for comes from: your own source for it, else the nearest trading post
+const postAt=()=>{ const c=nearTown(); if(!c) return null; if(cityOf(player.x,player.z,0)!==c) return gateOf(c); return townSpots(c).find(s=>s.kind==='market')||gateOf(c); };
+const myWork=(t,f)=>near(structs,s=>s.type===t&&(s.owner===MY_ID||(!!player.fac&&s.fac===player.fac))&&(!f||f(s)));
+const sawAt=()=>{ const s=myWork('lumber'); return s&&s.stations&&s.stations.find(q=>q.kind==='saw')||null; };
+// (the land near you as made: asked every 0.4 s for as long as a fire's goal lasts, so no land is made for it on the spot)
+const nearKnown=(r,f)=>near(objsNearKnown(player.x,player.z,r),f);
+const SHORT_AT={planks:()=>sawAt()||myWork('sawmill'),bricks:()=>myWork('kiln'),steel:()=>myWork('forge'),
+  iron:()=>nearKnown(75,o=>o.t===IRON)||myWork('mine',s=>s.ores&&s.ores.iron),stone:()=>nearKnown(75,o=>o.t===ROCK||o.t===BOULDER)||myWork('mine'),
+  silver:()=>myWork('cavemine'),gold:()=>myWork('cavemine'),wood:()=>nearKnown(60,o=>isWoody(o.t)&&!o.giant)||myWork('lumber')};
+const shortAt=cost=>{ for(const k in cost){ if(k==='coins'||(inv[k]||0)>=cost[k]) continue; const f=SHORT_AT[k], at=(f&&f())||postAt(); if(at) return at; } return homeFire(); };
 const fireGoal=(id,tier,rw)=>({id,ic:'torch',key:'U',t:'Raise a '+TIERS[tier].name,when:ownsRealm,ok:()=>topFire()>=tier,need:()=>topFire()===tier-1?TIERS[tier].cost:null,at:homeFire,rw});
 const CHAPTERS=[
  {n:'First light',g:[
@@ -18938,18 +18948,19 @@ const CHAPTERS=[
   {id:'three',ic:'chest',t:'Open chests',n:5,v:()=>cnt('chest'),at:()=>chestWay(nearChest(900)),rw:[30,80]}]},
  {n:'In their service',when:()=>!!player.fac&&!playerRules()&&!net.active,g:[1,2,3].map(r=>({id:'rank'+r,ic:'flag',t:'Become a '+RANKS[r].name,ok:()=>!!player.fac&&(rankOf(facById[player.fac])>=r||playerRules()),n:RANKS[r].at,v:()=>Math.floor((facById[player.fac]||{}).standing||0),at:()=>{ const c=capitalOf(player.fac); return c||null; },rw:[r*25,r*80]})).concat([{id:'throne',ic:'crown',t:'Take the throne',ok:playerRules,at:()=>capitalOf(player.fac)||null,rw:[150,300]}])},
  {n:'A realm of your own',when:ownsRealm,g:[
-  Object.assign(fireGoal('square',3,[40,120]),{at:()=>hasCost(TIERS[3].cost)?homeFire():(inv.planks||0)<TIERS[3].cost.planks?boardAt():(inv.iron||0)<TIERS[3].cost.iron?nearKind(IRON)||homeFire():homeFire()}),
-  {id:'house',ic:'hut',key:'B',t:'Build a house',ok:()=>hasS('hut'),need:()=>effCost({wood:30,stone:10}),at:homeFire,rw:[20,60]},
   {id:'lumber',ic:'wood',key:'B',t:'Build a lumber camp',ok:()=>hasWork('lumber')||cnt('build_lumber')>0,need:()=>effCost({wood:30,stone:10}),at:homeFire,rw:[20,60]},
+  Object.assign(fireGoal('square',3,[40,120]),{at:()=>shortAt(TIERS[3].cost)}),
+  {id:'house',ic:'hut',key:'B',t:'Build a house',ok:()=>hasS('hut'),need:()=>effCost({wood:30,stone:10}),at:homeFire,rw:[20,60]},
   {id:'farm',ic:'grain',key:'B',t:'Build a farm',ok:()=>hasWork('farm')||cnt('build_farm')>0,need:()=>effCost({wood:20,stone:5}),at:homeFire,rw:[20,60]},
   {id:'school',ic:'star',key:'B',t:'Build a school',ok:()=>hasWork('school')||cnt('build_school')>0,need:()=>effCost({wood:40,stone:20}),at:homeFire,rw:[25,70]},
   {id:'learn',ic:'star',key:'K',t:'Learn something new',ok:()=>Object.keys((colony&&colony.tech)||{}).length>0,rw:[30,90]}]},
  {n:'Strength',when:ownsRealm,g:[
   {id:'barracks',ic:'sword',key:'B',t:'Build a barracks',ok:()=>hasWork('barracks')||cnt('build_barracks')>0,need:()=>effCost({wood:60,stone:40,iron:10}),at:homeFire,rw:[40,100]},
   {id:'troops',ic:'sword',t:'Raise troops',n:10,v:()=>Math.max(Math.floor(troopsOf(player.fac).army||0),cnt('recruit')),at:()=>near(structs,s=>s.type==='barracks'&&s.fac===player.fac),rw:[40,110]},
-  fireGoal('center',4,[80,200]),
+  Object.assign(fireGoal('center',4,[80,200]),{at:()=>shortAt(TIERS[4].cost)}),
   {id:'outgrow',ic:'flag',t:()=>{ const r=nextRival(); return r?'Outgrow '+r.f.name:'Outgrow a rival'; },ok:()=>{ const L=powerRanks(), i=L.findIndex(r=>r.f.id===player.fac); return i>=0&&i<L.length-1; },n:()=>{ const r=nextRival(); return r?r.p:1; },v:()=>powerOf(facById[player.fac]),rw:[60,150]},
-  {id:'two',ic:'torch',t:'Hold two fires',n:2,v:()=>facTowers(player.fac).length,rw:[80,180]}]},
+  {id:'two',ic:'torch',t:'Hold two fires',n:2,v:()=>facTowers(player.fac).length,rw:[80,180]},
+  Object.assign(fireGoal('beacon',5,[120,300]),{at:()=>shortAt(TIERS[5].cost)})]},
  {n:'Legend',g:[
   {id:'peak',ic:'peak',t:'Stand on a summit',ok:()=>cnt('peak')>0,at:()=>near(peaks),rw:[60,200]},
   {id:'egg',ic:'egg',t:'Take a dragon egg',ok:()=>((colony&&colony.eggs)||[]).length>0||cnt('egg')>0||mobs.some(m=>m.kind==='dragon'&&m.tamed),at:()=>near(structs,s=>s.type==='nest'&&s.egg>=0),rw:[80,250]},
