@@ -4053,7 +4053,11 @@ function buildWorkMesh(g,s,ry){
     b.put(CGEO.cyl,0,1.05,-0.6,0.05,0.6,0.6,0,'#c9cdd3'); b.P[b.P.length-1].m.multiply(M4().makeRotationZ(Math.PI/2));
     for(let i=0;i<5;i++) b.put(B,-2.3,0.12+i*0.16,1.1,0.7,0.12,2.2,0,'#c79a62'); b.col(-2.3,1.1,0.4,1.1);
     bbLogs(b,2.0,-1.4,6,0);
-    s.wheel=waterWheel(g,2.9,1.6); s.inner={hx:3,hz:2.2};
+    if(s.current) s.wheel=waterWheel(g,2.9,1.6);
+    else { for(const tz of [-0.9,0.9]){ b.put(B,3.75,0.8,tz,0.72,0.1,0.12,0,'#6b4f37'); for(const tx of [-0.28,0.28]) b.put(B,3.75+tx,0.38,tz,0.08,0.76,0.08,0,'#5a4434'); }
+      b.put(CGEO.cyl,3.75,1.07,0,0.22,0.22,2.6,0,'#8a6440'); b.P[b.P.length-1].m.multiply(M4().makeRotationX(Math.PI/2));
+      b.put(B,3.75,1.5,0.35,0.02,0.82,0.2,0,'#c9cdd3'); b.put(B,3.75,1.94,0.35,0.06,0.05,0.42,0,'#6b4f37'); b.col(3.75,0,0.4,1.4); }
+    s.inner={hx:3,hz:2.2};
   }
   else if(t==='watermill'){
     bbRoom(b,5.2,4.6,3.6,'#9a958b',{roof:'#6b4f37',back:true,win:true,base:'#7d786f'});
@@ -4068,7 +4072,10 @@ function buildWorkMesh(g,s,ry){
     b.put(B,0.6,0.45,-0.2,0.5,0.9,0.4,0,'#3a3a40'); b.put(B,0.6,0.95,-0.2,0.8,0.18,0.35,0,'#4a4a50'); b.col(0.6,-0.2,0.4,0.25); b.station('anvil',0.6,-0.2); b.station('furnace',-1.6,-1.6);
     b.put(B,1.9,1.1,-1.3,0.3,2.2,0.3,0,'#5a4434'); b.put(B,1.3,1.6,-1.3,1.6,0.25,0.25,0.3,'#5a4434'); b.put(B,0.6,1.45,-1.3,0.4,0.4,0.4,0,'#3a3a40');
     bbBarrel(b,2.1,0.9,'#5a5048');
-    s.wheel=waterWheel(g,2.8,1.8); s.inner={hx:2.8,hz:2.3};
+    if(s.current) s.wheel=waterWheel(g,2.8,1.8);
+    else { b.put(B,-0.45,0.3,-1.6,0.36,0.6,0.5,0,'#5a4434'); b.put(B,-0.45,0.63,-1.6,0.5,0.05,0.9,0,'#6b4f37'); b.put(B,-0.45,0.76,-1.6,0.44,0.2,0.8,0,'#5a4030');
+      b.put(B,-0.45,0.89,-1.6,0.5,0.05,0.9,0,'#6b4f37'); b.put(B,-0.45,0.92,-1.0,0.08,0.05,0.4,0,'#5a4434'); b.put(B,-0.76,0.74,-1.6,0.22,0.08,0.08,0,'#3a3a40'); b.col(-0.45,-1.6,0.28,0.48); }
+    s.inner={hx:2.8,hz:2.3};
   }
   else if(t==='mint'){
     bbRoom(b,4.6,4.2,3,'#a7a196',{roof:'#5f6670',win:true});
@@ -9244,9 +9251,9 @@ const WORK=[
   {id:'farm',name:'Farm',cost:{wood:20,stone:5},slots:2,desc:'Grows wheat. Best on golden fields. Water within 12 steps adds a third.'},
   {id:'icecut',name:'Ice Cutter',cost:{wood:25,stone:10},slots:2,desc:'Saws blocks from a frozen lake. Ice keeps food fresh and sells well in warm lands.'},
   {id:'kiln',name:'Kiln',cost:{stone:30,clay:10},slots:1,tech:'masonry',desc:'Fires clay into bricks, burning coal or wood.'},
-  {id:'sawmill',name:'Sawmill',cost:{wood:40,stone:20,iron:5},slots:1,tech:'carpentry',water:true,desc:'A river turns the saw: wood becomes planks. Place it beside flowing water.'},
+  {id:'sawmill',name:'Sawmill',cost:{wood:40,stone:20,iron:5},slots:1,tech:'carpentry',water:true,dry:true,desc:'Saws wood into planks. Beside a river, a wheel saws faster.'},
   {id:'watermill',name:'Water Mill',cost:{wood:50,stone:30,iron:5},slots:1,tech:'milling',water:true,desc:'Grinds grain into flour, and its wheel powers your fires nearby.'},
-  {id:'forge',name:'Trip-hammer Forge',cost:{stone:50,bricks:20,iron:15},slots:1,tech:'smelting',water:true,desc:'A water-driven hammer turns iron and coal into steel.'},
+  {id:'forge',name:'Trip-hammer Forge',cost:{stone:50,bricks:20,iron:15},slots:1,tech:'smelting',water:true,dry:true,desc:'Hammers iron and coal into steel. Beside a river, a wheel hammers faster.'},
   {id:'mint',name:'Mint',cost:{stone:40,bricks:30,iron:10},slots:1,tech:'coinage',stat:['trade',2],desc:'Strikes coins from silver.'},
   {id:'market',name:'Market',cost:{wood:40,stone:15},slots:1,desc:'Barter with kingdoms at peace with you and hire their workers.'},
   {id:'school',name:'School',cost:{wood:40,stone:20},slots:2,desc:'Scholars research new technology. Raises Education.'},
@@ -12202,7 +12209,7 @@ function runWork(s,fm,st,S,tech){
   const acc=s.acc||(s.acc={});
   const out=(r,a)=>{ acc[r]=(acc[r]||0)+a; const w=Math.floor(acc[r]); if(w>0){ acc[r]-=w; st[r]=(st[r]||0)+w; } };
   const has=c=>{ for(const k in c) if((st[k]||0)<c[k]) return false; return true; };
-  const cf=s.current?clamp(s.current/2,0.6,1.8):1;
+  const cf=s.current?clamp(s.current/2,0.6,1.8):(s.type==='sawmill'||s.type==='forge')?0.5:1;
   const batch=(inputs,outputs,times)=>{ let done=0; for(let i=0;i<times;i++){ if(!has(inputs)) break; for(const k in inputs) st[k]-=inputs[k]; for(const k in outputs) out(k,outputs[k]); done++; } if(!done) s.status='Waiting for '+costStr(inputs); };
   const reps=Math.max(1,Math.round(n));
   switch(s.type){
@@ -15279,7 +15286,7 @@ function placementSpot(id){
     else if(id==='cavemine'&&!cave){ok=false;why='Stand at a cave mouth';}
     else if(id==='claypit'&&regionAt(x,z,y,moistAt(x,z),slopeAt(x,z))!==REG_CLAY&&objsNear(x,z,16).filter(o=>o.t===CLAY).length<2){ok=false;why='Needs red clay flats';}
     else if(id==='farm'&&slopeAt(x,z)>0.35){ok=false;why='Farms need flat ground';}
-    else if(b.water&&!wn){ok=false;why='Needs flowing river water beside it';}
+    else if(b.water&&!wn&&!b.dry){ok=false;why='Needs flowing river water beside it';}
   }
   if(ok&&Math.hypot(player.x-x,player.z-z)<1.2){ok=false;why='Step back';}
   if(ok){
@@ -15318,7 +15325,7 @@ function tryPlace(id){
 function buildFor(owner,fac,d){
   const id=d.type, cave=d.cave?structById.get(d.cave):null;
   if(WORK_IDS.has(id)){
-    const o={owner,fac,face:+d.face||0,workers:[]};
+    const o={owner,fac,face:+d.face||0,workers:[],current:+d.current||undefined};
     if(id==='mine'){ const near=objsNear(d.x,d.z,22); o.ores={iron:near.some(o=>o.t===IRON),coal:near.some(o=>o.t===COAL)}; if(d.adit){ o.adit=true; o.aditZ=clamp(+d.aditZ||-2,-6,-1); } }
     if(id==='farm') o.field=regionAt(d.x,d.z,groundAt(d.x,d.z),moistAt(d.x,d.z),0)===REG_FIELD;
     const s=addStruct(id,d.x,d.z,o);
