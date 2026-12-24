@@ -112,3 +112,28 @@ test('the pools are saved with the world', T, async () => {
   const saved = await ev(A, async f => { await realmstead.mp.saveWorld(); const d = await realmstead.mp.loadWorld(); return d.factions.find(x => x.id === f).tp; }, RB);
   assert.ok(saved && Math.floor(saved.army) === n, 'saved pool ' + JSON.stringify(saved) + ' vs ' + n);
 });
+
+// (edits107) a guest's realm at the Hearth draws settlers: its page asks the host, which sends them to its fire at its pace
+test("settlers come to a guest's Hearth: its page asks, and the host sends them at its pace", T, async () => {
+  const vil = (p, f) => ev(p, f => realmstead.mobs.filter(m => !m.dead && m.kind === 'villager' && m.fac === f).length, f);
+  const n0 = await vil(A, RB);
+  // B raises its fire to the Hearth, each step asked of the host, once B's page has the fire as its own
+  await until(B, ([id, rb]) => { const t = realmstead.structById.get(id); return !!t && t.fac === rb; }, { arg: [fireB, RB], timeout: 30000 });
+  for (let k = 0; k < 3; k++) {
+    const tier = await ev(B, id => realmstead.structById.get(id).tier, fireB);
+    if (tier >= 2) break;
+    await go(B, id => { const R = realmstead, t = R.structById.get(id), N = R.TIERS[t.tier + 1]; for (const c in N.cost) R.give(c, N.cost[c]); R.upgradeTower(t); }, fireB);
+    await until(A, ([id, n]) => realmstead.structById.get(id).tier >= n, { arg: [fireB, tier + 1], timeout: 20000 });
+    await until(B, ([id, n]) => realmstead.structById.get(id).tier >= n, { arg: [fireB, tier + 1], timeout: 20000 });
+  }
+  // fed and at the Hearth, B's colony asks for a newcomer, and one of B's realm comes to B's fire on both pages
+  await go(B, () => { realmstead.colony.foodDebt = 0; realmstead.colonyTick(); });
+  await until(A, ([f, n]) => realmstead.mobs.filter(m => !m.dead && m.kind === 'villager' && m.fac === f).length === n, { arg: [RB, n0 + 1], timeout: 20000 });
+  await until(B, ([f, n]) => realmstead.mobs.filter(m => !m.dead && m.kind === 'villager' && m.fac === f).length === n, { arg: [RB, n0 + 1], timeout: 20000 });
+  const at = await ev(A, ([f, id]) => { const t = realmstead.structById.get(id), m = realmstead.mobs.find(m => !m.dead && m.kind === 'villager' && m.fac === f); return Math.hypot(m.x - t.x, m.z - t.z); }, [RB, fireB]);
+  assert.ok(at < 12, 'the newcomer at B\'s fire: ' + at);
+  // asked again at once: the host keeps to its pace
+  await go(B, f => { realmstead.mp.net.req({ op: 'newcomer', fac: f, h: 2 }); realmstead.mp.net.req({ op: 'newcomer', fac: f, h: 2 }); }, RB);
+  await sleep(3000);
+  assert.equal(await vil(A, RB), n0 + 1, 'one newcomer, not three');
+});
