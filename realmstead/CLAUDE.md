@@ -37,6 +37,8 @@ through `net.req` → `hostReq`. The world is saved in the Durable Object as `wo
   (now 26), so saved and shared worlds load exactly as they were. Saves write `v`.
   `tests/play/river.test.mjs` loads a saved version-23 world, `tests/play/hill.test.mjs` a saved version-24 world and
   `tests/play/land.test.mjs` a saved version-25 world (`tests/play/fixtures/`), and each checks nothing moved.
+  Things in and by homes are worked out again from code, not saved: give a new one's collider the fittings mark (`fx`,
+  a 7th entry in `houseWalls`), or those checks count it as a moved town.
 - A world is made only from its seed. Towns save their gate angles (`an`); everything else about them is worked out
   again. Roads are saved to the centimetre (a whole-metre save moved their verges).
 - Nothing is placed in a town without passing `fits23`. Streets and walls never move as a town grows; more plots fill.

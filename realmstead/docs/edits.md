@@ -1011,3 +1011,8 @@ of the code you are about to touch; add one for each new edits file.
   half what a villager eats (`guardFood`; a reserve posted while you are away is not counted). The outlaws are known on
   every page from a world's start (`outlawFac` at the reset: a friend's page held back an outlaw hold's every change and
   dropped an outlaw warband from its war bar), with a colour for their land (`col3`), and never fall (`checkFallen`).
+- `edits114.py` marks a household's craft (loom, wheel, quern, larder) as a fitting, like the anvil, the tub and the
+  things by the walls (19 December). The saved-world checks count each town's colliders but its fittings; since edits35
+  left a craft out of a home where it does not stand clear, three towns of each saved world counted one or two fewer
+  though nothing saved had moved (found by testing each build from the fixture's on: the furniture commit of 20
+  December). The fixtures' expected counts are the fixture's own build's, crafts left out. Nothing in the game reads `fx`.
