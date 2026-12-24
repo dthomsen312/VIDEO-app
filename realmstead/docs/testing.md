@@ -10,7 +10,11 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   at the opening, no dark disc of grass round you; in play no paler band where the thick grass ends; a corn plot's
   crop round you in the plot's own colour through the year; all read from the drawn frame),
   `death.test.mjs` (where you rise again; a death that is no blow names itself; a bot test that finds you
-  fallen raises you first; a hungry bot stops to eat), `smoke.test.mjs` (chimney smoke, near and from 400 m), `ground.test.mjs` (the land's light runs on across the
+  fallen raises you first; a hungry bot stops to eat; the pouch: all you carry in one pouch where you fell and the realm
+  untouched, E Take brings it all back, a beast eats only its food, a bite then the deep leaves the food on dry ground,
+  bandits carry it to their camp and refuse it until beaten, another player is sent it all and their page takes only
+  what is sane, risen with nothing you can still make a first tool, it rests on level and sloping ground, a reload after
+  a death brings nothing back), `smoke.test.mjs` (chimney smoke, near and from 400 m), `ground.test.mjs` (the land's light runs on across the
   edges of its pieces: no seam; the jungle's grass no louder than the temperate wood's, read from the drawn frame; the
   berry bushes and the undergrowth's shrubs in their land's colours),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof

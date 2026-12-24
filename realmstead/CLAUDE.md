@@ -21,7 +21,7 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
 - `river24.js` river towns: where a town may stand astride a river, its channel, quays, bridge and water gates.
 - `hill25.js` hillside villages: where a village may stand on a slope, its ground, and the level pads cut for its homes.
-- `caves23.js` caves. `theft.js` home chests, witnesses, guards. `beast.js` animals.
+- `caves23.js` caves. `theft.js` home chests, witnesses, guards. `beast.js` animals. `pouch.js` the pouch you drop when you die.
 - `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
 - `online.js` the connection to a world on the site. `server/` the Worker (`src/index.js`) and the world (`src/world.js`).
   The frames between page and server are listed under Task 1 in the plan (Interfaces).

@@ -1016,3 +1016,18 @@ of the code you are about to touch; add one for each new edits file.
   left a craft out of a home where it does not stand clear, three towns of each saved world counted one or two fewer
   though nothing saved had moved (found by testing each build from the fixture's on: the furniture commit of 20
   December). The fixtures' expected counts are the fixture's own build's, crafts left out. Nothing in the game reads `fx`.
+- `edits115.py` the pouch (the owner, 20 December: "lose all items, coins and tools but keep realm status"; bandits take
+  it and you fight them for it; a beast eats only its food). A death takes all you carry (every good, the pocket coin,
+  fish, tools, a carried dragon egg) into one leather pouch where you fell (`pouchDrop`; parts/`pouch.js`, written in a
+  side lane on the 20th), and nothing of your realm: it cost a tenth of your standing, 30% of your troops (alone, or `fell`
+  to the host), 60% of your goods and all your coin, and half the cart's crates. Who struck the blow travels with it to
+  the death it causes (`by`, a 4th argument of `hurtPlayer`, `hurtHuman` and `die`, sent with a friend's `hurt`):
+  `{k:'beast',kind}` (a bite, dragonfire), `killerOf(m)` (a soldier's or outlaw's blow), an arrow's shooter
+  (`src`). A beast eats the food in the pouch; outlaws carry it to their camp (or a hideout of three round a fire,
+  `pouchBandRaise`) and Take is refused while they stand (`pouchGuards`; a camp cleared lets it go, `pouchFreeJob`);
+  another player who cut you down is sent it all (`give` with `why:'loot'`: fish too, tools never worse than theirs nor
+  better than one can be, eggs checked, coin at most a million). Lying pouches are kept in `colony.pouches` (saved with
+  you), drawn within 90 m with a brass glint (`pouchMesh`, `pouchSeat`: its lowest point a centimetre in, tilted to the
+  slope, seated again if the ground is dug), marked on the compass and both maps (`pouchMapMarks`, `pouchGlyph`), and
+  taken with E (`pouchActions`, `takePouch`). The game saves as you fall, as if risen, and again as you rise
+  (`pouchSave`), so a reload never undoes a death; a line on rising says where it went (`PCH.line`).

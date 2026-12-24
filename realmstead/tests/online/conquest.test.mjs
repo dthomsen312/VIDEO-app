@@ -99,8 +99,14 @@ test('every guard cut down in one life: the friend takes the fire, founding a re
 });
 
 test("a friend's page is sent each realm's garrison", T, async () => {
-  await go(A, f => { realmstead.mp.facById[f].garrison = 17; }, FAC);
-  await until(B, f => { const F = realmstead.mp.facById[f]; return F && F.garrison === 17; }, { arg: FAC, timeout: 30000 });
-  await go(A, f => { realmstead.mp.facById[f].garrison = 0; }, FAC);
-  await until(B, f => { const F = realmstead.mp.facById[f]; return F && F.garrison === 0; }, { arg: FAC, timeout: 30000 });
+  // (the host's own realm can change its garrison in the meantime: refilling the ruler's knights from it, or growing it
+  // from stock; so the host holds the value until the friend's page shows it)
+  const shows = async v => { const t0 = Date.now();
+    while (Date.now() - t0 < 30000) {
+      await go(A, ([f, v]) => { realmstead.mp.facById[f].garrison = v; }, [FAC, v]);
+      if (await ev(B, ([f, v]) => { const F = realmstead.mp.facById[f]; return !!F && F.garrison === v; }, [FAC, v])) return true;
+      await sleep(250); }
+    return false; };
+  assert.ok(await shows(17), 'the friend sees a garrison of 17');
+  assert.ok(await shows(0), 'and then of none');
 });
