@@ -10104,7 +10104,7 @@ function soldierAI(m,dt){
     // archers loose arrows from range (and from the tops of towers)
     if(m.archer&&(d>3.5||m.perch!==undefined)){
       m.moving=false; m.face=Math.atan2(e.x-m.x,e.z-m.z);
-      if(m.atk<=0){ m.atk=1.7+Math.random()*0.5; m.swing=0.6; shoot(m,e,'arrow',(e.kind==='dragon'||(e===player&&player.riding&&player.riding.kind==='dragon'))?14:6,m.fac,false); }
+      if(m.atk<=0){ m.atk=1.7+Math.random()*0.5; m.swing=0.6; shoot(m,e,'arrow',(e.kind==='dragon'||(e===player&&player.riding&&player.riding.kind==='dragon'))?14:6,m.fac,false); if(m.troop) projectiles[projectiles.length-1].lord=m.lord; }
       return;
     }
     if(m.perch!==undefined) return;
@@ -10113,7 +10113,7 @@ function soldierAI(m,dt){
       m.atk=m.kind==='king'?1.0:m.elite?0.85:0.95; m.swing=1;
       const dmg=(m.kind==='king'?24:m.elite?14:8)*hitMult(m,e);
       if(e===player) hurtPlayer(dmg,who+' cut you down.'); else if(e.isAvatar) net.hurtRemote(e,dmg,who+' cut you down.');
-      else { e.lastHitFac=m.fac; hurtMob(e,dmg*(m.myTroop||(colony&&m.fac===player.fac&&playerRules())?(colony.tech.tactics?1.25:1)*(1+0.1*colony.stats.str):1),false); } } }
+      else { e.lastHitFac=m.fac; e.lastLord=m.troop?m.lord:null; hurtMob(e,dmg*(m.myTroop||(colony&&m.fac===player.fac&&playerRules())?(colony.tech.tactics?1.25:1)*(1+0.1*colony.stats.str):1),false); } } }
     return;
   }
   // archers on the wall towers keep watch
@@ -10835,6 +10835,7 @@ function damageStruct(s,dmg,byFac){
   }
 }
 function captureTower(t,fid){
+  ASL.delete(t.id);   // (edits112)
   const old=t.fac; const nf=facById[fid];
   t.fac=fid; t.reserve=0; t.hp=t.maxHp*0.4; t.fuel=Math.max(t.fuel,TIERS[t.tier].cap*0.3); buildTowerMesh(t); updateClaim(t,true);
   if(!old) return;
@@ -10953,7 +10954,7 @@ function towerHeld(t){
   if(t.isCapital&&!isFounded(F)) return (F.garrison||0)>0||!!kingOf(F.id);
   return (t.guard||0)>0;
 }
-function heldWhy(t){ const F=facById[t.fac]; if(t.isCapital&&!isFounded(F)){ const g=Math.ceil(F.garrison||0), k=kingOf(F.id); return g>0?'The garrison of '+g+' still holds the city. Break it first.':k?'The ruler still lives, guarded in the keep.':''; } return 'Its '+Math.ceil(t.guard)+' guard'+(t.guard>1?'s':'')+' still hold this fire.'; }
+function heldWhy(t){ const F=facById[t.fac]; if(t.isCapital&&!isFounded(F)){ const g=Math.ceil(F.garrison||0), k=kingOf(F.id); return g>0?'The garrison of '+g+' still holds the city. Break it first.':k?'The ruler still lives, guarded in the keep.':''; } const n=Math.ceil(t.guard); return 'Its '+n+(n>1?' guards still hold':' guard still holds')+' this fire.'; }
 // ---- the ruler's guard: eight knights who never leave their king ----
 function ensureKingsguard(F,free){
   const k=kingOf(F.id); if(!k) return;
@@ -11004,7 +11005,95 @@ function garrisonTick(){
 function dropGarrison(c){ if(!c.garr) return; for(const m of c.garr) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } c.garr=null; }
 function dropGuards(t){ for(const m of t.gv) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } t.gv=null; }
 // a defender has fallen: the pool it came from is one smaller
-function defenderFell(m){
+// (edits112) a fight for a realm's fire, won or lost in one life: by the fire's id, who fights it (uid -> the last moment
+// they were at it), everyone who has fought in it, and what has fallen in it: its guards, soldiers of its realm's garrison,
+// knights of its ruler's guard, the ruler
+const ASL=new Map(), ASL_AWAY=180, ASL_NEAR=170;
+// the fire a defender stands for: a guard's fire, a garrison soldier's capital, the ruler's and its knights' capital
+function aslFire(m){
+  if(!m) return null;
+  if(m.guardOf) return structById.get(m.guardOf)||null;
+  if(m.garrOf) return structById.get(m.garrOf)||null;
+  if((m.kg||m.kind==='king')&&m.fac){ const F=facById[m.fac]; if(!F||isFounded(F)) return null; const c=capitalOf(m.fac); return c&&c.isCapital?c:null; }
+  return null;
+}
+function aslOpen(t,uid){
+  if(!t||!t.fac||!uid||net.guest()||t.type!=='tower') return;
+  const F=facById[t.fac]; if(!F||F.fallen) return;
+  let A=ASL.get(t.id);
+  if(!A){ A={t,fac:t.fac,by:new Map(),who:new Set(),lostT:0,lostG:0,lostK:0,kingFell:false,told:false}; ASL.set(t.id,A); }
+  A.by.set(uid,time); A.who.add(uid);
+}
+// is a fire being fought for: then nothing joins it
+function aslHeld(t){ return !!t&&ASL.size>0&&ASL.has(t.id); }
+// the fight is over: lost (or left), every defender that fell in it stands again, no more; won or moot, nothing comes
+// back. (Whatever else came and went meanwhile stays as it is: soldiers home from the field, an army marched out.)
+function aslClose(A,restore){
+  ASL.delete(A.t.id);
+  if(!restore) return;
+  const t=A.t, F=facById[A.fac]; if(!F||F.fallen||t.fac!==A.fac||structs.indexOf(t)<0) return;
+  let back=0;
+  if(A.lostT){ t.guard=(t.guard||0)+A.lostT; back+=A.lostT; }
+  if(A.lostG){ F.garrison=(F.garrison||0)+A.lostG; back+=A.lostG; }
+  if(A.kingFell&&!kingOf(F.id)&&F.ruler==='ai'){ const ct=t.city&&t.city.court; spawnUnit('king',F.id,ct?ct.x:t.x+3,ct?ct.z:t.z+3); F.kingDeadAt=-9; back++; }
+  if(A.lostK&&kingOf(F.id)){ ensureKingsguard(F,true); back+=A.lostK; }
+  // (everyone who fought for it is told: the one who died, and one who left it)
+  if(back) for(const uid of A.who) noteTo(uid,F.name+"'s soldiers stand again.",F.color);
+}
+// one who fought died: a fight none of its fighters are left in is lost
+function aslDied(uid){ for(const A of [...ASL.values()]){ if(!A.by.has(uid)) continue; A.by.delete(uid); if(!A.by.size) aslClose(A,true); } }
+function aslDie(){ if(net.guest()) net.req({op:'died'}); else aslDied(MY_ID); }
+// (every 1.5 s, with the people, on the host) who is still at each fight; three minutes away is a fight left
+function aslTick(){
+  if(net.guest()||!ASL.size) return;
+  for(const A of [...ASL.values()]){
+    const t=A.t, F=facById[A.fac];
+    if(!F||F.fallen||t.fac!==A.fac||structs.indexOf(t)<0){ ASL.delete(t.id); continue; }
+    const reach=ASL_NEAR+(t.city?t.city.R:TIERS[t.tier].radius);
+    for(const [uid,seen] of [...A.by]){
+      const h=uid===MY_ID?(player.alive?player:null):net.avatars.find(a=>a.uid===uid&&!a.gone);
+      if(h&&h!==player&&h.alive===false){ A.by.delete(uid); continue; }   // a friend seen dead (their own word may come late)
+      if(h&&!hostileTo(h,A.fac)){ A.by.delete(uid); continue; }   // no longer its enemy: a truce, a grudge run out
+      if(h&&Math.hypot(h.x-t.x,h.z-t.z)<reach) A.by.set(uid,time);
+      else if((time-seen)*600>ASL_AWAY) A.by.delete(uid);
+    }
+    if(!A.by.size) aslClose(A,true);
+  }
+}
+// is one who fights alive (your troops fight on after you fall, but no longer in your name)
+function aslAlive(uid){ if(uid===MY_ID) return !!player.alive; const a=avByUid(uid); return !!a&&!a.gone&&a.alive!==false; }
+// a defender fell: counted in the fight for its fire (one cut down by a player's troops opens it in their lord's name);
+// once the last is down, those fighting for the fire are told it is theirs to take
+function aslFell(m){
+  if(net.guest()) return;
+  const t=aslFire(m); if(!t||m.fac!==t.fac) return;
+  let A=ASL.get(t.id);
+  if(!A&&m.lastLord&&aslAlive(m.lastLord)){ aslOpen(t,m.lastLord); A=ASL.get(t.id); }
+  if(!A) return;
+  if(m.guardOf) A.lostT++; else if(m.garrOf) A.lostG++; else if(m.kg) A.lostK++; else if(m.kind==='king') A.kingFell=true;
+  if(A.told||towerHeld(t)) return;
+  A.told=true; const F=facById[A.fac];
+  for(const uid of A.by.keys()) noteTo(uid,(F?F.name+"'s":'Its')+' guards have fallen. The '+TIERS[t.tier].name+' is yours to take.',F?F.color:'#d8ae57',true);
+}
+// at another realm's fire: while it is held its guards are named; once none stand, one who is its enemy and rules a
+// realm of their own, or has none yet, may take it (one sworn to a realm they do not rule takes no land for it)
+function conquestActs(acts,t,label){
+  const F=facById[t.fac]; if(!F) return;
+  if(towerHeld(t)){ const w=heldWhy(t); if(w) acts.push({key:'',label:w,ok:true}); return; }
+  if(player.fac&&!playerRules()) return;
+  if(!hostileToPlayer(t.fac)) return;
+  const mine=player.fac&&facById[player.fac];
+  acts.push({key:'E',label:'Take this '+label+(mine?' for '+mine.name:' as your own'),ok:true,run:()=>takeFire(t)});
+}
+function takeFire(t){
+  if(!t||!t.fac||t.fac===player.fac||towerHeld(t)||(player.fac&&!playerRules())) return;
+  if(!player.fac) foundRealm();
+  if(net.guest()){ net.req({op:'take',id:t.id,fac:player.fac}); return; }
+  aggression(t.fac);
+  captureTower(t,player.fac);
+}
+function defenderFell(m){ defenderFell0(m); aslFell(m); }
+function defenderFell0(m){
   if(m.garrOf){ const t=structById.get(m.garrOf), F=t&&facById[t.fac]; if(F) F.garrison=Math.max(0,(F.garrison||0)-1); }
   if(m.guardOf){ const t=structById.get(m.guardOf); if(t) t.guard=Math.max(0,(t.guard||0)-1); }
   if(m.kg){ const F=facById[m.fac]; if(F) F.garrison=Math.max(0,(F.garrison||0)-0.5); }
@@ -11535,7 +11624,7 @@ function updateProjectiles(dt){
         if(e===player&&player.riding&&player.riding.kind==='dragon'){ player.riding.hp-=p.dmg; player.riding.hurt=0.2; }
         else if(e===player) hurtPlayer(p.dmg,'An arrow from the walls of '+(facById[p.fac]?facById[p.fac].name:'a kingdom')+' found you.');
         else if(e.isAvatar) net.hurtRemote(e,p.dmg,'Arrows of '+(facById[p.fac]?facById[p.fac].name:'a kingdom')+'.');
-        else if(e.kind){ e.lastHitFac=p.fac; hurtMob(e,p.dmg*hitMult({x:p.sx,z:p.sz,y:p.sy-1.5},e,true),p.byPlayer?true:false); }
+        else if(e.kind){ e.lastHitFac=p.fac; e.lastLord=p.lord||null; hurtMob(e,p.dmg*hitMult({x:p.sx,z:p.sz,y:p.sy-1.5},e,true),p.byPlayer?true:false); }
       }
     }
   }
@@ -12036,11 +12125,11 @@ function econTick(){
     initMilitary(f);
     const gMax=((capT&&capT.city?GARRISON_OF[capT.city.kind]:12)+(capT?Math.max(0,capT.tier-5)*6:0))*1.25;
     if(ai&&f.stock){ f.stock.grain=(f.stock.grain||0)-(f.garrison||0)*0.012; if(f.stock.grain<0){ f.stock.grain=0; f.hungry=true; } }
-    if(ai&&!f.hungry&&f.garrison<gMax&&stockTake(f,{grain:3,iron:1})) f.garrison+=1.5;
+    if(ai&&!f.hungry&&f.garrison<gMax&&!aslHeld(capT)&&stockTake(f,{grain:3,iron:1})) f.garrison+=1.5;
     // fires outside the city are kept manned from the garrison
-    for(const t of own) if(!t.isCapital&&(t.guard||0)<guardsFor(t)&&f.garrison>10&&Math.random()<0.25){ t.guard=(t.guard||0)+1; f.garrison-=1; }
+    for(const t of own) if(!t.isCapital&&(t.guard||0)<guardsFor(t)&&f.garrison>10&&!aslHeld(t)&&Math.random()<0.25){ t.guard=(t.guard||0)+1; f.garrison-=1; }
     // the ruler's guard is kept at full strength
-    if(Math.random()<0.2) ensureKingsguard(f,false);
+    if(Math.random()<0.2&&!aslHeld(capT)) ensureKingsguard(f,false);
     // at war, a strong kingdom sends an army against its enemy's nearest fire
     if(ai&&f.garrison>=26&&!armies.some(a=>a.fac===f.id&&!a.gone&&a.state!=='home')&&Math.random()<0.12){
       let best=null,bd=900;
@@ -12048,13 +12137,14 @@ function econTick(){
       if(best&&capT){ const n=Math.floor(f.garrison*0.5); f.garrison-=n; raiseArmy(f.id,capT,best,n); }
     }
     const units=facUnits(f.id).length, cap=Math.min(26,Math.round((3+nb+(capT?capT.tier*2:0))*(1+f.aggression)));
-    if(f.kingDeadAt>0&&time-f.kingDeadAt>1&&capT&&f.ruler==='ai'&&!mobs.some(m=>m.kind==='king'&&m.fac===f.id&&!m.dead)){ { const ct=capT.city&&capT.city.court; spawnUnit('king',f.id,ct?ct.x:capT.x+3,ct?ct.z:capT.z+3); } f.kingDeadAt=-9; gnote(f.name+' crowns a new ruler.',f.color); }
+    if(f.kingDeadAt>0&&time-f.kingDeadAt>1&&capT&&f.ruler==='ai'&&!aslHeld(capT)&&!mobs.some(m=>m.kind==='king'&&m.fac===f.id&&!m.dead)){ { const ct=capT.city&&capT.city.court; spawnUnit('king',f.id,ct?ct.x:capT.x+3,ct?ct.z:capT.z+3); } f.kingDeadAt=-9; gnote(f.name+' crowns a new ruler.',f.color); }
     // soldiers need grain and iron; upgrades need real building materials
-    if(units<cap&&(ai?!f.hungry&&stockTake(f,{grain:6,iron:2}):f.res>=20&&(f.res-=20,true))){ const t=own[(Math.random()*nb)|0]; const sp=fireSpot(t,4); spawnUnit('soldier',f.id,sp.x,sp.z,'patrol'); continue; }
+    const free=ASL.size?own.filter(t=>!aslHeld(t)):own;   // (edits112) none raised at a fire fought for
+    if(units<cap&&free.length&&(ai?!f.hungry&&stockTake(f,{grain:6,iron:2}):f.res>=20&&(f.res-=20,true))){ const t=free[(Math.random()*free.length)|0]; const sp=fireSpot(t,4); spawnUnit('soldier',f.id,sp.x,sp.z,'patrol'); continue; }
     // a rich kingdom raises its capital, stage by stage, up to the Undying Sun
     const capU=own.find(t=>t.isCapital);
-    if(ai&&capU&&capU.tier>=2&&capU.tier<TOP_TIER&&Math.random()<0.012&&f.res>=160+capU.tier*35){ f.res-=120+capU.tier*30; setTier(capU,capU.tier+1); if(capU.city) growCity(capU.city); if(Math.hypot(capU.x-player.x,capU.z-player.z)<400||capU.tier%3===0) gnote(f.name+' has raised its capital to a '+TIERS[capU.tier].name+'.',f.color); }
-    const upg=own.filter(t=>!t.isCapital&&t.tier<f.maxOut);
+    if(ai&&capU&&capU.tier>=2&&capU.tier<TOP_TIER&&!aslHeld(capU)&&Math.random()<0.012&&f.res>=160+capU.tier*35){ f.res-=120+capU.tier*30; setTier(capU,capU.tier+1); if(capU.city) growCity(capU.city); if(Math.hypot(capU.x-player.x,capU.z-player.z)<400||capU.tier%3===0) gnote(f.name+' has raised its capital to a '+TIERS[capU.tier].name+'.',f.color); }
+    const upg=own.filter(t=>!t.isCapital&&t.tier<f.maxOut&&!aslHeld(t));
     if(upg.length&&Math.random()<0.25){ const t=upg[(Math.random()*upg.length)|0]; if(ai?stockTake(f,TIERS[t.tier+1].cost,1.2):(f.res>=120&&(f.res-=100,true))){ setTier(t,t.tier+1); continue; } }
     if(f.res>=50+nb*12&&nb<(f.maxTowers||(FACTION_DEFS.find(d=>d.id===f.id)||{}).maxTowers||10)) expand(f,own);
   }
@@ -12117,7 +12207,7 @@ function realmsGrow(day){
     if(f.fallen||f.id===player.fac&&playerRules()) continue;
     const cap=towers.find(t=>t.isCapital&&t.fac===f.id); if(!cap) continue;
     const fed=!f.hungry, rank=cap.tier;
-    if(fed&&cap.tier<TOP_TIER&&Math.random()<0.45-rank*0.012){
+    if(fed&&cap.tier<TOP_TIER&&!aslHeld(cap)&&Math.random()<0.45-rank*0.012){
       setTier(cap,cap.tier+1); if(cap.city) growCity(cap.city);
       if(Math.hypot(cap.x-player.x,cap.z-player.z)<600||cap.tier%3===0) gnote('⬆ '+f.name+' raises its capital to a '+TIERS[cap.tier].name+' · the city spreads',f.color);
       chron('⬆',f.name+' raises its capital to a '+TIERS[cap.tier].name,f.color);
@@ -15338,6 +15428,7 @@ function aggressionBy(h,fid,m){
   if(!fid||fid===h.fac||fid==='outlaws') return;
   const f=facById[fid]; if(!f) return;
   const uid=h===player?MY_ID:h.uid;
+  if(m&&!net.guest()){ const ft=aslFire(m); if(ft&&ft.fac===fid) aslOpen(ft,uid); }   // (edits112)
   if(h.fac&&facById[h.fac]&&(h===player?playerRules():facById[h.fac].ruler===uid)){ if(!atWar(h.fac,fid)){ setWar(h.fac,fid,true,true); noteTo(uid,'You struck at '+f.name+'. Your realm is now at war with them.','#d0614f',true); if(net.active) gnote(facById[h.fac].name+' is now at war with '+f.name+'.','#d0614f'); } return; }
   if(h.fac&&atWar(h.fac,fid)) return;
   if(grudgeOf(f,uid)<time) noteTo(uid,f.name+' will remember this.',f.color);
@@ -15355,7 +15446,7 @@ function hitStruct(s){
   }
   if(s.type==='tower'){
     if(s.fac===player.fac){ floatText('Your own '+TIERS[s.tier].name); return; }
-    if(towerHeld(s)){ floatText(heldWhy(s)); aggression(s.fac); return; }
+    if(towerHeld(s)){ floatText(heldWhy(s)); aggression(s.fac); if(!net.guest()) aslOpen(s,MY_ID); return; }
     const dmg=curTool()==='sword'?28:12;
     let by=null;
     if(s.hp<=dmg){ if(!player.fac) foundRealm(); by=player.fac; }
@@ -15789,6 +15880,7 @@ function getActions(){
         if(!rules&&rankOf(F)>=2&&!t.isCapital) acts.push({key:'X',label:'Douse this fire in secret',ok:true,run:()=>sabotage(t)});
       }
     }
+    else conquestActs(acts,t,label);   // (edits112)
   }
   // your barracks: raise troops (each barracks keeps thirty)
   const bk=structs.find(s=>s.type==='barracks'&&s.fac===player.fac&&Math.hypot(s.x-player.x,s.z-player.z)<7);
@@ -15906,6 +15998,7 @@ function sway(m){
   note('🗡 Soldier swayed · '+sw+' of '+sold+' with you',F.color);
 }
 function die(cause){
+  aslDie();   // (edits112)
   if(pvpDuel){ net.toPeer(pvpDuel.uid,{t:'duel',op:'end',why:'drawn'}); pvpDuel=null; }
   player.alive=false; if(cause) player.cause=cause; player.rig.g.visible=false; if(player.boat){ player.boat=null; if(boatMesh) boatMesh.visible=false; }
   if(player.riding) dismount();
@@ -17521,7 +17614,7 @@ function updateAnimals(){
   rigLOD();
   if(net.guest()){ squadIndex(); renderSquadChip(); return; }
   trafficT-=1.5; if(trafficT<=0){ trafficT=4; trafficTick(); }
-  absentTick(); garrisonTick(); followTick(); siegeTick(); nestTick(); roostTick();
+  absentTick(); garrisonTick(); aslTick(); followTick(); siegeTick(); nestTick(); roostTick();
   // wildlife lives around every player in the world, not only you
   const hs=[player,...net.avatars.filter(a=>!a.gone)], nH=hs.length;
   const P=hs[(Math.random()*nH)|0];
@@ -18386,7 +18479,7 @@ function hostSendStructs(){
   MP.idT=(MP.idT||0)-1;
   if(MP.idT<=0){ MP.idT=10; const ids=[...cur].sort((a,b)=>a-b); for(let i=0;i<ids.length;i+=500){ const part=ids.slice(i,i+500); mpSend('h',{t:'ids',lo:i?part[0]:0,hi:i+500>=ids.length?structSeq:part[part.length-1],ids:part}); } }
 }
-function facSync(f){ return {id:f.id,name:f.name,color:f.color,pw:realmPower(f),res:Math.round(f.res),fallen:f.fallen,fallenAt:r2(f.fallenAt||0),ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,kingDeadAt:r2(f.kingDeadAt||0),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,Math.round(v)])):undefined,tech:f.tech,hungry:f.hungry?1:0,grudges:f.grudges,lastOffer:f.lastOffer,tp:f.tp?{army:Math.floor(f.tp.army||0),archers:Math.floor(f.tp.archers||0)}:undefined}; }
+function facSync(f){ return {id:f.id,name:f.name,color:f.color,pw:realmPower(f),res:Math.round(f.res),fallen:f.fallen,fallenAt:r2(f.fallenAt||0),ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,kingDeadAt:r2(f.kingDeadAt||0),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,Math.round(v)])):undefined,tech:f.tech,hungry:f.hungry?1:0,garrison:f.garrison===undefined?undefined:r2(f.garrison),grudges:f.grudges,lastOffer:f.lastOffer,tp:f.tp?{army:Math.floor(f.tp.army||0),archers:Math.floor(f.tp.archers||0)}:undefined}; }
 function hostSendState(){
   MP.fsFull=(MP.fsFull||0)-1; const full=MP.fsFull<=0; if(full) MP.fsFull=10;
   const fl=[];
@@ -18492,6 +18585,10 @@ function hostReq(d,uid){
       if(d.on){ if(m.tamed&&m.owner&&m.owner!==uid) return; m.tamed=true; m.owner=uid; m.ridden=uid; m.home=null; if(m.rig.saddle) m.rig.saddle.visible=true; }
       else { m.ridden=false; if(d.x!==undefined){ m.x=+d.x; m.z=+d.z; } m.home={x:m.x,z:m.z}; m.moving=false; }
       return; }
+    case 'died': aslDied(uid); return;   // (edits112) a friend died: the fights they were in may be lost
+    case 'take': { const s=S(d.id); const rf=typeof d.fac==='string'&&facById[d.fac]&&facById[d.fac].ruler===uid?d.fac:(mine?fac:null);   // (edits112)
+      if(!s||s.type!=='tower'||!rf||!s.fac||s.fac===rf||towerHeld(s)||!h||h.alive===false||Math.hypot(h.x-s.x,h.z-s.z)>TIERS[s.tier].col+TIERS[s.tier].reach+3) return;
+      aggressionBy(h,s.fac,null); captureTower(s,rf); return; }
     case 'forgive': for(const f of factions) setGrudge(f,uid,-1); return;
     case 'egg': { const s=S(d.id); if(s&&s.type==='nest'&&s.egg>=0){ s.egg=-1; const nests=structs.filter(n=>n.type==='nest'&&n.egg<0); const pick=nests[(Math.random()*nests.length)|0]; if(pick) pick.eggAt=time+10; } return; }
   }
@@ -20219,7 +20316,7 @@ window.realmstead={VCUL,vnormGen,qualBench,get chunks(){ return chunks; },DECO,G
   get cities(){return CITIES;}, cityTick, cityPave, cityOf, cityRoute,
   earthAt, get featCols(){return featCols;}, get rampGrid(){return rampGrid;}, get BIGMAP(){return BIGMAP;}, setTierFn:(t,k)=>setTier(t,k), growCity, spawnAnimal, FAUNA, VARIANTS, spawnDragon, takeEgg, mountDragon, feedDragon, get keys(){return keys;}, get armies(){return armies;}, raiseArmy, towerHeld, recruit, giveOrder, runScheme, SCHEMES, attemptCoup, get colonyRef(){return colony;}, get peaks(){return peaks;}, mountainPath, findPeaks, scene, get renderer(){return renderer;}, primary, digAim, placeBlock, aimRay, blocks, carve, get features(){return features;}, floorAt, solidAt, featAt, claimCircles, TIERS, setTier, roadH, edits, mobFloor, BSIZE, buildFor, trafficTick:()=>typeof trafficTick==="function"&&trafficTick(),
   MP, net, saveWorld, gather, attackMob, hitStruct, strikePlayer, upgradeTower, fuelTower, get notes(){return notesList.map(n=>n.text);}, get MY_ID(){return MY_ID;}, get MY_REALM(){return MY_REALM;}, structById, setWar, atWar, hostReq,
-  realmGoods, goodsLine, BIGMAP, get DECO(){ return DECO; }, get NEWC(){ return NEWC; }, get chunks(){ return chunks; }, openTown, cartState, buyCart, crateDo, crateGoods, trailSearch, summitRoute, FOOT, footBands, setFolkFar:v=>{FOLK_FAR=v;}, townLines, get SND(){ return SND; }, get MUS(){ return MUS; }, sfx, sndTick, musSet, onPeerMsg, get MP(){ return MP; }, get pvpDuel(){ return pvpDuel; }, get net(){ return net; }, FRAME_MS, QUAL, qualityTick, get weather(){ return weather; }, PAINTU, SEE, paveOne, duelTick, roadHAt:(x,z)=>roadH.get(gk(Math.round(x/CELL),Math.round(z/CELL)))||null, CELL,
+  realmGoods, goodsLine, BIGMAP, get DECO(){ return DECO; }, get NEWC(){ return NEWC; }, get ASL(){ return ASL; }, econTick, get chunks(){ return chunks; }, openTown, cartState, buyCart, crateDo, crateGoods, trailSearch, summitRoute, FOOT, footBands, setFolkFar:v=>{FOLK_FAR=v;}, townLines, get SND(){ return SND; }, get MUS(){ return MUS; }, sfx, sndTick, musSet, onPeerMsg, get MP(){ return MP; }, get pvpDuel(){ return pvpDuel; }, get net(){ return net; }, FRAME_MS, QUAL, qualityTick, get weather(){ return weather; }, PAINTU, SEE, paveOne, duelTick, roadHAt:(x,z)=>roadH.get(gk(Math.round(x/CELL),Math.round(z/CELL)))||null, CELL,
   step:(n,dt)=>{ dt=dt||1/30; for(let i=0;i<n;i++){ if(running&&(!paused||net.active)) update(dt); if(net.active) mpTick(dt); if(i%10===9||i===n-1) render(dt); } }};
 // ---- local profiling: add ?prof to the address to time each part of a frame (window.realmsteadProf) ----
 if(/[?&]prof\b/.test(location.search)){
