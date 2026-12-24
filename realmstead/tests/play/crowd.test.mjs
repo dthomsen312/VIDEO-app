@@ -40,14 +40,18 @@ test('a person out of sight is not posed each frame, and one coming into sight i
     __pump(12, 16.7);
     let still = 0, posed = 0;
     hid.forEach((m, i) => { if (m.rig.g.visible) return; if (m.rig.legL.rotation.x + ',' + m.rig.armR.rotation.x === a0[i]) still++; else posed++; });
-    // one walking out of sight is brought into sight: set down beside you, it is posed in its first frame there
-    const m = R.mobs.find(q => jointed(q) && !q.rig.g.visible && q.moving && !q.hidden && !q.pose);
-    let first = null;
-    if (m) {
+    // one walking out of sight is brought into sight: set down beside you, it is posed in its first frame there (one wearing
+    // an artist's model is drawn as the model, its own figure hidden under it since edits99: not one to bring into sight; one
+    // lent a model in the very frame it comes near is drawn so too, and another is brought instead)
+    let first = null, tried = [];
+    for (let t = 0; t < 4; t++) {
+      const m = R.mobs.find(q => jointed(q) && !q.rig.g.visible && q.moving && !q.hidden && !q.pose && !q.ppl && !tried.includes(q));
+      if (!m) break; tried.push(m);
       const was = m.rig.legL.rotation.x + ',' + m.rig.armR.rotation.x;
       let before = was, k = 0;
-      for (; k < 30 && !m.rig.g.visible; k++) { before = m.rig.legL.rotation.x + ',' + m.rig.armR.rotation.x; m.x = P.x + 3; m.z = P.z + 3; m.y = R.groundAt(m.x, m.z); m.walk += 0.37; m.moving = true; __pump(1, 16.7); }
-      first = { visible: m.rig.g.visible, frames: k, posed: m.rig.legL.rotation.x + ',' + m.rig.armR.rotation.x !== before, kind: m.kind };
+      for (; k < 30 && !m.rig.g.visible && !m.ppl; k++) { before = m.rig.legL.rotation.x + ',' + m.rig.armR.rotation.x; m.x = P.x + 3; m.z = P.z + 3; m.y = R.groundAt(m.x, m.z); m.walk += 0.37; m.moving = true; __pump(1, 16.7); }
+      first = { visible: m.rig.g.visible, frames: k, posed: m.rig.legL.rotation.x + ',' + m.rig.armR.rotation.x !== before, kind: m.kind, tries: t + 1 };
+      if (!m.ppl) break;
     }
     return { hid: hid.length, still, posed, first };
   });

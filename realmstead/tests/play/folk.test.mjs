@@ -56,8 +56,13 @@ const FIG = `async (o) => {
   let m; try { m = R.spawnUnit(o.kind, fid, X, Z, 'idle', o.extra || {}); } finally { Math.random = r0; }
   const decoys = [];
   let away = false;
+  // (no one else near them or the camera: they are put back before each frame, but think within it, and a beast in sight
+  // had an archer loosing an arrow every frame turned to it, his arm up, and a villager running from one, her legs moving
+  // between the two frames drawn; taken out as they are at the end)
+  const keepOff = () => { for (const q of R.mobs) if (q !== m && !q.dead && !decoys.includes(q) && (Math.hypot(q.x - X, q.z - Z) < 50 || Math.hypot(q.x - C.x, q.z - C.z) < 50)) {
+      q.dead = true; q.hp = 0; q.hidden = true; if (q.rig && q.rig.g) S.remove(q.rig.g); } };
   const pin = () => { m.x = away ? C.x - f.x * 150 : X; m.z = away ? C.z - f.z * 150 : Z; m.face = Math.atan2(C.x - X, C.z - Z); m.goal = null; m.moving = false; m.atk = 0;
-    for (const q of decoys) { q.goal = null; q.moving = false; } };
+    for (const q of decoys) { q.goal = null; q.moving = false; } keepOff(); };
   const settle = async n => { for (let i = 0; i < n; i++) { pin(); __pump(1, 16.7); if (i % 10 === 9) await wait(); } pin(); };
   const shot = () => { window.__noDraw = false; R.POST.reset = true; for (let i = 0; i < 2; i++) { pin(); __pump(1, 16.7); } window.__noDraw = true;
     const gl = R.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { W, H, px }; };
