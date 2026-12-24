@@ -26,6 +26,10 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   no word to begin again; a torch lit after founds a realm of yours again while the old fires stay out, and the Kingdoms
   page's button asks once more before it gives the realm up; wearing a kingdom's crown, P twice steps you down: the
   kingdom rules itself, keeps its fires and soldiers, and a day on crowns a ruler of its own),
+  `firstperson.test.mjs` (out in the open, the wheel turned in past the closest view puts the camera in your eyes with
+  your figure hidden, one notch out puts it behind you at the closest, and on out as before; "First person: always" in the
+  pause menu keeps you in your eyes whatever the wheel does, and is kept for the next visit; in your eyes you look up to
+  the sky, and behind you again the camera keeps its own limit; drawn frames, about 4 minutes),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
   closed seen from under it, a town's benches and the bench by a home's door sat on, facing the way one came and out
   from the home), `start.test.mjs` (a village grows round a fire

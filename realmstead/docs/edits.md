@@ -1104,3 +1104,16 @@ of the code you are about to touch; add one for each new edits file.
   crown you wear (`becomeRuler`) is not put out: you step down, it rules itself again (`ruler:'ai'`, the key no longer
   yours) and a day on crowns a ruler of its own (`kingDeadAt`). A friend's realm is given up on the host (`op:'abandon'`,
   only by its ruler), which sends the rest to every page as for any fall.
+- **edits121: first person by the wheel, or always** (the owner, 20 December: "I also think that you should be able to
+  scroll your wheel on your mouse into being first person, or you can zoom it out and view the character from a third
+  person view, period. But I do want somebody to have the option to play the game in first person all the time."). The
+  wheel turned in past the closest view (3 m) puts the camera in your eyes (`CAMV.fp`), the same first person as indoors
+  (v163: `FPON`, the camera eases into the eyes in about a quarter of a second, your own figure hidden); one notch out and
+  it is behind you at the closest again, and on out as before. "First person: always" in the pause menu (`fp-toggle`,
+  saved as `realmstead.fp`) keeps you in your eyes whatever the wheel does. Not while riding a dragon, dead, on the battle
+  map, or while the camera comes down at the start of a world (it comes down as always, then eases into your eyes). On a
+  horse the eye is the rider's (1.05 m up). In your eyes the mouse looks up to about 54 degrees (`cam.pitch` down to -0.6,
+  the look `lp` to -0.95); behind you the camera keeps its own limit (-0.25), and takes it back when it leaves your eyes.
+  Outdoors in first person the roofs and storeys round you stay as they are (the indoor re-showing of roofs runs only
+  indoors). Measured at seed 4242 (start, the open, a town): about 4% more draw calls and up to 10% more triangles than
+  behind you, the same frame time.

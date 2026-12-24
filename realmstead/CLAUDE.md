@@ -57,7 +57,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/war.test.mjs`.
 - Timing-sensitive (they measure frames or job slices: run alone, with nothing else on the machine, no agents running):
   deadline, smooth, hitches, walljob, firstframes, beasts, appear, pupmake, townfolk, peoplegeo, startlevel, quality,
-  daily, walk, forestlay, mtnlay, roadlay, regions, garbage, townwork; partly landobjs, farland and online motion.
+  daily, walk, forestlay, mtnlay, roadlay, regions, garbage, townwork; partly landobjs, farland, folk and online motion.
 - Which to run for a change (then whatever else the change touches):
   - war, guards, troops, conquest, raids: war, conquest, raiders, guards, squads, exposed, death; online troops, conquest, raiders.
   - economy, workers, settlers, building: newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo.

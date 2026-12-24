@@ -514,7 +514,7 @@ input[type=range]{accent-color:var(--gold);border:none!important}
   <div class="sheet" style="max-width:540px">
     <div class="sheet-head"><h2>Paused</h2><span class="muted" id="pause-seed"></span></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"><button class="btn" id="save1">Save 1</button><button class="btn" id="save2">Save 2</button><span class="muted" id="save-status" style="align-self:center;font-size:14px"></span></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"><button class="btn" id="fx-toggle">Clay effects: on</button><button class="btn" id="paint-toggle">Painted look: on</button><button class="btn" id="mdw-toggle">Grass: on</button><button class="btn" id="fps-toggle">Frame meter: off</button><button class="btn" id="guide-open">Guide</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"><button class="btn" id="fx-toggle">Clay effects: on</button><button class="btn" id="paint-toggle">Painted look: on</button><button class="btn" id="mdw-toggle">Grass: on</button><button class="btn" id="fps-toggle">Frame meter: off</button><button class="btn" id="fp-toggle">First person: wheel</button><button class="btn" id="guide-open">Guide</button></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="btn" id="snd-mute">🔊 Sound: on</button><button class="btn" id="snd-music">🎵 Music: on</button><label class="muted" style="display:flex;gap:8px;align-items:center">Volume <input type="range" id="snd-vol" min="0" max="100" step="5" style="width:160px"></label></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" id="resume">Resume</button><button class="btn" id="totitle">Back to title</button></div>
   </div>
@@ -3868,10 +3868,15 @@ function updateInteriors(){
   // (v163, the owner: "when you're inside buildings it should zoom you into a 1st person pov") indoors you see through
   // your own eyes, so nothing folds away: roofs, ceilings and the floors above stay where they are
   if(player.indoors) FPHOLD=performance.now()+300;   // (v168) held a moment after you step out, so the view does not pump in and out on a threshold
-  FPON=(player.indoors||performance.now()<FPHOLD)&&!BM.open&&running;
-  if(FPON){ hidU.value=-1; roofU.value=-1; for(const s of structs) if(s.roofs&&Math.abs(s.x-px)+Math.abs(s.z-pz)<16) for(const r of s.roofs) r.visible=true; for(const n of INNS) if(n.roof&&Math.abs(n.x-px)+Math.abs(n.z-pz)<16) n.roof.visible=true; }
+  const fpIn=player.indoors||performance.now()<FPHOLD;
+  FPON=(fpIn||((CAMV.fp||CAMV.always)&&!INTRO.on&&player.alive!==false&&!(player.riding&&player.riding.kind==='dragon')))&&!BM.open&&running;   // (edits121: by choice too, but not while the camera comes down at the start)
+  if(!FPON&&cam.pitch<-0.25) cam.pitch=-0.25;   // (behind you, the camera's own limit)
+  if(FPON&&fpIn){ hidU.value=-1; roofU.value=-1; for(const s of structs) if(s.roofs&&Math.abs(s.x-px)+Math.abs(s.z-pz)<16) for(const r of s.roofs) r.visible=true; for(const n of INNS) if(n.roof&&Math.abs(n.x-px)+Math.abs(n.z-pz)<16) n.roof.visible=true; }
 }
 let FPON=false, FPHOLD=0;   // (v163) the camera is your eyes (indoors)
+// (edits121) or by your choice: the wheel turned in past the closest view (fp), or always (a setting)
+const CAMV={fp:false,always:false};
+try{ CAMV.always=localStorage.getItem('realmstead.fp')==='always'; }catch(e){}
 function structFootAt(x,z,pad){
   pad=pad||0;
   for(const s of structs){ const b=BSIZE[s.type]; if(!b) continue; const dx=x-s.x, dz=z-s.z, R=Math.hypot(b[0],b[1])/2+pad; if(dx*dx+dz*dz>R*R) continue; const r=s.ry||0, lx=dx*Math.cos(r)-dz*Math.sin(r), lz=dx*Math.sin(r)+dz*Math.cos(r); if(Math.abs(lx)<b[0]/2+pad&&Math.abs(lz)<b[1]/2+pad) return s; }
@@ -16646,9 +16651,14 @@ window.addEventListener('mousemove',e=>{
   if(!running||anyOverlay()) return;
   if(OW.open){ owMove(e.movementX,e.movementY); return; }
   if(BM.open) return;
-  if(locked||dragging){ cam.yaw-=e.movementX*0.0028; cam.pitch=clamp(cam.pitch+e.movementY*0.0024,-0.25,1.25); }
+  if(locked||dragging){ cam.yaw-=e.movementX*0.0028; cam.pitch=clamp(cam.pitch+e.movementY*0.0024,FPON?-0.6:-0.25,1.25); }
 });
-cvs.addEventListener('wheel',e=>{ e.preventDefault(); cam.dist=clamp(cam.dist+Math.sign(e.deltaY)*0.8,3,16); },{passive:false});
+cvs.addEventListener('wheel',e=>{ e.preventDefault(); const s=Math.sign(e.deltaY);
+  // (edits121) one notch in past the closest view: into your eyes; one notch out of them: behind you at the closest
+  if(CAMV.always) return;
+  if(CAMV.fp){ if(s>0){ CAMV.fp=false; cam.dist=3; } return; }
+  if(s<0&&cam.dist<=3.001){ CAMV.fp=true; return; }
+  cam.dist=clamp(cam.dist+s*0.8,3,16); },{passive:false});
 window.addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; mouseDown=false; });
 window.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT') return;
@@ -18345,7 +18355,7 @@ function render(dt){ rtMark(); introTick(dt);
   // (v163, the critic: "the eye sits at 40 to 48% of the ceiling's height ... halls seen from a child's height") the
   // eye is 1.82 m up: the game's doors and storeys are drawn big (a 2.5 m door, a 3 m storey), and a real eye 1.6 m up
   // made every room a hall
-  if(running&&player&&FPK>0){ const e=FPK*FPK*(3-2*FPK), lp=clamp(cam.pitch-0.35,-0.6,0.9), fx=Math.sin(cam.yaw), fz=Math.cos(cam.yaw), ex=player.x+fx*0.08, ey=player.y+1.82, ez=player.z+fz*0.08;
+  if(running&&player&&FPK>0){ const e=FPK*FPK*(3-2*FPK), lp=clamp(cam.pitch-0.35,-0.95,0.9), fx=Math.sin(cam.yaw), fz=Math.cos(cam.yaw), ex=player.x+fx*0.08, ey=player.y+1.82+(player.riding&&player.riding.kind!=='dragon'?1.05:0), ez=player.z+fz*0.08;
     cx+=(ex-cx)*e; cy+=(ey-cy)*e; cz+=(ez-cz)*e; _fpT.set(ex+fx*Math.cos(lp)*4,ey-Math.sin(lp)*4,ez+fz*Math.cos(lp)*4); target.lerp(_fpT,e); }
   if(player&&player.rig){ const hide=FPK>0.55; if(hide!==!!player.fpHid){ player.fpHid=hide; if(hide) player.rig.g.visible=false; else if(player.alive!==false) player.rig.g.visible=true; } else if(hide&&player.rig.g.visible) player.rig.g.visible=false; }
   { FOVK+=(((running&&player&&player.dash>0)?6:(running&&player&&player.moving&&(keys.ShiftLeft||keys.ShiftRight)&&!player.indoors)?4.5:0)-FOVK)*Math.min(1,(dt||0.016)*6); const fov=62+10*FPK*FPK*(3-2*FPK)+FOVK; if(Math.abs(camera.fov-fov)>0.05){ camera.fov=fov; camera.updateProjectionMatrix(); } }
@@ -20028,6 +20038,10 @@ try{ FM.on=localStorage.getItem('realmstead.fps')==='on'; }catch(e){}
 function fmLabel(){ $('fps-toggle').textContent='Frame meter: '+(FM.on?'on':'off'); if(FM.el) FM.el.style.display=FM.on?'':'none'; }
 $('fps-toggle').addEventListener('click',()=>{ FM.on=!FM.on; FM.last=-1; FM.shown=0; FM.iv.length=FM.cpu.length=FM.t.length=0; try{ localStorage.setItem('realmstead.fps',FM.on?'on':'off'); }catch(e){} fmLabel(); });
 fmLabel();
+// (edits121) first person always, or by the wheel
+function fpLabel(){ $('fp-toggle').textContent='First person: '+(CAMV.always?'always':'wheel'); }
+$('fp-toggle').addEventListener('click',()=>{ CAMV.always=!CAMV.always; CAMV.fp=false; try{ localStorage.setItem('realmstead.fp',CAMV.always?'always':'wheel'); }catch(e){} fpLabel(); });
+fpLabel();
 // (edits47) Frame reports (the owner, 20 December: "It's literally unplayable because it's so choppy and so laggy"). The
 // tests draw with software graphics and cannot see the owner's laptop, so on the live site the page sends its own server a
 // short report every 30 s of play: how the last 30 s of frames came (the frame meter's own record, `FM`, now kept whether
