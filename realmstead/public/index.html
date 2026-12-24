@@ -3713,38 +3713,66 @@ function* towerPrep(t){
   const old=CASTLE_PRE.get(t); if(old) old.geo.dispose(); CASTLE_PRE.set(t,{key:castleKey(t,co),cp,geo}); buildTowerMesh(t);
 }
 function towerJobsTick(){ for(const [t,G] of towerJobs){ const t0=performance.now(), lim=jobMs(3,0); if(lim<=0) break; for(;;){ if(G.next().done){ if(towerJobs.get(t)===G) towerJobs.delete(t); break; } if(performance.now()-t0>lim) break; } break; } }
-function buildTowerMesh(t){ towerJobs.delete(t); t.builtTier=t.tier;
+// (edits122) a log laid on the ground, in a group's own frame: from (x0,z0) to (x1,z1), each end resting on the lowest
+// ground round it (gL), rad its radius, sx the pole's girth
+const _gLy=new THREE.Vector3(0,1,0), _gLd=new THREE.Vector3();
+function groundLog(g,mat,gL,x0,z0,x1,z1,rad,sx){
+  const y0=gL(x0,z0,rad)+rad*0.85, y1=gL(x1,z1,rad)+rad*0.85, L=Math.hypot(x1-x0,y1-y0,z1-z0);
+  const m=addMesh(g,G.pole,mat,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,sx,L,sx); m.quaternion.setFromUnitVectors(_gLy,_gLd.set(x1-x0,y1-y0,z1-z0).normalize()); return m;
+}
+// (edits122) paving laid on the ground itself: an octagon (or an eight-sided ring from R0 to R1) dy above the ground
+// (gy: its height in the group's frame), its edge going down into the ground. Its normals are its own (not the clay's
+// soft rounding, which would shade a sloping square as a dome)
+function drapeOct(gy,R0,R1,dy,mat){
+  const pos=[], m=32, nr=Math.max(2,Math.ceil((R1-R0)/1.1)), P=(r,k)=>{ const s=Math.floor(k/4), f=(k%4)/4, a0=s*0.7854, a1=a0+0.7854, x=r*((1-f)*Math.sin(a0)+f*Math.sin(a1)), z=r*((1-f)*Math.cos(a0)+f*Math.cos(a1)); return [x,gy(x,z)+dy,z]; };
+  for(let j=0;j<nr;j++){ const ra=R0+(R1-R0)*j/nr, rb=R0+(R1-R0)*(j+1)/nr;
+    for(let k=0;k<m;k++){ const a=P(ra,k), b=P(ra,k+1), c=P(rb,k), d=P(rb,k+1); if(ra>0) pos.push(...a,...c,...b, ...b,...c,...d); else pos.push(...a,...c,...d); } }
+  for(let k=0;k<m;k++){ const a=P(R1,k), b=P(R1,k+1), h=dy+0.35; pos.push(...a, a[0],a[1]-h,a[2], ...b,  ...b, a[0],a[1]-h,a[2], b[0],b[1]-h,b[2]); }
+  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.computeVertexNormals(); geo.userData.clay=geo;
+  const me=new THREE.Mesh(geo,mat); me.castShadow=true; me.receiveShadow=true; return me;
+}
+const RING8=[[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]];
+const FIRE_PAVE=[0,0.7,1.75,8.2,8.6,11.1];   // (edits122) how far a fire's pit or paving reaches, by tier
+function firePaveAt(x,z){ for(const t of towers){ const r=FIRE_PAVE[Math.min(t.tier|0,5)]; if(!r) continue; const dx=x-t.x, dz=z-t.z; if(dx>r||dx<-r||dz>r||dz<-r) continue; if(dx*dx+dz*dz<r*r) return true; } return false; }
+function mdwRedo(x,z,r){ try{ const M=MDW, q=M.redo||(M.redo=[]); for(let i=Math.floor((x-r)/M.S);i<=Math.ceil((x+r)/M.S);i++) for(let j=Math.floor((z-r)/M.S);j<=Math.ceil((z+r)/M.S);j++) q.push(i,j); }catch(e){} }
+function buildTowerMesh(t){ towerJobs.delete(t); t.builtTier=t.tier; mdwRedo(t.x,t.z,FIRE_PAVE[Math.min(t.tier|0,5)]+0.6);
   if(t.group) scene.remove(t.group);
   const g=new THREE.Group(); t.flags=[]; t.flames=[];
   const fm=t.fac?matOf(facById[t.fac].color):darkStone;
   const st=t.fac?stoneMat:darkStone;
   let top=2.6, castleBoxes=null;
   // (the flags themselves are drawn all together, waving, by flagsTick: each tower only keeps where they fly)
-  t.flagDefs=[]; const flag=(x,y,z,h,s)=>{ addMesh(g,G.pole,woodMat,x,y+h/2,z,1,h,1); if(t.fac) t.flagDefs.push({x,y:y+h-0.55*s,z,sx:s,sy:s}); };
+  t.flagDefs=[]; const flag=(x,y,z,h,s,gnd)=>{ if(gnd) y=gLo(x,z,0.1); addMesh(g,G.pole,woodMat,x,y+h/2,z,1,h,1); if(t.fac) t.flagDefs.push({x,y:y+h-0.55*s,z,sx:s,sy:s}); };
   // the one fire of a neighbourhood: it grows with every tier, from a torch to a beacon seen for miles
   const pave=matOf('#a39a8a'), pave2=matOf('#8f877a'), log=woodMat;
-  const bench=(x,z,a)=>{ const b=addMesh(g,G.box,plankMat,x,0.42,z,1.9,0.12,0.45,a); for(const s of [-0.75,0.75]) addMesh(g,G.box,log,x+Math.cos(a)*s,0.2,z-Math.sin(a)*s,0.14,0.4,0.4,a); return b; };
+  // (edits122) the ground under a part, from the fire's foot: at a point, and the lowest and highest within r of it
+  const gy=(x,z)=>groundAt(t.x+x,t.z+z)-t.y, gRing=(x,z,r,f)=>{ let v=gy(x,z); for(let k=0;k<8;k++){ const a=k*0.7854; v=f(v,gy(x+Math.cos(a)*r,z+Math.sin(a)*r)); } return v; };
+  const gLo=(x,z,r)=>gRing(x,z,r,Math.min), gHi=(x,z,r)=>gRing(x,z,r,Math.max);
+  const bench=(x,z,a)=>{ const L=[-0.75,0.75].map(s=>[x+Math.cos(a)*s,z-Math.sin(a)*s]), gl=L.map(p=>gLo(p[0],p[1],0.22)), y=Math.max((gl[0]+gl[1])/2,Math.max(gl[0],gl[1])-0.12)+0.42;   // (edits122) the seat level, each leg to the ground under it
+    const b=addMesh(g,G.box,plankMat,x,y,z,1.9,0.12,0.45,a); L.forEach((p,i)=>{ const lo=gl[i]-0.03, hi=y-0.02; addMesh(g,G.box,log,p[0],(lo+hi)/2,p[1],0.14,hi-lo,0.4,a); }); return b; };
   t.lamps=[];   // (v123) where its lamp posts stand, so the nearest can cast real light after dark
-  const lampPost=(x,z)=>{ const I=matOf('#33302b'), bx=CGEO.box; addMesh(g,G.pole,log,x,1.4,z,1.3,2.8,1.3);
+  const lampPost=(x,z)=>{ const I=matOf('#33302b'), bx=CGEO.box, n0=g.children.length, y0=gLo(x,z,0.15); addMesh(g,G.pole,log,x,1.4,z,1.3,2.8,1.3);
     addMesh(g,CGEO.cyl8,I,x,2.78,z,0.1,0.05,0.1); addMesh(g,bx,I,x,2.815,z,0.27,0.035,0.27);
     const l=new THREE.Mesh(bx,streetLampMat); l.position.set(x,2.99,z); l.scale.set(0.22,0.31,0.22); g.add(l);
     for(const sx of [-1,1]) for(const sz of [-1,1]) addMesh(g,bx,I,x+sx*0.113,2.99,z+sz*0.113,0.026,0.33,0.026);
     addMesh(g,bx,I,x,3.16,z,0.29,0.035,0.29); addMesh(g,CGEO.cone4,I,x,3.255,z,0.25,0.17,0.25,Math.PI/4); addMesh(g,CGEO.ball,I,x,3.36,z,0.04,0.05,0.04);
-    t.lamps.push({k:'lamp',x:t.x+x,z:t.z+z,ly:t.y+0.6}); };
+    for(let i=n0;i<g.children.length;i++) g.children[i].position.y+=y0;   // (edits122) on the ground at its foot
+    t.lamps.push({k:'lamp',x:t.x+x,z:t.z+z,ly:t.y+y0+0.6}); };
   t.dais=null;
   if(t.tier===0){ addMesh(g,G.pole,woodMat,0,1.2,0,1.1,2.4,1.1); addMesh(g,G.bowl,st,0,2.45,0,0.35,0.4,0.35); top=2.75; if(t.fac) t.flagDefs.push({x:0.08,y:1.75,z:0,sx:0.45,sy:0.4}); }
   else if(t.tier===1){
-    for(let i=0;i<10;i++){ const a=i/10*6.283; addMesh(g,G.orb,matOf(i%2?'#7c7a76':'#8d8a84'),Math.cos(a)*1.0,0.12,Math.sin(a)*1.0,0.8,0.6,0.8); }
-    for(const a of [0,1.05,2.1]){ const l=addMesh(g,G.pole,log,0,0.28,0,1.6,1.5,1.6); l.rotation.z=Math.PI/2; l.rotation.y=a; }
+    for(let i=0;i<10;i++){ const a=i/10*6.283, x=Math.cos(a)*1.0, z=Math.sin(a)*1.0; addMesh(g,G.orb,matOf(i%2?'#7c7a76':'#8d8a84'),x,Math.min(gy(x,z)+0.12,gLo(x,z,0.28)-0.09+0.21),z,0.8,0.6,0.8); }   // (edits122) each on the ground at its place
+    for(const a of [0,1.05,2.1]){ const x=Math.cos(a)*0.75, z=-Math.sin(a)*0.75; groundLog(g,log,gLo,-x,-z,x,z,0.13,1.6); }   // (edits122) lying along the ground, not a hand's breadth above it
     for(const a of [0.6,2.6,4.6]) bench(Math.cos(a)*2.7,Math.sin(a)*2.7,-a+Math.PI/2);
-    top=0.45; flag(1.9,0,-1.6,3.2,0.8);
+    top=0.28; flag(1.9,0,-1.6,3.2,0.8,1);
   }
   else if(t.tier===2){
-    addMesh(g,G.cyl8,st,0,-0.4,0,1.5,2.2,1.5); addMesh(g,G.cyl8,matOf('#3a3632'),0,0.66,0,1.1,0.1,1.1);
-    for(let i=0;i<12;i++){ const a=i/12*6.283; addMesh(g,G.box,matOf(i%2?'#8d8a84':'#7c7a76'),Math.cos(a)*1.45,0.78,Math.sin(a)*1.45,0.5,0.3,0.45,-a); }
+    const up=Math.max(0,gHi(0,0,1.75)+0.1-0.63), lo=Math.min(-1.5,gLo(0,0,1.75)-0.1);   // (edits122) the pit clear of the high side, its base down to the low side
+    addMesh(g,G.cyl8,st,0,(lo+0.7+up)/2,0,1.5,0.7+up-lo,1.5); addMesh(g,G.cyl8,matOf('#3a3632'),0,0.66+up,0,1.1,0.1,1.1);
+    for(let i=0;i<12;i++){ const a=i/12*6.283; addMesh(g,G.box,matOf(i%2?'#8d8a84':'#7c7a76'),Math.cos(a)*1.45,0.78+up,Math.sin(a)*1.45,0.5,0.3,0.45,-a); }
     for(let i=0;i<4;i++){ const a=i*1.571+0.785; bench(Math.cos(a)*3.8,Math.sin(a)*3.8,-a+Math.PI/2); }
     lampPost(3.2,-3.2); lampPost(-3.2,3.2);
-    top=0.75; flag(4.4,0,0,4,1); flag(-4.4,0,0,4,1);
+    top=0.75+up; flag(4.4,0,0,4,1,1); flag(-4.4,0,0,4,1,1);
   }
   else if(t.city&&t.city.castle&&t.tier>=4){
     // the seat of a great city: the keep carries the city's great fire
@@ -3766,28 +3794,30 @@ function buildTowerMesh(t){ towerJobs.delete(t); t.builtTier=t.tier;
   }
   else if(t.tier===3){
     // a paved town square round a great brazier, with a well, benches and lamps
-    addMesh(g,G.cyl8,pave,0,-1.0,0,7.6,2.2,7.6); addMesh(g,G.cyl8,pave2,0,-0.95,0,8.1,2.0,8.1);
-    addMesh(g,G.cyl8,st,0,0.55,0,1.2,1.0,1.2); addMesh(g,G.bowl,st,0,1.3,0,2,1.2,2);
+    g.add(drapeOct(gy,0,7.6,0.1,pave)); g.add(drapeOct(gy,7.6,8.1,0.05,pave2));   // (edits122) the paving follows the ground
+    const up=Math.max(0,gHi(0,0,1.4)+0.4-1.05), lo=Math.min(0.05,gLo(0,0,1.4)-0.1);
+    addMesh(g,G.cyl8,st,0,(lo+1.05+up)/2,0,1.2,1.05+up-lo,1.2); addMesh(g,G.bowl,st,0,1.3+up,0,2,1.2,2);
     for(let i=0;i<4;i++){ const a=i*1.571+0.4; lampPost(Math.cos(a)*6.4,Math.sin(a)*6.4); bench(Math.cos(a+0.6)*4.4,Math.sin(a+0.6)*4.4,-(a+0.6)+Math.PI/2); }
-    { const wx=4.6, wz=-1.6; addMesh(g,G.cyl8,matOf('#9a958b'),wx,0.5,wz,0.9,1,0.9); addMesh(g,G.cyl8,matOf('#3b84a6'),wx,0.98,wz,0.72,0.06,0.72); for(const s of [-1,1]) addMesh(g,G.box,log,wx+s*0.8,1.2,wz,0.14,2.4,0.14); addMesh(g,G.cone4,matOf('#7a5236'),wx,2.6,wz,1.3,0.7,1.1,Math.PI/4); }
-    top=1.55; for(const a of [0.4+0.785,0.4+2.356,0.4+3.93,0.4+5.5]) flag(Math.cos(a)*7.2,0,Math.sin(a)*7.2,4.6,1.1);
+    { const wx=4.6, wz=-1.6, w0=gy(wx,wz), wl=gLo(wx,wz,1.04)-0.1; addMesh(g,G.cyl8,matOf('#9a958b'),wx,(wl+w0+1)/2,wz,0.9,w0+1-wl,0.9); addMesh(g,G.cyl8,matOf('#3b84a6'),wx,w0+0.98,wz,0.72,0.06,0.72);
+      for(const s of [-1,1]){ const pl=gLo(wx+s*0.8,wz,0.1)-0.03; addMesh(g,G.box,log,wx+s*0.8,(pl+w0+2.4)/2,wz,0.14,w0+2.4-pl,0.14); } addMesh(g,G.cone4,matOf('#7a5236'),wx,w0+2.6,wz,1.3,0.7,1.1,Math.PI/4); }
+    top=1.55+up; for(const a of [0.4+0.785,0.4+2.356,0.4+3.93,0.4+5.5]) flag(Math.cos(a)*7.2,0,Math.sin(a)*7.2,4.6,1.1,1);
   }
   else if(t.tier===4){
     // a city centre: a stepped stone dais ringed with columns round a fire bowl on a plinth
-    addMesh(g,G.cyl8,pave2,0,-0.9,0,7.4,2.5,7.4); addMesh(g,G.cyl8,pave,0,-0.55,0,5.4,2.5,5.4); addMesh(g,G.cyl8,pave2,0,-0.2,0,3.5,2.5,3.5);
+    { const lo=Math.min(-2.15,gLo(0,0,8.51)-0.1); addMesh(g,G.cyl8,pave2,0,(lo+0.35)/2,0,7.4,0.35-lo,7.4); }   // (edits122) down to the low side addMesh(g,G.cyl8,pave,0,-0.55,0,5.4,2.5,5.4); addMesh(g,G.cyl8,pave2,0,-0.2,0,3.5,2.5,3.5);
     for(let i=0;i<8;i++){ const a=i/8*6.283, x=Math.cos(a)*6.4, z=Math.sin(a)*6.4; addMesh(g,G.cyl8,matOf('#c9c1b0'),x,2.6,z,0.38,5,0.38); addMesh(g,G.box,matOf('#b5ad9c'),x,5.2,z,1,0.35,1,-a); }
     addMesh(g,G.cyl8,st,0,1.7,0,1.3,1.4,1.3); addMesh(g,G.bowl,st,0,2.75,0,2.6,1.4,2.6);
     top=3.0; t.dais=[{r:7.4,top:0.35},{r:5.4,top:0.7},{r:3.5,top:1.05}];
-    for(const a of [0.39,1.96,3.53,5.1]) flag(Math.cos(a)*8,0,Math.sin(a)*8,5.6,1.3);
+    for(const a of [0.39,1.96,3.53,5.1]) flag(Math.cos(a)*8,0,Math.sin(a)*8,5.6,1.3,1);
   }
   else {
     // the grand beacon: a stepped stone tower on a wide plaza, its fire seen across the land
-    addMesh(g,G.cyl8,pave,0,-1.0,0,11,2.2,11);
-    addMesh(g,G.box,st,0,1.6,0,9.2,3.6,9.2); addMesh(g,G.box,matOf('#8f8a80'),0,5.2,0,7.2,3.6,7.2); addMesh(g,G.box,st,0,9,0,5.2,4,5.2);
-    for(const [x,z] of [[1,1],[1,-1],[-1,1],[-1,-1]]){ addMesh(g,G.box,matOf('#b5ad9c'),x*2.4,11.4,z*2.4,0.7,0.8,0.7); addMesh(g,G.box,matOf('#c9c1b0'),x*6.4,2.5,z*6.4,0.8,5,0.8); addMesh(g,G.cone4,fm,x*6.4,5.6,z*6.4,0.7,1.2,0.7,Math.PI/4); }
-    for(let i=0;i<6;i++) addMesh(g,G.box,matOf('#8f8a80'),0,0.2+i*0.6,5.2+i*0.0+(5-i)*0.42,3,0.6,0.5);
+    g.add(drapeOct(gy,0,11,0.1,pave));   // (edits122) the plaza follows the ground
+    { const lo=Math.min(-0.2,gLo(0,0,6.5)-0.1); addMesh(g,G.box,st,0,(lo+3.4)/2,0,9.2,3.4-lo,9.2); } addMesh(g,G.box,matOf('#8f8a80'),0,5.2,0,7.2,3.6,7.2); addMesh(g,G.box,st,0,9,0,5.2,4,5.2);
+    for(const [x,z] of [[1,1],[1,-1],[-1,1],[-1,-1]]){ const cx=x*6.4, cz=z*6.4, c0=gy(cx,cz), cl=gLo(cx,cz,0.57)-0.03; addMesh(g,G.box,matOf('#b5ad9c'),x*2.4,11.4,z*2.4,0.7,0.8,0.7); addMesh(g,G.box,matOf('#c9c1b0'),cx,(cl+c0+5)/2,cz,0.8,c0+5-cl,0.8); addMesh(g,G.cone4,fm,cx,c0+5.6,cz,0.7,1.2,0.7,Math.PI/4); }
+    for(let i=0;i<6;i++){ const sz=5.2+(5-i)*0.42, sl=Math.min(0.6*i-0.1,gLo(0,sz,1.55)-0.03); addMesh(g,G.box,matOf('#8f8a80'),0,(sl+0.6*i+0.5)/2,sz,3,0.6*i+0.5-sl,0.5); }   // (edits122) a solid stair, down to the ground
     addMesh(g,G.cyl8,st,0,11.6,0,1.8,1.2,1.8); addMesh(g,G.bowl,st,0,12.6,0,3.6,2,3.6);
-    top=13; for(const a of [0.785,2.356,3.93,5.5]) flag(Math.cos(a)*10,0,Math.sin(a)*10,6,1.5);
+    top=13; for(const a of [0.785,2.356,3.93,5.5]) flag(Math.cos(a)*10,0,Math.sin(a)*10,6,1.5,1);
   }
   // flame, gas jet or electric lamp
   const f1=new THREE.Mesh(G.flame,FLAME.outer), f2=new THREE.Mesh(G.flame,FLAME.inner), lamp=new THREE.Mesh(G.orb,lampMat); f1.renderOrder=1; f2.renderOrder=2;
@@ -3984,6 +4014,92 @@ function stationsNear(x,z,r){
   return out;
 }
 function nearStation(kind){ return !!player&&stationsNear(player.x,player.z,2.4).some(s=>s.kind===kind&&Math.abs(s.y-player.y)<2.2); }
+// (edits122) a building on a slope stands on the ground: each still part at its foot reaches the ground under it. A
+// loose thing (parts touching one another and nothing else, low and small) is laid on the plane of the ground under
+// it; a fence, post by post and rail by rail; anything else at its foot that stands upright (posts, walls, a base) is
+// stretched down, its top kept, to the lowest ground under it
+const GROUND_SKIP=new Set(['ram','ladder','trebuchet','cave','vent','nest','treehouse','campfire']);
+function groundBB(b,s,ry){
+  const P=b.P, n=P.length; if(!n) return;
+  const c=Math.cos(ry), sn=Math.sin(ry), G=(x,z)=>groundAt(s.x+x*c+z*sn,s.z-x*sn+z*c)-s.y, U=new THREE.Box3(), E=0.03;
+  for(const p of P) if(!p.m) p.m=new THREE.Matrix4();
+  const B=P.map(p=>{ if(!p.g.boundingBox) p.g.computeBoundingBox(); return new THREE.Box3().copy(p.g.boundingBox).applyMatrix4(p.m); });
+  const up=P.map(p=>{ const t=p.g.type, e=p.m.elements, l=Math.hypot(e[4],e[5],e[6]); return (t==='BoxGeometry'||t==='CylinderGeometry')&&l>1e-6&&Math.abs(e[5])/l>=0.9; });   // posts, walls, slabs, crates
+  const wid=i=>Math.min(B[i].max.x-B[i].min.x,B[i].max.z-B[i].min.z), len=i=>Math.max(B[i].max.x-B[i].min.x,B[i].max.z-B[i].min.z);
+  const foot=i=>B[i].min.y<=0.08&&B[i].max.y>=-0.05&&B[i].min.y>=-3, over=(a,q,m)=>a.min.x+m<q.max.x&&q.min.x+m<a.max.x&&a.min.z+m<q.max.z&&q.min.z+m<a.max.z;
+  const on=(i,j)=>i!==j&&over(B[i],B[j],0.02)&&B[j].min.y<B[i].min.y-0.01&&Math.abs(B[j].max.y-B[i].min.y)<=0.06;   // i rests on j
+  const sh=new Array(n).fill(null), done=new Uint8Array(n), line=new Uint8Array(n);
+  // the shear that lays things on the plane of the ground under (cx,cz), dy below it
+  const plane=(cx,cz,ex,ez,dy)=>{ ex=Math.max(0.1,ex); ez=Math.max(0.1,ez); const g0=G(cx,cz)+dy, gx=(G(cx+ex,cz)-G(cx-ex,cz))/(2*ex), gz=(G(cx,cz+ez)-G(cx,cz-ez))/(2*ez);
+    return new THREE.Matrix4().set(1,0,0,0, gx,1,gz,g0-gx*cx-gz*cz, 0,0,1,0, 0,0,0,1); };
+  const give=(i,M)=>{ P[i].m.premultiply(M); sh[i]=M; done[i]=1; };
+  // (where the ground bows down below that plane under it, it goes lower, so that no edge of it stands above the ground)
+  const layBox=(idx,dy)=>{ U.makeEmpty(); for(const i of idx) U.union(B[i]); const cx=(U.min.x+U.max.x)/2, cz=(U.min.z+U.max.z)/2, ex=(U.max.x-U.min.x)/2, ez=(U.max.z-U.min.z)/2, M=plane(cx,cz,ex,ez,dy), me=M.elements;
+    let r=0; for(const [u,v] of RING8){ const x=cx+u*ex*0.9, z=cz+v*ez*0.9; r=Math.min(r,G(x,z)+dy-(me[1]*x+me[9]*z+me[13])); } me[13]+=r; for(const i of idx) give(i,M); };
+  // gather what touches what (union-find)
+  const gather=(ok)=>{ const r=P.map((p,i)=>i), root=i=>{ while(r[i]!==i) i=r[i]=r[r[i]]; return i; };
+    for(let i=0;i<n;i++){ if(!ok(i)) continue; const a=B[i];
+      for(let j=i+1;j<n;j++){ if(!ok(j)) continue; const q=B[j];
+        if(a.min.x-E>q.max.x||q.min.x-E>a.max.x||a.min.y-E>q.max.y||q.min.y-E>a.max.y||a.min.z-E>q.max.z||q.min.z-E>a.max.z) continue;
+        const ri=root(i), rj=root(j); if(ri!==rj) r[ri]=rj; } }
+    const m=new Map(); for(let i=0;i<n;i++){ if(!ok(i)) continue; const k=root(i); let L=m.get(k); if(!L) m.set(k,L=[]); L.push(i); } return [...m.values()]; };
+  const lowSmall=L=>{ U.makeEmpty(); for(const i of L) U.union(B[i]); return U.max.y<=1.6&&U.min.y>=-0.4&&U.min.y<=0.08&&Math.max(U.max.x-U.min.x,U.max.z-U.min.z)<=3.4; };
+  // a fence follows the ground, post by post and rail by rail
+  for(let i=0;i<n;i++) if(P[i].fence) layBox([i],-0.04);
+  // a loose thing (low and small, touching nothing else): laid whole
+  for(const L of gather(i=>!done[i])) if(lowSmall(L)) layBox(L,-0.02);
+  // a mound of earth half in the ground (a spoil heap): laid on the slope with it
+  for(const L of gather(i=>!done[i]&&!up[i]&&B[i].min.y<0&&B[i].max.y>0.05&&B[i].min.y>=-3&&B[i].max.y<=3)) layBox(L,-0.02);
+  // a pile of logs or a heap of stones at the building's foot: laid whole
+  for(const L of gather(i=>!done[i]&&!up[i]&&B[i].max.y<=1.6&&B[i].min.y>=-0.4)) if(L.some(foot)&&lowSmall(L)) layBox(L,-0.02);
+  // a long low line at its foot (a rail, a curb, a sill): laid along the ground, piece by piece (below)
+  for(let i=0;i<n;i++) if(!done[i]&&len(i)>=3&&wid(i)<=1&&B[i].max.y-B[i].min.y<=0.3&&B[i].min.y<=0.4&&B[i].min.y>=-0.4){ line[i]=1; done[i]=1; }
+  // the rest at its foot, standing on nothing of it: a tall post or wall, or one that holds up something tall, or a broad
+  // slab or base, is stretched down to the lowest ground under it, its top kept; anything else (a crate, a trough, a sleeper) is laid
+  for(let i=0;i<n;i++){ if(done[i]||!up[i]||!foot(i)) continue; let rests=false; for(let j=0;j<n;j++) if(on(i,j)){ rests=true; break; } if(rests) continue;
+    const a=B[i], lo=a.min.y, hi=a.max.y, h=hi-lo; if(h<0.02) continue;
+    let tall=h>1.6; for(let j=0;j<n&&!tall;j++) if(on(j,i)&&B[j].max.y>1.6) tall=true;
+    if(!tall&&wid(i)<=1.2&&len(i)<=6){ layBox([i],-0.02); continue; }
+    const cx=(a.min.x+a.max.x)/2, cz=(a.min.z+a.max.z)/2, hx=(a.max.x-a.min.x)*0.48, hz=(a.max.z-a.min.z)*0.48;
+    let gm=G(cx,cz); for(const [u,v] of RING8) gm=Math.min(gm,G(cx+u*hx,cz+v*hz));
+    done[i]=1; const want=gm-0.06; if(want>=lo) continue;
+    const k=(hi-want)/h; P[i].m.premultiply(new THREE.Matrix4().set(1,0,0,0, 0,k,0,hi-k*hi, 0,0,1,0, 0,0,0,1));
+  }
+  // a line, cut in pieces of at most 1.6 m, each resting at the ground's height at its two ends
+  const segs=new Map(), V=new THREE.Vector3();
+  for(let i=0;i<n;i++){ if(!line[i]) continue; const p=P[i], bb=p.g.boundingBox, C0=bb.getCenter(new THREE.Vector3()), S=bb.getSize(new THREE.Vector3()).multiplyScalar(0.5), e=p.m.elements;
+    const Sa=[S.x,S.y,S.z], k=[0,2,1].sort((a,q)=>Math.hypot(e[4*q],e[4*q+2])*Sa[q]-Math.hypot(e[4*a],e[4*a+2])*Sa[a])[0];
+    const end=f=>{ const q=[C0.x,C0.y,C0.z]; q[k]+=f*Sa[k]; return V.set(q[0],q[1],q[2]).applyMatrix4(p.m).clone(); }, A0=end(-1), A1=end(1);
+    const L=Math.hypot(A1.x-A0.x,A1.z-A0.z), m=Math.max(1,Math.ceil(L/1.6)), m0=p.m.clone(), list=[];
+    for(let q=0;q<m;q++){ const x1=A0.x+(A1.x-A0.x)*q/m, z1=A0.z+(A1.z-A0.z)*q/m, x2=A0.x+(A1.x-A0.x)*(q+1)/m, z2=A0.z+(A1.z-A0.z)*(q+1)/m, l=Math.max(1e-3,L/m);
+      const d1=G(x1,z1)-0.02, d2=G(x2,z2)-0.02, ux=(x2-x1)/l, uz=(z2-z1)/l, Ax=(d2-d1)*ux/l, Az=(d2-d1)*uz/l;
+      const M=new THREE.Matrix4().set(1,0,0,0, Ax,1,Az,d1-Ax*x1-Az*z1, 0,0,1,0, 0,0,0,1), T=new THREE.Matrix4(), te=T.elements;
+      te[5*k]=1/m; te[12+k]=(C0.getComponent(k)-Sa[k])*(1-1/m)+2*Sa[k]*q/m;
+      const mq=M.clone().multiply(m0).multiply(T); if(q===0) p.m.copy(mq); else P.push(Object.assign({},p,{m:mq}));
+      list.push({x1,z1,ux,uz,l,M}); }
+    sh[i]=list[0].M; segs.set(i,list); }
+  // what rests on something laid moves with it (a cart on its rails, a barrel on a crate, logs on a sledge)
+  for(let pass=0;pass<6;pass++){ let moved=0;
+    for(let j=0;j<n;j++){ if(done[j]||B[j].max.y>2.5) continue;
+      for(let i=0;i<n;i++){ if(!sh[i]||!on(j,i)) continue; let M=sh[i]; const L=segs.get(i);
+        if(L){ const cx=(B[j].min.x+B[j].max.x)/2, cz=(B[j].min.z+B[j].max.z)/2; for(const q of L){ const t=(cx-q.x1)*q.ux+(cz-q.z1)*q.uz; if(t>=-0.01){ M=q.M; } if(t<=q.l) break; } }
+        give(j,M); moved=1; break; } }
+    if(!moved) break; }
+}
+// (edits122) the same for a thing built of separate pieces (a windmill's tower, a gas well's legs, a wall): each upright
+// piece at its foot stretched down to the lowest ground under it
+function groundKids(g,s,ry){
+  const c=Math.cos(ry), sn=Math.sin(ry), G=(x,z)=>groundAt(s.x+x*c+z*sn,s.z-x*sn+z*c)-s.y, a=new THREE.Box3();
+  for(const m of g.children){ if(!m.isMesh) continue; const t=m.geometry.type; if(t!=='BoxGeometry'&&t!=='CylinderGeometry') continue;
+    m.updateMatrix(); const e=m.matrix.elements, ly=Math.hypot(e[4],e[5],e[6]); if(ly<1e-6||Math.abs(e[5])/ly<0.9) continue;
+    if(!m.geometry.boundingBox) m.geometry.computeBoundingBox(); a.copy(m.geometry.boundingBox).applyMatrix4(m.matrix);
+    const lo=a.min.y, hi=a.max.y; if(lo>0.08||lo<-0.4||hi-lo<0.05) continue;
+    const cx=(a.min.x+a.max.x)/2, cz=(a.min.z+a.max.z)/2, hx=(a.max.x-a.min.x)*0.48, hz=(a.max.z-a.min.z)*0.48;
+    let gm=G(cx,cz); for(const [u,v] of RING8) gm=Math.min(gm,G(cx+u*hx,cz+v*hz));
+    const want=gm-0.06; if(want>=lo) continue;
+    m.scale.y*=(hi-want)/(hi-lo); m.position.y+=(want-lo)/2;
+  }
+}
 function bbFence(b,pts,gap){
   const B=CGEO.box;
   for(let i=0;i<pts.length;i++){
@@ -3992,8 +4108,8 @@ function bbFence(b,pts,gap){
       const t0=k/n, t1=(k+1)/n, mx=lerp(a[0],c[0],(t0+t1)/2), mz=lerp(a[1],c[1],(t0+t1)/2);
       if(gap&&Math.hypot(mx-gap[0],mz-gap[1])<1.3) continue;
       const px=lerp(a[0],c[0],t0), pz=lerp(a[1],c[1],t0);
-      b.put(B,px,0.55,pz,0.14,1.1,0.14,0,'#6b4f37');
-      for(const y of [0.45,0.85]) b.put(B,mx,y,mz,0.07,0.09,L/n,ry,'#8a6744');
+      b.put(B,px,0.55,pz,0.14,1.1,0.14,0,'#6b4f37'); b.P[b.P.length-1].fence=1;   // (edits122) a fence follows the ground
+      for(const y of [0.45,0.85]){ b.put(B,mx,y,mz,0.07,0.09,L/n,ry,'#8a6744'); b.P[b.P.length-1].fence=1; }
     }
   }
 }
@@ -4116,7 +4232,7 @@ function buildWorkMesh(g,s,ry){
   else if(t==='mine'){
     // a shaft: a timber headframe and windlass over a stone collar, a spoil heap and a tool shed
     b.put(B,0,0.3,0,2.8,0.6,2.8,0,'#8a857b'); b.put(B,0,0.58,0,1.8,0.08,1.8,0,dark); b.col(0,0,1.4,1.4);
-    for(const [x,z] of [[1.3,1.3],[1.3,-1.3],[-1.3,1.3],[-1.3,-1.3]]){ b.put(B,x*0.8,2.3,z,0.24,4.4,0.24,0,'#5a4434'); b.P[b.P.length-1].m.multiply(M4().makeRotationZ(-x*0.09)); }
+    for(const [x,z] of [[1.3,1.3],[1.3,-1.3],[-1.3,1.3],[-1.3,-1.3]]){ b.put(B,x*0.8,2.3,z,0.24,4.4,0.24,0,'#5a4434'); b.P[b.P.length-1].m.premultiply(T(-x*0.8,-2.3,-z)).premultiply(M4().makeRotationZ(-x*0.09)).premultiply(T(x*0.8,2.3,z)); }
     b.put(B,0,4.5,0,3,0.3,0.3,0,'#5a4434'); b.put(CGEO.cyl,0,1.6,1.3,1.6,0.3,0.3,0,'#6b4f37'); b.P[b.P.length-1].m.multiply(M4().makeRotationZ(Math.PI/2));
     b.put(B,0,3.0,0,0.04,3,0.04,0,'#c9b89a'); b.put(CGEO.cyl,0,1.4,0,0.3,0.5,0.3,0,'#6b4f37');
     bbSpoil(b,3.6,1.6,1.1);
@@ -4248,8 +4364,10 @@ function buildStructMesh(s){
   else if(s.type==='stonewall'){ addMesh(g,G.box,matOf('#8f9195'),0,1.15,0,2,2.3,0.7); for(const x of [-0.72,0.72]) addMesh(g,G.box,matOf('#85878b'),x,2.5,0,0.55,0.45,0.75); }
   else if(s.type==='ruin'){ const h=s.h||1.6; addMesh(g,G.box,darkStone,0,h/2,0,s.len||3,h,0.8); addMesh(g,G.box,darkStone,(s.len||3)*0.3,h+0.3,0,0.8,0.6,0.8); }
   else if(s.type==='campfire'){
-    for(let i=0;i<7;i++) addMesh(g,G.orb,matOf('#7c7a76'),Math.cos(i*0.9)*0.55,0.1,Math.sin(i*0.9)*0.55,0.5,0.45,0.5);
-    const l1=addMesh(g,G.pole,woodMat,0,0.2,0,1.2,1.1,1.2); l1.rotation.z=Math.PI/2; const l2=addMesh(g,G.pole,woodMat,0,0.25,0,1.2,1.1,1.2); l2.rotation.x=Math.PI/2;
+    // (edits122) each stone on the ground at its place, the two logs lying along the ground
+    const gS=(x,z)=>{ const p=rotL(s.x,s.z,ry,x,z); return groundAt(p[0],p[1])-s.y; }, gL=(x,z,r)=>{ let v=gS(x,z); for(const [u,w] of RING8){ const d=Math.hypot(u,w); v=Math.min(v,gS(x+u/d*r,z+w/d*r)); } return v; };
+    for(let i=0;i<7;i++){ const x=Math.cos(i*0.9)*0.55, z=Math.sin(i*0.9)*0.55; addMesh(g,G.orb,matOf('#7c7a76'),x,Math.min(gS(x,z)+0.1,gL(x,z,0.18)-0.05+0.1575),z,0.5,0.45,0.5); }
+    groundLog(g,woodMat,gL,-0.55,0,0.55,0,0.1,1.2); groundLog(g,woodMat,gL,0,-0.55,0,0.55,0.1,1.2);
     const f1=new THREE.Mesh(G.flame,FLAME.outer); f1.position.y=0.55; f1.renderOrder=1; g.add(f1); const f2=new THREE.Mesh(G.flame,FLAME.inner); f2.renderOrder=2; f2.position.y=0.45; f2.scale.set(0.55,0.6,0.55); g.add(f2); s.flames=[f1,f2];
   }
   else if(s.type==='hut'){
@@ -4310,6 +4428,7 @@ function buildStructMesh(s){
   }
   else if(s.type==='treehouse') b=treeHouseParts(s);
   else if(WORK_IDS.has(s.type)) b=buildWorkMesh(g,s,ry);
+  if(b&&!GROUND_SKIP.has(s.type)) groundBB(b,s,ry);   // (edits122) on a slope, what stands on the ground reaches it
   if(b){
     if(b.P.length){ const m=new THREE.Mesh(merge(b.P),vcMat); m.castShadow=true; m.receiveShadow=true; g.add(m); }
     if(b.R.length){ const r=new THREE.Mesh(merge(b.R),vcMat); r.castShadow=true; r.receiveShadow=true; g.add(r); s.roofs=[r]; }
@@ -4317,6 +4436,7 @@ function buildStructMesh(s){
     s.cols=b.cols.map(w=>({x:s.x+w.x*c+w.z*sn,z:s.z-w.x*sn+w.z*c,rot:ry+w.rot,hx:w.hx,hz:w.hz,br:Math.hypot(w.hx,w.hz)+1.2,house:true}));
     s.stations=b.st?b.st.map(w=>({kind:w.kind,x:s.x+w.x*c+w.z*sn,z:s.z-w.x*sn+w.z*c,y:s.y||groundAt(s.x,s.z)})):null;
   }
+  if(!GROUND_SKIP.has(s.type)) groundKids(g,s,ry);
   if(s.type==='treehouse') treeHouseSolid(s);
   g.position.set(s.x,s.y,s.z); g.rotation.y=ry;
   // the still parts are merged into one mesh (a gas vent was ten); anything the struct keeps a hold of (flames, sails,
@@ -4325,6 +4445,9 @@ function buildStructMesh(s){
   scene.add(g); s.group=g; s.ry=ry;
 }
 // mines dig a real adit into the hill; clay pits are dug into the ground (both are kept as edits to the land)
+const DIG_FIRST=new Set(['mine','claypit']);
+// (edits122) on a friend's page: a mine or clay pit in ground the host has just dug is made again on it
+function regroundDug(xa,xb,za,zb){ for(const s of structs) if(DIG_FIRST.has(s.type)&&s.group&&s.x>xa-9&&s.x<xb+9&&s.z>za-9&&s.z<zb+9){ const old=s.group; scene.remove(old); old.traverse(o=>{ if(o.geometry&&o.geometry.attributes.color) o.geometry.dispose(); }); buildStructMesh(s); } }
 function digWorks(s){
   if(s.type==='mine'&&s.adit){
     const ux=Math.sin(s.ry), uz=Math.cos(s.ry), zp=s.aditZ||-2;
@@ -4368,8 +4491,9 @@ function addStruct(type,x,z,o){
       if(f){ s.feat=f; s.y=f.mouth.y; }
     }
     if(!o||!o.noClear) clearArea(x,z,type==='cave'?3:BSIZE[type]?footR(type)*0.85:1.2);
+    if(!net.guest()&&DIG_FIRST.has(type)){ s.ry=s.face!==undefined?s.face:s.rot?Math.PI/2:0; digWorks(s); }   // (edits122) dug first
     buildStructMesh(s);
-    if(!net.guest()) digWorks(s);
+    if(!net.guest()&&!DIG_FIRST.has(type)) digWorks(s);
     if(DISTRICT_TYPES.has(type)) claimVersion++;
     if(BSIZE[type]){ const R=footR(type); for(const c of chunks.values()) if((c.decor||dJob&&dJob.c===c)&&Math.abs(c.cx*CHUNK+CHUNK/2-x)<CHUNK/2+R&&Math.abs(c.cz*CHUNK+CHUNK/2-z)<CHUNK/2+R) disposeDecor(c); }
   }
@@ -19224,7 +19348,7 @@ function onWorldEv(d){
     let xa=1e9,xb=-1e9,za=1e9,zb=-1e9;
     for(const c of d.c.slice(0,400)){ const [i,j,v]=c; if(d.path) paths.add(gk(i,j)); else terra.set(gk(i,j),clamp(+v||0,-7,7)); xa=Math.min(xa,i*CELL); xb=Math.max(xb,i*CELL); za=Math.min(za,j*CELL); zb=Math.max(zb,j*CELL); }
     hcache.clear();
-    if(xa<1e9){ dirtyGround(xa,xb,za,zb,!!d.path); digSettle(xa,xb,za,zb); }
+    if(xa<1e9){ dirtyGround(xa,xb,za,zb,!!d.path); digSettle(xa,xb,za,zb); if(!d.path) regroundDug(xa,xb,za,zb); }
   }
 }
 // messages meant for you alone
@@ -19968,7 +20092,7 @@ function mdwDensity(bio,h){ if(h<0.85||h>44||h>SB.snow-3) return 0; let d=bio===
 function mdwCell(i,j){ const M=MDW, N=M.N, a=((i%N)+N)%N, b=((j%N)+N)%N, k=mdwK(a,b), r1=hash2(i,j,611), x=(i+0.15+0.7*r1)*M.S, z=(j+0.15+0.7*hash2(i,j,612))*M.S; M.at[k*2]=i; M.at[k*2+1]=j;
   let s=0, cch=false; const h=groundAt(x,z);
   if(h>0.85&&SB.w<0.6){ const town=CITIES.length?cityOf(x,z,0):null, hi=h>44&&!town;
-    if(!hi&&!(CITIES.length&&cityDecorBlocked(x,z))&&!onRoad(x,z,0.35)&&!(paths.size&&paths.has(gk(Math.round(x/CELL),Math.round(z/CELL))))&&!structFootAt(x,z)&&!innFoot(x,z)&&slopeAt(x,z)<0.82&&!hiddenSurface(x,z,h)){
+    if(!hi&&!(CITIES.length&&cityDecorBlocked(x,z))&&!onRoad(x,z,0.35)&&!(paths.size&&paths.has(gk(Math.round(x/CELL),Math.round(z/CELL))))&&!structFootAt(x,z)&&!innFoot(x,z)&&!firePaveAt(x,z)&&slopeAt(x,z)<0.82&&!hiddenSurface(x,z,h)){
       const m=moistAt(x,z), bio=GEN>=5?(town?townBio(town):biomeAt(x,z,h,m,0)):-1, fl=GEN>=15&&CITIES.length?fieldAt(x,z):null;
       let d=bio===B_DESERT||bio===B_MESA||bio===B_ICE?0:bio===B_TUNDRA?0.25:bio===B_TAIGA?0.42:bio===B_SAVANNA?0.85:bio===B_SWAMP?0.75:bio===REG_CLAY?0.25:1; const corn=fl&&fl.B.kind===2, ct=corn?cropTuft(fl):null; if(fl&&fl.B.kind===1) d=0; else if(corn) d=ct.d; else if(fl&&fl.B.kind===5&&SB.s===3) d=0; if(h<1.9) d*=0.5; const clr=!!town&&!townSnow(town), hc=town?Math.min(h,34,clr?snowLn(bio)-0.01:1e9):h; if(clr?hc>SB.snow-3:h>snowLn(bio)-3) d=0;
       const drift=smooth(0.28,0.74,vnoise(x/6.5,z/6.5,93)), big=vnoise(x/31,z/31,94);
@@ -19984,6 +20108,7 @@ function meadowTick(dt){ const M=MDW, gk=running&&SB.w<0.6?(INTRO.on?smooth(0.55
   const ci=Math.round(player.x/M.S), cj=Math.round(player.z/M.S); if(ci!==M.ci||cj!==M.cj){ M.ci=ci; M.cj=cj; M.ptr=0; }
   const t0=performance.now(), N=M.N; let ch=false, q=0;
   while(M.ptr<M.off.length){ const o=M.off[M.ptr++], i=ci+o[0], j=cj+o[1], k=mdwK(((i%N)+N)%N,((j%N)+N)%N)*2; if(M.at[k]===i&&M.at[k+1]===j) continue; if(mdwCell(i,j)) ch=true; if((++q&15)===0&&performance.now()-t0>(M.all?1e9:INTRO.on?5:2)) break; }
+  if(M.redo&&M.redo.length){ let c=0; while(M.redo.length&&c<150){ const j=M.redo.pop(), i=M.redo.pop(), k=mdwK(((i%N)+N)%N,((j%N)+N)%N)*2; if(M.at[k]!==i||M.at[k+1]!==j) continue; c++; if(mdwCell(i,j)) ch=true; } }   // (edits122)
   if(M.ptr>=M.off.length) for(let r=0;r<40;r++){ M.roll=(M.roll+1)%M.n; const i=M.at[M.roll*2]; if(i!==0x7fffffff&&mdwCell(i,M.at[M.roll*2+1])) ch=true; }
   if(ch) for(let B=0;B<M.blocks.length;B++){ if(M.bhi[B]<M.blo[B]) continue; const bl=M.blocks[B], a=M.blo[B]*4, b=(M.bhi[B]+1)*4;
     for(const A of [bl.aP,bl.aC]){ const R=A.updateRange; if(R.count!==-1){ const e=Math.max(R.offset+R.count,b); R.offset=Math.min(R.offset,a); R.count=e-R.offset; } else { R.offset=a; R.count=b-a; } A.needsUpdate=true; }

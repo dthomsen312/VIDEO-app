@@ -30,6 +30,11 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   your figure hidden, one notch out puts it behind you at the closest, and on out as before; "First person: always" in the
   pause menu keeps you in your eyes whatever the wheel does, and is kept for the next visit; in your eyes you look up to
   the sky, and behind you again the camera keeps its own limit; drawn frames, about 4 minutes),
+  `grounded.test.mjs` (on a hillside, a realm's fire of each tier and the campfire you build rest on the ground: each
+  stone, log, bench, lamp and flag rests on the ground under it or on the fire's paving, none more than 5 cm in the air and
+  no small part more than 60% buried, and a plinth or paved square reaches the ground; 21 kinds of building placed on a
+  slope have no part in the air, read against the same building on level ground; on level ground a fire is built as it
+  always was; no grass grows through a fire's paving; about 5 minutes),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
   closed seen from under it, a town's benches and the bench by a home's door sat on, facing the way one came and out
   from the home), `start.test.mjs` (a village grows round a fire

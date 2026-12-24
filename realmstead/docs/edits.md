@@ -1117,3 +1117,26 @@ of the code you are about to touch; add one for each new edits file.
   Outdoors in first person the roofs and storeys round you stay as they are (the indoor re-showing of roofs runs only
   indoors). Measured at seed 4242 (start, the open, a town): about 4% more draw calls and up to 10% more triangles than
   behind you, the same frame time.
+- **edits122: things sit on the ground** (the owner, 20 December: "I don't like the way that the campfire doesn't sit on
+  the ground sometimes, period. I need you to work with the physics in this game and make sure that things actually touch
+  the ground, make contact with the ground, don't look like they're floating, don't look like they're sinking, but
+  actually look like they exist in a world that has real gravity."). A realm's fire and a building you place were built
+  level at their middle, so on a slope their parts hung in the air downhill and were buried uphill. Fires
+  (`buildTowerMesh`: `gy`, `gLo`, `gHi` read the ground under each part): each stone and log of a fire pit rests on its own
+  ground (`groundLog` lays a log between the ground at its two ends), seats and fire pits stay level on legs or a plinth
+  that reach the lowest ground under them, the hearth and brazier are raised to clear the high side, a town square's and
+  the grand beacon's paving is laid on the ground (`drapeOct`, a hand above it), and a great fire's dais reaches down
+  (its uphill side stays buried). The campfire you build the same (`gS`, `gL`). Buildings (`groundBB`, run in
+  `buildStructMesh` on the parts before they are merged; `groundKids` for parts added as their own meshes): fences follow
+  the ground post by post, loose small things, heaps and spoil mounds lie on the ground's slope (lowered to its lowest
+  point under them), lines such as rails are laid in pieces of at most 1.6 m that each follow the ground, footings and
+  tall or load-bearing parts at the foot are stretched down to the lowest ground under every corner (keeping their top),
+  and whatever rests on a laid part moves with it. Siege engines, caves, tree houses, nests, vents and the built campfire
+  are left as they are (`GROUND_SKIP`); a building's uphill side may stand in the ground. A mine or clay pit is dug before
+  its mesh is made (`DIG_FIRST`), so it stands on its own dug ground, and a friend's page makes it again when the dug
+  ground arrives (`regroundDug`). The mine's headframe legs now lean about their middles (they were sheared by turning
+  after scaling, with slanted feet). No grass grows on a fire's paving or in its pit (`FIRE_PAVE`, `firePaveAt` in
+  `mdwCell`; `mdwRedo` works out the grass round a fire again when its mesh is made, 150 cells a frame): on a slope the
+  laid paving had grass growing through it, which the old raised slab hid. Meshes only, no world version. Measured at
+  seed 4242: 17 kinds of building take 15.9 ms to build in all (14.0 before) with 1% more vertices, a town square fire
+  1,800 more vertices (its laid paving), the grass's cells 5% longer to work out.
