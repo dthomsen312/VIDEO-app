@@ -1278,3 +1278,26 @@ of the code you are about to touch; add one for each new edits file.
   still showed every man it had before, and they fought as if it had them. Now the men it no longer has leave one a tick
   (`thinShown`), one not fighting (`m.enemy`) and out of everyone's reach (45 m), farthest first; the realm's count is not
   cut again for them. The same for a fire's shown guards.
+- **edits135: the farmhouse and its paddock** (#80, the realm ladder's first rung of food). A work building, `pasture`
+  (named Farmhouse, 40 wood, one herder): a round paddock of split rails (a gate in front and one behind by the farmhouse
+  door), a trough and a hay rack in it, the farmhouse behind (`PEN_HZ`), an open cattle shed at the second size and two
+  turned haystacks (`hayGeo`) at the third. Near a sheep, goat, cow, pig or chicken (`HERD`) not of a herd, a little
+  beyond the distance it shies from you at (`leadReach`), you lead it (`herdActions`, last of the actions, on the first
+  key no other has, so a beast by your fire never takes E from it; `leadAnimal`, `leadBy`, four at once; a friend's goes
+  by `net.req` op `lead`, the host allowing for the friend seen a little late); led, it follows (`ledStep`), trotting to
+  keep up with you walking (`LEAD_TROT`, not with you sprinting), and is let go 30 m behind or when its leader falls or
+  leaves; inside a paddock of the leader's realm (`penAt`) it joins the herd (`joinHerd`). The farmhouse is not set
+  where its house, 12.9 m behind the paddock's middle, would stand sunk in rising ground, in water or on a road
+  (`penHouseBad`: its ground no higher than the paddock's, at most 1.6 m lower, level within 0.9 m), nor the paddock on
+  a road. The herd is counts
+  on the building (`s.herd`, saved, sent in `structUpd`), shown in the paddock while anyone is within 110 m and gone past
+  140 m (`herdShow`, the host's page); the shown graze inside the fence (`penStep`), and one killed leaves the herd
+  (`herdFell`). Two of a kind breed while the herder works (`pastureTick`, the host's page, in the economy loop): a pair
+  has one young in `breed` days, never past the paddock's room (`pastureCap`: 8, 14, 22 head, a hen half a head).
+  `runWork` gives the ruler milk and eggs (`milk`, `egg`, a head a day, in days of food) and, from a full paddock, its
+  young as meat. Milk and eggs are new resources (`RES`, perishable, dropped in the pouch); your people eat milk, eggs and
+  meat before grain and flour (the colony's `FOOD`), and you can eat them. Enlarging at the farmhouse door
+  (`farmhouseDoor`, `enlargePen`, `penUp`, op `penup`, `pastureUpCost`) widens the paddock (`pastureR`: 6.5, 8, 9.5 m).
+  The grass keeps off the paddock and the farmhouse, not off the whole square the building stands in (`penFoot` in
+  `structFootAt`, `mdwRedo`); which beasts are led and which penned reaches friends with the mobs (`encMob`,
+  `pupEntry`). AI realms build none (it is not in `PRODUCER`).

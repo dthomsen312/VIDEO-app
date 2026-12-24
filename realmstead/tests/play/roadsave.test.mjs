@@ -49,17 +49,21 @@ test('winding roads laid over water come back from a save, and reach a friend, e
     // saved and loaded (as the site keeps a world, and as a friend joining is sent it)
     R.loadGame(JSON.parse(JSON.stringify(R.serialize())));
     const back = laid.map(L => { const c = like(L); return { n: L.length, back: c.map(x => x.length), same: c.some(x => same(x, L)) }; });
-    // sent to a friend's game as the host sends a road it lays ('rd'), laid there a slice a frame
-    const MP = R.mp.MP, L = laid[5];
-    MP.rdQ.push({ t: 'rd', i: 99999, p: L.flat().map(v => Math.round(v * 100) / 100), f: null });
-    for (let i = 0; i < 600 && (MP.rdQ.length || MP.rdJob); i++) __pump(1, 16);
-    const copies = like(L);
-    return { back, copies: copies.map(x => x.length), copiesSame: copies.filter(x => same(x, L)).length, laid: L.length };
+    // sent to a friend's game as the host sends a road it lays ('rd'), laid there a slice a frame: a road the friend has
+    // already is not laid twice (edits133, roadHave); one the friend has not is laid exactly as it was laid
+    const MP = R.mp.MP, L = laid[5], send = () => { MP.rdQ.push({ t: 'rd', i: 99999, p: L.flat().map(v => Math.round(v * 100) / 100), f: null });
+      for (let i = 0; i < 600 && (MP.rdQ.length || MP.rdJob); i++) __pump(1, 16); };
+    send(); const twice = like(L).length;
+    const k = R.roads.findIndex(x => same(x.pts.map(p => [p[0], p[1]]), L)); if (k >= 0) R.roads.splice(k, 1);
+    send(); const copies = like(L);
+    return { back, twice, copies: copies.map(x => x.length), copiesSame: copies.filter(x => same(x, L)).length, laid: L.length };
   });
   console.log(JSON.stringify(r));
   assert.ok(r.back.some(b => b.n < 600), 'some of these roads cross water (straightened as laid): ' + JSON.stringify(r.back));
   assert.deepEqual(r.back.filter(b => !b.same), [], 'roads after a save and load');
-  assert.equal(r.copiesSame, 2, 'the friend\'s copy of the road is the road (the loaded road and the copy): ' + JSON.stringify(r));
+  assert.equal(r.twice, 1, 'a road the friend has already is not laid again: ' + JSON.stringify(r));
+  assert.equal(r.copies.length, 1, 'one the friend has not is laid once: ' + JSON.stringify(r));
+  assert.equal(r.copiesSame, 1, 'the friend\'s copy of the road is the road: ' + JSON.stringify(r));
   assert.deepEqual(errors, []);
 });
 

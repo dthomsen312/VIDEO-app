@@ -3863,7 +3863,7 @@ const STRUCT={
   ruin:{name:'Ruined wall',hp:9999},
   vent:{name:'Gas vent',hp:9999},
   cave:{name:'Cave',hp:9999},
-  lumber:{name:'Lumber Camp',hp:200},mine:{name:'Mine',hp:250},cavemine:{name:'Cave Mine',hp:250},claypit:{name:'Clay Pit',hp:150},farm:{name:'Farm',hp:150},
+  lumber:{name:'Lumber Camp',hp:200},mine:{name:'Mine',hp:250},cavemine:{name:'Cave Mine',hp:250},claypit:{name:'Clay Pit',hp:150},farm:{name:'Farm',hp:150},pasture:{name:'Farmhouse',hp:220},
   kiln:{name:'Kiln',hp:250},sawmill:{name:'Sawmill',hp:250},watermill:{name:'Water Mill',hp:300},forge:{name:'Trip-hammer Forge',hp:320},mint:{name:'Mint',hp:320},
   roost:{name:'Dragon Roost',hp:900},nest:{name:'Dragon nest',hp:99999},
   barracks:{name:'Barracks',hp:420},ram:{name:'Siege Ram',hp:260},ladder:{name:'Siege Ladder',hp:60},trebuchet:{name:'Trebuchet',hp:320},
@@ -3878,7 +3878,7 @@ function waterWheel(g,z,r){
 }
 // ---- buildings at the scale of the people who use them: walls you walk between, doors you walk through ----
 // footprints (width along local x, depth along local z); the door is on the +z side unless noted
-const BSIZE={roost:[15,12],barracks:[9.5,6.5],ram:[2.6,5],ladder:[1.6,1.2],trebuchet:[5,6.5],hut:[6.6,5.6],farm:[13,17],mine:[8,11],cavemine:[7,7],lumber:[8.5,6.5],claypit:[9,9],kiln:[5.5,5.5],sawmill:[8,6],watermill:[6.5,6.5],forge:[6.5,6],mint:[5.6,5.2],market:[9.5,4.5],school:[8,7],yard:[9,9],healer:[6.5,6.5],icecut:[6.5,5.5],woodstore:[3.4,2.6],windmill:[3.4,3.4],gaswell:[3,3],campfire:[1.8,1.8]};
+const BSIZE={roost:[15,12],barracks:[9.5,6.5],ram:[2.6,5],ladder:[1.6,1.2],trebuchet:[5,6.5],hut:[6.6,5.6],farm:[13,17],pasture:[20,27],mine:[8,11],cavemine:[7,7],lumber:[8.5,6.5],claypit:[9,9],kiln:[5.5,5.5],sawmill:[8,6],watermill:[6.5,6.5],forge:[6.5,6],mint:[5.6,5.2],market:[9.5,4.5],school:[8,7],yard:[9,9],healer:[6.5,6.5],icecut:[6.5,5.5],woodstore:[3.4,2.6],windmill:[3.4,3.4],gaswell:[3,3],campfire:[1.8,1.8]};
 const footR=id=>{ const b=BSIZE[id]; return b?Math.hypot(b[0],b[1])/2:1; };
 // step inside a building and its roof lifts away so you can see the room
 
@@ -3915,7 +3915,7 @@ const CAMV={fp:false,always:false};
 try{ CAMV.always=localStorage.getItem('realmstead.fp')==='always'; }catch(e){}
 function structFootAt(x,z,pad){
   pad=pad||0;
-  for(const s of structs){ const b=BSIZE[s.type]; if(!b) continue; const dx=x-s.x, dz=z-s.z, R=Math.hypot(b[0],b[1])/2+pad; if(dx*dx+dz*dz>R*R) continue; const r=s.ry||0, lx=dx*Math.cos(r)-dz*Math.sin(r), lz=dx*Math.sin(r)+dz*Math.cos(r); if(Math.abs(lx)<b[0]/2+pad&&Math.abs(lz)<b[1]/2+pad) return s; }
+  for(const s of structs){ const b=BSIZE[s.type]; if(!b) continue; const dx=x-s.x, dz=z-s.z, R=Math.hypot(b[0],b[1])/2+pad; if(dx*dx+dz*dz>R*R) continue; if(s.type==='pasture'){ if(penFoot(s,x,z,pad)) return s; continue; } const r=s.ry||0, lx=dx*Math.cos(r)-dz*Math.sin(r), lz=dx*Math.sin(r)+dz*Math.cos(r); if(Math.abs(lx)<b[0]/2+pad&&Math.abs(lz)<b[1]/2+pad) return s; }
   return null;
 }
 function BB(){ return {P:[],R:[],cols:[],
@@ -4220,6 +4220,32 @@ function buildWorkMesh(g,s,ry){
     // a scarecrow keeps the birds off
     b.put(B,0.2,1.1,2.4,0.1,2.2,0.1,0,'#6b4f37'); b.put(B,0.2,1.6,2.4,1.4,0.08,0.08,0,'#6b4f37'); b.put(B,0.2,1.55,2.4,0.55,0.75,0.3,0,'#8a6a4a'); b.put(Ico(0.22,0),0.2,2.2,2.4,1,1,1,0,'#d9c49a'); b.put(CGEO.cone,0.2,2.45,2.4,0.4,0.3,0.4,0,'#a8884a');
     s.inner={hx:3,hz:2.2,oz:-5.6};
+  }
+  else if(t==='pasture'){
+    // (edits135) a round paddock of split rails, a gate in front and one behind by the farmhouse door; a trough and a hay
+    // rack in it; the farmhouse behind; a bigger farm adds an open cattle shed, the biggest a haystack
+    const R=pastureR(s), lv=s.lvl||1, n=2*Math.max(6,Math.round(6.283*R/4.4));
+    for(let k=0;k<n;k++){
+      const a0=(k+0.5)/n*6.283, a1=(k+1.5)/n*6.283, px=Math.sin(a0)*R, pz=Math.cos(a0)*R, qx=Math.sin(a1)*R, qz=Math.cos(a1)*R;
+      b.put(B,px,0.55,pz,0.14,1.1,0.14,0,'#6b4f37'); b.P[b.P.length-1].fence=1;
+      if((k+1)%n===0||k+1===n/2) continue;
+      const L=Math.hypot(qx-px,qz-pz), ry=Math.atan2(qx-px,qz-pz);
+      for(const y of [0.45,0.85]){ b.put(B,(px+qx)/2,y,(pz+qz)/2,0.07,0.09,L,ry,'#8a6744'); b.P[b.P.length-1].fence=1; }
+    }
+    b.put(B,R*0.5,0.28,-R*0.3,1.9,0.5,0.62,0.4,'#6b4f37'); b.put(B,R*0.5,0.535,-R*0.3,1.66,0.02,0.42,0.4,'#33474d');   // (the water just over the rim, so it shows)
+    { const hx=-R*0.5, hz=-R*0.2; for(const sx of [-0.8,0.8]) b.put(B,hx+sx,0.6,hz,0.12,1.2,0.12,0,'#5a4434'); b.put(CGEO.ball,hx,0.98,hz,0.95,0.32,0.32,0,'#a88d55'); b.put(B,hx,0.64,hz,1.8,0.08,0.6,0,'#6b4f37'); }
+    { const h=BB(); bbRoom(h,5.2,4.4,2.8,'#b59a74',{roof:'#7a5236',beams:'#5a4434'}); bbTable(h,-1.2,-0.9,0); bbBed(h,1.6,-0.7,0);
+      for(const p of h.P){ p.m.premultiply(T(0,0,PEN_HZ)); b.P.push(p); } for(const p of h.R){ p.m.premultiply(T(0,0,PEN_HZ)); b.R.push(p); }
+      for(const c of h.cols){ c.z+=PEN_HZ; b.cols.push(c); } if(h.st) for(const w of h.st){ w.z+=PEN_HZ; (b.st||(b.st=[])).push(w); } }
+    s.inner={hx:2.5,hz:2.1,oz:PEN_HZ};
+    b.put(CGEO.barrel,1.75,0,PEN_HZ+2.75,0.42,0.9,0.42,0,'#b8b2a4'); b.put(CGEO.barrel,2.35,0,PEN_HZ+2.6,0.36,0.42,0.36,0,'#8a6744');
+    if(lv>=2){ const sx=-6.6, sz=PEN_HZ+0.4;
+      for(const [x,z] of [[-1.6,-1.4],[1.6,-1.4],[-1.6,1.4],[1.6,1.4]]) b.put(B,sx+x,1.2,sz+z,0.2,2.4,0.2,0,'#5a4434');
+      b.put(B,sx,2.5,sz,3.8,0.14,3.4,0,'#7a5236'); b.put(B,sx,1.25,sz-1.45,3.4,2.5,0.12,0,'#8a6744'); b.col(sx,sz-1.45,1.7,0.1);
+      b.put(CGEO.ball,sx-0.5,0.3,sz-0.5,0.9,0.55,0.6,0,'#a88d55'); }
+    if(lv>=3){ b.put(hayGeo(),6.4,-0.1,PEN_HZ+0.6,1.5,1.7,1.5,0,'#b39556'); b.put(B,6.4,2.6,PEN_HZ+0.6,0.08,0.5,0.08,0,'#5a4434'); b.col(6.4,PEN_HZ+0.6,1.25,1.25);
+      b.put(hayGeo(),8.1,-0.1,PEN_HZ+2.3,1.0,1.15,1.0,0.6,'#a88a4e'); b.col(8.1,PEN_HZ+2.3,0.8,0.8); }
+    mdwRedo(s.x,s.z,R+3.5); { const hp=penHouseAt(s); mdwRedo(hp.x,hp.z,4); }   // the grass in the paddock grazed short, none under the house floor
   }
   else if(t==='mine'&&s.adit){
     // an adit: a timbered portal cut into the hillside, rails running out to the spoil heap below
@@ -4629,6 +4655,7 @@ function addStruct(type,x,z,o){
       if(f){ s.feat=f; s.y=f.mouth.y; }
     }
     if(!o||!o.noClear) clearArea(x,z,type==='cave'?3:BSIZE[type]?footR(type)*0.85:1.2);
+    if(type==='pasture'){ s.lvl=clamp(s.lvl|0||1,1,3); if(!o||!o.noClear){ const h=penHouseAt(s); clearArea(h.x,h.z,5); } }   // (edits135)
     if(!net.guest()&&DIG_FIRST.has(type)){ s.ry=s.face!==undefined?s.face:s.rot?Math.PI/2:0; digWorks(s); }   // (edits122) dug first
     if(type==='ladder') ladderOn(s);   // (edits124)
     buildStructMesh(s);
@@ -4670,7 +4697,7 @@ function ownerAt(x,z){
 }
 // one fire lights a whole neighbourhood; the realm grows outward through the houses and workplaces built at its edge
 const NEIGHBOURHOOD=150, DISTRICT_R=13;
-const DISTRICT_TYPES=new Set(['roost','barracks','hut','woodstore','windmill','gaswell','lumber','mine','cavemine','claypit','farm','icecut','kiln','sawmill','watermill','forge','mint','market','school','yard','healer']);
+const DISTRICT_TYPES=new Set(['roost','barracks','hut','woodstore','windmill','gaswell','lumber','mine','cavemine','claypit','farm','pasture','icecut','kiln','sawmill','watermill','forge','mint','market','school','yard','healer']);
 let claimCache={v:-1,list:[]};
 function claimCircles(){
   if(claimCache.v===claimVersion) return claimCache.list;
@@ -9603,9 +9630,9 @@ let weather={kind:'clear',until:0.3,amt:0};
 let notesList=[];
 let lastEcon=0,lastDay=0;
 const inv={};
-const RES=['wood','stone','iron','coal','clay','grain','fiber','ice','earth','silver','gold','planks','bricks','flour','steel','coins','berries','mushrooms','meat','cooked','bread'];
-const RES_COL={ice:'#bfe3f0',wood:'#9a7048',stone:'#9a9a96',iron:'#c07a4a',coal:'#3a3a3e',clay:'#b9805a',grain:'#d9b85a',fiber:'#8fb0e8',earth:'#7a5e44',silver:'#c9ced6',gold:'#e2b33a',planks:'#c79a62',bricks:'#a8553e',flour:'#efe6d0',steel:'#8ea2b8',coins:'#e8c45a',berries:'#c8383a',mushrooms:'#d8c3a0',meat:'#d88a8a',cooked:'#a9612f',bread:'#c08a4a'};
-const RES_NAME={fish:'Fish',ice:'Ice',wood:'Wood',stone:'Stone',iron:'Iron',coal:'Coal',clay:'Clay',grain:'Grain',fiber:'Flax',earth:'Dirt',silver:'Silver',gold:'Gold',planks:'Planks',bricks:'Bricks',flour:'Flour',steel:'Steel',coins:'Coins',berries:'Berries',mushrooms:'Mushrooms',meat:'Raw meat',cooked:'Cooked meat',bread:'Bread'};
+const RES=['wood','stone','iron','coal','clay','grain','fiber','ice','earth','silver','gold','planks','bricks','flour','steel','coins','berries','mushrooms','meat','cooked','bread','milk','eggs'];
+const RES_COL={ice:'#bfe3f0',wood:'#9a7048',stone:'#9a9a96',iron:'#c07a4a',coal:'#3a3a3e',clay:'#b9805a',grain:'#d9b85a',fiber:'#8fb0e8',earth:'#7a5e44',silver:'#c9ced6',gold:'#e2b33a',planks:'#c79a62',bricks:'#a8553e',flour:'#efe6d0',steel:'#8ea2b8',coins:'#e8c45a',berries:'#c8383a',mushrooms:'#d8c3a0',meat:'#d88a8a',cooked:'#a9612f',bread:'#c08a4a',milk:'#f2efe6',eggs:'#e9dcc0'};
+const RES_NAME={fish:'Fish',ice:'Ice',wood:'Wood',stone:'Stone',iron:'Iron',coal:'Coal',clay:'Clay',grain:'Grain',fiber:'Flax',earth:'Dirt',silver:'Silver',gold:'Gold',planks:'Planks',bricks:'Bricks',flour:'Flour',steel:'Steel',coins:'Coins',berries:'Berries',mushrooms:'Mushrooms',meat:'Raw meat',cooked:'Cooked meat',bread:'Bread',milk:'Milk',eggs:'Eggs'};
 // the chests of your own towns are one safe store: what you put in one you can take from any chest in any town you
 // rule, and it stays there when you fall (carried goods are lost). Food and coins stay with you
 const stash={}, STASH_KEEP=new Set(['coins','bread','cooked','berries','mushrooms','meat','fish']);
@@ -9614,7 +9641,7 @@ function stashIn(){ let n=0; for(const k of stashable()){ const q=Math.floor(inv
 function stashOut(){ let n=0; for(const k in stash){ inv[k]=(inv[k]||0)+stash[k]; n+=stash[k]; delete stash[k]; } renderRes(); floatText(n?'🧰 '+n+' things taken out':'The chest is empty'); }
 const stashText=()=>Object.keys(stash).filter(k=>stash[k]>0).slice(0,5).map(k=>stash[k]+' '+RES_NAME[k].toLowerCase()).join(', ')+(Object.keys(stash).length>5?'…':'');
 // what goods are worth when bartering
-const VALUE={fish:1.5,ice:3,wood:1,stone:1,clay:1,earth:0.3,fiber:1,grain:1.5,coal:2,iron:3,berries:1,mushrooms:1,meat:2,cooked:3,planks:2.5,bricks:3,flour:3,bread:4,steel:9,silver:6,gold:16,coins:1};
+const VALUE={fish:1.5,ice:3,wood:1,stone:1,clay:1,earth:0.3,fiber:1,grain:1.5,coal:2,iron:3,berries:1,mushrooms:1,meat:2,cooked:3,planks:2.5,bricks:3,flour:3,bread:4,steel:9,silver:6,gold:16,coins:1,milk:1.5,eggs:1.5};
 const TOOLS=['hand','hatchet','pickaxe','sword','shovel'];
 const TOOL_NAME={hand:'Bare hands',hatchet:'Stone Hatchet',pickaxe:'Stone Pickaxe',ipick:'Iron Pickaxe',sword:'Iron Sword',shovel:'Shovel'};
 // (an Iron Pickaxe is the pickaxe made of iron: inv.pickaxe 2)
@@ -9643,6 +9670,7 @@ const WORK=[
   {id:'cavemine',name:'Cave Mine',cost:{wood:50,stone:30,iron:10},slots:2,desc:'Work a cave for silver and gold. Place it at a cave mouth.'},
   {id:'claypit',name:'Clay Pit',cost:{wood:20},slots:2,desc:'Diggers gather clay. Place it on red clay flats near rivers.'},
   {id:'farm',name:'Farm',cost:{wood:20,stone:5},slots:2,desc:'Grows wheat. Best on golden fields. Water within 12 steps adds a third.'},
+  {id:'pasture',name:'Farmhouse',cost:{wood:40},slots:1,desc:'A paddock for animals you lead home. Two of a kind breed.'},
   {id:'icecut',name:'Ice Cutter',cost:{wood:25,stone:10},slots:2,desc:'Saws blocks from a frozen lake. Ice keeps food fresh and sells well in warm lands.'},
   {id:'kiln',name:'Kiln',cost:{stone:30,clay:10},slots:1,tech:'masonry',desc:'Fires clay into bricks, burning coal or wood.'},
   {id:'sawmill',name:'Sawmill',cost:{wood:40,stone:20,iron:5},slots:1,tech:'carpentry',water:true,dry:true,desc:'Saws wood into planks. Beside a river, a wheel saws faster.'},
@@ -10286,7 +10314,7 @@ function spawnAnimal(kind,x,z,extra){
 function killMob(m,byPlayer){
   if(m.kind==='dragon'&&!m.dead){ if(player.riding===m) dismountDragon(true); if(m.wild&&byPlayer===true){ give('meat',12); give('gold',6); note('The wild dragon falls. Its hoard glitters in the nest.','#d8ae57',true); } else if(m.tamed) noteTo(m.owner||MY_ID,dragonLabel(m)+' has died.','#d0614f',true); }
   if(m.dead) return;
-  workerFell(m); defenderFell(m); moraleBlow(m); if(byPlayer===true) jobKill(m);
+  workerFell(m); defenderFell(m); moraleBlow(m); herdFell(m); if(byPlayer===true) jobKill(m);
   beastDie(m); m.dead=true; m.killed=true; scene.remove(m.rig.g);
   burst(m.x,m.y+1,m.z,m.fac&&facById[m.fac]?facById[m.fac].color:'#8a2a2a',14);
   // a robbed caravan's cargo goes to whoever took it
@@ -10920,6 +10948,8 @@ function animalAI(m,dt){
   const nh=nearestHuman(m.x,m.z), P=nh.h||player, dp=nh.h?nh.d:999;
   const away=(spd,from)=>{ const a0=Math.atan2(m.x-from.x,m.z-from.z); for(const da of [0,0.6,-0.6,1.2,-1.2,1.8,-1.8]){ const gx=m.x+Math.sin(a0+da)*5, gz=m.z+Math.cos(a0+da)*5; if(da===-1.8||frozen()||groundAt(gx,gz)>-0.3||deckAt(gx,gz)>-1e8){ moveMob(m,gx,gz,spd,dt); return; } } };
   if(F.water){ fishAI(m,dt,P,dp); return; }
+  if(m.led&&ledStep(m,F,dt)) return;   // (edits135) led home, or kept in a paddock
+  if(m.pen){ penStep(m,F,dt); return; }
   if(m.kind==='horse'){
     if(m.ridden) return;
     if(m.tamed){ if(!m.home) m.home={x:m.x,z:m.z}; wander(m,m.home,4,dt,1.4); return; }
@@ -12721,7 +12751,7 @@ function expand(f,own){
   }
 }
 // food spoils overnight; carrying ice keeps it fresh (and uses up one block a day)
-const PERISH=['berries','mushrooms','meat','cooked','bread'];
+const PERISH=['berries','mushrooms','meat','cooked','bread','milk','eggs'];
 function spoilFood(){
   if(!player) return;
   const held=PERISH.reduce((a,r)=>a+(inv[r]||0),0); if(!held) return;
@@ -12998,7 +13028,7 @@ function colonyTick(){
   const C=colony, S=C.stats, works=myWorks(), vill=myVillagers();
   // feeding your people
   C.foodDebt+=vill.length*0.04*(1-0.15*S.health)+guardFood(player.fac);
-  const FOOD=[['bread',3],['cooked',2],['grain',1],['flour',1.5],['berries',0.5],['mushrooms',0.5]];
+  const FOOD=[['bread',3],['cooked',2],['milk',1],['eggs',1],['meat',1.5],['grain',1],['flour',1.5],['berries',0.5],['mushrooms',0.5]];   // (edits135) milk, eggs and meat before what keeps
   while(C.foodDebt>=1){ const f=FOOD.find(([r])=>(inv[r]||0)>0); if(!f) break; inv[f[0]]--; C.foodDebt-=f[1]; }
   C.hungry=C.foodDebt>3; if(C.foodDebt>6) C.foodDebt=6;
   const fm=C.hungry?0.5:1;
@@ -13012,6 +13042,98 @@ function colonyTick(){
 }
 // one workplace's output for one colony tick; works the same for you and for the AI kingdoms.
 // st is the store it draws from and fills (your inventory, or a kingdom's stockpile). Returns research points.
+// (edits135) the farmhouse and its paddock. A kind's young: one a pair in so many days (the herder at work); a head of room
+// each (a hen half); milk and eggs a day each, in days of food
+const HERD={sheep:{breed:1.5,head:1,milk:0.3},goat:{breed:1.5,head:1,milk:0.4},cow:{breed:2,head:1,milk:1.2},pig:{breed:1,head:1},chicken:{breed:0.5,head:0.5,egg:0.15}};
+const PEN_R=[6.5,8,9.5], PEN_CAP=[8,14,22], PEN_HZ=-12.9;
+const pastureR=s=>PEN_R[clamp((s.lvl||1)-1,0,2)];
+const pastureCap=s=>PEN_CAP[clamp((s.lvl||1)-1,0,2)];
+const herdHead=H=>{ let n=0; for(const k in H||{}) if(HERD[k]) n+=(H[k]|0)*HERD[k].head; return n; };
+const cleanHerd=h=>{ const o={}; for(const k in HERD){ const v=Math.floor(+h[k]||0); if(v>0) o[k]=Math.min(99,v); } return o; };
+const pastureUpCost=s=>(s.lvl||1)>=3?null:(s.lvl||1)===1?{wood:60,planks:20}:{wood:80,planks:40,stone:20};
+const penRy=s=>s.face!==undefined?s.face:s.rot?Math.PI/2:0;
+// you call a beast to you from a little beyond the distance it shies from you at; a led one trots after you when it falls behind
+const leadReach=m=>Math.max(2.6,((FAUNA[m.kind]||{}).shy||0)+1.2), LEAD_TROT=6.6;
+let HAYG=null; const hayGeo=()=>HAYG||(HAYG=new THREE.LatheGeometry([[0,0],[1,0],[1.04,0.3],[0.98,0.7],[0.82,1.02],[0.56,1.28],[0.24,1.44],[0,1.48]].map(p=>new THREE.Vector2(p[0],p[1])),14));
+// the ground a farmhouse takes from the grass: inside its fence, and under the farmhouse
+function penFoot(s,x,z,pad){ const dx=x-s.x, dz=z-s.z, R=pastureR(s)+pad; if(dx*dx+dz*dz<R*R) return true; const r=s.ry||0, lx=dx*Math.cos(r)-dz*Math.sin(r), lz=dx*Math.sin(r)+dz*Math.cos(r); return Math.abs(lx)<2.9+pad&&Math.abs(lz-PEN_HZ)<2.5+pad; }
+function penHouseAt(s){ const p=rotL(s.x,s.z,penRy(s),0,PEN_HZ); return {x:p[0],z:p[1]}; }
+// the farmhouse stands 12.9 m behind the paddock's middle: on dry, level ground no higher than the paddock (lower is fine,
+// its walls go down to the ground; higher, it would stand sunk in the ground), and off the road
+function penHouseBad(x,z,face){ const y0=groundAt(x,z); let lo=1e9, hi=-1e9;
+  for(const [u,v] of [[0,0],[-2.6,-2.2],[2.6,-2.2],[-2.6,2.2],[2.6,2.2]]){ const p=rotL(x,z,face||0,u,PEN_HZ+v), g=groundAt(p[0],p[1]); if(g<0.6) return true; lo=Math.min(lo,g); hi=Math.max(hi,g); }
+  const p=rotL(x,z,face||0,0,PEN_HZ); return hi-y0>0.2||lo-y0<-1.6||hi-lo>0.9||onRoad(p[0],p[1],3.6); }
+function farmhouseDoor(s){ const p=rotL(s.x,s.z,penRy(s),0,PEN_HZ+3.2); return {x:p[0],z:p[1]}; }
+const herdWorking=s=>(s.workers||[]).some(m=>!m.dead&&(m.working||timeSpeed>1&&m.job===s&&!m.threat));
+// (the host's page) every farmhouse's herd grows while its herder works, never past the paddock's room
+function pastureTick(){
+  for(const s of structs){
+    if(s.type!=='pasture'||!s.herd||!herdWorking(s)) continue;
+    const H=s.herd, B=s.bred||(s.bred={}), cap=pastureCap(s);
+    for(const k in HERD){ const c=H[k]|0; if(c<2){ B[k]=0; continue; }
+      B[k]=(B[k]||0)+Math.floor(c/2)*0.04/HERD[k].breed;
+      if(B[k]>=1-1e-9){ if(herdHead(H)+HERD[k].head<=cap+1e-9){ H[k]=c+1; B[k]=Math.max(0,B[k]-1); } else B[k]=1; } }
+  }
+}
+function penAt(x,z,fac){ if(!fac) return null; for(const s of structs) if(s.type==='pasture'&&s.fac===fac&&Math.hypot(s.x-x,s.z-z)<pastureR(s)-0.8) return s; return null; }
+function rebuildStruct(s){ const old=s.group; if(old){ scene.remove(old); old.traverse(o=>{ if(o.geometry&&o.geometry.attributes.color) o.geometry.dispose(); }); } buildStructMesh(s); }
+function penUp(s){ if(!s||s.type!=='pasture'||(s.lvl||1)>=3) return false; s.lvl=(s.lvl||1)+1; rebuildStruct(s); return true; }
+function enlargePen(s){
+  const c=pastureUpCost(s); if(!c||!hasCost(c)) return; pay(c);
+  if(net.guest()) net.req({op:'penup',id:s.id,lvl:(s.lvl||1)+1}); else penUp(s);
+  sfx('chime'); renderRes();
+}
+// leading: a beast follows whoever leads it (four at once); left 30 m behind, it is let go
+function leadBy(m,uid){
+  if(!m||m.dead||m.pen||m.led||m.fac||m.tamed||!HERD[m.kind]) return;
+  if(mobs.filter(o=>!o.dead&&o.led===uid).length>=4) return;
+  m.led=uid; m.flee=0; m.goal=null; m.fullTold=0;
+}
+function leadAnimal(m){ if(net.guest()){ net.req({op:'lead',id:m.id}); m.led=MY_ID; } else leadBy(m,MY_ID); }
+function joinHerd(s,m){
+  const H=s.herd||(s.herd={}), D=HERD[m.kind];
+  if(herdHead(H)+D.head>pastureCap(s)+1e-9){ if(!m.fullTold){ m.fullTold=1; noteTo(m.led,'The paddock is full.','#d8ae57'); } return; }
+  H[m.kind]=(H[m.kind]|0)+1; noteTo(m.led,'The '+m.kind+' joins your herd.','#d8ae57');
+  m.led=null; m.pen=s.id; m.goal=null;
+}
+function ledStep(m,F,dt){
+  const L=m.led===MY_ID?player:avByUid(m.led);
+  if(!L||L.gone||L.alive===false||Math.hypot(L.x-m.x,L.z-m.z)>30){ m.led=null; return false; }
+  const s=penAt(m.x,m.z,L.fac); if(s){ joinHerd(s,m); if(m.pen) return true; }
+  const g=Math.hypot(L.x-m.x,L.z-m.z); if(g>2.4) moveMob(m,L.x,L.z,g>6?LEAD_TROT:F.walk*1.8,dt); else m.moving=false;   // it trots to keep up with you walking (6.2 m/s), not with you running
+  return true;
+}
+// a beast of a herd grazes inside its fence; the farmhouse gone, it is free
+function penStep(m,F,dt){
+  const s=structById.get(m.pen);
+  if(!s||s.type!=='pasture'){ m.pen=0; return; }
+  const R=pastureR(s)-0.9;
+  if(m.think<=0||!m.goal){ m.think=rand(4,9); const a=Math.random()*6.283, r=R*Math.sqrt(Math.random()); m.goal={x:s.x+Math.cos(a)*r,z:s.z+Math.sin(a)*r}; }
+  if(moveMob(m,m.goal.x,m.goal.z,F.walk*0.6,dt)) m.goal=null; else if(m.stuck>1.5){ m.goal=null; m.stuck=0; }
+  const dx=m.x-s.x, dz=m.z-s.z, d=Math.hypot(dx,dz); if(d>R){ m.x=s.x+dx/d*R; m.z=s.z+dz/d*R; }
+}
+function herdFell(m){ if(!m.pen) return; const s=structById.get(m.pen); if(s&&s.herd&&(s.herd[m.kind]|0)>0){ s.herd[m.kind]--; if(!s.herd[m.kind]) delete s.herd[m.kind]; } m.pen=0; }
+// (the host's page) the herd stands in its paddock while anyone is within 110 m, as many as are kept; gone past 140 m
+function herdShow(){
+  for(const s of structs){
+    if(s.type!=='pasture') continue;
+    const near=nearestHuman(s.x,s.z).d; let shown=null; const sh=()=>shown||(shown=mobs.filter(m=>!m.dead&&m.pen===s.id));
+    if(near>140){ for(const m of sh()){ m.dead=true; scene.remove(m.rig.g); } continue; }
+    if(near>110) continue;
+    const H=s.herd||{}, R=pastureR(s)-1.2;
+    for(const k in HERD){ const want=H[k]|0, have=sh().filter(m=>m.kind===k);
+      for(let i=want;i<have.length;i++){ have[i].dead=true; scene.remove(have[i].rig.g); }
+      for(let i=have.length;i<want;i++){ const a=Math.random()*6.283, r=R*Math.sqrt(Math.random()); spawnAnimal(k,s.x+Math.cos(a)*r,s.z+Math.sin(a)*r,{pen:s.id}); } }
+  }
+}
+function herdActions(acts){   // (edits135)
+  const key=()=>['E','G','X','U','Y'].find(k=>!acts.some(a=>a.key===k));
+  let am=null, ad=1e9;
+  for(const m of mobs){ if(m.dead||!HERD[m.kind]||m.pen||m.led||m.fac||m.tamed) continue; const d=Math.hypot(m.x-player.x,m.z-player.z); if(d<ad&&d<leadReach(m)){ ad=d; am=m; } }
+  if(am&&!player.riding){ const k=key(); if(k) acts.push({key:k,label:'Lead the '+am.kind,ok:mobs.filter(m=>!m.dead&&m.led===MY_ID).length<4,run:()=>leadAnimal(am)}); }
+  const ps=player.fac&&playerRules()?structs.find(s=>s.type==='pasture'&&s.fac===player.fac&&(s.lvl||1)<3&&(()=>{ const d=farmhouseDoor(s); return Math.hypot(d.x-player.x,d.z-player.z)<3.2; })()):null;
+  if(ps){ const k=key(); if(k){ const c=pastureUpCost(ps); acts.push({key:k,label:'Enlarge the farmhouse · '+costStr(c),ok:hasCost(c),run:()=>enlargePen(ps)}); } }
+}
 function runWork(s,fm,st,S,tech){
   const n=(s.workers||[]).filter(m=>m.working||timeSpeed>1&&m.job===s&&!m.threat&&!m.dead).length*fm;   // (edits129) on its way, at fast time
   s.status=!s.workers||!s.workers.length?'No workers':n?'Working':'Workers on the way';
@@ -13034,6 +13156,12 @@ function runWork(s,fm,st,S,tech){
     case 'watermill': batch({grain:2},{flour:2*cf},reps); break;
     case 'forge': batch({iron:1,coal:1},{steel:cf},reps); break;
     case 'mint': batch({silver:1},{coins:4},reps); break;
+    case 'pasture': { const H=s.herd||{}, k=Math.min(1,n), cap=pastureCap(s), hd=herdHead(H);   // (edits135)
+      if(!hd){ s.status='No animals yet'; break; }
+      for(const kd in H){ const D=HERD[kd], c=H[kd]|0; if(!D||!c) continue;
+        if(D.milk) out('milk',D.milk*c*0.04*k); if(D.egg) out('eggs',D.egg*c*0.04*k);
+        if(c>=2&&hd+D.head>cap+1e-9) out('meat',Math.floor(c/2)*0.04/D.breed*((FAUNA[kd]&&FAUNA[kd].meat)||1)*k); }
+      s.status=hd+0.5>cap?'Paddock full':'Herding'; break; }
     case 'school': s.status='Studying'; return n*(1+0.25*S.edu);
     default: s.status='Staffed';
   }
@@ -16213,6 +16341,9 @@ function placementSpot(id){
     else if(id==='cavemine'&&!cave){ok=false;why='Stand at a cave mouth';}
     else if(id==='claypit'&&regionAt(x,z,y,moistAt(x,z),slopeAt(x,z))!==REG_CLAY&&objsNear(x,z,16).filter(o=>o.t===CLAY).length<2){ok=false;why='Needs red clay flats';}
     else if(id==='farm'&&slopeAt(x,z)>0.35){ok=false;why='Farms need flat ground';}
+    else if(id==='pasture'&&slopeAt(x,z)>0.5){ok=false;why='A paddock needs gentle ground';}
+    else if(id==='pasture'&&penHouseBad(x,z,face)){ok=false;why='The farmhouse needs level ground';}
+    else if(id==='pasture'&&onRoad(x,z,7.5)){ok=false;why='Keep the road clear';}
     else if(b.water&&!wn&&!b.dry){ok=false;why='Needs flowing river water beside it';}
   }
   if(ok&&Math.hypot(player.x-x,player.z-z)<1.2){ok=false;why='Step back';}
@@ -16355,6 +16486,8 @@ function eat(){
   else if(inv.cooked>0){ inv.cooked--; player.food=Math.min(100,player.food+30); player.hp=Math.min(100,player.hp+10); floatText('Cooked meat, warm and filling'); }
   else if(inv.berries>0){ inv.berries--; player.food=Math.min(100,player.food+8); floatText('Berries'); }
   else if(inv.mushrooms>0){ inv.mushrooms--; player.food=Math.min(100,player.food+6); floatText('Mushrooms'); }
+  else if(inv.eggs>0){ inv.eggs--; player.food=Math.min(100,player.food+12); player.hp=Math.min(100,player.hp+3); floatText('Eggs'); }   // (edits135)
+  else if(inv.milk>0){ inv.milk--; player.food=Math.min(100,player.food+10); player.hp=Math.min(100,player.hp+3); floatText('Fresh milk'); }
   else if(inv.meat>0){ inv.meat--; player.food=Math.min(100,player.food+12); hurtPlayer(4,'Raw meat turned your stomach.'); floatText('Raw meat. Cook it next time'); }
   else if(inv.fish>0){ inv.fish--; player.food=Math.min(100,player.food+10); hurtPlayer(2,'Raw fish did not sit well.'); floatText('Raw fish. Grill it at a hearth next time'); }
   else floatText('Nothing to eat');
@@ -16599,7 +16732,7 @@ function getActions(){
   { const seat=player.sit?null:stationsNear(player.x,player.z,1.7).filter(s=>s.kind==='seat'&&Math.abs(s.y-player.y)<2.2).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0];
     if((seat||player.sit)&&!player.riding&&!player.swimming){ const k=['E','G','X','U','Y'].find(k=>!acts.some(a=>a.key===k));
       if(k) acts.push({key:k,label:player.sit?'🪑 Stand up':'🪑 Sit down and rest · health '+Math.round(player.hp),ok:true,run:()=>{ if(player.sit){ const s=player.sit; player.sit=null; player.x=s.ox; player.z=s.oz; } else { player.sit={x:seat.x,z:seat.z,y:seat.y-0.4,face:seat.face!==undefined?(seat.two&&Math.sin(seat.face)*(player.x-seat.x)+Math.cos(seat.face)*(player.z-seat.z)<0?seat.face+Math.PI:seat.face):player.face,ox:player.x,oz:player.z}; player.vx=player.vz=0; floatText('🪑 Resting · move to stand up'); } }}); } }
-  cartActions(acts); duelActions(acts);
+  cartActions(acts); duelActions(acts); herdActions(acts);   // (edits135)
   return acts;
 }
 function recruit(n,arch,cost){
@@ -16693,7 +16826,7 @@ function sway(m){
 // colony.pouches (saved with the colony): {id,x,y,z,f (1: on a floor, deck or cave floor, not the land),goods,tools,eggs,
 // t,ate (a beast had it),held:null|{x,z,job}|{x,z,hide:1} (the camp or hideout that keeps it)}. What is drawn of it (its
 // mesh and glint), and a hideout's band and tents, are kept apart in POUCHRT, never in the colony.
-const POUCH_TOOLS=['hatchet','pickaxe','sword','shovel','gear','glider'], POUCH_FOOD=['bread','cooked','berries','mushrooms','meat','fish'];
+const POUCH_TOOLS=['hatchet','pickaxe','sword','shovel','gear','glider'], POUCH_FOOD=['bread','cooked','berries','mushrooms','meat','fish','milk','eggs'];
 const POUCHRT=new Map(), PCH={dry:null,line:null,t:0};
 const BEAST_A={wolf:'A wolf',bear:'A bear',tiger:'A tiger',lion:'A lion',snake:'A snake',boar:'A boar',dragon:'A dragon'};
 function pouchList(){ return colony.pouches||(colony.pouches=[]); }
@@ -17143,7 +17276,7 @@ function renderColony(){
   const C=colony, works=myWorks(), vill=myVillagers();
   if(ptab==='colony'){
     const hired=vill.filter(m=>m.hiredUntil).length, idle=vill.filter(m=>!m.job).length;
-    const food=(inv.bread||0)*3+(inv.cooked||0)*2+(inv.grain||0)+(inv.flour||0)*1.5+((inv.berries||0)+(inv.mushrooms||0))*0.5;
+    const food=(inv.bread||0)*3+(inv.cooked||0)*2+(inv.grain||0)+(inv.flour||0)*1.5+((inv.berries||0)+(inv.mushrooms||0))*0.5+(inv.milk||0)+(inv.eggs||0)+(inv.meat||0)*1.5;
     const perDay=vill.length*(1-0.15*C.stats.health);
     h+='<div class="cardx"><h3>'+esc(facById[player.fac].name)+'</h3><div class="meta">'+vill.length+' villagers'+(hired?' ('+hired+' hired)':'')+' · '+idle+' without work · '+(perDay?'food for '+(food/perDay).toFixed(1)+' days':'no mouths to feed')+(C.hungry?' · <span style="color:var(--bad)">your people are hungry and work at half pace</span>':'')+'</div></div>';
     h+='<h3>Strength</h3><div class="cards">';
@@ -18048,7 +18181,7 @@ function serialize(){
     inv:Object.assign({},inv), stash:Object.assign({},stash), spawn:spawnPt, far:FAR, great:GREAT, union:UNION,
     factions:factions.map(f=>({id:f.id,name:f.name,color:f.color,res:r2(f.res),grudge:r2(f.grudge),grudges:f.grudges,fallen:f.fallen,fallenAt:r2(f.fallenAt),standing:r2(f.standing||0),away:f.away||undefined,keyHeld:f.keyHeld||undefined,ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,lastOffer:f.lastOffer,kingDeadAt:r2(f.kingDeadAt),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,r2(v)])):undefined,tech:f.tech,foodDebt:r2(f.foodDebt||0),garrison:f.garrison===undefined?undefined:r2(f.garrison+(f.tp?0:armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0))),tp:f.tp?{army:r2((f.tp.army||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0)),archers:(f.tp.archers||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+Math.min(Math.floor(a.n),Math.floor(a.arch||0)),0)}:undefined,turned:f.turned,claim:f.claim,heirSince:f.heirSince})),
     rel:Object.keys(rel), pacts:Object.keys(pacts), embargo:Object.keys(embargo), chron:chronicle.slice(-120),
-    structs:structs.map(s=>({id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs})),
+    structs:structs.map(s=>({id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs,lvl:s.lvl,herd:s.herd})),
     cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,rv:c.rv24?1:undefined,hl:c.hl25?[c.hl25.gx,c.hl25.gz]:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
     mobs:mobs.filter(m=>!m.dead&&!m.traffic&&!m.jailed&&!m.captive&&!m.yielded&&m.kind!=='citizen'&&(m.fac||m.tamed)).map(m=>({coat:m.coat,tamed:m.tamed,owner:m.owner,kind:m.kind,fac:m.fac,x:r2(m.x),z:r2(m.z),hp:r2(m.hp),role:m.role,swayed:!!m.swayed,roll:r2(m.roll),hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom,route:m.kind==='caravan'?m.route.slice(m.idx).flat().map(v=>Math.round(v)):undefined,cargo:m.cargo,dest:m.dest,dg:m.kind==='dragon'?{col:m.col,age:r2(m.age),sex:m.sex,name:m.name,hunger:r2(m.hunger),roost:m.roost,lastLay:r2(m.lastLay),hp:r2(m.hp)}:undefined})),
     harvested, clear:clearZones.map(c=>[c.x,c.z,c.r]),
@@ -18083,7 +18216,7 @@ function loadGame(d){
   for(const f of d.factions){ const F=makeFaction(f); if(!isFounded(F)&&F.ruler==='ai'){ if(!F.stock) F.stock={wood:60,stone:40,grain:60,iron:10}; if(!F.tech) F.tech=aiTechFor(3,F.id); } }
   for(const k of d.rel||[]) rel[k]=1; pacts={}; embargo={}; for(const k of d.pacts||[]) pacts[k]=1; for(const k of d.embargo||[]) embargo[k]=1; chronicle=Array.isArray(d.chron)?d.chron.slice(-120):[];
   for(const s of d.structs){
-    const o={id:s.id,rot:s.rot,fac:s.fac,owner:s.owner,hp:s.hp,noClear:true,face:s.face,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:!!s.adit,aditZ:s.aditZ,guard:s.guard,reserve:s.reserve,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs};
+    const o={id:s.id,rot:s.rot,fac:s.fac,owner:s.owner,hp:s.hp,noClear:true,face:s.face,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:!!s.adit,aditZ:s.aditZ,guard:s.guard,reserve:s.reserve,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs,lvl:s.lvl,herd:s.herd&&typeof s.herd==='object'?cleanHerd(s.herd):undefined};
     if(WORK_IDS.has(s.type)) o.workers=[];
     if(s.type==='tower') Object.assign(o,{tier:s.tier,fuel:s.fuel,isCapital:s.isCapital,ruinName:s.ruinName||undefined});
     if(s.type==='woodstore') o.store=s.store||0;
@@ -18501,14 +18634,14 @@ function updateAnimals(){
   rigLOD();
   if(net.guest()){ squadIndex(); renderSquadChip(); return; }
   trafficT-=1.5; if(trafficT<=0){ trafficT=4; trafficTick(); }
-  absentTick(); garrisonTick(); aslTick(); raidTick(); followTick(); siegeTick(); nestTick(); roostTick();
+  absentTick(); garrisonTick(); aslTick(); raidTick(); followTick(); siegeTick(); nestTick(); roostTick(); herdShow();
   // wildlife lives around every player in the world, not only you
   const hs=[player,...net.avatars.filter(a=>!a.gone)], nH=hs.length;
   const P=hs[(Math.random()*nH)|0];
   let wild=0,hunters=0,horses=0,fish=0,farm=0;
   const night=nightAmount()>0.5||SB.w>0.5;
   for(const m of mobs){
-    if(m.dead||m.fac||m.tamed||m.pup||!FAUNA[m.kind]) continue;
+    if(m.dead||m.fac||m.tamed||m.pup||m.pen||m.led||!FAUNA[m.kind]) continue;
     let d=1e9; for(const h of hs) d=Math.min(d,Math.hypot(m.x-h.x,m.z-h.z));
     if(d>150||(m.kind==='wolf'&&!night&&d>40)){ m.dead=true; scene.remove(m.rig.g); continue; }
     if(Math.hypot(m.x-P.x,m.z-P.z)>110) continue;
@@ -18575,7 +18708,7 @@ function update(dt){
   time+=dDays; simT+=dt;   // (edits129)
   updateSeason();
   let et=Math.floor(time/0.04), guard=0;
-  while(lastEcon<et&&guard++<6){ lastEcon++; if(!guest) econTick(); colonyTick(); }
+  while(lastEcon<et&&guard++<6){ lastEcon++; if(!guest){ econTick(); pastureTick(); } colonyTick(); }
   lastEcon=et;
   const day=Math.floor(time); if(day!==lastDay){ lastDay=day; if(guest) spoilFood(); else dailyTick(day); }
   if(!guest) fuelTick(dDays);
@@ -19338,7 +19471,7 @@ function encMob(m){
   if(m.kind==='villager') e.push([m.job?m.job.id:0,m.hiredFrom||0]);
   else if(m.kind==='horse') e.push([Math.max(0,COATS.indexOf(m.coat)),m.owner||0]);
   else if(m.kind==='caravan') e.push(m.cargo||{});
-  else if(FAUNA[m.kind]) e.push([m.v|0]);
+  else if(FAUNA[m.kind]) e.push([m.v|0,m.pen||0,m.led||0]);
   else if(m.kind==='dragon') e.push([m.col,Math.round(m.y*10),Math.round((m.age||0)*10),m.flying?1:0]);
   else if(m.kind==='soldier'&&m.troop) e.push([m.lord||'',m.archer?1:0,m.slot|0]);
   return e;
@@ -19354,8 +19487,8 @@ function hostSendMobs(slow){
   }
   sendChunks({t:'mobs',ts:Math.round(performance.now())},{g:gone,a});
 }
-function structSig(s){ return (s.egg===undefined?'':s.egg)+'|'+(s.fac||'')+'|'+(s.tier===undefined?'':s.tier)+'|'+Math.round(s.hp)+'|'+(s.fuel===undefined?'':Math.round(s.fuel))+'|'+(s.isCapital?1:0)+'|'+(s.store===undefined?'':Math.round(s.store))+'|'+(s.rich===undefined?'':Math.round(s.rich))+'|'+(s.owner||'')+'|'+(s.guard?Math.round(s.guard):'')+'|'+(s.reserve||''); }
-function structUpd(s){ return {id:s.id,egg:s.egg,fac:s.fac||null,tier:s.tier,hp:Math.round(s.hp),fuel:s.fuel!==undefined?Math.round(s.fuel):undefined,isCapital:s.isCapital?1:0,store:s.store!==undefined?Math.round(s.store):undefined,rich:s.rich!==undefined?Math.round(s.rich):undefined,owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined,reserve:s.reserve||undefined}; }
+function structSig(s){ return (s.egg===undefined?'':s.egg)+'|'+(s.fac||'')+'|'+(s.tier===undefined?'':s.tier)+'|'+Math.round(s.hp)+'|'+(s.fuel===undefined?'':Math.round(s.fuel))+'|'+(s.isCapital?1:0)+'|'+(s.store===undefined?'':Math.round(s.store))+'|'+(s.rich===undefined?'':Math.round(s.rich))+'|'+(s.owner||'')+'|'+(s.guard?Math.round(s.guard):'')+'|'+(s.reserve||'')+'|'+(s.lvl||'')+'|'+(s.herd?JSON.stringify(s.herd):''); }
+function structUpd(s){ return {id:s.id,egg:s.egg,fac:s.fac||null,tier:s.tier,hp:Math.round(s.hp),fuel:s.fuel!==undefined?Math.round(s.fuel):undefined,isCapital:s.isCapital?1:0,store:s.store!==undefined?Math.round(s.store):undefined,rich:s.rich!==undefined?Math.round(s.rich):undefined,owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined,reserve:s.reserve||undefined,lvl:s.lvl||undefined,herd:s.herd||undefined}; }
 function structFull(s){ return Object.assign(structUpd(s),{type:s.type,seg:s.type==='ladder'?s.seg:undefined,x:r2(s.x),z:r2(s.z),rot:s.rot||0,ruinName:s.ruinName||undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,current:s.current,ores:s.ores,field:s.field,adit:s.adit?1:undefined,aditZ:s.aditZ}); }
 function hostSendStructs(){
   const add=[],upd=[],rm=[],cur=new Set();
@@ -19462,6 +19595,8 @@ function hostReq(d,uid){
     case 'levy': if(mine) spawnUnit('soldier',fac,+d.x||h.x,+d.z||h.z,'guard'); return;
     // (edits107) a friend's realm asks for a newcomer: counted again here, one at most every 0.12 of a day for each realm
     case 'newcomer': if(mine&&time-(F.ncT===undefined?-9:F.ncT)>=0.12&&newcomerRoom(fac,clamp(+d.h||2,2,3))>0){ F.ncT=time; newcomerCome(fac); } return;
+    case 'lead': { const m=M(d.id); if(m&&h&&Math.hypot(m.x-h.x,m.z-h.z)<leadReach(m)+2.5) leadBy(m,uid); return; }   // (edits135) (a friend seen a little late)
+    case 'penup': { const s=S(d.id); if(s&&s.type==='pasture'&&s.fac===fac&&mine&&d.lvl===(s.lvl||1)+1) penUp(s); return; }
     case 'men': if(mine){ const P=troopsOf(fac); P.army=(P.army||0)+clamp(+d.n|0,0,20); } return;
     case 'recruit': { if(!mine) return; const P=troopsOf(fac), cap=structs.filter(s=>s.type==='barracks'&&s.fac===fac).length*30, k=Math.min(clamp(+d.n|0,0,60),Math.max(0,cap-Math.floor(P.army||0)));
       if(k>0){ P.army=(P.army||0)+k; if(d.arch) P.archers=(P.archers||0)+k; } return; }
@@ -19546,7 +19681,7 @@ function applyStructFull(d){
   if(d.fac&&!facById[d.fac]){ MP.waitFac=(MP.waitFac||[]).filter(x=>x.id!==d.id).concat([d]).slice(-200); return; }
   if(structById.has(d.id)){ applyStructUpd(d); return; }
   if(!d.type||!(d.type==='tower'||STRUCT[d.type])) return;
-  const o={id:d.id,rot:d.rot,fac:d.fac,owner:d.owner,hp:d.hp,face:d.face,rich:d.rich,current:d.current,ores:d.ores,field:d.field,adit:!!d.adit,aditZ:+d.aditZ||undefined,egg:d.egg};
+  const o={id:d.id,rot:d.rot,fac:d.fac,owner:d.owner,hp:d.hp,face:d.face,rich:d.rich,current:d.current,ores:d.ores,field:d.field,adit:!!d.adit,aditZ:+d.aditZ||undefined,egg:d.egg,lvl:d.lvl|0||undefined,herd:d.herd&&typeof d.herd==='object'?cleanHerd(d.herd):undefined};
   if(WORK_IDS.has(d.type)) o.workers=[];
   if(d.type==='tower') Object.assign(o,{tier:d.tier,fuel:d.fuel,isCapital:!!d.isCapital,ruinName:d.ruinName,guard:d.guard||0,reserve:d.reserve||0});
   if(d.type==='woodstore') o.store=d.store||0;
@@ -19564,6 +19699,7 @@ function applyStructUpd(d){
   if(d.fac&&!facById[d.fac]){ MP.waitFac=(MP.waitFac||[]).filter(x=>x.id!==d.id).concat([Object.assign(structFull(s),d)]).slice(-200); return; }
   if(d.hp!==undefined) s.hp=d.hp; if(d.owner!==undefined) s.owner=d.owner; if(d.store!==undefined) s.store=d.store; if(d.rich!==undefined) s.rich=d.rich;
   if(d.egg!==undefined) s.egg=d.egg;
+  if(s.type==='pasture'){ if(d.herd&&typeof d.herd==='object') s.herd=cleanHerd(d.herd); const lv=clamp(d.lvl|0||1,1,3); if(lv!==(s.lvl||1)){ s.lvl=lv; rebuildStruct(s); } }   // (edits135)
   if(s.type==='tower'){ s.guard=d.guard||0; s.reserve=d.reserve||0; }
   const fac=d.fac&&facById[d.fac]?d.fac:null;
   if(s.type==='tower'){
@@ -19647,6 +19783,7 @@ function pupEntry(e,ts,hasTs,now,make){
     if(kind==='villager'&&ex) m.jobId=ex[0]||0;
     if(kind==='horse'&&ex){ m.owner=ex[1]||undefined; if(m.rig.saddle) m.rig.saddle.visible=m.tamed; }
     if(kind==='dragon'&&ex){ m.ty=ex[1]/10; m.age=ex[2]/10; m.flying=!!ex[3]; }
+    if(kind!=='horse'&&FAUNA[kind]&&Array.isArray(ex)){ m.pen=ex[1]||0; m.led=ex[2]||0; }   // (edits135)
     if(kind==='soldier'&&Array.isArray(ex)&&ex[0]&&!m.troop){ m.troop=true; m.lord=String(ex[0]); m.archer=!!ex[1]; m.slot=ex[2]|0; m.myTroop=m.lord===MY_ID; m.role='guard'; m.traffic=true; }
 }
 // (edits95) the host's people new to this page, made while the frame has time (edits94's share), first come first made
@@ -20076,6 +20213,8 @@ const RIC={
   meat:IC('<path d="M4 11c0-4 5-6 10-5s8 4 7 8-6 6-10 5-7-4-7-8z" fill="#e46a6a"/><path d="M7 11.500c1-2 4-3 7-2.200" stroke="#ffd0ca" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="15.500" cy="13.500" r="2.200" fill="#fbe6dc"/>'),
   cooked:IC('<path d="M14 3c4 0 7 3 7 7s-3 6-6 6l-4 4-3-3 3-4c0-4 0-10 3-10z" fill="#b86a30"/><path d="M15 6c2 0 3 1.500 3 3.500" stroke="#eaa463" stroke-width="1.800" fill="none" stroke-linecap="round"/><circle cx="7" cy="20" r="2.200" fill="#f6ead6"/><circle cx="4.600" cy="17.600" r="2" fill="#f6ead6"/>'),
   bread:IC('<path d="M2.500 14c0-5 4-8 9.500-8s9.500 3 9.500 8v3.500h-19z" fill="#d1924a"/><path d="M8 9l1.500 4M12.500 8l1 4M17 9.500l-.5 3.500" stroke="#8f5a24" stroke-width="1.700" stroke-linecap="round"/>'),
+  milk:IC('<path d="M6.500 8.500h11l-1.400 11.500H7.900z" fill="#ece7db"/><path d="M6 8.500h12" stroke="#8a6744" stroke-width="1.700" stroke-linecap="round"/><path d="M7.500 7.500c1-4.200 8-4.200 9 0" stroke="#8a6744" stroke-width="1.300" fill="none"/><path d="M7.800 12h8.400" stroke="#c7bfae" stroke-width="1"/>'),
+  eggs:IC('<ellipse cx="9" cy="14.200" rx="4.200" ry="5.300" fill="#efe3c6"/><ellipse cx="15.600" cy="13" rx="4" ry="5.100" fill="#ddc59a"/><ellipse cx="7.800" cy="12" rx="1.100" ry="1.700" fill="#fffaf0"/>'),
   fish:IC('<path d="M2 12c3-5 10-6 15-1l5-4v10l-5-4c-5 5-12 4-15-1z" fill="#7fb6d6"/><circle cx="6.500" cy="11" r="1.200" fill="#16202a"/>')};
 const resIc=k=>'<span class="ri">'+(RIC[k]||RIC.stone)+'</span>';
 // what a thing costs, each as a little picture and a number; what you are short of is marked
