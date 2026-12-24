@@ -3547,14 +3547,14 @@ function sepPass(){
   const S=SEP, H=S.head, T=S.tail;
   for(let u=0;u<S.nu;u++) H[S.used[u]]=-1; S.nu=0;
   let n=0;
-  for(const a of mobs){ if(a.dead||!a.fac||a.pose) continue;
+  for(const a of mobs){ if(a.dead||!a.fac||a.pose||a.onLad) continue;
     if(n>=S.next.length){ const c=S.next.length*2, nx=new Int32Array(c), ni=new Int32Array(c), nj=new Int32Array(c); nx.set(S.next); ni.set(S.ci); nj.set(S.cj); S.next=nx; S.ci=ni; S.cj=nj; }
     a.sepI=n; const i=Math.floor(a.x/2), j=Math.floor(a.z/2), h=sepH(i,j); S.ci[n]=i; S.cj[n]=j; S.next[n]=-1; S.m[n]=a;
     if(H[h]<0){ H[h]=n; S.used[S.nu++]=h; } else S.next[T[h]]=n;
     T[h]=n; n++; }
   for(let q=n;q<S.n;q++) S.m[q]=null; S.n=n;
   const NX=S.next, CI=S.ci, CJ=S.cj, M=S.m;
-  for(const a of mobs){ if(a.dead||!a.fac||a.pose) continue; const ci=Math.floor(a.x/2), cj=Math.floor(a.z/2);
+  for(const a of mobs){ if(a.dead||!a.fac||a.pose||a.onLad) continue; const ci=Math.floor(a.x/2), cj=Math.floor(a.z/2);
     for(let i=ci-1;i<=ci+1;i++) for(let j=cj-1;j<=cj+1;j++) for(let q=H[sepH(i,j)];q>=0;q=NX[q]){ if(CI[q]!==i||CJ[q]!==j) continue; const b=M[q];
       if(b.sepI<=a.sepI) continue; const dx=a.x-b.x,dz=a.z-b.z,d2=dx*dx+dz*dz; if(d2<0.81&&d2>0.0001){ const d=Math.sqrt(d2),p=(0.9-d)/2; a.x+=dx/d*p; a.z+=dz/d*p; b.x-=dx/d*p; b.z-=dz/d*p; } } }
   // (v152, the critic: "two hooded soldiers stand inside the stone ring ... the player's shoulder and the bald
@@ -4361,6 +4361,138 @@ function buildWorkMesh(g,s,ry){
   }
   return b;
 }
+// (edits124) the siege ladder. The owner, 20 December: "the siege ladder looks fucking terrible and it doesn't even
+// work". Set against an enemy city's wall it stands on the ground and leans on the sill of the embrasure in the middle of
+// that stretch, as long as that wall is high, and a rope from a grapnel on the inner rail comes down inside. It is worked
+// out from the stretch of wall alone (s.seg), so every page and every load sets it the same. The climber's way over it is
+// a run of slopes along the ladder's line (LADS), each 0.9 m wide; standing on one lifts you as a stair does
+const LADS=[];
+const LAD={lean:0.28,ut:0.95,ov:0.32,half:0.25,off:0.15,rope:0.25};
+// u: out from the wall's middle line (its outer face at 0.9, the breastwork's sill 0.42 to 0.9 at the top + 1.1, the walk
+// between, the inner rail at -0.82); v: along the wall from the middle of the stretch
+function ladGeo(sg,gf){
+  gf=gf||groundAt;
+  const nx=Math.sin(sg.ry), nz=Math.cos(sg.ry), tx=Math.cos(sg.ry), tz=-Math.sin(sg.ry), W=[sg.x,sg.z], T=sg.top, HT=T+1.1;
+  const at=(u,v)=>[W[0]+nx*u+tx*v,W[1]+nz*u+tz*v], g=(u,v)=>{ const p=at(u,v); return gf(p[0],p[1]); };
+  // the poles' line, and the climber's (behind the rungs), at height h; the rope's line, and the climber's on it
+  const uR=h=>LAD.ut+LAD.lean*(HT-h), uC=h=>uR(h)+LAD.off, uRo=h=>-0.95-LAD.rope*(T+0.93-h), uCi=h=>uRo(h)-LAD.off;
+  // where a line comes down to the ground (each pole stands on the ground under it)
+  const foot=(fu,v)=>{ let h=g(fu(HT-8),v); for(let i=0;i<4;i++) h=g(fu(h),v); return h; };
+  const feet=[-LAD.half,LAD.half].map(v=>{ const h=foot(uR,v); return {v,h,u:uR(h)}; });
+  const hL=foot(uC,0), hI=foot(uCi,0), hS=foot(h=>uRo(h+0.3),0)+0.3;
+  const u0=uC(hL+0.15), ui=uCi(hI+0.15), uA=u0+0.5, uE=ui-0.5;
+  // the climber's way, from outside in: onto the first rung, up to the sill, across it, down onto the walk, across, up onto
+  // the inner rail, over it to the rope, down the rope, off it
+  const P=[[uA,g(uA,0)],[u0,hL+0.15],[uC(HT),HT],[0.66,HT],[0.2,T],[-0.35,T],[-0.82,T+0.95],[uCi(T+0.6),T+0.6],[ui,hI+0.15],[uE,g(uE,0)]];
+  const fIn=Math.atan2(-nx,-nz), fOut=Math.atan2(nx,nz);
+  const L={W,n:[nx,nz],t:[tx,tz],T,HT,at,uR,feet,hS,uS:uRo(hS),segs:[],live:true,q:[],len:0,fac:null,c:null};
+  for(let i=0;i<P.length-1;i++){ const [a,ha]=P[i], [b,hb]=P[i+1], run=Math.max(0.01,a-b), sl=Math.abs(hb-ha)/run, k=i===1||i===7;
+    // (on the rungs and the rope 2 m a second up or down; elsewhere on it a careful step)
+    L.segs.push({L,u0:a,h0:ha,u1:b,h1:hb,sl,k,fc:i===1?fIn:fOut,ln:k?Math.atan(i===1?LAD.lean:LAD.rope):0,hs:k?Math.min(1.6,2/sl):Math.min(1.4,2/Math.max(sl,0.01)),ax:-nx,az:-nz});
+    L.len+=Math.hypot(run,hb-ha); }
+  // where a soldier steps onto it from outside (A) and from inside (B); its foot (the struct's place)
+  L.A=at(uA+0.6,0); L.B=at(uE-0.6,0); L.r2=(Math.max(uA,-uE)+1.5)**2; L.foot=at((feet[0].u+feet[1].u)/2,0);
+  return L;
+}
+// a ladder leaning on nothing, in its own frame (the ghost while there is no wall to set it to; a ladder without its stretch)
+let ladFreeL=null;
+function ladFree(){ if(!ladFreeL){ ladFreeL=ladGeo({x:0,z:0,ry:Math.PI,top:6.4},()=>0); ladFreeL.free=true; } return ladFreeL; }
+// its pieces, in the frame of a group at (o.x,o.y,o.z) turned by o.ry
+function ladParts(g,L,o){
+  const c=Math.cos(o.ry), s=Math.sin(o.ry), loc=(u,v,h)=>{ const p=L.at(u,v), dx=p[0]-o.x, dz=p[1]-o.z; return [dx*c-dz*s,h-o.y,dx*s+dz*c]; };
+  const stick=(geo,mat,a,b,r)=>{ const n=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]), m=addMesh(g,geo,mat,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,n,r);
+    m.quaternion.setFromUnitVectors(_gLy,_gLd.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize()); return m; };
+  const pole=matOf('#6e5136'), rung=matOf('#83633f'), iron=matOf('#3c3b3d'), hemp=matOf('#9a8459'), top=L.HT+LAD.ov;
+  // two poles, a little into the ground at their feet, thicker there (G.pole is 0.07 to 0.09 thick)
+  for(const f of L.feet) stick(G.pole,pole,loc(f.u+LAD.lean*0.06,f.v,f.h-0.06),loc(L.uR(top),f.v,top),0.62);
+  // rungs a foot apart, through the poles
+  for(let h=Math.max(L.feet[0].h,L.feet[1].h)+0.3;h<L.HT-0.04;h+=0.3) stick(CGEO.cyl8,rung,loc(L.uR(h),-0.29,h),loc(L.uR(h),0.29,h),0.024);
+  // iron hooks from the poles' tops down onto the sill
+  for(const f of L.feet) stick(CGEO.cyl8,iron,loc(L.uR(top),f.v,top),loc(0.72,f.v,L.HT+0.03),0.022);
+  if(L.free) return;
+  // inside: a grapnel over the inner rail, its rope down to a stake
+  stick(CGEO.cyl8,iron,loc(-0.74,-0.14,L.T+0.98),loc(-0.74,0.14,L.T+0.98),0.02);
+  stick(CGEO.cyl8,iron,loc(-0.74,0,L.T+0.98),loc(-0.96,0,L.T+0.92),0.02);
+  stick(CGEO.cyl8,hemp,loc(-0.96,0,L.T+0.92),loc(L.uS,0,L.hS),0.017);
+  stick(G.pole,pole,loc(L.uS+0.02,0,L.hS-0.42),loc(L.uS-0.05,0,L.hS+0.08),0.45);
+}
+// a ladder struct takes its stretch of wall (one ladder to a stretch) and lays its climber's way
+function ladderOn(s){
+  const c=Array.isArray(s.seg)&&CITIES[s.seg[0]], sg=c&&c.segs&&c.segs[s.seg[1]]; if(!sg) return;
+  const L=ladGeo(sg); L.fac=s.fac||null; L.c=c; sg.ladder=s.fac||true;
+  Object.defineProperty(s,'lad',{value:L,writable:true,configurable:true,enumerable:false});
+  LADS.push(L);
+}
+// whoever stands on the climber's way stands on it, as on a stair, if at most a short step under it: e.onLad says on which
+// part (its speed, whether it is climbed, which way a climber faces)
+function ladderAt(e,ey){
+  let best=-1e9, on=null;
+  for(const L of LADS){
+    const dx=e.x-L.W[0], dz=e.z-L.W[1]; if(dx*dx+dz*dz>L.r2) continue;
+    const v=dx*L.t[0]+dz*L.t[1]; if(v>0.45||v<-0.45) continue;
+    const u=dx*L.n[0]+dz*L.n[1];
+    for(const S of L.segs){ if(u>S.u0||u<S.u1) continue;
+      const h=S.h0+(S.h1-S.h0)*(S.u0-u)/(S.u0-S.u1);
+      if(ey>=h-0.42&&h>best){ best=h; on=S; } }
+  }
+  if(e.rig) e.onLad=on;
+  return best;
+}
+// you on it: on the rungs and the rope only up or down it (the way you face along it, at a climber's pace); elsewhere on it
+// at a careful step
+function ladSteer(e,mx,mz){
+  const S=e.onLad;
+  if(S.k){ const a=mx*S.ax+mz*S.az, k=a>0.25?1:a<-0.25?-1:0; e.vx=S.ax*k*S.hs; e.vz=S.az*k*S.hs; }
+  else { const v=Math.hypot(e.vx,e.vz); if(v>S.hs){ e.vx*=S.hs/v; e.vz*=S.hs/v; } }
+}
+// which side of a ladder's wall a spot is on (1 outside)
+const ladSide=(L,x,z)=>((x-L.W[0])*L.n[0]+(z-L.W[1])*L.n[1])>0?1:-1;
+// a soldier stopped by a city's wall: a ladder of its own side on that wall takes it over to where it is going, unless a
+// gate open to it is no further round
+function ladChoose(m,c,gx,gz){
+  let best=null, bs=1e9;
+  for(const L of LADS){ if(L.c!==c||!L.live||!m.fac||L.fac!==m.fac) continue;
+    const from=ladSide(L,m.x,m.z); if(ladSide(L,gx,gz)===from) continue;
+    const E=from>0?L.A:L.B, X=from>0?L.B:L.A, dE=Math.hypot(E[0]-m.x,E[1]-m.z), sc=dE+Math.hypot(X[0]-gx,X[1]-gz)+L.len;
+    if(dE<140&&sc<bs){ bs=sc; best={L,from}; } }
+  if(!best) return;
+  const g=cityGate(c,m,gx,gz); if(g&&(g.broken||!gateHostile(c,m))&&Math.hypot(g.x-m.x,g.z-m.z)+Math.hypot(g.x-gx,g.z-gz)<bs+10) return;
+  m.ladR={L:best.L,from:best.from,st:0,t:time+120/DAY_SEC}; m.via=null; m.nav=null;
+}
+// where a soldier on its way over a ladder heads now: null once it is done with the ladder, false while it waits its turn
+function ladStep(m,gx,gz){
+  const R=m.ladR, L=R.L;
+  if(!L.live||time>R.t){ m.ladR=null; return null; }
+  if(R.st===0){
+    if(ladSide(L,gx,gz)===R.from){ m.ladR=null; return null; }   // (where it is going is on this side after all)
+    const E=R.from>0?L.A:L.B; if(Math.hypot(E[0]-m.x,E[1]-m.z)>0.7) return E;
+    // one at a time onto it: wait while the one before is still near its foot
+    for(const o of L.q) if(o!==m&&!o.dead&&o.ladR&&o.ladR.L===L&&o.ladR.st===1&&Math.hypot(o.x-m.x,o.z-m.z)+Math.abs((o.y||0)-(m.y||0))<1.7) return false;
+    R.st=1; L.q=L.q.filter(o=>!o.dead&&o.ladR&&o.ladR.L===L); L.q.push(m);
+  }
+  const X=R.from>0?L.B:L.A; if(Math.hypot(X[0]-m.x,X[1]-m.z)<0.6){ m.ladR=null; return null; }
+  return X;
+}
+// is there footing for a ladder at this stretch: away from gates and towers, not too high, dry open ground at its foot and
+// where its rope comes down (looked at again after ten seconds)
+function ladRoom(c,sg){
+  if(sg._lr&&Math.abs(time-sg._lr.t)<10/DAY_SEC) return sg._lr.ok;
+  let ok=!c.gates.some(q=>Math.hypot(q.x-sg.x,q.z-sg.z)<9)&&!c.wtowers.some(q=>Math.hypot(q.x-sg.x,q.z-sg.z)<(q.r||2)+1.6);
+  if(ok){ const L=ladGeo(sg), S=L.segs;
+    if(L.HT-Math.min(S[0].h1,S[8].h0)>22) ok=false;
+    for(const u of [S[0].u0,S[0].u1,S[8].u0,S[8].u1]) for(const v of [-0.35,0,0.35]){ if(!ok) break; const p=L.at(u,v), h=groundAt(p[0],p[1]); if(h<-0.3||!navStep(p[0],p[1],h)) ok=false; }
+  }
+  sg._lr={t:time,ok}; return ok;
+}
+// the ghost you place it with is the ladder itself, as long as the wall it would stand against
+const LGHOST={key:null};
+function ladGhost(p,g){
+  const c=p.city>=0?CITIES[p.city]:null, sg=c&&c.segs[p.seg], key=sg?p.city+'_'+p.seg:'free';
+  if(LGHOST.key===key) return; LGHOST.key=key;
+  const tmp=new THREE.Group(); if(sg) ladParts(tmp,ladGeo(sg),{x:p.x,y:p.y,z:p.z,ry:p.face}); else ladParts(tmp,ladFree(),{x:0,y:0,z:0,ry:0});
+  const parts=[]; for(const m of tmp.children){ m.updateMatrix(); parts.push({g:m.geometry,m:m.matrix.clone(),c:m.material.color}); }
+  if(LGHOST.geo) LGHOST.geo.dispose(); LGHOST.geo=merge(parts); g.geometry=LGHOST.geo;
+}
 function buildStructMesh(s){
   const g=new THREE.Group();
   const ry=s.face!==undefined?s.face:s.rot?Math.PI/2:0;
@@ -4425,7 +4557,7 @@ function buildStructMesh(s){
     b.roof(CGEO.prismO,0,2.8,0,2.6,1.2,4.4,0,'#6b4f37'); b.put(B,0,2.75,0,2.2,0.1,4,0,'#5a4434'); b.col(0,0,1.2,2.1);
     const sw=new THREE.Group(); sw.position.set(0,2.2,0); const log=addMesh(sw,G.cyl8,matOf('#6b4f37'),0,-0.9,0.4,0.32,4.6,0.32); log.rotation.x=Math.PI/2; addMesh(sw,G.cone8,matOf('#3a3a40'),0,-0.9,2.8,0.42,0.7,0.42).rotation.x=Math.PI/2; g.add(sw); s.swing=sw;
   }
-  else if(s.type==='ladder'){ const L=7.5; for(const x of [-0.45,0.45]){ const r=addMesh(g,G.box,woodMat,x,L/2*0.94,-0.9,0.12,L,0.12); r.rotation.x=-0.33; } for(let i=0;i<10;i++){ const r=addMesh(g,G.box,woodMat,0,0.4+i*0.68,-0.75+i*0.215,0.9,0.08,0.08); } }
+  else if(s.type==='ladder'){ if(s.lad) ladParts(g,s.lad,{x:s.x,y:s.y,z:s.z,ry}); else ladParts(g,ladFree(),{x:0,y:0,z:0,ry:0}); }   // (edits124)
   else if(s.type==='trebuchet'){
     b=BB(); const B=CGEO.box;
     b.put(B,0,0.25,0,3.6,0.4,5.6,0,'#5a4434'); for(const x of [-1.3,1.3]){ b.put(B,x,2.6,0,0.3,5,0.3,0,'#5a4434'); b.put(B,x,2.2,0.9,0.22,4.4,0.22,0.35,'#5a4434'); b.put(B,x,2.2,-0.9,0.22,4.4,0.22,-0.35,'#5a4434'); }
@@ -4498,6 +4630,7 @@ function addStruct(type,x,z,o){
     }
     if(!o||!o.noClear) clearArea(x,z,type==='cave'?3:BSIZE[type]?footR(type)*0.85:1.2);
     if(!net.guest()&&DIG_FIRST.has(type)){ s.ry=s.face!==undefined?s.face:s.rot?Math.PI/2:0; digWorks(s); }   // (edits122) dug first
+    if(type==='ladder') ladderOn(s);   // (edits124)
     buildStructMesh(s);
     if(!net.guest()&&!DIG_FIRST.has(type)) digWorks(s);
     if(DISTRICT_TYPES.has(type)) claimVersion++;
@@ -4510,6 +4643,7 @@ function removeStruct(s){
   if(s.type==="tower"){ const j=towers.indexOf(s); if(j>=0) towers.splice(j,1); claimVersion++; }
   if(DISTRICT_TYPES.has(s.type)) claimVersion++;
   if(s.type==="ladder"&&Array.isArray(s.seg)){ const c=CITIES[s.seg[0]], sg=c&&c.segs[s.seg[1]]; if(sg) sg.ladder=null; }
+  if(s.lad){ s.lad.live=false; const i=LADS.indexOf(s.lad); if(i>=0) LADS.splice(i,1); }   // (edits124)
   if(s.group) scene.remove(s.group);
 }
 function clearArea(x,z,r){
@@ -4838,7 +4972,8 @@ function nearestGate(m,fac,gx,gz){
 function collideW(e,w){
   const dx=e.x-w.x, dz=e.z-w.z, br=w.br||3;
   if(dx*dx+dz*dz>br*br) return;
-  // broken walls let anyone through; city gates shut only against enemies; ladders carry their own side over
+  // broken walls let anyone through; city gates shut only against enemies; a ladder's climbers step over the battlement
+  // and the inner rail of that city's wall (edits124: the wall itself is never walked through)
   if(w.off||(w.seg&&w.seg.broken)) return;
   // gateways and road gaps in a settlement's wall are barred to animals only
   if(w.animal&&!(FAUNA[e.kind]&&!e.ridden&&!e.tamed)) return;
@@ -4857,7 +4992,7 @@ function collideW(e,w){
     }
   }
   if(w.gate){ const g=w.city.gates[w.gi]; if(!g||g.broken||!gateHostile(w.city,e)) return; if((e.x-g.x)*(g.x-w.city.x)+(e.z-g.z)*(g.z-w.city.z)<0) return; }
-  if(w.seg&&w.seg.ladder&&((e===player&&player.fac===w.seg.ladder)||e.fac===w.seg.ladder)) return;
+  if(e.lad0&&!w.seg&&w.city===e.lad0.L.c) return;
   if(w.post){ const d=Math.hypot(dx,dz), min=(w.pr||0.55)+e.r; if(d<min&&d>0.0001){ e.x=w.x+dx/d*min; e.z=w.z+dz/d*min; if(w.wall) e.blockedWall=w; } return; }
   const hx=w.hx||1.25, hz=w.hz||0.42, c=Math.cos(w.rot), s=Math.sin(w.rot);
   const lx=dx*c-dz*s, lz=dx*s+dz*c;
@@ -8858,7 +8993,7 @@ function animModel(R,walk,moving,swing,climb,dt,swim,run){
   if(R.riding||R.sitting) want='Sitting_Idle_Loop';
   else if(R.gliding) want='Jump_Loop';
   else if(swim) want=moving?'Swim_Fwd_Loop':'Swim_Idle_Loop';
-  else if(climb) want='ClimbUp_1m';
+  else if(climb){ want='ClimbUp_1m'; if(R.climbV!==undefined) ts=clamp(R.climbV/1.5,0,1.6); }   // (edits124) a metre a stroke, still when they stop
   else if(M.up){ want=R.jumped&&R.airT<0.3&&(R.vy||0)>-1?'Jump_Start':'Jump_Loop'; ts=want==='Jump_Start'?2.9:1; }
   else if(R.work&&!(moving&&M.spd>0.35)) want=R.work;   // at work: chopping, harvesting, as a loop
   // (v151, the critic: townsfolk "in a full sprint with arms flung wide, through a calm market") townsfolk walk on
@@ -8876,7 +9011,9 @@ function animModel(R,walk,moving,swing,climb,dt,swim,run){
   if(M.land){ M.land+=dt; const u=M.land/0.42, a=act('Jump_Land'); if(u>=1||M.up){ M.land=0; a.stop(); } else { if(!a.isRunning()){ a.reset(); a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.timeScale=1.9; a.play(); a.time=0.06; } const w=M.landK*Math.sin(Math.PI*Math.min(1,0.25+u*0.75))*(1-u*0.4); a.setEffectiveWeight(w); M.baseA.setEffectiveWeight(M.baseA.getEffectiveWeight()*(1-w)); } }
   M.mixer.update(dt);
   // the body leans into its speed and its turns, stretches as it springs and settles as it lands
-  if(R.lean){ const yaw=R.g.rotation.y, tr=dt>0?Math.atan2(Math.sin(yaw-(M.yw===undefined?yaw:M.yw)),Math.cos(yaw-(M.yw===undefined?yaw:M.yw)))/dt:0; M.yw=yaw; const k=Math.min(1,dt*9), sp=moving&&!swim&&!R.riding?Math.min(1,M.spd/11):0; M.bank=lerp(M.bank||0,clamp(-tr*0.045*sp,-0.2,0.2),k); M.tip=lerp(M.tip||0,M.up?clamp((R.vy||0)*-0.012,-0.05,0.16)+0.06*Math.min(1,M.spd/7):sp*0.085,k); mesh23(R,M); }
+  if(R.lean){ const yaw=R.g.rotation.y, tr=dt>0?Math.atan2(Math.sin(yaw-(M.yw===undefined?yaw:M.yw)),Math.cos(yaw-(M.yw===undefined?yaw:M.yw)))/dt:0; M.yw=yaw; const k=Math.min(1,dt*9), sp=moving&&!swim&&!R.riding?Math.min(1,M.spd/11):0; M.bank=lerp(M.bank||0,clamp(-tr*0.045*sp,-0.2,0.2),k); M.tip=lerp(M.tip||0,climb&&R.climbLean!==undefined?R.climbLean:M.up?clamp((R.vy||0)*-0.012,-0.05,0.16)+0.06*Math.min(1,M.spd/7):sp*0.085,k); mesh23(R,M); }
+  // (edits124) on a ladder or a rope the body leans with it, parallel to it; upright again after
+  else if(climb&&R.climbLean!==undefined||M.tip){ const w=climb&&R.climbLean!==undefined?R.climbLean:0; M.tip=lerp(M.tip||0,w,Math.min(1,dt*9)); if(!w&&Math.abs(M.tip)<0.003) M.tip=0; M.bank=0; mesh23(R,M); }
 }
 function mesh23(R,M){ const m=R.mesh, s=R.sc0, st=M.up?clamp((R.vy||0)*0.006,-0.02,0.05):0, la=M.land?-0.055*M.landK*Math.sin(Math.PI*Math.min(1,M.land/0.3)):0; M.st=lerp(M.st||0,st+la,0.5); m.rotation.set(M.tip,0,M.bank); m.scale.set(s*(1-M.st*0.5),s*(1+M.st),s*(1-M.st*0.5)); }
 // (v148) townsfolk near the camera wear the peasants: a pool of model figures, each lent to one of the nearest
@@ -9873,6 +10010,7 @@ function baseReset(seed){ WAR.known=null; WAR.near=false;
   for(const m of mobs) if(m.rig) scene.remove(m.rig.g);
   for(const fl of flocks) for(const b of fl.birds) scene.remove(b.g);
   if(player&&player.rig) scene.remove(player.rig.g);
+  LADS.length=0; LGHOST.key=null;   // (edits124)
   structs=[]; towers=[]; mobs=[]; vents=[]; flocks=[]; factions=[]; facById={}; outlawFac(); RAID.mem={}; RAID.live=[]; rel={}; pacts={}; embargo={}; chronicle=[]; notesList=[]; claimVersion++; duel=null; structSeq=0; structById.clear();
   for(const m of wallMeshes) scene.remove(m); wallMeshes=[]; wallGrid=new Map(); gates=[]; wallsFor=-1; wallJob=null; stairOK.clear(); if(signGroup){ scene.remove(signGroup); signGroup=null; } signFor=-1; signJob=null; lastTown=null; if(bobber){ bobber.visible=false; if(bobber.line) bobber.line.visible=false; } OLD_BIAS=false; GEN=window.__gen||26; fieldGen();
   edits.clear(); editCols.clear(); featCols.clear(); regGen.clear(); regReady.clear(); psCache.clear(); features=[]; NOFEAT=[]; blocks.clear(); blocksDirty=true; roadH.clear(); claimCache.v=-1;
@@ -10189,6 +10327,7 @@ function killRewards(kind,fac,job){
 }
 function pushOut(e,withObjs){
   e.standTop=-1e9; e.blockedBy=null;
+  if(e.onLad||e.lad0){ e.lad0=e.onLad||null; e.onLad=null; }   // (edits124) on a ladder's way a moment ago: its climber
   // the level they stand on: things far above or below (a hill over a cave, a cave under a hill) don't touch them
   const ey=e.y!==undefined?e.y:e.y0;
   if(withObjs){
@@ -10214,7 +10353,7 @@ function pushOut(e,withObjs){
   if(CITIES.length){ const L=cityColsAt(e.x,e.z); if(L) for(const w of L) collideW(e,w); }
   if(innGrid.size){ const L=innGrid.get((Math.floor(e.x/WG)+5000)*10007+(Math.floor(e.z/WG)+5000)); if(L) for(const w of L) collideW(e,w); }
   // stairs, ramps, upper floors and wall walks lift whoever stands on them
-  if(ey!==undefined){ if(rampGrid.size) rampAt(e,ey); if(CITIES.length) houseFloors(e,ey); }
+  if(ey!==undefined){ if(rampGrid.size) rampAt(e,ey); if(CITIES.length) houseFloors(e,ey); if(LADS.length){ const h=ladderAt(e,ey); if(h>e.standTop) e.standTop=h; } }
   // (the mover's own place read once, and again only after a building near enough to push them: people are objects of
   // many shapes too, and each reading was boxed)
   const SPq=structPos(), SX=SPq.x, SZ=SPq.z, SR=SPq.r, SL=SPq.list; let ex=e.x, ez=e.z, near=false;
@@ -10260,10 +10399,14 @@ function moveMob(m,gx,gz,spd,dt){
     let seen=false; for(const h of humans()) if(Math.abs(h.x-m.x)+Math.abs(h.z-m.z)<60||Math.abs(h.x-gx)+Math.abs(h.z-gz)<60){ seen=true; break; }
     if(!seen){ m.x=gx; m.z=gz; m.stuck=0; m.jam=0; m.nav=null; m.via=null; m.moving=false; return true; }
   }
+  // (edits124) over a wall by a ladder of their own side: to its foot, then up it, over and down the far side
+  const gx0=gx, gz0=gz; let ladT=null;
+  if(m.ladR){ ladT=ladStep(m,gx,gz); if(ladT===false){ m.moving=false; return false; } if(ladT){ gx=ladT[0]; gz=ladT[1]; m.nav=null; m.via=null; } }
   // walls in the way: head for the best gate first
   let via=false;
   // stuck on the way: follow a path found round the obstacle (one search a frame, only where someone can see)
-  if(m.nav){
+  if(ladT){}
+  else if(m.nav){
     const N=m.nav; if(Math.abs(N.gx-gx)+Math.abs(N.gz-gz)>3||time>N.t) m.nav=null;
     else { while(N.i<N.pts.length&&Math.hypot(N.pts[N.i].x-m.x,N.pts[N.i].z-m.z)<0.9) N.i++; if(N.i>=N.pts.length) m.nav=null; else { gx=N.pts[N.i].x; gz=N.pts[N.i].z; m.via=null; } }
   }
@@ -10271,25 +10414,28 @@ function moveMob(m,gx,gz,spd,dt){
     navBudget--; m.navCool=time+5/DAY_SEC; const close=Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<70; const n=navPath(m.x,m.z,m.y!==undefined?m.y:groundAt(m.x,m.z),gx,gz,{max:close?520:180,cell:close?1:1.5,fac:m.fac,reach:1.5});
     if(n.pts.length>1){ m.nav={pts:n.pts,i:1,gx,gz,t:time+12/DAY_SEC}; m.stuck=0; m.jam=0; } else { m.stuck=0.4; m.jam=(m.jam||0)+1; }
   }
-  if(m.via){ if(time>m.via.t||Math.hypot(m.via.x-m.x,m.via.z-m.z)<1.2) m.via=null; else { gx=m.via.x; gz=m.via.z; via=true; } }
+  if(m.via&&!ladT){ if(time>m.via.t||Math.hypot(m.via.x-m.x,m.via.z-m.z)<1.2) m.via=null; else { gx=m.via.x; gz=m.via.z; via=true; } }
   const goalX=gx, goalZ=gz;
   const dx=gx-m.x, dz=gz-m.z, d=Math.hypot(dx,dz);
   if(d<0.3){ m.moving=false; if(via){ m.via=null; return false; } return true; }
+  if(m.onLad) spd=Math.min(spd,m.onLad.hs);   // (edits124) a climber's pace
   const st=Math.min(d,spd*dt), nx=m.x+dx/d*st, nz=m.z+dz/d*st;
   m.speedNow=spd;
   const standH=deckAt(m.x,m.z)>-1e8?0:groundAt(m.x,m.z);
-  { const gN=groundAt(nx,nz); if(gN<-1.2&&gN<standH-0.01&&!frozen()&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; } }
+  { const gN=groundAt(nx,nz); if(gN<-1.2&&gN<standH-0.01&&!frozen()&&deckAt(nx,nz)<-1e8&&!m.onLad){ m.stuck+=dt; m.moving=false; return false; } }
   if(FAUNA[m.kind]&&!FAUNA[m.kind].water&&!m.ridden&&!frozen()){ const gN=groundAt(nx,nz); if(gN<-0.3&&gN<standH-0.01&&deckAt(nx,nz)<-1e8){ m.stuck+=dt; m.moving=false; return false; } }
   // cave walls and dug faces stop people as surely as cliffs
   if(m.y!==undefined&&(featAt(nx,nz)||blocks.size)&&mobFloor(nx,m.y,nz,m.r)>m.y+1.1){ m.stuck+=dt; m.moving=false; return false; }
   // nobody walks straight up a mountainside: steep ground turns them back unless they keep to a path
-  if(!featAt(nx,nz)&&m.kind!=="bird"&&deckAt(m.x,m.z)<-1e8&&deckAt(nx,nz)<-1e8){ const gN=groundAt(nx,nz); if(gN>groundAt(m.x,m.z)+0.02&&slopeAt(nx,nz)>(m.kind==="horse"||m.kind==="caravan"?MAX_RIDE:MAX_WALK)&&!onRoad(nx,nz,0.3)&&faceAhead(m.x,m.z,nx-m.x,nz-m.z)){ m.stuck+=dt; m.moving=false; return false; } }
+  if(!m.onLad&&!featAt(nx,nz)&&m.kind!=="bird"&&deckAt(m.x,m.z)<-1e8&&deckAt(nx,nz)<-1e8){ const gN=groundAt(nx,nz); if(gN>groundAt(m.x,m.z)+0.02&&slopeAt(nx,nz)>(m.kind==="horse"||m.kind==="caravan"?MAX_RIDE:MAX_WALK)&&!onRoad(nx,nz,0.3)&&faceAhead(m.x,m.z,nx-m.x,nz-m.z)){ m.stuck+=dt; m.moving=false; return false; } }
   const ox=m.x, oz=m.z; m.x=nx; m.z=nz;
   const nearP=Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<70;
   const saveY=m.y; m.y0=saveY; m.y=undefined; pushOut(m,nearP); m.y=saveY;
-  if(m.blockedWall&&!m.via){ const bw=m.blockedWall, g=bw.city?cityGate(bw.city,m,goalX,goalZ):nearestGate(m,bw.fac,goalX,goalZ); if(g) m.via={x:g.x,z:g.z,t:time+0.06}; }
+  if(m.blockedWall&&!m.ladR&&LADS.length&&m.blockedWall.city) ladChoose(m,m.blockedWall.city,gx0,gz0);
+  if(m.blockedWall&&!m.via&&!m.ladR){ const bw=m.blockedWall, g=bw.city?cityGate(bw.city,m,goalX,goalZ):nearestGate(m,bw.fac,goalX,goalZ); if(g) m.via={x:g.x,z:g.z,t:time+0.06}; }
   // pushed back by a wall: no running on the spot
   const moved=Math.hypot(m.x-ox,m.z-oz); m.face=Math.atan2(dx,dz); m.walk+=moved; m.moving=moved>st*0.3;
+  if(m.onLad&&m.onLad.k){ m.face=m.onLad.fc; m.walk+=moved*(m.onLad.sl*7.9-1); }   // (edits124) on the rungs or the rope: facing the wall, hand over hand
   if(Math.hypot(m.x-ox,m.z-oz)<st*0.3) m.stuck+=dt; else { m.stuck=Math.max(0,m.stuck-dt); if(m.stuck===0) m.jam=0; }
   return false;
 }
@@ -15986,9 +16132,10 @@ function siegeSpot(id){
     else { const ox=best.g.x-best.c.x, oz=best.g.z-best.c.z, L=Math.hypot(ox,oz); x=best.g.x+ox/L*4.2; z=best.g.z+oz/L*4.2; face=Math.atan2(-ox,-oz); city=CITIES.indexOf(best.c); }
   }
   if(ok&&id==='ladder'){
-    let best=null,bd=7; for(const c of foes) c.segs.forEach((s,si)=>{ if(s.broken||s.ladder) return; const d=Math.hypot(s.x-player.x,s.z-player.z); if(d<bd){ bd=d; best={c,s,si}; } });
-    if(!best){ ok=false; why='Stand against an enemy city wall'; }
-    else { const ox=best.s.x-best.c.x, oz=best.s.z-best.c.z, L=Math.hypot(ox,oz); x=best.s.x+ox/L*1.8; z=best.s.z+oz/L*1.8; face=Math.atan2(-ox,-oz); city=CITIES.indexOf(best.c); seg=best.si; }
+    // (edits124) the nearest stretch within 7 m with footing for it; the ladder at its middle, square to it
+    let best=null,bd=7,near=false; for(const c of foes) c.segs.forEach((s,si)=>{ if(s.broken||s.ladder) return; const d=Math.hypot(s.x-player.x,s.z-player.z); if(d<bd){ near=true; if(ladRoom(c,s)){ bd=d; best={c,s,si}; } } });
+    if(!best){ ok=false; why=near?'No footing for a ladder here':'Stand against an enemy city wall'; }
+    else { const L=ladGeo(best.s); x=L.foot[0]; z=L.foot[1]; face=Math.atan2(-L.n[0],-L.n[1]); city=CITIES.indexOf(best.c); seg=best.si; }
   }
   if(ok&&id==='trebuchet'){ const c=foes.find(c=>{ const d=Math.hypot(c.x-x,c.z-z); return d>c.R+12&&d<c.R+75; }); if(!c){ ok=false; why='Set it 15 to 75 steps outside an enemy city wall'; } else { face=Math.atan2(c.x-x,c.z-z); city=CITIES.indexOf(c); } }
   return {x:r2(x),z:r2(z),y:groundAt(x,z),rot:0,ok,why,face,cost,city,seg};
@@ -16080,8 +16227,9 @@ function buildFor(owner,fac,d){
   }
   if(id==='torch') return addStruct('tower',d.x,d.z,{fac,tier:0,owner});
   if(id==='ram'||id==='ladder'||id==='trebuchet'){
-    const s=addStruct(id,d.x,d.z,{owner,fac,face:+d.face||0,noClear:true});
-    if(id==='ladder'){ const c=CITIES[d.city], sg=c&&c.segs[d.seg]; if(sg){ sg.ladder=fac; s.seg=[d.city,d.seg]; } }
+    const sg=id==='ladder'&&Number.isInteger(d.city)&&Number.isInteger(d.seg)&&CITIES[d.city]&&CITIES[d.city].segs[d.seg];   // (edits124) its stretch of wall, before it is made
+    if(id==='ladder'&&(!sg||sg.ladder)) return null;
+    const s=addStruct(id,d.x,d.z,{owner,fac,face:+d.face||0,noClear:true,seg:sg?[d.city,d.seg]:undefined});
     return s;
   }
   const s=addStruct(id,d.x,d.z,{owner,fac,rot:d.rot,face:id==='hut'&&d.face!==undefined?+d.face:undefined,noClear:id==='gaswell'});
@@ -17906,7 +18054,7 @@ function loadGame(d){
     if(t){ t.city=c; buildTowerMesh(t); updateClaim(t,true); } buildCityMesh(c);
   }
   for(const c of CITIES) absorbStructs(c);   // (v114) a world saved with a watch-fire standing in a town's wall is put right
-  for(const s of structs) if(s.type==='ladder'&&Array.isArray(s.seg)){ const c=CITIES[s.seg[0]], sg=c&&c.segs[s.seg[1]]; if(sg) sg.ladder=s.fac; }
+  for(const s of structs) if(s.type==='ladder'&&Array.isArray(s.seg)){ const c=CITIES[s.seg[0]], sg=c&&c.segs[s.seg[1]]; if(sg){ sg.ladder=s.fac; if(!s.lad){ ladderOn(s); if(s.group) scene.remove(s.group); buildStructMesh(s); } } }   // (edits124)
   // trails: restore the network, or grow one for saves made before trails existed
   const pairs=a=>{ const o=[]; for(let i=0;i+1<a.length;i+=2) o.push([a[i],a[i+1]]); return o; };
   for(const r of d.roads||[]){ const rr=addRoad(pairs(r.p),r.f,r.m,r.h,true); if(r.k) rr.pk=r.k; }
@@ -18030,6 +18178,7 @@ function updatePlayer(dt){
   const wantX=(len>0||player.gliding)?mx*spd:0, wantZ=(len>0||player.gliding)?mz*spd:0;
   const acc=player.gliding?2.2:player.grounded||swimming?(len>0?11:14):(player.hopT>0?10:4.5);   // (steering in the air is easier than it was: 2.5 before)
   player.vx=lerp(player.vx||0,wantX,Math.min(1,dt*acc)); player.vz=lerp(player.vz||0,wantZ,Math.min(1,dt*acc)); dashStep(dt);
+  if(player.onLad&&!player.riding&&!player.gliding) ladSteer(player,mx,mz);   // (edits124)
   const sp=Math.hypot(player.vx,player.vz), px0=player.x, pz0=player.z;
   // (carried somewhere else between two moments: a coach, a boat, waking after a fall. No fall is counted across that)
   if(player.lpx!==undefined&&Math.hypot(px0-player.lpx,pz0-player.lpz)>6){ player.peakY=player.y; player.offBuilt=false; player.offJump=true; }
@@ -18044,7 +18193,7 @@ function updatePlayer(dt){
     else if(player.riding&&up&&sl>MAX_RIDE&&!(onBuilt&&g1<=player.y+0.4)){ blocked=true; player.blockedSteep=1.5; }
     // a steep face can't be walked or jumped up: only climbing gear (slowly) or a path gets you higher
     else if(up&&sl>MAX_WALK&&!swimming&&!(g1<2.4&&g0<0.8)&&!onRoad(nx,nz,0.3)&&g1>player.y+(onBuilt?0.4:-0.3)&&faceAhead(player.x,player.z,player.vx,player.vz)){ if(inv.gear>0&&player.grounded){ player.vx*=0.3; player.vz*=0.3; nx=player.x+player.vx*dt; nz=player.z+player.vz*dt; player.climbing=true; player.food-=dt*0.25; } else { const sv=slideAlong(player.x,player.z,player.vx,player.vz,Math.hypot(wantX,wantZ)); player.blockedSteep=1.5; if(sv){ player.vx=sv.vx; player.vz=sv.vz; nx=player.x+sv.vx*dt; nz=player.z+sv.vz*dt; } else blocked=true; } }
-    if(!blocked){ sweepTo(player,nx,nz); player.walk+=sp*dt*0.55; }
+    if(!blocked){ sweepTo(player,nx,nz); player.walk+=sp*dt*(player.onLad&&player.onLad.k?player.onLad.sl*4.4:0.55); }
     else { const kb=player.grounded?0.2:0.75; player.vx*=kb; player.vz*=kb; }
     player.face=Math.atan2(player.vx,player.vz); player.moving=!blocked&&sp>0.6;
     if(!blocked&&((sprint&&len>0)||player.climbing||swimming)){ player.runDist+=sp*dt; if(player.runDist>40){ player.runDist=0; addXp('athletics',1); } }
@@ -18058,10 +18207,11 @@ function updatePlayer(dt){
   // river currents carry you downstream
   if(g0<-0.3&&!frozen()&&player.y<0.2){ const fl=riverFlow(player.x,player.z); if(fl){ const k=swimming?0.75:0.3; player.x+=fl.dx*fl.speed*k*dt; player.z+=fl.dz*fl.speed*k*dt; } }
   pushOut(player,true);
+  if(player.onLad&&player.onLad.k){ player.climbing=true; player.face=player.onLad.fc; }   // (edits124) on the rungs or the rope
   // easy going: keep walking into a ledge, a step of rock or a placed block that a jump would clear, and you hop up
   // it by yourself (no hunting for the Space bar on a mountain path). Bare slopes too steep to walk stay unclimbable
   player.hopT=Math.max(0,(player.hopT||0)-dt);
-  if(len>0&&player.grounded&&!swimming&&!player.riding&&!player.sit&&!player.gliding&&Math.hypot(player.x-px0,player.z-pz0)<spd*dt*0.3) player.stallT=(player.stallT||0)+dt; else player.stallT=0;
+  if(len>0&&player.grounded&&!swimming&&!player.riding&&!player.sit&&!player.gliding&&!player.onLad&&Math.hypot(player.x-px0,player.z-pz0)<spd*dt*0.3) player.stallT=(player.stallT||0)+dt; else player.stallT=0;
   if(player.stallT>0.14){ const ax=player.x+mx*0.8, az=player.z+mz*0.8, top=mobFloor(ax,player.y+1.4,az,0.42), dh=top-player.y;
     if(dh>0.35&&dh<=1.45&&(top>groundAt(ax,az)+0.2||featAt(ax,az)||slopeAt(ax,az)<=MAX_WALK)&&!headBlocked(player.x,player.y,player.z,1.85+dh)&&navStep(ax,az,top)){ player.vy=Math.min(8.6,Math.sqrt(48*(dh+0.35))); player.grounded=false; player.jumped=true; player.hopT=0.6; player.vx=mx*spd*0.6; player.vz=mz*spd*0.6; }
     player.stallT=0; }
@@ -18735,6 +18885,7 @@ function render(dt){ rtMark(); introTick(dt);
     const want=running?(player.sit?player.sit.face:mouseDown||player.swing>0||player.build?cam.yaw:player.face):0;
     player.faceS=angLerp(player.faceS===undefined?want:player.faceS,want,dt*12); R.g.rotation.y=player.faceS;
     R.lean=true; R.air=!player.grounded&&!player.swimming&&!player.gliding&&!player.riding&&!player.sit&&!player.climbing; R.jumped=!!player.jumped; R.vy=player.vy; if(!R.onLand) R.onLand=h=>{ if(h>4) sfx('thud',clamp(h/14,0.35,1)); if(h>6) burst(player.x,player.y+0.08,player.z,'#b7a98a',h>13?12:5); if(h>13) nudge(Math.min(0.12,h*0.006)); };
+    { const S=player.onLad&&player.onLad.k?player.onLad:null; R.climbV=S?Math.hypot(player.vx,player.vz)*S.sl:undefined; R.climbLean=S?S.ln:undefined; }   // (edits124)
     animRig(R,player.walk,player.moving&&(player.grounded||player.swimming||!!R.air),player.swing,player.climbing,dt,player.swimming,(keys.ShiftLeft||keys.ShiftRight)&&player.moving);
     const tool=curTool(); for(const k in player.tools) player.tools[k].visible=k===tool&&!player.build&&!player.swimming;
     if(player.tools.pickaxe){ const pg=(inv.pickaxe||0)>=2?RG.ipick:RG.pickaxe; if(player.tools.pickaxe.geometry!==pg) player.tools.pickaxe.geometry=pg; }
@@ -18754,7 +18905,8 @@ function render(dt){ rtMark(); introTick(dt);
       // afresh each frame of play, before the models are picked and the soft patches laid; off play nothing is hidden so)
       if(R.vc){ R.vc=0; if(!player) R.g.visible=true; }
       if(player&&VCUL.on&&R.g.visible&&!R.model){ const v=m.ppl?2:vculOut(R)?1:0; if(v){ R.vc=v; R.g.visible=false; VCUL.n++; } }
-      if(R.g.visible||R.model) animRig(R,m.walk*0.55,m.moving,m.swing,false,dt,false,(m.speedNow||0)>4); else rigEase(R,m.moving,dt,(m.speedNow||0)>4);
+      const cl=!!(m.onLad&&m.onLad.k); R.climbV=cl?(m.moving?2:0):undefined; R.climbLean=cl?m.onLad.ln:undefined;   // (edits124)
+      if(R.g.visible||R.model) animRig(R,m.walk*0.55,m.moving,m.swing,cl,dt,false,(m.speedNow||0)>4); else rigEase(R,m.moving,dt,(m.speedNow||0)>4);
       rigFlash(R,m.hurt>0);
       if(m.ppl) pplFollow(m,dt);
       pplNear(m);
@@ -18767,7 +18919,7 @@ function render(dt){ rtMark(); introTick(dt);
   // placement preview
   for(const k in ghostPlace) ghostPlace[k].visible=false;
   ghostBlock.visible=false;  const BB0=player&&player.build&&BUILD.find(b=>b.id===player.build);  if((!(running&&player.alive&&BB0&&BB0.block)||BD.on&&(paused||anyOverlay()))&&(BD.on||ghostI&&ghostI.visible)) drawCancel();   // (edits123) a menu, death or another tool lets a drawing go
-  if(running&&player.alive&&BB0&&BB0.block){ blockGhostTick(BB0); }  else if(running&&player.alive&&player.build){    const p=placementSpot(player.build), g=ghostPlace[player.build];    const hgt={torch:1.3,campfire:0.2,wall:1.05,stonewall:1.15,hut:1.5,woodstore:0.6,gaswell:2.5,windmill:3.5,farm:0.15}[player.build]||1.4;    if(g){ g.visible=true; g.position.set(p.x,p.y+hgt,p.z); g.rotation.y=p.face!==undefined?p.face:p.rot?Math.PI/2:0; }    ghostMat.color.set(p.ok?0x7fd46a:0xe0614f);  }
+  if(running&&player.alive&&BB0&&BB0.block){ blockGhostTick(BB0); }  else if(running&&player.alive&&player.build){    const p=placementSpot(player.build), g=ghostPlace[player.build];    const hgt={torch:1.3,campfire:0.2,wall:1.05,stonewall:1.15,hut:1.5,woodstore:0.6,gaswell:2.5,windmill:3.5,farm:0.15,ladder:0.001}[player.build]||1.4;    if(g&&player.build==='ladder') ladGhost(p,g);    if(g){ g.visible=true; g.position.set(p.x,p.y+hgt,p.z); g.rotation.y=p.face!==undefined?p.face:p.rot?Math.PI/2:0; }    ghostMat.color.set(p.ok?0x7fd46a:0xe0614f);  }
   // where your shovel or pickaxe will bite
   const tl=running&&player.alive&&!player.build?curTool():'';  digRing.visible=false;  if(tl==='shovel'&&(player.dig==='flatten'||player.dig==='path')){ digRing.visible=true; const dp=digSpot(); digRing.position.set(dp.x,Math.max(groundAt(dp.x,dp.z),0)+0.08,dp.z); digRing.rotation.set(-Math.PI/2,0,0); const big=colony.tech.engineering?1.6:1; digRing.scale.setScalar((player.dig==='flatten'?1.8:0.9)*big); }  else if(tl==='shovel'||tl==='pickaxe'){ const a=aimRay(5.5); if(a&&!(tl==='pickaxe'&&pickTarget())){ digRing.visible=true; digRing.position.set(a.x,a.y+0.05,a.z); digRing.rotation.set(-Math.PI/2,0,0); digRing.scale.setScalar(a.block?0.5:0.85); } }
   updateProjectiles(running&&!paused?dt:0);
@@ -19162,7 +19314,7 @@ function hostSendMobs(slow){
 }
 function structSig(s){ return (s.egg===undefined?'':s.egg)+'|'+(s.fac||'')+'|'+(s.tier===undefined?'':s.tier)+'|'+Math.round(s.hp)+'|'+(s.fuel===undefined?'':Math.round(s.fuel))+'|'+(s.isCapital?1:0)+'|'+(s.store===undefined?'':Math.round(s.store))+'|'+(s.rich===undefined?'':Math.round(s.rich))+'|'+(s.owner||'')+'|'+(s.guard?Math.round(s.guard):'')+'|'+(s.reserve||''); }
 function structUpd(s){ return {id:s.id,egg:s.egg,fac:s.fac||null,tier:s.tier,hp:Math.round(s.hp),fuel:s.fuel!==undefined?Math.round(s.fuel):undefined,isCapital:s.isCapital?1:0,store:s.store!==undefined?Math.round(s.store):undefined,rich:s.rich!==undefined?Math.round(s.rich):undefined,owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined,reserve:s.reserve||undefined}; }
-function structFull(s){ return Object.assign(structUpd(s),{type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,ruinName:s.ruinName||undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,current:s.current,ores:s.ores,field:s.field,adit:s.adit?1:undefined,aditZ:s.aditZ}); }
+function structFull(s){ return Object.assign(structUpd(s),{type:s.type,seg:s.type==='ladder'?s.seg:undefined,x:r2(s.x),z:r2(s.z),rot:s.rot||0,ruinName:s.ruinName||undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,current:s.current,ores:s.ores,field:s.field,adit:s.adit?1:undefined,aditZ:s.aditZ}); }
 function hostSendStructs(){
   const add=[],upd=[],rm=[],cur=new Set();
   for(const s of structs){ cur.add(s.id); const sig=structSig(s), old=MP.sent.get(s.id); if(old===undefined) add.push(structFull(s)); else if(old!==sig) upd.push(structUpd(s)); MP.sent.set(s.id,sig); }
@@ -19325,6 +19477,7 @@ function applyStructFull(d){
   if(d.type==='ruin'){ o.len=d.len; o.h=d.h; o.noClear=true; }
   if(d.type==='treehouse'){ o.len=d.len; o.h=d.h; }
   if(d.type==='vent'||d.type==='cave'||d.type==='treehouse') o.noClear=true;
+  if(d.type==='ladder'){ o.noClear=true; if(Array.isArray(d.seg)&&d.seg.length===2&&d.seg.every(Number.isInteger)) o.seg=d.seg; }   // (edits124)
   addStruct(d.type,d.x,d.z,o);
 }
 function applyStructUpd(d){
@@ -19437,7 +19590,7 @@ function pupStep(m,dt){
   else if(d>0.001){ const k=Math.min(1,dt*7); m.x+=dx*k; m.z+=dz*k; m.walk+=d*k; }
   m.moving=m.netMoving||d>0.15; m.face=m.tface; }
   if(m.kind==="dragon"){ if(m.ty!==undefined) m.y+=(m.ty-m.y)*Math.min(1,dt*6); return; }
-  m.y=Math.max(mobFloor(m.x,m.y,m.z,m.r),frozen()?0:-0.9);
+  m.y=Math.max(mobFloor(m.x,m.y,m.z,m.r),frozen()?0:-0.9,LADS.length?ladderAt(m,m.y):-1e9);
 }
 // your villagers work where the host sent them
 function guestJobs(){
@@ -21015,7 +21168,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,dropOff,T,get last(){return report;}};
 })();
-window.realmstead={FLOWM,get pouches(){ return colony?pouchList():[]; },POUCHRT,hurtPlayer,spawnAnimal,get floats(){ return floats.map(f=>f.t); },VCUL,vnormGen,qualBench,get chunks(){ return chunks; },DECO,GLOD,get growQ(){ return growQ; },get growJob(){ return growJob; },get towerJobs(){ return towerJobs; },get signJob(){ return signJob; },signGen,CHW,farState:()=>{ const R=QUAL.lvl>=2?8:FARM.R, pcx=Math.floor(player.x/CHUNK), pcz=Math.floor(player.z/CHUNK); let pend=0, missing=0, far=0; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ if(x*x+z*z>R*R) continue; const c=chunks.get(ck(pcx+x,pcz+z)); if(c&&c.group) continue; if(!c||!c.farM){ missing++; continue; } far++; if(c.farM.pend) pend++; } return {R,pend,missing,far,q:FARM.q.length}; },PERF,applyQuality,spawnDragon,makeDragonRig,animDragon,DRAGON_FOLD,homeWall,surfOf,get bridges(){return BRIDGES;},waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,PPL_TONE,PPL_CLAY_H,PPL_FAR_H,PPL_POOL,SHP,PLOD,PPLA,GEAR,drawMap,sepPass,structPos,SPOS,pplLodTick,pplInit,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,hearthX,houseWalls,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={get LADS(){ return LADS; },FLOWM,get pouches(){ return colony?pouchList():[]; },POUCHRT,hurtPlayer,spawnAnimal,get floats(){ return floats.map(f=>f.t); },VCUL,vnormGen,qualBench,get chunks(){ return chunks; },DECO,GLOD,get growQ(){ return growQ; },get growJob(){ return growJob; },get towerJobs(){ return towerJobs; },get signJob(){ return signJob; },signGen,CHW,farState:()=>{ const R=QUAL.lvl>=2?8:FARM.R, pcx=Math.floor(player.x/CHUNK), pcz=Math.floor(player.z/CHUNK); let pend=0, missing=0, far=0; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ if(x*x+z*z>R*R) continue; const c=chunks.get(ck(pcx+x,pcz+z)); if(c&&c.group) continue; if(!c||!c.farM){ missing++; continue; } far++; if(c.farM.pend) pend++; } return {R,pend,missing,far,q:FARM.q.length}; },PERF,applyQuality,spawnDragon,makeDragonRig,animDragon,DRAGON_FOLD,homeWall,surfOf,get bridges(){return BRIDGES;},waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,PPL_TONE,PPL_CLAY_H,PPL_FAR_H,PPL_POOL,SHP,PLOD,PPLA,GEAR,drawMap,sepPass,structPos,SPOS,pplLodTick,pplInit,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,hearthX,houseWalls,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

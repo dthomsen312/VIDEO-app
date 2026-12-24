@@ -1161,3 +1161,26 @@ of the code you are about to touch; add one for each new edits file.
   is dug). The ghost is one instanced mesh (`drawGhost`), green for the blocks you can pay for, red for the rest. A hatchet
   or pickaxe breaks the block you aim at before the tree, rock or building beside it (people still first; stone still
   needs a pickaxe). `placeBlock` (a press with no draw, and the bots) sets one block as before.
+- **edits124: the siege ladder, a real ladder that works** (the owner, 20 December: "the siege ladder looks fucking
+  terrible and it doesn't even work. I need you to fix that."). Before, a fixed 7.5 m box ladder (whatever the wall's
+  height, 4.6 to 12 m) stood 1.8 m out, and a rule in `collideW` let its side through that stretch's wall body, which the
+  breastwork and inner rail still stopped: nobody got over. Now everything about a ladder is worked out from its stretch of
+  wall alone (`s.seg`, `ladGeo(sg)`), so every page and every load sets it the same: two poles on the ground leaning on the
+  sill of the embrasure in the middle of the stretch (`LAD`: 0.28 out per metre up, 0.5 m apart so they fit the crenel),
+  rungs a foot apart, iron hooks over the sill, and inside a grapnel on the inner rail with a rope down to a stake
+  (`ladParts`). Its climber's way (`LADS`, laid by `ladderOn` when the struct is made, `L.live` false when it goes) is a run
+  of slopes along the ladder's line, each 0.9 m wide: onto the first rung, up the rungs, across the sill, down onto the
+  walk, up over the inner rail, down the rope, off it. `ladderAt` (in `pushOut`, after stairs and floors) stands whoever is
+  on it at its height, as a stair does, and marks `e.onLad` for figures; a climber of a moment ago (`e.lad0`) passes that
+  city's breastwork and inner rail (colliders without `seg`) while the wall body stays solid. You on it (`ladSteer`): on
+  the rungs and the rope only up or down, the way you face along it, at 2 m a second, facing the wall, in the climbing pose
+  and leaning with what you climb (`R.climbLean`, the model's tip); elsewhere on it a careful step. Soldiers stopped by a
+  city's wall with their goal beyond it (`ladChoose`, after `pushOut` in `moveMob`) take a ladder of their own side on that
+  wall unless a gate open to them is no further round: `ladStep` leads them to its foot (A or B), one onto it at a time
+  near the foot (`L.q`), up, over and down to the far side, nav and gate detours held off meanwhile; climbers are not
+  shoved apart (`sepPass`). Where it may be set (`ladRoom`, cached ten seconds): not within 9 m of a gate or by a wall
+  tower, a wall no higher than 22 m, dry open ground at the foot and where the rope comes down; the struct stands at the
+  ladder's foot. The ghost is the ladder itself, as long as that wall (`ladGhost`). Friends are sent the stretch
+  (`structFull`/`applyStructFull` carry `seg` for a ladder), and a host's soldiers on a ladder are drawn on it on a friend's
+  page (`pupStep`). A load lays each ladder's way once that city's walls are laid (they are laid after the saved things),
+  and `baseReset` clears `LADS`. Old saves' ladders come back as the new ladder on their stretch.
