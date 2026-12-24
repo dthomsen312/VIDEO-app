@@ -9619,7 +9619,7 @@ function baseReset(seed){ WAR.known=null; WAR.near=false;
   for(const m of mobs) if(m.rig) scene.remove(m.rig.g);
   for(const fl of flocks) for(const b of fl.birds) scene.remove(b.g);
   if(player&&player.rig) scene.remove(player.rig.g);
-  structs=[]; towers=[]; mobs=[]; vents=[]; flocks=[]; factions=[]; facById={}; rel={}; pacts={}; embargo={}; chronicle=[]; notesList=[]; claimVersion++; duel=null; structSeq=0; structById.clear();
+  structs=[]; towers=[]; mobs=[]; vents=[]; flocks=[]; factions=[]; facById={}; outlawFac(); RAID.mem={}; RAID.live=[]; rel={}; pacts={}; embargo={}; chronicle=[]; notesList=[]; claimVersion++; duel=null; structSeq=0; structById.clear();
   for(const m of wallMeshes) scene.remove(m); wallMeshes=[]; wallGrid=new Map(); gates=[]; wallsFor=-1; wallJob=null; stairOK.clear(); if(signGroup){ scene.remove(signGroup); signGroup=null; } signFor=-1; signJob=null; lastTown=null; if(bobber){ bobber.visible=false; if(bobber.line) bobber.line.visible=false; } OLD_BIAS=false; GEN=window.__gen||26; fieldGen();
   edits.clear(); editCols.clear(); featCols.clear(); regGen.clear(); regReady.clear(); psCache.clear(); features=[]; NOFEAT=[]; blocks.clear(); blocksDirty=true; roadH.clear(); claimCache.v=-1;
   clearCities(); caves23Clear();
@@ -10826,7 +10826,7 @@ function damageStruct(s,dmg,byFac){
   if(s.hp>0) return;
   if(s.type==='tower'){
     if(byFac) captureTower(s,byFac);
-    else { const f=facById[s.fac]; s.fac=null; s.fuel=0; s.hp=s.maxHp*0.3; buildTowerMesh(s); updateClaim(s,true); if(f){ note('You put out a '+TIERS[s.tier].name+' of '+f.name+'.',f.color); checkFallen(f); } }
+    else { const f=facById[s.fac]; fireOut(s,f); s.fac=null; s.fuel=0; s.hp=s.maxHp*0.3; buildTowerMesh(s); updateClaim(s,true); if(f){ note('You put out a '+TIERS[s.tier].name+' of '+f.name+'.',f.color); checkFallen(f); } }
   } else {
     // taking down your own building gives back half of what it cost (to whoever built it)
     if(s.owner&&!byFac){ const b=ALLB.find(b=>b.id===s.type); if(b){ const back={}; for(const k in b.cost) back[k]=Math.floor(b.cost[k]/2); deliverTo(s.owner,back,true); } }
@@ -10861,7 +10861,7 @@ function conquer(O,N){
   gnote('⚔ '+N.name+' conquers '+O.name+' · its fires and soldiers change sides',N.color,true); chron('🏴',N.name+' conquers '+O.name,N.color);
 }
 function checkFallen(f){
-  if(!f||f.fallen||facTowers(f.id).length) return;
+  if(!f||f.fallen||f.outlaw||facTowers(f.id).length) return;
   if(f.far&&!(FAR.find(o=>o.id===f.id)||{}).built) return;   // a far realm whose city you have not yet seen still stands
   f.fallen=true; f.fallenAt=time;
   for(const o of factions) if(o!==f) delete rel[relKey(f.id,o.id)];
@@ -11177,7 +11177,7 @@ function raiseArmy(fac,from,target,n,arch,eng){
   { const E=eng||armyEngines(n,target); a.ram=E.ram|0; a.treb=E.treb|0; }
   armies.push(a); armyRoute(a,target.x,target.z);
   const T=facById[target.fac], A=facById[fac];
-  if(T&&humanRealm(T)) noteFac(T.id,'An army of '+n+' from '+A.name+ENG_WORD(a)+' marches on your '+TIERS[target.tier].name+'. Station troops there (E at the fire) or meet them in the field.','#d0614f',true);
+  if(T&&humanRealm(T)&&fac!==OUT) noteFac(T.id,'An army of '+n+' from '+A.name+ENG_WORD(a)+' marches on your '+TIERS[target.tier].name+'. Station troops there (E at the fire) or meet them in the field.','#d0614f',true);
   else if(A&&humanRealm(A)) noteFac(A.id,'Your army of '+n+' marches on the '+TIERS[target.tier].name+' of '+(T?T.name:'the enemy')+'.',A.color,true);
   else if(Math.hypot(target.x-player.x,target.z-player.z)<260) note('An army of '+A.name+' marches on '+(T?T.name:'a fire')+' nearby.',A.color);
   return a;
@@ -11265,7 +11265,98 @@ function engPosts(a){
   }
 }
 let armyT=0;
-function armyHome(a){ a.state='home'; const cap=capitalOf(a.fac); if(cap) armyRoute(a,cap.x,cap.z); }
+// ================= (edits113) raiders: outlaw warbands against a realm of several fires =================
+const RAID={mem:{},live:[]}, RAID_FIRES=2, RAID_DAY=3;
+function raidMem(fid){ return RAID.mem[fid]||(RAID.mem[fid]={won:0,lost:0,beat:{}}); }
+function raidHere(F){ return net.active?rulerHere(F):rulesFac(F.id); }
+// how well a fire is held: its guards (a kingdom's capital, its garrison), its own people at it, a town's walls
+function raidGuard(t){
+  const F=facById[t.fac];
+  let d=t.isCapital&&F&&!isFounded(F)?(F.garrison||0):(t.guard||0);
+  for(const h of humans()) if(h.fac===t.fac&&Math.hypot(h.x-t.x,h.z-t.z)<120) d+=6;
+  if(t.tier>=3) d+=2;
+  return d;
+}
+// the fire a warband goes for: the richest it can hope to take; not soon where a band was broken; the realm's greatest least
+function raidPick(F,own){
+  const M=raidMem(F.id), top=own.slice().sort((a,b)=>b.tier-a.tier)[0];
+  let best=null,bs=-1e9;
+  for(const t of own){
+    const s=(1+t.tier)/(1+raidGuard(t))-((M.beat[t.id]||0)>time?5:0)-(t===top&&own.length>1?0.8:0)+Math.random()*0.1;
+    if(s>bs){ bs=s; best=t; }
+  }
+  return best;
+}
+// where a band sets out: dry land no realm holds and no town covers, out of everyone's sight, 260-420 m from the fire
+function raidFrom(t){
+  const a0=Math.random()*6.2832;
+  for(let k=0;k<32;k++){
+    const a=a0+k*2.39996, d=260+((k*7)%5)*40, x=t.x+Math.sin(a)*d, z=t.z+Math.cos(a)*d;
+    if(groundAt(x,z)<1||ownerAt(x,z)||cityOf(x,z,30)||nearestHuman(x,z).d<200) continue;
+    return {x,z};
+  }
+  return null;
+}
+// a band's size: by the fire's worth and the realm's lands; bigger where bands were broken before
+function raidSize(F,t){
+  const M=raidMem(F.id), k=clamp(1+0.25*M.lost-0.1*M.won,0.8,2);
+  return Math.round(clamp((4+t.tier*2+facTowers(F.id).length*0.6)*k,6,30));
+}
+// a day's chance of a raid: more lands, more raids; sooner where fires were taken, later where bands were broken
+function raidChance(F,nf){
+  const M=raidMem(F.id), often=clamp(1+0.2*M.won-0.15*M.lost,0.5,1.5);
+  return Math.min(0.5,(0.12+0.05*Math.max(0,nf-RAID_FIRES))*often);
+}
+function raidDay(day){
+  if(net.guest()||day<RAID_DAY) return;
+  for(const F of factions){
+    if(F.fallen||!humanRealm(F)||!raidHere(F)) continue;
+    const all=facTowers(F.id); if(all.length<RAID_FIRES) continue;
+    const own=all.filter(t=>!t.isCapital); if(!own.length) continue;   // (never a kingdom's capital: its fall gives up the whole realm)
+    if(RAID.live.some(a=>a.raid.fac===F.id)) continue;
+    if(Math.random()>=raidChance(F,all.length)) continue;
+    const t=raidPick(F,own), from=t&&raidFrom(t);
+    if(from) raidOn(F,t,from);
+  }
+}
+const RAID_DIR=['north','north-east','east','south-east','south','south-west','west','north-west'];
+function raidOn(F,t,from){
+  outlawFac();
+  const n=raidSize(F,t), a=raiseArmy(OUT,from,t,n,Math.floor(n*0.2),{ram:0,treb:0});
+  if(!a) return null;
+  a.raid={fac:F.id,fire:t.id}; RAID.live.push(a);
+  const ang=Math.atan2(from.x-t.x,-(from.z-t.z)), dir=RAID_DIR[Math.round(((ang+6.2832)%6.2832)/0.7854)%8];
+  noteFac(F.id,'A warband of '+n+' outlaws marches on your '+TIERS[t.tier].name+' from the '+dir+'.','#d0614f',true);
+  return a;
+}
+// the end of each raid (on the host): the fire taken, or the band broken (a fire gone to someone else meanwhile teaches nothing)
+function raidTick(){
+  if(net.guest()||!RAID.live.length) return;
+  for(const a of RAID.live){
+    const t=structById.get(a.raid.fire), F=facById[a.raid.fac], M=raidMem(a.raid.fac);
+    if(t&&t.fac===OUT){ a.raid.done=true; M.won++;
+      if(F&&!rulesFac(F.id)) noteFac(F.id,'Outlaws have taken your '+TIERS[t.tier].name+'.','#d0614f',true);   // (on your own page the capture says so)
+      continue; }
+    if(!(a.gone||a.state==='home'||a.n<3)) continue;
+    a.raid.done=true;
+    if(!t||!F||t.fac!==a.raid.fac) continue;
+    M.lost++; M.beat[t.id]=time+2;
+    noteFac(F.id,'The outlaw warband at your '+TIERS[t.tier].name+' is broken.','#d8ae57',true);
+  }
+  RAID.live=RAID.live.filter(a=>!a.raid.done);
+}
+// a fire gone dark: its guards go home to their realm's host (a kingdom's to its garrison); outlaws scatter
+function fireOut(t,F){
+  const n=Math.floor(t.guard||0);
+  if(F&&n>0){
+    if(rulesFac(F.id)&&colony||net.active&&humanRealm(F)){ const P=troopsOf(F.id); P.army=(P.army||0)+n; noteFac(F.id,n+(n>1?' guards come':' guard comes')+' home from your '+TIERS[t.tier].name+'.',F.color); }
+    else if(!F.outlaw) F.garrison=(F.garrison||0)+n;
+  }
+  t.guard=0; t.reserve=0;
+}
+// what the guards at a realm's fires eat in a colony tick: half what a villager eats (a posted reserve is the host's)
+function guardFood(fid){ let n=0; for(const t of towers) if(t.fac===fid) n+=Math.max(0,(t.guard||0)-(t.reserve||0)); return n*0.02; }
+function armyHome(a){ a.state='home'; const cap=a.raid?null:capitalOf(a.fac); if(cap) armyRoute(a,cap.x,cap.z); else if(a.raid&&a.home) armyRoute(a,a.home.x,a.home.z); }
 function armyTick(dt){
   // two hostile armies that meet fight it out in the field
   for(const a of armies){
@@ -12161,7 +12252,7 @@ function setTier(t,tier){
 }
 function expand(f,own){
   // relight abandoned towers within reach first
-  for(const t of towers){ if(t.fac) continue; if(own.some(o=>Math.hypot(o.x-t.x,o.z-t.z)<90)&&!ownerAt(t.x,t.z)){ t.fac=f.id; t.fuel=TIERS[t.tier].cap*0.6; t.hp=t.maxHp*0.6; buildTowerMesh(t); updateClaim(t,true); f.res-=50; if(Math.hypot(t.x-player.x,t.z-player.z)<120) note(f.name+' relit an old '+TIERS[t.tier].name+' nearby.',f.color); return; } }
+  for(const t of towers){ if(t.fac) continue; if(own.some(o=>Math.hypot(o.x-t.x,o.z-t.z)<90)&&!ownerAt(t.x,t.z)){ t.fac=f.id; t.guard=0; t.reserve=0; t.fuel=TIERS[t.tier].cap*0.6; t.hp=t.maxHp*0.6; buildTowerMesh(t); updateClaim(t,true); f.res-=50; if(Math.hypot(t.x-player.x,t.z-player.z)<120) note(f.name+' relit an old '+TIERS[t.tier].name+' nearby.',f.color); return; } }
   // push the border toward whatever the kingdom is short of: clay, fields, ore, timber or caves
   const short=shortOf(f); let best=null, bs=-1;
   for(let k=0;k<14;k++){
@@ -12242,7 +12333,7 @@ function foundTown(f,cap){
   return false;
 }
 function dailyTick(day){
-  courtDay(); fiefDay(); farDay(day); if(GEN>=9&&!net.guest()) realmsGrow(day); powerDay();
+  courtDay(); fiefDay(); farDay(day); raidDay(day); if(GEN>=9&&!net.guest()) realmsGrow(day); powerDay();
   // an old ruler steps aside for an Heir who has served long enough
   if(player&&player.fac&&!playerRules()&&!net.active){ const F=facById[player.fac]; if(F&&rankOf(F)>=4){ if(F.heirSince===undefined) F.heirSince=day; if(day-F.heirSince>=12) becomeRuler(F,"The old ruler of "+F.name+" steps aside. The crown is yours."); } }
   spoilFood();
@@ -12465,7 +12556,7 @@ function colonyTick(){
   if(!player||!player.fac||!playerRules()) return;
   const C=colony, S=C.stats, works=myWorks(), vill=myVillagers();
   // feeding your people
-  C.foodDebt+=vill.length*0.04*(1-0.15*S.health);
+  C.foodDebt+=vill.length*0.04*(1-0.15*S.health)+guardFood(player.fac);
   const FOOD=[['bread',3],['cooked',2],['grain',1],['flour',1.5],['berries',0.5],['mushrooms',0.5]];
   while(C.foodDebt>=1){ const f=FOOD.find(([r])=>(inv[r]||0)>0); if(!f) break; inv[f[0]]--; C.foodDebt-=f[1]; }
   C.hungry=C.foodDebt>3; if(C.foodDebt>6) C.foodDebt=6;
@@ -12580,7 +12671,7 @@ const OUT='outlaws';
 const TOWN_KIND={coach:{icon:'🚌',name:'Coach house · travel to towns you know, hire a horse'},board:{icon:'📜',name:'Notice board · jobs, bounties, tournaments'},market:{icon:'⚖',name:'Trading post · buy and sell'},bank:{icon:'🏦',name:'Bank · savings and loans'}};
 // what a job has out in the world right now (its outlaws, its camp): kept apart so saves stay small
 const JOBRT=new Map(), JR=j=>{ let r=JOBRT.get(j.id); if(!r) JOBRT.set(j.id,r={}); return r; };
-function outlawFac(){ if(!facById[OUT]) facById[OUT]={id:OUT,name:'Outlaws',color:'#4a3e34',res:{},stock:{},tech:{},garrison:0,standing:0,grudges:{},outlaw:true}; return facById[OUT]; }
+function outlawFac(){ if(!facById[OUT]) facById[OUT]={id:OUT,name:'Outlaws',color:'#4a3e34',res:{},stock:{},tech:{},garrison:0,standing:0,grudges:{},outlaw:true,col3:new THREE.Color('#4a3e34')}; return facById[OUT]; }
 const HUNT_ICON={wolf:'🐺',bear:'🐻',tiger:'🐅',lion:'🦁',snake:'🐍',boar:'🐗'};
 const JOB_ICON={deliver:'📦',hunt:'🐺',bandits:'⚔',bounty:'🎯',gather:'🧺',tourney:'🏆',race:'🐎',envoy:'✉',joust:'🛡',rescue:'🔓',escort:'🛒',lost:'✨'};
 const GOODS=['wood','stone','iron','coal','grain','fiber','meat','bread','planks','bricks','silver','gold','fish','steel','clay'];
@@ -15425,10 +15516,11 @@ function aggression(fid,m){ aggressionBy(player,fid,m); }
 // h struck at kingdom fid: a realm's ruler goes to war, anyone else earns a grudge
 function aggressionBy(h,fid,m){
   if(h===player&&m&&duel&&duel.king===m) return;
-  if(!fid||fid===h.fac||fid==='outlaws') return;
-  const f=facById[fid]; if(!f) return;
+  if(!fid||fid===h.fac) return;
   const uid=h===player?MY_ID:h.uid;
-  if(m&&!net.guest()){ const ft=aslFire(m); if(ft&&ft.fac===fid) aslOpen(ft,uid); }   // (edits112)
+  if(m&&!net.guest()){ const ft=aslFire(m); if(ft&&ft.fac===fid) aslOpen(ft,uid); }   // (edits112; edits113: an outlaw hold's too)
+  if(fid==='outlaws') return;
+  const f=facById[fid]; if(!f) return;
   if(h.fac&&facById[h.fac]&&(h===player?playerRules():facById[h.fac].ruler===uid)){ if(!atWar(h.fac,fid)){ setWar(h.fac,fid,true,true); noteTo(uid,'You struck at '+f.name+'. Your realm is now at war with them.','#d0614f',true); if(net.active) gnote(facById[h.fac].name+' is now at war with '+f.name+'.','#d0614f'); } return; }
   if(h.fac&&atWar(h.fac,fid)) return;
   if(grudgeOf(f,uid)<time) noteTo(uid,f.name+' will remember this.',f.color);
@@ -15933,7 +16025,7 @@ function relight(t){
   note('🔥 '+TIERS[t.tier].name+' relit · '+(playerRules()?'your land':'land for '+facById[player.fac].name)+' · keep it fed',facById[player.fac].color,true);
 }
 function relightFor(t,owner,fac){
-  t.fac=fac; t.fuel=Math.min(TIERS[t.tier].cap,10); t.hp=Math.max(t.hp,t.maxHp*0.5); t.owner=owner;
+  t.fac=fac; t.guard=0; t.reserve=0; t.fuel=Math.min(TIERS[t.tier].cap,10); t.hp=Math.max(t.hp,t.maxHp*0.5); t.owner=owner;
   buildTowerMesh(t); updateClaim(t,true);
   if(t.tier>=1&&!net.guest()) linkTown(t);
 }
@@ -15986,7 +16078,7 @@ function startDuel(F,king){
 function sabotage(t){
   const F=facById[t.fac];
   const seen=mobs.some(m=>!m.dead&&!m.swayed&&m.fac===F.id&&(m.kind==='soldier'||m.kind==='king')&&Math.hypot(m.x-player.x,m.z-player.z)<16)&&Math.random()<0.45;
-  t.fac=null; t.fuel=0; buildTowerMesh(t); updateClaim(t,true);
+  fireOut(t,F); t.fac=null; t.fuel=0; buildTowerMesh(t); updateClaim(t,true);
   if(seen){ player.fac=null; F.standing=0; setGrudge(F,MY_ID,time+2); setRigColors(player.rig,null); note('You were seen dousing the fire. '+F.name+' casts you out and hunts you.',F.color,true); }
   else { note('The fire is out and no one saw. The land around it lies open.',F.color); checkFallen(F); }
 }
@@ -17614,7 +17706,7 @@ function updateAnimals(){
   rigLOD();
   if(net.guest()){ squadIndex(); renderSquadChip(); return; }
   trafficT-=1.5; if(trafficT<=0){ trafficT=4; trafficTick(); }
-  absentTick(); garrisonTick(); aslTick(); followTick(); siegeTick(); nestTick(); roostTick();
+  absentTick(); garrisonTick(); aslTick(); raidTick(); followTick(); siegeTick(); nestTick(); roostTick();
   // wildlife lives around every player in the world, not only you
   const hs=[player,...net.avatars.filter(a=>!a.gone)], nH=hs.length;
   const P=hs[(Math.random()*nH)|0];
@@ -17665,7 +17757,7 @@ function fuelTick(dtDays){
       const F=facById[t.fac];
       if(t.fac===player.fac) note('Your '+T.name+' has gone out. Its land is no longer yours.',F.color,true);
       else if(humanRealm(F)) noteFac(t.fac,'Your '+T.name+' has gone out. Its land is no longer yours.',F.color,true);
-      t.fac=null; buildTowerMesh(t); updateClaim(t,true); checkFallen(F);
+      fireOut(t,F); t.fac=null; buildTowerMesh(t); updateClaim(t,true); checkFallen(F);
     } else {
       updateClaim(t);
       if(humanRealm(facById[t.fac])&&t.fuel<T.cap*0.25&&!lowFuelWarned.has(t)){ lowFuelWarned.add(t); noteFac(t.fac,'Your '+T.name+' is burning low. Its claim is shrinking. Add wood (E).',facById[t.fac].color); }
@@ -20316,7 +20408,7 @@ window.realmstead={VCUL,vnormGen,qualBench,get chunks(){ return chunks; },DECO,G
   get cities(){return CITIES;}, cityTick, cityPave, cityOf, cityRoute,
   earthAt, get featCols(){return featCols;}, get rampGrid(){return rampGrid;}, get BIGMAP(){return BIGMAP;}, setTierFn:(t,k)=>setTier(t,k), growCity, spawnAnimal, FAUNA, VARIANTS, spawnDragon, takeEgg, mountDragon, feedDragon, get keys(){return keys;}, get armies(){return armies;}, raiseArmy, towerHeld, recruit, giveOrder, runScheme, SCHEMES, attemptCoup, get colonyRef(){return colony;}, get peaks(){return peaks;}, mountainPath, findPeaks, scene, get renderer(){return renderer;}, primary, digAim, placeBlock, aimRay, blocks, carve, get features(){return features;}, floorAt, solidAt, featAt, claimCircles, TIERS, setTier, roadH, edits, mobFloor, BSIZE, buildFor, trafficTick:()=>typeof trafficTick==="function"&&trafficTick(),
   MP, net, saveWorld, gather, attackMob, hitStruct, strikePlayer, upgradeTower, fuelTower, get notes(){return notesList.map(n=>n.text);}, get MY_ID(){return MY_ID;}, get MY_REALM(){return MY_REALM;}, structById, setWar, atWar, hostReq,
-  realmGoods, goodsLine, BIGMAP, get DECO(){ return DECO; }, get NEWC(){ return NEWC; }, get ASL(){ return ASL; }, econTick, get chunks(){ return chunks; }, openTown, cartState, buyCart, crateDo, crateGoods, trailSearch, summitRoute, FOOT, footBands, setFolkFar:v=>{FOLK_FAR=v;}, townLines, get SND(){ return SND; }, get MUS(){ return MUS; }, sfx, sndTick, musSet, onPeerMsg, get MP(){ return MP; }, get pvpDuel(){ return pvpDuel; }, get net(){ return net; }, FRAME_MS, QUAL, qualityTick, get weather(){ return weather; }, PAINTU, SEE, paveOne, duelTick, roadHAt:(x,z)=>roadH.get(gk(Math.round(x/CELL),Math.round(z/CELL)))||null, CELL,
+  realmGoods, goodsLine, BIGMAP, get DECO(){ return DECO; }, get NEWC(){ return NEWC; }, get ASL(){ return ASL; }, econTick, get RAID(){ return RAID; }, raidDay, raidOn, raidFrom, raidTick, raidPick, raidSize, raidChance, armyTick, fuelTick, get chunks(){ return chunks; }, openTown, cartState, buyCart, crateDo, crateGoods, trailSearch, summitRoute, FOOT, footBands, setFolkFar:v=>{FOLK_FAR=v;}, townLines, get SND(){ return SND; }, get MUS(){ return MUS; }, sfx, sndTick, musSet, onPeerMsg, get MP(){ return MP; }, get pvpDuel(){ return pvpDuel; }, get net(){ return net; }, FRAME_MS, QUAL, qualityTick, get weather(){ return weather; }, PAINTU, SEE, paveOne, duelTick, roadHAt:(x,z)=>roadH.get(gk(Math.round(x/CELL),Math.round(z/CELL)))||null, CELL,
   step:(n,dt)=>{ dt=dt||1/30; for(let i=0;i<n;i++){ if(running&&(!paused||net.active)) update(dt); if(net.active) mpTick(dt); if(i%10===9||i===n-1) render(dt); } }};
 // ---- local profiling: add ?prof to the address to time each part of a frame (window.realmsteadProf) ----
 if(/[?&]prof\b/.test(location.search)){

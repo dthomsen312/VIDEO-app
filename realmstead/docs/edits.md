@@ -991,3 +991,23 @@ of the code you are about to touch; add one for each new edits file.
   and standing at it, for a realm they rule). While its guards stand it names them (`heldWhy`: "Its 1 guard still holds this
   fire."). A friend's page is sent each realm's garrison (`facSync`): it kept the count it loaded with. Nothing saved: a
   fight lapses with a load or a new host.
+- `edits113.py` is many settlements, held while you can keep them and defend them (the owner, 24 December: "I also want
+  people to be able to build multiple settlements, so long as they can upkeep them and defend them from other players and
+  random crusaders and attackers. Then they should be able to have as many lands as they want"). Raiders: once a realm
+  holds two fires or more (from the third day, while its ruler is in the world: `raidHere`), a warband of outlaws now and
+  then sets out against it from the wilds (`raidDay` on the host's day, `raidFrom`: dry land no realm holds, out of
+  everyone's sight, 260-420 m from the fire), in the open, the war bar counting it down: the more fires, the more often
+  (`raidChance`). It goes for the fire it can hope to take (`raidPick`: worth over defence, `raidGuard`; the realm's
+  greatest fire least, never a kingdom's capital, a fire where a band was broken not for two days) with a band sized to the
+  fire and the realm's lands (`raidSize`, 6 to 30). An unguarded fire falls (the army's siege) and outlaws hold it and its
+  land with guards of their own, until someone cuts them down in one life (the fight for it opens as at any fire:
+  `aggressionBy`) and takes it back. What the outlaws learn of a realm is kept (`RAID.mem`, cleared with each world): a
+  band broken there makes the next bigger but slower to come, a fire taken the next sooner (`raidTick` reads each raid's
+  end from `RAID.live`, for an army that dies is gone from `armies` in the same tick). The warband walks home to the wilds
+  (`armyHome`); its own word replaces the army's ("A warband of N outlaws marches on your Hearth from the north-east"); a
+  friend is told when one of their fires is taken. A fire that goes out (burnt down, put out, doused: `fireOut`) sends its
+  guards home to their realm's host, or a kingdom's to its garrison, outlaws scatter, and a fire lit again or taken up by
+  a kingdom has no guards from before (whoever relit one inherited them). The guards at your fires eat from your stores,
+  half what a villager eats (`guardFood`; a reserve posted while you are away is not counted). The outlaws are known on
+  every page from a world's start (`outlawFac` at the reset: a friend's page held back an outlaw hold's every change and
+  dropped an outlaw warband from its war bar), with a colour for their land (`col3`), and never fall (`checkFallen`).
