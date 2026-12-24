@@ -1311,3 +1311,6 @@ of the code you are about to touch; add one for each new edits file.
   (`plumeLit`; another's bakery, whose day this page does not keep, always smokes). The farmhouse and the bakery get their
   pictures in the list of works (`ICONS`). A fix for every building: the grass under one raised near you is laid again at
   once (`mdwRedo` in `buildStructMesh`), where it grew through the floor until the meadow's slow round came to it.
+- **edits137: the farmhouse and the bakery in the build menu.** edits135 and edits136 put them in `WORK`, `ICONS` and the
+  district list but not in the menu's own list (`WSEC.work`), so no card showed for either and they could not be built from
+  the B menu. The farmhouse goes under Gather after the farm, the bakery under Make after the water mill.

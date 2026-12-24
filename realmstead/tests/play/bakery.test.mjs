@@ -124,6 +124,12 @@ test('the bakery\'s chimney smokes while its baker bakes, not while it stands id
   assert.ok(!r.idle, 'none while it stands idle (' + r.idleStatus + ')');
 });
 
+test('every work building is in the build menu (the farmhouse and the bakery were left out of it)', { timeout: 30000 }, async () => {
+  const r = await page.evaluate(() => { const W = __E('WSEC').work.flatMap(([n, ids]) => ids); return __E('WORK').map(w => w.id).filter(id => !W.includes(id)); });
+  console.log('missing from the menu:', JSON.stringify(r));
+  assert.deepEqual(r, [], 'work buildings no card shows for');
+});
+
 test('the grass under a building raised near you goes at once (any building: here a kiln)', { timeout: 120000 }, async () => {
   const r = await page.evaluate(() => {
     const R = realmstead, P = R.player, M = R.MDW, F = window.__fire;
