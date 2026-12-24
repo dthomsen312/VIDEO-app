@@ -1140,3 +1140,24 @@ of the code you are about to touch; add one for each new edits file.
   laid paving had grass growing through it, which the old raised slab hid. Meshes only, no world version. Measured at
   seed 4242: 17 kinds of building take 15.9 ms to build in all (14.0 before) with 1% more vertices, a town square fire
   1,800 more vertices (its laid paving), the grass's cells 5% longer to work out.
+- **edits123: timber and stone blocks in rows and walls** (the owner, 20 December: "when somebody's building with the
+  timber block or the stone block, I want them to be able to place multiple at one time or create a line of them in a row,
+  or create a wall at any size. Then from that piece, however large it is, the player should have the option to expand on
+  that block from any side ... I want someone to easily be able to break them with their axe or pickaxe"). With a block in
+  hand the press starts a drawing (`BD`, `drawStart`, `drawUpdate`, `drawEnd`) instead of setting a block every 0.18 s:
+  on the ground a row follows the aim from where you pressed, along x or z, whichever you draw further (chosen while the
+  row is one long, `BD.axis`); lifting the aim raises it into a wall, as high as where the aim crosses the upright plane of
+  the row's near side (`cross`; a crossing less than 0.6 m above the ground there is still the ground); pressing and lifting
+  without drawing makes a pillar. Letting go builds it all, nearest first, as many as you can pay for, skipping cells that
+  are taken, on another's land, in a city, on a road, inside someone or wholly in the ground (`blockRoom`); the other
+  button lets a drawing go. Pressed on a block, the drawing grows that side of its piece (`blockFace`: the blocks of the same
+  kind and piece whose face that way is open, joined across it, a step up or down allowed along a top) out by as many
+  layers as the aim has moved along the line out from the face (counted from the press, so a press alone is one block);
+  a column that stands on its ground keeps its shape from its own foot on the new ground (`colFoot`), others go out level.
+  Blocks remember their piece (`pc`, a 6th entry in the save and in `blk` messages; a row or wall goes to friends as one
+  `aa` message, one block still as `a`). A block on the ground stands at the nearest whole step to the lowest ground under
+  it (`blockBase`; it was floored at the aim point, so on a slope blocks hung in the air or sank to a tile) and one above
+  that ground is drawn reaching down to it (`blockFootY`, a footing of at most 0.6 m, drawn again when the ground under it
+  is dug). The ghost is one instanced mesh (`drawGhost`), green for the blocks you can pay for, red for the rest. A hatchet
+  or pickaxe breaks the block you aim at before the tree, rock or building beside it (people still first; stone still
+  needs a pickaxe). `placeBlock` (a press with no draw, and the bots) sets one block as before.

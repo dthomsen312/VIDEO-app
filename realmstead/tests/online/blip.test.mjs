@@ -41,6 +41,17 @@ test('a building a guest asks for goes up', T, async () => {
   await until(A, s => realmstead.structs.some(t => t.type === 'campfire' && Math.hypot(t.x - s.x, t.z - s.z) < 1), { arg: at, timeout: 20000 });
 });
 
+// (edits123: a row or wall drawn at once goes to the others as one message, each block with the piece it was built in)
+test('a wall a friend builds at once reaches the others, block by block, with its piece', T, async () => {
+  const at = await ev(B, id => { const t = realmstead.structById.get(id); return { x: Math.round(t.x - 6), z: Math.round(t.z - 6) }; }, fireB);
+  const wall = await ev(B, ([s, u]) => { const L = [];
+    for (let j = 0; j < 3; j++) { const k0 = Math.round(realmstead.groundAt(s.x + 0.5, s.z + j + 0.5)); for (let k = 0; k < 2; k++) L.push([s.x, k0 + k, s.z + j, 'stone', u, 777001]); }
+    realmstead.mp.net.ev({ t: 'blk', aa: L }); return L; }, [at, uB]);
+  await until(A, L => { const has = realmstead.serialize().blocks; return L.every(w => has.some(b => b[0] === w[0] && b[1] === w[1] && b[2] === w[2] && b[3] === 0 && b[5] === 777001)); }, { arg: wall, timeout: 20000 });
+  assert.deepEqual(errs(A), []);
+  assert.deepEqual(errs(B), []);
+});
+
 test('what a guest does while its line is down reaches the others when it is back', T, async () => {
   const at = await ev(B, id => { const t = realmstead.structById.get(id); return { x: Math.round(t.x + 7), z: Math.round(t.z + 5) }; }, fireB);
   const hp = await ev(A, () => realmstead.player.hp);

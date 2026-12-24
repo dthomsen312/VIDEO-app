@@ -35,6 +35,13 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   no small part more than 60% buried, and a plinth or paved square reaches the ground; 21 kinds of building placed on a
   slope have no part in the air, read against the same building on level ground; on level ground a fire is built as it
   always was; no grass grows through a fire's paving; about 5 minutes),
+  `blocks.test.mjs` (with a block in hand, real presses on the canvas and the first-person aim: a press drawn along the
+  ground lays a straight unbroken row from where you pressed to where you let go, nothing built before you let go, a stone
+  paid a block; lifting the aim raises it into a wall of even columns; pressed on a wall's end and drawn outward it grows
+  longer, as high as it was; pressed on its top and drawn upward the whole wall rises; a press alone sets one block; only as
+  many as you can pay for, nearest where you pressed; every block as drawn stands on the ground or another block, none in
+  the air and none sunk below half; a hatchet breaks the timber block you aim at, not the tree behind it, and a stone block
+  needs a pickaxe; about 2 minutes),
   `stations.test.mjs` (iron tools only at an anvil, the name plates, the ends of an open roof
   closed seen from under it, a town's benches and the bench by a home's door sat on, facing the way one came and out
   from the home), `start.test.mjs` (a village grows round a fire
