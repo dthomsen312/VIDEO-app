@@ -1301,3 +1301,13 @@ of the code you are about to touch; add one for each new edits file.
   The grass keeps off the paddock and the farmhouse, not off the whole square the building stands in (`penFoot` in
   `structFootAt`, `mdwRedo`); which beasts are led and which penned reaches friends with the mobs (`encMob`,
   `pupEntry`). AI realms build none (it is not in `PRODUCER`).
+- **edits136: the bakery** (#80, the realm ladder's second rung of food: "a bakery, if they have some grain"). A work
+  building, `bakery` (30 wood, 15 stone and 10 grain, one baker): a plastered bakehouse with a brick oven against its back
+  wall (laid courses, `surf` 1, as its red would be painted as boards) and the flue up through the roof. `runWork` bakes
+  your flour into as much bread (2 flour, 3 days of food, into 2 loaves, 6), or with no flour grinds grain by hand into
+  half as much (2 grain into a loaf): a farm's grain feeds half as many again through a bakery and three times as many
+  through a mill and a bakery. The oven is an `oven` station, a fire you can bake at (`nearFire`), named over it
+  (`STATION_NAME`). The chimney's plume (`s.plume`) joins the town smoke (`smokePick`) while the baker bakes or grinds
+  (`plumeLit`; another's bakery, whose day this page does not keep, always smokes). The farmhouse and the bakery get their
+  pictures in the list of works (`ICONS`). A fix for every building: the grass under one raised near you is laid again at
+  once (`mdwRedo` in `buildStructMesh`), where it grew through the floor until the meadow's slow round came to it.

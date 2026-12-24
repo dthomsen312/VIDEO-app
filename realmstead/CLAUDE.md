@@ -62,7 +62,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - war, guards, troops, conquest, raids, sieges: war, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,
     fieldbattle; online troops, conquest, raiders, ladder.
   - economy, workers, settlers, building: newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
-    timespeed, pasture; online pasture.
+    timespeed, pasture, bakery; online pasture.
   - towns, houses, walls, gates: houses, realm, gates, grow, start, route; walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging and what grows on the ground: dig, death, teach, land, river, hill, grass, ground; online dig.
