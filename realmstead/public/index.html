@@ -9879,7 +9879,7 @@ function killMob(m,byPlayer){
     if(duel&&duel.king===m&&byPlayer){ duel=null; becomeRuler(F,'You defeated the ruler of '+F.name+' in single combat. The crown is yours.'); return; }
     if(F&&!F.fallen&&F.ruler==='ai') gnote('The ruler of '+F.name+' has been slain.',F.color,true);
   }
-  if(byPlayer&&byPlayer!==true){ net.toPeer(byPlayer,{t:'kill',kind:m.kind,fac:m.fac,job:m.job}); return; }
+  if(byPlayer&&byPlayer!==true){ net.toPeer(byPlayer,{t:'kill',kind:m.kind,fac:m.fac,job:typeof m.job==='string'?m.job:undefined}); return; }
   if(byPlayer) killRewards(m.kind,m.fac,m.job);
 }
 // (v131, the owner, 28 Nov: "I don't want you to get points for killing random citizens in other towns, period. You
