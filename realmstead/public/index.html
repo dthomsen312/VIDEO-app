@@ -15171,12 +15171,13 @@ function gather(o){
   else if(o.t===BOULDER){ if(tool!=='pickaxe'){ floatText('Boulders need a pickaxe'); return; } item='stone'; n=4; sk='mining'; }
   else if(o.t===IRON){ if(tool!=='pickaxe'){ floatText('Iron needs a pickaxe'); return; } item='iron'; n=1; sk='mining'; give('stone',1); }
   else if(o.t===COAL){ if(tool!=='pickaxe'){ floatText('Coal needs a pickaxe'); return; } item='coal'; n=2; sk='mining'; }
+  else if(o.t===SILVERV||o.t===GOLDV){ const g=o.t===GOLDV?'gold':'silver'; if(tool!=='pickaxe'){ floatText((g==='gold'?'Gold':'Silver')+' needs a pickaxe'); return; } item=g; n=1; sk='mining'; give('stone',1); }
   else if(o.t===CLAY){ item='clay'; n=tool==='shovel'?4:2; sk='mining'; }
   else if(o.t===WHEAT){ if(SB.w>0.3){ floatText('Only stubble in winter'); return; } item='grain'; n=2; }
   else if(o.t===BUSH){ if(SB.w>0.3){ floatText('Bare in winter'); return; } item='berries'; n=1; }
   else if(o.t===FIBER){ item='fiber'; n=2; }
   else if(o.t===SHROOM){ item='mushrooms'; n=2; }
-  if(tool==='pickaxe'&&(inv.pickaxe||0)>=2&&(o.t===ROCK||o.t===BOULDER||o.t===IRON||o.t===COAL||o.t===ICE)) n*=2;
+  if(tool==='pickaxe'&&(inv.pickaxe||0)>=2&&(o.t===ROCK||o.t===BOULDER||o.t===IRON||o.t===COAL||o.t===ICE||o.t===SILVERV||o.t===GOLDV)) n*=2;
   if(sk){ n=rollAmt(n*skillMul(sk)); addXp(sk,1); }
   if(Math.random()<0.2*gift('bounty')) n*=2;
   o.hp--; give(item,n);
@@ -15185,7 +15186,7 @@ function gather(o){
   const woody=isWoody(o.t)||o.t===LOG, dx=o.x-player.x, dz=o.z-player.z;
   burst(o.x,o.y+(isWoody(o.t)?1.4:0.6),o.z,woody?'#8a6440':o.t===BUSH||o.t===FIBER||o.t===CACTUS?'#4f7d3d':o.t===ICE?'#d9f0f7':'#9a9994',10);
   if(woody||isRock(o.t)) burst(o.x,o.y+(isWoody(o.t)?1.4:0.6),o.z,woody?'#c9a070':'#c9c5bb',4);
-  flyBits(o.x,o.y+(isWoody(o.t)?1.5:0.6),o.z,{wood:'#a87a4a',stone:'#b0aea6',iron:'#8a8f99',coal:'#2a2a2e',clay:'#a86a4a',grain:'#d9b85a',berries:'#8a3a5a',fiber:'#9ab06a',mushrooms:'#c9a27a',ice:'#d9f0f7'}[item]||'#c9b79a',Math.max(2,Math.min(5,Math.round(n))));
+  flyBits(o.x,o.y+(isWoody(o.t)?1.5:0.6),o.z,{wood:'#a87a4a',stone:'#b0aea6',iron:'#8a8f99',coal:'#2a2a2e',clay:'#a86a4a',grain:'#d9b85a',berries:'#8a3a5a',fiber:'#9ab06a',mushrooms:'#c9a27a',ice:'#d9f0f7',silver:'#c9ced6',gold:'#e2b33a'}[item]||'#c9b79a',Math.max(2,Math.min(5,Math.round(n))));
   if(o.hp>0){ hitObj(o,dx,dz,false); if(woody||isRock(o.t)) nudge(woody?0.045:0.06,0.045); } else if(woody||isRock(o.t)) nudge(0.07,0.06);   // (v170) the jolt and the hit-stop
   if(o.hp<=0){
     if(o.faded) unfade(o);
