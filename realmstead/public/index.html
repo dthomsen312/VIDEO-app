@@ -4028,7 +4028,7 @@ function buildWorkMesh(g,s,ry){
     b.roof(CGEO.prismO,0,2.8,-1.4,3.4,1.2,6,Math.PI/2,'#7a5236');
     b.put(B,0,0.75,-1.4,2.6,0.14,0.6,0,'#8a6744'); for(const sx of [-1,1]) b.put(B,sx*1.1,0.36,-1.4,0.12,0.72,0.5,0,'#6b4f37');
     b.put(CGEO.cyl,0.2,0.95,-1.4,2,0.22,0.22,0,'#7a5a3a'); b.P[b.P.length-1].m.multiply(M4().makeRotationZ(Math.PI/2));
-    b.station('saw',0,-0.6);
+    b.station('saw',0,-0.6); b.col(0,-1.4,1.3,0.3);
     bbLogs(b,-1.5,2.2,10,Math.PI/2); b.col(-1.5,2.2,1.4,0.8);
     b.put(CGEO.cyl,2.4,0.35,2.2,0.42,0.7,0.42,0,'#8a6440'); b.put(B,2.4,0.95,2.2,0.05,0.5,0.06,0.5,'#6b4f37'); b.put(B,2.48,1.18,2.2,0.06,0.2,0.24,0.5,'#8b8a86');
     for(const [x,z] of [[3.6,-3],[-3.7,3.2],[3.4,0.8]]) b.put(CGEO.cyl,x,0.2,z,0.4,0.4,0.4,0,'#8a6440');
@@ -15510,8 +15510,16 @@ function sawPlanks(n){
   inv.wood-=2*n; give('planks',n); addXp('wood',n); sfx('chop'); burst(player.x,player.y+1,player.z,'#c9a06a',4+2*Math.min(n,5));
   floatText('🪚 +'+n+(n>1?' planks':' plank'));
 }
+// the saw's lines, on the keys still free when the rest near by have taken theirs (a fire, a horse, a fuel store, a barracks)
+function sawActs(acts,stn){
+  const camp=sawCamp(stn), mine=!!camp&&(camp.owner===MY_ID||(!!player.fac&&camp.fac===player.fac)), n=Math.floor((inv.wood||0)/2), m=Math.max(2,Math.min(10,n));
+  if(!mine){ const F=camp&&facById[camp.fac]; acts.push({key:'',label:'🪚 '+(F?F.name+'’s':'Their')+' saw bench',ok:false}); return; }
+  const free=()=>['E','G','X','U','Y'].find(k=>!acts.some(a=>a.key===k));
+  let k=free(); if(!k) return; acts.push({key:k,label:'🪚 Saw a plank · 2 wood',ok:n>=1,run:()=>sawPlanks(1)});
+  k=free(); if(k) acts.push({key:k,label:'🪚 Saw '+m+' planks · '+2*m+' wood',ok:n>=2,run:()=>sawPlanks(10)});
+}
 function getActions(){
-  const acts=[]; if(!player.alive) return acts;
+  const acts=[]; if(!player.alive) return acts; let sawSt=null;
   if(player.boat){ travelActions(acts); return acts; }
   if(player.riding&&player.riding.kind==='dragon'){ const d=player.riding; return [{key:'E',label:(d.flying?'Land and climb down':'Climb down')+' · stamina '+Math.round(d.stam)+' · health '+Math.round(d.hp),ok:true,run:()=>dismountDragon(false)}]; }
   if(player.riding) return [{key:'E',label:'Dismount',ok:true,run:dismount}];
@@ -15550,9 +15558,7 @@ function getActions(){
       acts.push({key:'G',label:'🧰 Take everything out · '+nSt+' stored'+(nSt?' · '+stashText():''),ok:nSt>0,run:stashOut}); }
     else acts.push({key:'E',label:player.cupDay===day?'🍞 The cupboard is bare till tomorrow':'🍞 Take a loaf from the cupboard',ok:player.cupDay!==day,run:()=>{ player.cupDay=day; give('bread',1); floatText('🍞 +1 bread'); }}); }
   else if(stn&&stn.kind==='well'){ const ready=time-(player.wellT===undefined?-9:player.wellT)>0.02; acts.push({key:'E',label:ready?'💧 Drink from the well · +10 health':'💧 You have drunk your fill for now',ok:ready,run:()=>{ player.wellT=time; player.hp=Math.min(100,player.hp+10); floatText('💧 Cool water'); }}); }
-  else if(stn&&stn.kind==='saw'){ const camp=sawCamp(stn), mine=!!camp&&(camp.owner===MY_ID||(!!player.fac&&camp.fac===player.fac)), n=Math.floor((inv.wood||0)/2), m=Math.max(2,Math.min(10,n));
-    if(!mine){ const F=camp&&facById[camp.fac]; acts.push({key:'',label:'🪚 '+(F?F.name+'’s':'Their')+' saw bench',ok:false}); }
-    else { acts.push({key:'E',label:'🪚 Saw a plank · 2 wood',ok:n>=1,run:()=>sawPlanks(1)}); acts.push({key:'G',label:'🪚 Saw '+m+' planks · '+2*m+' wood',ok:n>=2,run:()=>sawPlanks(10)}); } }
+  else if(stn&&stn.kind==='saw') sawSt=stn;
   else if(stn&&stn.kind==='bed') acts.push({key:'E',label:nightAmount()>0.5?'🛏 Sleep till morning · health full':'🛏 Lie down and rest · health '+Math.round(player.hp),ok:true,run:useBed});
   else if(stn){ if(stn.kind==='bench'||stn.kind==='anvil') acts.push({key:'E',label:'Work at the '+STATION_NAME[stn.kind]+(stn.kind==='anvil'?' · forge an iron pickaxe, an iron sword':' · tools, climbing gear, a paraglider'),ok:true,run:()=>toggleWheel('craft')}); else acts.push({key:'E',label:'Cook at the '+STATION_NAME[stn.kind]+' · '+(inv.meat||0)+' raw meat'+(inv.fish?', '+inv.fish+' fish':'')+((inv.flour||0)>=2?', bake bread':''),ok:(inv.meat||0)>0||(inv.fish||0)>0||(inv.flour||0)>=2,run:cookAll}); }
   // dragons: an egg on a peak, your roost, your dragons
@@ -15614,6 +15620,7 @@ function getActions(){
   if(o&&!player.fac&&!net.active&&!isFounded(facById[o])&&!hostileToPlayer(o)) acts.push({key:'P',label:(facById[o].away?'Return to '+facById[o].name:'Join '+facById[o].name),ok:true,run:()=>pledge()});
   // (v135) sworn to a realm you do not rule: the way out is always on the list, with its price
   else if(player.fac&&!playerRules()&&!net.active&&facById[player.fac]) acts.push({key:'P',label:(LEAVE_ARM>performance.now()?'Press P again to leave ':'Leave ')+facById[player.fac].name+' · lose half your standing',ok:true,run:()=>pledge()});
+  if(sawSt) sawActs(acts,sawSt);
   // honest work for pay at a farm, mine or mill that isn't yours
   if(!acts.some(a=>a.key==='E')){ const w=structs.find(s=>WORK_IDS.has(s.type)&&s.fac!==player.fac&&Math.hypot(s.x-player.x,s.z-player.z)<6); if(w) acts.push(shiftAt(w)); }
   // fishing, wherever deep water is in reach and nothing else wants E

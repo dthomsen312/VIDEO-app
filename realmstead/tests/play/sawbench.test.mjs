@@ -100,5 +100,41 @@ test('another realm\'s lumber camp saws nothing for you', async () => {
   assert.ok(!r.none, 'another realm in the world');
   assert.ok(r.stations.includes('saw'), 'its camp has a saw too');
   assert.ok(r.saw.every(a => !a.ok), 'but none of its saw\'s actions is yours to take: ' + JSON.stringify(r.saw));
+});
+
+// (found by review) the saw's lines were made before the fire's, the horse's and the fuel store's and took E and G, so by a
+// camp beside your fire E sawed a plank where it should have added fuel; they take the keys left free now, as a seat does
+test('at a camp beside your fire, the fire keeps E and G and the saw takes the keys left free', async () => {
+  const r = await page.evaluate(AT => {
+    const R = realmstead, P = R.player, t = window.__fire, at = eval(AT), inv = __E('inv');
+    const camp = __E('buildFor')(__E('MY_ID'), P.fac, { type: 'lumber', x: t.x + 4.6, z: t.z, face: 0 });
+    const st = (camp.stations || []).find(w => w.kind === 'saw'); inv.wood = 30;
+    const acts = (at(camp) || []).filter(a => a.key).map(a => ({ key: a.key, label: a.label.slice(0, 40) }));
+    const fd = st ? Math.hypot(st.x - t.x, st.z - t.z) : null;
+    __E('removeStruct')(camp);
+    return { fd, acts };
+  }, AT_SAW);
+  console.log(JSON.stringify(r));
+  const keys = r.acts.map(a => a.key), e = r.acts.find(a => a.key === 'E');
+  assert.ok(r.acts.some(a => /fuel/i.test(a.label)), 'the fire\'s lines are offered at the saw: ' + JSON.stringify(r));
+  assert.equal(r.acts.filter(a => /Saw/.test(a.label)).length, 2, 'and both saw lines');
+  assert.equal(new Set(keys).size, keys.length, 'no key is two actions\': ' + JSON.stringify(r.acts));
+  assert.ok(e && /fuel/i.test(e.label), 'E adds fuel to the fire: ' + JSON.stringify(e));
+});
+
+// (found by review) the saw table had no collider, so one walked through it and its log from behind
+test('the saw table is solid', async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, t = window.__fire;
+    const camp = __E('buildFor')(__E('MY_ID'), P.fac, { type: 'lumber', x: t.x + 18, z: t.z + 20, face: 0 });
+    const st = (camp.stations || []).find(w => w.kind === 'saw'); if (!st) { __E('removeStruct')(camp); return null; }
+    // the table's middle: 1.4 m back from the camp's middle, the way its saw stands 0.6 m
+    const k = 1.4 / 0.6, tx = camp.x + (st.x - camp.x) * k, tz = camp.z + (st.z - camp.z) * k;
+    const e = { x: tx, z: tz, y: R.groundAt(tx, tz), r: 0.3 }; __E('pushOut')(e);
+    __E('removeStruct')(camp);
+    return { moved: Math.hypot(e.x - tx, e.z - tz) };
+  });
+  console.log(JSON.stringify(r));
+  assert.ok(r && r.moved >= 0.5, 'someone standing in the table is pushed out of it: ' + JSON.stringify(r));
   assert.deepEqual(errors, []);
 });
