@@ -346,6 +346,15 @@ input[type=range]{accent-color:var(--gold);border:none!important}
 #warbar{position:absolute;left:50%;top:calc(62px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:3}
 #warbar .wb{display:flex;align-items:center;gap:9px;padding:4px 14px;border-radius:999px;background:rgba(36,14,10,.92);border:2px solid rgba(214,92,70,.6);font:800 14px var(--body);color:#ede5d3;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #warbar .wb-f{max-width:180px;overflow:hidden;text-overflow:ellipsis}#warbar .wb-n,#warbar .wb-a{color:#e8dcc4}#warbar .wb-ram,#warbar .wb-treb{display:inline-flex;align-items:center;gap:2px}#warbar svg{width:20px;height:20px}
+#wrp{grid-area:legend;display:flex;flex-direction:column;gap:10px;min-width:0}
+#mapview:not(.wr) #wrp,#mapview.wr #legend,#mapview.wr #map-goods{display:none}
+#wr-to{display:flex;align-items:center;gap:7px;min-height:20px;font:800 15px var(--body);color:#fff}#wr-to i{width:11px;height:11px;border-radius:3px;flex:none}
+.wr-r{display:grid;grid-template-columns:22px 1fr 32px;align-items:center;gap:8px;font:800 15px var(--body)}.wr-r input{width:100%;accent-color:var(--gold)}.wr-r b{text-align:right;font-variant-numeric:tabular-nums}
+#wr-w{display:flex;gap:6px}#wr-w .tab{flex:1;padding:5px 6px;font-size:13px}
+.wr-o{height:7px;border-radius:9px;background:rgba(208,97,79,.5);overflow:hidden}.wr-o i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f2ab27,#ffe07a);transition:width .25s}
+#wr-eta{min-height:18px;font:800 15px var(--display);color:var(--gold);font-variant-numeric:tabular-nums}
+#wr-out{display:flex;flex-direction:column;gap:6px}.wr-a{display:flex;align-items:center;gap:8px;font:700 13px var(--body)}.wr-a b{margin-left:auto;color:var(--gold)}.wr-a .btn{padding:3px 8px;min-width:0}
+#warbar .wb.dl{border-color:rgba(255,210,77,.75)}
 #warbar .wb-t{font:800 16px var(--display);color:#ff7a5c;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}#warbar .wb.close .wb-t{animation:wbt 1s ease-in-out infinite}@keyframes wbt{50%{opacity:.45}}
 @media (prefers-reduced-motion:reduce){#warfx.on,#warfx.near,#warbar .wb.close .wb-t,#banner.war.in{animation:none}#banner.war.in{opacity:1}}
 #mark{position:fixed;left:0;top:0;opacity:0;display:flex;flex-direction:column;align-items:center;gap:1px;font:800 14px var(--display);color:#fff;text-shadow:0 1px 4px #000,0 0 3px #000;transition:opacity .2s;will-change:transform}#mark span{order:-1}#mark i{width:16px;height:16px;background:var(--gold);border:2.5px solid #0c0a07;transform:rotate(45deg);border-radius:3px;margin:3px}
@@ -493,6 +502,7 @@ input[type=range]{accent-color:var(--gold);border:none!important}
     <div class="maptools"><button class="btn" id="map-in" title="Zoom in">+</button><button class="btn" id="map-out" title="Zoom out">−</button><button class="btn" id="map-me">Find me</button><button class="btn" id="map-realms" title="Each realm's land as one wash of its colour, lines between allies and enemies, and how content each town is">Realms: on</button><button class="btn" id="map-goods" title="Show what each realm makes and lacks">Goods: on</button><span id="map-hint">Drag to look around · scroll to zoom</span></div>
     <canvas id="bigmap" width="640" height="640" style="cursor:grab"></canvas>
     <div class="legend" id="legend"></div>
+    <div id="wrp"><div id="wr-to"></div><label class="wr-r"><span>⚔</span><input type="range" id="wr-fs" min="0" max="0" step="1"><b id="wr-f">0</b></label><label class="wr-r"><span>🏹</span><input type="range" id="wr-as" min="0" max="0" step="1"><b id="wr-a">0</b></label><div id="wr-w"><button class="tab" data-w="0">On arrival</button><button class="tab" data-w="1">On my word</button></div><div class="wr-o"><i id="wr-odds"></i></div><div id="wr-eta"></div><button class="btn primary" id="wr-go">⚔ March</button><div id="wr-out"></div></div>
   </div>
 </section>
 
@@ -3866,7 +3876,7 @@ const STRUCT={
   lumber:{name:'Lumber Camp',hp:200},mine:{name:'Mine',hp:250},cavemine:{name:'Cave Mine',hp:250},claypit:{name:'Clay Pit',hp:150},farm:{name:'Farm',hp:150},pasture:{name:'Farmhouse',hp:220},bakery:{name:'Bakery',hp:200},
   kiln:{name:'Kiln',hp:250},sawmill:{name:'Sawmill',hp:250},watermill:{name:'Water Mill',hp:300},forge:{name:'Trip-hammer Forge',hp:320},mint:{name:'Mint',hp:320},
   roost:{name:'Dragon Roost',hp:900},nest:{name:'Dragon nest',hp:99999},
-  barracks:{name:'Barracks',hp:420},ram:{name:'Siege Ram',hp:260},ladder:{name:'Siege Ladder',hp:60},trebuchet:{name:'Trebuchet',hp:320},
+  barracks:{name:'Barracks',hp:420},warroom:{name:'War Room',hp:420},ram:{name:'Siege Ram',hp:260},ladder:{name:'Siege Ladder',hp:60},trebuchet:{name:'Trebuchet',hp:320},
   market:{name:'Market',hp:200},school:{name:'School',hp:260},yard:{name:'Training Yard',hp:200},healer:{name:'Healer',hp:220},chapel:{name:'Chapel',hp:320},library:{name:'Library',hp:260},florist:{name:'Flower Shop',hp:160},statue:{name:'Statue',hp:400},
 };
 // a turning water wheel for river-driven buildings (axle runs along local x)
@@ -3878,7 +3888,7 @@ function waterWheel(g,z,r){
 }
 // ---- buildings at the scale of the people who use them: walls you walk between, doors you walk through ----
 // footprints (width along local x, depth along local z); the door is on the +z side unless noted
-const BSIZE={roost:[15,12],barracks:[9.5,6.5],ram:[2.6,5],ladder:[1.6,1.2],trebuchet:[5,6.5],hut:[6.6,5.6],farm:[13,17],pasture:[20,27],bakery:[9,7],chapel:[8.4,6],library:[7.6,5.8],florist:[5.6,4.8],statue:[2.6,2.6],mine:[8,11],cavemine:[7,7],lumber:[8.5,6.5],claypit:[9,9],kiln:[5.5,5.5],sawmill:[8,6],watermill:[6.5,6.5],forge:[6.5,6],mint:[5.6,5.2],market:[9.5,4.5],school:[8,7],yard:[9,9],healer:[6.5,6.5],icecut:[6.5,5.5],woodstore:[3.4,2.6],windmill:[3.4,3.4],gaswell:[3,3],campfire:[1.8,1.8]};
+const BSIZE={roost:[15,12],barracks:[9.5,6.5],warroom:[9.5,7.2],ram:[2.6,5],ladder:[1.6,1.2],trebuchet:[5,6.5],hut:[6.6,5.6],farm:[13,17],pasture:[20,27],bakery:[9,7],chapel:[8.4,6],library:[7.6,5.8],florist:[5.6,4.8],statue:[2.6,2.6],mine:[8,11],cavemine:[7,7],lumber:[8.5,6.5],claypit:[9,9],kiln:[5.5,5.5],sawmill:[8,6],watermill:[6.5,6.5],forge:[6.5,6],mint:[5.6,5.2],market:[9.5,4.5],school:[8,7],yard:[9,9],healer:[6.5,6.5],icecut:[6.5,5.5],woodstore:[3.4,2.6],windmill:[3.4,3.4],gaswell:[3,3],campfire:[1.8,1.8]};
 const footR=id=>{ const b=BSIZE[id]; return b?Math.hypot(b[0],b[1])/2:1; };
 // step inside a building and its roof lifts away so you can see the room
 
@@ -4519,6 +4529,107 @@ function buildWorkMesh(g,s,ry){
       b.put(B,hx,hy,0,0.14*k,0.14*k,0.14*k,0,sc); S0();
       for(const [y,sx,sy,sz] of [[-0.13,0.07,0.07,0.07],[0,0.045,0.2,0.045],[0.12,0.32,0.05,0.06],[0.65,0.075,1.0,0.025]]){ b.put(B,hx,hy+y*k,0,sx*k,sy*k,sz*k,0,sc); S0(); rotAt(R(),hx,hy,0); } }
   }
+  else if(t==='warroom'){   // (edits139) a war room: a hall of grey stone under a dark slate roof with boarded gables, a stepped doorway under a pointed arch, narrow square-headed windows, the realm's banners and shield at the door, a chimney at the west end; inside a hearth, a chandelier, shields and banners, and the map table whose top is a mesh of its own (s.mapTop)
+    const w=8.2, d=6.2, h=4.4, WT=0.42, zf=d/2, zi=d/2-WT, xi=w/2-WT, wc='#8d867a', st='#a69e90', pl='#76706a', rc='#41454d', tb='#4a3a2c', gb='#5a4636', iron='#2e2d30', gold='#c9a24a', FB=CGEO.fbox,
+      F=s.fac&&facById[s.fac], fc=F&&F.color?F.color:'#7a2e2a', last=()=>b.P[b.P.length-1], S0=()=>{ last().surf=0; },
+      rz=a=>{ last().m.multiply(M4().makeRotationZ(a)); },   // (a part square across its face only: turned before it is sized)
+      ZA=new THREE.Vector3(0,0,1), tilt=a=>{ const m=last().m, e=m.elements, x=e[12], y=e[13], z=e[14]; m.premultiply(T(-x,-y,-z)).premultiply(M4().makeRotationAxis(ZA,a)).premultiply(T(x,y,z)); };   // (a long part in the back wall's plane: turned about its own middle once sized)
+    const roofOn=(w,d,h,rh,SR,LR,rc,wc)=>{ const pf=u=>Math.pow(1-u,1.32)-0.075*Math.pow(u,6), dl=0.02*rh-rh*pf((d/2)/(0.575*SR))+0.005, zg=(w/2)/LR, sg=1-0.055*(1-Math.min(1,(zg/0.5)*(zg/0.5))), G=gableGeo(d/2,SR,rh,0.02*rh-dl,sg);
+      b.roof(CGEO.prismN,0,h+dl,0,SR,rh,LR,Math.PI/2,rc); for(const sx of [-1,1]) b.roof(G,sx*(w/2-0.13),h,0,1,1,0.26,Math.PI/2,wc); b.roof(B,0,h-0.06,0,w-0.3,0.12,d-0.3,0,'#5a4434'); };
+    // the plinth, a flagstone floor; walls 0.42 thick: the back, the two ends, the front either side of the door and over its arch
+    // (colliders leave the doorway 1.4 m clear)
+    const dw=1.4, aw=dw/0.86, ys=2.0, ah=1.35;
+    b.put(B,0,-0.75,0,w+0.3,1.6,d+0.3,0,pl); b.put(B,0,0.08,0,w-2*WT+0.04,0.12,d-2*WT+0.04,0,'#7d766c');
+    b.put(B,0,h/2,-(zf-WT/2),w,h,WT,0,wc); b.col(0,-(zf-WT/2),w/2,WT/2);
+    for(const sx of [-1,1]){ b.put(B,sx*(w/2-WT/2),h/2,0,WT,h,d-2*WT,0,wc); b.col(sx*(w/2-WT/2),0,WT/2,zf);
+      const L=w/2-aw/2; b.put(B,sx*(aw/2+L/2),h/2,zf-WT/2,L,h,WT,0,wc); b.col(sx*(dw/2+w/2)/2,zf-WT/2,(w/2-dw/2)/2,WT/2);
+      b.put(B,sx*(dw+aw)/4,ys/2,zf-WT/2,(aw-dw)/2,ys,WT,0,wc); }
+    b.put(CGEO.arch,0,ys,zf-WT/2,aw,ah,WT,0,wc); b.put(B,0,(ys+ah+h)/2,zf-WT/2,aw,h-ys-ah,WT,0,wc);
+    roofOn(w,d,h,3.5,5.95,8.2,rc,gb); for(const x of [-2.7,0,2.7]) b.roof(B,x,h-0.26,0,0.24,0.3,d-2*WT+0.04,0,tb);
+    for(const sz of [-1,1]) b.roof(B,0,h-0.22,sz*(zi-0.11),w-2*WT+0.04,0.22,0.22,0,tb);
+    // a darker base course and a sill course of dressed stone round the walls (each stops at the door's jambs)
+    b.put(B,0,0.2,-(zf+0.04),w+0.16,0.5,0.08,0,pl); for(const sx of [-1,1]){ b.put(B,sx*(w/2+0.04),0.2,0,0.08,0.5,d,0,pl); const x0=1.1, L=w/2+0.08-x0; b.put(B,sx*(x0+L/2),0.2,zf+0.04,L,0.5,0.08,0,pl); }
+    b.put(B,0,1.85,-(zf+0.03),w+0.12,0.12,0.06,0,st); S0(); for(const sx of [-1,1]){ b.put(B,sx*(w/2+0.03),1.85,0,0.06,0.12,d,0,st); S0(); const x0=1.1, L=w/2+0.06-x0; b.put(B,sx*(x0+L/2),1.85,zf+0.03,L,0.12,0.06,0,st); S0(); }
+    // quoins: long and short dressed stones in turn up each corner from the base course, stopping under the eaves
+    for(const sx of [-1,1]) for(const sz of [-1,1]) for(let k=0;k<5;k++){ const lx=k%2?0.36:0.62, lz=k%2?0.62:0.36; b.put(B,sx*(w/2-lx/2+0.03),0.82+k*0.75,sz*(zf-lz/2+0.03),lx,0.71,lz,0,st); S0(); }
+    // the doorway: a hood of dressed stone standing out round the arch (whose reveal is laid stone like the wall), its jambs, a threshold; the door's
+    // two leaves stand open against the wall inside, strapped with iron
+    b.put(CGEO.arch,0,ys-0.15,zf+0.06,aw+0.56,ah+0.35,0.12,0,st); S0();
+    for(const sx of [-1,1]){ const x0=dw/2, x1=(aw+0.56)/2; b.put(B,sx*(x0+x1)/2,(ys-0.15)/2,zf+0.06,x1-x0,ys-0.15,0.12,0,st); S0(); }
+    b.put(B,0,0.07,(zi+0.02+zf+0.45)/2,dw+0.3,0.14,WT-0.02+0.45,0,st); S0();
+    for(const sx of [-1,1]){ const x=sx*(dw/2+0.37); b.put(B,x,1.1,zi-0.04,0.7,1.9,0.07,0,'#3e2c1f');
+      for(const y of [0.5,1.65]) b.put(B,x,y,zi-0.085,0.62,0.06,0.015,0,iron); }
+    // windows: narrow and square-headed, dark glass between dressed jambs under a lintel, on the sill course; inside, the
+    // day's light behind iron bars
+    const win=(cx,cz,ry,y0,ww,wh)=>{ const nx=Math.sin(ry), nz=Math.cos(ry), c=Math.cos(ry), sn=Math.sin(ry), at=(x,o)=>[cx+nx*o+x*c,cz+nz*o-x*sn], o1=WT/2;
+      let [px,pz]=at(0,o1+0.006); b.put(FB,px,y0+wh/2,pz,ww,wh,0.012,ry,'#24282e'); S0();
+      for(const e of [-1,1]){ [px,pz]=at(e*(ww/2+0.06),o1+0.025); b.put(B,px,y0+wh/2,pz,0.12,wh,0.05,ry,st); S0(); }
+      [px,pz]=at(0,o1+0.035); b.put(B,px,y0+wh+0.1,pz,ww+0.4,0.2,0.07,ry,st); S0();
+      [px,pz]=at(0,-o1-0.006); b.put(FB,px,y0+wh/2,pz,ww+0.12,wh+0.12,0.012,ry,'#2e2a26'); S0();
+      [px,pz]=at(0,-o1-0.016); b.put(FB,px,y0+wh/2,pz,ww,wh,0.012,ry,'#9aa39a'); last().surf=9;
+      [px,pz]=at(0,-o1-0.03); b.put(B,px,y0+wh/2,pz,0.03,wh,0.015,ry,iron); b.put(B,px,y0+wh*0.55,pz,ww,0.03,0.015,ry,iron); };
+    for(const sx of [-1,1]) win(sx*2.85,zf-WT/2,0,1.91,0.44,1.3);
+    for(const x of [-2.6,0,2.6]) win(x,-(zf-WT/2),Math.PI,1.91,0.44,1.3);
+    win(w/2-WT/2,0,Math.PI/2,1.91,0.5,1.4);
+    // the chimney: a breast up the west end, a stack through the roof by the ridge, its cap
+    b.put(B,-(w/2+0.13),2.8,0,0.3,5.7,1.4,0,wc); b.put(B,-(w/2+0.14),5.68,0,0.34,0.1,1.5,0,st); S0();
+    b.put(B,-(w/2-0.08),7.3,0,0.76,3.4,0.84,0,wc); b.put(B,-(w/2-0.08),9.04,0,0.9,0.1,0.98,0,st); S0(); b.put(B,-(w/2-0.08),9.1,0,0.5,0.04,0.56,0,'#1c1a18');
+    // the realm's banners either side of the door, hung from timber battens: a gold band, a gold lozenge, a point below
+    const banner=(x,z,ry,y1,L,W)=>{ const nx=Math.sin(ry), nz=Math.cos(ry), c=Math.cos(ry), sn=Math.sin(ry), at=(u,o)=>[x+nx*o+u*c,z+nz*o-u*sn];
+      let [px,pz]=at(0,0.075); b.put(B,px,y1+0.03,pz,W+0.12,0.06,0.15,ry,tb);
+      [px,pz]=at(0,0.12); b.put(FB,px,y1-L/2,pz,W,L,0.025,ry,fc); S0();
+      [px,pz]=at(0,0.114); b.put(FB,px,y1-L,pz,W/Math.SQRT2,W/Math.SQRT2,0.025,ry,fc); S0(); rz(Math.PI/4);
+      [px,pz]=at(0,0.145); b.put(FB,px,y1-0.2,pz,W,0.07,0.01,ry,gold); S0(); b.put(FB,px,y1-L*0.5,pz,0.2,0.2,0.01,ry,gold); S0(); rz(Math.PI/4); };
+    for(const sx of [-1,1]) banner(sx*1.65,zf,0,3.85,1.8,0.66);
+    // the realm's shield over the door: a dark rim, its field, a gold pale
+    { const y=3.92, sh=(o,e,col)=>{ b.put(FB,0,y+0.17,zf+o,0.6+2*e,0.34+e,0.02,0,col); S0(); const dd=(0.6+2*e)/Math.SQRT2; b.put(FB,0,y,zf+o,dd,dd,0.02,0,col); S0(); rz(Math.PI/4); };
+      sh(0.02,0.04,iron); sh(0.035,0,fc); b.put(FB,0,y+0.04,zf+0.05,0.1,0.58,0.01,0,gold); S0(); }
+    // inside: the hearth on the west wall, its fire, a breast up to the ceiling
+    b.put(B,-xi+0.3,0.17,0,0.62,0.06,1.9,0,st); S0();
+    for(const e of [-1,1]) b.put(B,-xi+0.28,0.62,e*0.72,0.56,0.96,0.32,0,wc);
+    b.put(B,-xi+0.02,0.62,0,0.04,0.9,1.14,0,'#1c1816'); b.put(B,-xi+0.31,1.2,0,0.64,0.22,1.84,0,tb); b.put(B,-xi+0.2,(1.31+h)/2,0,0.4,h-1.31,1.5,0,wc);
+    for(const a of [-0.25,0.25]){ b.put(CGEO.log,-xi+0.3,0.26,0,0.07,0.07,0.75,a,'#3a2a1e'); last().m.multiply(M4().makeRotationX(Math.PI/2)); }
+    b.col(-xi+0.3,0,0.32,0.9);
+    { const f=new THREE.Mesh(G.flame,FLAME.outer); f.position.set(-xi+0.3,0.62,0); g.add(f); s.flames=[f]; }
+    // shields hung between the back windows, two spears crossed behind each
+    for(const sx of [-1,1]){ const x=sx*1.3, z=-zi+0.04, y=2.7;
+      for(const e of [-1,1]){ const zz=z+0.02+e*0.005; b.put(B,x,y,zz,0.04,2.0,0.04,0,tb); tilt(e*0.7); b.put(CGEO.cone4,x-e*0.715,y+0.849,zz,0.06,0.22,0.03,0,'#8d939a'); tilt(e*0.7); }
+      b.put(CGEO.cyl8,x,y,z+0.06,0.36,0.36,0.04,0,iron); last().m.multiply(M4().makeRotationX(Math.PI/2)); b.put(CGEO.cyl8,x,y,z+0.075,0.32,0.32,0.04,0,fc); S0(); last().m.multiply(M4().makeRotationX(Math.PI/2)); }
+    // the realm's banners either side of the east window, a rack of spears in the south-west corner, a chest under the north
+    // banner, logs by the hearth (each clear of the way round the table)
+    for(const sz of [-1,1]) banner(xi,sz*1.45,-Math.PI/2,3.7,1.7,0.6);
+    { const x=-xi+0.2, z=zi-0.75; for(const e of [-0.45,0.45]) b.put(B,x,0.7,z+e,0.08,1.12,0.08,0,tb); for(const y of [0.5,1.12]) b.put(B,x,y,z,0.1,0.08,1.0,0,tb);
+      for(let k=0;k<3;k++){ const zk=z-0.28+k*0.28; b.put(B,x-0.02,1.1,zk,0.035,1.9,0.035,0,'#6b4f37'); b.put(CGEO.cone4,x-0.02,2.16,zk,0.05,0.22,0.05,0,'#8d939a'); }
+      b.col(x,z,0.15,0.55); }
+    { const x=xi-0.3, z=-1.95; b.put(B,x,0.42,z,0.56,0.56,1.0,0,'#5a4030'); b.put(B,x,0.73,z,0.6,0.08,1.04,0,tb); for(const e of [-0.32,0.32]) b.put(B,x,0.45,z+e,0.6,0.62,0.06,0,iron); b.col(x,z,0.3,0.52); }
+    for(const [x,y] of [[0.12,0.23],[0.32,0.23],[0.22,0.39]]){ b.put(CGEO.log,-xi+x,y,-zi+0.42,0.09,0.09,0.7,0,'#5a4434'); last().m.multiply(M4().makeRotationX(Math.PI/2)); }
+    b.col(-xi+0.22,-zi+0.42,0.24,0.38);
+    // the chandelier: an iron ring of six candles on a rod from the middle beam
+    { const y=3.15, R=0.62; b.put(B,0,(y+0.55+h-0.41)/2,0,0.04,h-0.41-y-0.55,0.04,0,iron);
+      for(let k=0;k<6;k++){ const a=k*Math.PI/3, a2=a+Math.PI/6, cx=Math.cos(a2)*R*0.866, cz=Math.sin(a2)*R*0.866; b.put(B,cx,y,cz,R,0.04,0.05,-a2+Math.PI/2,iron);
+        const px=Math.cos(a)*R, pz=Math.sin(a)*R; b.put(B,px,y+0.1,pz,0.05,0.18,0.05,0,'#efe6d0'); b.put(CGEO.cone4,px,y+0.25,pz,0.035,0.1,0.035,0,'#ffb24a'); last().surf=8; }
+      for(let k=0;k<3;k++){ const a=k*2*Math.PI/3+Math.PI/3, cx=Math.cos(a)*R*0.5, cz=Math.sin(a)*R*0.5, L=Math.hypot(R,0.6); b.put(B,cx,y+0.3,cz,0.02,L,0.02,0,iron); last().m.premultiply(T(-cx,-(y+0.3),-cz)).premultiply(M4().makeRotationAxis(new THREE.Vector3(-Math.sin(a),0,Math.cos(a)),Math.atan2(R,0.6))).premultiply(T(cx,y+0.3,cz)); } }
+    // the map table: a heavy oak top in a raised rim, an apron, six square legs and low stretchers; a solid block to walk round
+    const tw=3.6, td=2.4, ty=0.93;
+    b.put(B,0,ty-0.04,0,tw+0.2,0.08,td+0.2,0,'#6b4f37');
+    for(const sz of [-1,1]) b.put(B,0,ty+0.015,sz*(td/2+0.05),tw+0.2,0.04,0.1,0,'#5a4434'); for(const sx of [-1,1]) b.put(B,sx*(tw/2+0.05),ty+0.015,0,0.1,0.04,td,0,'#5a4434');
+    for(const sz of [-1,1]) b.put(B,0,ty-0.15,sz*(td/2-0.05),tw-0.1,0.14,0.06,0,tb); for(const sx of [-1,1]) b.put(B,sx*(tw/2-0.05),ty-0.15,0,0.06,0.14,td-0.16,0,tb);
+    for(const x of [-(tw/2-0.12),0,tw/2-0.12]) for(const sz of [-1,1]) b.put(B,x,(0.14+ty-0.08)/2,sz*(td/2-0.12),0.18,ty-0.22,0.18,0,tb);
+    for(const sz of [-1,1]) b.put(B,0,0.32,sz*(td/2-0.12),tw-0.3,0.08,0.08,0,tb); for(const sx of [-1,1]) b.put(B,sx*(tw/2-0.12),0.32,0,0.08,0.08,td-0.3,0,tb);
+    b.col(0,0,tw/2+0.15,td/2+0.15);
+    // the map itself: a mesh of its own, kept on the building (s.mapTop), its picture the table's own canvas (wrTopMat:
+    // parchment until the war table is first left, then the land as it was left)
+    { const geo=new THREE.PlaneGeometry(tw,td); geo.rotateX(-Math.PI/2);
+      const mt=new THREE.Mesh(geo,wrTopMat(s)); mt.position.set(0,ty+0.008,0); mt.receiveShadow=true; g.add(mt); s.mapTop=mt; }
+    // carved markers on it: a keep, the realm's men and a flag, the enemy's men, dividers and a candle at the far corners
+    { const y=ty+0.008, wood='#8a6a48';
+      b.put(B,-1.15,y+0.07,-0.55,0.09,0.14,0.09,0,wood); b.put(CGEO.cone4,-1.15,y+0.18,-0.55,0.08,0.08,0.08,Math.PI/4,wood);
+      for(const [x,z,col] of [[0.25,0.25,fc],[0.4,0.38,fc],[1.05,-0.45,'#2a2622'],[1.2,-0.3,'#2a2622']]){ b.put(CGEO.post8,x,y+0.045,z,0.035,0.09,0.035,0,col); S0(); b.put(Ico(1,0),x,y+0.11,z,0.03,0.03,0.03,0,col); }
+      b.put(B,-0.4,y+0.12,0.55,0.012,0.24,0.012,0,'#3a3632'); b.put(FB,-0.35,y+0.2,0.55,0.1,0.07,0.008,0,fc); S0();
+      { const hx=1.3, hz=0.6, L=0.24; for(const e of [-1,1]){ const a=e*0.22; b.put(B,hx+Math.sin(a)*L/2,y+0.006,hz+Math.cos(a)*L/2,0.012,0.012,L,a,'#8d939a'); } b.put(B,hx,y+0.012,hz,0.03,0.024,0.03,0,'#6b6e72'); }
+      for(const sx of [-1,1]){ const x=sx*(tw/2-0.12), z=-(td/2-0.12); b.put(B,x,y+0.015,z,0.09,0.03,0.09,0,'#a08040'); b.put(B,x,y+0.13,z,0.04,0.2,0.04,0,'#efe6d0'); b.put(CGEO.cone4,x,y+0.275,z,0.03,0.09,0.03,0,'#ffb24a'); last().surf=8; } }
+    s.inner={hx:w/2,hz:d/2};
+  }
   else if(t==='school'){
     bbRoom(b,6.6,5.4,3.2,'#c9b89a',{roof:'#7a5236',beams:'#6b5a44'});
     for(let r=0;r<3;r++) for(const sx of [-1.4,1.4]){ b.put(B,sx,0.45,-0.2+r*1.1-1,1.8,0.1,0.45,0,'#8a6744'); b.put(B,sx,0.75,-0.55+r*1.1-1,1.8,0.08,0.35,0,'#6b4f37'); }
@@ -4868,7 +4979,7 @@ function ownerAt(x,z){
 }
 // one fire lights a whole neighbourhood; the realm grows outward through the houses and workplaces built at its edge
 const NEIGHBOURHOOD=150, DISTRICT_R=13;
-const DISTRICT_TYPES=new Set(['roost','barracks','hut','woodstore','windmill','gaswell','lumber','mine','cavemine','claypit','farm','pasture','bakery','icecut','kiln','sawmill','watermill','forge','mint','market','school','yard','healer','chapel','library','florist']);
+const DISTRICT_TYPES=new Set(['roost','barracks','warroom','hut','woodstore','windmill','gaswell','lumber','mine','cavemine','claypit','farm','pasture','bakery','icecut','kiln','sawmill','watermill','forge','mint','market','school','yard','healer','chapel','library','florist']);
 let claimCache={v:-1,list:[]};
 function claimCircles(){
   if(claimCache.v===claimVersion) return claimCache.list;
@@ -9859,6 +9970,7 @@ const WORK=[
   {id:'library',name:'Library',cost:{wood:40,stone:30,planks:20},slots:1,desc:'Raises Intellect: your people work better.'},
   {id:'florist',name:'Flower Shop',cost:{wood:25,clay:10,fiber:10},slots:1,desc:'Flowers for your streets.'},
   {id:'statue',name:'Statue',cost:{stone:60},slots:0,desc:'A figure your people look up to.'},
+  {id:'warroom',name:'War Room',cost:{stone:60,planks:30,iron:10},slots:0,desc:'Plan a war on its map and send your troops.'},
   {id:'barracks',name:'Barracks',cost:{wood:60,stone:40,iron:10},slots:0,desc:'Recruit soldiers and archers here (E and G at the barracks). Each barracks keeps up to 30 troops for you.'},
 ];
 const ALLB=[...BUILD,...WORK];
@@ -9867,7 +9979,7 @@ const WORK_IDS=new Set(WORK.map(w=>w.id));
 const CONTENT_REFUSE=25, CONTENT_FULL=50, WEARY=0.8, CONTENT_BASE=60, CONTENT_RATE=0.3, ARMY_PAY=0.5, BAND_COL=['#d0614f','#c98a3a','#d8ae57'];
 const MEALS={bread:3,cooked:2,milk:1,eggs:1,meat:1.5,grain:1,flour:1.5,berries:0.5,mushrooms:0.5}, MEAL_GROUPS=[['bread','flour','grain'],['meat','cooked','milk','eggs'],['berries','mushrooms']];
 const COMMUNAL={chapel:20,library:15,florist:10,statue:10,market:10,bakery:10,school:8,healer:8}, LEISURE4=new Set(['chapel','library','florist','statue']);
-const TOWN_PLACES={cathedral:40,chapel:20,markethall:15,guild:10}, TOWN_VALUE={cathedral:400,chapel:115,markethall:150,guild:120}, WAR_BUILDS=new Set(['barracks','yard','ram','ladder','trebuchet']);
+const TOWN_PLACES={cathedral:40,chapel:20,markethall:15,guild:10}, TOWN_VALUE={cathedral:400,chapel:115,markethall:150,guild:120}, WAR_BUILDS=new Set(['barracks','warroom','yard','ram','ladder','trebuchet']);
 const BV={}, buildValue=id=>{ if(BV[id]!==undefined) return BV[id]; const b=ALLB.find(b=>b.id===id); let v=0; if(b&&b.cost) for(const k in b.cost) v+=b.cost[k]*(VALUE[k]||1); return BV[id]=v; };
 const citizensOf=fid=>mobs.filter(m=>m.kind==='villager'&&!m.dead&&m.fac===fid&&!m.hiredUntil&&!m.hiredFrom&&!m.traffic&&!m.envoy);
 // your realm is gone: no realm, or your own fallen (its last fire out); lighting or taking a fire then founds it anew
@@ -10061,6 +10173,7 @@ const ICONS={
   library:'<svg viewBox="0 0 32 32"><rect x="2.5" y="26" width="27" height="3" fill="#6b4f37"/><rect x="4" y="9" width="4.4" height="17" fill="#8a3a30"/><rect x="9" y="6" width="4" height="20" fill="#3a5a7a"/><rect x="13.6" y="11" width="4.8" height="15" fill="#c9a24a"/><rect x="19" y="8" width="3.8" height="18" fill="#6a2e2a"/><rect x="22.6" y="11.5" width="4.4" height="15" fill="#34506a" transform="rotate(14 24.8 26)"/><path d="M4 12.5h4.4M4 22h4.4M9 9.5h4M9 22.5h4M19 11.5h3.8M19 22.5h3.8" stroke="#d8ae57" stroke-width="1.1"/><path d="M13.6 14h4.8M13.6 22.5h4.8" stroke="#6b4a1e" stroke-width="1.1"/></svg>',
   florist:'<svg viewBox="0 0 32 32"><path d="M10 19c0-3 .5-5.5 1.5-8M16 19v-9M22 19c0-3-.5-5.5-1.5-8" stroke="#5a7a3a" stroke-width="1.8" fill="none"/><path d="M16 17c-3 0-5-1.4-6-3 2.6-.4 4.8.4 6 3zM16 16c2.8 0 4.6-1.6 5.4-3.4-2.4-.2-4.4.8-5.4 3.4z" fill="#4d6b3a"/><circle cx="10.5" cy="10" r="3.6" fill="#c8963a"/><circle cx="16" cy="7" r="3.9" fill="#a8403a"/><circle cx="21.5" cy="10" r="3.6" fill="#7a5a8a"/><circle cx="10.5" cy="10" r="1.3" fill="#6b4a1e"/><circle cx="16" cy="7" r="1.4" fill="#d8ae57"/><circle cx="21.5" cy="10" r="1.3" fill="#d8ae57"/><rect x="4" y="18.5" width="24" height="2.8" fill="#5a4434"/><path d="M5.5 21.3h21l-1.6 7.2H7.1z" fill="#8a6744"/></svg>',
   statue:'<svg viewBox="0 0 32 32"><rect x="5.5" y="27.4" width="21" height="2.6" fill="#7a756c"/><rect x="8" y="21.6" width="16" height="6" fill="#8f8a80"/><rect x="7" y="20.4" width="18" height="2" fill="#a8a296"/><path d="M14.2 20.4v-5h1.6v5zM16.6 20.4v-5h1.6v5z" fill="#c4bfb4"/><path d="M13.4 15.8h5.6l-.5-6.2h-4.6z" fill="#c4bfb4"/><circle cx="16.2" cy="7.4" r="1.9" fill="#c4bfb4"/><path d="M18.6 10.2l1.2 4.6" stroke="#c4bfb4" stroke-width="1.6" stroke-linecap="round"/><path d="M14 10.4L10.8 6.4" stroke="#c4bfb4" stroke-width="1.6" stroke-linecap="round"/><path d="M10.6 6.6L7.6 1.6" stroke="#e8e4da" stroke-width="1.3" stroke-linecap="round"/><path d="M9.2 7.8l3-1.8" stroke="#d8ae57" stroke-width="1.2" stroke-linecap="round"/></svg>',
+  warroom:'<svg viewBox="0 0 32 32"><path d="M6.6 6.6L24 24M25.4 6.6L8 24" stroke="#b9bfc6" stroke-width="2.3"/><path d="M4.2 9l4.8-4.8M27.8 9L23 4.2" stroke="#c9a24a" stroke-width="1.9" stroke-linecap="round"/><path d="M6 6L3.6 3.6M26 6l2.4-2.4" stroke="#5a4434" stroke-width="2.1"/><circle cx="3" cy="3" r="1.5" fill="#d8ae57"/><circle cx="29" cy="3" r="1.5" fill="#d8ae57"/><rect x="5" y="13" width="22" height="14" fill="#e2d4ad"/><rect x="3" y="12.4" width="3.4" height="15.2" rx="1.7" fill="#c2ab7c"/><rect x="25.6" y="12.4" width="3.4" height="15.2" rx="1.7" fill="#c2ab7c"/><path d="M10 13c1.2 3.5-1.6 6.5.6 9.6.9 1.3.4 3 .4 4.4" stroke="#6f8ea6" stroke-width="1.3" fill="none"/><path d="M12 24c3-.6 5.6-2.8 8.6-5.6" stroke="#a8403a" stroke-width="1.5" stroke-dasharray="1.8 1.3" fill="none"/><path d="M22.4 16.4l-3.8 1.2 2.6 2.6z" fill="#a8403a"/><path d="M21.6 21.6V15" stroke="#3a3632" stroke-width=".9"/><path d="M21.6 15h3.6l-1 1.3 1 1.3h-3.6z" fill="#a8403a"/></svg>',
   healer:'<svg viewBox="0 0 32 32"><path d="M16 4c7 4 10 10 6 18-3 5-9 6-12 2C6 18 9 9 16 4z" fill="#6f9a48"/><path d="M15 26c0-8 1-14 4-19" stroke="#3f6a2a" stroke-width="2" fill="none"/></svg>',
 };
 
@@ -10610,7 +10723,7 @@ function spawnUnit(kind,fid,x,z,role,extra){
   else { const S=styleOf(fid); rig=pplRig('king',fid,{tunic:S.a,sleeve:S.b,robe:S.a,collar:S.t,belt:S.t,legs:S.legs,cape:S.b,crown:true,scale:1.12,skin:SKIN[(Math.random()*SKIN.length)|0],hair:'#8a8a86',hairStyle:'short',beard:true,parts:[{bone:'handR',g:RG.sword,c:null,m:MX(0,0,0,1)}]}); hp=700; }
   const m=Object.assign({kind,fac:fid,x,z,y:groundAt(x,z),face:rand(0,6.28),hp,maxHp:hp,r:0.42,role:role||'patrol',roll:Math.random(),think:Math.random(),atk:0,goal:null,stuck:0,rig,walk:0,hurt:0,swing:0,moving:false},extra||{});
   if(m.hp>m.maxHp) m.hp=m.maxHp;
-  if(kind==='soldier'&&player&&colony&&fid===player.fac&&rulesFac(fid)){ m.maxHp=Math.round(hp*(1+0.15*colony.stats.str)); m.hp=m.maxHp; }
+  if(kind==='soldier'){ const k=armsOf(fid).hp; if(k!==1){ m.maxHp=Math.round(hp*k); m.hp=m.maxHp; } }   // (edits139) every realm's soldiers as tough as its arms
   m.id=++mobSeq; mobs.push(m); return m;
 }
 function setUnitFaction(m,fid){
@@ -10751,7 +10864,7 @@ function moveMob(m,gx,gz,spd,dt){
   // as they would have by some other way
   // (v114: a worker whose search for a way round has failed three times running counts as caught fast too; before,
   // every failed search set the count back, so such a worker stood at a wall for good)
-  if((m.stuck>8||(m.jam>=3&&m.kind==='villager'))&&(m.kind==='soldier'||m.kind==='villager'||m.kind==='citizen')&&!m.ridden&&!m.pose&&(groundAt(gx,gz)>-1||deckAt(gx,gz)>-1e8)){
+  if((m.stuck>8||(m.jam>=3&&(m.kind==='villager'||m.role==='army')))&&(m.kind==='soldier'||m.kind==='villager'||m.kind==='citizen')&&!m.ridden&&!m.pose&&(groundAt(gx,gz)>-1||deckAt(gx,gz)>-1e8)){
     let seen=false; for(const h of humans()) if(Math.abs(h.x-m.x)+Math.abs(h.z-m.z)<60||Math.abs(h.x-gx)+Math.abs(h.z-gz)<60){ seen=true; break; }
     if(!seen){ m.x=gx; m.z=gz; m.stuck=0; m.jam=0; m.nav=null; m.via=null; m.moving=false; return true; }
   }
@@ -10763,14 +10876,14 @@ function moveMob(m,gx,gz,spd,dt){
   // stuck on the way: follow a path found round the obstacle (one search a frame, only where someone can see)
   if(ladT){}
   else if(m.nav){
-    const N=m.nav; if(Math.abs(N.gx-gx)+Math.abs(N.gz-gz)>3||simT>N.t) m.nav=null;
+    const N=m.nav; if(Math.abs(N.gx-gx)+Math.abs(N.gz-gz)>(m.role==='army'?Math.max(3,0.6*Math.hypot(N.gx-m.x,N.gz-m.z)):3)||simT>N.t) m.nav=null;   // (edits139) a man of an army keeps his way round
     else { while(N.i<N.pts.length&&Math.hypot(N.pts[N.i].x-m.x,N.pts[N.i].z-m.z)<0.9) N.i++; if(N.i>=N.pts.length) m.nav=null; else { gx=N.pts[N.i].x; gz=N.pts[N.i].z; m.via=null; } }
   }
   else if(m.stuck>1.2&&navBudget>0&&!m.ridden&&!(m.navCool>simT)&&(Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<150||(lodFrame&7)===0)){
     navBudget--; m.navCool=simT+5; const close=Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<70; const n=navPath(m.x,m.z,m.y!==undefined?m.y:groundAt(m.x,m.z),gx,gz,{max:close?520:180,cell:close?1:1.5,fac:m.fac,reach:1.5});
     if(n.pts.length>1){ m.nav={pts:n.pts,i:1,gx,gz,t:simT+12}; m.stuck=0; m.jam=0; } else { m.stuck=0.4; m.jam=(m.jam||0)+1; }
   }
-  if(m.via&&!ladT){ if(simT>m.via.t||Math.hypot(m.via.x-m.x,m.via.z-m.z)<1.2) m.via=null; else { gx=m.via.x; gz=m.via.z; via=true; } }
+  if(m.via&&!ladT){ if(simT>m.via.t||Math.hypot(m.via.x-m.x,m.via.z-m.z)<1.2){ if(simT<=m.via.t) m.viaAt={x:m.via.x,z:m.via.z,t:simT+4}; m.via=null; } else { gx=m.via.x; gz=m.via.z; via=true; } }
   const goalX=gx, goalZ=gz;
   const dx=gx-m.x, dz=gz-m.z, d=Math.hypot(dx,dz);
   if(d<0.3){ m.moving=false; if(via){ m.via=null; return false; } return true; }
@@ -10788,11 +10901,12 @@ function moveMob(m,gx,gz,spd,dt){
   const nearP=Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<70;
   const saveY=m.y; m.y0=saveY; m.y=undefined; pushOut(m,nearP); m.y=saveY;
   if(m.blockedWall&&!m.ladR&&LADS.length&&m.blockedWall.city) ladChoose(m,m.blockedWall.city,gx0,gz0);
-  if(m.blockedWall&&!m.via&&!m.ladR){ const bw=m.blockedWall, g=bw.city?cityGate(bw.city,m,goalX,goalZ):nearestGate(m,bw.fac,goalX,goalZ); if(g) m.via={x:g.x,z:g.z,t:simT+36}; }
+  if(m.blockedWall&&!m.via&&!m.ladR){ const bw=m.blockedWall, g=bw.city?cityGate(bw.city,m,goalX,goalZ):nearestGate(m,bw.fac,goalX,goalZ), V=m.viaAt;
+    if(g&&V&&simT<V.t&&Math.hypot(V.x-g.x,V.z-g.z)<1){ m.stuck=Math.max(m.stuck,1.3); V.t=simT+4; } else if(g) m.via={x:g.x,z:g.z,t:simT+36}; }   // (edits139) back at the wall from that gate: caught fast
   // pushed back by a wall: no running on the spot
   const moved=Math.hypot(m.x-ox,m.z-oz); m.face=Math.atan2(dx,dz); m.walk+=moved; m.moving=moved>st*0.3;
   if(m.onLad&&m.onLad.k){ m.face=m.onLad.fc; m.walk+=moved*(m.onLad.sl*7.9-1); }   // (edits124) on the rungs or the rope: facing the wall, hand over hand
-  if(Math.hypot(m.x-ox,m.z-oz)<st*0.3) m.stuck+=dt; else { m.stuck=Math.max(0,m.stuck-dt); if(m.stuck===0) m.jam=0; }
+  if((m.role==='army'?d-Math.hypot(goalX-m.x,goalZ-m.z):Math.hypot(m.x-ox,m.z-oz))<st*0.3) m.stuck+=dt; else { m.stuck=Math.max(0,m.stuck-dt); if(m.stuck===0) m.jam=0; }   // (edits139) a man of an army: by how much nearer he got
   return false;
 }
 function hostileToPlayer(fid,m){ return hostileTo(player,fid,m); }
@@ -10872,7 +10986,7 @@ function soldierAI(m,dt){
       m.atk=m.kind==='king'?1.0:m.elite?0.85:0.95; m.swing=1;
       const dmg=(m.kind==='king'?24:m.elite?14:8)*hitMult(m,e);
       if(e===player) hurtPlayer(dmg,who+' cut you down.',undefined,killerOf(m)); else if(e.isAvatar) net.hurtRemote(e,dmg,who+' cut you down.',killerOf(m));
-      else { e.lastHitFac=m.fac; e.lastLord=m.troop?m.lord:null; hurtMob(e,dmg*(m.myTroop||(colony&&m.fac===player.fac&&playerRules())?(colony.tech.tactics?1.25:1)*(1+0.1*colony.stats.str):1),false); } } }
+      else { e.lastHitFac=m.fac; e.lastLord=m.troop?m.lord:null; hurtMob(e,dmg*armsOf(m.fac).dm,false); } } }
     return;
   }
   // archers on the wall towers keep watch
@@ -10935,9 +11049,12 @@ function soldierAI(m,dt){
         else damageStruct(T,7,m.fac); } }
       return;
     }
-    const q=a.route[Math.min(a.idx+1,a.route.length-1)]||[a.x,a.z], face=Math.atan2(q[0]-a.x,q[1]-a.z), row=Math.floor(m.slot/5), col=m.slot%5-2;
-    const lead=rotL(a.x,a.z,face,0,4+(a.fr||0)), p=rotL(lead[0],lead[1],face,col*1.5,-row*1.6), dd=Math.hypot(p[0]-m.x,p[1]-m.z);
-    { const k=armySpeed(a)/3; if(dd>0.8) moveMob(m,p[0],p[1],dd>6?4.6*k:3.2*k,dt); else m.moving=false; }
+    const R0=wrHall(a); if(R0&&inHall(R0,m.x,m.z,-0.42)){ const p=rotL(R0.x,R0.z,R0.ry||0,R0.inner.ox||0,(R0.inner.oz||0)+R0.inner.hz+2.5); if(!m.nav&&!(m.wrNav>simT)){ m.wrNav=simT+2; const n=navPath(m.x,m.z,m.y!==undefined?m.y:groundAt(m.x,m.z),p[0],p[1],{max:900,cell:0.5,fac:m.fac,reach:0.8}); if(n.pts.length>1) m.nav={pts:n.pts,i:1,gx:p[0],gz:p[1],t:simT+15}; } moveMob(m,p[0],p[1],3.2,dt); return; }   // (edits139) out of the War Room by its door first
+    if(R0&&inHall(R0,m.x,m.z,m.r||0.42)){ const q=offHall(R0,[m.x,m.z],(m.r||0.42)+0.05); m.x=q[0]; m.z=q[1]; }   // (edits139) shoved into its walls (people are pushed apart blind to walls): out again
+    const H=armyStand(a);   // (edits139) at a stand: ranks about one still point, facing its target
+    const q=a.route[Math.min(a.idx+1,a.route.length-1)]||[a.x,a.z], face=H?H.f:Math.atan2(q[0]-a.x,q[1]-a.z), row=Math.floor(m.slot/5), col=m.slot%5-2;
+    const lead=H?[H.x,H.z]:rotL(a.x,a.z,face,0,4+(a.fr||0)), L=!H&&a.loose>simT&&a.route[a.idx], p0=L?[L[0]+col*0.8,L[1]+(row%3-1)*0.8]:rotL(lead[0],lead[1],face,col*1.5,-row*1.6), p=R0?offHall(R0,p0):p0, dd=Math.hypot(p[0]-m.x,p[1]-m.z);
+    { const k=armySpeed(a)/3, ox=m.x, oz=m.z; m.slD=dd; if(dd>0.8){ moveMob(m,p[0],p[1],dd>6?4.6*k:3.2*k,dt); if(R0&&inHall(R0,m.x,m.z,-0.42)){ m.x=ox; m.z=oz; m.stuck+=dt; } } else m.moving=false; }   // (edits139) no one steps into the War Room
     return;
   }
   if(m.role==='guard'||m.swayed){
@@ -11639,14 +11756,14 @@ var WAR={shown:[],known:null,fac:null,declT:-1e9,near:false,list:[],sighted:[]};
 function armyTime(s){ s=Math.ceil(s); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 function warBar(){
   const el=$('warbar'); if(!el) return; const me=player&&player.fac;
-  const L=me?armies.filter(a=>!a.gone&&!a.defend&&a.state!=='home'&&a.n>=3&&(structById.get(a.target)||{}).fac===me&&atWar(a.fac,me)).map(a=>({a,e:armyEta(a)})).sort((p,q)=>p.e-q.e).slice(0,3):[];
+  const L=me?armies.filter(a=>!a.gone&&!a.defend&&a.state!=='home'&&a.n>=3&&(structById.get(a.target)||{}).fac===me&&(atWar(a.fac,me)||a.decl===me)).map(a=>({a,e:armyEta(a)})).sort((p,q)=>p.e-q.e).slice(0,3):[];
   WAR.list=L; WAR.near=L.some(o=>o.a.state!=='march'||o.e<120);
   for(const {a} of L){ const d=Math.hypot(a.x-player.x,a.z-player.z); if(d<170&&!a.sighted){ a.sighted=true; WAR.sighted.push(a.id); sfx('warhorn',0.6); const fx=$('warfx'); if(fx&&performance.now()-WAR.declT>3400){ fx.className=''; void fx.offsetWidth; fx.className='near'; } } else if(d>230) a.sighted=false; }
   if(!L.length){ if(!el.hidden){ el.hidden=true; el.innerHTML=''; el._k=''; } return; }
   const h=L.map(({a,e})=>{ const F=facById[a.fac]||{name:'',color:'#ccc'}, at=a.state==='siege'||a.state==='battle', arch=Math.min(a.arch|0,Math.round(a.n));
-    return '<div class="wb'+(at||e<60?' close':'')+'" data-army="'+a.id+'"><span class="wb-f" style="color:'+F.color+'">'+esc(F.name)+'</span><span class="wb-n">⚔ '+Math.round(a.n)+'</span>'+(arch?'<span class="wb-a">🏹 '+arch+'</span>':'')
+    return '<div class="wb'+(at||e<60?' close':'')+(a.decl?' dl':'')+'" data-army="'+a.id+'"><span class="wb-f" style="color:'+F.color+'">'+esc(F.name)+'</span><span class="wb-n">⚔ '+Math.round(a.n)+'</span>'+(arch?'<span class="wb-a">🏹 '+arch+'</span>':'')
       +(a.ram?'<span class="wb-ram" data-n="'+a.ram+'">'+ICONS.ram+'<b>'+a.ram+'</b></span>':'')+(a.treb?'<span class="wb-treb" data-n="'+a.treb+'">'+ICONS.trebuchet+'<b>'+a.treb+'</b></span>':'')
-      +'<span class="wb-t">'+(at?'⚔':(a._rj||!a.route&&!a.wire?'~':'')+armyTime(e))+'</span></div>'; }).join('');
+      +'<span class="wb-t">'+(at?'⚔':a.staged?'⚑':(a._rj||!a.route&&!a.wire?'~':'')+armyTime(e))+'</span></div>'; }).join('');
   if(el._k!==h){ el.innerHTML=h; el._k=h; } if(el.hidden) el.hidden=false;
 }
 function warWatch(){
@@ -11928,7 +12045,7 @@ function* armyPathGen(x0,z0,x1,z1){
 function armyPath(x0,z0,x1,z1){ const G=armyPathGen(x0,z0,x1,z1); let r=G.next(); while(!r.done) r=G.next(); return r.value; }
 // the armies whose way is being searched for; armyJobs(ms) works on them for ms, and answers whether any is left
 const ARMYJ=new Set();
-function armyRoute(a,x1,z1){ a.route=[[a.x,a.z]]; a.idx=0; a._rj=armyPathGen(a.x,a.z,x1,z1); a._rjFrom=[a.x,a.z]; a._rjTo=[x1,z1]; ARMYJ.add(a); }
+function armyRoute(a,x1,z1){ a.H=null; a.route=[[a.x,a.z]]; a.idx=0; a._rj=armyPathGen(a.x,a.z,x1,z1); a._rjFrom=[a.x,a.z]; a._rjTo=[x1,z1]; ARMYJ.add(a); }
 function armyJobs(ms){
   const t0=performance.now();
   for(const a of ARMYJ){
@@ -11953,16 +12070,18 @@ function armyEta(a){
   const T=structById.get(a.target), sp=armySpeed(a);
   if(a._rj||!a.route){ const d=T?Math.hypot(T.x-a.x,T.z-a.z):0; return Math.max(0,d*1.25-armyReach(T))/sp; }
   let d=0, x=a.x, z=a.z; for(let k=a.idx;k<a.route.length;k++){ const p=a.route[k]; d+=Math.hypot(p[0]-x,p[1]-z); x=p[0]; z=p[1]; }
+  if(a.way){ let px=x,pz=z; for(let k=(a.wpI|0)+1;k<a.way.length;k++){ const w=a.way[k]; d+=Math.hypot(w[0]-px,w[1]-pz)*1.25; px=w[0]; pz=w[1]; } if(T) d+=Math.hypot(T.x-px,T.z-pz)*1.25; }   // (edits139) marks still to walk
   return Math.max(0,d-armyReach(T))/sp;
 }
 // what the host sends of an army: id, realm, numbers, archers, place, target, state, defending, time, rams, trebuchets
-function armyWire(a){ return [a.id,a.fac,r2(a.n),a.arch|0,Math.round(a.x),Math.round(a.z),a.target||0,a.state,a.defend?1:0,Math.round(armyEta(a)),a.ram|0,a.treb|0]; }
+function armyWire(a){ return [a.id,a.fac,r2(a.n),a.arch|0,Math.round(a.x),Math.round(a.z),a.target||0,a.state,a.defend?1:0,Math.round(armyEta(a)),a.ram|0,a.treb|0,(a.hold?1:0)|(a.decl?2:0)|(a.staged?4:0)|(a.meet?8:0),a.meet|0]; }
 const ENG_WORD=(a)=>{ const w=[]; if(a.ram) w.push(a.ram===1?'a ram':a.ram+' rams'); if(a.treb) w.push(a.treb===1?'a trebuchet':a.treb+' trebuchets'); return w.length?', with '+w.join(' and ')+',':''; };
-function raiseArmy(fac,from,target,n,arch,eng){
+function raiseArmy(fac,from,target,n,arch,eng,o){
   if(n<4) return null;
   const a={id:++armySeq,fac,n,arch:arch==null?Math.floor(n*0.25):Math.max(0,Math.min(arch,n)),x:from.x,z:from.z,route:[[from.x,from.z]],idx:0,target:target.id,state:'march',vis:[],home:{x:from.x,z:from.z},t:0};
   { const E=eng||armyEngines(n,target); a.ram=E.ram|0; a.treb=E.treb|0; }
-  armies.push(a); armyRoute(a,target.x,target.z);
+  armies.push(a); if(!(o&&o.stay)) armyRoute(a,o&&o.to?o.to[0]:target.x,o&&o.to?o.to[1]:target.z);
+  if(o&&o.quiet) return a;
   const T=facById[target.fac], A=facById[fac];
   if(T&&humanRealm(T)&&fac!==OUT) noteFac(T.id,'An army of '+n+' from '+A.name+ENG_WORD(a)+' marches on your '+TIERS[target.tier].name+' from the '+RAID_DIR[Math.round(((Math.atan2(from.x-target.x,-(from.z-target.z))+6.2832)%6.2832)/0.7854)%8]+'.','#d0614f',true);
   else if(A&&humanRealm(A)) noteFac(A.id,'Your army of '+n+' marches on the '+TIERS[target.tier].name+' of '+(T?T.name:'the enemy')+'.',A.color,true);
@@ -11986,12 +12105,13 @@ function armyMaterialize(a){
   a.vis=a.vis.filter(m=>!m.dead);
   if(a.vis.length>=want){ a._ap=null; APPEAR.armies.delete(a); return; }
   // (edits94) the column laid out as it comes into sight, its places kept until it is whole
-  if(!a._ap||a._ap.want!==want){ const q=a.route[Math.min(a.idx+1,a.route.length-1)]; a._ap={x:a.x,z:a.z,face:Math.atan2(q[0]-a.x,q[1]-a.z),want}; }
-  const A=a._ap;
+  const R0=wrHall(a); if(!a._ap||a._ap.want!==want){ const H=armyStand(a), q=a.route[Math.min(a.idx+1,a.route.length-1)], M=R0&&a.home&&Math.hypot(a.x-R0.x,a.z-R0.z)<20?a.home:null;
+    a._ap=H?{x:H.x,z:H.z,face:H.f,want,st:1}:M?{x:M.x,z:M.z,face:Math.atan2(q[0]-M.x,q[1]-M.z),want}:{x:a.x,z:a.z,face:Math.atan2(q[0]-a.x,q[1]-a.z),want}; }   // (edits139) an army standing is made in its places in its ranks; one by its War Room, at its muster
+  const A=a._ap, na=Math.max(0,Math.min(a.arch|0,want-1)-a.vis.filter(v=>v.archer).length);   // (edits139) archers to the rear ranks
   for(let i=a.vis.length;i<want;i++){
     if(!appearOk()){ APPEAR.armies.add(a); return; }
-    const t=performance.now(), row=Math.floor(i/5), col=i%5-2, p=rotL(A.x,A.z,A.face,col*1.5,(Math.ceil(want/5)-1)*0.8-row*1.6);
-    const m=spawnUnit('soldier',a.fac,p[0],p[1],'army',{army:a,slot:i,traffic:true,elite:i===0,archer:i>0&&i<=Math.min(a.arch,want-1)});
+    const t=performance.now(), row=Math.floor(i/5), col=i%5-2, p0=rotL(A.x,A.z,A.face,col*1.5,(A.st?0:(Math.ceil(want/5)-1)*0.8)-row*1.6), p=R0?offHall(R0,p0):p0;
+    const m=spawnUnit('soldier',a.fac,p[0],p[1],'army',{army:a,slot:i,traffic:true,elite:i===0,archer:i>0&&i>=want-na});
     a.vis.push(m); appearMade(t);
   }
   a._ap=null; APPEAR.armies.delete(a);
@@ -12144,6 +12264,8 @@ function fireOut(t,F){
 // what the guards at a realm's fires eat in a colony tick: half what a villager eats (a posted reserve is the host's)
 function guardFood(fid){ let n=0; for(const t of towers) if(t.fac===fid) n+=Math.max(0,(t.guard||0)-(t.reserve||0)); return n*0.02; }
 function armyHome(a){ a.state='home'; const cap=a.raid?null:capitalOf(a.fac); if(cap) armyRoute(a,cap.x,cap.z); else if(a.raid&&a.home) armyRoute(a,a.home.x,a.home.z); }
+// (edits139) an army sent to meet another, in sight, across its own realm's wall from it: not yet a battle (it goes out by the gate first)
+function meetWalled(a,b){ const M=a.meet===b.id?a:b.meet===a.id?b:null, O=M===a?b:a; return !!(M&&M.vis.length&&wallOn(M.x,M.z,O.x,O.z,M.fac)); }
 // (edits127) an army loses k men: its archers fall with it, in proportion
 function armyLose(a,k){ const n0=a.n; a.n=Math.max(0,a.n-k); if(a.arch>0) a.arch=n0>0?Math.min(a.arch,a.arch*a.n/n0):0; }
 function armyTick(dt){
@@ -12151,12 +12273,12 @@ function armyTick(dt){
   const fought=[];
   for(const a of armies){
     if(a.gone||a.state==='home') continue;
-    let foe=null; for(const b of armies){ if(b===a||b.gone||b.state==='home'||!atWar(a.fac,b.fac)) continue; if(Math.hypot(a.x-b.x,a.z-b.z)<60){ foe=b; break; } }
+    let foe=null; for(const b of armies){ if(b===a||b.gone||b.state==='home'||!atWar(a.fac,b.fac)) continue; if(Math.hypot(a.x-b.x,a.z-b.z)<60&&!meetWalled(a,b)){ foe=b; break; } }
     if(foe&&a.state!=='battle'){ a.prev=a.state; a.state='battle'; a.n0=a.n; if(a.id<foe.id&&nearestHuman(a.x,a.z).d<300) note('⚔ '+facById[a.fac].name+' and '+facById[foe.fac].name+' clash in the field!','#d0614f',true); }
     if(a.state==='battle'){
       if(!foe){ a.state=a.prev||'march'; continue; }
       // seen by no one: numbers, archers and spirit decide it (from the numbers both had as the step began)
-      a._loss=0; if(!a.vis.length&&!foe.vis.length){ const pw=foe.n*(1+(foe.arch||0)/Math.max(1,foe.n)*0.3)*(0.7+Math.random()*0.6); a._loss=pw*0.05*dt*armyWill(foe.fac); }
+      a._loss=0; if(!a.vis.length&&!foe.vis.length) a._loss=fieldLoss(foe.n,foe.arch,fieldK(foe.fac,a.fac),dt,Math.random());   // (edits139) arms count
       fought.push([a,foe]);
     }
   }
@@ -12174,21 +12296,35 @@ function armyTick(dt){
     // an army sent to help defend a friend's town: it holds there until the danger passes
     if(a.defend&&a.state!=='home'){ if(!GREAT||!T) armyHome(a); else if(a.state==='march'&&Math.hypot(T.x-a.x,T.z-a.z)<45) a.state='guard'; }
     if(a.state!=='home'&&armyWill(a.fac)===0) armyHome(a);   // (edits138) an army that will not fight comes home
-    if(a.state!=='home'&&!a.defend&&(!T||!T.fac||T.fac===a.fac||!atWar(a.fac,T.fac))){
+    if(a.state!=='home'&&!a.defend&&!a.meet&&(!T||!T.fac||T.fac===a.fac||!atWar(a.fac,T.fac)&&a.decl!==T.fac||a.decl&&allied(a.fac,T.fac))){
       armyHome(a);
     }
-    const near=nearestHuman(a.x,a.z).d<170;
+    if(a.meet&&a.state!=='home'){ const X=armies.find(b=>b.id===a.meet);   // (edits139) an army sent to meet another
+      if(!X||X.gone||X.state==='home') armyHome(a);
+      else { const dd=Math.hypot(X.x-a.x,X.z-a.z);
+        if(a.decl&&dd<90){ if(!atWar(X.fac,a.fac)) setWar(X.fac,a.fac,true); a.decl=null; }
+        if(a.state==='march'&&!a._rj&&!a.route.gw&&(dd<150||a.idx>=a.route.length)){ a.route=[[a.x,a.z],[X.x,X.z]]; a.idx=1; a.H=null; } } }
+    const near=nearestHuman(a.x,a.z).d<170||a.state==='battle'&&armies.some(b=>b!==a&&!b.gone&&b.state==='battle'&&Math.hypot(b.x-a.x,b.z-a.z)<60&&nearestHuman(b.x,b.z).d<170);   // (edits139) both sides of a battle in sight drawn
+    if(a.route.gw&&!a._rj&&a.idx>=a.route.length-1){ const G=a.route.gt; if((G.c?Math.hypot(a.x-G.c.x,a.z-G.c.z)-G.c.r:(a.x-G.x)*G.ux+(a.z-G.z)*G.uz)*G.sd>2){ a.route=a.route.concat(a.route.gw); a.H=null; } }   // (edits139) through the gate (beyond its ring by 2 m, the ring being round, or past the gate's line): the rest of the way
     if(near) armyMaterialize(a); else if(a.vis.length) armyHide(a);
     if(a.vis.length){
       a.vis=a.vis.filter(m=>!m.dead);
-      if(a.vis.length){ let sx=0,sz=0,sr=0; for(const m of a.vis){ sx+=m.x; sz+=m.z; sr+=Math.floor((m.slot||0)/5)*1.6; } a.x=sx/a.vis.length; a.z=sz/a.vis.length; a.fr=sr/a.vis.length; }
-      const p=a.route[a.idx]; if(p&&!a._rj&&Math.hypot(p[0]-a.x,p[1]-a.z)<6) a.idx++;
+      if(a.vis.length){ let sx=0,sz=0,sr=0,n=0; const mv=a.state==='march'||a.state==='home';   // (edits139) each man counted by how near his place he keeps
+        for(const m of a.vis){ sr+=Math.floor((m.slot||0)/5)*1.6; const e=mv&&m.slD>6?(m.slD-6)/4:0, w=1/(1+e*e); sx+=m.x*w; sz+=m.z*w; n+=w; } a.x=sx/n; a.z=sz/n; a.fr=sr/a.vis.length; }
+      const p=a.route[a.idx]; if(p&&!a._rj&&Math.hypot(p[0]-a.x,p[1]-a.z)<6){ a.idx++; if(a.idx>=a.route.length&&a.route.gw){ a.route=a.route.concat(a.route.gw); a.H=null; } }   // (edits139) the end of the way to a gate: the rest of the way
+      if(!a._rj&&(a.state==='march'||a.state==='home')&&!(a._gwT>simT)){ a._gwT=simT+1; armyGateWay(a); }   // (edits139) round a wall by its gate
+      if(!a._rj&&(a.state==='march'||a.state==='home')&&!a.H&&a.route[a.idx]){ const q=a.route[a.idx], dq=Math.hypot(q[0]-a.x,q[1]-a.z);   // (edits139) held fast: each man finds his own way on
+        const S=a._st&&a._st.i===a.idx&&a._st.r===a.route?a._st:(a._st={i:a.idx,r:a.route,d:dq,t:simT});
+        if(dq<S.d-1){ S.d=dq; S.t=simT; } else if(simT-S.t>5){ if(a.loose>simT) a.idx++; a.loose=simT+12; S.t=simT; } }
+      else a._st=null;
     } else {
       // reckoned on the march
       const p=a.route[a.idx];
-      if(p&&a.state!=="battle"&&!a._rj){ const dx=p[0]-a.x, dz=p[1]-a.z, d=Math.hypot(dx,dz), st=armySpeed(a)*dt; if(d<=st){ a.x=p[0]; a.z=p[1]; a.idx++; } else { a.x+=dx/d*st; a.z+=dz/d*st; } }
+      if(p&&a.state!=="battle"&&!a._rj){ const dx=p[0]-a.x, dz=p[1]-a.z, d=Math.hypot(dx,dz), st=armySpeed(a)*dt; if(d<=st){ a.x=p[0]; a.z=p[1]; a.idx++; if(a.idx>=a.route.length&&a.route.gw){ a.route=a.route.concat(a.route.gw); a.H=null; } } else { a.x+=dx/d*st; a.z+=dz/d*st; } }
     }
-    if(a.state==='march'&&!a.defend&&T&&Math.hypot(T.x-a.x,T.z-a.z)<(T.isCapital&&T.city?T.city.R+18:28)) a.state='siege';
+    if(a.decl&&!a.way&&!a.meet&&T&&a.state==='march'&&Math.hypot(T.x-a.x,T.z-a.z)<armyReach(T)+60){ if(!atWar(a.fac,T.fac)) setWar(a.fac,T.fac,true); a.decl=null; }   // (edits139) the war begins at the town's edge
+    if(a.way&&a.state==='march'&&!a._rj&&a.idx>=a.route.length) wrLeg(a,T);
+    if(a.state==='march'&&!a.defend&&!a.meet&&!a.way&&T&&Math.hypot(T.x-a.x,T.z-a.z)<(T.isCapital&&T.city?T.city.R+18:28)) a.state='siege';
     if(a.state==='home'&&a.idx>=a.route.length){ if(rulesFac(a.fac)&&colony||net.active&&humanRealm(A)){ const P=troopsOf(a.fac), k=Math.floor(a.n); P.army=(P.army||0)+k; P.archers=(P.archers||0)+Math.min(k,Math.floor(a.arch||0)); noteFac(a.fac,'Your army is home: '+Math.floor(a.n)+' troops return to your host.',A.color); } else A.garrison=(A.garrison||0)+a.n; a.gone=true; armyHide(a); continue; }
     // a siege far from any player: reckoned each few seconds, walls on the defenders' side
     if(a.state==='siege'&&!a.vis.length&&T){
@@ -12196,8 +12332,8 @@ function armyTick(dt){
       const D=facById[T.fac], walls=T.isCapital&&T.city?siegeWalls(wallFactor(T.city),a):1;
       let def=T.isCapital&&!isFounded(D)?(D.garrison||0):(T.guard||0);
       const rnd=0.6+Math.random()*0.8;
-      { const dw=def*armyWill(T.fac)+militiaAt(T); if(dw>0) armyLose(a,Math.ceil(Math.max(1,dw)*0.05*walls*rnd)); }   // (edits127) its archers fall with it
-      def=Math.max(0,def-Math.ceil(a.n*armyWill(a.fac)*0.06/walls*rnd));
+      { const nb=armies.filter(b=>b.target===a.target&&b.state==='siege'&&!b.gone&&!b.vis.length).length||1, dw=(def*armyWill(T.fac)+militiaAt(T))/nb; if(dw>0) armyLose(a,Math.ceil(Math.max(1,dw)*0.05*walls*rnd*armsOf(T.fac).dm/armsOf(a.fac).hp)); }   // (edits139) the defenders' blows shared among the armies at the walls; arms count   // (edits127) its archers fall with it
+      def=Math.max(0,def-Math.ceil(a.n*armyWill(a.fac)*0.06/walls*rnd*armsOf(a.fac).dm/armsOf(T.fac).hp));
       if(T.isCapital&&!isFounded(D)) D.garrison=def; else T.guard=def;
       // starving cities are taken faster
       if(D&&D.hungry&&T.isCapital) D.garrison=Math.max(0,(D.garrison||0)-1);
@@ -12475,10 +12611,10 @@ function marchOn(fromId,toId,n){
   if(net.active){ net.req({op:'march',from:fromId,to:toId,n}); return; }
   const A=structById.get(fromId), T=structById.get(toId); if(A&&T) marchFor(player.fac,A,T,n);
 }
-function marchFor(fac,from,to,n){
+function marchFor(fac,from,to,n,ar,o){
   const P=troopsOf(fac); n=Math.min(n|0,Math.floor(P.army||0)); if(n<6||armyWill(fac)===0) return null;
-  const arch=Math.min(n,P.archers||0), a=raiseArmy(fac,from,to,n,arch);
-  if(a){ P.army-=n; P.archers=Math.max(0,(P.archers||0)-arch); }
+  const arch=Math.min(n,P.archers||0,ar==null?n:Math.max(0,ar|0)), a=raiseArmy(fac,from,to,n,arch,o&&o.quiet?{ram:0,treb:0}:null,o);
+  if(a){ P.army-=n; P.archers=Math.max(0,(P.archers||0)-arch); if(o) wrHand(a,fac,o.room); }
   return a;
 }
 function giveOrder(o){ return issueOrder(o||ORDERS[(ORDERS.indexOf(player.order||'follow')+1)%3],'all'); }
@@ -13025,8 +13161,9 @@ function econTick(){
       for(const t of towers){ if(!t.fac||!atWar(f.id,t.fac)) continue;
         let o=null,od=900; for(const s of own){ const d=Math.hypot(t.x-s.x,t.z-s.z); if(d<od){ od=d; o=s; } }
         const sc=od+(t.isCapital?220:0); if(o&&sc<bs){ bs=sc; best=t; from=o; } }
-      if(best&&from&&capT){ const n=Math.floor(f.garrison*0.5); f.garrison-=n; raiseArmy(f.id,from,best,n); }
+      if(best&&from&&capT){ const n=Math.floor(f.garrison*0.5); if(siegeOdds({n,arch:Math.floor(n*0.25),fac:f.id},best)>=0.4){ f.garrison-=n; raiseArmy(f.id,from,best,n); } }   // (edits139) only with siege odds of 0.4 or better
     }
+    if(ai) aiMeet(f,capT);   // (edits139)
     const units=facUnits(f.id).length, cap=Math.min(26,Math.round((3+nb+(capT?capT.tier*2:0))*(1+f.aggression)));
     if(f.kingDeadAt>0&&time-f.kingDeadAt>1&&capT&&f.ruler==='ai'&&!aslHeld(capT)&&!mobs.some(m=>m.kind==='king'&&m.fac===f.id&&!m.dead)){ { const ct=capT.city&&capT.city.court; spawnUnit('king',f.id,ct?ct.x:capT.x+3,ct?ct.z:capT.z+3); } f.kingDeadAt=-9; gnote(f.name+' crowns a new ruler.',f.color); }
     // soldiers need grain and iron; upgrades need real building materials
@@ -13154,7 +13291,7 @@ function dailyTick(day){
       // a kingdom short of something your land produces is more likely to come for it
       const why=covets(ai,pSide);
       if(!atWar(a.id,b.id)){ if(grace&&bandOf(ai.id)>0&&Math.random()<0.06+ai.aggression*0.35+(why?0.15:0)&&minDist(a.id,b.id)<(GEN>=23?800:240)){ setWar(ai.id,pSide.id,true); noteFac(pSide.id,(why||ai.name+' will march on your lands.')+' Build walls and raise levies.',ai.color,true); } }
-      else if(!aslFoughtBy(ai.id,pSide.id)&&Math.random()<0.15*(1-ai.aggression)*(bandOf(ai.id)<2?2:1)) setWar(ai.id,pSide.id,false);   // (edits125) not while that side fights for one of its fires
+      else if(!aslFoughtBy(ai.id,pSide.id)&&!warBusy(ai.id,pSide.id)&&Math.random()<0.15*(1-ai.aggression)*(bandOf(ai.id)<2?2:1)) setWar(ai.id,pSide.id,false);   // (edits125) not while that side fights for one of its fires
       continue;
     }
     const agg=(a.aggression+b.aggression)/2, why=covets(a,b)||covets(b,a);
@@ -16671,6 +16808,7 @@ function placementSpot(id){
   if(ok&&structs.some(s=>s.type!=='vent'&&s!==cave&&Math.hypot(s.x-x,s.z-z)<(s.type==='tower'?TOWER_CLEAR[s.tier]+foot*0.7:BSIZE[s.type]?footR(s.type)*0.75+foot*0.75:s.type==='cave'?3+foot*0.5:foot))){ok=false;why='Something is in the way';}
   if(ok&&isWork){
     if(!playerRules()){ok=false;why='Only a ruler can build workplaces';}
+    else if(id==='warroom'&&wrNeed(player.fac)){ok=false;why=wrNeed(player.fac);}
     else if(id==='lumber'&&woodsNear(x,z,80,6)<6){ok=false;why='Needs trees nearby';}
     else if(id==='icecut'&&!structsNearIce(x,z)){ok=false;why='Build it at the edge of a frozen lake';}
     else if(id==='mine'&&!mine.adit&&objsNear(x,z,24).filter(o=>isRock(o.t)).length<3){ok=false;why='Stand at the foot of a hillside, or near rock, iron or coal';}
@@ -17047,6 +17185,9 @@ function getActions(){
     acts.push({key:'E',label:'Recruit 5 soldiers · 12 grain, 5 iron · '+n+'/'+capN+' troops',ok:n+5<=capN&&hasCost({grain:12,iron:5}),run:()=>recruit(5,false,{grain:12,iron:5})});
     acts.push({key:'G',label:'Recruit 3 archers · 9 wood, 6 flax, 6 grain',ok:n+3<=capN&&hasCost({wood:9,fiber:6,grain:6}),run:()=>recruit(3,true,{wood:9,fiber:6,grain:6})});
   }
+  if(player.fac&&playerRules()){   // (edits139) your War Room's table, and the word by your army waiting for it
+    const wr=structs.find(s=>s.type==='warroom'&&s.fac===player.fac&&wrAt(s));
+    if(wr){ for(let i=acts.length-1;i>=0;i--) if(acts[i].key==='E') acts.splice(i,1); acts.push({key:'E',label:'🗺 War Room',ok:true,run:()=>wrOpen(wr)}); } }   // (edits139) at the table E is the table's
   const store=structs.find(s=>s.type==='woodstore'&&s.fac===player.fac&&Math.hypot(s.x-player.x,s.z-player.z)<3.2);
   if(store) acts.push({key:'E',label:'Stock the fuel store · '+Math.floor(store.store||0)+'/120 wood',ok:inv.wood>0&&(store.store||0)<120,run:()=>{ const n=Math.min(inv.wood,120-(store.store||0)); store.store=(store.store||0)+n; inv.wood-=n; renderRes(); floatText('Stocked '+n+' wood'); if(net.guest()) net.req({op:'store',id:store.id,n}); }});
   if(player.fac&&!playerRules()&&!net.active&&rankOf(facById[player.fac])>=3){
@@ -17071,6 +17212,8 @@ function getActions(){
     if((seat||player.sit)&&!player.riding&&!player.swimming){ const k=['E','G','X','U','Y'].find(k=>!acts.some(a=>a.key===k));
       if(k) acts.push({key:k,label:player.sit?'🪑 Stand up':'🪑 Sit down and rest · health '+Math.round(player.hp),ok:true,run:()=>{ if(player.sit){ const s=player.sit; player.sit=null; player.x=s.ox; player.z=s.oz; } else { player.sit={x:seat.x,z:seat.z,y:seat.y-0.4,face:seat.face!==undefined?(seat.two&&Math.sin(seat.face)*(player.x-seat.x)+Math.cos(seat.face)*(player.z-seat.z)<0?seat.face+Math.PI:seat.face):player.face,ox:player.x,oz:player.z}; player.vx=player.vz=0; floatText('🪑 Resting · move to stand up'); } }}); } }
   cartActions(acts); duelActions(acts); herdActions(acts);   // (edits135)
+  if(player.fac&&playerRules()){ const sa=armies.find(a=>a.fac===player.fac&&a.staged&&!a.gone&&Math.hypot(a.x-player.x,a.z-player.z)<30), k=sa&&['E','G','X','U','Y'].find(k=>!acts.some(o=>o.key===k));   // (edits139) the word by your army waiting for it, on the first key no other action has
+    if(k) acts.push({key:k,label:'⚔ Attack',ok:true,run:()=>wrDo({act:'go',to:sa.target})}); }
   return acts;
 }
 function recruit(n,arch,cost){
@@ -17683,12 +17826,13 @@ for(const t of ['land','work','craft']) $('tab-'+t).addEventListener('click',()=
 function lockReason(it){
   if(!WORK_IDS.has(it.id)) return '';
   if(!player.fac||!playerRules()) return 'Found or rule a realm first';
+  if(it.id==='warroom'){ const w=wrNeed(player.fac); if(w) return w; }
   if(it.tech&&!colony.tech[it.tech]) return 'Research '+TECHS.find(t=>t.id===it.tech).name;
   if(it.stat&&colony.stats[it.stat[0]]<it.stat[1]) return STATS.find(s=>s.id===it.stat[0]).name+' '+it.stat[1];
   return '';
 }
 const WSEC={land:[['Fire',['torch','campfire','woodstore','gaswell','windmill']],['Home',['hut','roost']],['Walls',['wall','stonewall','block_wood','block_stone']],['Siege',['ladder','ram','trebuchet']]],
-  work:[['Gather',['lumber','mine','cavemine','claypit','farm','pasture','icecut']],['Make',['sawmill','kiln','watermill','bakery','forge','mint']],['People',['market','school','healer','yard','barracks']],['Leisure',['chapel','library','florist','statue']]],
+  work:[['Gather',['lumber','mine','cavemine','claypit','farm','pasture','icecut']],['Make',['sawmill','kiln','watermill','bakery','forge','mint']],['People',['market','school','healer','yard','barracks','warroom']],['Leisure',['chapel','library','florist','statue']]],
   craft:[['Tools',['hatchet','pickaxe','ipick','shovel','sword','gear','glider']],['Food',['cook','bread','stew']],['People',['levy']]]};
 const WNAME={land:'Land',work:'Work',craft:'Craft'};
 const FIRST_CARDS=new Set(['torch','hatchet','pickaxe']), GOAL_CARD={house:'hut',lumber:'lumber',farm:'farm',school:'school',barracks:'barracks',sword:'sword',cook:'cook'};
@@ -18164,7 +18308,7 @@ function bigMapFrame(target){
   const Sz=target.width, S=MAP_SCALES[BIGMAP.zi];
   if(BIGMAP.follow){ BIGMAP.vx=player.x; BIGMAP.vz=player.z; }
   const done=stepTiles(8,mapWant(S,BIGMAP.vx,BIGMAP.vz,Sz)), now=performance.now(), M=BIGMAP.drag?null:BIGMAP.mouse;
-  const key=Math.round(BIGMAP.vx/S)+'|'+Math.round(BIGMAP.vz/S)+'|'+BIGMAP.zi+'|'+DISC.ver+'|'+(BIGMAP.goods?1:0)+(BIGMAP.realms?1:0)+'|'+(M?Math.round(M[0]/4)+','+Math.round(M[1]/4):'')+'|'+roads.length+'|'+claimVersion;
+  const key=Math.round(BIGMAP.vx/S)+'|'+Math.round(BIGMAP.vz/S)+'|'+BIGMAP.zi+'|'+DISC.ver+'|'+(BIGMAP.goods?1:0)+(BIGMAP.realms?1:0)+'|'+(M?Math.round(M[0]/4)+','+Math.round(M[1]/4):'')+'|'+roads.length+'|'+claimVersion+'|'+WR.v;
   if(!done&&key===BIGMAP.key&&now-BIGMAP.drawn<330) return;
   BIGMAP.key=key; BIGMAP.drawn=now; drawBigMap(target);
 }
@@ -18235,7 +18379,7 @@ function drawBigMap(target){
   // summits, with the winding paths up them
   for(const pk of peaks){ if(!discAt(pk.x,pk.z)) continue; const [px,py]=toPx(pk.x,pk.z); g.fillStyle='#e8e2d6'; g.strokeStyle='#3a3632'; g.lineWidth=1; g.beginPath(); g.moveTo(px,py-6); g.lineTo(px+5,py+3); g.lineTo(px-5,py+3); g.closePath(); g.fill(); g.stroke(); }
   for(const m of mobs){ if(m.dead||m.kind!=='soldier'||!discAt(m.x,m.z)) continue; const [px,py]=toPx(m.x,m.z); g.fillStyle=facById[m.fac].color; g.fillRect(px-1.2,py-1.2,2.4,2.4); }
-  drawPlans(g,toPx);
+  drawPlans(g,toPx); if(WR.s) drawWar(g,toPx);
   for(const a of armies){ if(!discAt(a.x,a.z)) continue; const [px,py]=toPx(a.x,a.z); const F=facById[a.fac]; if(!F) continue; g.fillStyle=F.color; g.strokeStyle='#fff'; g.lineWidth=1.5; g.beginPath(); g.arc(px,py,5,0,6.283); g.fill(); g.stroke(); }
   // names: capitals and old ruins, larger as you zoom in; in the simple view each town carries how content its people
   // are, and each capital its realm's standing with you and its power
@@ -18259,7 +18403,7 @@ function drawBigMap(target){
       g.fillStyle='rgba(30,22,14,.82)'; g.strokeStyle=F.color; g.lineWidth=1; g.beginPath(); if(g.roundRect) g.roundRect(x0,y0,w,16,8); else g.rect(x0,y0,w,16); g.fill(); g.stroke();
       g.fillStyle='#fff3dc'; g.fillText(txt,px,y0+12); } }
   harbourMarks(g,toPx,false,S<=3);
-  if(BIGMAP.goods) drawGoods(g,toPx,S,lblFree);
+  if(BIGMAP.goods&&!WR.s) drawGoods(g,toPx,S,lblFree);
   for(const a of net.avatars){ if(!a.alive||a.gone||a.ty<-900) continue; const [px,py]=toPx(a.x,a.z), F=a.fac&&facById[a.fac]; g.fillStyle=F?F.color:'#ede5d3'; g.strokeStyle='#fff'; g.lineWidth=1.5; g.beginPath(); g.arc(px,py,4.5,0,6.283); g.fill(); g.stroke(); }
   pathMarks(g,toPx,false); pouchMapMarks(g,toPx,false);
   // you
@@ -18375,7 +18519,7 @@ function mapZoom(dir,cx,cy){
   const cv=$('bigmap'), px=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*cv.width,(e.clientY-r.top)/r.height*cv.height]; };
   cv.addEventListener('mousedown',e=>{ e.preventDefault(); e.stopPropagation(); BIGMAP.drag={p:px(e),vx:BIGMAP.vx,vz:BIGMAP.vz}; cv.style.cursor='grabbing'; });
   window.addEventListener('mousemove',e=>{ const D=BIGMAP.drag; if(!D) return; const p=px(e), S=MAP_SCALES[BIGMAP.zi]; BIGMAP.vx=D.vx-(p[0]-D.p[0])*S; BIGMAP.vz=D.vz-(p[1]-D.p[1])*S; BIGMAP.follow=false; });
-  window.addEventListener('mouseup',e=>{ const D=BIGMAP.drag; if(D){ const p=px(e), S=MAP_SCALES[BIGMAP.zi]; if(Math.hypot(p[0]-D.p[0],p[1]-D.p[1])<5) setMark(BIGMAP.vx+(p[0]-cv.width/2)*S,BIGMAP.vz+(p[1]-cv.height/2)*S); BIGMAP.drag=null; cv.style.cursor='grab'; } });
+  window.addEventListener('mouseup',e=>{ const D=BIGMAP.drag; if(D){ const p=px(e), S=MAP_SCALES[BIGMAP.zi]; if(Math.hypot(p[0]-D.p[0],p[1]-D.p[1])<5) (WR.s?wrClick:setMark)(BIGMAP.vx+(p[0]-cv.width/2)*S,BIGMAP.vz+(p[1]-cv.height/2)*S); BIGMAP.drag=null; cv.style.cursor='grab'; } });
   cv.addEventListener('mousemove',e=>{ BIGMAP.mouse=px(e); }); cv.addEventListener('mouseleave',()=>{ BIGMAP.mouse=null; });
   cv.addEventListener('wheel',e=>{ e.preventDefault(); const p=px(e); mapZoom(e.deltaY>0?1:-1,p[0],p[1]); },{passive:false});
   $('map-in').addEventListener('click',()=>mapZoom(-1)); $('map-out').addEventListener('click',()=>mapZoom(1));
@@ -18386,6 +18530,197 @@ function mapZoom(dir,cx,cy){
   rb.addEventListener('click',()=>{ BIGMAP.realms=!BIGMAP.realms; try{ localStorage.setItem('realmstead.maprealms',BIGMAP.realms?'1':'0'); }catch(e){} gset(); });
   try{ if(localStorage.getItem('realmstead.mapgoods')==='0') BIGMAP.goods=false; if(localStorage.getItem('realmstead.maprealms')==='0') BIGMAP.realms=false; }catch(e){} gset();
 })();
+
+// ================= (edits139) the War Room =================
+// a plan (the draft, kept in colony.wplan): its target fire or the army it meets, up to WR_MARKS marks on the way in, the
+// foot and the archers (-1: all), and when the war starts (w 0 on arrival, 1 on your word)
+const WR={s:null,v:0,p:-1,pt:0}, WR_MARKS=6, WR_LEN=6000, WR_OUT=3, ODDS_RUNS=200;
+function wrNeed(fac){ if(!structs.some(s=>s.type==='barracks'&&s.fac===fac)) return 'Needs a barracks'; if(!towers.some(t=>t.fac===fac&&t.tier>=3)) return 'Needs a Town Square'; if(structs.some(s=>s.type==='warroom'&&s.fac===fac)) return 'Only one'; return ''; }
+function wrDraft(){ const c=colony||{}; if(!c.wplan||!Array.isArray(c.wplan.way)) c.wplan={to:0,meet:0,way:[],f:-1,a:-1,w:0}; return c.wplan; }
+function wrOut(fac){ let k=0; for(const a of armies) if(a.fac===fac&&!a.gone&&a.state!=='home') k++; return k; }
+function wrLen(s,way,T){ let L=0,x=s.x,z=s.z; for(const w of way){ L+=Math.hypot(w[0]-x,w[1]-z); x=w[0]; z=w[1]; } if(T) L+=Math.hypot(T.x-x,T.z-z); return L; }
+// you stand inside your War Room's walls, near its table
+function wrAt(s){ return Math.hypot(s.x-player.x,s.z-player.z)<4.5&&(!s.inner||insideBox(player.x,player.z,s.x,s.z,s.ry||0,s.inner.hx,s.inner.hz,s.inner.ox,s.inner.oz)); }
+function wrOpen(s){ WR.s=s; const d=wrDraft(); if(d.to&&!structById.get(d.to)) d.to=0; if(d.meet&&!armies.some(a=>a.id===d.meet&&!a.gone)) d.meet=0; d.f=d.a=-1;
+  showOverlay('mapview'); $('mapview').classList.add('wr'); BIGMAP.follow=false; BIGMAP.vx=s.x; BIGMAP.vz=s.z; BIGMAP.zi=3; WR.pt=0; wrChanged(); }
+function wrClose(){ const s=WR.s; WR.s=null; $('mapview').classList.remove('wr'); WR.v++; if(s) wrTable(s); }
+function wrFrame(dt){ if($('mapview').hidden){ wrClose(); return; } if((WR.pt+=dt)>0.5){ WR.pt=0; wrList(); } }
+function wrChanged(){ WR.v++; WR.p=-1; wrPanel(); }
+function wrClick(x,z){ const d=wrDraft(), me=player.fac, S=MAP_SCALES[BIGMAP.zi], near=(px,pz,r)=>Math.hypot(px-x,pz-z)<r*S;
+  const X=armies.find(a=>!a.gone&&a.state!=='home'&&a.fac!==me&&discAt(a.x,a.z)&&(structById.get(a.target)||{}).fac===me&&(atWar(a.fac,me)||a.decl===me)&&near(a.x,a.z,10));
+  if(X){ d.meet=d.meet===X.id?0:X.id; d.to=0; d.way=[]; wrChanged(); return; }
+  let T=null, tb=1e9; for(const t of towers){ if(!t.fac||t.fac===me||allied(me,t.fac)||!discAt(t.x,t.z)||!near(t.x,t.z,12)||wrLen(WR.s,[],t)>WR_LEN) continue; const e=Math.hypot(t.x-x,t.z-z); if(e<tb){ tb=e; T=t; } }
+  if(T&&!(T.id===d.to&&tb>=armyReach(T)+60)){ if(T.id===d.to){ d.to=0; d.way=[]; } else { d.to=T.id; d.way=d.way.filter(w=>Math.hypot(T.x-w[0],T.z-w[1])>=armyReach(T)+60); while(d.way.length&&wrLen(WR.s,d.way,T)>WR_LEN) d.way.pop(); } d.meet=0; wrChanged(); return; }
+  const t=d.to&&structById.get(d.to); if(!t) return;
+  const i=d.way.findIndex(w=>near(w[0],w[1],10)); if(i>=0){ d.way.splice(i,1); wrChanged(); return; }
+  if(d.way.length>=WR_MARKS||groundAt(x,z)<0.6||!discAt(x,z)||Math.hypot(t.x-x,t.z-z)<armyReach(t)+60) return;
+  const way=d.way.concat([[Math.round(x),Math.round(z)]]); if(wrLen(WR.s,way,t)>WR_LEN) return; d.way=way; wrChanged(); }
+function wrEta(d,T,X,n){ const s=WR.s, E=T?armyEngines(n,T):{ram:0,treb:0}; let L;
+  if(X){ const p=wrMeetPt(s,X,armySpeed({n})); L=p?Math.hypot(p[0]-s.x,p[1]-s.z)*1.25:0; } else L=wrLen(s,d.way,T)*1.25-armyReach(T);
+  return Math.max(0,L)/armySpeed({n,ram:E.ram,treb:E.treb}); }
+function wrPanel(){ if(!WR.s) return; const d=wrDraft(), P=troopsOf(player.fac), tot=Math.floor(P.army||0), ma=Math.min(Math.floor(P.archers||0),tot), mf=tot-ma;
+  if(d.f<0||d.f>mf) d.f=mf; if(d.a<0||d.a>ma) d.a=ma;
+  const T=d.to&&structById.get(d.to), X=d.meet&&armies.find(a=>a.id===d.meet&&!a.gone), F=T?facById[T.fac]:X?facById[X.fac]:null, n=d.f+d.a, ok=!!(T||X)&&n>=6;
+  $('wr-to').innerHTML=F?'<i style="background:'+F.color+'"></i>'+esc(F.name)+' · '+(T?TIERS[T.tier].name:'⚔ '+Math.round(X.n)):'';
+  const fs=$('wr-fs'), as=$('wr-as'); fs.max=mf; fs.value=d.f; $('wr-f').textContent=d.f; as.max=ma; as.value=d.a; $('wr-a').textContent=d.a;
+  for(const b of document.querySelectorAll('#wr-w [data-w]')) b.classList.toggle('on',+b.dataset.w===d.w); $('wr-w').style.display=X?'none':'';
+  if(ok&&WR.p<0){ const me={n,arch:d.a,fac:player.fac}; WR.p=X?fieldOdds(me,{n:X.n,arch:X.arch||0,fac:X.fac}):siegeOdds(me,T); }
+  const o=$('wr-odds'); o.style.width=ok?Math.round(WR.p*100)+'%':'0'; o.parentNode.title=ok?Math.round(WR.p*100)+'%':'';
+  $('wr-eta').textContent=ok?'~'+armyTime(wrEta(d,T,X,n)):'';
+  const go=$('wr-go'); go.textContent=X?'⚔ Meet':'⚔ March'; go.disabled=!ok||armyWill(player.fac)===0||wrOut(player.fac)>=WR_OUT; wrList(); }
+// your armies in the field: their men, archers and where they are; the word for those that wait, and home
+function wrList(){ const el=$('wr-out'); if(!el||!player) return; const me=player.fac;
+  const h=armies.filter(a=>a.fac===me&&!a.gone&&a.state!=='home'&&a.n>=3).map(a=>{ const fight=a.state==='battle'||a.state==='siege';
+    return '<div class="wr-a"><span>⚔ '+Math.round(a.n)+'</span>'+(a.arch>=1?'<span>🏹 '+Math.floor(a.arch)+'</span>':'')+'<b>'+(fight?'⚔':a.staged?'⚑':'~'+armyTime(armyEta(a)))+'</b>'+(a.staged?'<button class="btn" data-go="'+a.target+'">⚔ Attack</button>':'')+(a.state!=='battle'?'<button class="btn" data-back="'+a.id+'" title="Home">↩</button>':'')+'</div>'; }).join('');
+  if(el._k!==h){ el.innerHTML=h; el._k=h; } }
+function wrDo(d){ if(net.active) net.req(Object.assign({op:'warplan'},d)); else warPlanDo(MY_ID,player.fac,d); }
+function wrSend(){ const d=wrDraft(); if(!WR.s) return; wrDo({act:'send',room:WR.s.id,to:d.to||0,meet:d.meet||0,way:d.way.slice(),f:d.f,a:d.a,w:d.w}); d.to=0; d.meet=0; d.way=[]; sfx('wardrum'); hideOverlay('mapview'); requestLock(); }
+(function(){ const p=$('wrp'); if(!p) return;
+  p.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||!WR.s) return;
+    if(b.dataset.w!==undefined){ wrDraft().w=+b.dataset.w; wrChanged(); } else if(b.id==='wr-go') wrSend(); else if(b.dataset.go) wrDo({act:'go',to:+b.dataset.go}); else if(b.dataset.back) wrDo({act:'back',id:+b.dataset.back}); });
+  for(const [id,k] of [['wr-fs','f'],['wr-as','a']]){ $(id).addEventListener('input',e=>{ wrDraft()[k]=+e.target.value|0; WR.p=-1; wrPanel(); }); $(id).addEventListener('change',e=>e.target.blur()); } })();
+// on the war table: the armies coming at your fires, the one you meet ringed; your waiting armies ringed in gold; the
+// plan's way from the War Room through its marks to the target
+function drawWar(g,toPx){ const d=wrDraft(), me=player.fac, s=WR.s; g.save(); g.lineCap='round'; g.lineJoin='round';
+  for(const a of armies){ if(a.gone||a.state==='home'||a.fac===me||!discAt(a.x,a.z)) continue; const T=structById.get(a.target); if(!T||T.fac!==me||!(atWar(a.fac,me)||a.decl===me)) continue;
+    const p=toPx(a.x,a.z), q=toPx(T.x,T.z); g.strokeStyle='rgba(208,97,79,.85)'; g.lineWidth=1.5; g.setLineDash([4,4]); g.beginPath(); g.moveTo(p[0],p[1]); g.lineTo(q[0],q[1]); g.stroke();
+    if(d.meet===a.id){ g.setLineDash([]); g.lineWidth=2.5; g.beginPath(); g.arc(p[0],p[1],10,0,6.283); g.stroke(); } }
+  g.setLineDash([]); g.strokeStyle='#ffd24d'; g.lineWidth=2;
+  for(const a of armies) if(a.fac===me&&a.staged&&!a.gone){ const p=toPx(a.x,a.z); g.beginPath(); g.arc(p[0],p[1],9,0,6.283); g.stroke(); }
+  const T=d.to&&structById.get(d.to), X=d.meet&&armies.find(a=>a.id===d.meet), pts=[[s.x,s.z]].concat(d.way); if(T) pts.push([T.x,T.z]); else if(X) pts.push([X.x,X.z]);
+  if(pts.length>1){ g.setLineDash([7,5]); g.beginPath(); pts.forEach((w,i)=>{ const p=toPx(w[0],w[1]); if(i) g.lineTo(p[0],p[1]); else g.moveTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+  g.fillStyle='#ffd24d'; g.strokeStyle='#120f0a'; g.lineWidth=1.5; for(const w of d.way){ const p=toPx(w[0],w[1]); g.beginPath(); g.arc(p[0],p[1],4.5,0,6.283); g.fill(); g.stroke(); }
+  { const p=toPx(s.x,s.z); g.fillRect(p[0]-4,p[1]-4,8,8); g.strokeRect(p[0]-4,p[1]-4,8,8); }
+  if(T){ const p=toPx(T.x,T.z); g.strokeStyle='#d0614f'; g.lineWidth=2.5; g.beginPath(); g.arc(p[0],p[1],11,0,6.283); g.stroke(); } g.restore(); }
+// the table's top: a canvas of its own (256 by 170, as the 3.6 by 2.4 m table), parchment until the war table is first
+// left, then the land as it was left; its picture is part of the material from the start (and warmed with the others),
+// so a later drawing is an upload and never a new shader
+function wrTopMat(s){ const c=s._tc=document.createElement('canvas'); c.width=256; c.height=170; const g=c.getContext('2d'); g.fillStyle='#d8c79c'; g.fillRect(0,0,256,170);
+  const t=s._tt=new THREE.CanvasTexture(c); t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; return toonMat({map:t}); }
+function wrTable(s){ if(!s._tc||!s._tt) return; s._tc.getContext('2d').drawImage($('bigmap'),0,107,640,426,0,0,256,170); s._tt.needsUpdate=true; }
+// arms: how tough a realm's soldiers are (hp) and how hard they strike (dm). Yours from Strength and Tactics; a friend's
+// from their presence; an AI realm's by its capital's tier (tier 6 and up a level, 9 and up two: at most +30% / +20%)
+function armsOf(fid){ const F=fid&&facById[fid]; if(!F) return {hp:1,dm:1};
+  if(rulesFac(fid)&&colony){ const s=colony.stats.str||0; return {hp:1+0.15*s,dm:(colony.tech.tactics?1.25:1)*(1+0.1*s)}; }
+  if(humanRealm(F)) return F.ar?{hp:F.ar[0],dm:F.ar[1]}:{hp:1,dm:1};
+  const c=capitalOf(fid), s=c?clamp(Math.floor((c.tier-3)/3),0,2):0; return {hp:1+0.15*s,dm:1+0.1*s}; }
+// the field reckoning out of sight (one army's losses in a step of dt), shared by armyTick and the odds
+function fieldK(ff,mf){ return armyWill(ff)*armsOf(ff).dm/armsOf(mf).hp; }
+function fieldLoss(fn,fa,k,dt,r){ return fn*(1+(fa||0)/Math.max(1,fn)*0.3)*(0.7+r*0.6)*0.05*dt*k; }
+function oddsSeed(){ let h=2166136261; for(const v of arguments){ h^=Math.round(v*100)|0; h=Math.imul(h,16777619); } return h|0; }
+// the chance A wins: 200 replays of the out-of-sight reckoning with a fixed seed (the same plan always shows the same)
+function fieldOdds(A,B){ const R=mulberry(oddsSeed(A.n,A.arch||0,B.n,B.arch||0,1)), kA=fieldK(B.fac,A.fac), kB=fieldK(A.fac,B.fac); let w=0;
+  for(let k=0;k<ODDS_RUNS;k++){ let an=A.n, aa=A.arch||0, bn=B.n, ba=B.arch||0;
+    for(let s=0;s<600;s++){ const la=fieldLoss(bn,ba,kA,0.5,R()), lb=fieldLoss(an,aa,kB,0.5,R()), a0=an, b0=bn; an=Math.max(0,an-la); bn=Math.max(0,bn-lb); aa=a0>0?Math.min(aa,aa*an/a0):0; ba=b0>0?Math.min(ba,ba*bn/b0):0;
+      const ab=an<A.n*0.4||an<3, bb=bn<B.n*0.4||bn<3; if(ab||bb){ w+=ab&&bb?0.5:bb?1:0; break; } } }
+  return w/ODDS_RUNS; }
+function siegeOdds(A,T){ const D=T&&facById[T.fac]; if(!D) return 1;
+  const E=armyEngines(A.n,T), walls=T.isCapital&&T.city?siegeWalls(wallFactor(T.city),E):1, def0=T.isCapital&&!isFounded(D)?(D.garrison||0):(T.guard||0);
+  const mil=militiaAt(T), wd=armyWill(T.fac), wa=armyWill(A.fac), kd=armsOf(T.fac), ka=armsOf(A.fac), R=mulberry(oddsSeed(A.n,def0,mil,walls,2)); let w=0;
+  for(let k=0;k<ODDS_RUNS;k++){ let n=A.n, def=def0;
+    for(let s=0;s<400&&n>=3;s++){ const rnd=0.6+R()*0.8, dw=def*wd+mil; if(dw>0) n-=Math.ceil(Math.max(1,dw)*0.05*walls*rnd*kd.dm/ka.hp);
+      def=Math.max(0,def-Math.ceil(n*wa*0.06/walls*rnd*ka.dm/kd.hp)); if(def<=0){ w++; break; } } }
+  return w/ODDS_RUNS; }
+// where an army sent from `from` at pace sp first stands across X's way (checked every 40 m along its route, then its
+// target): the first point it reaches before X does
+function wrMeetPt(from,X,sp){ const T=structById.get(X.target), R=X.route&&!X._rj?X.route.slice(X.idx):[]; if(T) R.push([T.x,T.z]);
+  const v=armySpeed(X); let x=X.x, z=X.z, t=0;
+  for(const p of R){ const L=Math.hypot(p[0]-x,p[1]-z); for(let s=0;s<L;s+=40){ const px=x+(p[0]-x)*s/L, pz=z+(p[1]-z)*s/L; if(Math.hypot(px-from.x,pz-from.z)*1.25/sp<=(t+s)/v) return [Math.round(px),Math.round(pz)]; } t+=L; x=p[0]; z=p[1]; }
+  return T?[T.x,T.z]:null; }
+// an army standing (its way walked, none being searched) keeps its ranks about the end of its way, facing its target: the
+// front rank there, the rest behind; kept as a.H until the army is given a new way (armyRoute clears it)
+function armyStand(a){ if(a.H) return a.H; if(a.idx<a.route.length||a._rj) return null; const q=a.route[a.route.length-1]||[a.x,a.z], T=structById.get(a.target);
+  return a.H={x:q[0],z:q[1],f:T?Math.atan2(T.x-q[0],T.z-q[1]):0}; }
+// where an army sent from a War Room forms: 12 m out in front of its door, clear of the hall and its table whichever way its
+// column faces (else beside or behind it), on dry ground with no other building within 7 m
+function wrMuster(s){ const ry=s.ry||0; for(const [lx,lz] of [[0,12],[12,0],[-12,0],[0,-12]]){ const p=rotL(s.x,s.z,ry,lx,lz); if(groundAt(p[0],p[1])>0.6&&!structs.some(o=>o!==s&&Math.hypot(o.x-p[0],o.z-p[1])<7)) return {x:p[0],z:p[1]}; }
+  const p=rotL(s.x,s.z,ry,0,12); return {x:p[0],z:p[1]}; }
+// an army by the War Room it set out from goes round the hall, not into it: those inside walk out by its door, no one steps
+// in, and no place in its ranks lies within a metre and a half of its walls (till it is 60 m away)
+function wrHall(a){ if(!a.wrFrom) return null; const R0=structById.get(a.wrFrom); if(!R0||!R0.inner||Math.hypot(a.x-R0.x,a.z-R0.z)>60){ a.wrFrom=0; return null; } return R0; }
+// (s.inner is the box of the hall's outer walls: its room is 0.42 m in, g -0.42; a soldier against them stands his reach, 0.42, out)
+function inHall(R0,x,z,g){ return insideBox(x,z,R0.x,R0.z,R0.ry||0,R0.inner.hx+g,R0.inner.hz+g,R0.inner.ox,R0.inner.oz); }
+function offHall(R0,p,g){ if(g===undefined) g=1.5; if(!inHall(R0,p[0],p[1],g)) return p; const ry=R0.ry||0, c=Math.cos(ry), s=Math.sin(ry), dx=p[0]-R0.x, dz=p[1]-R0.z, ox=R0.inner.ox||0, oz=R0.inner.oz||0, HX=R0.inner.hx+g, HZ=R0.inner.hz+g;
+  let lx=dx*c-dz*s-ox, lz=dx*s+dz*c-oz; if(HX-Math.abs(lx)<HZ-Math.abs(lz)) lx=(lx<0?-1:1)*HX; else lz=(lz<0?-1:1)*HZ; return rotL(R0.x,R0.z,ry,lx+ox,lz+oz); }
+// (edits139) an army's way is found across country, through the walls of realms: out of sight it is reckoned through
+// them, but in sight its men walked into the wall, and no gate was on the way. A wall in the way of an army in sight, of
+// a realm whose gates let it through (its own, or one not at war with it), is gone round by that realm's best gate
+// (wallOn: the first such wall on a line; mg, how near it counts: crossing it, or passing too near it to march by)
+function wallOn(x0,z0,x1,z1,fac,mg){ mg=mg||0.05; const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,z1-z0)/0.75));
+  for(let i=0;i<=n;i++){ const x=x0+(x1-x0)*i/n, z=z0+(z1-z0)*i/n, kx=Math.floor(x/WG), kz=Math.floor(z/WG);
+    for(let ix=kx-1;ix<=kx+1;ix++) for(let iz=kz-1;iz<=kz+1;iz++){ const C=wallGrid.get((ix+5000)*10007+(iz+5000)); if(!C) continue;
+      for(const w of C){ if(!w.wall||!w.fac||w.off||atWar(w.fac,fac)) continue; const dx=x-w.x, dz=z-w.z, c=Math.cos(w.rot), s=Math.sin(w.rot);
+        if(Math.abs(dx*c-dz*s)<w.hx+mg&&Math.abs(dx*s+dz*c)<(w.hz||0.42)+mg) return w; } } }
+  return null; }
+function armyGateWay(a){
+  if(a.route.gw) return;   // (on the way to a gate already)
+  let x=a.x, z=a.z, run=0;
+  for(let k=a.idx;k<a.route.length&&run<45;k++){
+    const B=a.route[k], w=wallOn(x,z,B[0],B[1],a.fac);
+    if(!w){ run+=Math.hypot(B[0]-x,B[1]-z); x=B[0]; z=B[1]; continue; }
+    let g=null, bs=1e12; for(const G of gates){ if(G.fac!==w.fac) continue; const d=Math.hypot(G.x-a.x,G.z-a.z)+Math.hypot(G.x-B[0],G.z-B[1]); if(d<bs){ bs=d; g=G; } }
+    if(!g) return;
+    const ux=Math.cos(g.a), uz=Math.sin(g.a), sd=(a.x-g.x)*ux+(a.z-g.z)*uz<0?1:-1;   // (sd 1: from inside the ring out)
+    const way=[[g.x-ux*6*sd,g.z-uz*6*sd],[g.x,g.z],[g.x+ux*6*sd,g.z+uz*6*sd]];
+    // rejoin the way where it saves the most walking, of the points ahead seen from outside the gate clear of the wall
+    let j=-1, bc=1e12, L=0; for(let q=k;q<a.route.length&&q<k+40;q++){ if(q>k) L+=Math.hypot(a.route[q][0]-a.route[q-1][0],a.route[q][1]-a.route[q-1][1]);
+      const c=Math.hypot(a.route[q][0]-way[2][0],a.route[q][1]-way[2][1])-L; if(c<bc&&!wallOn(way[2][0],way[2][1],a.route[q][0],a.route[q][1],a.fac,2)){ bc=c; j=q; } }
+    if(j<0) j=k;
+    // the rest of the way seen from the gate still through the wall: round the ring, outside it (or inside, going in)
+    const C=g.tower; if(C&&wallOn(way[2][0],way[2][1],a.route[j][0],a.route[j][1],a.fac,2)){ const R=Math.hypot(g.x-C.x,g.z-C.z)+6*sd, a1=Math.atan2(a.route[j][1]-C.z,a.route[j][0]-C.x), da=((a1-g.a)%6.2832+9.4248)%6.2832-3.1416;
+      for(let t=1;t<=16;t++){ const an=g.a+da*t/16, q=[C.x+Math.cos(an)*R,C.z+Math.sin(an)*R]; way.push(q); if(!wallOn(q[0],q[1],a.route[j][0],a.route[j][1],a.fac,2)) break; } }
+    // the way to the gate is found as any way is (by the streets and trails), and the rest of the way out is kept on it,
+    // to follow once through the gate (armyTick); any other way given the army leaves it behind with it
+    const rest=a.route.slice(j), A0=[a.x,a.z];
+    a._rj=(function*(){ const P=yield* astarGen(A0[0],A0[1],way[0][0],way[0][1],'near',30000,undefined,new Map()), R=(P&&P.length>1?P:[A0]).concat(way); R.gw=rest; R.gt={x:g.x,z:g.z,ux,uz,sd,c:C?{x:C.x,z:C.z,r:Math.hypot(g.x-C.x,g.z-C.z)}:null}; return R; })();
+    a._rjFrom=A0; a._rjTo=way[0]; ARMYJ.add(a); return;
+  }
+}
+// the troops walking with their ruler near the War Room join the army sent from it, foot and archers as asked
+function wrHand(a,fac,room){ const F=facById[fac], uid=net.active?F&&F.ruler:MY_ID; if(!uid) return;
+  const want=Math.min(ARMY_VIS,Math.ceil(a.n)); let nf=Math.floor(a.n)-Math.floor(a.arch||0), na=Math.floor(a.arch||0);
+  // (with their ruler in the hall, at the table, those in the hall with them stay with them: the ruler stands in their way
+  // to the door)
+  const ru=uid===MY_ID?player:net.avatars.find(h=>h.uid===uid), stay=room&&room.inner&&ru&&inHall(room,ru.x,ru.z,0);
+  for(const m of mobs){ if(a.vis.length>=want) break; if(!m.troop||m.lord!==uid||m.dead||Math.hypot(m.x-a.x,m.z-a.z)>80||stay&&inHall(room,m.x,m.z,-0.2)) continue;
+    if(m.archer){ if(na<=0) continue; na--; } else { if(nf<=0) continue; nf--; }
+    m.troop=false; m.myTroop=false; m.lord=undefined; m.role='army'; m.army=a; m.slot=a.vis.length; m.order=null; m.holdAt=null; m.enemy=null; a.vis.push(m); } }
+// the next leg: on to the next mark; at the last, wait for the word, or on to the target
+function wrLeg(a,T){ if(a.wpI<a.way.length-1){ a.wpI++; const w=a.way[a.wpI]; armyRoute(a,w[0],w[1]); return; } if(a.hold){ a.staged=1; return; } a.way=null; if(T) armyRoute(a,T.x,T.z); }
+function wrWay(w,room,T){ if(w==null) w=[]; if(!Array.isArray(w)||w.length>WR_MARKS) return null; const out=[];
+  for(const p of w){ if(!Array.isArray(p)) return null; const x=+p[0], z=+p[1]; if(!isFinite(x)||!isFinite(z)) return null; out.push([Math.round(x),Math.round(z)]); }
+  return wrLen(room,out,T)>WR_LEN?null:out; }
+// a plan carried out (alone; and on the host, for itself and for its guests through op 'warplan')
+function warPlanDo(uid,fac,d){ const F=facById[fac]; if(!F||!d||!(uid===MY_ID?rulesFac(fac):F.ruler===uid)) return;
+  if(d.act==='send'){ const room=structById.get(+d.room); if(!room||room.type!=='warroom'||room.fac!==fac) return;
+    if(uid!==MY_ID){ const now=performance.now(); if((F._wrT||0)>now) return; F._wrT=now+4000; }
+    if(wrOut(fac)>=WR_OUT||armyWill(fac)===0) return;
+    const P=troopsOf(fac), f=clamp(+d.f|0,0,999), ar=clamp(+d.a|0,0,999), n=f+ar; if(n<6||n>Math.floor(P.army||0)||ar>Math.floor(P.archers||0)) return;
+    let T=null, X=null;
+    if(d.meet){ X=armies.find(a=>a.id===+d.meet&&!a.gone&&a.state!=='home'&&a.fac!==fac); T=X&&structById.get(X.target); if(!T||T.fac!==fac) return; }
+    else { T=structById.get(+d.to); if(!T||T.type!=='tower'||!T.fac||T.fac===fac||allied(fac,T.fac)) return; }
+    const way=X?[]:wrWay(d.way,room,T); if(!way) return;
+    const at=wrMuster(room), hold=!X&&+d.w===1, A=marchFor(fac,at,T,n,ar,{room,quiet:!!X,to:X?wrMeetPt(at,X,armySpeed({n})):way[0],stay:hold&&!way.length}); if(!A) return;
+    A.wrFrom=room.id;
+    if(X){ A.meet=X.id; if(!atWar(fac,X.fac)) A.decl=X.fac; noteFac(X.fac,'⚔ '+F.name+' marches out to meet your army.',F.color,true); }
+    else { A.way=way.length||hold?way:null; A.wpI=0; A.hold=hold; if(hold&&!way.length) A.staged=1; if(!atWar(fac,T.fac)) A.decl=T.fac; }
+    return; }
+  if(d.act==='go'){ const T=structById.get(+d.to); if(!T||!T.fac||T.fac===fac||allied(fac,T.fac)) return; let k=0;
+    for(const a of armies) if(a.fac===fac&&a.hold&&a.target===T.id&&!a.gone&&a.state==='march'){ a.hold=false; a.staged=0; a.way=null; a.decl=null; armyRoute(a,T.x,T.z); k++; }
+    if(k&&!atWar(fac,T.fac)) setWar(fac,T.fac,true); return; }
+  if(d.act==='back'){ const a=armies.find(a=>a.id===+d.id&&a.fac===fac&&!a.gone); if(!a||a.state==='home'||a.state==='battle') return; a.hold=false; a.staged=0; a.way=null; a.decl=null; a.meet=0; armyHome(a); } }
+// an AI realm meets an army coming at it when it can beat it in the field (odds 0.6 and better than its walls') and can
+// stand across its way before it reaches the town; each army is judged once
+function aiMeet(f,capT){ if(!capT||armyWill(f.id)===0) return;
+  for(const X of armies){ if(X.gone||X.aiSeen||X.state!=='march'||X.fac===f.id||X.meet||X.n<6) continue;
+    const T=structById.get(X.target); if(!T||T.fac!==f.id||!(atWar(X.fac,f.id)||X.decl===f.id)) continue; X.aiSeen=1;
+    const m=Math.min(60,Math.floor((f.garrison||0)*0.6)); if(m<8) continue;
+    const me={n:m,arch:Math.floor(m*0.25),fac:f.id}, foe={n:X.n,arch:X.arch||0,fac:X.fac}, p=fieldOdds(me,foe); if(p<0.6||p<=1-siegeOdds(foe,T)) continue;
+    const pt=wrMeetPt(capT,X,armySpeed({n:m})); if(!pt||Math.hypot(pt[0]-T.x,pt[1]-T.z)<armyReach(T)+40) continue;
+    const A=raiseArmy(f.id,capT,T,m,me.arch,{ram:0,treb:0},{quiet:1,to:pt}); if(!A) continue;
+    f.garrison-=m; A.meet=X.id; if(!atWar(f.id,X.fac)) A.decl=X.fac; noteFac(X.fac,'⚔ '+f.name+' marches out to meet your army.',f.color,true); } }
+// an army of one of the two out against the other: marching on, besieging or meeting it (no AI peace then)
+function warBusy(x,y){ for(const a of armies){ if(a.gone||a.state==='home'||a.fac!==x&&a.fac!==y) continue; const o=a.fac===x?y:x, T=structById.get(a.target), M=a.meet&&armies.find(b=>b.id===a.meet); if(T&&T.fac===o||M&&M.fac===o) return true; } return false; }
 
 // ================= particles & weather =================
 const partGeo=new THREE.BufferGeometry(), PMAX=300;
@@ -19445,7 +19780,7 @@ function render(dt){ rtMark(); introTick(dt);
   // with the world map open the land behind it is drawn less often, leaving the time to the map
   const mapOpen=!$('mapview').hidden; if(!mapOpen||(mapFrameN=(mapFrameN+1)%3)===0){ renderFrame(dl,dusk); pinShaders(); } rtMark('draw');
   if(BM.open) bmDraw();
-  if(running&&player){ if((miniTick=(miniTick+1)&1)===0) drawMap(minimap,$('mini'),true); if(!$('mapview').hidden) bigMapFrame($('bigmap')); updateHUD(dt); pathFrame(dt); } rtMark('hud');
+  if(running&&player){ if((miniTick=(miniTick+1)&1)===0) drawMap(minimap,$('mini'),true); if(WR.s) wrFrame(dt); if(!$('mapview').hidden) bigMapFrame($('bigmap')); updateHUD(dt); pathFrame(dt); } rtMark('hud');
 }
 // quality that fits the machine: the picture is drawn at the screen's own sharpness, and only if frames run slow for
 // a while is it drawn with fewer pixels (and then coarser shadows).
@@ -19656,7 +19991,7 @@ function applyPresence(a,pr){
   const fac=pr.fc&&facById[pr.fc]?pr.fc:null;
   if(fac!==a.fac){ a.fac=fac; setRigColors(a.rig,fac); }
   const hp=+pr.hp||0; if(hp<a.hp-0.5) a.hurtT=0.3; a.hp=hp;
-  a.tool=pr.tl||''; a.ride=pr.rd|0; a.md=typeof pr.md==='number'?clamp(Math.round(pr.md),0,100):null; a.up=pr.up===1; { const F=facById[a.fac]; if(F&&humanRealm(F)&&!rulesFac(F.id)){ if(a.md!==null) F.md=a.md; F.up=a.up?1:0; } }
+  a.tool=pr.tl||''; a.ride=pr.rd|0; a.md=typeof pr.md==='number'?clamp(Math.round(pr.md),0,100):null; a.up=pr.up===1; { const F=facById[a.fac]; if(F&&humanRealm(F)&&!rulesFac(F.id)){ if(a.md!==null) F.md=a.md; F.up=a.up?1:0; if(Array.isArray(pr.ar)) F.ar=[clamp(+pr.ar[0]||1,1,2.5),clamp(+pr.ar[1]||1,1,2.5)]; } }
 }
 function removeAvatar(a){
   scene.remove(a.rig.g); if(a.tag) a.tag.remove(); a.gone=true;
@@ -19758,6 +20093,7 @@ function sendPresence(force){
   if(net.active&&p&&playerRules()&&colony&&colony.court) pr.md=Math.round(colony.court.mood);
   // (edits138) an army its ruler cannot pay; null takes it out again (presence is a patch: a key left out keeps its old value)
   pr.up=net.active&&p&&playerRules()&&colony&&colony.unpaid?1:null;
+  pr.ar=net.active&&p&&playerRules()&&colony?(k=>[r2(k.hp),r2(k.dm)])(armsOf(p.fac)):null;   // (edits139) your soldiers' arms
   const sig=JSON.stringify(pr); if(!force&&sig===MP.lastPres) return;
   MP.lastPres=sig; if(pr.x!==undefined) pr.ts=Math.round(performance.now()); MP.room.presence(pr).catch(()=>{});
 }
@@ -19778,7 +20114,7 @@ function becomeHost(){
   }
   MP.pups.clear(); MP.pupQ.clear(); mobSeq=top+1000; structSeq+=100;
   // the armies in the field march on from where they were last seen
-  for(const a of armies){ a.vis=[]; a.t=0; a.wire=false; a.home=a.home||{x:a.x,z:a.z}; if(!a.route){ const T=structById.get(a.target); if(a.state==='home'||!T) armyHome(a); else armyRoute(a,T.x,T.z); a.route=a.route||[[a.x,a.z]]; } }
+  for(const a of armies){ a.vis=[]; a.t=0; a.wire=false; a.home=a.home||{x:a.x,z:a.z}; if(!a.route){ const T=structById.get(a.target); if(a.state==='home'||!T) armyHome(a); else if(a.meet){ const X=armies.find(b=>b.id===a.meet); if(X) armyRoute(a,X.x,X.z); else armyHome(a); } else if(a.hold){ a.route=[[a.x,a.z]]; a.idx=1; a.staged=1; a.way=[]; a.wpI=0; } else armyRoute(a,T.x,T.z); a.route=a.route||[[a.x,a.z]]; } }
   for(const a of armies) armySeq=Math.max(armySeq,a.id);
   MP.sent=new Map(); MP.facSent=new Map(); MP.roadsSent=roads.length; MP.saveT=8; MP.gone=[];
   lastEcon=Math.floor(time/0.04); lastDay=Math.floor(time); guestCourtDay=lastDay;
@@ -19921,7 +20257,7 @@ function hostReq(d,uid){
       if(d.aggr&&h) aggressionBy(h,d.aggr,null);
       damageStruct(s,n(d.dmg),d.cap&&d.cap===fac&&mine?fac:null); return; }
     case 'cave': { const s=S(d.id); if(s&&s.type==='cave') s.rich=Math.max(0,(s.rich||0)-1); return; }
-    case 'build': if(mine&&ALLB.find(b=>b.id===d.type)) buildFor(uid,fac,d); return;
+    case 'build': if(mine&&ALLB.find(b=>b.id===d.type)&&!(d.type==='warroom'&&wrNeed(fac))) buildFor(uid,fac,d); return;
     case 'fuel': { const t=S(d.id); if(t&&t.type==='tower'&&t.fac&&t.fac===fac){ t.fuel=Math.min(TIERS[t.tier].cap,t.fuel+clamp(+d.n||0,0,10)); updateClaim(t); } return; }
     case 'store': { const s=S(d.id); if(s&&s.type==='woodstore'&&s.fac===fac) s.store=Math.min(120,(s.store||0)+clamp(+d.n||0,0,120)); return; }
     case 'upg': { const t=S(d.id); if(t&&t.type==='tower'&&t.fac===fac&&mine&&t.tier<TOP_TIER&&d.tier===t.tier+1){ setTier(t,t.tier+1); playerTown(t,true); } return; }   // (edits133) a friend's fire grows a town as yours does
@@ -19944,6 +20280,7 @@ function hostReq(d,uid){
       P.army-=k; P.archers=Math.min(P.archers||0,P.army); t.guard=(t.guard||0)+k; return; }
     case 'march': { const A=S(d.from), T=S(d.to); if(!mine||!A||!T||A.type!=='tower'||T.type!=='tower'||A.fac!==fac||!T.fac||!atWar(fac,T.fac)) return;
       marchFor(fac,A,T,clamp(+d.n|0,0,999)); return; }
+    case 'warplan': if(mine) warPlanDo(uid,fac,d); return;   // (edits139)
     case 'order': { if(!mine||!h||h===player||!SQ_BY[d.o]) return; const L=lordState(h), pt=p=>p&&typeof p==='object'?{x:+p.x||0,z:+p.z||0}:null;
       for(const s of ['inf','arch']){ const O=d.ord&&d.ord[s]; if(!O||!SQ_BY[O.o]) continue;
         L.ord[s]={o:O.o,at:pt(O.at)||{x:h.x,z:h.z},face:+O.face||0,fp:pt(O.fp),t:simT};
@@ -20057,7 +20394,7 @@ function mirrorArmies(L){
   for(const e of L){
     if(!Array.isArray(e)||!facById[e[1]]) continue;
     const a=by.get(e[0])||{id:e[0],vis:[],route:null,idx:0,t:0,home:null};
-    Object.assign(a,{fac:e[1],n:+e[2]||0,arch:e[3]|0,x:+e[4]||0,z:+e[5]||0,target:e[6]||0,state:String(e[7]||'march'),defend:!!e[8],gone:false,wire:true,eta:e[9]===undefined?undefined:+e[9],etaAt:performance.now(),ram:e[10]|0,treb:e[11]|0});
+    Object.assign(a,{fac:e[1],n:+e[2]||0,arch:e[3]|0,x:+e[4]||0,z:+e[5]||0,target:e[6]||0,state:String(e[7]||'march'),defend:!!e[8],gone:false,wire:true,eta:e[9]===undefined?undefined:+e[9],etaAt:performance.now(),ram:e[10]|0,treb:e[11]|0,hold:!!(e[12]&1),staged:!!(e[12]&4),meet:e[13]|0,decl:(e[12]&2)&&!(e[12]&8)?((structById.get(e[6])||{}).fac||null):null});
     next.push(a);
   }
   armies=next;
@@ -20125,6 +20462,7 @@ function pupEntry(e,ts,hasTs,now,make){
     if(kind==='dragon'&&ex){ m.ty=ex[1]/10; m.age=ex[2]/10; m.flying=!!ex[3]; }
     if(kind!=='horse'&&FAUNA[kind]&&Array.isArray(ex)){ m.pen=ex[1]||0; m.led=ex[2]||0; }   // (edits135)
     if(kind==='soldier'&&Array.isArray(ex)&&ex[0]&&!m.troop){ m.troop=true; m.lord=String(ex[0]); m.archer=!!ex[1]; m.slot=ex[2]|0; m.myTroop=m.lord===MY_ID; m.role='guard'; m.traffic=true; }
+    else if(kind==='soldier'&&m.troop&&!(Array.isArray(ex)&&ex[0])){ m.troop=false; m.myTroop=false; m.lord=undefined; m.role='army'; }   // (edits139) a troop sent with an army
 }
 // (edits95) the host's people new to this page, made while the frame has time (edits94's share), first come first made
 function pupMake(){ const now=performance.now();
@@ -21061,7 +21399,7 @@ function warmKinds(){
   const L=[], mesh=m=>{ const o=new THREE.Mesh(g,m); L.push(o); return o; }, inst=m=>{ const o=new THREE.InstancedMesh(g,m,1); L.push(o); return o; };
   mesh(cityMat).customDepthMaterial=cityDepthMat; mesh(detailMat(1)).customDepthMaterial=cityDepthMat;
   mesh(FARL.mat); mesh(wingMat); inst(wingMat); inst(rock23); inst(birdMat); inst(vcMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); inst(GEAR.colMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FOOT_MAT[0]); mesh(signPostMat); mesh(new THREE.MeshLambertMaterial({map:tex}));
-  mesh(ghostPool[0].mt); inst(capM23); inst(crysMat23[0]); mesh(pool23);
+  mesh(ghostPool[0].mt); inst(capM23); inst(crysMat23[0]); mesh(pool23); mesh(toonMat({map:tex}));   // (edits139) a War Room's map table
   { const sg=g.clone(); sg.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Array(12).fill(0),4)); sg.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4));
     const sk=new THREE.SkinnedMesh(sg,rigFlashMat), bone=new THREE.Bone(); sk.add(bone); sk.bind(new THREE.Skeleton([bone])); L.push(sk); }   // (edits92) the white of a blow on a figure
   L.push(new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:false,map:tex})));

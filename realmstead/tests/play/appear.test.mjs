@@ -89,7 +89,7 @@ test('an army of 30 coming into sight is made a few a frame, its column laid out
   assert.equal(out.vis, 30, 'all 30 in sight');
   assert.deepEqual(out.slots, [...Array(30).keys()], 'each place in the column made once');
   assert.deepEqual(out.elite, [0], 'its captain at the head');
-  assert.deepEqual(out.archers, [1, 2, 3, 4, 5, 6], 'its six archers behind him');
+  assert.deepEqual(out.archers, [24, 25, 26, 27, 28, 29], 'its six archers in the rear ranks (the War Room\'s ranks: archers at the back, foot in front)');
   assert.ok(out.off >= 0 && out.off < 0.01, 'each set down where the column made at once would set it: ' + out.off);
   assert.ok(st.last - st.first <= 40, 'the whole army made within 40 frames of its first: ' + JSON.stringify(st));
   assert.ok(st.slowest[0] < 4, 'no frame spends 4 ms making soldiers: ' + JSON.stringify(st.slowest));
