@@ -1383,7 +1383,8 @@ of the code you are about to touch; add one for each new edits file.
   table. Meeting: an army sent at a meeting point across the other's way (`wrMeetPt`, `a.meet`), chasing it within 150 m and
   declaring war at 90 m; an AI realm meets an army coming at it when its field odds are 0.6 or better and better than its
   walls' (`aiMeet`, each army judged once, `a.aiSeen`), attacks only with siege odds of 0.4 or better, and makes no peace
-  while an army of either side is out against the other (`warBusy`). Arms count for every realm (`armsOf`: yours from
+  with a player's realm while an army of either side is out against the other (`warBusy`; peace between two realms the AI
+  rules is as it was). Arms count for every realm (`armsOf`: yours from
   Strength and Tactics; a friend's sent in presence, `pr.ar`, kept as `F.ar` within 1 to 2.5; an AI realm's by its capital's
   tier, +15% / +10% a level from tier 6 and 9), in sight (a soldier's toughness when made, every blow) and out of sight
   (`fieldK`, `fieldLoss`, shared with `armyTick`; at a siege the defenders' blows are shared among the armies at the walls);
@@ -1413,4 +1414,15 @@ of the code you are about to touch; add one for each new edits file.
   4 s counts as caught fast (`m.viaAt`), so he looks for a way round instead of going to and fro between the gate and the
   wall; a man of an army keeps his way round while his place moves on with the army (it was thrown away once his place had
   moved 3 m); and a man of an army whose search for a way has failed three times running (`m.jam`) counts as caught fast, as
-  a villager does (moved on when no one is within 60 m).
+  a villager does (moved on when no one is within 60 m). Found by the review: at the table E is the table's (a barracks' recruits by it, or a fire's
+  fuel, no longer take E first); the word by a waiting army goes last, on the first key no other action has (within 30 m of
+  an army waiting at its muster it took the fuel store's E, and E there was war); an army waiting for its word is timed by
+  its way to the town as if the word were given (it read 0, close, and the battle music played as long as it waited); on the
+  table a click counts the nearest fire under it, only within the longest way (`WR_LEN`: one beyond was planned and sent and
+  no army left), a click by the target beyond its reach and 60 m is a mark (at the opening zoom a fire is 144 m across the
+  click: the mark cleared the plan), and another fire clicked keeps the marks that still serve it; a slider let go gives the
+  keys back (ESC and M); and an army sent to meet another from inside its walls keeps its way out by the gate while it chases
+  (`!route.gw`), and in sight does not fight across its own realm's wall (`meetWalled`); and an army that reaches the end of
+  its way to a gate (6 m beyond it) takes up the rest of its way there and then, in sight or not (it waited to stand 2 m
+  beyond the gate's ring: in sight a War Room's mark was passed over at the gate, an army going home was home at the gate,
+  and thirty men in ranks facing a target straight out from the gate stood just past it for good).

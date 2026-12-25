@@ -508,3 +508,52 @@ r("      if(!a._rj&&(a.state==='march'||a.state==='home')&&!(a._gwT>simT)){ a._g
   "      else a._st=null;")
 r("    const lead=H?[H.x,H.z]:rotL(a.x,a.z,face,0,4+(a.fr||0)), p0=rotL(lead[0],lead[1],face,col*1.5,-row*1.6),",
   "    const lead=H?[H.x,H.z]:rotL(a.x,a.z,face,0,4+(a.fr||0)), L=!H&&a.loose>simT&&a.route[a.idx], p0=L?[L[0]+col*0.8,L[1]+(row%3-1)*0.8]:rotL(lead[0],lead[1],face,col*1.5,-row*1.6),")
+
+# ---- the war table's keys, clicks and times; a meeting army inside its own walls (found by the review) ----
+# At the table E is the table's: a barracks' recruits by it, or a fire's fuel, gave E first and the table never opened.
+r("    if(wr) acts.push({key:'E',label:'🗺 War Room',ok:true,run:()=>wrOpen(wr)});\n"
+  "    const sa=armies.find(a=>a.fac===player.fac&&a.staged&&!a.gone&&Math.hypot(a.x-player.x,a.z-player.z)<30);\n"
+  "    if(sa) acts.push({key:'E',label:'⚔ Attack',ok:true,run:()=>wrDo({act:'go',to:sa.target})}); }",
+  "    if(wr){ for(let i=acts.length-1;i>=0;i--) if(acts[i].key==='E') acts.splice(i,1); acts.push({key:'E',label:'🗺 War Room',ok:true,run:()=>wrOpen(wr)}); } }   // (edits139) at the table E is the table's")
+# The word by an army waiting for it takes the first key no other action has, last of all: within 30 m of an army waiting
+# at its muster before the War Room's door it took E from the fuel store (and from a seat, a saw bench, a beast to lead),
+# and E there declared the war.
+r("  cartActions(acts); duelActions(acts); herdActions(acts);   // (edits135)\n  return acts;\n}",
+  "  cartActions(acts); duelActions(acts); herdActions(acts);   // (edits135)\n"
+  "  if(player.fac&&playerRules()){ const sa=armies.find(a=>a.fac===player.fac&&a.staged&&!a.gone&&Math.hypot(a.x-player.x,a.z-player.z)<30), k=sa&&['E','G','X','U','Y'].find(k=>!acts.some(o=>o.key===k));   // (edits139) the word by your army waiting for it, on the first key no other action has\n"
+  "    if(k) acts.push({key:k,label:'⚔ Attack',ok:true,run:()=>wrDo({act:'go',to:sa.target})}); }\n"
+  "  return acts;\n}")
+# An army waiting for its word: its time is the way to the town as if the word were given (it was 0, the war bar marked
+# it close and the battle music played for as long as it waited, however far off).
+r("  if(a.way&&!a.hold){ let px=x,pz=z;", "  if(a.way){ let px=x,pz=z;")
+# A click on the map at the opening zoom (12 m a pixel: a fire is 144 m across the click, and a mark may lie 88 m from a
+# fire) took a mark by the target for the target, and cleared the plan. The nearest fire under the click counts, and only
+# within the longest way (one beyond it was planned and sent and no army left); a click by the target beyond its reach
+# and 60 m is a mark; another fire clicked is the target with the marks that still serve it.
+r("  const T=towers.find(t=>t.fac&&t.fac!==me&&!allied(me,t.fac)&&discAt(t.x,t.z)&&near(t.x,t.z,12));\n"
+  "  if(T){ d.to=d.to===T.id?0:T.id; d.meet=0; d.way=[]; wrChanged(); return; }",
+  "  let T=null, tb=1e9; for(const t of towers){ if(!t.fac||t.fac===me||allied(me,t.fac)||!discAt(t.x,t.z)||!near(t.x,t.z,12)||wrLen(WR.s,[],t)>WR_LEN) continue; const e=Math.hypot(t.x-x,t.z-z); if(e<tb){ tb=e; T=t; } }\n"
+  "  if(T&&!(T.id===d.to&&tb>=armyReach(T)+60)){ if(T.id===d.to){ d.to=0; d.way=[]; } else { d.to=T.id; d.way=d.way.filter(w=>Math.hypot(T.x-w[0],T.z-w[1])>=armyReach(T)+60); while(d.way.length&&wrLen(WR.s,d.way,T)>WR_LEN) d.way.pop(); } d.meet=0; wrChanged(); return; }")
+# A slider let go gives the keys back (focused, it took ESC and M, and the table could not be closed by a key).
+r("  for(const [id,k] of [['wr-fs','f'],['wr-as','a']]) $(id).addEventListener('input',e=>{ wrDraft()[k]=+e.target.value|0; WR.p=-1; wrPanel(); }); })();",
+  "  for(const [id,k] of [['wr-fs','f'],['wr-as','a']]){ $(id).addEventListener('input',e=>{ wrDraft()[k]=+e.target.value|0; WR.p=-1; wrPanel(); }); $(id).addEventListener('change',e=>e.target.blur()); } })();")
+# An army sent to meet another from inside its own walls: its way out by the gate is kept while it chases (a straight
+# line at the other army every half second threw it away, and it never got out), and in sight it does not fight across
+# its own realm's wall (60 m from the other army across the wall the battle began and neither could reach the other).
+r("        if(a.state==='march'&&!a._rj&&(dd<150||a.idx>=a.route.length)){",
+  "        if(a.state==='march'&&!a._rj&&!a.route.gw&&(dd<150||a.idx>=a.route.length)){")
+r("if(Math.hypot(a.x-b.x,a.z-b.z)<60){ foe=b; break; } }",
+  "if(Math.hypot(a.x-b.x,a.z-b.z)<60&&!meetWalled(a,b)){ foe=b; break; } }")
+r("// (edits127) an army loses k men: its archers fall with it, in proportion",
+  "// (edits139) an army sent to meet another, in sight, across its own realm's wall from it: not yet a battle (it goes out by the gate first)\n"
+  "function meetWalled(a,b){ const M=a.meet===b.id?a:b.meet===a.id?b:null, O=M===a?b:a; return !!(M&&M.vis.length&&wallOn(M.x,M.z,O.x,O.z,M.fac)); }\n"
+  "// (edits127) an army loses k men: its archers fall with it, in proportion")
+# An army that reaches the end of its way to a gate (6 m beyond it) takes up the rest of its way there and then. It was
+# taken up only once the army stood 2 m beyond the gate's ring, so in sight the end of the way to the gate counted as the
+# end of the leg: a War Room's mark was passed over (the next leg begun at the gate), an army going home was home at the
+# gate, and thirty men in ranks facing a target straight out from the gate, their places about 2 m beyond the ring, stood
+# there for good.
+r("      const p=a.route[a.idx]; if(p&&!a._rj&&Math.hypot(p[0]-a.x,p[1]-a.z)<6) a.idx++;",
+  "      const p=a.route[a.idx]; if(p&&!a._rj&&Math.hypot(p[0]-a.x,p[1]-a.z)<6){ a.idx++; if(a.idx>=a.route.length&&a.route.gw){ a.route=a.route.concat(a.route.gw); a.H=null; } }   // (edits139) the end of the way to a gate: the rest of the way")
+r("if(d<=st){ a.x=p[0]; a.z=p[1]; a.idx++; }",
+  "if(d<=st){ a.x=p[0]; a.z=p[1]; a.idx++; if(a.idx>=a.route.length&&a.route.gw){ a.route=a.route.concat(a.route.gw); a.H=null; } }")

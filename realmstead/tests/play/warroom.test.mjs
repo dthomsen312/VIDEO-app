@@ -8,7 +8,8 @@
 // an AI realm's by its capital's tier), the odds are seeded replays of the out-of-sight fight, both sides of a battle are
 // drawn when either is, archers form the rear ranks and an army at a stand holds still about one point; no AI peace while
 // either side's army is out against the other. Leaving the table draws the map on the table top (s.mapTop). The tests
-// share one world: the War Room built in the first test is the one the later tests plan from.
+// share one world: the War Room built in the first test is the one the later tests plan from (the last, in a world of its
+// own, aside).
 // Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then
 //      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 realmstead/tests/play/warroom.test.mjs
 import { test, before, after } from 'node:test';
@@ -787,6 +788,292 @@ test("no AI peace while either side's army is out against the other", { timeout:
 // (an army in sight is where its men are, and each man's place is set from it: men made inside the hall, troops behind
 // it, a few caught on a rock or at your own realm's wall where no gate was, held every army sent so at the War Room's
 // door or at the wall for good)
+// ---- the war table's keys, clicks and times (found by the review) ----
+test("at the table E opens the war table though a barracks stands by; by a waiting army the word takes no other action's E", { timeout: 120000 }, async () => {
+  const r = await ev(([MAP, WORD]) => {
+    const R = realmstead, P = R.player, me = P.fac, out = {};
+    const warPlanDo = __fn('warPlanDo'); out.fn = !!warPlanDo; if (!warPlanDo) return out;
+    const s = __wr(); out.wr = !!s; if (!s) return out;
+    const b = R.structs.find(x => x.type === 'barracks' && x.fac === me); out.b = !!b; if (!b) return out;
+    const plan = __plan(s); out.plan = !!plan; if (!plan) return out;
+    const C = __E('colony'), keep = [C.army, C.archers], dipl = __dipl(), p0 = { x: P.x, z: P.z }, had = new Set(R.armies), b0 = { x: b.x, z: b.z };
+    const firstE = () => { const a = R.getActionsX().find(a => a.key === 'E'); return a ? a.label : null; };
+    let fake = null;
+    try {
+      // inside the hall 2 m from its middle, with the middle of a barracks 5 m off (within its 7 m): E is the table's
+      __put(s.x, s.z + 2); b.x = P.x + 5; b.z = P.z;
+      out.recruit = R.getActionsX().some(a => /^Recruit/.test(a.label)); out.table = firstE();
+      b.x = b0.x; b.z = b0.z;
+      // a plan on your word with no marks: its army waits at its muster before the door; you 8 m from it, by a fuel store
+      __peace(me); C.army = 40; C.archers = 6;
+      const far = __away(s, plan.T.x, plan.T.z); __put(far.x, far.z); __kill(__troops());
+      warPlanDo(__E('MY_ID'), me, { act: 'send', room: s.id, to: plan.T.id, way: [], f: 15, a: 3, w: 1 });
+      const A = R.armies.find(a => !had.has(a) && a.fac === me) || null; out.sent = !!A; if (!A) return out;
+      __E('armyTick')(0.5); out.staged = A.staged;
+      __put(A.x + 8, A.z);
+      fake = { type: 'woodstore', fac: me, x: P.x + 1, z: P.z, store: 0 }; R.structs.push(fake);
+      const L = R.getActionsX(), w = L.find(a => a.label === WORD), st = L.find(a => /^Stock the fuel store/.test(a.label));
+      out.store = { E: firstE(), word: w ? w.key : null, stock: st ? st.key : null, keys: L.filter(a => a.key).map(a => a.key) };
+    } finally {
+      if (fake) { const i = R.structs.indexOf(fake); if (i >= 0) R.structs.splice(i, 1); }
+      b.x = b0.x; b.z = b0.z;
+      __drop(R.armies.filter(a => !had.has(a))); __kill(__troops()); __undipl(dipl); C.army = keep[0]; C.archers = keep[1]; __put(p0.x, p0.z); __midday();
+    }
+    return out;
+  }, [MAP_ACT, WORD_ACT]);
+  assert.ok(r.fn && r.wr && r.b && r.plan, 'warPlanDo, the War Room and the barracks from the first test, a target: ' + J(r));
+  assert.ok(r.recruit, 'the barracks within its reach offers its recruits: ' + J(r));
+  assert.equal(r.table, MAP_ACT, `at the table, E '${MAP_ACT}' though the barracks is by: ` + J(r));
+  assert.equal(r.staged, 1, 'the army waits at its muster: ' + J(r));
+  assert.ok(r.store.word && r.store.stock, 'the word and the fuel store both offered: ' + J(r.store));
+  assert.notEqual(r.store.word, 'E', "the word takes another key: E stays the fuel store's: " + J(r.store));
+  assert.ok(r.store.E && r.store.E !== WORD_ACT, 'E does not give the word: ' + J(r.store));
+  assert.equal(new Set(r.store.keys).size, r.store.keys.length, 'no key offered twice: ' + J(r.store));
+  assert.deepEqual(errors, []);
+});
+
+test('on the war table at its opening zoom: a click by the target lays a mark, another fire keeps the marks it can, and a fire beyond the longest way is no target', { timeout: 120000 }, async () => {
+  const r = await ev(() => {
+    const R = realmstead, me = R.player.fac, out = {};
+    const wrClick = __fn('wrClick'), wrOpen = __fn('wrOpen'), wrFrame = __fn('wrFrame'); out.fn = !!(wrClick && wrOpen && wrFrame); if (!out.fn) return out;
+    const s = __wr(); out.wr = !!s; if (!s) return out;
+    const C = __E('colony'), keep = [C.army, C.archers, JSON.stringify(C.wplan || null)], BM = __E('BIGMAP'), view = { follow: BM.follow, zi: BM.zi, vx: BM.vx, vz: BM.vz };
+    const WR = __E('WR'), reach = __E('armyReach'), mv = document.getElementById('mapview'), dipl = __dipl();
+    const D = () => C.wplan, foe = o => o.fac && o.fac !== me && o.fac !== 'outlaws';
+    try {
+      __peace(me); C.army = 30; C.archers = 6;
+      // a fire of a realm the AI rules, not a capital, 400-3000 m off, with a dry spot 100 m from it toward the room and no
+      // other realm's fire within 170 m of that spot; and another such fire 400 m or more from the spot
+      const L = R.towers.filter(t => t.fac && __AI.includes(t.fac) && !t.isCapital).map(t => [Math.hypot(t.x - s.x, t.z - s.z), t]).filter(p => p[0] > 400 && p[0] < 3000).sort((a, b) => a[0] - b[0]);
+      let T = null, M = null;
+      for (const [d, t] of L) { const x = Math.round(t.x + (s.x - t.x) / d * 100), z = Math.round(t.z + (s.z - t.z) / d * 100);
+        if (R.groundAt(x, z) <= 0.6 || R.towers.some(o => o !== t && foe(o) && Math.hypot(o.x - x, o.z - z) < 170)) continue; T = t; M = [x, z]; break; }
+      out.T = !!T; if (!T) return out;
+      const U = L.map(p => p[1]).find(t => t !== T && Math.hypot(t.x - M[0], t.z - M[1]) > 400); out.U = !!U; if (!U) return out;
+      out.reach = reach(T);
+      for (const o of [T, U, s]) __E('discReveal')(o.x, o.z, 2000);
+      wrOpen(s); out.zi = BM.zi;
+      wrClick(T.x, T.z); out.first = { to: D().to === T.id };
+      wrClick(M[0], M[1]); out.mark = { to: D().to === T.id, way: JSON.parse(JSON.stringify(D().way)) };
+      wrClick(U.x, U.z); out.other = { to: D().to === U.id, way: JSON.parse(JSON.stringify(D().way)) };
+      wrClick(U.x, U.z); out.off = { to: D().to, way: D().way.length };
+      // the room 6.2 km from a fire (the longest way is 6 km): clicked, it is no target
+      WR.s = Object.assign({}, s, { x: T.x + 6200, z: T.z }); BM.zi = 0;
+      wrClick(T.x, T.z); out.far = { to: D().to, go: document.getElementById('wr-go').disabled };
+    } finally {
+      WR.s = s; if (!mv.hidden) __E('hideOverlay')('mapview'); if (WR.s) wrFrame(0.1);
+      Object.assign(BM, view); C.army = keep[0]; C.archers = keep[1]; C.wplan = JSON.parse(keep[2]) || undefined; __undipl(dipl);
+    }
+    return out;
+  });
+  assert.ok(r.fn && r.wr, 'the war table and the War Room from the first test: ' + J(r));
+  assert.ok(r.T && r.U, 'two fires of realms the AI rules, with a dry spot 100 m from the first: ' + J(r));
+  console.log('table clicks:', J({ first: r.first, mark: r.mark, other: r.other, off: r.off, far: r.far }));
+  assert.equal(r.zi, 3, 'the table opens at zoom 3 (12 m a pixel: a fire is 144 m across the click): ' + J(r));
+  assert.ok(r.first.to, 'the fire clicked is the target: ' + J(r));
+  assert.ok(r.mark.to && r.mark.way.length === 1, `a click 100 m from it (beyond its reach ${r.reach} m and 60) lays a mark, the target kept: ` + J(r.mark));
+  assert.ok(r.other.to && r.other.way.length === 1, 'another fire clicked is the target, the mark kept: ' + J(r.other));
+  assert.deepEqual(r.off, { to: 0, way: 0 }, 'the target clicked again: no target and no marks: ' + J(r.off));
+  assert.equal(r.far.to, 0, 'a fire beyond the longest way is no target: ' + J(r.far));
+  assert.deepEqual(errors, []);
+});
+
+test('ESC closes the war table after a slider is dragged', { timeout: 120000 }, async () => {
+  const r0 = await ev(() => {
+    const R = realmstead, out = {};
+    const wrOpen = __fn('wrOpen'); out.fn = !!wrOpen; if (!wrOpen) return out;
+    const s = __wr(); out.wr = !!s; if (!s) return out;
+    const C = __E('colony'); window.__k = [C.army, C.archers]; C.army = 30; C.archers = 6;
+    wrOpen(s);
+    // the foot slider dragged: pressed (focused), moved, let go
+    const fs = document.getElementById('wr-fs'); fs.focus(); fs.value = String(Math.max(0, +fs.max - 2));
+    fs.dispatchEvent(new Event('input', { bubbles: true })); fs.dispatchEvent(new Event('change', { bubbles: true }));
+    out.open = !document.getElementById('mapview').hidden; out.f = C.wplan.f;
+    return out;
+  });
+  await page.keyboard.press('Escape');
+  const r = await ev(() => {
+    const out = { hidden: document.getElementById('mapview').hidden, focus: document.activeElement && document.activeElement.id };
+    const C = __E('colony'), mv = document.getElementById('mapview'); if (!mv.hidden) __E('hideOverlay')('mapview'); __fn('wrFrame')(0.1);
+    if (window.__k) { C.army = __k[0]; C.archers = __k[1]; }
+    return out;
+  });
+  assert.ok(r0.fn && r0.wr && r0.open, 'the war table open: ' + J(r0));
+  assert.equal(r.hidden, true, 'ESC closed it: ' + J(r));
+  assert.deepEqual(errors, []);
+});
+
+test('an army waiting for its word 600 m from your fire is not near on your war bar: its time counts the way to your fire', { timeout: 120000 }, async () => {
+  const r = await ev(() => {
+    const R = realmstead, me = R.player.fac, out = {};
+    const eta = __fn('armyEta'), warBar = __fn('warBar'); out.fn = !!(eta && warBar); if (!out.fn) return out;
+    const W = __W(); out.W = W.length; if (!W.length) return out;
+    const Q = __F(W[0]), qT = R.towers.find(t => t.fac === Q.id && t.isCapital), mine = __mine(), WAR = __E('WAR'), reach = __E('armyReach');
+    const dipl = __dipl(), had = new Set(R.armies);
+    try {
+      R.setWar(me, Q.id, true, true);
+      const dx = qT.x - mine.x, dz = qT.z - mine.z, dd = Math.hypot(dx, dz), at = k => [mine.x + dx / dd * k, mine.z + dz / dd * k];
+      const X = R.raiseArmy(Q.id, qT, mine, 30, 6, { ram: 0, treb: 0 }); __at(X, ...at(600));
+      // at its last mark, waiting for its ruler's word (as a friend's army waits)
+      X.hold = true; X.staged = 1; X.way = [];
+      out.eta = +eta(X).toFixed(1); warBar(); out.near = WAR.near; out.listed = WAR.list.some(o => o.a === X);
+      // the same army waiting 30 m beyond your fire's reach: near
+      __at(X, ...at(reach(mine) + 30)); out.eta2 = +eta(X).toFixed(1); warBar(); out.near2 = WAR.near;
+    } finally {
+      __drop(R.armies.filter(a => !had.has(a))); __undipl(dipl); __fn('warBar')();
+    }
+    return out;
+  });
+  assert.ok(r.fn && r.W, 'armyEta and warBar are page functions; a realm the AI rules: ' + J(r));
+  assert.ok(r.listed, 'the army on your war bar: ' + J(r));
+  assert.ok(r.eta > 120, 'its time counts its way to your fire (600 m): ' + J(r));
+  assert.equal(r.near, false, 'not near: no battle music for an army waiting 600 m off: ' + J(r));
+  assert.ok(r.eta2 < 120 && r.near2 === true, 'waiting by your fire it is near: ' + J(r));
+  assert.deepEqual(errors, []);
+});
+
+test('an army sent from inside your walls to meet theirs close outside goes out by the gate and fights it', { timeout: 300000 }, async () => {
+  const r = await ev(() => {
+    const R = realmstead, P = R.player, me = P.fac, out = {};
+    const warPlanDo = __fn('warPlanDo'), wallOn = __fn('wallOn'), muster = __fn('wrMuster'); out.fn = !!(warPlanDo && wallOn && muster); if (!out.fn) return out;
+    const s = __wr(); out.wr = !!s; if (!s) return out;
+    const W = __W(); out.W = W.length; if (!W.length) return out;
+    const Q = __F(W[0]), qT = R.towers.find(t => t.fac === Q.id && t.isCapital), mine = __mine(), C = __E('colony'), keep = [C.army, C.archers];
+    const dipl = __dipl(), p0 = { x: P.x, z: P.z }, had = new Set(R.armies), AP = __E('APPEAR'), all0 = AP.all;
+    try {
+      R.setWar(me, Q.id, true, true);
+      // your realm's wall standing (it is raised a piece at a time after the fire became a Town Square)
+      const walls = () => { let n = 0; for (const L of __E('wallGrid').values()) for (const w of L) if (w.wall && w.fac === me && ++n > 50) return n; return n; };
+      for (let k = 0; k < 120 && walls() <= 50; k++) __play(30);
+      out.walls = walls();
+      // out from your fire through the muster before the War Room's door: your realm's wall, and 40 m beyond it
+      const mu = muster(s), ul = Math.hypot(mu.x - mine.x, mu.z - mine.z), ux = (mu.x - mine.x) / ul, uz = (mu.z - mine.z) / ul;
+      let dW = 0; for (let k = 1; k < 200 && !dW; k++) if (wallOn(mu.x + ux * (k - 1), mu.z + uz * (k - 1), mu.x + ux * k, mu.z + uz * k, me)) dW = k;
+      out.dW = dW; if (!dW) return out;
+      const x = mu.x + ux * (dW + 40), z = mu.z + uz * (dW + 40); out.dry = R.groundAt(x, z) > 0.4;
+      const X = R.raiseArmy(Q.id, qT, mine, 20, 4, { ram: 0, treb: 0 }); __at(X, x, z);
+      C.army = 40; C.archers = 8; __kill(__troops());
+      // you inside, 15 m from the muster toward your fire: both armies in sight
+      __put(mu.x - ux * 15, mu.z - uz * 15); AP.all = true;
+      warPlanDo(__E('MY_ID'), me, { act: 'send', room: s.id, meet: X.id, f: 24, a: 6 });
+      const A = R.armies.find(a => !had.has(a) && a !== X && a.fac === me) || null; out.sent = !!A; if (!A) return out;
+      out.d0 = +Math.hypot(A.x - X.x, A.z - X.z).toFixed(1);
+      let outside = null, battle = null;
+      for (let t = 0; t < 240 && battle === null; t++) {
+        __play(30); if (X.state !== 'battle') __at(X, x, z);
+        if (t % 10 === 9) __beasts(A.x, A.z, 150);
+        if (outside === null && !wallOn(A.x, A.z, x, z, me)) outside = t;
+        if (A.state === 'battle') battle = t;
+      }
+      out.outside = outside; out.battle = battle; out.end = { state: A.state, d: +Math.hypot(A.x - X.x, A.z - X.z).toFixed(1), gw: !!(A.route && A.route.gw), idx: A.idx, len: A.route ? A.route.length : 0 };
+    } finally {
+      AP.all = all0; __drop(R.armies.filter(a => !had.has(a))); __kill(__troops()); __undipl(dipl); C.army = keep[0]; C.archers = keep[1]; __put(p0.x, p0.z); __midday();
+    }
+    return out;
+  });
+  assert.ok(r.fn && r.wr && r.W, 'warPlanDo, wallOn, wrMuster; the War Room; a realm the AI rules: ' + J(r));
+  assert.ok(r.dW > 0 && r.dW + 40 < 150 && r.dry, "your realm's wall out from the muster, their army 40 m beyond it on dry ground, within 150 m: " + J(r));
+  assert.ok(r.sent, 'your army sent to meet theirs: ' + J(r));
+  console.log('meet from inside:', J({ dW: r.dW, d0: r.d0, outside: r.outside, battle: r.battle, end: r.end }));
+  assert.ok(r.outside !== null, 'it gets out past your wall: ' + J(r));
+  assert.ok(r.battle !== null, 'and fights theirs in the field: ' + J(r));
+  assert.deepEqual(errors, []);
+});
+
+// ---- through a gate in sight: the rest of the way taken up at the gate way's end ----
+// (your realm's wall standing: it is raised a piece at a time after the fire became a Town Square)
+const WALLS = `window.__walls = () => { const me = realmstead.player.fac; let n = 0; for (const L of __E('wallGrid').values()) for (const w of L) if (w.wall && w.fac === me && ++n > 50) return n; return n; };`;
+test('sent from inside your walls with its first mark out past your gate, the army goes out by the gate to that mark and on', { timeout: 300000 }, async () => {
+  await page.evaluate(WALLS);
+  const r = await ev(() => {
+    const R = realmstead, P = R.player, me = P.fac, out = {};
+    const warPlanDo = __fn('warPlanDo'), wallOn = __fn('wallOn'), muster = __fn('wrMuster'); out.fn = !!(warPlanDo && wallOn && muster); if (!out.fn) return out;
+    const s = __wr(); out.wr = !!s; if (!s) return out;
+    const plan = __plan(s); out.plan = !!plan; if (!plan) return out;
+    const C = __E('colony'), keep = [C.army, C.archers], dipl = __dipl(), p0 = { x: P.x, z: P.z }, had = new Set(R.armies), AP = __E('APPEAR'), all0 = AP.all;
+    try {
+      __peace(me);
+      for (let k = 0; k < 120 && __walls() <= 50; k++) __play(30);
+      // your realm's gate nearest the muster before the War Room's door; the first mark 50 m out from it, the second 60 m out
+      // and 140 m to one side (passing the first mark by, a way from the gate to the second runs 46 m from it)
+      const mu = muster(s), G = __E('gates').filter(g => g.fac === me).sort((p, q) => Math.hypot(p.x - mu.x, p.z - mu.z) - Math.hypot(q.x - mu.x, q.z - mu.z))[0];
+      out.gate = !!G; if (!G) return out;
+      const ux = Math.cos(G.a), uz = Math.sin(G.a), M1 = [Math.round(G.x + ux * 50), Math.round(G.z + uz * 50)];
+      let M2 = null; for (const sg of [1, -1]) { const q = [Math.round(G.x + ux * 60 - uz * 140 * sg), Math.round(G.z + uz * 60 + ux * 140 * sg)]; if (R.groundAt(q[0], q[1]) > 0.6 && R.groundAt((q[0] + M1[0]) / 2, (q[1] + M1[1]) / 2) > 0.6) { M2 = q; break; } }
+      out.dry = R.groundAt(M1[0], M1[1]) > 0.6 && !!M2; if (!out.dry) return out;
+      out.crosses = !!wallOn(mu.x, mu.z, M1[0], M1[1], me);
+      C.army = 40; C.archers = 8; __kill(__troops());
+      // you between the gate and the marks: all of it in sight
+      const V = [(G.x + M1[0] + M2[0]) / 3, (G.z + M1[1] + M2[1]) / 3]; __put(V[0], V[1]); AP.all = true;
+      warPlanDo(__E('MY_ID'), me, { act: 'send', room: s.id, to: plan.T.id, way: [M1, M2], f: 24, a: 6, w: 0 });
+      const A = R.armies.find(a => !had.has(a) && a.fac === me) || null; out.sent = !!A; if (!A) return out;
+      let n1 = 1e9, n2 = 1e9, t = 0; const tr = [];
+      for (; t < 240; t++) { __put(V[0], V[1]); __play(30); if (t % 10 === 9) __beasts(A.x, A.z, 200);
+        n1 = Math.min(n1, Math.hypot(A.x - M1[0], A.z - M1[1])); n2 = Math.min(n2, Math.hypot(A.x - M2[0], A.z - M2[1]));
+        if (t % 10 === 0) tr.push([t, A.wpI, A.idx, A.route ? A.route.length : 0, A.route && A.route.gw ? 1 : 0, Math.round(A.x), Math.round(A.z)]);
+        if (n2 < 12) break; }
+      out.res = { n1: Math.round(n1), n2: Math.round(n2), t, state: A.state, tr };
+    } finally {
+      AP.all = all0; __drop(R.armies.filter(a => !had.has(a))); __kill(__troops()); __undipl(dipl); C.army = keep[0]; C.archers = keep[1]; __put(p0.x, p0.z); __midday();
+    }
+    return out;
+  });
+  assert.ok(r.fn && r.wr && r.plan && r.gate && r.dry, 'the War Room, a target, your realm\'s gate and two dry marks out from it: ' + J(r));
+  assert.ok(r.crosses, 'the way to the first mark runs through your wall (it goes by the gate): ' + J(r));
+  assert.ok(r.sent, 'the army sent: ' + J(r));
+  console.log('marks past the gate:', J(r.res));
+  assert.ok(r.res.n1 < 12, 'out by the gate it walks to its first mark: ' + J(r.res));
+  assert.ok(r.res.n2 < 12, 'and on to its second: ' + J(r.res));
+  assert.deepEqual(errors, []);
+});
+
+test('an army of thirty in sight that goes out by your gate toward a target straight out from it walks on beyond the gate', { timeout: 300000 }, async () => {
+  await page.evaluate(WALLS);
+  const r = await ev(() => {
+    const R = realmstead, P = R.player, me = P.fac, out = {};
+    const wallOn = __fn('wallOn'); out.fn = !!wallOn; if (!wallOn) return out;
+    const mine = __mine(), dipl = __dipl(), p0 = { x: P.x, z: P.z }, had = new Set(R.armies), AP = __E('APPEAR'), all0 = AP.all;
+    try {
+      __peace(me);
+      for (let k = 0; k < 120 && __walls() <= 50; k++) __play(30);
+      // of your realm's gates and the fires of other realms 300-4000 m off, the fire nearest straight out from a gate
+      let best = null;
+      for (const G of __E('gates').filter(g => g.fac === me)) for (const t of R.towers) { if (!t.fac || t.fac === me || t.fac === 'outlaws') continue;
+        const d = Math.hypot(t.x - G.x, t.z - G.z); if (d < 300 || d > 4000) continue;
+        const da = Math.abs(((Math.atan2(t.z - G.z, t.x - G.x) - G.a) % 6.2832 + 9.4248) % 6.2832 - 3.1416); if (!best || da < best.da) best = { G, t, da }; }
+      out.da = best ? +(best.da * 57.3).toFixed(1) : null; if (!best || best.da > 0.35) return out;
+      const { G, t: T } = best, ux = Math.cos(G.a), uz = Math.sin(G.a), ring = Math.hypot(G.x - mine.x, G.z - mine.z);
+      // thirty men inside the gate and to one side of it, their way straight at the fire through the wall beside the gate
+      let x0 = null, z0 = null;
+      for (const dep of [25, 35]) for (const lat of [12, 18, 24, 30, -12, -18, -24, -30]) { if (x0 !== null) break;
+        const x = G.x - ux * dep - uz * lat, z = G.z - uz * dep + ux * lat;
+        if (R.groundAt(x, z) > 0.6 && Math.hypot(x - mine.x, z - mine.z) < ring - 5 && wallOn(x, z, T.x, T.z, me)) { x0 = x; z0 = z; } }
+      out.crosses = x0 !== null; if (x0 === null) return out;
+      const A = __at(R.raiseArmy(me, mine, T, 30, 0, { ram: 0, treb: 0 }), x0, z0); A.decl = T.fac; A.state = 'march'; A.route = [[x0, z0], [T.x, T.z]]; A.idx = 1;
+      // you just outside the gate: all of it in sight
+      const V = [G.x + ux * 20, G.z + uz * 20]; __put(V[0], V[1]); AP.all = true;
+      let far = -1e9, t = 0, ends = 0; const tr = [];
+      for (; t < 150; t++) { __put(V[0], V[1]); __play(30); if (t % 10 === 9) __beasts(A.x, A.z, 200);
+        const o = Math.hypot(A.x - mine.x, A.z - mine.z) - ring; far = Math.max(far, o);
+        // seconds stood at the end of its way to the gate, the rest of its way not taken up
+        if (A.route && A.route.gw && A.idx >= A.route.length) ends++;
+        if (t % 10 === 0) tr.push([t, Math.round(o), A.idx, A.route ? A.route.length : 0, A.route && A.route.gw ? 1 : 0, A.H ? 1 : 0, A.vis.length]);
+        if (o > 60) break; }
+      out.res = { far: Math.round(far), t, ends, state: A.state, tr };
+    } finally {
+      AP.all = all0; __drop(R.armies.filter(a => !had.has(a))); __undipl(dipl); __put(p0.x, p0.z); __midday();
+    }
+    return out;
+  });
+  assert.ok(r.fn, 'wallOn is a page function: ' + J(r));
+  assert.ok(r.da !== null && r.da < 20, 'a fire within 20 degrees of straight out from one of your gates: ' + J(r));
+  assert.ok(r.crosses, 'the army\'s way runs through your wall beside the gate: ' + J(r));
+  console.log('straight out:', J(r.res));
+  assert.ok(r.res.ends <= 2, 'at the end of its way to the gate it takes up the rest of its way, not standing there: ' + J(r.res));
+  assert.ok(r.res.far > 60, 'it walks on beyond the gate, 60 m past your wall: ' + J(r.res));
+  assert.deepEqual(errors, []);
+});
+
 test('sent from the table while you stand at it: the army leaves the hall and your town, and marches on', { timeout: 300000 }, async () => {
   const r = await ev(() => {
     const R = realmstead, P = R.player, me = P.fac, out = {};
@@ -833,7 +1120,7 @@ test('sent from the table while you stand at it: the army leaves the hall and yo
 // (an army in sight whose way runs through a realm's wall goes round by its gate, and takes up the rest of its way once
 // through: through meant past the gate's line, and a way that ran on round the ring inside the wall never was, so the
 // army stood inside the gate for good; through is now beyond the ring)
-test('an army in sight whose way runs through a realm\'s gate goes through it and on across the town', { timeout: 300000 }, async () => {
+test('an army in sight whose way runs through a realm\'s gate goes in by it and more than half way across the town', { timeout: 300000 }, async () => {
   const r = await ev(() => {
     const R = realmstead, P = R.player, me = P.fac, out = {};
     const atWar = __E('atWar'), C = __E('CITIES'), dipl = __dipl(), had = new Set(R.armies), p0 = { x: P.x, z: P.z };
@@ -856,14 +1143,16 @@ test('an army in sight whose way runs through a realm\'s gate goes through it an
       // across it, the way found as for any army (by trails and streets, on a 4 m grid that knows nothing of houses)
       A.decl = T[0].fac; A.state = 'march'; __E('armyRoute')(A, b[0], b[1]); for (let k = 0; k < 600 && A._rj; k++) __E('armyJobs')(50);
       out.len = A.route.length;
-      let t = 0, past = false, best = 1e9; const tr = [];
+      let t = 0, past = false, best = 1e9, gw = null, through = null; const tr = [];
       for (; t < 240 && !past; t++) {
         __put(Cy.x, Cy.z); __play(30);
         if (t % 10 === 0) { __beasts(A.x, A.z, 200); __kill(__E('mobs').filter(m => !m.dead && m.fac === 'outlaws' && Math.hypot(m.x - A.x, m.z - A.z) < 250)); __drop(R.armies.filter(x => x !== A && Math.hypot(x.x - A.x, x.z - A.z) < 400)); }   // (only the walk: no fight on the way)
         const d = Math.hypot(A.x - b[0], A.z - b[1]); if (t % 10 === 0) tr.push([t, Math.round(d), A.idx, A.route.length, A.vis.length, A.state[0]]);
         best = Math.min(best, d); past = d < 15;
+        // its way to the gate taken (route.gw: the rest of the way kept for beyond it), then the rest taken up beyond the gate
+        if (gw === null && A.route && A.route.gw) gw = t; if (gw !== null && through === null && A.route && !A.route.gw) through = t;
       }
-      out.res = { past, best: Math.round(best), t, tr, R: Math.round(Cy.R), houses: Cy.houses.length, state: A.state };
+      out.res = { past, best: Math.round(best), t, gw, through, tr, R: Math.round(Cy.R), houses: Cy.houses.length, state: A.state };
     } finally {
       __drop(R.armies.filter(a => !had.has(a))); __undipl(dipl); __put(p0.x, p0.z); __midday();
     }
@@ -873,6 +1162,8 @@ test('an army in sight whose way runs through a realm\'s gate goes through it an
   assert.ok(r.town && r.target, 'a walled town at peace, and a far target: ' + J(r));
   // (it goes in by the realm's gate and on across the town; on its far side its way runs hard by the town's wall, and its
   // men may stand there a long while: a known fault, put off)
+  assert.ok(r.res.gw !== null, 'its way met the wall, and it made for the gate: ' + J(r.res));
+  assert.ok(r.res.through !== null, 'through the gate it took up the rest of its way: ' + J(r.res));
   assert.ok(r.res.best < 120, 'within 4 minutes the army is through the realm\'s gate and more than half way across: ' + J(r.res));
   assert.deepEqual(errors, []);
 });
