@@ -155,9 +155,10 @@ test("a guest's countdown: the host sends each army's time and engines with it",
     // the guest's side of it
     R.mirrorArmies([wire.slice(0, 9).concat([95, 1, 0])]); __pump(8, 33);
     return { wire, eta }; }, [F, T1.id]);
-  assert.equal(r.wire.length, 12, 'id, realm, numbers, archers, place, target, state, defending, time, rams, trebuchets: ' + JSON.stringify(r.wire));
+  assert.equal(r.wire.length, 14, 'id, realm, numbers, archers, place, target, state, defending, time, rams, trebuchets, the war room\'s flags and the army it meets (edits139): ' + JSON.stringify(r.wire));
   assert.equal(r.wire[9], r.eta, 'the time as the host reckons it');
-  assert.deepEqual(r.wire.slice(10), [1, 0], 'its engines');
+  assert.deepEqual(r.wire.slice(10, 12), [1, 0], 'its engines');
+  assert.deepEqual(r.wire.slice(12), [0, 0], 'an army raised by its realm: no plan, none met');
   const got = await page.evaluate(`(${SHOWN})()`);
   const row = got.rows.find(e => e.id === r.wire[0]);
   assert.ok(row, 'the guest sees a row: ' + JSON.stringify(got));

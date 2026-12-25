@@ -53,9 +53,13 @@ test('two equal armies meeting out of sight fight it out evenly, whichever was r
   const r = await page.evaluate(() => {
     const { A, B, tA, tB } = __AB, tick = __E('armyTick'), s = __spot(700);
     const a = __army(A, tA, tB, 30, 8, s.x, s.z), b = __army(B, tB, tA, 30, 8, s.x + 12, s.z);
+    // (edits139) where every realm's soldiers have arms of their own (armsOf), the same arms for both
+    let arms0; try { arms0 = __E('armsOf'); } catch (e) { }
+    if (typeof arms0 === 'function') { window.__sw = () => ({ hp: 1, dm: 1 }); __E('armsOf=window.__sw'); }
     // every roll the same for both: only the numbers decide
     const M = Math.random; Math.random = () => 0.5; const seen = [];
-    try { for (let i = 0; i < 400; i++) { tick(0.5); if (a.state !== 'battle' && b.state !== 'battle' && i > 2) break; } } finally { Math.random = M; }
+    try { for (let i = 0; i < 400; i++) { tick(0.5); if (a.state !== 'battle' && b.state !== 'battle' && i > 2) break; } }
+    finally { Math.random = M; if (typeof arms0 === 'function') { window.__sw = arms0; __E('armsOf=window.__sw'); } }
     const out = { a: { n: +a.n.toFixed(3), arch: +(a.arch || 0).toFixed(3), state: a.state }, b: { n: +b.n.toFixed(3), arch: +(b.arch || 0).toFixed(3), state: b.state } };
     a.gone = b.gone = true; tick(0.5);
     return out;

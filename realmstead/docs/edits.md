@@ -1355,3 +1355,54 @@ of the code you are about to touch; add one for each new edits file.
   anew, and the host clears a guest's fallen realm's record when its 'realm' frame comes; a far realm's great host owes
   no pay (it lives off the lands it crosses); and a worker hired from another realm, which a friend's page knows only by
   `hiredFrom`, is no citizen and takes no room.
+- **edits139: the War Room** (#80, the owner, 20 December: "The war room will be something that contains a map. And it's
+  where you're going to plan out how your troops will fight and attack a certain land or area ... And then you ship your
+  troops. You walk with them. Or not. And when they arrive, the war begins. Or the person can meet them halfway ... The
+  fight should be as balanced as the stats make them out to be."). A Work building with no workers after the barracks
+  (`warroom`: stone 60, planks 30, iron 10; `BSIZE` 9.5 x 7.2, hp 420), needing a barracks and a Town Square of the realm,
+  one a realm (`wrNeed`: in the build menu's lock, where it is placed, and on the host's 'build'). The model (`buildWorkMesh`
+  `t==='warroom'`, its icon in `ICONS`): a stone hall 8.2 x 6.2 m round a map table 3.6 x 2.4 m (solid), banners in the
+  realm's colour, a chandelier, a hearth and weapon racks, 3,990 triangles; the table's top is its own mesh (`s.mapTop`,
+  `wrTopMat`: the game's toon material with a 256 x 170 canvas of its own, parchment until the war table is first left, then
+  the middle of the world map as it was left, `wrTable`; the material is in the prewarm list). E inside the hall within
+  4.5 m of its middle (`wrAt`: `insideBox` with `s.inner`) opens the world map as the war table (`wrOpen`: `#mapview.wr`,
+  the panel `#wrp` in the legend's place, zoom 3; the world runs on): click an enemy fire for the target (a ring), the land
+  for up to `WR_MARKS` 6 marks on the way in (dry, discovered, short of the town's edge, the whole way at most `WR_LEN`
+  6000 m; a mark clicked again comes off), or an enemy army coming at one of your fires to meet it; the foot and archers
+  on two sliders (`#wr-fs`, `#wr-as`), when the war starts on two tabs ('On arrival', 'On my word'), the odds as a bar (its
+  title the percentage), the time to arrive (`wrEta`), and '⚔ March' or '⚔ Meet' (`wrSend`); your armies in the field below
+  with ⚔ Attack for those waiting and ↩ home (`wrList`). The draft is kept in `colony.wplan`. A plan is carried out by
+  `warPlanDo` (alone; online the host's `hostReq` op 'warplan', a guest at most once in 4 s, `F._wrT`): at most `WR_OUT` 3
+  armies out, n >= 6 from your host, `marchFor(fac,from,to,n,ar,o)` and `raiseArmy(...,eng,o)` taking the War Room as where
+  it forms (`o.quiet`: no march note; `o.to`: the first leg; `o.stay`: no leg), and the troops walking with you joining it
+  (`wrHand`: none vanish, none appear). An army walks its marks a leg at a time (`a.way`, `a.wpI`, `wrLeg`); at peace it
+  declares the war when it comes within the town's edge (`armyReach`+60, `a.decl`) and then lays siege; on your word it
+  stands in ranks at its last mark (`a.hold`, `a.staged`, ⚑ on the war bar) until E by it (within 30 m) or the table's
+  ⚔ Attack sends every army waiting at that fire (act 'go', the war declared then); ↩ (act 'back') brings one home. The
+  defender sees it from the start: the march note, the war bar (a gold border while at peace, `.dl`), the line on the war
+  table. Meeting: an army sent at a meeting point across the other's way (`wrMeetPt`, `a.meet`), chasing it within 150 m and
+  declaring war at 90 m; an AI realm meets an army coming at it when its field odds are 0.6 or better and better than its
+  walls' (`aiMeet`, each army judged once, `a.aiSeen`), attacks only with siege odds of 0.4 or better, and makes no peace
+  while an army of either side is out against the other (`warBusy`). Arms count for every realm (`armsOf`: yours from
+  Strength and Tactics; a friend's sent in presence, `pr.ar`, kept as `F.ar` within 1 to 2.5; an AI realm's by its capital's
+  tier, +15% / +10% a level from tier 6 and 9), in sight (a soldier's toughness when made, every blow) and out of sight
+  (`fieldK`, `fieldLoss`, shared with `armyTick`; at a siege the defenders' blows are shared among the armies at the walls);
+  the odds are 200 seeded replays of the same reckoning (`fieldOdds`, `siegeOdds`, `mulberry`, `oddsSeed`), so the same plan
+  always shows the same. An army's archers take the rear ranks, and an army standing keeps its ranks about one still point
+  facing its target (`a.H`); both sides of a battle are drawn when either is in sight. Online: an army's wire has two more
+  fields (`armyWire` e[12] flags: 1 hold, 2 war to declare, 4 staged, 8 meeting; e[13] the army met; `mirrorArmies`), a
+  troop sent with an army stops being a troop on guests' pages (`pupEntry`), and a new host keeps a waiting army waiting and
+  a meeting army meeting (`becomeHost`). An army sent from the table forms in the open before the hall's door (`wrMuster`:
+  12 m out, or on another side if that is water or built on) with only the troops by that muster (`wrHand`, within 15 m;
+  those in the hall or behind it stay with you); it knows its hall (`a.wrFrom`, `wrHall` while within 60 m) and none of its
+  men steps into it: a place inside is moved out (`inHall`, `offHall`; `s.inner` is the box of the hall's outer walls, the
+  room 0.42 m in), a man inside walks out by the door first, and one shoved into its walls is put back out. An army at a
+  stand ranks about its way's end facing its target (`armyStand`), and one made at a stand is made in its ranks. In sight
+  (any army): a man of an army is caught fast when he gets no nearer his place (pushed into a rock by his fellows and out
+  again, he moved and went nowhere, so he never looked for a way round); the army stands where its men stand, each counted
+  by how near his place he keeps (`m.slD`: a few men caught on a rock no longer hold every man's place back); and a wall in
+  its way (45 m ahead) of a realm whose gates let it through (its own, or one not at war with it) is gone round by that
+  realm's best gate (`armyGateWay` once a second; `wallOn` finds the wall; the way to the gate is searched by the streets
+  as any way is, `astarGen`; the rest of the way rides on it, `route.gw`, and is followed once the army is 2 m through the
+  gate, `route.gt`, rejoining its way where that saves the most walking). An army's way is found across country, through
+  the walls of realms, and out of sight it is still reckoned through them.
