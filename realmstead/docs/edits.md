@@ -1393,8 +1393,8 @@ of the code you are about to touch; add one for each new edits file.
   fields (`armyWire` e[12] flags: 1 hold, 2 war to declare, 4 staged, 8 meeting; e[13] the army met; `mirrorArmies`), a
   troop sent with an army stops being a troop on guests' pages (`pupEntry`), and a new host keeps a waiting army waiting and
   a meeting army meeting (`becomeHost`). An army sent from the table forms in the open before the hall's door (`wrMuster`:
-  12 m out, or on another side if that is water or built on) with only the troops by that muster (`wrHand`, within 15 m;
-  those in the hall or behind it stay with you); it knows its hall (`a.wrFrom`, `wrHall` while within 60 m) and none of its
+  12 m out, or on another side if that is water or built on) with the troops walking with you (`wrHand`, within 80 m;
+  while you stand in the hall at the table, those in the hall with you stay with you: you stand in their way to the door); it knows its hall (`a.wrFrom`, `wrHall` while within 60 m) and none of its
   men steps into it: a place inside is moved out (`inHall`, `offHall`; `s.inner` is the box of the hall's outer walls, the
   room 0.42 m in), a man inside walks out by the door first, and one shoved into its walls is put back out. An army at a
   stand ranks about its way's end facing its target (`armyStand`), and one made at a stand is made in its ranks. In sight
@@ -1404,5 +1404,13 @@ of the code you are about to touch; add one for each new edits file.
   its way (45 m ahead) of a realm whose gates let it through (its own, or one not at war with it) is gone round by that
   realm's best gate (`armyGateWay` once a second; `wallOn` finds the wall; the way to the gate is searched by the streets
   as any way is, `astarGen`; the rest of the way rides on it, `route.gw`, and is followed once the army is 2 m through the
-  gate, `route.gt`, rejoining its way where that saves the most walking). An army's way is found across country, through
-  the walls of realms, and out of sight it is still reckoned through them.
+  gate, `route.gt`: beyond the ring by 2 m, `gt.c`, the ring being round, so a way that runs on round the ring inside the
+  wall is taken up too; rejoining its way where that saves the most walking). An army's way is found across country, through
+  the walls of realms, and out of sight it is still reckoned through them. Held fast in sight (5 s no nearer the next point
+  of its way: ranks against houses, a War Room's men behind the houses of your town, whose way out starts at the market
+  square), its men break ranks for 12 s and each makes for that point by himself (`a.loose`, `a._st`); held again while they
+  do, the point is passed over. Any walker: one let go at a gate (`m.via`) who comes back to the same wall from it within
+  4 s counts as caught fast (`m.viaAt`), so he looks for a way round instead of going to and fro between the gate and the
+  wall; a man of an army keeps his way round while his place moves on with the army (it was thrown away once his place had
+  moved 3 m); and a man of an army whose search for a way has failed three times running (`m.jam`) counts as caught fast, as
+  a villager does (moved on when no one is within 60 m).

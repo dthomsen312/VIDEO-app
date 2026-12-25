@@ -160,7 +160,7 @@ function armyGateWay(a){
     // the way to the gate is found as any way is (by the streets and trails), and the rest of the way out is kept on it,
     // to follow once through the gate (armyTick); any other way given the army leaves it behind with it
     const rest=a.route.slice(j), A0=[a.x,a.z];
-    a._rj=(function*(){ const P=yield* astarGen(A0[0],A0[1],way[0][0],way[0][1],'near',30000,undefined,new Map()), R=(P&&P.length>1?P:[A0]).concat(way); R.gw=rest; R.gt={x:g.x,z:g.z,ux,uz,sd}; return R; })();
+    a._rj=(function*(){ const P=yield* astarGen(A0[0],A0[1],way[0][0],way[0][1],'near',30000,undefined,new Map()), R=(P&&P.length>1?P:[A0]).concat(way); R.gw=rest; R.gt={x:g.x,z:g.z,ux,uz,sd,c:C?{x:C.x,z:C.z,r:Math.hypot(g.x-C.x,g.z-C.z)}:null}; return R; })();
     a._rjFrom=A0; a._rjTo=way[0]; ARMYJ.add(a); return;
   }
 }
@@ -259,12 +259,26 @@ r("    const lead=rotL(a.x,a.z,face,0,4+(a.fr||0)), p=rotL(lead[0],lead[1],face,
 # nowhere, and so never looked for a way round
 r("  if(Math.hypot(m.x-ox,m.z-oz)<st*0.3) m.stuck+=dt; else { m.stuck=Math.max(0,m.stuck-dt); if(m.stuck===0) m.jam=0; }",
   "  if((m.role==='army'?d-Math.hypot(goalX-m.x,goalZ-m.z):Math.hypot(m.x-ox,m.z-oz))<st*0.3) m.stuck+=dt; else { m.stuck=Math.max(0,m.stuck-dt); if(m.stuck===0) m.jam=0; }   // (edits139) a man of an army: by how much nearer he got")
+# sent to a gate, reached it, and stopped by the same wall again within 4 s: caught fast, not sent back to that gate (the
+# gate taken was not the way through to where they are going, and to and fro between it and the wall they got nearer
+# something every step, so never counted as caught; they look for a way round instead, or, unseen, simply get there)
+r("  if(m.via&&!ladT){ if(simT>m.via.t||Math.hypot(m.via.x-m.x,m.via.z-m.z)<1.2) m.via=null; else { gx=m.via.x; gz=m.via.z; via=true; } }",
+  "  if(m.via&&!ladT){ if(simT>m.via.t||Math.hypot(m.via.x-m.x,m.via.z-m.z)<1.2){ if(simT<=m.via.t) m.viaAt={x:m.via.x,z:m.via.z,t:simT+4}; m.via=null; } else { gx=m.via.x; gz=m.via.z; via=true; } }")
+r("  if(m.blockedWall&&!m.via&&!m.ladR){ const bw=m.blockedWall, g=bw.city?cityGate(bw.city,m,goalX,goalZ):nearestGate(m,bw.fac,goalX,goalZ); if(g) m.via={x:g.x,z:g.z,t:simT+36}; }",
+  "  if(m.blockedWall&&!m.via&&!m.ladR){ const bw=m.blockedWall, g=bw.city?cityGate(bw.city,m,goalX,goalZ):nearestGate(m,bw.fac,goalX,goalZ), V=m.viaAt;\n    if(g&&V&&simT<V.t&&Math.hypot(V.x-g.x,V.z-g.z)<1){ m.stuck=Math.max(m.stuck,1.3); V.t=simT+4; } else if(g) m.via={x:g.x,z:g.z,t:simT+36}; }   // (edits139) back at the wall from that gate: caught fast")
+# a man of an army whose way round was found keeps to it while his place moves on with the army (a way out of a house
+# was thrown away once his place had moved 3 m, a second's march, and he stayed in the house); and one whose search for
+# a way has failed three times running counts as caught fast, as a villager does
+r("    const N=m.nav; if(Math.abs(N.gx-gx)+Math.abs(N.gz-gz)>3||simT>N.t) m.nav=null;",
+  "    const N=m.nav; if(Math.abs(N.gx-gx)+Math.abs(N.gz-gz)>(m.role==='army'?Math.max(3,0.6*Math.hypot(N.gx-m.x,N.gz-m.z)):3)||simT>N.t) m.nav=null;   // (edits139) a man of an army keeps his way round")
+r("  if((m.stuck>8||(m.jam>=3&&m.kind==='villager'))&&",
+  "  if((m.stuck>8||(m.jam>=3&&(m.kind==='villager'||m.role==='army')))&&")
 # an army on the march in sight stands where the men keeping their ranks stand: a few men caught on a rock held its
 # centre back, and every man's place is set from that centre, so the whole army came to a stand ahead of them
 r("      if(a.vis.length){ let sx=0,sz=0,sr=0; for(const m of a.vis){ sx+=m.x; sz+=m.z; sr+=Math.floor((m.slot||0)/5)*1.6; } a.x=sx/a.vis.length; a.z=sz/a.vis.length; a.fr=sr/a.vis.length; }",
   "      if(a.vis.length){ let sx=0,sz=0,sr=0,n=0; const mv=a.state==='march'||a.state==='home';   // (edits139) each man counted by how near his place he keeps\n        for(const m of a.vis){ sr+=Math.floor((m.slot||0)/5)*1.6; const e=mv&&m.slD>6?(m.slD-6)/4:0, w=1/(1+e*e); sx+=m.x*w; sz+=m.z*w; n+=w; } a.x=sx/n; a.z=sz/n; a.fr=sr/a.vis.length; }")
 r("    if(near) armyMaterialize(a); else if(a.vis.length) armyHide(a);",
-  "    if(a.route.gw&&!a._rj&&a.idx>=a.route.length-1){ const G=a.route.gt; if(((a.x-G.x)*G.ux+(a.z-G.z)*G.uz)*G.sd>2){ a.route=a.route.concat(a.route.gw); a.H=null; } }   // (edits139) through the gate: the rest of the way\n    if(near) armyMaterialize(a); else if(a.vis.length) armyHide(a);")
+  "    if(a.route.gw&&!a._rj&&a.idx>=a.route.length-1){ const G=a.route.gt; if((G.c?Math.hypot(a.x-G.c.x,a.z-G.c.z)-G.c.r:(a.x-G.x)*G.ux+(a.z-G.z)*G.uz)*G.sd>2){ a.route=a.route.concat(a.route.gw); a.H=null; } }   // (edits139) through the gate (beyond its ring by 2 m, the ring being round, or past the gate's line): the rest of the way\n    if(near) armyMaterialize(a); else if(a.vis.length) armyHide(a);")
 r("      const p=a.route[a.idx]; if(p&&!a._rj&&Math.hypot(p[0]-a.x,p[1]-a.z)<6) a.idx++;",
   "      const p=a.route[a.idx]; if(p&&!a._rj&&Math.hypot(p[0]-a.x,p[1]-a.z)<6) a.idx++;\n      if(!a._rj&&(a.state==='march'||a.state==='home')&&!(a._gwT>simT)){ a._gwT=simT+1; armyGateWay(a); }   // (edits139) round a wall by its gate")
 r("    { const k=armySpeed(a)/3; if(dd>0.8) moveMob(m,p[0],p[1],dd>6?4.6*k:3.2*k,dt); else m.moving=false; }",
@@ -478,3 +492,19 @@ r("  else if(t==='school'){", r"""  else if(t==='warroom'){   // (edits139) a wa
 # its picture in the list of works: the hilts of two crossed swords over a map with a road marched across it to a flag
 r('''  healer:'<svg viewBox="0 0 32 32"><path d="M16 4c7 4 10 10 6 18''', '''  warroom:'<svg viewBox="0 0 32 32"><path d="M6.6 6.6L24 24M25.4 6.6L8 24" stroke="#b9bfc6" stroke-width="2.3"/><path d="M4.2 9l4.8-4.8M27.8 9L23 4.2" stroke="#c9a24a" stroke-width="1.9" stroke-linecap="round"/><path d="M6 6L3.6 3.6M26 6l2.4-2.4" stroke="#5a4434" stroke-width="2.1"/><circle cx="3" cy="3" r="1.5" fill="#d8ae57"/><circle cx="29" cy="3" r="1.5" fill="#d8ae57"/><rect x="5" y="13" width="22" height="14" fill="#e2d4ad"/><rect x="3" y="12.4" width="3.4" height="15.2" rx="1.7" fill="#c2ab7c"/><rect x="25.6" y="12.4" width="3.4" height="15.2" rx="1.7" fill="#c2ab7c"/><path d="M10 13c1.2 3.5-1.6 6.5.6 9.6.9 1.3.4 3 .4 4.4" stroke="#6f8ea6" stroke-width="1.3" fill="none"/><path d="M12 24c3-.6 5.6-2.8 8.6-5.6" stroke="#a8403a" stroke-width="1.5" stroke-dasharray="1.8 1.3" fill="none"/><path d="M22.4 16.4l-3.8 1.2 2.6 2.6z" fill="#a8403a"/><path d="M21.6 21.6V15" stroke="#3a3632" stroke-width=".9"/><path d="M21.6 15h3.6l-1 1.3 1 1.3h-3.6z" fill="#a8403a"/></svg>',
   healer:'<svg viewBox="0 0 32 32"><path d="M16 4c7 4 10 10 6 18''')
+
+# ---- an army in sight held fast: its men find their own way on ----
+# (an army's way is laid on a 4 m grid that knows nothing of houses or a town's wall, and a town's way out starts at
+# its market square: in sight, each man walks to his place in the ranks, set from where the army stands, and the army
+# stands where its men stand. Ranks that met houses or a wall with no gate stood against them, their places just
+# short of them, and so the army stood still for good: sent from a War Room behind houses, it never left the town.)
+# Held 5 s no nearer the next point of its way, its men break ranks: each makes for the next point of the way by himself, round what is in
+# the way (by a gate, through a wall), for 12 s; held again while they do, that point is passed over.
+r("      if(!a._rj&&(a.state==='march'||a.state==='home')&&!(a._gwT>simT)){ a._gwT=simT+1; armyGateWay(a); }   // (edits139) round a wall by its gate",
+  "      if(!a._rj&&(a.state==='march'||a.state==='home')&&!(a._gwT>simT)){ a._gwT=simT+1; armyGateWay(a); }   // (edits139) round a wall by its gate\n"
+  "      if(!a._rj&&(a.state==='march'||a.state==='home')&&!a.H&&a.route[a.idx]){ const q=a.route[a.idx], dq=Math.hypot(q[0]-a.x,q[1]-a.z);   // (edits139) held fast: each man finds his own way on\n"
+  "        const S=a._st&&a._st.i===a.idx&&a._st.r===a.route?a._st:(a._st={i:a.idx,r:a.route,d:dq,t:simT});\n"
+  "        if(dq<S.d-1){ S.d=dq; S.t=simT; } else if(simT-S.t>5){ if(a.loose>simT) a.idx++; a.loose=simT+12; S.t=simT; } }\n"
+  "      else a._st=null;")
+r("    const lead=H?[H.x,H.z]:rotL(a.x,a.z,face,0,4+(a.fr||0)), p0=rotL(lead[0],lead[1],face,col*1.5,-row*1.6),",
+  "    const lead=H?[H.x,H.z]:rotL(a.x,a.z,face,0,4+(a.fr||0)), L=!H&&a.loose>simT&&a.route[a.idx], p0=L?[L[0]+col*0.8,L[1]+(row%3-1)*0.8]:rotL(lead[0],lead[1],face,col*1.5,-row*1.6),")

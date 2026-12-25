@@ -57,7 +57,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   sent with no archers has none, and one sent with 8 brings its 8 home to your host as archers; your army of 30 on the
   march when the game is saved is home in your host when it is loaded, its 10 archers as archers, a friend's host saved
   with their marching men and archers, and the world loaded has none of the armies of the one before; about a minute),
-  `warroom.test.mjs` (the War Room, 13 tests sharing one world: in the build menu after the barracks, refused before a
+  `warroom.test.mjs` (the War Room, 15 tests, all but the last sharing one world: in the build menu after the barracks, refused before a
   barracks and a Town Square and a second time, its table top apart; E at the table opens the war table and leaving draws
   the map on the table; a target, marks, limits and the draft kept; sent at peace it sets out from its muster before the
   door, walks its marks and declares the war at the town's edge; on your word armies wait at their marks, still about a
@@ -65,8 +65,11 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   meets an army it can beat and holds its walls against one it cannot; the odds are the stats (30 against 10 a rout, equal
   armies a toss-up, arms and rank tip it); arms decide an even fight out of sight and both sides are drawn in sight; ranks
   with archers at the back, still at a stand; your troops walk out with the army, none vanish, none appear; no AI peace
-  while an army is out; and, last, an army sent from the table while you stand at it: none of its men in the hall, 150 m
-  off within 200 s through your town and by its gate; about ten minutes),
+  while an army is out; an army sent from the table while you stand at it: none of its men in the hall, 150 m off
+  within 200 s through your town and by its gate, and none of them left at the hall; an army in sight whose way runs
+  through a realm's gate goes through it and on, more than half way across the town beyond within 4 minutes; and, last, in
+  a world of its own made as a player makes it (seed 4242, in a browser of its own), an army sent from a War Room with
+  houses between it and its way out of the town is 60 m or more from the room within 100 s; about fourteen minutes),
   `timespeed.test.mjs` (seed 4242 at 60x time in a world of your own: in twenty seconds a worker walking to its work is
   given its way once or twice, not every few seconds; nine days on at most one kingdom hungry and each keeping at least
   seven tenths of its garrison; about three minutes),
