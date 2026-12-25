@@ -67,15 +67,16 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   with archers at the back, still at a stand; your troops walk out with the army, none vanish, none appear; no AI peace
   while an army is out; at the table E is the table's though a barracks stands by, and by a waiting army the word takes no
   other action's key; at the opening zoom a click by the target lays a mark, another fire keeps the marks it can and a fire
-  beyond the longest way is no target; ESC closes the table after a slider is dragged; an army waiting 600 m off is not near
+  beyond the longest way is no target; ESC closes the table after a slider is dragged (and the test gives back the pointer lock that ESC takes for play: in the headless browser a held pointer floods the page with mouse events, and the long runs of the later tests grew the page past 8 GB until it was killed); an army waiting 600 m off is not near
   on your war bar (its time is its way to your fire); an army sent from inside your walls to meet theirs close outside goes
   out by the gate and fights it; sent from inside your walls with its first mark out past your gate, it walks to that mark
-  and on to the next; thirty men in sight going out by your gate toward a target straight out from it take up the rest of
-  their way at the end of the way to the gate, not standing there, and walk on 60 m past the wall; an army sent from the
+  and on to the next (the first mark to one side of the gate, the way to it through the wall beside the gate); thirty men
+  in sight going out by your gate toward a target straight out from it take up the rest of their way at the end of the
+  way to the gate, not standing there a second, and walk on 60 m past the wall; an army sent from the
   table while you stand at it: none of its men in the hall, 150 m off
   within 200 s through your town and by its gate, and none of them left at the hall; an army in sight whose way runs
-  through a realm's gate makes for the gate, takes up the rest of its way beyond it and is more than half way across the
-  town within 4 minutes; and, last, in
+  through a realm's wall where it starts (the town and the way across it chosen so) makes for the gate, takes up the rest
+  of its way beyond it and goes on into the town (within the town's radius of its centre) within 4 minutes; and, last, in
   a world of its own made as a player makes it (seed 4242, in a browser of its own), an army sent from a War Room with
   houses between it and its way out of the town is 60 m or more from the room within 100 s; about twenty minutes),
   `timespeed.test.mjs` (seed 4242 at 60x time in a world of your own: in twenty seconds a worker walking to its work is
