@@ -1572,3 +1572,9 @@ of the code you are about to touch; add one for each new edits file.
   The air (`HAZE_GLSL`, and its copies for the water and the smoke) is thinner and takes red before blue, so far hills go blue, not milky; it
   closes altogether from 2.5 to 3.1 km, where the land ends. The distance blur begins 70 m past what you look at and is never more than
   two thirds (far land had been a watercolour). Cost: 4 to 6 in a hundred more to draw a view of open land.
+  The lawn between blades is lighter the more it is looked down on (`uGF.w`, by the angle to the camera), as the blades standing on it are:
+  close by it had shown as dark holes, and lightened everywhere it made a pale band where the blades end.
+  Your shadow stays with you as you walk (`shP`, `shD` in `fxTAA`: a place whose ray to the sun passes through you takes 0.6 of each frame;
+  gathered like the rest of the ground, it had all but gone). Your own figure takes 0.55, for 0.45.
+  Leaves in the wind need no such thing: at a real 60 frames a second a crown 9 m off keeps 0.99 of its edges. The wind runs on the real
+  clock (`performance.now`), so where a frame takes two seconds to draw, as in a test's pictures, leaves leap and look smeared.

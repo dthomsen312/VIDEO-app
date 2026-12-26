@@ -49,7 +49,9 @@ void landSurface(inout vec3 c){
   vec2 u=p.xz*vec2(1.0,1.0); vec4 g=vec4(dx.xz,dy.xz);
   if(flatK>0.01){
     float fr=wG*smoothstep(0.35,0.75,n1*0.5+n2*0.45+smoothstep(0.52,0.42,c.g)*smoothstep(0.3,0.22,c.b)*0.55)*(1.0-road)*(1.0-pave), gr=wG-fr*0.75, bare=wB*(1.0-road)*(1.0-pave), sand=smoothstep(0.62,0.78,c.r)*smoothstep(0.36,0.5,br), scree=bare*(1.0-sand)*smoothstep(0.55,0.66,br);
-    float dk=dryK(c2); vec3 gb=grassy(c2,dk), gc=mix(gb*vec3(1.08,0.96,0.66),gb*vec3(0.66,0.86,0.66),n2)*mac*0.86*mix(vec3(1.0),mix(uGF.xyz,vec3(0.40,0.545,0.11),dk),vGrow);
+    float dk=dryK(c2); vec3 gb=grassy(c2,dk), gc=mix(gb*vec3(1.08,0.96,0.66),gb*vec3(0.66,0.86,0.66),n2)*mac*0.86;
+    // (as light as the blades that stand on it: they are looked down on, tips and all, close by, and edge on where they end)
+    gc*=mix(vec3(1.0),mix(uGF.xyz,vec3(0.40,0.545,0.11),dk)*(1.0+uGF.w*0.5*smoothstep(0.17,0.42,dot(N,normalize(cameraPosition-p)))),vGrow);
     // past the reach of the thick grass its tufts still show, light and dark, until they are too small to see
     float tw=max(length(dx.xz),length(dy.xz)), tk=vGrow*smoothstep(16.0,40.0,dist); if(tk>0.01){ float t1=vnz(p.xz*0.52+5.0), t2=vnz(p.xz*1.7+2.0); gc*=1.0+tk*((t1-0.5)*0.75*(1.0-smoothstep(1.0,2.6,tw))+(t2-0.5)*0.85*(1.0-smoothstep(0.3,0.9,tw))+(n2-0.5)*0.35); }
     float op=(1.0-road)*(1.0-pave);

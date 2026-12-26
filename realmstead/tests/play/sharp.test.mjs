@@ -6,6 +6,7 @@
 //   browser: the game's keeps far more of the full picture's edges, and lies nearer to it.
 // - A villager walking over the grass is seen whole and leaves no trail (they were mixed with the grass that had been there and all but
 //   vanished, on the live game too), and a walking player's own figure is.
+// - Your shadow on the grass goes with you as you walk (it all but went out, 0.58 of it there, and came back as you stood; edits148).
 // - The canvas's size at every drawing size, and with the effects off.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,6 +69,12 @@ test('a villager walking over the grass is seen whole and leaves no trail, and s
       for (let v = y0; v <= y1; v++) for (let u = X[0]; u <= X[1]; u++) { const q = (v * W + u) * 4, d = Math.abs(T.px[q] - B.px[q]) + Math.abs(T.px[q + 1] - B.px[q + 1]) + Math.abs(T.px[q + 2] - B.px[q + 2]); if (d > 60) { px++; on[v * W + u] = 1; for (let k = 0; k < 3; k++) { const a = A.px[q + k] - B.px[q + k], t = T.px[q + k] - B.px[q + k]; s += a * t; n += t * t; } } }
       for (let v = y0; v <= y1; v++) for (let u = X[2]; u <= X[3]; u++) { let near = false; for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (on[(v + dy) * W + u + dx]) { near = true; break; } if (near) continue; const q = (v * W + u) * 4; for (let k = 0; k < 3; k++) { tr += Math.abs(A.px[q + k] - B.px[q + k]); tn++; } }
       return { there: +(s / n).toFixed(3), px, tall: y1 - y0, trail: +(tr / tn).toFixed(2) }; };
+    // your shadow on the grass: what the still picture has darker with you than without, outside the box you stand in (over nine pixels a side,
+    // so a blade drawn a hair apart does not count), and how much of it was there as you walked
+    const shade = (A, T, B, x, y, z) => { const V = THREE.Vector3, C = R.camera, side = new V(1, 0, 0).applyQuaternion(C.quaternion), W = A.W, H = A.H, at = (h, w) => { const p = new V(x, y + h, z).addScaledVector(side, w).project(C); return [(p.x + 1) / 2 * W, (p.y + 1) / 2 * H]; };
+      const x0 = at(0.9, -0.6)[0] - 5, x1 = at(0.9, 0.6)[0] + 5, y0 = at(0.12, 0)[1] - 5, y1 = at(2.1, 0)[1] + 5, l = (F, q) => 0.2126 * F.px[q] + 0.7152 * F.px[q + 1] + 0.0722 * F.px[q + 2];
+      const less = F => { const I = new Float64Array((W + 1) * (H + 1)); for (let v = 0; v < H; v++) { let r = 0; for (let u = 0; u < W; u++) { r += l(F, (v * W + u) * 4) - l(B, (v * W + u) * 4); I[(v + 1) * (W + 1) + u + 1] = I[v * (W + 1) + u + 1] + r; } } return (u, v) => (I[(v + 5) * (W + 1) + u + 5] - I[(v - 4) * (W + 1) + u + 5] - I[(v + 5) * (W + 1) + u - 4] + I[(v - 4) * (W + 1) + u - 4]) / 81; }, dT = less(T), dA = less(A);
+      let s = 0, n = 0, px = 0; for (let v = 6; v < H - 6; v++) for (let u = 6; u < W - 6; u++) { if (u > x0 && u < x1 && v > y0 && v < y1) continue; const d = dT(u, v); if (d > -14) continue; s += dA(u, v) * d; n += d * d; px++; } return { shade: +(s / n).toFixed(2), dark: px }; };
     const calm = () => { for (const q of [...R.mobs.map(m => m.rig), P.rig]) if (q) q.mov = false; for (const q of [...R.PPL_POOL, P.rig]) { q.mov = false; if (Array.isArray(q.mat)) for (const x of q.mat) if (!x.transparent) x.opacity = 1; } for (const m of R.mobs) if (m.rig && m.rig.mesh && m.rig.mesh.material === R.rigMov) m.rig.mesh.material = R.rigMat; };
     // (their figures in one draw each, as play has them once its shaders are made behind the loading card)
     for (let i = 0; i < 100 && !R.pplArrBuild(); i++) await new Promise(r => setTimeout(r, 100));
@@ -76,7 +83,8 @@ test('a villager walking over the grass is seen whole and leaves no trail, and s
       // a villager crossing 9 m before the camera at a walk, whatever they had in mind
       const f = [Math.sin(R.cam.yaw), Math.cos(R.cam.yaw)], c = R.camera.position, X0 = c.x + f[0] * 9, Z0 = c.z + f[1] * 9; let k = -0.9;
       for (const m of R.mobs) if (Math.hypot(m.x - X0, m.z - Z0) < 40) { m.dead = true; m.hidden = true; R.scene.remove(m.rig.g); }
-      const m = R.spawnUnit('villager', R.factions.find(q => q.id !== 'outlaws').id, X0, Z0, 'idle');
+      // (the same villager in the same clothes each time: one all in the lawn's own green reads as less of them)
+      const r0 = Math.random; let sd = 14; Math.random = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; let m; try { m = R.spawnUnit('villager', R.factions.find(q => q.id !== 'outlaws').id, X0, Z0, 'idle'); } finally { Math.random = r0; }
       Object.defineProperty(m, 'x', { get: () => X0 + f[1] * k, set() {} }); Object.defineProperty(m, 'z', { get: () => Z0 - f[0] * k, set() {} }); Object.defineProperty(m, 'moving', { get: () => true, set() {} }); Object.defineProperty(m, 'face', { get: () => R.cam.yaw + Math.PI / 2, set() {} });
       window.__pump(40, 16.7); window.__noDraw = false; for (let i = 0; i < 36; i++) { k += 1.5 * 0.0167; window.__pump(1, 16.7); P.hp = 100; } const A = grab();
       calm(); for (let i = 0; i < 40; i++) R.renderFrame(1, 0); const T = grab();
@@ -84,14 +92,14 @@ test('a villager walking over the grass is seen whole and leaves no trail, and s
       out[name] = seen(A, T, B, m.x, m.y, m.z); if (shots) { pics[name] = png(A); pics[name + '-still'] = png(T); }
       m.dead = true; m.hidden = true; R.scene.remove(m.rig.g); window.__pump(30, 16.7);
       // and the player as they walk, the camera behind them
-      window.__noDraw = false; R.keys.KeyW = true; for (let i = 0; i < 36; i++) { window.__pump(1, 16.7); P.hp = 100; } R.keys.KeyW = false; const A2 = grab(); calm(); for (let i = 0; i < 40; i++) R.renderFrame(1, 0); const T2 = grab(); P.rig.g.visible = false; for (let i = 0; i < 40; i++) R.renderFrame(1, 0); const B2 = grab(); P.rig.g.visible = true; window.__noDraw = true;
-      out[name + 'You'] = seen(A2, T2, B2, P.x, P.y, P.z); if (shots) { pics[name + 'You'] = png(A2); pics[name + 'You-still'] = png(T2); }
+      window.__noDraw = false; R.keys.KeyW = true; for (let i = 0; i < 36; i++) { window.__pump(1, 16.7); P.hp = 100; } R.keys.KeyW = false; const A2 = grab(); calm(); const again = () => { for (let i = 0; i < 40; i++) { R.renderer.shadowMap.needsUpdate = true; R.renderFrame(1, 0); } return grab(); }, T2 = again(); P.rig.g.visible = false; const B2 = again(); P.rig.g.visible = true; window.__noDraw = true;
+      out[name + 'You'] = { ...seen(A2, T2, B2, P.x, P.y, P.z), ...shade(A2, T2, B2, P.x, P.y, P.z) }; if (shots) { pics[name + 'You'] = png(A2); pics[name + 'You-still'] = png(T2); }
     }
     return { out, pics };
   }, !!process.env.SHOTS);
   for (const k in r.pics) writeFileSync(process.env.SHOTS + '/walk-' + k + '.png', Buffer.from(r.pics[k], 'base64'));
   console.log(JSON.stringify(r.out)); const o = r.out, why = JSON.stringify(o);
-  for (const k of ['full', 'half']) { assert.ok(o[k].px > 100 && o[k + 'You'].px > 100, 'both in view: ' + why); assert.ok(o[k].there > 0.8, 'the villager is there: ' + why); assert.ok(o[k + 'You'].there > 0.8, 'and you are: ' + why); assert.ok(o[k].trail < 9, 'and no trail of them: ' + why); }
+  for (const k of ['full', 'half']) { assert.ok(o[k].px > 100 && o[k + 'You'].px > 100, 'both in view: ' + why); assert.ok(o[k].there > 0.8, 'the villager is there: ' + why); assert.ok(o[k + 'You'].there > 0.8, 'and you are: ' + why); assert.ok(o[k + 'You'].dark > 150 && o[k + 'You'].shade > 0.82, 'your shadow goes with you: ' + why); assert.ok(o[k].trail < 9, 'and no trail of them: ' + why); }
   assert.deepEqual(page.errs, []);
   await page.context().close();
 });

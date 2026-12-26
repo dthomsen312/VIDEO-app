@@ -35,3 +35,10 @@ r("z>dofF+60.0){","z>dofF+70.0){")
 r("f0=min(smoothstep(dofF+60.0,dofF+250.0,z),smoothstep(dofF+60.0,dofF+250.0,zn)), f1=smoothstep(dofF+250.0,dofF+800.0,z);","f0=min(smoothstep(dofF+70.0,dofF+420.0,z),smoothstep(dofF+70.0,dofF+420.0,zn)), f1=smoothstep(dofF+600.0,dofF+2200.0,z);")
 r("texture2D(tDn1,vUv).rgb,f1*0.7),min(dof*f0*0.85,1.0));","texture2D(tDn1,vUv).rgb,f1*0.45),min(dof*f0*0.7,1.0));")
 r("float hz=(1.0-exp(-max(0.0,rl-uHaze.x)*uHaze.y))*uHaze.w*mix(1.0,exp(-max(0.0,vWp.y-14.0)*uHaze.z),0.75);","vec3 hz=(1.0-exp(-max(0.0,rl-uHaze.x)*uHaze.y*"+_HZ+"))*uHaze.w*mix(1.0,exp(-max(0.0,vWp.y-14.0)*uHaze.z),0.75);")
+# ---- your own shadow, as you walk: the picture is gathered over frames, each place on the ground from where it was (edits142), so a shadow that
+# keeps its place on the screen while the ground goes by under it all but went out, and came back as you stood. Where the sun's (or the
+# moon's) ray to a place passes through you, this frame counts for most of it; and for a little more of your own figure (0.55, not 0.45)
+r("k:{value:0.1},still:{value:0}},LZ+`uniform sampler2D t,h;","k:{value:0.1},still:{value:0},shP:{value:new THREE.Vector4(0,-1e4,0,0.45)},shD:{value:new THREE.Vector3(0,1,0)}},LZ+`uniform vec4 shP; uniform vec3 shD; uniform sampler2D t,h;")
+r(" float now=1.0-smoothstep(0.5,0.9,am), was="," vec2 zx=shP.xz-wp.xz; float zt=dot(zx,shD.xz)/(dot(shD.xz,shD.xz)+1e-4), sh=step(0.0,zt)*smoothstep(shP.w*1.6,shP.w,length(zx-shD.xz*zt))*step(wp.y+shD.y*zt,shP.y+shP.w+1.95)*smoothstep(0.1,0.6,mv);\n float now=1.0-smoothstep(0.5,0.9,am), was=")
+r("mix(clamp(k+mv*0.004,k,0.35)*mix(0.12,1.0,near),mix(0.75,0.45,own),mo)","mix(mix(clamp(k+mv*0.004,k,0.35)*mix(0.12,1.0,near),0.6,sh),mix(0.75,0.55,own),mo)")
+r("U.still.value=POST.still; }","U.still.value=POST.still; const p=player, s=sun.position, g=sun.target.position; if(p) U.shP.value.set(p.x,p.y,p.z,p.riding?1.3:0.45); else U.shP.value.y=-1e4; U.shD.value.set(s.x-g.x,s.y-g.y,s.z-g.z).normalize(); }")
