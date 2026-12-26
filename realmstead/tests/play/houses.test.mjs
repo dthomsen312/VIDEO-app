@@ -29,7 +29,7 @@ before(async () => {
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, SEED);
   for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && realmstead.cities.length))) break; await sleep(500); }
   await sleep(1500); await page.evaluate(() => __pump(5));
-  await page.evaluate(() => { if (realmstead.INTRO) realmstead.INTRO.on = false; realmstead.cam.dist = 8; });
+  await page.evaluate(() => { if (realmstead.INTRO) realmstead.INTRO.on = false; realmstead.cam.dist = 8; __townsAll(); });   // (these look at homes all over the world)
 });
 after(async () => { if (browser) await browser.close(); });
 
@@ -579,7 +579,7 @@ test('a town\'s details dissolve in as you come near and out as you go, over abo
   const r = await page.evaluate(() => {
     const R = realmstead, P = R.player, cam = R.camera || (() => { let k; R.scene.traverse(o => { if (!k && o.isCamera) k = o; }); return k; })();
     let m = null, c0 = null;
-    for (const c of R.cities) { if (!c.mesh || c.houses.length < 20) continue; for (const o of c.mesh.children) if (o.userData.detail && o.userData.dr === 58 && o.geometry.attributes.position.count > 500) { m = o; c0 = c; break; } if (m) break; }
+    for (const c of R.cities) { if (!c.mesh || c.houses.length < 20) continue; for (const o of c.mesh.children) if (o.userData.detail && o.userData.dr === 58 && o.geometry.attributes.position.count > (m ? m.geometry.attributes.position.count : 500)) { m = o; c0 = c; } if (m) break; }   // (the square with the most of them)
     if (!m) return { none: true };
     const fade = () => (m.material.userData && m.material.userData.uFade) ? (m.visible ? m.material.userData.uFade.value : 0) : (m.visible ? 1 : 0);
     const a = Math.atan2(m.userData.cz - c0.z, m.userData.cx - c0.x);

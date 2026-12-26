@@ -26,7 +26,8 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
   `flow.js` the rivers' current round the camera, for the water's ripples. `surface.glsl` what walls, tiles, brick and timber look like
   close to, `fire.js` flames and sparks, `bits.js` the chips, sparks and dust a blow throws up. `clouds.glsl`, `clouds.js` the clouds,
-  a map of the sky drawn a strip a frame.
+  a map of the sky drawn a strip a frame. `nearby.js` towns' shapes made near you and let go when far, and shapes handed to the graphics
+  card a little a frame before they are seen.
 - `online.js` the connection to a world on the site. `server/` the Worker (`src/index.js`) and the world (`src/world.js`).
   The frames between page and server are listed under Task 1 in the plan (Interfaces).
 
@@ -67,7 +68,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - economy, workers, settlers, building: newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
     timespeed, pasture, bakery, content, shops; online pasture, content, shops.
   - your step, how people treat you, shops: climb, shops, teach, ladder, stations, trade; online shops.
-  - towns, houses, walls, gates: houses, realm, gates, grow, start, route, wallroad; walljob and wallcull for the walls; online towns.
+  - towns, houses, walls, gates: houses, nearby, realm, gates, grow, start, route, wallroad; walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging and what grows on the ground: dig, death, teach, land, river, hill, grass, ground; online dig.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,

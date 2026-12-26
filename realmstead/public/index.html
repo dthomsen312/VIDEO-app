@@ -3446,7 +3446,7 @@ function groundJob(c,kind){
   const J={c,kind,key:SB.key+'|'+claimVersion,terrain:c.terrain,T:null};
   if(kind==='color'){ J.T=c; J.g=colorGen(c,c); return J; }
   c.terrainDirty=false;   // (what is built is the ground as it is now: a change made meanwhile marks it again)
-  J.g=(function*(){ J.T=yield* terrainGen(c); yield; yield* colorGen(c,J.T); })();
+  J.g=(function*(){ J.T=yield* terrainGen(c); yield; yield* colorGen(c,J.T); if(kind==='build'||!landBeside(c)) yield* handOver(J.T.terrain); })();
   return J;
 }
 function groundDone(J){
@@ -3464,7 +3464,7 @@ function groundRun(pcx,pcz){
   const J=gJob, dx=J.c.cx-pcx, dz=J.c.cz-pcz, d2=dx*dx+dz*dz;
   if(d2>(LOAD_R+1)*(LOAD_R+1)){ gJob=null; if(J.kind!=='color'){ if(J.T) J.T.terrain.geometry.dispose(); if(J.kind==='rebuild') J.c.terrainDirty=true; } return; }
   const ms=d2<=2?12:d2<=8?jobMs(8,3):jobMs(5,1.5), t0=performance.now();   // (more when the land being built is near: it has fallen behind)
-  for(;;){ const r=J.g.next(); if(r.done){ gJob=null; groundDone(J); return; } if(performance.now()-t0>=ms) return; }
+  for(;;){ const r=J.g.next(); if(r.done){ gJob=null; groundDone(J); return; } if(r.value===1||performance.now()-t0>=ms) return; }
 }
 let dJob=null;
 function streamChunks(px,pz,budget){
@@ -3999,7 +3999,7 @@ function towerSoon(t){ if(!running||!(t.city&&t.city.castle&&t.tier>=4)){ buildT
 function* towerPrep(t){
   if(!towers.includes(t)) return; if(!(t.city&&t.city.castle&&t.tier>=4)){ buildTowerMesh(t); return; }
   const co=castleOf(t.city,t), cp=castleParts(co.H,t.fac?facById[t.fac].color:'#4a4744',t.tier,co.style); yield;
-  const geo=yield* mergeGen(cp.parts); if(!towers.includes(t)){ geo.dispose(); return; }
+  const geo=yield* castleGeo(cp.parts); if(!towers.includes(t)){ geo.dispose(); return; }
   const old=CASTLE_PRE.get(t); if(old) old.geo.dispose(); CASTLE_PRE.set(t,{key:castleKey(t,co),cp,geo}); buildTowerMesh(t);
 }
 function towerJobsTick(){ for(const [t,G] of towerJobs){ const t0=performance.now(), lim=jobMs(3,0); if(lim<=0) break; for(;;){ if(G.next().done){ if(towerJobs.get(t)===G) towerJobs.delete(t); break; } if(performance.now()-t0>lim) break; } break; } }
@@ -4067,7 +4067,7 @@ function buildTowerMesh(t){ towerJobs.delete(t); t.builtTier=t.tier; mdwRedo(t.x
   else if(t.city&&t.city.castle&&t.tier>=4){
     // the seat of a great city: the keep carries the city's great fire
     const co=castleOf(t.city,t), pre=CASTLE_PRE.get(t), hit=!!pre&&pre.key===castleKey(t,co), cp=hit?pre.cp:castleParts(co.H,t.fac?facById[t.fac].color:'#4a4744',t.tier,co.style); if(pre){ CASTLE_PRE.delete(t); if(!hit) pre.geo.dispose(); }
-    const cm=new THREE.Mesh(hit?pre.geo:merge(cp.parts),vcMat); cm.castShadow=true; cm.receiveShadow=true; g.add(cm);
+    const cm=new THREE.Mesh(hit?pre.geo:mergeIdx(cp.parts),vcMat); cm.castShadow=true; cm.receiveShadow=true; g.add(cm);
     top=cp.top+0.6; t.fireZ=cp.keep.z||0; addMesh(g,G.cyl8,st,0,cp.top+0.2,t.fireZ,1.6,0.8,1.6); addMesh(g,G.bowl,st,0,top-0.2,t.fireZ,2.4,1.4,2.4);
     for(const f of cp.flags) flag(f[0],f[1],f[2],f[3],f[4]);
     castleBoxes=cp.boxes.map(b=>({x:t.x+b.x,z:t.z+b.z,rot:b.rot||0,hx:b.hx,hz:b.hz,br:Math.hypot(b.hx,b.hz)+1.2,house:true,walk:!!b.walk,lo:b.lo===undefined?undefined:t.y+b.lo,hi:b.hi===undefined?undefined:t.y+b.hi}));
@@ -8078,42 +8078,149 @@ function wallParts(c,put,fc,at){
     else { for(let i=0;i<6;i++) put(B,CGEO.box,(i-2.5)*0.95,lo-1.0,-0.3,0,0.12,1.4,0.12,'#3a3a40'); put(B,CGEO.box,0,lo-1.6,-0.3,0,a.w-2,0.12,0.12,'#3a3a40'); }
   });
 }
-// the same, but sharing vertices where the source shapes do (boxes, cylinders) and keeping their normals: about a third
-// fewer vertices to shade, which matters for whole cities
-function mergeIdx(parts){
-  let nv=0, ni=0, anyHid=false;
-  const src=parts.map(p=>{ const g=p.g.index?clayGeoIdx(p.g):clayGeo(p.g); const n=g.attributes.position.count; nv+=n; ni+=g.index?g.index.count:n; if(p.hid) anyHid=true; return g; });
-  const pos=new Float32Array(nv*3), nor=new Float32Array(nv*3), col=new Float32Array(nv*3), srf=new Float32Array(nv), hid=anyHid?new Float32Array(nv):null, idx=nv>65535?new Uint32Array(ni):new Uint16Array(ni);
+const meshJobs=new Set();
+// ================= what stands near you (edits147) =================
+// Two things kept the game from running evenly. A shape's points go to the graphics card the first time it is drawn, so the first
+// sight of a great capital sent 77 MB in one frame, and a turn of the head ten. And every town of the world was made at the start
+// and kept (363 MB of points, most of it kilometres away), and made again whole, in one frame, when a gate broke or it changed hands.
+//
+// ---- the card is handed what will soon be seen, a little a frame ----
+// sendMesh(m) asks for a mesh's points to be sent, and the scene is looked through a little a frame for shapes that have never been
+// drawn. A mesh with nothing to draw (an empty range) does it: three.js sends the points before it counts them.
+const SEND=(()=>{
+  const mat=new THREE.RawShaderMaterial({vertexShader:'attribute vec3 position; void main(){ gl_Position=vec4(position,1.0); }',fragmentShader:'precision mediump float; void main(){ gl_FragColor=vec4(0.0); }',depthTest:false,depthWrite:false});
+  const none=new THREE.BufferGeometry(), s=new THREE.Scene(), pool=[]; s.autoUpdate=false; none.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3)); none.setDrawRange(0,0);
+  for(let i=0;i<12;i++){ const m=new THREE.Mesh(none,mat); m.frustumCulled=false; m.matrixAutoUpdate=false; m.visible=false; s.add(m); pool.push(m); }
+  return {s,pool,none,part:new THREE.BufferGeometry(),nil:{start:0,count:0},rt:null,now:[],q:[],walk:[],mb:1e6}; })();
+SEND.part.drawRange=SEND.nil;
+// is this shape on the card? (three.js listens for the end of every shape it has sent)
+const onCard=g=>!!(g._listeners&&g._listeners.dispose&&g._listeners.dispose.length);
+function sendMesh(m,now){ const g=m.geometry; if(!g||!g.attributes||!g.attributes.position||g.sendQ||onCard(g)) return; g.sendQ=1; (now?SEND.now:SEND.q).push(m); }
+const attrData=a=>a.isInterleavedBufferAttribute?a.data:a;
+function geoBytes(g){ let b=g.index?g.index.array.byteLength:0; for(const k in g.attributes) b+=attrData(g.attributes[k]).array.byteLength; return b; }
+function sendTick(){
+  const S=SEND; if(window.__noDraw) return;
+  // (shapes that stand in the scene and have never been drawn: what lies behind you, land just made)
+  if(!S.walk.length) S.walk.push(scene);
+  for(let k=90;k>0&&S.walk.length;k--){ const o=S.walk.pop(); if(!o.visible) continue; if(o.geometry) sendMesh(o,true); const C=o.children; for(let i=0;i<C.length;i++) S.walk.push(C[i]); }
+  let left=S.mb, n=0; const put=(g,b)=>{ const m=S.pool[n++]; m.geometry=g; m.visible=true; left-=b; }, held=[];
+  while(left>0&&n<S.pool.length){
+    const Q=S.now.length?S.now:S.q; if(!Q.length) break;
+    const m=Q[0], g=m.geometry; let p=m; while(p.parent) p=p.parent;
+    if(onCard(g)||g.gone||(p!==scene&&!m.userData.ahead)){ g.sendQ=0; Q.shift(); continue; }
+    const L=g.sendL||(g.sendL=geoBytes(g)>S.mb*1.2?Object.values(g.attributes):[]);
+    // (a great one goes a kind of number at a time: its places, its colours, ..., and is whole when the last has gone)
+    if(L.length){ if(n&&left<S.mb) break; const a=L.pop(); S.part.attributes={position:a}; put(S.part,attrData(a).array.byteLength); break; }
+    Q.shift(); g.sendQ=0; held.push([g,g.drawRange]); g.drawRange=S.nil; put(g,g.sendL&&geoBytes(g)>S.mb*1.2?(g.index?g.index.array.byteLength:0):geoBytes(g)); g.sendL=null;
+  }
+  if(!n) return;
+  if(!S.rt) S.rt=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false});
+  const t=renderer.getRenderTarget(); renderer.setRenderTarget(S.rt); renderer.render(S.s,postCam); renderer.setRenderTarget(t);
+  for(const [g,d] of held) g.drawRange=d; for(let i=0;i<n;i++){ S.pool[i].geometry=S.none; S.pool[i].visible=false; }
+}
+const landBeside=c=>!!player&&Math.abs((c.cx+0.5)*CHUNK-player.x)<=CHUNK*1.5&&Math.abs((c.cz+0.5)*CHUNK-player.z)<=CHUNK*1.5;
+// a land job's last step: the piece it made goes to the card before it is put in place (1: no more of the job this frame)
+function* handOver(m){ if(!running||window.__noDraw) return; m.userData.ahead=true; m.geometry.sendQ=1; SEND.now.unshift(m); for(let k=0;k<30&&!onCard(m.geometry);k++) yield 1; }
+
+// ---- the parts of a town's square joined into one shape, sharing points where the sources do (boxes, cylinders) and keeping their
+// normals: about a third fewer points to shade. A normal and a colour are three bytes each: colours are written as bytes anyway,
+// and a point takes 32 bytes, not 48. A slice at a time where `pause` says the time is up ----
+function* mergeIdxGen(parts,pause){
+  let nv=0, ni=0, anyHid=false; const src=[];
+  for(const p of parts){ const g=p.g.index?clayGeoIdx(p.g):clayGeo(p.g), n=g.attributes.position.count; nv+=n; ni+=g.index?g.index.count:n; if(p.hid) anyHid=true; src.push(g); }
+  if(pause&&pause()) yield;
+  const pos=new Float32Array(nv*3), nor=new Int8Array(nv*4), col=new Uint8Array(nv*4), srf=new Float32Array(nv), hid=anyHid?new Float32Array(nv):null, idx=nv>65535?new Uint32Array(ni):new Uint16Array(ni);
   // (v124) for the outer parts of a house: each point's height above the foot of the house and its depth below the
   // eaves, as a byte each over 16 m (stored upside down, so nothing, the default, means "not a house wall")
   // (v126) two more bytes for the indoor cut-away: the third marks the shell of a building, the fourth what a marked part is fixed to (see PK)
-  const wal=new Uint8Array(nv*4);
-  const V=new THREE.Vector3(), nm=new THREE.Matrix3(), C=new THREE.Color();
+  const wal=new Uint8Array(nv*4), nm=new THREE.Matrix3(), C=new THREE.Color();
   let v=0, k=0;
-  parts.forEach((p,pi)=>{
-    const g=src[pi], P=g.attributes.position, N=g.attributes.normal, n=P.count; C.set(p.c); nm.getNormalMatrix(p.m); const sf=grainOf(p.g,p.m,p.surf!==undefined?p.surf:surfOf(p.g,C));
-    for(let i=0;i<n;i++){ const o=(v+i)*3; V.fromBufferAttribute(P,i).applyMatrix4(p.m); pos[o]=V.x; pos[o+1]=V.y; pos[o+2]=V.z; V.fromBufferAttribute(N,i).applyMatrix3(nm).normalize(); nor[o]=V.x; nor[o+1]=V.y; nor[o+2]=V.z; col[o]=C.r; col[o+1]=C.g; col[o+2]=C.b; srf[v+i]=sf; if(hid) hid[v+i]=p.hid||0; }
-    if(p.by!==undefined&&!p.det&&p.k!==8){ let top=-1e9; for(let i=0;i<n;i++){ const y=pos[(v+i)*3+1]; if(y>top) top=y; }
+  for(let pi=0;pi<parts.length;pi++){
+    if(pause&&(pi&15)===15&&pause()) yield;
+    const p=parts[pi], g=src[pi], A=g.attributes.position.array, B=g.attributes.normal.array, n=g.attributes.position.count, e=p.m.elements;
+    C.set(p.c); nm.getNormalMatrix(p.m); const N=nm.elements, sf=grainOf(p.g,p.m,p.surf!==undefined?p.surf:surfOf(p.g,C)), r=Math.round(C.r*255), gr=Math.round(C.g*255), b=Math.round(C.b*255), hd=p.hid||0;
+    const e0=e[0],e1=e[1],e2=e[2],e4=e[4],e5=e[5],e6=e[6],e8=e[8],e9=e[9],e10=e[10],e12=e[12],e13=e[13],e14=e[14], n0=N[0],n1=N[1],n2=N[2],n3=N[3],n4=N[4],n5=N[5],n6=N[6],n7=N[7],n8=N[8];
+    let top=-1e9;
+    for(let i=0,j=0,o=v*3,q=v*4;i<n;i++,j+=3,o+=3,q+=4){
+      const x=A[j], y=A[j+1], z=A[j+2], Y=e1*x+e5*y+e9*z+e13; pos[o]=e0*x+e4*y+e8*z+e12; pos[o+1]=Y; pos[o+2]=e2*x+e6*y+e10*z+e14; if(Y>top) top=Y;
+      const a=B[j], c=B[j+1], d=B[j+2], nx=n0*a+n3*c+n6*d, ny=n1*a+n4*c+n7*d, nz=n2*a+n5*c+n8*d, l=127/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1);
+      nor[q]=Math.round(nx*l); nor[q+1]=Math.round(ny*l); nor[q+2]=Math.round(nz*l); col[q]=r; col[q+1]=gr; col[q+2]=b; srf[v+i]=sf; if(hid) hid[v+i]=hd; }
+    if(p.by!==undefined&&!p.det&&p.k!==8){
       // a part that rises past the eaves (a gable end, a chimney) has no eaves over it
       const ev=top<=p.ty+0.25;
       for(let i=0;i<n;i++){ const y=pos[(v+i)*3+1]; wal[(v+i)*4]=Math.round(255*(1-clamp((y-p.by)/16,0,1))); wal[(v+i)*4+1]=ev?Math.round(255*(1-clamp((p.ty-y)/16,0,1))):0; } }
     // (the third byte: the shell of a home, whatever is not wholly inside its walls and is not marked otherwise; the fourth: what a marked part is fixed to, see PK. A first try also took thin things inside the walls for fabric: it cut stairs in half)
     { const kk=p.k||0; if(kk>=1&&kk<=6){ for(let i=0;i<n;i++) wal[(v+i)*4+3]=kk*40; } else if(kk!==7&&kk!==8&&p.by!==undefined&&(!p.det||p.inw)){ for(let i=0;i<n;i++) wal[(v+i)*4+2]=255; } }
-    if(g.index){ const I=g.index; for(let i=0;i<I.count;i++) idx[k+i]=I.getX(i)+v; k+=I.count; } else { for(let i=0;i<n;i++) idx[k+i]=v+i; k+=n; }
+    if(g.index){ const I=g.index.array, m=g.index.count; for(let i=0;i<m;i++) idx[k+i]=I[i]+v; k+=m; } else { for(let i=0;i<n;i++) idx[k+i]=v+i; k+=n; }
     v+=n;
-  });
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.BufferAttribute(nor,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  }
+  if(pause&&pause()) yield;
+  const g=new THREE.BufferGeometry(), four=a=>new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(a,4),3,0,true);
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('normal',four(nor)); g.setAttribute('color',four(col));
   if(hid) g.setAttribute('hid',new THREE.BufferAttribute(hid,1)); g.setAttribute('surf',new THREE.BufferAttribute(srf,1)); g.setAttribute('wall',new THREE.BufferAttribute(wal,4,true));
   g.setIndex(new THREE.BufferAttribute(idx,1)); g.computeBoundingSphere();
   return g;
 }
-// a city's mesh, all at once (while a world is made), or a few milliseconds a frame while you play (cityMeshLater):
-// the old mesh stays up until the new one is ready, then they swap
-const meshJobs=new Set();
-function buildCityMesh(c){ meshJobs.delete(c); const G=cityMeshGen(c,false); while(!G.next().done){} }
-function cityMeshLater(c){ c.builtFac=c.t&&c.t.fac||null; c._mjob=cityMeshGen(c,true); meshJobs.add(c); }
-function meshJobsTick(){ for(const c of meshJobs){ if(c._mjob.next().done){ meshJobs.delete(c); c._mjob=null; } break; } }
+function mergeIdx(parts){ const G=mergeIdxGen(parts,null); let r; do r=G.next(); while(!r.done); return r.value; }
+// a castle's shape, joined the same way, 3 ms at a time
+function* castleGeo(parts){ let t=performance.now(); const G=mergeIdxGen(parts,()=>performance.now()-t>3); let r; while(!(r=G.next()).done){ yield; t=performance.now(); } return r.value; }
+// a number that says whether a square's parts are the ones it was made of (where each stands, its shape, colour and marks)
+const _hf=new Float32Array(1), _hu=new Uint32Array(_hf.buffer);
+function partsHash(L){ let h=L.length|0; const num=x=>{ _hf[0]=x; h=Math.imul(h^_hu[0],16777619); h=h<<13|h>>>19; };
+  for(const p of L){ const e=p.m.elements; num(p.g.id); for(let i=0;i<15;i++) if((i&3)!==3) num(e[i]); if(typeof p.c==='string'){ for(let i=1;i<p.c.length;i++) h=Math.imul(h^p.c.charCodeAt(i),16777619); } else num(p.c&&p.c.isColor?p.c.getHex():p.c||0);
+    num(p.hid||0); num(p.surf===undefined?-1:p.surf); num(p.by===undefined?-1e4:p.by); num(p.ty||0); h=Math.imul(h^((p.k||0)+(p.det||0)*16+(p.inw?64:0)+(p.pn?128:0)),16777619); }
+  return h; }
+
+// ---- a town's shape is made as you come within reach of its sight, and let go when you are far ----
+// `bare`: it has no shape, or not yet all of it. Its people, walls, trade and owners go on all the same: they are not in its shape.
+const TOWNR={m:300,gone:260,x:1e9,z:1e9,L:null}, MJOB={ms:4,t0:0,step:0};
+// how many metres beyond being seen it is (0 or less: in sight), from the camera or from you, whichever is nearer
+function townFar(c){ const x=running&&player?player.x:TV.fx, z=running&&player?player.z:TV.fz; return Math.min(Math.hypot(c.x-camera.position.x,c.z-camera.position.z),Math.hypot(c.x-x,c.z-z))-Math.min(scene.fog.far,520)-c.R-20; }
+// whose it is, and its stalls' colours and trades
+function townNamed(c){ const f=c.t&&c.t.fac||null, col=f&&facById[f]?facById[f].color:'#6a6560'; c.builtFac=f; c.stalls.forEach((s,i)=>{ s.fc=col; s.kind=STALL_KINDS[i%8]; }); }
+function townStop(c){ meshJobs.delete(c); c._mjob=null; c._hurry=false; if(c._mnew){ for(const m of c._mnew) if(!m.parent||m.parent!==c.mesh){ m.geometry.gone=true; m.geometry.dispose(); } c._mnew=null; } }
+function townDrop(c){ if(!c.mesh) return; scene.remove(c.mesh); for(const m of c.mesh.children){ m.geometry.gone=true; m.geometry.dispose(); DFADE.delete(m); } c.mesh=null; }
+function townBare(c){ townStop(c); townDrop(c); c.bare=true; c.smoke=[]; SMOKE.dirty=true; }
+function townNow(c){ townStop(c); const G=cityMeshGen(c,false); while(!G.next().done){} c._mnew=null; }
+// made (again): all at once behind the loading card, else a few milliseconds a frame: what stood before stands until the new is ready
+function buildCityMesh(c){ townNamed(c); if(!running){ townBare(c); return; } cityMeshLater(c); if(meshJobs.has(c)) c._hurry=true; }
+function cityMeshLater(c){ townNamed(c); const d=townFar(c); if(d>(c.mesh?TOWNR.m+TOWNR.gone:TOWNR.m)){ townBare(c); return; } townStop(c); if(!c.mesh) c.bare=true; c._mjob=cityMeshGen(c,true); meshJobs.add(c); }
+function meshJobsTick(){
+  const T=TOWNR, x=running&&player?player.x:TV.fx, z=running&&player?player.z:TV.fz, hop=T.L!==CITIES||Math.hypot(x-T.x,z-T.z)>50; T.x=x; T.z=z; T.L=CITIES;
+  let b=null, bd=1e9;
+  for(const c of CITIES){ const d=townFar(c);
+    if(c.bare){ if(d<0&&(hop||!running)){ townNow(c); continue; } if(d>T.m+T.gone){ if(meshJobs.has(c)) townBare(c); } else if(d<T.m&&!meshJobs.has(c)) cityMeshLater(c); }
+    else if(c.mesh&&d>T.m+T.gone) townBare(c);
+    if(meshJobs.has(c)){ const q=d-(c._hurry?1e6:0); if(q<bd){ bd=q; b=c; } } }
+  if(!b) return;
+  // (in sight and not there yet: sooner; a gate broken before your eyes: within half a second)
+  MJOB.ms=b.bare&&townFar(b)<0?9:b._hurry?6:jobMs(4,0.6); const t=MJOB.t0=performance.now(); const r=b._mjob.next(); MJOB.step=performance.now()-t; if(r.done){ meshJobs.delete(b); b._mjob=null; b._mnew=null; b._hurry=false; }
+}
+// (for the tests that look at towns all over the world: every town's shape made, and kept)
+function townsAll(){ TOWNR.m=1e9; for(const c of CITIES) if(c.bare) townNow(c); }
+// the squares of a town's shape (the end of cityMeshGen): one that is as it was keeps its mesh; the others are made, the nearest
+// first, and handed to the card; what stood before stands until they are all there
+function* townSquares(c,groups,glow,slice,pause){
+  const cx=camera.position.x, cz=camera.position.z, was=new Map(), keep=[], made=c._mnew=[], grp=new THREE.Group(), bare=!c.mesh, TS=30, wait=[];
+  if(c.mesh) for(const m of c.mesh.children) was.set(m.userData.key,m); else { c.mesh=grp; scene.add(grp); }
+  if(glow.length) groups.set('glow',glow);
+  const land=()=>{ for(let i=wait.length-1;i>=0;i--) if(window.__noDraw||onCard(wait[i].geometry)){ grp.add(wait[i]); wait.splice(i,1); } };
+  const order=[]; for(const [key,list] of groups){ const e=list[0].m.elements; order.push([key,list,Math.hypot(e[12]-cx,e[14]-cz)+(key[0]==='b'||key==='glow'?0:300)]); } order.sort((a,b)=>a[2]-b[2]);
+  for(const [key,list] of order){
+    const hs=partsHash(list), o=was.get(key); if(o&&o.userData.hs===hs){ keep.push(o); if(pause()) yield; continue; }
+    const m=new THREE.Mesh(yield* mergeIdxGen(list,slice?pause:null),key==='glow'?streetLampMat:cityMat); m.userData.key=key; m.userData.hs=hs; m.userData.ahead=true; made.push(m);
+    if(key!=='glow'){ m.customDepthMaterial=cityDepthMat; m.castShadow=true; m.receiveShadow=true; }
+    if(key[0]==='s'||key[0]==='m'){ m.castShadow=false; const t=+key.slice(1), ti=Math.floor(t/1000), tj=t-ti*1000; m.userData.detail=true; m.userData.dr=key[0]==='m'?115:58; m.userData.cx=c.x+(ti-50+0.5)*TS; m.userData.cz=c.z+(tj-50+0.5)*TS;
+      { const far=Math.hypot(c.x-camera.position.x,c.z-camera.position.z)>c.R+120, on=!far&&Math.hypot(m.userData.cx-camera.position.x,m.userData.cz-camera.position.z)<m.userData.dr;   // (edits29) as it should be at once: a town made again as it grows does not fade its near details out and in
+        m.userData.f=m.userData.ft=on?1:0; m.visible=on;
+        if(on&&!DETAIL_WARM){ DETAIL_WARM=true; m.userData.fm=detailMat(1); m.material=m.userData.fm; m.userData.warm=3; DFADE.add(m); } } }
+    if(slice) sendMesh(m); if(bare){ if(slice) wait.push(m); else grp.add(m); } land();
+    if(pause()) yield; }
+  if(slice&&c.t&&c.t.group) c.t.group.traverse(o=>{ if(o.geometry) sendMesh(o); });
+  for(let k=0;k<900&&slice&&!window.__noDraw&&made.some(m=>!onCard(m.geometry));k++){ land(); yield; }
+  if(!bare){ for(const m of keep) grp.add(m); for(const m of made) grp.add(m); townDrop(c); c.mesh=grp; scene.add(grp); } else for(const m of wait) grp.add(m);
+  c.bare=false;
+}
 // ---- (world version 20) what stands on a great capital's outer ground (see cityLayoutGen, the outskirts). Each piece
 // is drawn about its own foot and turned with it: x along its front, z away from the city ----
 const OUTSK_LOW=new Set(['fence','gwall','stone','bed','tilt','dummy','butt','banner','sacks','cart','hay','trough','bench','rack','quintain','scarecrow','lych','tomb','wbutt','dbench','barrels']);
@@ -8277,7 +8384,7 @@ void main(){
   vec3 wp=c+(rt*q.x+up*q.y)*sz; vWp=wp;
   vec4 mv=viewMatrix*vec4(wp,1.0); gl_Position=projectionMatrix*mv;
   // fading in at the pots and out as it spreads; gone in the last stretch of sight, and thinned right at the eye
-  vA=aP.y*smoothstep(0.0,0.012,u)*pow(1.0-u,1.2)*(1.0-0.3*uW.z)*(1.0-smoothstep(560.0,700.0,dc))*smoothstep(1.5,5.0,-mv.z);
+  vA=min(0.92,aP.y*(1.0+1.1*smoothstep(160.0,400.0,dc)))*smoothstep(0.0,0.012,u)*pow(1.0-u,1.2)*(1.0-0.3*uW.z)*(1.0-smoothstep(560.0,700.0,dc))*smoothstep(1.5,5.0,-mv.z);
 }`,
     fragmentShader:`uniform sampler2D tP; uniform float uNight; uniform vec3 uLit,uSunD,uSunC,fogColor; uniform vec4 uHaze;
 varying vec2 vUv; varying float vA,vU,vY,vCell,vG; varying vec3 vWp;
@@ -8345,9 +8452,7 @@ function lampParts(B,put,glow){ const box=CGEO.box, I='#33302b', S='#7a756c', X=
   put(B,box,X,2.445,0,0,0.27,0.035,0.27,I); put(B,CGEO.cone4,X,2.385,0,Math.PI/4,0.1,0.09,0.1,I,0,Math.PI);
   glow.push({g:CGEO.box,m:M4().multiplyMatrices(B,TRS(X,2.62,0,0,0.22,0.31,0.22)),c:'#fff6d8'}); }
 function* cityMeshGen(c,slice){
-  let t0=performance.now(); const pause=()=>slice&&performance.now()-t0>6;
-  const swapOld=()=>{ if(c.mesh){ scene.remove(c.mesh); c.mesh.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); c.mesh=null; } };
-  if(!slice) swapOld();
+  let t0=0; const pause=()=>slice&&performance.now()-MJOB.t0>MJOB.ms;
   const fac=c.t&&c.t.fac||null, fc=fac&&facById[fac]?facById[fac].color:'#6a6560';
   const P=[], at=(x,y,z,ry)=>TRS(x,y,z,ry,1,1,1);
   // each part goes to the tile of the thing it belongs to (a house, a stretch of wall), so a whole home stays together
@@ -8384,8 +8489,7 @@ function* cityMeshGen(c,slice){
     else { put(B,CGEO.cyl,0,0.0,0,0,0.60,0.12,0.60,'#4f3f2d'); for(let i=0;i<9;i++) put(B,CGEO.box,Math.sin(i*0.698)*0.63,0.04,Math.cos(i*0.698)*0.63,i*0.698,0.33+0.05*((i*7)%3),0.17+0.03*(i%2),0.16,i%2?'#8b867c':'#98928a'); } if(pause()){ yield; t0=performance.now(); } }
   const n0=P.length; tile=-1; wallParts(c,put,fc,at); if(pause()){ yield; t0=performance.now(); }
   for(let i=n0;i<P.length;i++){ const e=P[i].m.elements; P[i].t=tileOf(e[12],e[14]); }
-  c.builtFac=fac;
-  if(!P.length){ swapOld(); c.smoke=[]; SMOKE.dirty=true; return; }
+  if(!P.length){ townDrop(c); c.bare=false; c.smoke=[]; SMOKE.dirty=true; return; }
   // the small details (furniture, shutters, pots, frames: no side over 0.75 m) go in 30 m squares, drawn only near the
   // camera (see cityDetailTick); the large parts (walls, roofs, floors), always drawn, go in 60 m squares: a quarter of
   // the meshes to draw in a great city
@@ -8397,17 +8501,8 @@ function* cityMeshGen(c,slice){
   const groups=new Map(); let gq=0; for(const p of P){ if((++gq&511)===0&&pause()){ yield; t0=performance.now(); } let key;
     if(p.det===2) key='m'+p.t; else if(!p.pn&&(p.det||dims(p)<0.75||thin(p))) key='s'+p.t; else { const ti=Math.floor(p.t/1000), tj=p.t-ti*1000; key='b'+(Math.floor((ti-50)/2)*1000+Math.floor((tj-50)/2)); }
     let L=groups.get(key); if(!L){ L=[]; groups.set(key,L); } L.push(p); }
-  const grp=new THREE.Group();
-  for(const [key,list] of groups){
-    const detail=key[0]==='s'||key[0]==='m', m=new THREE.Mesh(mergeIdx(list),cityMat); m.customDepthMaterial=cityDepthMat; m.castShadow=true; m.receiveShadow=true;
-    if(detail){ m.castShadow=false; const t=+key.slice(1), ti=Math.floor(t/1000), tj=t-ti*1000; m.userData.detail=true; m.userData.dr=key[0]==='m'?115:58; m.userData.cx=c.x+(ti-50+0.5)*TS; m.userData.cz=c.z+(tj-50+0.5)*TS;
-      { const far=Math.hypot(c.x-camera.position.x,c.z-camera.position.z)>c.R+120, on=!far&&Math.hypot(m.userData.cx-camera.position.x,m.userData.cz-camera.position.z)<m.userData.dr;   // (edits29) as it should be at once: a town made again as it grows does not fade its near details out and in
-        m.userData.f=m.userData.ft=on?1:0; m.visible=on;
-        if(on&&!DETAIL_WARM){ DETAIL_WARM=true; m.userData.fm=detailMat(1); m.material=m.userData.fm; m.userData.warm=3; DFADE.add(m); } } }
-    grp.add(m);
-    if(pause()){ yield; t0=performance.now(); } }
-  if(glow.length) grp.add(new THREE.Mesh(mergeIdx(glow),streetLampMat));
-  swapOld(); scene.add(grp); c.mesh=grp; c.smoke=smokeLit(SMc); SMOKE.dirty=true;
+  yield* townSquares(c,groups,glow,slice,pause);
+  c.smoke=smokeLit(SMc); SMOKE.dirty=true;
 }
 // the small details of a town's squares show within about 70 m of the camera (checked a few times a second)
 let detailT=0;
@@ -9058,8 +9153,8 @@ function cityTick(){
   }
 }
 function clearCities(){
-  for(const c of CITIES){ if(c.mesh){ scene.remove(c.mesh); c.mesh.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); } }
-  CITIES=[]; cityGrid=new Map(); growJob=null; growQ=[]; towerJobs.clear(); CASTLE_PRE.clear(); envoyJobs=[];
+  for(const c of CITIES) townBare(c);
+  CITIES=[]; meshJobs.clear(); SEND.q.length=0; SEND.now.length=0; cityGrid=new Map(); growJob=null; growQ=[]; towerJobs.clear(); CASTLE_PRE.clear(); envoyJobs=[];
 }
 
 // ================= characters =================
@@ -20198,7 +20293,7 @@ function render(dt){ rtMark(); introTick(dt);
   updateParts(dt); hitTick(dt); snowTick(); meadowTick(dt); moteTick(dt); smokeTick(dt);
   updateWeather(running&&!paused?dt:0); rtMark('effects');
   // with the world map open the land behind it is drawn less often, leaving the time to the map
-  const mapOpen=!$('mapview').hidden; if(!mapOpen||(mapFrameN=(mapFrameN+1)%3)===0){ const q0=performance.now(); if(!window.__noDraw) cloudTick(dt); renderFrame(dl,dusk); QUAL.pic=performance.now()-q0; pinShaders(); } rtMark('draw');
+  const mapOpen=!$('mapview').hidden; if(!mapOpen||(mapFrameN=(mapFrameN+1)%3)===0){ const q0=performance.now(); if(!window.__noDraw) cloudTick(dt); sendTick(); renderFrame(dl,dusk); QUAL.pic=performance.now()-q0; pinShaders(); } rtMark('draw');
   if(BM.open) bmDraw();
   if(running&&player){ if((miniTick=(miniTick+1)&1)===0) drawMap(minimap,$('mini'),true); if(WR.s) wrFrame(dt); if(!$('mapview').hidden) bigMapFrame($('bigmap')); updateHUD(dt); pathFrame(dt); } rtMark('hud');
 }
@@ -21790,7 +21885,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:146,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:147,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -22800,7 +22895,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,dropOff,T,get last(){return report;}};
 })();
-window.realmstead={get SHOPS(){ return SHOPS; },SHOPM,SHOPR,shopList,shopBy,get FAR(){ return FAR; }, get LADS(){ return LADS; },FLOWM,get pouches(){ return colony?pouchList():[]; },POUCHRT,hurtPlayer,spawnAnimal,get floats(){ return floats.map(f=>f.t); },VCUL,vnormGen,renderFrame,rigMat,rigMov,vcMov,pplArrBuild,qualBench,qualityTick,GLT,glThin,get chunks(){ return chunks; },DECO,GLOD,get growQ(){ return growQ; },get growJob(){ return growJob; },get towerJobs(){ return towerJobs; },get signJob(){ return signJob; },signGen,CHW,farState:()=>{ const R=QUAL.lvl>=2?8:FARM.R, pcx=Math.floor(player.x/CHUNK), pcz=Math.floor(player.z/CHUNK); let pend=0, missing=0, far=0; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ if(x*x+z*z>R*R) continue; const c=chunks.get(ck(pcx+x,pcz+z)); if(c&&c.group) continue; if(!c||!c.farM){ missing++; continue; } far++; if(c.farM.pend) pend++; } return {R,pend,missing,far,q:FARM.q.length}; },PERF,applyQuality,spawnDragon,makeDragonRig,animDragon,DRAGON_FOLD,homeWall,surfOf,get bridges(){return BRIDGES;},waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,PPL_TONE,PPL_CLAY_H,PPL_FAR_H,PPL_POOL,SHP,PLOD,PPLA,GEAR,drawMap,sepPass,structPos,SPOS,pplLodTick,pplInit,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,hearthX,houseWalls,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={townsAll,get SHOPS(){ return SHOPS; },SHOPM,SHOPR,shopList,shopBy,get FAR(){ return FAR; }, get LADS(){ return LADS; },FLOWM,get pouches(){ return colony?pouchList():[]; },POUCHRT,hurtPlayer,spawnAnimal,get floats(){ return floats.map(f=>f.t); },VCUL,vnormGen,renderFrame,rigMat,rigMov,vcMov,pplArrBuild,qualBench,qualityTick,GLT,glThin,get chunks(){ return chunks; },DECO,GLOD,get growQ(){ return growQ; },get growJob(){ return growJob; },get towerJobs(){ return towerJobs; },get signJob(){ return signJob; },signGen,CHW,farState:()=>{ const R=QUAL.lvl>=2?8:FARM.R, pcx=Math.floor(player.x/CHUNK), pcz=Math.floor(player.z/CHUNK); let pend=0, missing=0, far=0; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ if(x*x+z*z>R*R) continue; const c=chunks.get(ck(pcx+x,pcz+z)); if(c&&c.group) continue; if(!c||!c.farM){ missing++; continue; } far++; if(c.farM.pend) pend++; } return {R,pend,missing,far,q:FARM.q.length}; },PERF,applyQuality,spawnDragon,makeDragonRig,animDragon,DRAGON_FOLD,homeWall,surfOf,get bridges(){return BRIDGES;},waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,PPL_TONE,PPL_CLAY_H,PPL_FAR_H,PPL_POOL,SHP,PLOD,PPLA,GEAR,drawMap,sepPass,structPos,SPOS,pplLodTick,pplInit,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,hearthX,houseWalls,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

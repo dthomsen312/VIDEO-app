@@ -153,7 +153,11 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   read: lime with no stain in it, cracked finely, stone showing here and there; each roof tile its own tone and no neon moss; a stack in brick
   courses; a shop's front with the beam and stones of a house's; a campfire's ragged tongues, sparks and smoke; a realm's fire in three
   drawings; chips small, not square, dim at night, nothing sent while none fly; grass by a wall darker; a town's trees the forest's own;
-  greens not neon in the picture as shown; garden beds of earth with plants in rows), `sky.test.mjs` (the clouds, 6 tests: cloud and clear sky all round by day, the lit side
+  greens not neon in the picture as shown; garden beds of earth with plants in rows), `nearby.test.mjs` (what stands near you, 7 tests, real sending with the drawing
+  stubbed: a new world holds only the towns near you, under 60 MB of shapes; riding up to the great capital it always stands when in sight, no
+  frame sends over 3 MB and no shader is made; the same turning round in it; a gate broken there takes no time and only the squares that
+  changed are made again; a town left behind is let go, one you are set down beside stands at once; one that changes hands far off costs
+  nothing until you come, then flies its new colours; a hole you dig shows in the frame it is made), `sky.test.mjs` (the clouds, 6 tests: cloud and clear sky all round by day, the lit side
   at least twice the shaded one; morning and evening light different places of them; nothing jumps from one quarter second to the next, and in
   eight minutes they are other clouds; no star seen through one; a storm's sky has light and dark in it; a strip a frame takes under a
   twentieth of the frame's own drawing, the light follows a jump of the hour within seven seconds), `fire.test.mjs` (a realm's fire not drawn in a few flat colours; its flag, lit across its length, light and shade

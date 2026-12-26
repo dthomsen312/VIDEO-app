@@ -1539,3 +1539,20 @@ of the code you are about to touch; add one for each new edits file.
   that. `cloudMap(d,turn)` in the sky's shader and in the water's `skyc` looks it up, so the water shows the same clouds. A heavy sky (`ov`)
   fills the gaps between them with grey and leaves them their depth. A star behind a cloud is not drawn. The noise is `art/cloudn.webp`,
   made by `art-tools/clouds.py`, in place of `clouds.jpg`; without WebGL2 the sky is clear but for the heavy layer.
+- `edits147.py` is what stands near you, with `parts/nearby.js` (26 December: "I also want it to not be laggy, not buffer"). Two things
+  kept the game from running evenly. A shape's points go to the graphics card the first time it is drawn: the first sight of a great
+  capital sent 77 MB in one frame. And every town of the world was made at the start and kept (363 MB of points), and made again whole
+  in one frame when a gate broke (0.47 s) or it changed hands.
+  A town has a shape only near you now: made from `TOWNR.m` (300 m) before it can be seen, a slice a frame (`meshJobsTick`), let go
+  `TOWNR.gone` (260 m) beyond that. `c.bare` says it has none, or not all of it yet; its people, walls, trade and owner are not in its
+  shape and go on without it, so nothing but drawing may read `c.mesh`. `buildCityMesh(c)` only names it (`townNamed`) and asks; one you are
+  set down beside (a start, a load, rising again: more than 50 m in a frame) is made at once (`townNow`). Made again, a square whose parts
+  are the same (`partsHash`) keeps its mesh, and the old shape stands until the new one is ready (`townSquares`).
+  `sendMesh(m)` hands a mesh to the card ahead of its being seen, about `SEND.mb` a frame (`sendTick`), with an empty range drawn on one
+  point of nothing; a great one goes a kind of number at a time. The scene is looked through too, for shapes never drawn. A piece of land
+  is handed over before it is put in place (`handOver`), but not one made again beside you (`landBeside`): a hole shows as you dig it.
+  Town and castle shapes are joined the same way (`mergeIdxGen`; `castleGeo` for a castle) and keep normals and colours as bytes
+  (32 bytes a point, not 48). This three.js reads such numbers as they lie
+  (`getX` gives 0 to 255), so a test that reads them calls `__townsAll()` first, which also makes every town's shape and keeps it.
+  A village's smoke seen from 160 m and more is drawn denser, up to twice at 400 m: it had faded to half of what it was made, and it is
+  how one who starts with nothing finds the first village.

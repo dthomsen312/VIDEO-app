@@ -192,8 +192,8 @@ test('a realm\'s fire takes no more than three drawings, and burns as tall as it
     const gl = R.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, e = new T.Vector3(); t.flames[0].getWorldPosition(e); const k = t.flameScale || 1;
     const C = R.camera.clone(); C.position.set(e.x + 4 * k, e.y, e.z + 1.5 * k); C.up.set(0, 1, 0); C.lookAt(e); C.updateMatrixWorld();
     const shot = () => { R.renderer.setRenderTarget(null); R.renderer.clear(true, true, true); R.renderer.info.reset(); R.renderer.render(R.scene, C); const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return [px, R.renderer.info.render.calls]; };
-    // (a fire leaps and sinks: the tallest of eight moments)
-    let calls = 0, tall = 0; for (let k = 0; k < 8; k++) { __pump(5, 33); const [A, a] = shot(); t.flames[0].visible = t.flames[1].visible = false; const [B, b] = shot(); t.flames[0].visible = t.flames[1].visible = true; calls = Math.max(calls, a - b);
+    // (a fire leaps and sinks: the tallest of twenty moments)
+    let calls = 0, tall = 0; for (let k = 0; k < 20; k++) { __pump(5, 33); const [A, a] = shot(); t.flames[0].visible = t.flames[1].visible = false; const [B, b] = shot(); t.flames[0].visible = t.flames[1].visible = true; calls = Math.max(calls, a - b);
       let lo = 1e9, hi = -1; for (let i = 0; i < W * H; i++) if (Math.abs(A[i * 4] - B[i * 4]) > 40) { const y = i / W | 0; lo = Math.min(lo, y); hi = Math.max(hi, y); } tall = Math.max(tall, hi - lo); }
     return { calls, tall: +(tall / H * 2 * Math.tan(C.fov * Math.PI / 360) * Math.hypot(4, 1.5)).toFixed(2) };   // (in the flame's own size)
   });
