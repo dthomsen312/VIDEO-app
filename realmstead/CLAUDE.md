@@ -66,7 +66,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - towns, houses, walls, gates: houses, realm, gates, grow, start, route, wallroad; walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging and what grows on the ground: dig, death, teach, land, river, hill, grass, ground; online dig.
-  - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect, ...).
+  - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
+    sharp, glthin, peoplegear, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md).
   - teaching, menus, the path: teach, ladder, solo, stations.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,
