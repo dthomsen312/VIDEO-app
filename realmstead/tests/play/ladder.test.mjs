@@ -95,7 +95,7 @@ test('the City Center and the Grand Beacon point at your kiln or forge, else at 
     try {
       const raise = () => { const N = R.TIERS[t.tier + 1]; for (const k in N.cost) R.give(k, N.cost[k]); R.upgradeTower(t); };
       raise(); out.tier3 = t.tier;
-      const S = R.CHAPTERS.find(C => C.n === 'Strength'), center = S.g.find(g => g.id === 'center');
+      const S = { g: R.CHAPTERS.flatMap(C => C.g) }, center = S.g.find(g => g.id === 'center');
       // bricks short: your kiln, failing one the nearest trading post
       Object.assign(inv, { stone: 80, bricks: 0, planks: 20, iron: 20 });
       const k0 = own('kiln')[0], a1 = center.at(); out.centerPost = k0 ? a1 === k0 : isPost(a1); out.hadKiln = !!k0;

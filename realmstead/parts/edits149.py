@@ -45,31 +45,47 @@ cut("function assignJobs(fid){\n","// (edits107) room for newcomers in a realm:"
   if(full){ const m=full.workers.pop(); woodDrop(m); m.wback=false; m.working=false; m.cpath=null; free(m); give(m,bare); }
 }
 """)
-# ---- from the City Center on: Plenty (works, homes, learning, people and their contentment) and The great game (a rival outgrown, a war
-# room, the Grand Beacon). "Outgrow a rival" came at minute 20 with 103 of its 167 and nothing in between for 25 minutes
-# (what earns comes before what costs: a City Center, some 500 coins of bricks, planks and iron, was asked for before any stall but the
-# first, and one world's bot saved half an hour for it. It closes Plenty now, just before the rival)
+# ---- from the second fire on: Plenty (works, homes, a first sale, learning, people and their contentment), Riches (shops, and the
+# workshops that make what the dear things are made of) and The great game (a rival outgrown, a war room, steel, an army). "Outgrow a
+# rival" came at minute 20 with 103 of its 167 and nothing in between for 25 minutes. What earns comes before what costs: a City Center,
+# some 500 coins of bricks, planks and iron, was asked for before any stall but the first, and one bot saved half an hour for it; the
+# Grand Beacon's 900 coins stood for an hour before every deed of Legend, and is now the last but the crown
+r("{id:'shops',ic:'coins',t:'Own shops',n:3,v:()=>shopsMine().length,when:()=>shopLimit()>2,","{id:'shops',ic:'coins',t:'Own shops',n:3,v:()=>shopsMine().length,when:()=>shopLimit()>2,at:()=>stallAt(),")
+r("else { if((inv[k]||0)<1) break; inv[k]--; give('coins',sellPrice(c,k)); nudgePrice(c,k,0.96); }","else { if((inv[k]||0)<1) break; inv[k]--; const p=sellPrice(c,k); give('coins',p); tally('sold',p); nudgePrice(c,k,0.96); }")
+r("C.crates.splice(i,1); give('coins',p); nudgePrice(c,cr.k,0.9);","C.crates.splice(i,1); give('coins',p); tally('sold',p); nudgePrice(c,cr.k,0.9);")
 r("steel:()=>myWork('forge'),","steel:()=>myWork('forge'),grain:()=>nearKnown(75,o=>o.t===WHEAT)||myWork('farm'),")
 r("const CHAPTERS=[","""const workGoal=(id,ic,t,rw)=>{ const cost=()=>effCost(WORK.find(w=>w.id===id).cost); return {id,ic,key:'B',t,ok:()=>hasWork(id)||cnt('build_'+id)>0,need:cost,at:()=>shortAt(cost()),rw}; };
+// a workshop whose subject must be learned: first the subject (passed over while your scholars are at one), then the place
+const knows=id=>!!((colony&&colony.tech)||{})[id], firstLack=id=>{ const T=TECHS.find(t=>t.id===id), q=(T.req||[]).find(r=>!knows(r)); return q?firstLack(q):T; };
+const craftGoal=(id,ic,t,tech,rw,when)=>{ const W=workGoal(id,ic,t,rw); return {id,ic,tt:t,get key(){ return knows(tech)?'B':'K'; },t:()=>knows(tech)?t:'Learn '+firstLack(tech).name,ok:W.ok,wait:()=>!knows(tech)&&studying(),need:()=>knows(tech)?W.need():null,at:()=>knows(tech)?W.at():null,when,rw}; };
+const shopTop=()=>{ let b=null; for(const k of shopsMine()){ const s=shopBy(k), lv=SHOPS[k].lv; if(!s||lv>2) continue; const p=shopPrice(s,lv+1), c=p+(lv<2?shopPrice(s,3):0); if(!b||c<b.c) b={s,p,c}; } return b; };
 const CHAPTERS=[""")
 cut("  Object.assign(fireGoal('center',4,[80,200])","  {id:'shops',ic:'coins',t:'Own shops',","")
 cut("  {id:'two',ic:'torch',t:'Hold two fires',"," {n:'Legend',g:[","""  {id:'two',ic:'torch',key:'B',t:'Hold two fires',n:2,v:()=>facTowers(player.fac).length,rw:[80,180]}]},
  {n:'Plenty',when:ownsRealm,g:[
-  Object.assign(workGoal('mine','stone','Open a mine',[30,90]),{when:()=>hasWork('mine')||rockAbout()}),
+  Object.assign(workGoal('mine','stone','Open a mine',[30,90]),{when:()=>hasWork('mine')||landHas().ok}),
   workGoal('market','coins','Raise a market',[30,90]),
   {id:'homes',ic:'hut',key:'B',t:'Build homes',n:3,v:()=>structs.filter(s=>s.type==='hut'&&s.fac===player.fac).length,at:homeFire,rw:[40,110]},
   workGoal('bakery','grain','Open a bakery',[30,90]),
+  {id:'sell',ic:'coins',t:'Sell goods',n:60,v:()=>cnt('sold'),at:()=>postAt(),rw:[30,90]},
   {id:'learn3',ic:'star',key:'K',t:'Learn more',n:3,v:()=>Object.keys((colony&&colony.tech)||{}).length,wait:studying,rw:[50,130]},
   {id:'folk',ic:'folk',key:'B',t:'Settle people',n:8,v:()=>citizensOf(player.fac).length,wait:()=>!colony.hungry&&newcomerRoom(player.fac,colony.stats.health>=2?3:2)>0,rw:[50,130]},
-  {id:'happy',ic:'heart',key:'K',t:'Keep them content',n:60,v:()=>Math.round(moodOf(player.fac)),rw:[60,150]},
+  {id:'happy',ic:'heart',key:'K',t:'Keep them content',n:60,v:()=>Math.round(moodOf(player.fac)),rw:[60,150]}]},
+ {n:'Riches',when:ownsRealm,g:[
+  {id:'shops5',ic:'coins',t:'Own shops',n:5,v:()=>shopsMine().length,when:()=>shopLimit()>4,at:()=>stallAt(),rw:[100,240]},
+  {id:'fine',ic:'coins',t:()=>{ const u=shopTop(); return u?'Make your '+shopName(u.s).toLowerCase()+' the finest':'Make a shop the finest'; },when:()=>shopsMine().length>0,ok:()=>shopsMine().some(k=>SHOPS[k].lv>2),need:()=>{ const u=shopTop(); return {coins:u?u.p:75}; },at:()=>{ const u=shopTop(); return u?{x:u.s.cx,z:u.s.cz}:null; },rw:[100,240]},
+  craftGoal('sawmill','wood','Raise a sawmill','carpentry',[50,130]),
+  Object.assign(workGoal('claypit','stone','Dig a clay pit',[40,110]),{when:()=>hasWork('claypit')||!!landHas().clay,at:()=>hasCost(effCost({wood:20}))?landHas().clay:shortAt(effCost({wood:20}))}),
+  craftGoal('kiln','stone','Raise a kiln','masonry',[50,130],()=>hasWork('kiln')||hasWork('claypit')||!!landHas().clay),
   Object.assign(fireGoal('center',4,[80,200]),{at:()=>shortAt(TIERS[4].cost)})]},
  {n:'The great game',when:ownsRealm,g:[
   {id:'outgrow',ic:'flag',t:()=>{ const r=nextRival(); return r?'Outgrow '+r.f.name:'Outgrow a rival'; },ok:()=>{ const L=powerRanks(), i=L.findIndex(r=>r.f.id===player.fac); return i>=0&&i<L.length-1; },n:()=>{ const r=nextRival(); return r?r.p:1; },v:()=>powerOf(facById[player.fac]),rw:[80,200]},
   workGoal('warroom','flag','Raise a war room',[60,150]),
-  Object.assign(fireGoal('beacon',5,[120,300]),{at:()=>shortAt(TIERS[5].cost)})]},
+  craftGoal('forge','stone','Raise a forge','smelting',[80,200]),
+  {id:'army',ic:'sword',t:'Raise an army',n:30,v:()=>Math.max(Math.floor(troopsOf(player.fac).army||0),cnt('recruit')),at:()=>near(structs,s=>s.type==='barracks'&&s.fac===player.fac),rw:[100,220]}]},
 """)
-r("  {id:'crown',ic:'crown',t:'Wear the crown',","  {id:'win',ic:'sword',t:'Win a fire in war',when:ownsRealm,ok:()=>cnt('won')>0,rw:[150,400]},\n  {id:'crown',ic:'crown',t:'Wear the crown',")
-r("barracks:'barracks',sword:'sword',cook:'cook'};","barracks:'barracks',sword:'sword',cook:'cook',mine:'mine',market:'market',homes:'hut',folk:'hut',bakery:'bakery',warroom:'warroom',two:'torch'};")
+r("  {id:'crown',ic:'crown',t:'Wear the crown',","  {id:'win',ic:'sword',t:'Win a fire in war',when:ownsRealm,ok:()=>cnt('won')>0,rw:[150,400]},\n  Object.assign(fireGoal('beacon',5,[120,300]),{when:ownsRealm,at:()=>shortAt(TIERS[5].cost)}),\n  {id:'crown',ic:'crown',t:'Wear the crown',")
+r("barracks:'barracks',sword:'sword',cook:'cook'};","barracks:'barracks',sword:'sword',cook:'cook',mine:'mine',market:'market',homes:'hut',folk:'hut',bakery:'bakery',warroom:'warroom',two:'torch',sawmill:'sawmill',claypit:'claypit',kiln:'kiln',forge:'forge'};")
 r("  hut:IC('","""  folk:IC('<circle cx="8" cy="6" r="3.500" fill="#f0d2ae"/><path d="M2 21c0-7 2-10 6-10s6 3 6 10z" fill="#5f86b8"/><circle cx="17" cy="8" r="3" fill="#d9b48c"/><path d="M12.500 21c0-6 1.500-8.500 4.500-8.500s5 2.500 5 8.500z" fill="#c9963a"/>'),
   heart:IC('<path d="M12 21C5 15.500 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7.500-10 13z" fill="#d0614f"/><path d="M6 6.500c-1 .500-1.500 1.500-1.500 2.500" stroke="#f3b9ab" stroke-width="1.600" fill="none" stroke-linecap="round"/>'),
   hut:IC('""")
@@ -79,13 +95,22 @@ r("  hut:IC('","""  folk:IC('<circle cx="8" cy="6" r="3.500" fill="#f0d2ae"/><pa
 r("function woodsNear(x,z,r,want){","""const woodsNear=(x,z,r,want)=>madeNear(x,z,r,want,isWoody);
 function madeNear(x,z,r,want,kind){""")
 r("for(const o of c.objs){ if(!o.alive||!isWoody(o.t)) continue; const dx=o.x-x, dz=o.z-z; if(dx*dx+dz*dz<r2&&++n>=want) return n; }",
-"for(const o of c.objs){ if(!o.alive||!kind(o.t)) continue; const dx=o.x-x, dz=o.z-z; if(dx*dx+dz*dz<r2&&++n>=want) return n; }")
+"for(const o of c.objs){ if(!o.alive||!kind(o.t,o)) continue; const dx=o.x-x, dz=o.z-z; if(dx*dx+dz*dz<r2&&++n>=want) return n; }")
 r("// (edits104) how many trees (up to want) stand within r of a place, on land already made: no square made or asked for","// (edits104) how many trees, or things of a kind, up to want, stand within r of a place, on land already made: no square made or asked for")
 r("else if(id==='mine'&&!mine.adit&&objsNear(x,z,24).filter(o=>isRock(o.t)).length<3)","else if(id==='mine'&&!mine.adit&&madeNear(x,z,80,3,isRock)<3)")
 r("  if(p.mine){ d.adit=p.mine.adit; d.aditZ=p.mine.aditZ; }","  if(p.mine){ d.adit=p.mine.adit; d.aditZ=p.mine.aditZ; Object.assign(d,oreAt(p.x,p.z)); }")
 r("const near=objsNear(d.x,d.z,22); o.ores={iron:near.some(o=>o.t===IRON),coal:near.some(o=>o.t===COAL)};","const w=oreAt(d.x,d.z); o.ores={iron:w.iron||!!d.iron,coal:w.coal||!!d.coal};")
 r("// raise a building for its owner (you, or another player when you host a shared world)","""// the ore within a walk of a mine (its builder's own page has that land made, the host's may not)
 const oreAt=(x,z)=>({iron:madeNear(x,z,80,1,t=>t===IRON)>0,coal:madeNear(x,z,80,1,t=>t===COAL)>0});
-const ROCKG={at:-1e9,ok:false};
-function rockAbout(){ const now=performance.now(); if(now-ROCKG.at>3000){ ROCKG.at=now; ROCKG.ok=facTowers(player.fac).some(f=>madeNear(f.x,f.z,95,3,isRock)>=3); } return ROCKG.ok; }
+// what your land has: rock within a walk of a fire (ok), and red clay flats inside it (a place on them), looked for every three seconds
+const ROCKG={at:-1e9,ok:false,clay:null}, clayLand=o=>{ const h=groundAt(o.x,o.z); return ownerAt(o.x,o.z)===player.fac&&regionAt(o.x,o.z,h,moistAt(o.x,o.z),slopeAt(o.x,o.z))===REG_CLAY; };
+function landHas(){ const now=performance.now(); if(now-ROCKG.at>3000){ ROCKG.at=now; const F=facTowers(player.fac); ROCKG.ok=F.some(f=>madeNear(f.x,f.z,95,3,isRock)>=3); ROCKG.clay=null;
+  F.some(f=>madeNear(f.x,f.z,f.r,1,(t,o)=>t===CLAY&&clayLand(o)&&!!(ROCKG.clay=o))>0); } return ROCKG; }
 // raise a building for its owner (you, or another player when you host a shared world)""")
+# ---- what is built or raised at home is shown at the greatest of your fires, not the nearest: with all a City Center costs in hand the
+# arrow led to a new Torch 150 m off. (The map's mark of home, and where to cook, stay the nearest)
+r("const homeFire=()=>player.fac?near(towers,t=>t.fac===player.fac):null,","const myNearFire=()=>player.fac?near(towers,t=>t.fac===player.fac):null, homeFire=()=>{ if(!player.fac) return null; let m=-1; for(const t of towers) if(t.fac===player.fac&&t.tier>m) m=t.tier; return near(towers,t=>t.fac===player.fac&&t.tier===m); },")
+r("  const hf=homeFire(); if(hf&&","  const hf=myNearFire(); if(hf&&")
+r("ok:()=>cnt('craft_cook')>0,at:homeFire,","ok:()=>cnt('craft_cook')>0,at:myNearFire,")
+# (the list of chapters names a workshop by its place, whatever the panel asks for first)
+r("+esc(p.done[g.id]||!(g.id==='town'||g.id==='outgrow')||(on&&c.g===g)?val(g.t):","+esc(g.tt&&!(on&&c.g===g)?g.tt:p.done[g.id]||!(g.id==='town'||g.id==='outgrow')||(on&&c.g===g)?val(g.t):")

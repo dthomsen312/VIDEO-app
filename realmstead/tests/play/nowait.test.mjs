@@ -160,12 +160,55 @@ test('a sword: the arrow is on what is short, then on an anvil', { timeout: 6000
   assert.deepEqual(r, { short: true, gate: true, in: 'anvil' });
 });
 
-test('from the second fire to the strongest realm there is always a next thing: Plenty, then The great game', { timeout: 60000 }, async () => {
-  const r = await ev(() => { const R = realmstead, L = R.CHAPTERS.filter(C => ['Strength', 'Plenty', 'The great game', 'Legend'].includes(C.n)).map(C => [C.n, C.g.map(g => g.id)]), all = R.CHAPTERS.flatMap(C => C.g.map(g => g.id)), W = __E('WORK').concat(__E('BUILD')), eff = __E('effCost');
+test('from the second fire to the strongest realm there is always a next thing: Plenty, Riches, then The great game', { timeout: 60000 }, async () => {
+  const r = await ev(() => { const R = realmstead, L = R.CHAPTERS.filter(C => ['Strength', 'Plenty', 'Riches', 'The great game', 'Legend'].includes(C.n)).map(C => [C.n, C.g.map(g => g.id)]), all = R.CHAPTERS.flatMap(C => C.g.map(g => g.id)), W = __E('WORK').concat(__E('BUILD')), eff = __E('effCost');
     const cost = { mine: 'mine', market: 'market', bakery: 'bakery', warroom: 'warroom' }, wrong = []; for (const id in cost) { const g = __goal(id), w = W.find(w => w.id === cost[id]); if (!g || JSON.stringify(g.need()) !== JSON.stringify(eff(w.cost))) wrong.push(id); }
-    const card = __E('GOAL_CARD'), cards = ['mine', 'market', 'homes', 'bakery', 'warroom'].map(id => card[id]); return { L, once: new Set(all).size === all.length, wrong, cards, paid: R.CHAPTERS.flatMap(C => C.g).every(g => g.rw[0] > 0 && g.rw[1] > 0) }; });
-  assert.deepEqual(r.L, [['Strength', ['barracks', 'troops', 'shops', 'two']], ['Plenty', ['mine', 'market', 'homes', 'bakery', 'learn3', 'folk', 'happy', 'center']], ['The great game', ['outgrow', 'warroom', 'beacon']], ['Legend', ['peak', 'egg', 'fly', 'win', 'crown']]]);
-  assert.equal(r.once, true, 'no goal twice'); assert.deepEqual(r.wrong, [], 'each asks what the thing costs'); assert.deepEqual(r.cards, ['mine', 'market', 'hut', 'bakery', 'warroom'], 'and its card is on the wheel'); assert.equal(r.paid, true);
+    const card = __E('GOAL_CARD'), cards = ['mine', 'market', 'homes', 'bakery', 'warroom', 'sawmill', 'claypit', 'kiln', 'forge'].map(id => card[id]); return { L, once: new Set(all).size === all.length, wrong, cards, paid: R.CHAPTERS.flatMap(C => C.g).every(g => g.rw[0] > 0 && g.rw[1] > 0) }; });
+  assert.deepEqual(r.L, [['Strength', ['barracks', 'troops', 'shops', 'two']], ['Plenty', ['mine', 'market', 'homes', 'bakery', 'sell', 'learn3', 'folk', 'happy']], ['Riches', ['shops5', 'fine', 'sawmill', 'claypit', 'kiln', 'center']], ['The great game', ['outgrow', 'warroom', 'forge', 'army']], ['Legend', ['peak', 'egg', 'fly', 'win', 'beacon', 'crown']]]);
+  assert.equal(r.once, true, 'no goal twice'); assert.deepEqual(r.wrong, [], 'each asks what the thing costs'); assert.deepEqual(r.cards, ['mine', 'market', 'hut', 'bakery', 'warroom', 'sawmill', 'claypit', 'kiln', 'forge'], 'and its card is on the wheel'); assert.equal(r.paid, true);
+});
+
+// (bots at minute 80 held 249 wood and 231 grain they had never sold, and had 800 coins at minute 17 they put into nothing: the two things
+// a realm grows rich by, and the path named neither. Then a Grand Beacon's 900 coins of bricks and steel stood for an hour)
+test('what a realm makes is sold: the coins are counted, and the arrow is on a trading post', { timeout: 60000 }, async () => {
+  const r = await ev(() => { const R = realmstead, P = R.player, put = __upto('sell'), c = __E('nearTown')(), g = __goal('sell'), was = [P.x, P.z], n0 = R.pth().c.sold; R.pth().c.sold = 0;
+    try { __path(); const out = { now: __now(), n: g.n, v0: g.v(), far: __E('PT').at && Math.round(Math.hypot(__E('PT').at.x - c.x, __E('PT').at.z - c.z) - c.R) }; R.give('wood', 30); const c0 = R.inv.coins; __E('marketDo')(c, 'wood', 20, false); out.got = R.inv.coins - c0; out.v = g.v();
+      R.give('coins', 50); const v = g.v(); __E('marketDo')(c, 'wood', 3, true); out.bought = g.v() - v; const m = __E('townSpots')(c).find(s => s.kind === 'market'); __put(c.anchor.x, c.anchor.z); __path(2); out.in = Math.round(Math.hypot(__E('PT').at.x - m.x, __E('PT').at.z - m.z)); return out; }
+    finally { put(); R.pth().c.sold = n0; __put(...was); } });
+  assert.equal(r.now, 'sell'); assert.equal(r.n, 60); assert.equal(r.v0, 0); assert.ok(r.far < 30, 'the nearest town: ' + JSON.stringify(r)); assert.ok(r.got >= 20); assert.equal(r.v, r.got, 'the coins got are counted'); assert.equal(r.bought, 0, 'buying is not selling'); assert.equal(r.in, 0, 'and in town, the trading post itself');
+});
+
+test('coins go into shops: five of them, then one made the finest, each with where and how much', { timeout: 60000 }, async () => {
+  const r = await ev(() => { const R = realmstead, S = R.SHOPS, was = JSON.stringify(S), rec = __E('colony').shops, L = R.shopList(__E('nearTown')()).filter(s => !S[s.k]).slice(0, 2), put = __upto('shops5'), out = {}; const g5 = __goal('shops5'), gf = __goal('fine'); out.n = g5.n; out.w5 = !!(g5.when && 1); out.at = !!g5.at(); out.at3 = !!(__goal('shops').at && __goal('shops').at());
+    __E('colony').shops = {}; for (const [i, s] of L.entries()) { S[s.k] = { o: __E('MY_ID'), lv: 1 + i }; __E('colony').shops[s.k] = { lv: 1 + i, t: 0, st: {}, at: __E('time'), w: 25 }; }
+    out.need = gf.need().coins; out.want = __E('shopPrice')(L[1], 3); out.ok1 = gf.ok(); out.near = Math.round(Math.hypot(gf.at().x - L[1].cx, gf.at().z - L[1].cz)); S[L[1].k].lv = 3; out.ok2 = gf.ok();
+    for (const s of L) delete S[s.k]; __E('colony').shops = rec; put(); out.same = JSON.stringify(S) === was; return out; });
+  assert.equal(r.n, 5); assert.equal(r.w5, true, 'only when your step lets you hold five'); assert.equal(r.at, true); assert.equal(r.at3, true, 'the third shop has an arrow too'); assert.equal(r.need, r.want, 'the next size of the one nearest its finest'); assert.equal(r.near, 0); assert.equal(r.ok1, false); assert.equal(r.ok2, true); assert.equal(r.same, true);
+});
+
+test('a workshop that needs a subject: the subject first, passed over while scholars are at one, then the place and its goods', { timeout: 60000 }, async () => {
+  const r = await ev(() => { const R = realmstead, C = __E('colony'), was = [C.tech, C.research, C.rp], put = __upto('sawmill'), g = __goal('sawmill'), f = __goal('forge'), out = {}, eff = __E('effCost'), W = id => __E('WORK').find(w => w.id === id).cost, val = __E('val'); let s = null;
+    try { C.tech = {}; C.research = null; out.a = [val(g.t), g.key, g.need(), __now()]; s = __work('school', 14, 5); __clearFolk(); __folk(1, __fire.x + 12, __fire.z + 5); __E('assignJobs')(R.player.fac); C.research = 'agriculture'; out.b = __now(); C.research = null; C.tech = { carpentry: 1 }; out.c = [val(g.t), g.key, JSON.stringify(g.need()) === JSON.stringify(eff(W('sawmill'))), __now()];
+      C.tech = {}; out.f = [val(f.t)]; C.tech = { masonry: 1 }; out.f.push(val(f.t)); C.tech = { masonry: 1, smelting: 1 }; out.f.push(val(f.t)); C.tech = {}; for (const G of R.CHAPTERS) for (const q of G.g) R.pth().done[q.id] = 1; delete R.pth().done.peak; const h = __E('pathPage')(); out.list = ['Raise a sawmill', 'Raise a kiln', 'Raise a forge'].filter(w => h.includes('>' + w + '<')); return out; }
+    finally { [C.tech, C.research, C.rp] = was; put(); __clearFolk(); if (s) __E('removeStruct')(s); } });
+  assert.deepEqual(r.list, ['Raise a sawmill', 'Raise a kiln', 'Raise a forge'], 'the list of chapters names the places, not a subject twice');
+  assert.deepEqual(r.a, ['Learn Carpentry', 'K', null, 'sawmill']); assert.notEqual(r.b, 'sawmill', 'scholars at work: the path goes on'); assert.deepEqual(r.c, ['Raise a sawmill', 'B', true, 'sawmill']); assert.deepEqual(r.f, ['Learn Masonry', 'Learn Smelting', 'Raise a forge']);
+});
+
+test('a clay pit and a kiln are asked for only where red clay lies on your land, and the arrow is on the clay', { timeout: 60000 }, async () => {
+  const r = await ev(() => { const R = realmstead, put = __upto('claypit'), g = __goal('claypit'), k = __goal('kiln'), t = __fire, out = {}, about = () => { __E('ROCKG.at=-1e9'); return [!!g.when(), !!k.when()]; }, reg = __E('regionAt'), was = [], C = __E('colony'), tech = C.tech; C.tech = {};
+    for (const o of __E('objsNear')(t.x, t.z, t.r + 20)) if (o.t === 13 && o.alive) { o.alive = false; was.push(o); } const c = __E('chunkAt')(Math.floor((t.x + 6) / 48), Math.floor(t.z / 48)), o = { t: 13, x: t.x + 6, z: t.z, y: 0, alive: true, s: 1, hp: 4, c };
+    try { out.none = about(); R.give('wood', 60); __E('regionAt=()=>1'); c.objs.push(o); out.some = about(); out.now = __now(); __path(); const at = __E('PT').at; out.at = at && Math.round(Math.hypot(at.x - o.x, at.z - o.z)); __E('regionAt=()=>0'); out.not = about(); return out; }
+    finally { window.__reg = reg; __E('regionAt=window.__reg'); const i = c.objs.indexOf(o); if (i >= 0) c.objs.splice(i, 1); for (const q of was) q.alive = true; __E('ROCKG.at=-1e9'); C.tech = tech; put(); } });
+  assert.deepEqual(r.none, [false, false]); assert.deepEqual(r.some, [true, true]); assert.equal(r.now, 'claypit'); assert.equal(r.at, 0); assert.deepEqual(r.not, [false, false], 'a clay bank by a river is no clay flat');
+});
+
+// (a bot with all a City Center costs followed the arrow to its second fire, a new Torch: the nearest of its fires, not the one to be raised)
+test('with several fires, what is built or raised at home is shown at the greatest of them', { timeout: 60000 }, async () => {
+  const r = await ev(() => { const R = realmstead, t = __fire, put = __upto('center'), was = [R.player.x, R.player.z], out = {}; let s = null; for (const k in R.TIERS[4].cost) R.give(k, R.TIERS[4].cost[k]);
+    try { s = __E('buildFor')(__E('MY_ID'), R.player.fac, { type: 'torch', x: t.x + 120, z: t.z, hutN: 2 }) || R.towers.find(q => q !== t && q.fac === R.player.fac); out.n = R.towers.filter(q => q.fac === R.player.fac).length; __put(t.x + 114, t.z); __path(2); const at = __E('PT').at; out.now = __now(); out.home = Math.round(Math.hypot(at.x - t.x, at.z - t.z)); const h = __goal('farm').at(); out.farm = Math.round(Math.hypot(h.x - t.x, h.z - t.z)); return out; }
+    finally { put(); if (s) __E('removeStruct')(s); __put(...was); } });
+  assert.equal(r.n, 2); assert.equal(r.now, 'center'); assert.equal(r.home, 0, 'the fire to be raised'); assert.equal(r.farm, 0);
 });
 
 // (what earns comes before what costs: a City Center is 500 coins of bricks, planks and iron, asked for before any stall but the first, and one
