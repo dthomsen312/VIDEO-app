@@ -146,5 +146,7 @@ exec(rd('edits140.py'))
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: exec(rd(f))
 s=s.replace('@@PACK@@',pack)
+# (edits141) the frame reports say which build they come from: the newest edits file applied
+s=s.replace('@@BUILD@@',str(max(int(x) for x in re.findall(r'edits(\d+)\.py',open(HERE+'/build.py',encoding='utf8').read().split('# (new edits files')[0]+os.environ.get('RS_EXTRA','')))))
 OUT=os.environ.get('RS_OUT',HERE+'/public/index.html')   # RS_OUT: build somewhere else (to test without touching public/)
 open(OUT,'w',encoding='utf8',newline='').write(s); print('built',len(s.encode()))

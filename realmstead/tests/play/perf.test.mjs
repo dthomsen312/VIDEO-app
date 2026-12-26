@@ -47,6 +47,10 @@ test('on the live site a report of the last 30 s of frames goes to the server ev
   assert.ok(typeof o.cpu === 'number' && o.cpu >= 0, 'the game\u2019s own work');
   assert.ok(typeof o.gpu === 'string' && o.gpu.length > 0, 'the graphics card: ' + o.gpu);
   for (const k of ['lvl', 'pr', 'w', 'h', 'dpr', 'mp', 'hitch', 'max', 'p90', 'bl', 'bt', 'min', 'p10']) assert.ok(k in o, 'has ' + k);
+  // (edits141) which build it is, the time the drawing calls took, the late frames the game's own work explains and the rest, the size first
+  // timed, what a picture was drawn with and the frame's parts; (edits142) the drawing size and the canvas's own, told apart
+  for (const k of ['b', 'pic', 'pic90', 'nw', 'np', 'base', 'dc', 'tri', 'seg', 'out']) assert.ok(k in o, 'has ' + k);
+  assert.ok(o.b >= 141, 'the build: ' + o.b); assert.ok(o.out >= o.pr, 'the canvas is no smaller than the drawing: ' + o.out + ' ' + o.pr);
   // (edits88) the first visit's timing, none here (tests/init.js turns it off), and the quickest frames: about the screen's own rate
   assert.equal(o.bl, -1); assert.ok(Math.abs(o.min - 25) < 1.5 && Math.abs(o.p10 - 25) < 1.5, 'quickest frames: ' + o.min + ' ' + o.p10);
   assert.equal(o.mp, 'solo');

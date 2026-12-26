@@ -40,8 +40,9 @@ const HELP = () => {
   const hit = (nx, ny) => { cam.updateMatrixWorld(); o.copy(cam.position); v.set(nx, ny, 0.5).unproject(cam).sub(o).normalize();
     for (let t = 1; t < 2500; t += t < 60 ? 0.5 : t < 400 ? 2 : 8) { const x = o.x + v.x * t, y = o.y + v.y * t, z = o.z + v.z * t; if (y < R.groundAt(x, z)) return t; } return null; };
   const grid = () => { const S = []; for (let j = 0; j < 24; j++) for (let i = 0; i < 40; i++) { const nx = -0.95 + 1.9 * (i + 0.5) / 40, ny = -0.95 + 1.9 * (j + 0.5) / 24, d = hit(nx, ny); if (d !== null) S.push({ nx, ny, d }); } return S; };
-  // the frame is blended with the ones before it (anti-aliasing), so each picture is taken after the same 30 drawn frames
-  const shot = () => { window.__noDraw = false; for (let i = 0; i < 30; i++) __pump(1, 16.7); window.__noDraw = true; const gl = R.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { W, H, px }; };
+  // the frame is blended with the ones before it (anti-aliasing), so each picture is begun afresh and taken after the same 32
+  // drawn frames (edits142: gathered over frames, a still picture goes on growing sharper for a second or more)
+  const shot = () => { R.POST.reset = true; window.__noDraw = false; for (let i = 0; i < 32; i++) __pump(1, 16.7); window.__noDraw = true; const gl = R.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { W, H, px }; };
   const lum = (F, x, y) => { const o = (y * F.W + x) * 4; return 0.2126 * F.px[o] + 0.7152 * F.px[o + 1] + 0.0722 * F.px[o + 2]; };
   // local contrast: |4c - n - s - e - w| over the 5x5 pixels round a point
   const lap = (F, s) => { const cx = Math.round((s.nx * 0.5 + 0.5) * F.W), cy = Math.round((s.ny * 0.5 + 0.5) * F.H); let a = 0, n = 0;

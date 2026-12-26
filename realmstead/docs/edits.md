@@ -1454,3 +1454,29 @@ of the code you are about to touch; add one for each new edits file.
   walls (71% to 89% before), no open run longer than 6 stretches. Left as they are: a realm's inside (`inWalls`, `beyondWalls`) is still its ring, so the band of road
   outside a wall moved in counts as inside; and the roads themselves, which could aim each spur from the gate it leaves
   and keep beyond a town's ring, would be a new world version.
+- `edits141.py` is a sharp picture on a machine whose own work is the limit, and fewer calls to the graphics card (the owner, 26
+  December: "I also want it to not be laggy, not buffer", "I don't see the quality of the game going through the roof"). The live
+  page's frame reports from an Apple M1 showed it playing at level 6 of the drawing sizes, 800x451 stretched over a 2880x1624
+  screen, though its card had drawn the opening at level 2 in under 13 ms: the steps (`qualityTick`) took every late frame for the
+  card's, and there the late ones were the game's own work. Now a frame whose own work explains its lateness (`own`, with 3 ms for
+  the browser, over a sixtieth; the drawing calls count up to 8 ms) says nothing about the picture; while under a quarter of the
+  others are late the size goes no more than two steps under the one the card was timed at (`QUAL.base`), comes back up to it on
+  their word, and past it only when nothing is late; where most are late a step that brings nothing is followed by up to two more.
+  The size is remembered under a new key (`realmstead.qual2`, "level,base"), so every machine is timed afresh once. `glThin(gl)`
+  (WebGL 2 only, `GLT.on`) remembers what each vertex array holds and leaves out the calls that only set it again (three.js r128 sets
+  every attribute of an instanced mesh at each draw): some 1,700 of a frame's 3,900 calls, about 50 left. The frame report also says
+  which build it is (`b`, from `@@BUILD@@` in build.py), the picture's own time (`pic`, `pic90`), how many late frames were the work's
+  and the picture's (`nw`, `np`), the timed size, the draws and triangles, and the longest parts of a frame (`seg`).
+- `edits142.py` is the picture gathered over frames at the screen's own pixels (the same). Each frame has long drawn the world a
+  fraction of a pixel off the last; now thirty-two such frames are gathered into a picture of the canvas's own pixels (two to one and
+  5.2 million at most) by `fxTAA`, rewritten: each pixel takes this frame's samples by their nearness and keeps the rest of what it
+  had, held to what stands round it now so nothing leaves a trail. Drawn at a quarter of the pixels it keeps 72% of the edges of the
+  whole picture, where the browser's stretching kept 41%. The order of a frame: scene, water, corner shading, glow, `postFinal` into
+  `POST.ldr` at the drawing size (`POST.pr` pixels to one), `fxTAA` into `POST.h1` at the canvas's, `fxShow` (edges crisped) to the
+  canvas. The four largest drawing sizes are gathered (`POST.gather`); the three smallest go straight to the canvas as before.
+  `POST.reset` starts the picture afresh. The canvas no longer has four samples a pixel unless the effects are off at load (`FXOFF`).
+  What moves by itself is told from what stands still by the picture's fourth channel: 1 still, 0 moving by itself, 0.25 the player's
+  own figure. Materials for it: `rigMov`, `vcMov`, `beastMov`, `GEAR.colMov`, `SHOTM`, swapped in while `R.mov` (set where a figure is
+  posed: `animRig`, `animModel`, the beasts and the dragon); particles, birds, boats and carts likewise. An opaque material's opacity
+  changes nothing else, and shares its shader. A new thing that moves by itself needs its material swapped so, or it goes half
+  see-through on the move (as people did on the live game until this).

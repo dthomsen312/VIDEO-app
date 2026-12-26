@@ -30,8 +30,10 @@ const timed = async ctx => { await ctx.addInitScript(INIT); await ctx.addInitScr
 
 test('with no level remembered, a machine whose full-size picture takes long starts play at a size its picture fits', { timeout: 300000 }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } }); await timed(ctx);
+  // (edits141) a level kept by an older build does not count: those builds sank it for late frames that were not the picture's
+  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual', '6'); } catch (e) { } });
   const page = await world(ctx);
-  const r = await page.evaluate(() => { const Q = realmstead.QUAL; return { lvl: Q.lvl, bench: Q.bench || null, pr: realmstead.renderer.getPixelRatio(), max: Q.benchMax }; });
+  const r = await page.evaluate(() => { const Q = realmstead.QUAL; return { lvl: Q.lvl, bench: Q.bench || null, pr: realmstead.POST.pr, max: Q.benchMax }; });
   console.log(JSON.stringify(r));
   const b = r.bench;
   assert.ok(b, 'the picture was timed behind the loading card');
@@ -47,10 +49,10 @@ test('with no level remembered, a machine whose full-size picture takes long sta
 
 test('a remembered level is taken as it is, unmeasured', { timeout: 300000 }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await timed(ctx);
-  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual', '2'); } catch (e) { } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual2', '2,1'); } catch (e) { } });
   const page = await world(ctx);
-  const r = await page.evaluate(() => ({ lvl: realmstead.QUAL.lvl, bench: realmstead.QUAL.bench || null }));
-  assert.equal(r.lvl, 2, 'the remembered level');
+  const r = await page.evaluate(() => ({ lvl: realmstead.QUAL.lvl, base: realmstead.QUAL.base, bench: realmstead.QUAL.bench || null }));
+  assert.equal(r.lvl, 2, 'the remembered level'); assert.equal(r.base, 1, 'and the level the card was timed at');
   assert.equal(r.bench, null, 'nothing timed');
   assert.deepEqual(page.errs, []);
   await ctx.close();
@@ -61,8 +63,8 @@ test('the pick: the sharpest drawing size whose picture takes at most 13 ms, tim
   const page = await world(ctx, { draw: false });
   // a machine played by its pictures' times at the drawing size each is timed at (the screen's pixel ratio here is 1)
   const r = await page.evaluate(() => { const R = realmstead;
-    const run = f => { const fn = new Function('pr', 'return ' + f); let n = 0; const lvl = R.qualBench(() => { n++; return fn(R.renderer.getPixelRatio()); });
-      return { lvl, n, now: R.QUAL.lvl, pr: R.renderer.getPixelRatio() }; };
+    const run = f => { const fn = new Function('pr', 'return ' + f); let n = 0; const lvl = R.qualBench(() => { n++; return fn(R.POST.pr); });
+      return { lvl, n, now: R.QUAL.lvl, pr: R.POST.pr }; };
     return { quick: run('4+4*pr*pr'), edge: run('13'), mid: run('6+30*pr*pr'), slow: run('200') }; });
   console.log(JSON.stringify(r));
   assert.deepEqual([r.quick.lvl, r.quick.n], [0, 1], 'a quick machine stays at full size, timed once: ' + JSON.stringify(r.quick));

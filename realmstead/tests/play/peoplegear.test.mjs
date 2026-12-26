@@ -37,9 +37,9 @@ after(async () => { if (browser) await browser.close(); });
 
 // the gear shown on the artist's people now: what hangs from their hands, spine and head, under a model that is shown; each
 // piece of one shape drawn plain (the game's vcMat) or in one colour (the clay look's plain colour), keyed as a drawing of
-// them would be (shape, kind, casting and taking shadows)
+// them would be (shape, kind, casting and taking shadows). (edits142) What moves by itself is drawn in the clay's moving copy (vcMov)
 const GEAR_JS = `
-  const R = realmstead, vc = R.vcMat; R.scene.updateMatrixWorld(); R.camera.updateMatrixWorld();
+  const R = realmstead, vc = m => m === R.vcMat || (!!m && m === R.vcMov); R.scene.updateMatrixWorld(); R.camera.updateMatrixWorld();
   const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(R.camera.projectionMatrix, R.camera.matrixWorldInverse));
   const seen = o => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return fr.intersectsSphere(g.boundingSphere.clone().applyMatrix4(o.matrixWorld)); };
   const keyOf = (geo, kind, o) => geo.id + kind + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
@@ -51,7 +51,7 @@ const GEAR_JS = `
     for (let p = o; p && p !== F.g; p = p.parent) if (!p.visible) return;
     // (a piece with things hung from it, drawn in front of others, or mirrored keeps a draw of its own)
     const own = o.children.length || o.renderOrder || o.matrixWorld.determinant() < 0;
-    const kind = own ? 'other' : o.material === vc ? 'vc' : plain(o.material) ? 'col' : 'other';
+    const kind = own ? 'other' : vc(o.material) ? 'vc' : plain(o.material) ? 'col' : 'other';
     pieces.push({ o, kind, key: keyOf(o.geometry, kind, o), seen: seen(o) });
   });
 `;
@@ -67,7 +67,7 @@ const LOOK = yaw => `(() => {
   const c = { pic: { piece: 0, inst: 0, n: 0, keys: [] }, sh: { piece: 0, inst: 0, n: 0, keys: [] } }, ob = rd.renderBufferDirect, so = SM.render; let inSh = false;
   SM.render = function (...a) { inSh = true; try { return so.apply(this, a); } finally { inSh = false; } };
   rd.renderBufferDirect = function (cam, s, geo, mat, obj) { const e = inSh ? c.sh : c.pic;
-    if (set.has(obj)) e.piece++; else if (obj.isInstancedMesh && obj.userData.gear) { e.inst++; e.n += obj.count; e.keys.push(keyOf(obj.geometry, obj.material === vc ? 'vc' : 'col', obj)); }
+    if (set.has(obj)) e.piece++; else if (obj.isInstancedMesh && obj.userData.gear) { e.inst++; e.n += obj.count; e.keys.push(keyOf(obj.geometry, vc(obj.material) ? 'vc' : 'col', obj)); }
     return ob.apply(this, arguments); };
   try { SM.needsUpdate = true; rd.setRenderTarget(null); rd.render(realmstead.scene, realmstead.camera); } finally { rd.renderBufferDirect = ob; SM.render = so; }
   const inView = one.filter(p => p.seen), cast = one.filter(p => p.o.castShadow);
@@ -107,13 +107,13 @@ test('the gear is drawn with the far glimpses in the same picture, every instanc
     window.__noDraw = true; __pump(20, 16.7); window.__noDraw = false;
     ${GEAR_JS}
     const rd = R.renderer, gl = rd.getContext();
-    const glimpses = []; R.scene.traverse(o => { if (o.isInstancedMesh && o.material === vc && o.count > 0 && o.visible && !o.userData.gear) glimpses.push(o.count); });
+    const glimpses = []; R.scene.traverse(o => { if (o.isInstancedMesh && vc(o.material) && o.count > 0 && o.visible && !o.userData.gear) glimpses.push(o.count); });
     let black = 0, drawnGear = 0; const ob = rd.renderBufferDirect;
     rd.renderBufferDirect = function (c, s, geo, mat, obj) { if (obj.userData.gear) drawnGear++; return ob.apply(this, arguments); };
     try { rd.shadowMap.needsUpdate = true; rd.setRenderTarget(null); rd.render(R.scene, R.camera); } finally { rd.renderBufferDirect = ob; }
     const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
     for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] < 6) black++;
-    const bare = []; R.scene.traverse(o => { if (o.isInstancedMesh && o.material === vc && !o.instanceColor) bare.push(o.userData.gear ? 'gear' : o.name || 'other'); });
+    const bare = []; R.scene.traverse(o => { if (o.isInstancedMesh && vc(o.material) && !o.instanceColor) bare.push(o.userData.gear ? 'gear' : o.name || 'other'); });
     R.setFolkFar(34); window.__noDraw = true; __pump(5, 16.7);
     return { pieces: pieces.length, glimpses, drawnGear, black, share: +(black / (W * H)).toFixed(3), bare };
   })()`).catch(e => ({ thrown: String(e).slice(0, 400) }));

@@ -5,8 +5,9 @@
 // frames come quickly at, remember it for the next visit, and climb back when the machine has room to spare.
 // On a screen that shows a picture 60 times a second, a frame not ready in time is shown a sixtieth late and the one before it
 // twice: a stutter. The steps watched only the average frame (over 22 ms, under about 45 a second, was slow): a machine missing one
-// frame in four came at 21 ms on average, stuttered 15 times a second and was left so. The last two tests play a machine by frames as
-// such a screen shows them (`play60`): each frame's work (`work(pr)`, varying from frame to frame) rounded up to the next sixtieth.
+// frame in four came at 21 ms on average, stuttered 15 times a second and was left so. `play60` plays a machine by frames as such a
+// screen shows them: each frame's picture and work, varying from frame to frame, rounded up to the next sixtieth.
+// (edits141) The size follows the picture alone: a frame late because the game's own work took too long says nothing about it.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -29,12 +30,13 @@ async function world(ctx, { draw = false } = {}) {
   for (let k = 0; k < 60; k++) { await page.evaluate(() => window.__pump(20, 33)); if (await page.evaluate(() => !document.getElementById('hud').hidden && !!realmstead.player)) break; }
   return page;
 }
-// play n seconds of frames, each as long as ms(pixel ratio) says; returns the levels seen
-const play = (page, secs, f) => page.evaluate(([secs, f]) => {
+// play n seconds of frames, each as long as ms(pixel ratio) says, `own` ms of it the game's own work and `pic` of that its drawing
+// calls, through the chooser itself (`qualityTick`, once a frame in play); returns the levels seen
+const play = (page, secs, f, own = 6, pic = 3) => page.evaluate(([secs, f, own, pic]) => {
   const ms = new Function('pr', 'return ' + f), Q = realmstead.QUAL, seen = new Set([Q.lvl]); let t = 0;
-  while (t < secs * 1000) { const d = ms(realmstead.renderer.getPixelRatio()); window.__pump(1, d); t += d; seen.add(Q.lvl); }
-  return { lvl: Q.lvl, seen: [...seen].sort((a, b) => a - b), pr: realmstead.renderer.getPixelRatio(), ema: Q.ema };
-}, [secs, f]);
+  while (t < secs * 1000) { const d = ms(realmstead.POST.pr); realmstead.qualityTick(d, own, pic); t += d; seen.add(Q.lvl); }
+  return { lvl: Q.lvl, seen: [...seen].sort((a, b) => a - b), pr: realmstead.POST.pr, ema: Q.ema };
+}, [secs, f, own, pic]);
 
 test('a machine drawing 1 frame a second steps down to a size it can draw (frames over 250 ms count when they keep coming)', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await ctx.addInitScript(INIT);
@@ -53,11 +55,11 @@ test('a machine drawing 28 frames a second steps down until frames come in about
   // 36 ms at full size, 27.7 at 0.85, 20.7 at 0.7
   const r = await play(page, 90, '6+30*pr*pr');
   assert.ok(r.lvl >= 2 && r.lvl <= 3, 'settles where frames are quick: ' + JSON.stringify(r));
-  const saved = await page.evaluate(() => localStorage.getItem('realmstead.qual'));
-  assert.equal(saved, String(r.lvl), 'the level is remembered');
+  const saved = await page.evaluate(() => localStorage.getItem('realmstead.qual2'));
+  assert.equal(parseInt(saved), r.lvl, 'the level is remembered: ' + saved);
   await page.close();
   page = await world(ctx);
-  const at = await page.evaluate(() => ({ lvl: realmstead.QUAL.lvl, pr: realmstead.renderer.getPixelRatio() }));
+  const at = await page.evaluate(() => ({ lvl: realmstead.QUAL.lvl, pr: realmstead.POST.pr }));
   assert.equal(at.lvl, r.lvl, 'the next visit starts where the last one settled');
   assert.ok(Math.abs(at.pr - r.pr) < 1e-6, 'at that drawing size: ' + JSON.stringify(at));
   await ctx.close();
@@ -65,7 +67,7 @@ test('a machine drawing 28 frames a second steps down until frames come in about
 
 test('a machine with room to spare climbs back to full size from a remembered small one', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await ctx.addInitScript(INIT);
-  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual', '4'); } catch (e) { } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual2', '4,-1'); } catch (e) { } });
   const page = await world(ctx);
   assert.equal(await page.evaluate(() => realmstead.QUAL.lvl), 4);
   const r = await play(page, 120, '16.7');
@@ -92,27 +94,28 @@ test('the smallest size draws a whole picture', async () => {
   await ctx.close();
 });
 
-// play `secs` seconds on a 60 Hz screen: each frame's work is work(pixel ratio) times (1 + spread*u), u even in -1..1 from a fixed
-// sequence, shown at the next sixtieth; returns the level and the share of frames missed, over the whole run past `from` seconds
-// and over its last 30 s, and the share of the time spent at each level
-const play60 = (page, secs, work, spread, from = 20) => page.evaluate(([secs, work, spread, from]) => {
-  const W = new Function('pr', 'return ' + work), Q = realmstead.QUAL, V = 1000 / 60; let t = 0, s = 2463534242, n = 0, m = 0, nL = 0, mL = 0; const at = {};
+// play `secs` seconds on a 60 Hz screen: each frame's picture takes pic(pixel ratio) ms and the game's own work own() ms, side by side
+// as on a real machine (each times 1 + spread*u, u even in -1..1 from a fixed sequence), and the frame is shown at the first sixtieth
+// after both. Returns the level and the share of frames missed, over the whole run past `from` seconds and over its last 30 s, and the
+// share of the time spent at each level. `own` may use t (ms since the start)
+const play60 = (page, secs, pic, own, spread, from = 20) => page.evaluate(([secs, pic, own, spread, from]) => {
+  const P = new Function('pr', 'return ' + pic), O = new Function('t', 'return ' + own), Q = realmstead.QUAL, V = 1000 / 60; let t = 0, s = 2463534242, n = 0, m = 0, nL = 0, mL = 0; const at = {};
   const u = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967295 * 2 - 1; };
   while (t < secs * 1000) {
-    const w = W(realmstead.renderer.getPixelRatio()) * (1 + spread * u()), d = Math.ceil(w / V - 1e-9) * V;
-    window.__pump(1, d); t += d; at[Q.lvl] = (at[Q.lvl] || 0) + d;
+    const g = P(realmstead.POST.pr) * (1 + spread * u()), o = O(t) * (1 + spread * u()), d = Math.ceil(Math.max(g, o + 1.5) / V - 1e-9) * V;
+    realmstead.qualityTick(d, o, Math.min(o, 4)); t += d; at[Q.lvl] = (at[Q.lvl] || 0) + d;
     if (t > from * 1000) { n++; if (d > 1.5 * V) m++; }
     if (t > (secs - 30) * 1000) { nL++; if (d > 1.5 * V) mL++; }
   }
   for (const k in at) at[k] = +(at[k] / t).toFixed(3);
-  return { lvl: Q.lvl, missed: +(m / n).toFixed(4), missedLast: +(mL / nL).toFixed(4), at, pr: realmstead.renderer.getPixelRatio(), ema: +Q.ema.toFixed(1) };
-}, [secs, work, spread, from]);
+  return { lvl: Q.lvl, missed: +(m / n).toFixed(4), missedLast: +(mL / nL).toFixed(4), at, pr: realmstead.POST.pr, ema: +Q.ema.toFixed(1) };
+}, [secs, pic, own, spread, from]);
 
 test('a machine missing one frame in four steps down until its frames fit the screen, and no further', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await ctx.addInitScript(INIT);
   const page = await world(ctx);
   // 15 ms on average at full size (11 to 19, a frame in four over 16.7: 21 ms on average as shown), 12.5 at 0.85 (never over 15.6)
-  const r = await play60(page, 100, '6+9*pr*pr', 0.25);
+  const r = await play60(page, 100, '6+9*pr*pr', '6', 0.25);
   console.log(JSON.stringify(r));
   assert.ok(r.missed < 0.06, 'few frames missed once settled: ' + JSON.stringify(r));
   assert.ok(r.missedLast < 0.05, 'few frames missed in the last 30 s: ' + JSON.stringify(r));
@@ -124,10 +127,89 @@ test('a machine missing one frame in four steps down until its frames fit the sc
 test('frames that miss whatever the drawing size do not keep it down', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await ctx.addInitScript(INIT);
   const page = await world(ctx);
-  // the frames' work does not shrink with the drawing size (the game's own work, not the graphics card's): a frame in four missed
-  const r = await play60(page, 100, '15', 0.25);
+  // what the frames wait for does not shrink with the drawing size, nor is it the game's own work: a frame in four missed
+  const r = await play60(page, 100, '15', '6', 0.25);
   console.log(JSON.stringify(r));
   assert.ok(r.at[0] >= 0.8, 'at full size most of the time: ' + JSON.stringify(r));
+  assert.deepEqual(page.errs, []);
+  await ctx.close();
+});
+
+// (edits141) The owner's own laptop (an Apple M1, 1600x902 at 1.8 pixels to one, playing on 22 December; the live page's frame
+// reports, a line every 30 s of play): the median and the slowest tenth of the game's own work each half minute, in ms. Its card
+// drew the opening in under 13 ms at 1.05 pixels to one (level 2), yet the late frames of the game's own work were taken for the
+// card's: over that session the picture sank to 0.5 of a pixel, 800x451 stretched over the screen, and stayed there, and the late
+// frames went on, for they were never the picture's.
+const M1 = [[9.7, 12.5], [7.4, 10], [8.9, 12.9], [7.9, 10.6], [7.3, 12.1], [9.8, 13.7], [9.6, 14.8], [8.2, 11.2], [7.1, 9.8], [7.7, 11.2], [9.9, 13.4], [10.7, 15.3],
+  [11.6, 14], [12.6, 14.4], [12.4, 15.4], [11.1, 13.7], [10.6, 15], [12.5, 15.6], [13.3, 16.5], [13.5, 16.4], [12.9, 15.6], [9.7, 14.9], [13.3, 15.9], [8.3, 13], [8.1, 10.7],
+  [10.8, 13.7], [11.5, 15.1], [11.3, 14.1], [12.1, 16.4], [9.1, 12.1], [9.4, 13.7], [11.2, 14.5], [13.7, 17.2], [14.9, 17.9], [15.3, 18.1], [16.7, 19.6], [13.7, 18.3],
+  [8.7, 12.6], [12.8, 17.4], [15, 18.7], [16.5, 19.9], [14.7, 19.3], [11.2, 16.1], [15.3, 18.7], [15.7, 18.2], [16.9, 20.1]];
+// played back: the picture takes 5+6*pr*pr ms (11.6 at 1.05, 14.8 at 1.28), a tenth more or less; the game's own work comes in spells, as
+// it did there (3 s in 15 at the slowest tenth: a town coming into view; else at the median), each frame a seventh more or less
+const replay = (page, R, half) => page.evaluate(([R, half]) => {
+  const Q = realmstead.QUAL, V = 1000 / 60, at = {}; let t = 0, s = 2463534242, n = 0, late = 0, worst = 0;
+  const u = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967295 * 2 - 1; };
+  while (t < R.length * half) {
+    const [c, c9] = R[Math.min(R.length - 1, Math.floor(t / half))], own = (t % 15000 < 3000 ? c9 : c) * (1 + 0.14 * u()), pr = realmstead.POST.pr;
+    const g = (5 + 6 * pr * pr) * (1 + 0.1 * u()), d = Math.ceil(Math.max(g, own + 1.5) / V - 1e-9) * V;
+    realmstead.qualityTick(d, own, Math.min(own, 4.5)); t += d; n++; if (d > 1.5 * V) late++; at[Q.lvl] = (at[Q.lvl] || 0) + d; worst = Math.max(worst, Q.lvl);
+  }
+  for (const k in at) at[k] = +(at[k] / t).toFixed(3);
+  return { lvl: Q.lvl, at, worst, late: +(late / n).toFixed(3), pr: +realmstead.POST.pr.toFixed(3) };
+}, [R, half]);
+
+test('a laptop whose late frames are the game’s own work keeps the picture its card can draw (the owner’s session, played back)', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 902 }, deviceScaleFactor: 1.8 }); await ctx.addInitScript(INIT);
+  const page = await world(ctx);
+  // timed behind the loading card as on that laptop: level 2
+  const b = await page.evaluate(() => realmstead.qualBench(l => { const pr = 1.5 * realmstead.QUAL.steps[l][0]; return 5 + 6 * pr * pr; }));
+  assert.equal(b, 2, 'the laptop starts at level 2');
+  const r = await replay(page, M1, 30000);
+  console.log(JSON.stringify(r));
+  const sharp = [0, 1, 2].reduce((a, k) => a + (r.at[k] || 0), 0);
+  assert.ok(r.late > 0.1, 'the game’s own work makes frames late, as it did there: ' + JSON.stringify(r));
+  assert.ok(sharp > 0.9, 'as sharp as its card can draw nearly all of the time: ' + JSON.stringify(r));
+  assert.ok(r.worst <= 3, 'never far under it: ' + JSON.stringify(r));
+  assert.deepEqual(page.errs, []);
+  await ctx.close();
+});
+
+test('a picture too heavy for the card is still made smaller while the game’s own work is long too', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await ctx.addInitScript(INIT);
+  const page = await world(ctx);
+  // 25 ms at full size, 16.5 at 0.7; the game's own work 12, over 13.7 in one frame of five
+  const r = await play60(page, 100, '9+16*pr*pr', '12', 0.2);
+  console.log(JSON.stringify(r));
+  assert.ok(r.lvl >= 2 && r.lvl <= 4, 'steps down until the picture fits: ' + JSON.stringify(r));
+  assert.ok(r.missedLast < 0.06, 'and its frames come in time: ' + JSON.stringify(r));
+  await ctx.close();
+});
+
+test('a page kept waiting in its drawing calls is waiting for the card: the picture is made smaller', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await ctx.addInitScript(INIT);
+  const page = await world(ctx);
+  // the card's time is spent inside the page's own frame: 5 ms of work and 26 ms of drawing at full size, 10.7 at 0.55
+  const r = await page.evaluate(() => { const Q = realmstead.QUAL, V = 1000 / 60; let t = 0;
+    while (t < 90000) { const pr = realmstead.POST.pr, pic = 4 + 22 * pr * pr, d = Math.ceil((5 + pic) / V) * V; realmstead.qualityTick(d, 5 + pic, pic); t += d; }
+    return { lvl: Q.lvl, pr: realmstead.POST.pr, ema: Q.ema }; });
+  assert.ok(r.lvl >= 3 && r.ema < 17, 'steps down until its frames come in time: ' + JSON.stringify(r));
+  await ctx.close();
+});
+
+test('every frame tells the chooser its own work and its drawing time', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await ctx.addInitScript(INIT);
+  const page = await world(ctx);
+  const r = await page.evaluate(() => { const Q = realmstead.QUAL, burn = ms => { const t = performance.now(); while (performance.now() - t < ms); }, out = {};
+    window.__pump(4, 16.7); out.own0 = Q.own; out.pic0 = Q.pic;
+    // 40 ms of the game's own work outside the drawing, once a frame
+    const o = document.getElementById; let k = true; document.getElementById = function (i) { if (k) { k = false; burn(40); } return o.call(this, i); };
+    window.__pump(1, 16.7); out.own1 = Q.own; out.pic1 = Q.pic; document.getElementById = o;
+    // 40 ms inside the drawing
+    const rr = realmstead.renderer.render; window.__noDraw = false; k = true; realmstead.renderer.render = function () { if (k) { k = false; burn(40); } }; window.__pump(1, 16.7); out.own2 = Q.own; out.pic2 = Q.pic; realmstead.renderer.render = rr; window.__noDraw = true;
+    return out; });
+  console.log(JSON.stringify(r));
+  assert.ok(r.own1 > 39 && r.pic1 < 20, 'work outside the drawing is the game’s own: ' + JSON.stringify(r));
+  assert.ok(r.own2 > 39 && r.pic2 > 39, 'time in the drawing is told apart: ' + JSON.stringify(r));
   assert.deepEqual(page.errs, []);
   await ctx.close();
 });

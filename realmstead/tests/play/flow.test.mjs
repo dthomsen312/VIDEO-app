@@ -46,9 +46,10 @@ test("a river's ripples run downstream with its current, at its pace", { timeout
     const R = realmstead, P = R.player, gl = R.renderer.getContext(), M = R.WATR.mat;
     // the water drawn as its ripples alone (the slope of its surface as colour: no bed, bank or shade in the picture), by
     // its own last line swapped for that view while the test looks
-    const END = 'gl_FragColor=vec4(sqrt(max(col,0.0)),1.0); }', fs = M.fragmentShader;
-    if (!fs.includes(END)) return { noend: true };
-    M.fragmentShader = fs.replace(END, 'gl_FragColor=vec4(N.x*1.6+0.5,N.z*1.6+0.5,0.5,1.0); }'); M.needsUpdate = true;
+    // (its fourth channel, how much of the water counts as moving by itself, left as the game has it: edits142)
+    const END = /gl_FragColor=vec4\(sqrt\(max\(col,0\.0\)\),([0-9.]+)\); \}/, fs = M.fragmentShader;
+    if (!END.test(fs)) return { noend: true };
+    M.fragmentShader = fs.replace(END, 'gl_FragColor=vec4(N.x*1.6+0.5,N.z*1.6+0.5,0.5,$1); }'); M.needsUpdate = true;
     // you on the bank, the battle map's camera 10 m over the river
     let bx = sp.x, bz = sp.z; for (let d = 8; d < 80; d += 2) { const x = sp.x - sp.f.dz * d, z = sp.z + sp.f.dx * d; if (R.groundAt(x, z) > 0.5) { bx = x; bz = z; break; } }
     P.x = bx; P.z = bz; P.y = R.groundAt(bx, bz) + 0.05; P.vy = 0;
@@ -85,6 +86,32 @@ test("a river's ripples run downstream with its current, at its pace", { timeout
   // (each pair: the ripples laid on themselves moved by the current's own step, give or take a third of it)
   const good = r.best.filter(b => Math.hypot(b.sx - r.expect[0], b.sy - r.expect[1]) <= Math.max(2, L / 3)).length;
   assert.ok(good >= 3, `the ripples move with the current (${good} of 4 pictures): ` + JSON.stringify(r));
+});
+
+// (edits142: the picture is gathered over frames, each frame laid on the ones before it; what moves by itself would be smoothed away)
+test("a running river's ripples are as clear as with its water held still", { timeout: 600000 }, async () => {
+  assert.ok(SPOT, 'a wide river near the start');
+  const r = await page.evaluate(async sp => {
+    const R = realmstead, P = R.player, gl = R.renderer.getContext(), Q = R.QUAL;
+    let bx = sp.x, bz = sp.z; for (let d = 8; d < 80; d += 2) { const x = sp.x - sp.f.dz * d, z = sp.z + sp.f.dx * d; if (R.groundAt(x, z) > 0.5) { bx = x; bz = z; break; } }
+    const orig = R.renderer.render.bind(R.renderer);
+    R.renderer.render = (sc, cam) => { if (sc === R.WATR.scene && window.__wt !== undefined) R.WATR.U.uT.value = window.__wt; return orig(sc, cam); };
+    Object.assign(R.BM, { open: true, cx: sp.x, cz: sp.z, h: 10 }); Q.lvl = 0; Q.block = 1e9; Q.clock = 0; R.applyQuality();
+    R.setTime(Math.floor(R.time) + 0.3); const w = R.weather; w.kind = 'clear'; w.until = R.time + 1; w.amt = 0;
+    const hold = () => { P.x = bx; P.z = bz; P.y = R.groundAt(bx, bz) + 0.05; P.vy = 0; };
+    for (let i = 0; i < 60; i++) { hold(); __pump(1, 16.7); }
+    const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, x0 = Math.floor(W * 0.3), x1 = Math.floor(W * 0.7), y0 = Math.floor(H * 0.3), y1 = Math.floor(H * 0.7);
+    const shot = at => { R.POST.reset = true; window.__noDraw = false; for (let i = 39; i >= 0; i--) { hold(); window.__wt = at(i); __pump(1, 16.7); } window.__noDraw = true;
+      const px = new Uint8Array(W * H * 4), L = new Float32Array(W * H); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let i = 0; i < W * H; i++) L[i] = 0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2]; return L; };
+    // how much the light changes from each pixel to the next, over the middle, and how far two pictures are apart
+    const edge = L => { let e = 0, n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; e += Math.abs(L[i] - L[i + 1]) + Math.abs(L[i] - L[i + W]); n++; } return e / n; };
+    const diff = (A, B) => { let e = 0, n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; e += Math.abs(A[i] - B[i]); n++; } return e / n; };
+    const out = []; for (const t of [100, 101.1]) { const run = shot(i => t - i / 60), still = shot(() => t); out.push({ run: +edge(run).toFixed(2), still: +edge(still).toFixed(2), share: +(edge(run) / edge(still)).toFixed(3), apart: +diff(run, still).toFixed(2) }); }
+    R.renderer.render = orig; delete window.__wt; R.BM.open = false; return out;
+  }, SPOT);
+  console.log(JSON.stringify(r));
+  for (const o of r) assert.ok(o.still > 1 && o.share > 0.8, 'the running ripples keep their edges: ' + JSON.stringify(r));
+  assert.deepEqual(errors, []);
 });
 
 test('where a river runs out into still water its current runs on into it and dies away; open still water has none', { timeout: 600000 }, async () => {
