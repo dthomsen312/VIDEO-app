@@ -773,13 +773,13 @@ const TOON_GRAD=(()=>{ const v=[78,128,182,224], d=new Uint8Array(16); v.forEach
 // air between you and the hills taking on the colour of the sky and the glow of the sun.
 // Pictures: Quaternius (Stylized Nature, Medieval Village), Poly Haven, ambientCG. All CC0.
 const TMEAN=[[0.1269, 0.1626, 0.0308], [0.2512, 0.151, 0.0837], [0.2967, 0.2525, 0.1192], [0.0821, 0.0763, 0.063], [0.2307, 0.1757, 0.1089], [0.7401, 0.8639, 0.989], [0.2006, 0.1759, 0.1378], [0.3066, 0.2794, 0.2342], [0.2983, 0.242, 0.1834], [0.2514, 0.1974, 0.1399], [0.4352, 0.3491, 0.2162], [0.4569, 0.0894, 0.0262], [0.2823, 0.1397, 0.0501], [0.0938, 0.084, 0.0705]];
-const TEXU={tA:{value:null},tN:{value:null},tL:{value:null},tB:{value:null},tBn:{value:null},tW:{value:null},tC:{value:null},tMean:{value:TMEAN.map(m=>new THREE.Vector3(m[0],m[1],m[2]))},
+const TEXU={tA:{value:null},tN:{value:null},tL:{value:null},tB:{value:null},tBn:{value:null},tW:{value:null},tC:{value:null},tC2:{value:null},tMean:{value:TMEAN.map(m=>new THREE.Vector3(m[0],m[1],m[2]))},
   uSunD:{value:new THREE.Vector3(0.4,0.7,0.3)},uSunC:{value:new THREE.Color(1,0.9,0.7)},uHaze:{value:new THREE.Vector4(40,0.0011,0.006,1)},uWin:{value:0},uFrame:{value:0}};
 const ART={n:0,need:9,ready:false,err:null};
 function texArr(d,w,h,n,o){ const t=new THREE.DataTexture2DArray(d,w,h,n); t.format=THREE.RGBAFormat; t.type=THREE.UnsignedByteType; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=w>1?THREE.LinearMipmapLinearFilter:THREE.LinearFilter; t.generateMipmaps=w>1; t.anisotropy=w>1?6:1; t.needsUpdate=true; if(w>1) t.onUpdate=()=>{ t.image.data=null; }; return t; }
 { const one=(n,f)=>{ const d=new Uint8Array(n*4); for(let i=0;i<n;i++) d.set(f(i),i*4); return texArr(d,1,1,n); };
   TEXU.tA.value=one(14,i=>TMEAN[i].map(v=>Math.round(Math.sqrt(v)*255)).concat(255)); TEXU.tN.value=one(14,()=>[128,128,128,255]); TEXU.tL.value=one(13,()=>[200,200,200,255]); TEXU.tB.value=one(5,()=>[110,85,65,255]); TEXU.tBn.value=one(5,()=>[128,128,255,255]);
-  const flat2=(r,g,b)=>{ const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1,THREE.RGBAFormat); t.needsUpdate=true; return t; }; TEXU.tW.value=flat2(128,128,128); TEXU.tC.value=flat2(200,0,0); }
+  const flat2=(r,g,b)=>{ const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1,THREE.RGBAFormat); t.needsUpdate=true; return t; }; TEXU.tW.value=flat2(128,128,128); TEXU.tC.value=TEXU.tC2.value=new THREE.DataTexture(new Uint8Array(4),1,1,THREE.RGBAFormat); TEXU.tC.value.needsUpdate=true; }
 // a file of the art, asked for again after 1.5, 3, 4.5 and 6 s if it does not come (a new query each time, so nothing
 // on the way hands back the failure again)
 function artGet(u,take,k=0){
@@ -797,7 +797,7 @@ function artLoad(){
     strip('groundn.jpg',512,14).then(t=>{ TEXU.tN.value=t; }),
     Promise.all([pic('leaf.jpg'),pic('leafa.jpg')]).then(([a,b])=>{ const o=new Uint8Array(512*512*4*13); cut(a,512,13,o,0); cut(b,512,13,o,0,true); const t=texArr(o,512,512,13); t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.anisotropy=4; TEXU.tL.value=t; }),
     strip('bark.jpg',512,5).then(t=>{ TEXU.tB.value=t; }), strip('barkn.jpg',512,5).then(t=>{ TEXU.tBn.value=t; }),
-    flat('waves.jpg').then(t=>{ TEXU.tW.value=t; }), flat('clouds.jpg',true).then(t=>{ t.generateMipmaps=false; t.minFilter=THREE.LinearFilter; TEXU.tC.value=t; })
+    flat('waves.jpg').then(t=>{ TEXU.tW.value=t; }), pic('cloudn.webp').then(cloudInit)
   ]).catch(e=>{ ART.err=e; console.error(e); }).then(()=>{ ART.ready=true; artBar(); });
 }
 function artBar(){ const e=document.getElementById('artbar'); if(!e) return; e.firstElementChild.style.width=Math.round(100*Math.min(1,ART.n/ART.need))+'%'; if(ART.ready) setTimeout(()=>{ const s=document.getElementById('artload'); if(s){ s.classList.add('done'); setTimeout(()=>s.remove(),900); } },250); }
@@ -1830,8 +1830,8 @@ function updateSeason(){
 function hourNow(){ return (((running?time:0.385)%1)*24+6)%24; }
 const RISE=[5.8,5.0,6.3,7.4], SET=[19.6,21.0,18.4,16.9];
 // sun elevation: -1..1, positive in daytime
-function sunElev(){
-  const h=hourNow(), s=SB.s, rise=RISE[s], set=SET[s];
+function sunElev(h0){
+  const h=h0===undefined?hourNow():h0, s=SB.s, rise=RISE[s], set=SET[s];
   if(h>=rise&&h<=set) return Math.sin((h-rise)/(set-rise)*Math.PI);
   const nightLen=24-(set-rise), into=(h>set?h-set:h+24-set)/nightLen;
   return -Math.sin(into*Math.PI);
@@ -2031,22 +2031,116 @@ function resize(){ const w=window.innerWidth,h=window.innerHeight,d=window.devic
 window.addEventListener('resize',resize); resize();
 
 // sky dome with gradient, sun, moon and stars
-const skyU={top:{value:new THREE.Color()},hor:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color()},moonDir:{value:new THREE.Vector3(0,-1,0)},moonAmt:{value:0},uTime:{value:0},sunLin:{value:new THREE.Color(1,0.9,0.7)},tC:TEXU.tC,cloudCol:{value:new THREE.Color(1,1,1)},cloudAmt:{value:0.6}};
+const skyU={top:{value:new THREE.Color()},hor:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color()},moonDir:{value:new THREE.Vector3(0,-1,0)},moonAmt:{value:0},uTime:{value:0},sunLin:{value:new THREE.Color(1,0.9,0.7)},tC:TEXU.tC,tC2:TEXU.tC2,tN:{value:null},uCk:{value:1},uCL:{value:new THREE.Color(1,1,1)},cloudCol:{value:new THREE.Color(1,1,1)},cloudAmt:{value:0.6}};
+const CLOUD_GLSL=`#define CMV 0.7
+#define SF 0.08
+// ---------- the clouds: heaps of real depth over a curved land, their light worked out along the sun's own way through them ----------
+// A map of the whole sky by direction: along it the way round, up it a power of the height (more of it near the horizon,
+// where most of the sky you see is). r: how much of the sun's light comes through to you (root of half of it), g: how much
+// of the sky's (root), b: how clear the air is before it, a: how much of the sky behind it hides.
+precision highp sampler3D;
+uniform sampler3D tN,tR; uniform vec3 uL; uniform vec2 uCov,uRes; uniform float uEv,uHz;
+const float CR=1400.0, CLO=1.2, CHI=2.75;   // km: the land's bend, the clouds' feet and the highest tops
+vec3 mapDir(vec2 uv){ float sy=pow(uv.y,1.0/CMV), c=sqrt(max(0.0,1.0-sy*sy)), az=uv.x*6.2831853; return vec3(cos(az)*c,sy,sin(az)*c); }
+float shell(float sy,float h){ return sqrt(CR*CR*sy*sy+2.0*CR*h+h*h)-CR*sy; }
+float hAt(vec3 p){ return length(vec3(p.x,p.y+CR,p.z))-CR; }
+// the noise between its points, round and not in flat facets
+vec2 tn(vec3 p){ p=p*64.0+0.5; vec3 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); return textureLod(tN,(i+f-0.5)/64.0,0.0).rg; }
+// where air rises, over a land of 38 km that repeats: 1 and more in the heart of a heap, 0 and less between them
+float rise(vec2 q){ q=q/38.0*256.0+0.5; vec2 i=floor(q), f=q-i; f=f*f*(3.0-2.0*f); return (textureLod(tR,vec3((i+f-0.5)/256.0,uEv),0.0).r-uCov.x)/uCov.y; }
+// how far inside a cloud a place is (under 0: outside, about how far off). A heap: its foot flat, its body round, taller
+// where more air rises; its sides billows as big as a hill, on them smaller ones, its edges ragged (a near one more so)
+float dens(vec3 p,float hk,float fine){
+  float w=rise(p.xz); if(w<-0.75) return (w+0.65)*3.0;
+  float hi=0.24+0.76*smoothstep(-0.1,1.1,w), y=clamp(hk/hi,0.0,2.0), o=1.0-min(w,1.0), d=(1.0-sqrt(o*o+y*y))*0.80; if(d<-0.75) return d;
+  d+=(tn(p/vec3(3.7,3.4,3.7)+vec3(0.0,uEv,0.0)).r-0.62)*0.90; if(d<-0.42) return d;
+  d+=(tn(p/1.6+vec3(0.4,uEv*1.6,0.1)).r-0.60)*0.70; d=min(d,(hk+0.012)*14.0);
+  if(d<-0.12||fine<0.5) return d;
+  float e=tn(p/0.71+vec3(uEv*2.0,0.0,0.3)).g; if(fine>1.5) e=e*0.6+tn(p/0.29+vec3(0.3,uEv*3.0,0.0)).g*0.4;
+  return d-(0.86-e)*0.42; }
+float hg(float c,float g){ float g2=g*g; return (1.0-g2)/pow(max(1.0+g2-2.0*g*c,1e-4),1.5); }
+#define DN(x) min((x)*3.6,1.0)
+vec4 march(vec3 d,float j){
+  float t0=shell(d.y,CLO), t1=min(shell(d.y,CHI),t0+70.0), Tr=1.0, S=0.0, A=0.0, D=0.0, c=dot(d,uL), E=0.0, up=0.0; const float K=13.0;
+  float mn=0.012+t0*0.0020, t=t0+mn*j, xa=-1.0, pd=mn, near=0.0, lit=0.0, fine=t0<16.0?2.0:1.0;
+  // light turned aside many times: each bounce weaker, more even, and less stopped
+  float p0=mix(hg(c,0.70),hg(c,-0.18),0.40), p1=mix(hg(c,0.36),1.0,0.45);
+  for(int i=0;i<420;i++){ if(t>t1||Tr<0.02) break;
+    vec3 p=d*t; float h=(hAt(p)-CLO)/(CHI-CLO), x=dens(p,h,fine);
+    // come upon in a long step: back to where it was not yet, and in by short ones
+    if(x>0.0&&xa<=0.0&&pd>mn*1.5){ near=ceil(pd/mn)+1.0; t-=pd-mn; pd=mn; continue; }
+    // the light here: how much cloud stands between it and the sun (worked out afresh every other step)
+    if(x>0.0&&(xa<=0.0||lit<0.5)){ lit=1.0; float tau=0.0, s=0.04, lq=0.0; for(int k=0;k<6;k++){ vec3 q=p+uL*(lq+s*0.5); float hq=(hAt(q)-CLO)/(CHI-CLO); if(hq>1.0||hq<0.0) break; tau+=clamp(dens(q,hq,k<2?fine:0.0)*3.6-(k<2?0.0:0.4),0.0,1.0)*s; lq+=s; s*=1.9; }
+      tau*=K; E=p0*exp(-tau)*0.62+p1*exp(-tau*0.30)*0.32+exp(-tau*0.08)*0.13; up=mix(0.38,1.0,smoothstep(0.0,0.7,h)); } else lit=0.0;
+    // what lies between the place before and this one (its edge met part of the way)
+    float m=0.0; if(x>0.0) m=xa>0.0?0.5*(DN(xa)+DN(x))*pd:0.5*DN(x)*pd*x/(x-xa); else if(xa>0.0) m=0.5*DN(xa)*pd*xa/(xa-x);
+    if(m>0.0){ float a=1.0-exp(-m*K); S+=Tr*a*E; A+=Tr*a*up; D+=Tr*a*t; Tr*=1.0-a; }
+    float ds=x>0.0?mn*(1.0+(1.0-Tr)*2.0):clamp(-x*SF,mn,0.5+t*0.012); if(near>0.0){ near-=1.0; ds=min(ds,mn); }
+    xa=x; pd=ds; t+=ds; }
+  float al=1.0-Tr; if(al<0.004) return vec4(0.7,1.0,1.0,0.0);
+  S/=al; A/=al; D/=al; return vec4(sqrt(clamp(S*0.5,0.0,1.0)),sqrt(clamp(A,0.0,1.0)),exp(-D/uHz),min(1.0,al*1.022)); }
+void main(){ vec2 g=gl_FragCoord.xy; float j=fract(52.9829189*fract(dot(g,vec2(0.06711056,0.00583715)))); gl_FragColor=march(mapDir(g/uRes),j); }`;
+// ---------- the clouds (edits146): a map of the whole sky by direction (clouds.glsl), drawn afresh a narrow strip a frame ----------
+// The sky and the water's picture of it look the map up. Three maps go round: one fades into the next (`k`) while the one
+// after it is drawn, `w` columns a frame, so the clouds change shape and light with no frame that pays for it. Each map is
+// drawn for where the sun will be while it is seen (`lead`: two passes on). When the hour jumps (a night's sleep) the strips are wide
+// until the light has followed. A small map stands in until the first is drawn. A slow machine's maps are half as fine.
+const CLD={ok:false,W:4096,H:1024,w:4,x:0,n:0,k:1,t:0,did:0,fast:0,p:null,q:null,r:null,mat:null,lead:0.05,tm:null,
+  L:new THREE.Vector3(0,1,0),pL:new THREE.Vector3(0,1,0),qL:new THREE.Vector3(0,1,0),shown:new THREE.Vector3(0,1,0),want:new THREE.Vector3(0,1,0),
+  U:{tN:{value:null},tR:{value:null},uL:{value:new THREE.Vector3(0,1,0)},uCov:{value:new THREE.Vector2(0.70,0.26)},uEv:{value:0},uHz:{value:46},uRes:{value:new THREE.Vector2(4096,1024)}}};
+const cloudRT=(w,h)=>{ const t=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,wrapT:THREE.ClampToEdgeWrapping,format:THREE.RGBAFormat,type:THREE.UnsignedByteType,depthBuffer:false,stencilBuffer:false}); t.scissorTest=true; return t; };
+// the noise's picture (art-tools/clouds.py) as what it holds: two cubes of 64 a side, and sixteen layers of 256 by 256
+function cloudInit(b){ const C=CLD; if(!renderer.capabilities.isWebGL2) return;
+  const c=document.createElement('canvas'); c.width=512; c.height=3072; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(b,0,0,512,3072); const d=g.getImageData(0,0,512,3072).data, o=new Uint8Array(64*64*64*2), q=new Uint8Array(256*256*16), K=512*512*4;
+  for(let z=0,k=0;z<64;z++) for(let y=0;y<64;y++){ let i=(((z>>3)*64+y)*512+(z&7)*64)*4; for(let x=0;x<64;x++,i+=4){ o[k++]=d[i]; o[k++]=d[i+K]; } }
+  for(let z=0,k=0;z<16;z++) for(let y=0;y<256;y++){ let i=((1024+(z>>1)*256+y)*512+(z&1)*256)*4; for(let x=0;x<256;x++,i+=4) q[k++]=d[i]; }
+  const cube=(a,w,n,f,i)=>{ const t=new THREE.DataTexture3D(a,w,w,n); t.format=f; t.internalFormat=i; t.type=THREE.UnsignedByteType; t.minFilter=t.magFilter=THREE.LinearFilter; t.wrapS=t.wrapT=t.wrapR=THREE.RepeatWrapping; t.unpackAlignment=1; t.needsUpdate=true; return t; };
+  C.U.tN.value=cube(o,64,64,THREE.RGFormat,'RG8'); C.U.tR.value=cube(q,256,16,THREE.RedFormat,'R8');
+  C.mat=new THREE.ShaderMaterial({uniforms:C.U,depthTest:false,depthWrite:false,vertexShader:'void main(){ gl_Position=vec4(position.xy,0.0,1.0); }',fragmentShader:CLOUD_GLSL});
+  cloudPass(); const s=cloudRT(512,128); C.U.uRes.value.set(512,128); s.scissorTest=false; const rt=renderer.getRenderTarget(); fxPass(C.mat,s); renderer.setRenderTarget(rt);
+  C.p=C.q=s; C.pL.copy(C.L); C.qL.copy(C.L); C.fast=2; C.ok=true; cloudPass(); cloudShow(); }
+// where the light on the clouds comes from `ahead` days on, in the map's own turn (the whole sky goes slowly round): the
+// sun until it is well under the land, for up there it shines on, then the moon
+function cloudLight(ahead,out){ const h=(hourNow()+ahead*24)%24, el=sunElev(h), az=(h-6)/12*Math.PI; out.set(Math.cos(az),el*(1-0.3*el*el),0.35); if(el<-0.155) out.set(-out.x,-out.y,-0.3);
+  const a=Math.atan2(out.z,out.x)+skyU.uTime.value*0.00035*2*Math.PI, c=Math.hypot(out.x,out.z); return out.set(Math.cos(a)*c,out.y,Math.sin(a)*c).normalize(); }
+// a new map begun: all it is drawn with held still until it is whole
+function cloudPass(){ const C=CLD, U=C.U, a=skyU.cloudAmt.value; if(C.tm!==null){ const d=time-C.tm; if(d>0&&d<0.05) C.lead=C.lead*0.5+d; } C.tm=time;
+  cloudLight(C.lead,C.L); U.uL.value.copy(C.L); U.uEv.value=C.t*2.2e-4; U.uCov.value.set(lerp(0.70,0.15,smooth(0.45,0.9,a)),0.26); const f=QUAL.lvl<3?2:1; C.W=2048*f; C.H=512*f; C.w=f>1?4:3; U.uRes.value.set(C.W,C.H); C.x=0;
+  if(!C.r||C.r.width!==C.W){ if(C.r) C.r.dispose(); C.r=cloudRT(C.W,C.H); } }
+function cloudShow(){ const C=CLD; TEXU.tC.value=C.p.texture; TEXU.tC2.value=C.q.texture; skyU.uCk.value=C.k; C.shown.copy(C.pL).lerp(C.qL,C.k).normalize(); }
+function cloudTick(dt){ const C=CLD; C.did=0;
+  // its colour: gold and then red as the sun goes down, and for a while after it has gone; at night the moon's
+  { const el=sunElev(), L=LOOK, lo=1-smooth(0.05,0.85,el), re=smooth(0.08,-0.12,el), wk=(1-weather.amt*0.85)*0.42, s=smooth(-0.15,0.10,el)*L.sun*wk, m=smooth(-0.16,-0.26,el)*L.moon*wk, V=skyU.uCL.value;
+    if(el>-0.155) V.setRGB(lerp(L.sunC[0],L.lowC[0],lo)*s,lerp(L.sunC[1],L.lowC[1],lo)*(1-0.3*re)*s,lerp(L.sunC[2],L.lowC[2],lo)*(1-0.2*re)*s); else V.setRGB(L.moonC[0]*m,L.moonC[1]*m,L.moonC[2]*m); }
+  if(!C.ok) return; C.t+=Math.min(dt||0,0.1); cloudLight(C.lead,C.want);
+  if(C.x>=C.W&&C.k>=1){ const old=C.p; C.p=C.q; C.q=C.r; C.pL.copy(C.qL); C.qL.copy(C.L); C.r=old!==C.p?old:null; C.k=0; C.n++; if(C.fast) C.fast--; cloudPass(); }
+  else if(C.L.dot(C.want)<0.94){ C.fast=2; cloudPass(); }
+  const w=C.fast?C.w*8:C.w; if(C.x<C.W){ C.r.scissor.set(C.x,0,Math.min(w,C.W-C.x),C.H); fxPass(C.mat,C.r); C.did=Math.min(w,C.W-C.x)*C.H; C.x+=w; }
+  C.k=Math.min(1,C.k+w/C.W); cloudShow(); }
+skyU.tN=CLD.U.tN;
 const sky=new THREE.Mesh(new THREE.SphereGeometry(600,32,16),new THREE.ShaderMaterial({
   uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
   vertexShader:'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   // gradient sky, sun glow, moon disc, and wispy high clouds drifting on the wind
-  fragmentShader:`uniform vec3 top,hor,sunCol,sunDir,moonDir,cloudCol,sunLin; uniform float moonAmt,uTime,cloudAmt; uniform sampler2D tC; varying vec3 vP;
+  fragmentShader:(renderer.capabilities.isWebGL2?'#define DEEP\nprecision highp sampler3D;\nuniform sampler3D tN;\n':'')+`uniform vec3 top,hor,sunCol,sunDir,moonDir,cloudCol,sunLin,uCL; uniform float moonAmt,uTime,cloudAmt,uCk; uniform sampler2D tC,tC2; varying vec3 vP;
+#define CMV 0.7
+vec4 cloudMap(vec3 d,float turn){ vec2 uv=vec2(atan(d.z,d.x)*0.15915494+turn,pow(max(d.y,0.0),CMV)); return mix(texture2D(tC,uv),texture2D(tC2,uv),uCk); }
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+vec2(1.0,1.0)),f.x),f.y); }
 float fb(vec2 p){ float t=0.0, a=0.5; for(int i=0;i<5;i++){ t+=vn(p)*a; p=p*2.07+vec2(1.7,9.2); a*=0.5; } return t; }
 void main(){ vec3 d=normalize(vP); float h=max(d.y,0.0); vec3 c=mix(hor,top,(sqrt(h+0.004)-0.0632)/0.9388); c*=c*1.12; c*=mix(0.8,1.0,smoothstep(-0.3,0.02,d.y));
  float s=max(dot(d,normalize(sunDir)),0.0), m=max(dot(d,normalize(moonDir)),0.0); c+=sunLin*(pow(s,6.0)*0.10+pow(s,40.0)*0.28+pow(s,400.0)*0.9); float disc=smoothstep(0.99985,0.99993,s)*60.0; vec3 mo=vec3(0.75,0.82,1.0)*(smoothstep(0.99955,0.9997,m)*2.2+pow(m,260.0)*0.22+pow(m,18.0)*0.02)*moonAmt;
- float cov=0.0; if(d.y>0.002){ float az=atan(d.z,d.x)*0.159155+uTime*0.00035, el=asin(d.y)*0.63662; vec3 q=texture2D(tC,vec2(az,el)).rgb; float th=mix(0.62,0.12,smoothstep(0.3,0.75,cloudAmt)); cov=smoothstep(th*0.6,th*0.6+0.42,q.g)*smoothstep(0.004,0.07,d.y); float l=pow(q.r,1.7);
-  vec3 sh=mix(hor*hor,top*top,0.35)*0.95+vec3(0.02), li=sunLin*1.35+mix(hor*hor,top*top,0.2)*0.75+cloudCol*cloudCol*0.04; vec3 cc=mix(sh,li,smoothstep(0.12,0.95,l)); cc+=sunLin*pow(s,10.0)*(1.0-cov)*1.4*q.g; cc=mix(cc,c,(1.0-smoothstep(0.0,0.22,d.y))*0.55);
+ float cov=0.0; vec3 cc=c; if(d.y>0.0){ vec4 q=cloudMap(d,uTime*0.00035); cov=q.a;
+#ifdef DEEP
+  // their edges torn finer than the map can hold
+  if(cov>0.0&&cov<1.0){ vec2 u=vec2(atan(d.z,d.x)*0.15915494+uTime*0.00035,pow(d.y,CMV)); float n=texture(tN,vec3(u.x*46.0,u.y*13.0,0.2)).g*0.6+texture(tN,vec3(u.x*120.0,u.y*34.0,0.6)).g*0.4; cov=max(0.0,cov-(1.0-n)*0.55*(1.0-cov)); }
+#endif
+  cov*=smoothstep(0.0,0.035,d.y);
+  // the sun's light that comes through them, the sky's on their shaded side, and the air before the far ones
+  cc=uCL*(q.r*q.r*2.0)+mix(hor*hor,top*top,0.55)*(q.g*q.g*0.55); cc=mix(c,cc,0.18+0.82*q.b);
   // a heavy sky when the weather closes in
-  float ov=smoothstep(0.55,0.92,cloudAmt); if(ov>0.0){ vec2 uv=d.xz/(d.y+0.14)*1.2+vec2(uTime*0.012,uTime*0.005); float n=fb(uv*0.8)*0.7+fb(uv*2.3+3.0)*0.3; vec3 gr=mix(hor*hor*0.62,hor*hor*1.05,n); cc=mix(cc,gr,ov); cov=mix(cov,1.0,ov*smoothstep(0.0,0.12,d.y)*(0.75+0.25*n)); }
-  c=mix(c,cc,cov*0.97); }
+  float ov=smoothstep(0.55,0.92,cloudAmt), f=0.0; if(ov>0.0){ vec2 uv=d.xz/(d.y+0.14)*1.2+vec2(uTime*0.012,uTime*0.005); float n=fb(uv*0.8)*0.7+fb(uv*2.3+3.0)*0.3; vec3 gr=mix(hor*hor*0.62,hor*hor*1.05,n); f=ov*smoothstep(0.0,0.12,d.y)*(0.75+0.25*n); c=mix(c,gr,f); cc=mix(cc,gr,ov*0.3); }
+  c=mix(c,cc,cov); cov=1.0-(1.0-cov)*(1.0-f); }
  c+=(sunLin*disc+mo)*(1.0-cov*0.96); gl_FragColor=vec4(sqrt(max(c,0.0)),1.0); }`
 }));
 sky.renderOrder=-10; sky.frustumCulled=false; sky.material.depthTest=false; scene.add(sky);
@@ -2054,6 +2148,9 @@ const starGeo=new THREE.BufferGeometry(), starPos=[];
 for(let i=0;i<900;i++){ const u=Math.random()*2-1, a=Math.random()*Math.PI*2, y=Math.abs(u)*0.95+0.05, r=Math.sqrt(1-y*y); starPos.push(Math.cos(a)*r*560,y*560,Math.sin(a)*r*560); }
 starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPos,3));
 const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false});
+starMat.onBeforeCompile=sh=>{ for(const k of ['tC','tC2','uCk','uTime']) sh.uniforms[k]=skyU[k];
+  sh.vertexShader='uniform sampler2D tC,tC2; uniform float uCk,uTime; varying float vHid;\n#define CMV 0.7\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n{ vec3 d=normalize(position); vec2 uv=vec2(atan(d.z,d.x)*0.15915494+uTime*0.00035,pow(max(d.y,0.0),CMV)); vHid=mix(texture2D(tC,uv).a,texture2D(tC2,uv).a,uCk); }');
+  sh.fragmentShader='varying float vHid;\n'+sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','gl_FragColor = vec4( outgoingLight, diffuseColor.a*(1.0-smoothstep(0.0,0.9,vHid)) );'); };
 const stars=new THREE.Points(starGeo,starMat); stars.frustumCulled=false; stars.renderOrder=-9; scene.add(stars);
 // low-poly clouds drift overhead; their shadows sweep across the land
 const cs=(a,b,c,x,y,z)=>new THREE.Matrix4().makeScale(a,b,c).setPosition(x,y,z);
@@ -2211,11 +2308,12 @@ const WATR={on:true,scene:new THREE.Scene(),U:{tS:{value:null},tD:{value:null},t
 WATR.mat=new THREE.ShaderMaterial({uniforms:WATR.U,depthTest:false,depthWrite:false,vertexShader:'varying vec3 wp; void main(){ vec4 p=modelMatrix*vec4(position,1.0); wp=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
 fragmentShader:LZ+`uniform sampler2D tS,tW,tF; uniform vec2 res,uFC; uniform mat4 VP; uniform float uT,uIce,ssr,rough,fr; uniform vec3 uCol,hor,top,uSunD,uSunC,uAmb; uniform vec4 uHaze; varying vec3 wp;
 float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-uniform sampler2D tC; uniform float uCT,uCA; uniform vec3 uSL,uCC;
+uniform sampler2D tC,tC2; uniform float uCT,uCA,uCk; uniform vec3 uSL,uCC,uCL;
+#define CMV 0.7
+vec4 cloudMap(vec3 d,float turn){ vec2 uv=vec2(atan(d.z,d.x)*0.15915494+turn,pow(max(d.y,0.0),CMV)); return mix(texture2D(tC,uv),texture2D(tC2,uv),uCk); }
 vec3 skyc(vec3 d){ float h=max(d.y,0.0); vec3 c=mix(hor,top,(sqrt(h+0.004)-0.0632)/0.9388); c*=c; float s=max(dot(d,uSunD),0.0); vec3 col=c*1.1+uSunC*(pow(s,8.0)*0.12+pow(s,64.0)*0.3);
- if(d.y>0.002){ vec3 q=texture2D(tC,vec2(atan(d.z,d.x)*0.159155+uCT*0.00035,asin(min(d.y,1.0))*0.63662)).rgb; float th=mix(0.62,0.12,smoothstep(0.3,0.75,uCA)), cov=smoothstep(th*0.6,th*0.6+0.42,q.g)*smoothstep(0.004,0.07,d.y);
-  vec3 sh=mix(hor*hor,top*top,0.35)*0.95+vec3(0.02), li=uSL*1.35+mix(hor*hor,top*top,0.2)*0.75+uCC*uCC*0.04, cc=mix(sh,li,smoothstep(0.12,0.95,pow(q.r,1.7))); cc+=uSL*pow(s,10.0)*(1.0-cov)*1.4*q.g; cc=mix(cc,c*1.12,(1.0-smoothstep(0.0,0.22,d.y))*0.55);
-  float ov=smoothstep(0.55,0.92,uCA); cc=mix(cc,hor*hor*0.84,ov); cov=mix(cov,1.0,ov*smoothstep(0.0,0.12,d.y)*0.87); col=mix(col,cc,cov*0.97); }
+ if(d.y>0.002){ vec4 q=cloudMap(d,uCT*0.00035); float cov=q.a*smoothstep(0.0,0.035,d.y); vec3 cc=uCL*(q.r*q.r*2.0)+mix(hor*hor,top*top,0.55)*(q.g*q.g*0.55); cc=mix(c*1.12,cc,0.18+0.82*q.b);
+  float ov=smoothstep(0.55,0.92,uCA); vec3 gr=hor*hor*0.84; col=mix(col,gr,ov*smoothstep(0.0,0.12,d.y)*0.87); cc=mix(cc,gr,ov*0.3); col=mix(col,cc,cov); }
  return col; }
 void main(){ vec2 su=gl_FragCoord.xy/res; float zw=1.0/gl_FragCoord.w, zs=lz(su); if(zs<zw-0.015-zw*0.0025) discard;
  vec3 V=cameraPosition-wp; float dist=length(V); V/=dist; vec2 q=wp.xz;
@@ -2251,7 +2349,7 @@ const FLOWM={N:64,S:6,ptr:0,at:new Int32Array(64*64*2).fill(-2147483647),data:ne
 for(let t=0;t<64*64;t++){ FLOWM.data[t*4]=FLOWM.data[t*4+1]=128; }
 FLOWM.tex=new THREE.DataTexture(FLOWM.data,64,64,THREE.RGBAFormat);
 FLOWM.tex.wrapS=FLOWM.tex.wrapT=THREE.RepeatWrapping; FLOWM.tex.magFilter=FLOWM.tex.minFilter=THREE.LinearFilter; FLOWM.tex.generateMipmaps=false; FLOWM.tex.needsUpdate=true;
-WATR.U.tF={value:FLOWM.tex}; WATR.U.tC=TEXU.tC; WATR.U.uCT=skyU.uTime; WATR.U.uCA=skyU.cloudAmt; WATR.U.uSL=skyU.sunLin; WATR.U.uCC=skyU.cloudCol; WATR.U.uFC={value:new THREE.Vector2(1e6,1e6)};
+WATR.U.tF={value:FLOWM.tex}; WATR.U.tC=TEXU.tC; WATR.U.tC2=TEXU.tC2; WATR.U.uCk=skyU.uCk; WATR.U.uCL=skyU.uCL; WATR.U.uCT=skyU.uTime; WATR.U.uCA=skyU.cloudAmt; WATR.U.uSL=skyU.sunLin; WATR.U.uCC=skyU.cloudCol; WATR.U.uFC={value:new THREE.Vector2(1e6,1e6)};
 // one cell: a river's own current; still water by a river's mouth carries half its river neighbours' current on
 function flowCell(i,j,o){ const D=FLOWM.data, X=i*6+3, Z=j*6+3, f=riverFlow(X,Z), wt=heightAt(X,Z)<-0.4;
   let vx=0, vz=0, mk=0;
@@ -20100,7 +20198,7 @@ function render(dt){ rtMark(); introTick(dt);
   updateParts(dt); hitTick(dt); snowTick(); meadowTick(dt); moteTick(dt); smokeTick(dt);
   updateWeather(running&&!paused?dt:0); rtMark('effects');
   // with the world map open the land behind it is drawn less often, leaving the time to the map
-  const mapOpen=!$('mapview').hidden; if(!mapOpen||(mapFrameN=(mapFrameN+1)%3)===0){ const q0=performance.now(); renderFrame(dl,dusk); QUAL.pic=performance.now()-q0; pinShaders(); } rtMark('draw');
+  const mapOpen=!$('mapview').hidden; if(!mapOpen||(mapFrameN=(mapFrameN+1)%3)===0){ const q0=performance.now(); if(!window.__noDraw) cloudTick(dt); renderFrame(dl,dusk); QUAL.pic=performance.now()-q0; pinShaders(); } rtMark('draw');
   if(BM.open) bmDraw();
   if(running&&player){ if((miniTick=(miniTick+1)&1)===0) drawMap(minimap,$('mini'),true); if(WR.s) wrFrame(dt); if(!$('mapview').hidden) bigMapFrame($('bigmap')); updateHUD(dt); pathFrame(dt); } rtMark('hud');
 }
@@ -21692,7 +21790,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:145,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:146,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,

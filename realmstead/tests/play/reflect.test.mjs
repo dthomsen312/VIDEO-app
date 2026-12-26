@@ -41,7 +41,8 @@ before(async () => {
 });
 after(async () => { if (browser) await browser.close(); });
 
-// the view across the water, the water's own clock, the quality and the sky's cloud amount held while it looks;
+// the view across the water, the water's own clock and the quality held while it looks, and the sky's clouds taken out
+// of it while __bare is set (the maps of them that the sky reads: the water reads the same ones);
 // shot() draws a picture and gives its pixels (rows from the bottom)
 const VIEW = sp => {
   const R = realmstead, P = R.player, gl = R.renderer.getContext();
@@ -50,13 +51,13 @@ const VIEW = sp => {
   P.x = sp.x; P.z = sp.z; P.y = R.groundAt(sp.x, sp.z) + 0.05; P.vy = 0;
   R.cam.yaw = Math.atan2(sp.dx, sp.dz); R.cam.pitch = 0.22; R.cam.dist = 4;
   const sky = R.scene.children.find(o => o.material && o.material.uniforms && o.material.uniforms.cloudAmt);
-  const orig = R.renderer.render.bind(R.renderer);
-  R.renderer.render = (sc, cam) => { if (sc === R.WATR.scene) R.WATR.U.uT.value = 100; if (sky && window.__ca !== undefined) sky.material.uniforms.cloudAmt.value = window.__ca; return orig(sc, cam); };
+  const orig = R.renderer.render.bind(R.renderer), had = {}, none = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat); none.needsUpdate = true;
+  R.renderer.render = (sc, cam) => { if (sc === R.WATR.scene) R.WATR.U.uT.value = 100; for (const k of sky ? ['tC', 'tC2'] : []) { const u = sky.material.uniforms[k]; if (!u) continue; if (window.__bare) { if (u.value !== none) had[k] = u.value; u.value = none; } else if (u.value === none) u.value = had[k]; } return orig(sc, cam); };
   const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
   window.__V = { orig, sky, W, H, shot: () => { P.x = sp.x; P.z = sp.z; R.cam.yaw = Math.atan2(sp.dx, sp.dz); R.cam.pitch = 0.22; R.QUAL.lvl = 0; window.__noDraw = false; R.POST.reset = true; for (let i = 0; i < 2; i++) __pump(1, 16.7); window.__noDraw = true;
     const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; } };
 };
-const UNVIEW = () => { const R = realmstead; R.renderer.render = window.__V.orig; delete window.__ca; delete window.__V; };
+const UNVIEW = () => { const R = realmstead; R.renderer.render = window.__V.orig; delete window.__bare; delete window.__V; };
 
 test('the clouds overhead show in calm water', { timeout: 600000 }, async () => {
   assert.ok(SPOT, 'a shore with open water ahead near the start');
@@ -73,8 +74,8 @@ test('the clouds overhead show in calm water', { timeout: 600000 }, async () => 
     const mean = (A, y0, y1) => { const m = [0, 0, 0]; let n = 0; for (let y = y0; y < y1; y++) for (let x = Math.floor(W * 0.05); x < W * 0.95; x++) { const o = (y * W + x) * 4; m[0] += A[o]; m[1] += A[o + 1]; m[2] += A[o + 2]; n++; } return m.map(v => v / n); };
     const dm = (a, b) => +(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])).toFixed(2);
     const wy0 = Math.floor(H * 0.4), wy1 = hy - Math.round(H * 0.1), sy0 = Math.min(H - 2, hy + Math.round(H * 0.1));
-    window.__ca = 0.3; const A = V.shot(), A2 = V.shot();
-    window.__ca = 0.8; const B = V.shot();
+    window.__bare = true; const A = V.shot(), A2 = V.shot();
+    window.__bare = false; const B = V.shot();
     const wa = mean(A, wy0, wy1), wa2 = mean(A2, wy0, wy1), wb = mean(B, wy0, wy1);
     return { hy, H, rows: wy1 - wy0, noise: dm(wa, wa2), water: dm(wa, wb), sky: dm(mean(A, sy0, H), mean(B, sy0, H)), clear: wa.map(Math.round), cloudy: wb.map(Math.round), ssr: R.WATR.U.ssr.value };
   }, SPOT);
@@ -82,8 +83,8 @@ test('the clouds overhead show in calm water', { timeout: 600000 }, async () => 
   console.log(JSON.stringify(r));
   assert.ok(!r.nosky, 'the sky dome in the scene');
   assert.ok(r.rows >= 20, 'a band of water under the horizon to look at: ' + JSON.stringify(r));
-  assert.ok(r.sky > 8, 'the sky itself clouds over: ' + JSON.stringify(r));
-  assert.ok(r.water > 2 + 4 * r.noise, 'the water under it changes with the clouds: ' + JSON.stringify(r));
+  assert.ok(r.sky > 8, 'there are clouds in the sky: ' + JSON.stringify(r));
+  assert.ok(r.water > 2 + 4 * r.noise, 'and in the water under it: ' + JSON.stringify(r));
 });
 
 test('what stands far across the water shows in it', { timeout: 600000 }, async () => {

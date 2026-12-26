@@ -1527,3 +1527,15 @@ of the code you are about to touch; add one for each new edits file.
   1.5 m of crown), and so is what grows in the kitchen gardens' beds (`row`). **The greens** of grass and leaves are drawn toward olive and
   their brightest held back in the last step (`postFinal`); other colours are as they were. And a player with no realm can build a campfire
   again (`tryPlace` read the colour of a realm that was not there, after the wood was paid).
+- `edits146.py` is the clouds, with `parts/clouds.glsl` and `parts/clouds.js` (same message as edits145). They were a photograph of a sky
+  stretched three to six times its size and lit alike at every hour; now they are heaps of real depth. `clouds.glsl` marches a ray for each
+  place of a map of the whole sky by direction (along it the way round, up it the sine of the height to the power `CMV`): `rise` is where the
+  heaps stand (`tR`, sixteen layers of a land of 38 km that repeats), `dens` a heap (flat foot, round body, billows, ragged edges; under 0 it
+  is about how far off the cloud is, and `SF` how much of that is safe to step), then the light: six longer and longer steps toward the sun
+  and three bounces. The map keeps the sun's light, the sky's light, the clearness of the air and the cover, so its colours are given when it
+  is looked up (`uCL` for the sun's or the moon's, by the hour) and change with no redrawing. `clouds.js` (`CLD`, `cloudTick`) draws it a
+  strip of four columns a frame (4096 points), three maps going round, one fading into the next (`uCk`), each drawn for where the sun will
+  be while it is seen (`lead`); wide strips when the hour jumps. 4096 by 1024 while the picture's quality is 0 to 2, 2048 by 512 under
+  that. `cloudMap(d,turn)` in the sky's shader and in the water's `skyc` looks it up, so the water shows the same clouds. A heavy sky (`ov`)
+  fills the gaps between them with grey and leaves them their depth. A star behind a cloud is not drawn. The noise is `art/cloudn.webp`,
+  made by `art-tools/clouds.py`, in place of `clouds.jpg`; without WebGL2 the sky is clear but for the heavy layer.
