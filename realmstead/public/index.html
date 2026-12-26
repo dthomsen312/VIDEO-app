@@ -819,34 +819,77 @@ float sOn=0.0, sAO=1.0, sRough=0.9, sSpec=0.035, sTrans=0.0; vec3 sWN=vec3(0.0,1
 const vec3 LUM=vec3(0.28,0.62,0.10);
 // one picture, laid on with a tint: its own light and dark, its hue drawn toward the tint
 vec3 tinted(vec3 a,float L,vec3 c2,float keep){ vec3 m=tMean[int(L+0.5)]; vec3 t=mix(c2,m*(dot(c2,LUM)/dot(m,LUM)),keep); return min(a*a/m,vec3(3.2))*t; }
+// how much of the lime is off the wall at a place: more near the foot, where splash and frost work at it, and on the
+// older streets; over 0 the stone is bare
+float limeOff(vec2 uv,float hg){ return vnz(uv*vec2(1.05,1.25)+17.0)*0.56+vnz(uv*vec2(3.1,3.6)+4.0)*0.29+vnz(uv*11.0)*0.15+0.15*exp(-hg*1.3)+0.30*(vnz(vClayP.xz*0.045+31.0)-0.62)-0.735; }
+// an uneven net of plates: the nearest plate's middle and the next one's, from here (a, b), and how far it is to the edge between them
+float plates(vec2 q,out vec2 a,out vec2 b){ vec2 i0=floor(q), f=q-i0; float d1=9.0, d2=9.0; a=b=vec2(0.0);
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 o=vec2(float(i),float(j)), w=i0+o, r=o+vec2(h21(w),h21(w+57.0))*0.86+0.07-f; float d=dot(r,r); if(d<d1){ d2=d1; b=a; d1=d; a=r; } else if(d<d2){ d2=d; b=r; } }
+  return dot(0.5*(a+b),normalize(b-a)); }
 void claySurface(inout vec3 col){
   if(vSurf<0.5||vSurf>5.5) return;
   vec3 N=normalize(vClayN), dx=dFdx(vClayP), dy=dFdy(vClayP), gv=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))), g=gv*mat3(viewMatrix); if(dot(g,N)<0.0) g=-g;
   float L,sc,keep=0.3,bump=1.0; vec3 T,B; vec2 uv; vec4 gr;
   if(abs(g.y)>0.8&&vSurf<3.5){ T=vec3(clayFrame.z,0.0,-clayFrame.w); B=vec3(-clayFrame.w,0.0,-clayFrame.z); vec3 q=vClayP-vec3(clayFrame.x,0.0,clayFrame.y); uv=vec2(dot(q,T),dot(q,B)); gr=vec4(dot(dx,T),dot(dx,B),dot(dy,T),dot(dy,B)); }
   else { float an=floor(atan(g.z,g.x)/0.0490874+0.5)*0.0490874; T=vec3(-sin(an),0.0,cos(an)); B=cross(g,T); if(B.y<0.0) B=-B; if(dot(cross(T,B),N)<0.0) T=-T; B=normalize(B); float by=max(B.y,0.2); uv=vec2(dot(vClayP.xz,T.xz),vClayP.y/by); gr=vec4(dot(dx.xz,T.xz),dx.y/by,dot(dy.xz,T.xz),dy.y/by); }
-  sRough=0.9;
+  sRough=0.9; float px=max(length(gr.xy),length(gr.zw)); bool lime=false, tile=false;   // (px: the metres a pixel covers here)
   if(vSurf<1.5){ if(clayIndoor>0.5){ L=8.0; sc=0.46; keep=0.35; } else if(clayWall.x+clayWall.y>0.004){ if(vSurf>1.2){ L=8.0; sc=0.3; keep=0.5; } else { L=9.0; sc=0.62; keep=0.35; } } else { L=8.0; sc=abs(g.y)>0.8?0.4:0.31; keep=0.62; } sRough=0.82; bump=1.15; }
   else if(vSurf<2.5){ L=12.0; sc=0.85; keep=0.35; bump=0.9; if(abs(g.y)<0.8&&vSurf<2.15){ uv=uv.yx*vec2(1.0,-1.0); gr=gr.yxwz*vec4(1.0,-1.0,1.0,-1.0); vec3 t=T; T=B; B=-t; } sRough=0.78; }
-  else if(vSurf<3.5){ L=10.0; sc=0.3; keep=0.25; bump=1.1; }
-  else if(vSurf<4.5){ L=11.0; sc=0.52; keep=0.12; bump=1.25; sRough=0.68; }
+  else if(vSurf<3.5){ L=10.0; sc=0.3; keep=0.25; bump=0.55; lime=true; }
+  else if(vSurf<4.5){
+    // (edits145) a stack of brick: whatever is roofed in tile and stands upright. Courses of 7.8 cm in a running bond, each brick
+    // burnt its own way, the mortar paler and set back
+    if(abs(g.y)<0.12){ vec2 q=uv/vec2(0.23,0.078); float row=floor(q.y); q.x+=0.5*mod(row,2.0)+0.06*(h21(vec2(row,3.0))-0.5); vec2 id=floor(q), f=(q-id-0.5)*vec2(0.23,0.078); float ed=min(0.115-abs(f.x),0.039-abs(f.y)), nk=1.0-smoothstep(0.012,0.04,px), k=smoothstep(0.004-px*0.5,0.0085+px*0.5,ed), h=h21(id+7.0), sm=vnz(uv*vec2(26.0,40.0));
+      vec3 c=col*col; c*=mix(1.0,(0.62+0.72*h)*(0.84+0.3*sm),nk); c=mix(c,c*vec3(0.55,0.62,0.78),nk*step(0.86,h21(id+31.0))); c=mix(c,mix(vec3(0.30,0.265,0.22)*(0.55+0.5*dot(col,LUM)),c,k),nk); c*=0.86+0.24*vnz(uv*0.9+5.0);
+      vec2 e=vec2(sign(f.x)*(1.0-smoothstep(0.0,0.012,0.115-abs(f.x))),sign(f.y)*(1.0-smoothstep(0.0,0.012,0.039-abs(f.y))))*0.55*nk+(vec2(vnz(uv*31.0),vnz(uv*31.0+9.0))-0.5)*0.5*nk; sWN=normalize(T*e.x+B*e.y+N); sOn=1.0; sAO*=mix(1.0,0.7+0.3*k,nk); sRough=0.92; clayGroove=(1.0-k)*nk; col=sqrt(max(c,0.0)); return; }
+    L=11.0; sc=0.52; keep=0.12; bump=1.25; sRough=0.72; tile=true; }
   else { L=13.0; sc=0.5; keep=0.2; bump=1.6; sRough=0.95; }
   vec2 u=vec2(uv.x,-uv.y)*sc; vec4 g2=gr*vec4(1.0,-1.0,1.0,-1.0)*sc;
-  vec3 a=textureGrad(tA,vec3(u,L),g2.xy,g2.zw).rgb, n=textureGrad(tN,vec3(u,L),g2.xy,g2.zw).rgb;
+  vec3 a=textureGrad(tA,vec3(u,L),g2.xy,g2.zw).rgb, n=textureGrad(tN,vec3(u,L),g2.xy,g2.zw).rgb, c;
   float mac=vnz(uv*0.21+L*3.1)*0.6+vnz(uv*0.67+5.0)*0.4;
-  vec3 c=tinted(a,L,col*col,keep)*(0.8+0.4*mac);
+  if(lime){
+    // (edits145) limewash: one even coat, brushed on by hand. The picture's brown blots were read as smudges: only a breath of
+    // its light and dark is kept
+    float ph=dot(a*a,LUM)/dot(tMean[10],LUM); c=col*col*(0.965+0.07*mac)*mix(1.0,clamp(ph,0.55,1.35),0.1)*(0.97+0.06*vnz(uv*vec2(3.4,9.0)+2.0));
+    n=mix(vec3(0.5,0.5,0.7),n,0.7);
+    if(clayWall.x+clayWall.y>0.004&&clayIndoor<0.5&&px<0.11){
+      float hg=(1.0-clayWall.x)*16.0, near=1.0-smoothstep(0.05,0.11,px), m=limeOff(uv,hg);
+      // hairline cracks, running between the uneven plates the coat breaks into, in some stretches and not in others
+      float cz=smoothstep(0.545,0.70,vnz(uv*0.42+41.0)*0.62+vnz(uv*1.7+13.0)*0.38+0.09*exp(-hg*0.9)+smoothstep(-0.10,0.0,m)*0.16);
+      vec2 A, Q;
+      if(cz>0.01&&px<0.06){ vec2 q=uv*1.15+(vec2(vnz(uv*2.3),vnz(uv*2.3+8.0))-0.5)*0.75+(vec2(vnz(uv*9.0),vnz(uv*9.0+8.0))-0.5)*0.14;
+        float e=plates(q,A,Q)/1.15, w=0.0036*cz*smoothstep(0.25,0.6,vnz(uv*2.6+70.0)), k=(1.0-smoothstep(w*0.6,w+px*0.9,e))*min(1.0,w/(px*0.55+0.0004)); c*=1.0-0.5*k; sAO*=1.0-0.25*k; }
+      // where the coat has broken away, in shards, the rubble it was laid on shows, set back under the lime's edge
+      if(m>-0.13){ vec2 wq=uv*8.0+(vec2(vnz(uv*13.0),vnz(uv*13.0+5.0))-0.5)*0.85+(vec2(vnz(uv*41.0),vnz(uv*41.0+5.0))-0.5)*0.22; float e=plates(wq,A,Q)/8.0; bool on1=limeOff(uv+A/8.0,hg-A.y/8.0)>0.0, on2=limeOff(uv+Q/8.0,hg-Q.y/8.0)>0.0;
+        float on=on1==on2?(on1?1.0:0.0):(on1?0.5+0.5*smoothstep(0.0,px*0.8+0.001,e):0.5-0.5*smoothstep(0.0,px*0.8+0.001,e)), ed=on1==on2?1.0:e, dn=normalize(Q-A).y; on*=near;
+        vec2 ur=vec2(uv.x,-uv.y)*1.15; vec4 gg=gr*vec4(1.0,-1.0,1.0,-1.0)*1.15; vec3 ar=textureGrad(tA,vec3(ur,9.0),gg.xy,gg.zw).rgb, nr=textureGrad(tN,vec3(ur,9.0),gg.xy,gg.zw).rgb;
+        vec3 rb=tinted(ar,9.0,vec3(0.27,0.215,0.155),0.35)*(0.72+0.3*mac);
+        // (the lip over it throws a shadow down, the one under it catches the light)
+        rb*=1.0-0.62*(1.0-smoothstep(0.0,0.012+0.03*max(dn,0.0),ed)); c*=1.0+(1.0-on)*(1.0-smoothstep(0.0,0.012,ed))*(dn>0.0?0.10:-0.14);
+        c=mix(c,rb,on); n=mix(n,vec3(mix(vec2(0.5),nr.xy,1.7),nr.z),on); } }
+  }
+  else if(tile){
+    // (edits145) the picture had bright green dashes of moss painted on its tiles: those take the tile's own clay. Every tile was
+    // fired apart from the next, paler, redder or burnt; moss is dark, in clumps, thickest in the laps where the wet lies
+    vec3 aa=a*a, M=tMean[11]; float gm=smoothstep(-0.07,0.02,a.g-a.r*0.93), la=dot(aa,LUM); aa=mix(aa,M*min(la/dot(M,LUM),1.0)*0.9,gm); vec3 c2=col*col;
+    c=min(aa/M,vec3(3.2))*mix(c2,M*(dot(c2,LUM)/dot(M,LUM)),keep)*(0.86+0.26*mac);
+    float nt=1.0-smoothstep(0.10,0.30,px); vec2 id=vec2(floor(u.x*6.0),floor((u.y-0.13)*4.0)); float h=h21(id+3.0), h2=h21(id+61.0);
+    c*=mix(vec3(1.0),mix(vec3(0.60,0.66,0.76),vec3(1.34,1.20,1.06),h)*(h2>0.94?1.28:h2<0.05?0.62:1.0),nt*0.86);
+    float mo=vnz(uv*0.33+23.0)*0.52+vnz(uv*1.25+7.0)*0.33+vnz(uv*5.5)*0.15, mk=smoothstep(0.56,0.70,mo+0.16*(1.0-smoothstep(0.1,0.5,n.b))); c=mix(c,vec3(0.062,0.064,0.024)*(0.65+0.8*vnz(uv*17.0)),mk*0.82);
+    float li=smoothstep(0.80,0.87,vnz(uv*8.5+90.0)*0.8+vnz(uv*23.0)*0.2)*smoothstep(0.38,0.6,vnz(uv*0.5+66.0)); c=mix(c,vec3(0.30,0.285,0.20),li*0.5*(1.0-mk)*(1.0-smoothstep(0.02,0.06,px))); }
+  else c=tinted(a,L,col*col,keep)*(0.8+0.4*mac);
   if(vSurf>1.5&&vSurf<2.5){ float pw=abs(g.y)>0.8?uv.y/0.24:uv.y/0.27, e=min(fract(pw),1.0-fract(pw)), nk=clamp(1.4-1.0/gl_FragCoord.w/26.0,0.0,1.0); float gp=(1.0-smoothstep(0.02,0.075,e))*nk; c*=(0.84+0.32*h21(vec2(floor(pw),L)))*(1.0-0.62*gp); sAO*=1.0-0.4*gp; }
   clayGroove=1.0-smoothstep(0.05,0.35,n.b); sAO*=mix(0.62,1.0,smoothstep(0.0,0.45,n.b));
   vec2 nn=(n.xy*2.0-1.0)*bump; sWN=normalize(T*nn.x+B*nn.y+N*max(0.35,sqrt(max(0.0,1.0-dot(nn,nn))))); sOn=1.0;
   if(uSnow.w>0.0&&vSurf>3.5){ vec2 sd=vClayP.xz-uSnow.xy; float up=smoothstep(0.3,0.62,N.y); if(up>0.0&&dot(sd,sd)<uSnow.z*uSnow.z){ float pat=smoothstep(0.25,0.55,vnz(vClayP.xz*1.1+vec2(vClayP.y*0.7))*0.7+up*0.45); c=mix(c,vec3(0.56,0.61,0.69)*(0.9+0.12*vnz(vClayP.xz*3.0)),uSnow.w*up*pat); } }
   col=sqrt(max(c,0.0));
 }
-// what weather does to a house wall: damp and dirt at its foot, shade under the eaves, rain streaks
+// what weather does to a house wall: damp and splashed dirt at its foot, shade under the eaves, a few thin runs of rain
 void clayWeather(inout vec3 col){
   if(clayWall.x+clayWall.y<0.004||vSurf>3.5) return; vec3 a=abs(normalize(vClayN)); if(a.y>0.8) return;
-  float hgt=(1.0-clayWall.x)*16.0, eave=(1.0-clayWall.y)*16.0, u=a.x>a.z?vClayP.z:vClayP.x, pl=step(2.5,vSurf), rag=vnz(vec2(u*1.3,7.0))*0.6+vnz(vec2(u*4.3,3.0))*0.4;
-  col*=1.0-uWall.x*0.7*(1.0-smoothstep(0.0,2.8,hgt)); col=mix(col,col*vec3(0.66,0.66,0.52),uWall.y*(0.75+0.25*pl)*(1.0-smoothstep(0.08,0.35+0.75*rag,hgt))); sAO*=1.0-uWall.z*1.3*(1.0-smoothstep(0.0,0.7,eave));
-  float run=smoothstep(0.62,0.9,vnz(vec2(u*5.5,11.0))*0.65+vnz(vec2(u*1.1,2.0))*0.35); col=mix(col,col*vec3(0.78,0.77,0.73),uWall.w*pl*run*(1.0-smoothstep(0.15,0.9+1.6*vnz(vec2(u*2.3,5.0)),eave)));
+  float hgt=(1.0-clayWall.x)*16.0, eave=(1.0-clayWall.y)*16.0, u=a.x>a.z?vClayP.z:vClayP.x, pl=step(2.5,vSurf), rag=vnz(vec2(u*1.3,7.0))*0.55+vnz(vec2(u*4.3,3.0))*0.3+vnz(vec2(u*15.0,vClayP.y*9.0))*0.15, y1=vClayP.y, sp=vnz(vec2(u*0.8+y1*0.6,y1*0.8-u*0.6)*8.0)*0.6+vnz(vec2(u*0.6-y1*0.8,y1*0.6+u*0.8)*21.0)*0.4;
+  col*=1.0-uWall.x*0.55*(1.0-smoothstep(0.0,2.4,hgt)); float dk=1.0-smoothstep(0.0,0.22+0.62*rag,hgt+(sp-0.5)*0.3); col=mix(col,col*vec3(0.62,0.58,0.47),uWall.y*(0.7+0.2*pl)*dk*(0.75+0.5*sp)); sAO*=1.0-uWall.z*1.3*(1.0-smoothstep(0.0,0.7,eave));
+  float q=u+0.03*sin(vClayP.y*3.1+u*7.0), run=smoothstep(0.70,0.92,vnz(vec2(q*17.0,11.0))*0.7+vnz(vec2(u*1.3,2.0))*0.3)*smoothstep(0.35,0.7,vnz(vec2(u*0.8,29.0))); col=mix(col,col*vec3(0.80,0.78,0.73),uWall.w*0.55*pl*run*(1.0-smoothstep(0.05,0.35+1.5*vnz(vec2(q*17.0,5.0)),eave)));
 }
 `;
 const HAZE_GLSL=`{
@@ -1932,7 +1975,7 @@ void main(){ vec2 px=1.0/res; vec3 c=texture2D(tColor,vUv).rgb, n=texture2D(tCol
   c=mix(c,mix(texture2D(tDn0,vUv).rgb,texture2D(tDn1,vUv).rgb,f1*0.7),min(dof*f0*0.85,1.0)); } }
  c=mix(c,texture2D(tBloom,vUv).rgb,bloom);
  if(sunVis>0.001){ vec2 dv=(sunPos-vUv)/18.0, uv=vUv+dv*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec3 a=vec3(0.0); for(int i=0;i<18;i++){ a+=max(texture2D(tRay,uv).rgb-0.9,0.0)*(1.0-float(i)/20.0); uv+=dv; } c+=min(a/18.0,vec3(3.0))*highTint*rays*sunVis; }
- c*=expo; float l=dot(c,vec3(0.28,0.62,0.10)); c=max(mix(vec3(l),c,sat),0.0); c*=mix(shadowTint,highTint,smoothstep(0.02,0.6,l)); c+=liftC*lift*(1.0-smoothstep(0.0,0.25,l));
+ c*=expo; float l=dot(c,vec3(0.28,0.62,0.10)); c=max(mix(vec3(l),c,sat),0.0); { float gd=(c.g-max(c.r,c.b))/max(c.g,0.003); c=mix(c,vec3(1.20,0.97,0.46)*l,smoothstep(0.10,0.70,gd)*0.52)*(1.0-0.34*smoothstep(0.25,1.0,l)*smoothstep(0.05,0.35,gd)); } c*=mix(shadowTint,highTint,smoothstep(0.02,0.6,l)); c+=liftC*lift*(1.0-smoothstep(0.0,0.25,l));
  c=pow(aces(c),vec3(1.0/2.2)); c*=1.0-vig*smoothstep(0.42,0.95,distance(vUv,vec2(0.5))); c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy+fr*3.1,vec2(0.06711056,0.00583715))))-0.5)/190.0;
  gl_FragColor=vec4(c,texture2D(tColor,vUv).a); }`);
 const postQuad=new THREE.Mesh(fxQuadGeo,postFinal); postQuad.frustumCulled=false;
@@ -3103,8 +3146,8 @@ function* buildDecorGen(c){
       // (v125) massed where the lawn meets something: a wall's foot, a post, the edge of the paving (never on the stones)
       if(cityDecorBlocked(x+1.5,z)||cityDecorBlocked(x-1.5,z)||cityDecorBlocked(x,z+1.5)||cityDecorBlocked(x,z-1.5)){
         // (v182, the critic: "tufts three to four times denser within 8 m of paths, walls and fences") four to a cell, in a ring
-        item.s*=1.25; lists.grass.push(item); const a=hash2(gx,gz,91)*6.28;
-        for(let k=0;k<3;k++){ const ak=a+k*2.1, rk=0.55+0.25*k, nx=x+Math.cos(ak)*rk, nz=z+Math.sin(ak)*rk; if(!cityDecorBlocked(nx,nz)&&!onRoad(nx,nz,0.4)) lists.grass.push({x:nx,z:nz,y:groundAt(nx,nz),rot:item.rot+2.2*(k+1),s:item.s*(0.95-0.08*k),hue:0,v:item.v*(0.97+0.02*k),rg:bio,mo:m}); } }
+        item.s*=1.25; item.wl=1; lists.grass.push(item); const a=hash2(gx,gz,91)*6.28;
+        for(let k=0;k<3;k++){ const ak=a+k*2.1, rk=0.55+0.25*k, nx=x+Math.cos(ak)*rk, nz=z+Math.sin(ak)*rk; if(!cityDecorBlocked(nx,nz)&&!onRoad(nx,nz,0.4)) lists.grass.push({x:nx,z:nz,y:groundAt(nx,nz),rot:item.rot+2.2*(k+1),s:item.s*(0.95-0.08*k),hue:0,v:item.v*(0.97+0.02*k),rg:bio,mo:m,wl:1}); } }
       else if(r<0.16+0.74*drift) lists.grass.push(item); else if(r>0.93) lists.flower.push(item);
       continue; }
     // ground cover follows the biome
@@ -3156,7 +3199,7 @@ function colorDecor(c){
     L.forEach((it,i)=>{
       if(k==='flower'||k==='spike') tmpC.copy(FLOWERS[it.hue]);
       else if(k==='shrub'){ const lc=SHRUB_C[it.rg]; tmpC.copy(SB.pal.fern).lerp(lc||tmpC2.set('#7f9a4a'),lc?0.75+0.05*it.hue:0.35+0.1*it.hue).multiplyScalar(it.v*1.08); }
-      else if((k==='grass'||k==='tall')&&it.mo!==undefined) biomeFlat(it.rg,it.mo,0.5,tmpC).multiplyScalar(0.95+(it.v-1)*0.5);   /* (v125) grass is the colour of the ground it grows from */
+      else if((k==='grass'||k==='tall')&&it.mo!==undefined) { biomeFlat(it.rg,it.mo,0.5,tmpC).multiplyScalar(0.95+(it.v-1)*0.5); if(it.wl) tmpC.lerp(tmpC2.set('#665f40'),0.5).multiplyScalar(0.68); }   /* (v125) grass is the colour of the ground it grows from */
       else tmpC.copy(SB.pal[k==='grass'||k==='tall'?'tuft':k]).multiplyScalar(it.v*(k==='tall'?0.93:k==='grass'?0.88:1));
       C[i*3]=tmpC.r; C[i*3+1]=tmpC.g; C[i*3+2]=tmpC.b;
     });
@@ -3485,6 +3528,23 @@ function forestView(){
   const a=Math.atan(tv), H=Math.tan(Math.min(1.45,Math.atan(th)+FOREST.mh)), U=Math.tan(Math.min(1.45,a+FOREST.mu)), D=Math.tan(Math.min(1.45,a+FOREST.md));
   FVIEW.P.makePerspective(-n*H,n*H,n*U,-n*D,n,C.far); FVIEW.M.multiplyMatrices(FVIEW.P,C.matrixWorldInverse); FVIEW.F.setFromProjectionMatrix(FVIEW.M);
   return FVIEW.F; }
+const TOWNT=new WeakMap();
+function townTrees(c){
+  const a=c.decor||[], b=c.outsk||[], n=a.length+b.length*10000; let T=TOWNT.get(c); if(T&&T.a===c.decor&&T.b===c.outsk&&T.m===n&&T.key===SB.key) return T;
+  const L=[], h=groundAt(c.x,c.z), rg=GEN>=5?biomeAt(c.x,c.z,h,moistAt(c.x,c.z),0):0, kd=rg===B_DESERT?PALM:rg===B_TAIGA||rg===B_TUNDRA||rg===B_ICE||h>=38?PINE:TREE;
+  // (each as broad as there is room for, its crown clear of the walls: w is half its breadth)
+  const add=(x,z,w,ys,fr)=>{ const i=Math.round(x*5), j=Math.round(z*5), q=hash2(i,j,77), t=fr?TREE:kd, hue=(hash2(i,j,97)*4)|0, vr=(hash2(i,j,79)*2.99)|0, o={t,x,z,y:groundAt(x,z),s:1,ys,rot:hash2(i,j,78)*6.283,hue,v:0.9+q*0.16,var:fr?1:hue===1&&vr===2?0:vr,pink:!fr&&rg===B_BLOSSOM,hj:hash2(i,j,87)-0.5,sj:hash2(i,j,88)-0.5,lj:hash2(i,j,89)-0.5}, g=GEO[meshKey(o)]; if(!g.boundingBox) g.computeBoundingBox();
+    const b=g.boundingBox; o.s=w*(0.94+q*0.12)*(t===PALM?1.2:1)/(Math.max(b.max.x,-b.min.x,b.max.z,-b.min.z)*Math.sqrt(ys)); L.push(o); };
+  for(const d of a) if(d.k==='tree') add(d.x,d.z,1.5,1.42,false);
+  for(const o of b) if(o.t==='tree') add(o.x,o.z,1.15*(o.s||1),1.05,true);
+  // the kitchen gardens' beds: rows of greens, of leeks, of corn, and the leaves the pumpkins lie among
+  for(const o of b) if(o.t==='bed'){ const k=o.k||0, y=groundAt(o.x,o.z)+0.24, cs=Math.cos(o.ry||0), sn=Math.sin(o.ry||0), q=mulberry((Math.round(o.x*11)^Math.round(o.z*23)^0x51b)>>>0), row=(key,m,z,s,dy,col)=>{ for(let i=0;i<m;i++){ if(q()<0.07) continue; const lx=-2.75+5.5*(i+0.5)/m+(q()-0.5)*0.14, lz=z+(q()-0.5)*0.08, e=s*(0.8+q()*0.4); L.push({key,x:o.x+lx*cs+lz*sn,y:y+dy,z:o.z-lx*sn+lz*cs,rot:q()*6.283,s:e,col,v:0.86+q()*0.24}); } };
+    if(k===3) for(const z of [-0.42,0,0.42]) row('wheat',11,z,0.72,0,'#d3b25e');
+    else if(k===2) for(const z of [-0.4,0,0.4]) row('fiber',10,z,0.52,-0.02,'#8aa35a');
+    else if(k===1) for(const z of [-0.36,0.36]) row('fern',6,z,0.62,-0.06,'#7f9a52');
+    else for(const z of [-0.34,0.34]) row('shrub',9,z,0.30,0.02,(Math.round(o.x)&1)?'#7f9c58':'#93a866'); }
+  const M=new Float32Array(L.length*16), C=new Float32Array(L.length*3), K=[]; L.forEach((o,i)=>{ if(o.key){ dummy.position.set(o.x,o.y,o.z); dummy.rotation.set(0,o.rot,0); dummy.scale.setScalar(o.s); dummy.updateMatrix(); M.set(dummy.matrix.elements,i*16); tmpC.set(o.col).multiplyScalar(o.v); C[i*3]=tmpC.r; C[i*3+1]=tmpC.g; C[i*3+2]=tmpC.b; K.push([o.key,null]); return; } M.set(objMatrix(o,'main').elements,i*16); if(o.t===TREE||o.t===PINE) canopyColor(o,tmpC); else tmpC.copy(CROWN_C[o.t]); C[i*3]=tmpC.r; C[i*3+1]=tmpC.g; C[i*3+2]=tmpC.b; K.push([meshKey(o),trunkKey(o)]); });
+  T={a:c.decor,b:c.outsk,m:n,key:SB.key,n:L.length,M,C,K,lv:new Int8Array(L.length),nl:K.map(k=>(FLORA[k[0]]||GLOD[k[0]]||[0]).length)}; TOWNT.set(c,T); FOREST.dirty=true; return T; }
 function forestSync(){
   const cp=camera.position, F=FOREST; let need=0, pend=0; const bare=SB.w>=0.5, now=performance.now();
   // (edits48) a far square made in play waits (pend) and is shown with the others made meanwhile, at the next layout or 0.3 s
@@ -3507,6 +3567,8 @@ function forestSync(){
   F.dirty=false; F.key=(F.key+1)|0; F.t=now; F.lastFr=FARM.fr; F.x=cp.x; F.z=cp.z; F.bare=bare;
   const q=QUAL.lvl>=4?0.5:QUAL.lvl>=2?0.6:QUAL.lvl===1?0.8:1, D0=(26*q)**2, D1=(62*q)**2, D2=(170*q)**2, cnt=F.cnt||(F.cnt={}), L=F.list||(F.list=[]); for(const k in cnt) cnt[k]=0; L.length=0;
   // count first, then fill
+  const TT=F.tt||(F.tt=[]); TT.length=0; for(const c of CITIES) if(Math.hypot(c.x-cp.x,c.z-cp.z)<c.R+700){ const T=townTrees(c); if(T.n) TT.push(T); }
+  for(const T of TT) for(let i=0;i<T.n;i++){ const M=T.M, o=i*16, dx=M[o+12]-cp.x, dy=M[o+13]-cp.y, dz=M[o+14]-cp.z, s=Math.max(0.6,M[o+5]), e=dx*dx+dz*dz+dy*dy, d=e/(s*s), [a,b]=T.K[i], l=b?(d<D0?0:d<D1?1:d<D2?2:3):e>12100||M[o+5]===0?-1:Math.min(T.nl[i]-1,e<100?0:e<900?1:2); T.lv[i]=l; if(l<0) continue; if(a&&!(bare&&BARE.has(a))){ const ka=flk(a)[l]; cnt[ka]=(cnt[ka]||0)+1; } if(b){ const kb=flk(b)[l]; cnt[kb]=(cnt[kb]||0)+1; } }
   for(const c of chunks.values()){ if(!c.fl) continue; if(c.fl===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))){ const ka=flk(a)[3]; cnt[ka]=(cnt[ka]||0)+1; } if(b){ const kb=flk(b)[3]; cnt[kb]=(cnt[kb]||0)+1; } } continue; }
     for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], n=c.objCnt[k], G=FLORA[k]||GLOD[k], nl=G?G.length:1; if(!v||!v.visible) continue; const lv=c.lod&&c.lod[k]&&c.lod[k].length===n?c.lod[k]:((c.lod||(c.lod={}))[k]=new Int8Array(n));
       const LK=flk(k); for(let i=0;i<n;i++){ const o=i*16; if(M[o+5]===0&&M[o]===0&&M[o+2]===0){ lv[i]=-1; continue; } const dx=M[o+12]-cp.x, dz=M[o+14]-cp.z, dy=M[o+13]-cp.y, s=Math.max(0.6,M[o+5]), d=(dx*dx+dz*dz+dy*dy)/(s*s); const l=Math.min(nl-1,d<D0?0:d<D1?1:d<D2?2:3); lv[i]=l; const kk=LK[l]; cnt[kk]=(cnt[kk]||0)+1; } } }
@@ -3514,6 +3576,7 @@ function forestSync(){
   const put=(kk,M,o,C,p)=>{ const m=F.m[kk], i=at[kk]++, A=m.instanceMatrix.array, B=m.instanceColor.array, a=i*16; for(let j=0;j<16;j++) A[a+j]=M[o+j]; B[i*3]=C[p]; B[i*3+1]=C[p+1]; B[i*3+2]=C[p+2]; };
   for(const c of chunks.values()){ if(!c.fl) continue; if(c.fl===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))) put(flk(a)[3],f.M,i*16,f.C,i*3); if(b) put(flk(b)[3],f.M,i*16,GREY3,0); } continue; }
     for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], C=c.objC[k], n=c.objCnt[k]; if(!v||!v.visible) continue; const lv=c.lod[k], LK=flk(k); for(let i=0;i<n;i++) if(lv[i]>=0) put(LK[lv[i]],M,i*16,C,i*3); } }
+  for(const T of TT) for(let i=0;i<T.n;i++){ const [a,b]=T.K[i], l=T.lv[i]; if(l<0) continue; if(a&&!(bare&&BARE.has(a))) put(flk(a)[l],T.M,i*16,T.C,i*3); if(b) put(flk(b)[l],T.M,i*16,GREY3,0); }
   for(const kk in cnt){ const m=F.m[kk]; if(m&&cnt[kk]){ m.instanceMatrix.needsUpdate=true; m.instanceColor.needsUpdate=true; m.instanceMatrix.updateRange.count=cnt[kk]*16; m.instanceColor.updateRange.count=cnt[kk]*3; } } }
 const GREY3=new Float32Array([0.85,0.85,0.85]);
 const FLK={};   // (edits74) a kind's key at each level, made once: [k+0, k+1, k+2, k+3]
@@ -3673,36 +3736,87 @@ const ventMat=new THREE.MeshBasicMaterial({color:0xe6eeee,transparent:true,opaci
 const lampMat=new THREE.MeshBasicMaterial({color:0xfff6d8});
 // street and square lanterns: dull glass by day, a warm glow from dusk (see lanternTick)
 const streetLampMat=new THREE.MeshBasicMaterial({color:0xfff2c8});
-function lanternTick(){ const n=nightAmount(); PAINTU.night.value=n; FLAME.U.uT.value=performance.now()*0.001; streetLampMat.color.setRGB(0.66+0.34*n,0.62+0.24*n,0.52-0.04*n); FIREFX.halo.opacity=0.12+0.75*n; LAMPPOOL.mat.opacity=0.42*n; }
+function lanternTick(){ const n=nightAmount(); PAINTU.night.value=n; FLAME.U.uT.value=(performance.now()*0.001)%900; streetLampMat.color.setRGB(0.66+0.34*n,0.62+0.24*n,0.52-0.04*n); FIREFX.halo.opacity=0.12+0.75*n; LAMPPOOL.mat.opacity=0.42*n; }
 // (v139, backlog (d) NIGHT; the critic: "the fire is a yellow cone", "lamps are bare dots") a fire is a cluster of
 // tongues, deep orange outside and gold within (never white), each swaying and leaping on its own, in a soft halo;
 // after dusk every street lamp of the town you are in lays a warm pool on the ground about six metres across
 const FIREFX=(()=>{ const N=64, d=new Uint8Array(N*N*4); for(let j=0;j<N;j++) for(let i=0;i<N;i++){ const r=Math.hypot(i-31.5,j-31.5)/31.5, a=r>=1?0:Math.pow(1-r,2.2), o=(j*N+i)*4; d[o]=255; d[o+1]=255; d[o+2]=255; d[o+3]=Math.round(255*a); }
   const tex=new THREE.DataTexture(d,N,N,THREE.RGBAFormat); tex.magFilter=tex.minFilter=THREE.LinearFilter; tex.needsUpdate=true;
   return {tex,tongue:new THREE.MeshBasicMaterial({color:0xd8582a}),core:new THREE.MeshBasicMaterial({color:0xffc860}),halo:new THREE.SpriteMaterial({map:tex,color:0xffa850,transparent:true,opacity:0.3,depthWrite:false,blending:THREE.AdditiveBlending,fog:false})}; })();
-// (edits33) fire drawn as fire (see above); `FLAME.U.uT` is the clock its licking runs on (set in lanternTick)
+// (edits145) FIRE. A fire was a cluster of seven turned shapes, each an egg of one soft colour: close to, a heap of glowing eggs.
+// It is now a sheet that always faces you, on which three ragged tongues leap each in its own time, torn at their edges by the
+// air that rises through them: pale gold at the wood, orange above, deep red where they break off. Two sheets to a fire (the
+// second its heart), and the halo. Blended so that the picture knows it moves by itself (docs/edits.md, edits142).
+// `FLAME.U.uT` is the clock it runs on (set in lanternTick)
+const MOVBLEND={transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor};
 const FLAME=(()=>{ const U={uT:{value:0}};
-  const V=`uniform float uT; varying float vH; varying float vF;
+  const V=`varying vec2 vQ; varying float vPh;
 #include <fog_pars_vertex>
-void main(){ vH=uv.y; vec3 p=position; float ph=modelMatrix[3].x*1.7+modelMatrix[3].z*1.3, s=vH*vH;
-  p.x+=s*0.06*sin(uT*8.0+ph+vH*5.0); p.z+=s*0.06*cos(uT*6.3+ph*1.31+vH*4.0);
-  vec4 mvPosition=modelViewMatrix*vec4(p,1.0); vF=abs(dot(normalize(normalMatrix*normal),normalize(-mvPosition.xyz)));
+void main(){
+  vec3 o=modelMatrix[3].xyz, d=normalize(cameraPosition-o), sd=normalize(vec3(viewMatrix[0][0],0.0001,viewMatrix[2][0])), cu=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+  // it stands upright, and leans back from an eye high over it, so it is never seen edge on
+  vec3 up=normalize(mix(vec3(0.0,1.0,0.0),cu,smoothstep(0.45,0.95,abs(d.y))));
+  vQ=uv; vPh=fract(o.x*0.173+o.z*0.131+position.z)*19.0;
+  vec4 mvPosition=viewMatrix*vec4(o+sd*position.x*length(modelMatrix[0].xyz)+up*position.y*length(modelMatrix[1].xyz),1.0);
   gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
 }`;
-  const Fr=`uniform vec3 uFoot; uniform vec3 uMid; uniform vec3 uTip; varying float vH; varying float vF;
+  const Fr=`uniform vec3 uFoot,uMid,uTip; uniform float uT,uIn; varying vec2 vQ; varying float vPh;
 #include <fog_pars_fragment>
-void main(){ vec3 c=mix(uFoot,uMid,smoothstep(0.05,0.5,vH)); c=mix(c,uTip,smoothstep(0.45,0.95,vH)); c*=0.8+0.32*vF;
-  gl_FragColor=vec4(c,smoothstep(0.02,0.55,vF)*(1.0-smoothstep(0.6,1.0,vH))*smoothstep(0.0,0.12,vH));
-#include <tonemapping_fragment>
-#include <encodings_fragment>
-#include <fog_fragment>
+float hq(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float nq(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hq(i),hq(i+vec2(1.0,0.0)),f.x),mix(hq(i+vec2(0.0,1.0)),hq(i+vec2(1.0,1.0)),f.x),f.y); }
+void main(){
+  float y=vQ.y, t=uT*(1.0+0.12*uIn), ph=vPh+uIn*5.3;
+  // the whole of it leans and curls as the air takes it, more the higher
+  float x=(vQ.x-0.5)*2.0-(nq(vec2(t*0.9+ph*3.1,ph))-0.5)*0.55*y-(nq(vec2(ph,y*2.6-t*2.3))-0.5)*0.62*y;
+  float f=-1.0;
+  for(int i=0;i<3;i++){ float fi=float(i), q=ph*3.0+fi*4.7, mid=1.0-abs(fi-1.0), hg=0.40+0.42*nq(vec2(t*(1.35+0.31*fi)+q,q))+0.2*mid, yy=y/hg,
+      cx=(fi-1.0)*(0.40-0.26*min(yy,1.0))+(nq(vec2(t*0.8+q,3.0))-0.5)*0.16, w=(0.27+0.17*mid)*pow(max(1.0-yy,0.0),0.8)*(0.62+0.38*smoothstep(0.0,0.2,y));
+    if(w>0.012) f=max(f,1.0-abs(x-cx)/w); }
+  // the air tears its edges, in threads that climb
+  float n=nq(vec2(x*3.6+ph,y*3.0-t*3.1))*0.62+nq(vec2(x*8.5-ph,y*6.0-t*5.2))*0.38;
+  f+=(n-0.60)*(0.55+1.75*y);
+  float a=smoothstep(0.0,0.13,f)*smoothstep(0.0,0.07,y)*(1.0-smoothstep(0.86,1.0,y))*(1.0-smoothstep(0.86,1.0,abs(vQ.x-0.5)*2.0)); if(a<0.004) discard;
+  // hottest low down in the middle of a tongue, reddest at its edges and tips
+  float h=clamp(f*1.05+0.16-y*0.72+uIn*0.22,0.0,1.0); vec3 c=mix(uTip,uMid,smoothstep(0.0,0.34,h)); c=mix(c,uFoot,smoothstep(0.34,0.92,h)); c*=0.9+0.3*n;
+  // by the wood it is thin and half clear
+  a*=0.55+0.45*smoothstep(0.02,0.24,y);
+#ifdef USE_FOG
+  float ff=smoothstep(fogNear,fogFar,fogDepth); c=mix(c,fogColor,ff);
+#endif
+  gl_FragColor=vec4(c*a,a*0.86);
 }`;
-  const mk=(f,m,t)=>new THREE.ShaderMaterial({uniforms:Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uFoot:{value:new THREE.Color(f)},uMid:{value:new THREE.Color(m)},uTip:{value:new THREE.Color(t)}}]),{uT:U.uT}),vertexShader:V,fragmentShader:Fr,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:true});
-  return {U,outer:mk(0xffc860,0xff7a22,0xb8320e),inner:mk(0xffe9b0,0xffc458,0xff8a2a),gasO:mk(0xd6ecff,0x5aa8ff,0x2a5cc8),gasI:mk(0xf0f8ff,0xa8d4ff,0x5aa8ff)}; })();
-// the tongues and halo hang off the main flame, so they share its flicker, its size and whether it is lit
-function fireTongues(f1){ for(let q=0;q<5;q++){ const a=q*1.2566+0.3, m=new THREE.Mesh(G.flame,q===4?FLAME.inner:FLAME.outer); m.renderOrder=q===4?2:1; if(q<4) m.position.set(Math.cos(a)*0.2,-0.12,Math.sin(a)*0.2); else m.position.set(0,0.06,0); m.scale.set(q<4?0.62:0.5,q<4?0.85:1.15,q<4?0.62:0.5); m.userData.tongue=q; f1.add(m); }
-  const h=new THREE.Sprite(FIREFX.halo); h.scale.set(4.6,4.2,1); h.position.y=0.05; h.userData.halo=1; f1.add(h); }
+  const mk=(f,m,t,i)=>new THREE.ShaderMaterial(Object.assign({uniforms:Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uFoot:{value:new THREE.Color(f)},uMid:{value:new THREE.Color(m)},uTip:{value:new THREE.Color(t)},uIn:{value:i}}]),{uT:U.uT}),vertexShader:V,fragmentShader:Fr,side:THREE.DoubleSide,fog:true},MOVBLEND));
+  const F={U,outer:mk(0xffc868,0xff8222,0xbe360a,0),inner:mk(0xffe298,0xffbc4a,0xff7e1c,1),gasO:mk(0xd6ecff,0x5aa8ff,0x2a5cc8,0),gasI:mk(0xf0f8ff,0xa8d4ff,0x5aa8ff,1)};
+  for(const k of ['outer','inner']) F[k].uniforms.uFoot.value.multiplyScalar(1.12);   // (its heart is brighter than any lit thing: the glow takes it up)
+  return F; })();
+// the halo hangs off the main flame, so it shares its flicker, its size and whether it is lit
+function fireTongues(f1){ const h=new THREE.Sprite(FIREFX.halo); h.scale.set(4.6,4.2,1); h.position.y=0.05; h.userData.halo=1; f1.add(h); }
+// sparks that go up from the wood fires nearest you: where each is comes from the clock and its own number, worked out by the
+// graphics chip, so the page only says where the fires are. One drawing for all of them
+const EMBERS=(()=>{ const F=8, K=16, p=new Float32Array(F*K*3); for(let i=0;i<F*K;i++){ p[i*3]=(i/K)|0; p[i*3+1]=((i*0.61803)%1)*0.98+0.01; p[i*3+2]=i%K; }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(p,3)); g.setDrawRange(0,0);
+  const uF=Array.from({length:F},()=>new THREE.Vector4()), m=new THREE.ShaderMaterial(Object.assign({uniforms:{uT:FLAME.U.uT,uF:{value:uF},uW:{value:new THREE.Vector2()},uH:{value:720}},
+    vertexShader:`uniform float uT,uH; uniform vec4 uF[8]; uniform vec2 uW; varying float vB; varying vec3 vC;
+float h1(float n){ return fract(sin(n)*43758.5453); }
+void main(){
+  vec4 f=uF[int(position.x+0.5)]; float s=position.y, life=1.3+1.7*h1(s*91.7), c=uT/life+s*17.0, n=mod(floor(c),97.0), u=fract(c), r1=h1(s*53.1+n*1.7), r2=h1(s*71.3+n*2.3), r3=h1(s*37.9+n*3.1), a=r1*6.283, k=f.w;
+  // it leaps off the wood, slows, and is carried about by the turning air
+  float y=0.12+(1.1+1.9*r2)*(1.0-pow(1.0-u,1.7)), w=0.10+0.42*u;
+  vec3 q=f.xyz+k*vec3(cos(a)*0.24*(1.0-0.5*u)+sin(uT*2.1+s*40.0)*w*0.6+sin(uT*5.3+s*90.0)*w*0.2+uW.x*u*u*0.8,y,sin(a)*0.24*(1.0-0.5*u)+cos(uT*1.8+s*60.0)*w*0.6+uW.y*u*u*0.8);
+  vec4 mv=viewMatrix*vec4(q,1.0); float px=0.030*(1.0-0.5*u)*sqrt(k)*projectionMatrix[1][1]*uH*0.5/max(-mv.z,0.1);
+  vB=step(0.3,r3)*smoothstep(0.0,0.05,u)*pow(1.0-u,0.7)*(0.68+0.32*sin(uT*21.0+s*99.0))*min(1.0,px/1.7)*(1.0-smoothstep(46.0,70.0,-mv.z))*smoothstep(0.4,1.2,-mv.z);
+  gl_Position=vB<0.01?vec4(2.0,2.0,2.0,1.0):projectionMatrix*mv; gl_PointSize=clamp(px,1.7,uH*0.016);
+  vC=mix(vec3(1.35,0.95,0.42),vec3(1.1,0.34,0.08),smoothstep(0.08,0.75,u));
+}`,
+    fragmentShader:`varying float vB; varying vec3 vC; void main(){ vec2 e=gl_PointCoord-0.5; float a=(1.0-smoothstep(0.3,1.0,dot(e,e)*4.0))*vB; if(a<0.01) discard; gl_FragColor=vec4(vC*a,a); }`},MOVBLEND));
+  const P=new THREE.Points(g,m); P.frustumCulled=false; P.visible=false; P.renderOrder=3; P.onBeforeRender=r=>{ const t=r.getRenderTarget(); m.uniforms.uH.value=t?t.height:r.domElement.height; }; scene.add(P);
+  return {F,K,g,m,P,uF,n:0}; })();
+const _embP=new THREE.Vector3();
+// `fires` nearest first (the lamps, torches and hearths among them throw none)
+function embersTick(fires){ const E=EMBERS; let n=0; for(const s of fires){ if(n>=E.F) break; const f=s.flames&&s.flames[0]; if(!f||!f.visible||s.powered||!(s.type==='tower'||s.type==='campfire')) continue; if(Math.abs(s.x-camera.position.x)+Math.abs(s.z-camera.position.z)>90) break;
+    f.getWorldPosition(_embP); E.uF[n++].set(_embP.x,_embP.y,_embP.z,s.type==='tower'?Math.sqrt(s.flameScale||1)*1.15:0.85); }
+  E.n=n; E.P.visible=n>0; E.g.setDrawRange(0,n*E.K); const w=0.35+1.3*weather.amt; E.m.uniforms.uW.value.set(Math.cos(windDir)*w,Math.sin(windDir)*w); }
 const LAMPPOOL=(()=>{ const geo=new THREE.PlaneGeometry(1,1); geo.rotateX(-Math.PI/2); const mat=new THREE.MeshBasicMaterial({map:FIREFX.tex,color:0xffb45e,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const m=new THREE.InstancedMesh(geo,mat,160); m.frustumCulled=false; m.count=0; m.renderOrder=2; scene.add(m); return {m,mat,t:0}; })();
 const _lpM=new THREE.Matrix4();
@@ -3716,7 +3830,8 @@ function lampPools(){
 const G={
   pole:new THREE.CylinderGeometry(0.07,0.09,1,6),
   flag:(()=>{ const g=new THREE.PlaneGeometry(1.6,1.0,1,1); g.translate(0.8,0,0); return g; })(),
-  flame:(()=>{ const P=[]; for(let j=0;j<=10;j++){ const v=j/10; P.push(new THREE.Vector2(Math.max(0.001,0.96*Math.sqrt(v)*Math.pow(1-v,1.4)),-0.45+0.9*v)); } return new THREE.LatheGeometry(P,12); })(),   // (edits33) a tongue of flame, not a cone
+  flame:(()=>{ const g=new THREE.PlaneGeometry(1.36,1.42); g.translate(0,0.26,0); return g; })(),   // (edits145) the sheet a fire burns on, from its foot at -0.45 to 0.97
+  vent:(()=>{ const P=[]; for(let j=0;j<=10;j++){ const v=j/10; P.push(new THREE.Vector2(Math.max(0.001,0.96*Math.sqrt(v)*Math.pow(1-v,1.4)),-0.45+0.9*v)); } return new THREE.LatheGeometry(P,12); })(),   // (edits33) a tongue of flame, not a cone
   box:new THREE.BoxGeometry(1,1,1),
   cyl8:new THREE.CylinderGeometry(1,1.15,1,8),
   cone4:new THREE.ConeGeometry(1,1,4),
@@ -3749,8 +3864,12 @@ function bakeGroup(g,keep){
 // every realm's flags on every fire, drawn at once (one mesh, many copies, each in its realm's colour), waving as before
 let flagIM=null; const FLAG_MAX=3000, flagCol=new THREE.Color();
 const FLAGCLOTH=(()=>{ const geo=new THREE.PlaneGeometry(1.6,1.0,20,4); geo.translate(0.8,0,0);
-  const U={uT:{value:0}}, mat=new THREE.MeshPhongMaterial({color:0xffffff,side:THREE.DoubleSide,shininess:3,specular:0x161616});
+  const U={uT:{value:0}}, mat=new THREE.MeshPhongMaterial({color:0xffffff,side:THREE.DoubleSide,shininess:3,specular:0x161616,opacity:0});
   mat.onBeforeCompile=sh=>{ sh.uniforms.uT=U.uT;
+    sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*saturate(-dot(geometry.normal,directionalLights[0].direction))*0.55;
+#endif`);
     sh.vertexShader='uniform float uT;\n'+sh.vertexShader
       .replace('#include <beginnormal_vertex>',`float cX=clamp(position.x/1.6,0.0,1.0), cA=0.12*cX*(2.0-cX), cDA=0.12*(2.0-2.0*cX)/1.6;
 #ifdef USE_INSTANCING
@@ -4886,7 +5005,7 @@ function buildStructMesh(s){
     // a low hump of split, sooty rock with a dark crack through it and a thin wisp of vapour: nothing like a campfire
     for(let i=0;i<5;i++){ const a=i*1.257+0.4, r=0.55+hash2(i,Math.round(s.x),3)*0.5; addMesh(g,G.orb,matOf(i%2?'#6b665f':'#7a756c'),Math.cos(a)*r,0.02,Math.sin(a)*r,1.1+hash2(i,7,Math.round(s.z))*0.8,0.35,0.9,a); }
     addMesh(g,G.box,matOf('#2a2622'),0,0.16,0,1.5,0.06,0.14,0.5); addMesh(g,G.box,matOf('#2a2622'),0.25,0.16,-0.2,0.8,0.06,0.1,-0.7);
-    const f=new THREE.Mesh(G.flame,ventMat); f.position.y=0.5; f.scale.set(0.5,0.7,0.5); g.add(f); s.flames=[f]; }
+    const f=new THREE.Mesh(G.vent,ventMat); f.position.y=0.5; f.scale.set(0.5,0.7,0.5); g.add(f); s.flames=[f]; }
   else if(s.type==='cave'){
     if(s.feat){ for(const sx of [-1,1]) addMesh(g,G.orb,matOf('#7d786f'),sx*(s.feat.pts[0][3]+0.6),0.2,1.2,2.6,1.6,2.2); }
     else {
@@ -6678,6 +6797,7 @@ const HT=0.28;
 // back to 0
 let PK=0;
 let PANE=false;   // (v138) set while a window pane is put: see putH
+const GOURD=(()=>{ const g=new THREE.SphereGeometry(1,20,8), P=g.attributes.position; for(let i=0;i<P.count;i++){ const x=P.getX(i), y=P.getY(i), z=P.getZ(i), h=Math.hypot(x,z), a=Math.atan2(z,x), k=1-0.13*Math.pow(Math.abs(Math.sin(a*5)),6)*Math.min(1,h*1.4); P.setXYZ(i,x*k,y*0.74-0.16*Math.exp(-h*h*14)*Math.sign(y),z*k); } g.computeVertexNormals(); return g; })();   // (edits145) a pumpkin, ribbed and dented at the stalk
 let PSURF;   // (v128) when set, the surface a part is painted with (0 none, 1 laid stone, 2 timber, 3 plaster, 4 tiles or brick courses, 5 thatch, 6 and 7 window glass, 8 (v163) something that glows: embers and flames), whatever its colour says: a brick chimney's red read as timber and was painted with planks
 // the kinds of town building the cut-away opens whole wall by whole wall (a guild hall, the cathedral and the open
 // market hall are built otherwise and keep the old tube)
@@ -7364,7 +7484,7 @@ function homeParts(h,B,put,fc){
     // (v126: it always stays, as the kerb the cut-away leaves where a wall is lowered)
     { const py=0.24, ph=0.5, po=0.09, c1='#857c6e'; PK=6; put(B,box,0,py,-d/2-po/2,0,w+2*po,ph,t+po,c1,0);
       if(!h.wing&&!h.ostair) for(const sx of [-1,1]) put(B,box,sx*(w/2+po/2),py,0,0,t+po,ph,d+2*po,c1,0);
-      if(D&&!h.shop){ const a=-w/2-po, b=D.dx-D.dw/2-0.12, c2=D.dx+D.dw/2+0.12, e=w/2+po; if(b-a>0.3) put(B,box,(a+b)/2,py,d/2+po/2,0,b-a,ph,t+po,c1,0); if(e-c2>0.3) put(B,box,(c2+e)/2,py,d/2+po/2,0,e-c2,ph,t+po,c1,0); } PK=0; }
+      if(D){ const a=-w/2-po, b=D.dx-D.dw/2-0.12, c2=D.dx+D.dw/2+0.12, e=w/2+po; if(b-a>0.3) put(B,box,(a+b)/2,py,d/2+po/2,0,b-a,ph,t+po,c1,0); if(e-c2>0.3) put(B,box,(c2+e)/2,py,d/2+po/2,0,e-c2,ph,t+po,c1,0); } PK=0; }
     // (v128, the critic four times: cottage walls are "blank planes", "a timber frame is missing") the oak frame of a
     // timber-framed cottage shows through its limewash: a sill beam on the plinth, a wall plate under the eaves (it goes
     // with the roof while you are inside, as the corner posts do), studs about every metre and a half, left out where
@@ -7382,14 +7502,14 @@ function homeParts(h,B,put,fc){
         if(studs) for(const u of us) if(!busy(arr,u-0.07,u+0.07)) stud(u);
         if(!busy(arr,a,us[0])) brace(a+cz+0.05,us[0]-0.12); if(!busy(arr,us[us.length-1],b)) brace(b-cz-0.05,us[us.length-1]+0.12);
       };
-      const fs=!two, sF=h.shop?[]:D?[[-w/2+cz,D.dx-D.dw/2-0.12],[D.dx+D.dw/2+0.12,w/2-cz]]:[[-w/2+cz,w/2-cz]];
+      const fs=!two, sF=D?[[-w/2+cz,D.dx-D.dw/2-0.12],[D.dx+D.dw/2+0.12,w/2-cz]]:[[-w/2+cz,w/2-cz]];
       run(true,d/2+0.025,-w/2,w/2,front,h.style!=='timber',sF,fs&&h.style!=='timber');   // (a timber house has its own beam along the front)
       run(true,-d/2-0.025,-w/2,w/2,back,h.style!=='timber',[[-w/2+cz,w/2-cz]],fs);
       for(const sx of [-1,1]) if(!(sx>0&&h.wing)&&!(sx<0&&h.ostair)) run(false,sx*(w/2+0.025),-d/2,d/2,sx<0?sideL:sideR,true,[[-d/2+cz,d/2-cz]],fs);
     }
     // the door: stout posts either side, a thick lintel, a hood with its own little roof on two brackets
-    if(D&&!h.shop){ const z=d/2+0.06; for(const s of [-1,1]){ put(B,box,D.dx+s*(D.dw/2+0.1),D.dh/2,z,0,0.2,D.dh+0.1,t+0.2,bc,0); put(B,box,D.dx+s*(D.dw/2+0.34),D.dh+0.02,d/2+0.3,0,0.12,0.46,0.46,bc,HR); }
-      put(B,box,D.dx,D.dh+0.16,z,0,D.dw+0.5,0.22,t+0.24,bc,HR); PSURF=isThatchC(rc0)?5:undefined; put(B,CGEO.prismO,D.dx,D.dh+0.27,d/2+0.36,Math.PI/2,1.2,0.52,D.dw+1.1,rc,HR); PSURF=undefined; }   // (v124) folded away with the roof while you are inside: it used to stay, floating, when the wall under it was cut away
+    if(D){ const z=d/2+0.06; for(const s of [-1,1]){ put(B,box,D.dx+s*(D.dw/2+0.1),D.dh/2,z,0,0.2,D.dh+0.1,t+0.2,bc,0); if(!h.shop) put(B,box,D.dx+s*(D.dw/2+0.34),D.dh+0.02,d/2+0.3,0,0.12,0.46,0.46,bc,HR); }
+      put(B,box,D.dx,D.dh+0.16,z,0,D.dw+0.5,0.22,t+0.24,bc,HR); PSURF=isThatchC(rc0)?5:undefined; if(!h.shop) put(B,CGEO.prismO,D.dx,D.dh+0.27,d/2+0.36,Math.PI/2,1.2,0.52,D.dw+1.1,rc,HR); PSURF=undefined; }   // (v124) folded away with the roof while you are inside: it used to stay, floating, when the wall under it was cut away
     // the chimney over the hearth: (v128, the critic: "two offset red boxes", painted as planks because its red read as
     // timber) one stack of brick or stone courses with the faintest lean, a band of projecting brick near the top, a
     // cap and two pots
@@ -7805,7 +7925,7 @@ function stallParts(s,B,put){
   }
 }
 function wellParts(B,put){
-  put(B,CGEO.cyl,0,0.5,0,0,1.1,1,1.1,'#9a958b'); put(B,CGEO.cyl,0,0.97,0,0,0.8,0.07,0.8,'#2f5c6a');   // (v117) dark water inside a stone rim, not a bright blue lid
+  put(B,CGEO.cyl,0,0.5,0,0,1.1,1,1.1,'#9a958b'); put(B,CGEO.cyl,0,0.97,0,0,0.8,0.07,0.8,'#11262a');   // (v117) dark water inside a stone rim, not a bright blue lid
   for(const sx of [-1,1]) put(B,CGEO.box,sx*0.95,1.2,0,0,0.16,2.4,0.16,'#6b4f37');
   put(B,CGEO.prismO,0,2.35,0,Math.PI/2,1.5,0.8,2.5,'#7a5236'); put(B,CGEO.box,0,1.9,0,0,1.8,0.08,0.08,'#4a3a2c');
 }
@@ -7909,24 +8029,17 @@ function outskirtParts(o,B,put,fc){
   switch(o.t){
     case 'quay': case 'bridge': case 'wgate': riverParts24(o,B,put); break;
     case 'statue': statueParts(B,put,k); break;
-    case 'tree': { const s=o.s||1, lc=OS.leaf[k%3], fr=['#b8392b','#e0b13a','#7a3a6a'][o.f||0], q=mulberry((Math.round(o.x*13)^Math.round(o.z*7)^(k*977))>>>0), bk='#5e4632';
-      const tall=k%3===1?1.18:1, wide=k%3===1?0.86:k%3===2?1.1:1, cy=2.35*s*tall, tt=1.9*s*tall;
-      put(B,cyl,0,0.55*s,0,0,0.15*s,1.1*s,0.15*s,bk); put(B,cyl,0.03*s,(1.0*s+tt)/2,0.02*s,0,0.11*s,tt-1.0*s,0.11*s,bk);
-      for(let i=0;i<3;i++){ const a=i*2.094+k*0.7+q()*0.5, rl=0.62*s*wide; rod(0.03*s,1.6*s*tall,0.02*s,Math.sin(a)*rl,cy+(q()-0.3)*0.3*s,Math.cos(a)*rl,0.07*s,bk); }
-      put(B,ball,0,cy,0,q()*6,0.95*s*wide,0.75*s*tall,0.95*s*wide,shade(lc,0.74));
-      const cl=[]; for(let i=0;i<10;i++){ const lv=i<5?0:i<8?1:2, a=(lv===0?i*1.2566:lv===1?(i-5)*2.094+0.6:(i-8)*3.1416+1.1)+q()*0.5, rl=(lv===0?0.78:lv===1?0.55:0.25)*s*wide,
-          rr=(lv===2?0.55:0.5+q()*0.14)*s*wide, y=cy+(lv===0?-0.18:lv===1?0.38:0.78)*s*tall+(q()-0.5)*0.12*s;
-        cl.push([Math.sin(a)*rl,y,Math.cos(a)*rl,rr]); put(B,ball,Math.sin(a)*rl,y,Math.cos(a)*rl,q()*6,rr,rr*0.82,rr,shade(lc,lv===0?0.84+q()*0.08:lv===1?0.98+q()*0.08:1.12+q()*0.06)); }
-      for(let i=0;i<9;i++){ const c=cl[i%5], a=Math.atan2(c[0],c[2])+(q()-0.5)*0.9, e=(q()-0.65)*0.9;
-        put(B,ball,c[0]+Math.sin(a)*Math.cos(e)*c[3]*0.93,c[1]+Math.sin(e)*c[3]*0.78,c[2]+Math.cos(a)*Math.cos(e)*c[3]*0.93,0,0.05,0.055,0.05,fr); }
+    case 'tree': { const s=o.s||1, fr=['#b8392b','#e0b13a','#7a3a6a'][o.f||0], q=mulberry((Math.round(o.x*13)^Math.round(o.z*7)^(k*977))>>>0);   // (edits145) the tree itself is the forest's (townTrees): here only its fruit
+      const e=0.483*s*(0.94+hash2(Math.round(o.x*5),Math.round(o.z*5),77)*0.12);
+      for(let i=0;i<11;i++){ const a=i*2.4+q()*0.6, y=(2.9+q()*2.2)*e, w=(1.75+q()*0.35)*e*Math.sqrt(Math.max(0.2,1-((y/e-4.0)/2.7)**2)); put(B,ball,Math.sin(a)*w,y,Math.cos(a)*w,0,0.045,0.05,0.045,fr); }
       break; }
     case 'fence': { const L=o.L; for(const x of [-L/2,L/2]) put(B,box,x,0.5,0,0,0.13,1.0,0.13,OS.dark); put(B,box,0,0.42,0,0,L,0.08,0.06,OS.wood); put(B,box,0,0.82,0,0,L,0.08,0.06,OS.wood); break; }
     case 'gwall': { const L=o.L; put(B,box,0,0.45,0,0,L,0.9,0.42,'#9a958b'); put(B,box,0,0.95,0,0,L+0.03,0.1,0.52,'#8a857b'); break; }
-    case 'bed': { put(B,box,0,0.12,0,0,6.12,0.24,1.52,'#6b4f37'); put(B,box,0,0.15,0,0,5.9,0.26,1.32,OS.soil);
-      if(k===3){ for(let r=0;r<3;r++) put(B,box,0,0.5,-0.42+r*0.42,0,5.7,0.62,0.3,['#d9b85a','#cfae52','#e0c068'][r]); }
-      else if(k===1){ for(let q=0;q<6;q++){ const x=-2.5+q; put(B,ball,x,0.42,(q%2)*0.3-0.15,0,0.32,0.25,0.32,'#d07a2a'); put(B,ball,x+0.35,0.36,0.3,0,0.24,0.1,0.2,'#5a8a3a'); } }
-      else if(k===2){ for(let r=0;r<3;r++) for(let q=0;q<8;q++) put(B,box,-2.5+q*0.72,0.5,-0.4+r*0.4,0.4*q,0.07,0.46,0.07,q%2?'#8ab05a':'#9ac06a'); }   // (thin blocks, not spires: a spire is 430 triangles)
-      else { for(let r=0;r<2;r++) for(let q=0;q<6;q++) put(B,ball,-2.5+q*1.0,0.42,-0.33+r*0.66,0,0.27,0.22,0.27,q%3?'#6a9a4a':'#7aa85a'); } break; }
+    // (edits145) earth heaped in rows between boards; what grows in it is the forest's (townTrees)
+    case 'bed': { for(const z of [-0.73,0.73]) put(B,box,0,0.12,z,0,6.12,0.24,0.07,'#6b4f37'); for(const x of [-3.03,3.03]) put(B,box,x,0.12,0,0,0.07,0.24,1.40,'#6b4f37');
+      PSURF=0; const e=mulberry((Math.round(o.x*7)^Math.round(o.z*5))>>>0); put(B,box,0,0.09,0,0,6.0,0.18,1.42,'#3b2c20'); for(const z of k>1?[-0.42,0,0.42]:[-0.35,0.35]) for(let i=0;i<9;i++) put(B,ball,-2.72+i*0.68+(e()-0.5)*0.1,0.16,z+(e()-0.5)*0.05,e()*6,0.47,0.09+e()*0.03,k>1?0.19:0.27,shade('#4a3828',0.86+e()*0.3));
+      if(k===1) for(let q=0;q<6;q++){ const x=-2.5+q+(e()-0.5)*0.3, z=(q%2)*0.4-0.2, s=0.15+e()*0.07; put(B,GOURD,x,0.2+s*0.62,z,e()*6,s,s,s,shade('#c06a22',0.85+e()*0.3)); put(B,CGEO.cyl8,x,0.2+s*1.36,z,0,0.014,0.07,0.014,'#66683a',0.3); }
+      PSURF=undefined; break; }
     case 'shed': put(B,box,0,0.1,0,0,3.2,0.2,2.6,'#857c6e'); put(B,box,0,1.2,0,0,3,2.2,2.4,'#8a6a4a'); put(B,CGEO.prism,0,2.3,0,Math.PI/2,2.9,1.0,3.5,'#6a5040'); put(B,box,0,1.0,1.21,0,0.9,1.8,0.06,OS.dark);
       for(const x of [-1.5,1.5]) put(B,box,x,1.2,1.2,0,0.16,2.2,0.16,OS.dark); break;
     case 'scarecrow': put(B,cyl,0,1.1,0,0,0.05,2.2,0.05,OS.dark); put(B,box,0,1.75,0,0,1.6,0.07,0.07,OS.dark); put(B,box,0,1.45,0,0,0.6,0.7,0.26,'#9a5040'); put(B,ball,0,2.2,0,0,0.2,0.22,0.2,'#d9c49a'); put(B,cone,0,2.45,0,0,0.3,0.3,0.3,'#5a4434');
@@ -7988,7 +8101,7 @@ function outskirtParts(o,B,put,fc){
     case 'stable': { const L=14, Dp=5; put(B,box,0,0.12,0,0,L+0.2,0.24,Dp+0.2,'#857c6e'); put(B,box,0,1.5,0,0,L,2.8,Dp,'#8a6a4a'); put(B,CGEO.prism,0,2.9,0,Math.PI/2,Dp+0.8,1.8,L+0.6,'#6f6c69');
       for(let q=0;q<5;q++){ const x=-L/2+1.4+q*2.8; put(B,box,x,0.75,Dp/2+0.03,0,1.3,1.1,0.06,'#6b4f37'); put(B,box,x,1.8,Dp/2+0.02,0,1.3,0.95,0.04,'#2a2420'); put(B,box,x,2.4,Dp/2+0.05,0,1.5,0.14,0.08,OS.dark); }
       for(const x of [-L/2,L/2]) for(const z of [-Dp/2,Dp/2]) put(B,box,x,1.5,z,0,0.24,2.8,0.24,OS.dark); break; }
-    case 'trough': put(B,box,0,0.3,0,0,2,0.6,0.6,'#6b4f37'); put(B,box,0,0.55,0,0,1.8,0.04,0.42,'#4a7a8a'); break;
+    case 'trough': put(B,box,0,0.3,0,0,2,0.6,0.6,'#6b4f37'); put(B,box,0,0.55,0,0,1.8,0.04,0.42,'#17302f'); break;
   }
 }
 // eight statues, each a figure in pale stone on a plinth with a bronze plaque, facing the city (-z)
@@ -8047,20 +8160,20 @@ const SMOKE=(()=>{
   const tex=new THREE.DataTexture(d,T,T,THREE.RGBAFormat); tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearMipmapLinearFilter; tex.generateMipmaps=true; tex.needsUpdate=true;
   const geo=new THREE.InstancedBufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute([-0.5,-0.5,0, 0.5,-0.5,0, 0.5,0.5,0, -0.5,0.5,0],3)); geo.setIndex([0,1,2,0,2,3]);
-  const aS=new Float32Array(MAXS*K*4), aP=new Float32Array(MAXS*K*2), attS=new THREE.InstancedBufferAttribute(aS,4), attP=new THREE.InstancedBufferAttribute(aP,2);
+  const aS=new Float32Array(MAXS*K*4), aP=new Float32Array(MAXS*K*4), attS=new THREE.InstancedBufferAttribute(aS,4), attP=new THREE.InstancedBufferAttribute(aP,4);   // (edits145) aP: the puff's place in its plume, how thick, the plume's size, the fire under it
   attS.setUsage(THREE.DynamicDrawUsage); attP.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aS',attS); geo.setAttribute('aP',attP); geo.instanceCount=0;
   const U=THREE.UniformsUtils.merge([THREE.UniformsLib.fog]);
-  Object.assign(U,{uT:{value:0},uLife:{value:LIFE},uW:{value:new THREE.Vector3(1,0,0)},uLit:{value:new THREE.Color(0.6,0.6,0.6)},tP:{value:tex},uHaze:TEXU.uHaze,uSunD:TEXU.uSunD,uSunC:TEXU.uSunC});
+  Object.assign(U,{uT:{value:0},uLife:{value:LIFE},uW:{value:new THREE.Vector3(1,0,0)},uLit:{value:new THREE.Color(0.6,0.6,0.6)},tP:{value:tex},uNight:PAINTU.night,uHaze:TEXU.uHaze,uSunD:TEXU.uSunD,uSunC:TEXU.uSunC});
   const mat=new THREE.ShaderMaterial({uniforms:U,fog:true,transparent:true,depthWrite:false,
-    vertexShader:`attribute vec4 aS; attribute vec2 aP; uniform float uT,uLife; uniform vec3 uW;
-varying vec2 vUv; varying float vA,vU,vY,vCell; varying vec3 vWp;
+    vertexShader:`attribute vec4 aS; attribute vec4 aP; uniform float uT,uLife; uniform vec3 uW;
+varying vec2 vUv; varying float vA,vU,vY,vCell,vG; varying vec3 vWp;
 void main(){
-  float sd=aS.w, u=fract(uT/uLife+aP.x+sd*7.13);
+  float K=aP.z, sd=aS.w, u=fract(uT/(uLife*sqrt(K))+aP.x+sd*7.13); vG=aP.w;
   // it leaves the pots briskly and slows as it cools; a gale keeps it low and lays it over
-  float y=19.0*(1.0-0.45*uW.z)*(0.7*u+0.3*(1.0-(1.0-u)*(1.0-u))), dr=(1.2*u+8.0*u*u)*(0.6+1.6*uW.z), ph=sd*40.0+aP.x*17.0, dc=length(aS.xz-cameraPosition.xz);
-  vec3 c=aS.xyz+vec3(uW.x*dr+sin(uT*0.31+ph)*1.4*u,y,uW.y*dr+cos(uT*0.27+ph*1.3)*1.4*u);
+  float y=19.0*K*(1.0-0.45*uW.z)*(0.7*u+0.3*(1.0-(1.0-u)*(1.0-u))), dr=(1.2*u+8.0*u*u)*K*(0.6+1.6*uW.z), ph=sd*40.0+aP.x*17.0, dc=length(aS.xz-cameraPosition.xz);
+  vec3 c=aS.xyz+vec3(uW.x*dr+sin(uT*0.31+ph)*1.4*K*u,y,uW.y*dr+cos(uT*0.27+ph*1.3)*1.4*K*u);
   // (seen from far off a plume reads as one soft column: its puffs are drawn wider there)
-  float sz=(1.0+6.0*pow(u,0.75))*(1.0+0.7*smoothstep(120.0,520.0,dc)), an=sd*6.283+u*(fract(sd*13.7)>0.5?1.4:-1.4), ca=cos(an), sa=sin(an);
+  float sz=(1.0+6.0*pow(u,0.75))*K*(1.0+0.7*smoothstep(120.0,520.0,dc)), an=sd*6.283+u*(fract(sd*13.7)>0.5?1.4:-1.4), ca=cos(an), sa=sin(an);
   vec2 q=position.xy; vUv=vec2(ca*q.x-sa*q.y,sa*q.x+ca*q.y)+0.5; vY=q.y+0.5; vU=u; vCell=floor(fract(sd*91.7+aP.x*3.0)*4.0);
   vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
   vec3 wp=c+(rt*q.x+up*q.y)*sz; vWp=wp;
@@ -8068,14 +8181,14 @@ void main(){
   // fading in at the pots and out as it spreads; gone in the last stretch of sight, and thinned right at the eye
   vA=aP.y*smoothstep(0.0,0.012,u)*pow(1.0-u,1.2)*(1.0-0.3*uW.z)*(1.0-smoothstep(560.0,700.0,dc))*smoothstep(1.5,5.0,-mv.z);
 }`,
-    fragmentShader:`uniform sampler2D tP; uniform vec3 uLit,uSunD,uSunC,fogColor; uniform vec4 uHaze;
-varying vec2 vUv; varying float vA,vU,vY,vCell; varying vec3 vWp;
+    fragmentShader:`uniform sampler2D tP; uniform float uNight; uniform vec3 uLit,uSunD,uSunC,fogColor; uniform vec4 uHaze;
+varying vec2 vUv; varying float vA,vU,vY,vCell,vG; varying vec3 vWp;
 void main(){
   vec2 e=vUv-0.5; if(dot(e,e)>0.25) discard;
   float a=texture2D(tP,vec2(mod(vCell,2.0),floor(vCell*0.5))*0.5+vUv*0.5).a*vA; if(a<0.004) discard;
   vec3 rd=vWp-cameraPosition; float rl=length(rd); rd/=max(rl,0.001); float sd=max(dot(rd,uSunD),0.0);
   // lit by the sky from above, a little darker where it is thick by the pots, the sun shining through it
-  vec3 col=uLit*(0.8+0.25*vY)*(0.86+0.2*vU)+uSunC*pow(sd,6.0)*0.5;
+  vec3 col=uLit*(0.8+0.25*vY)*(0.86+0.2*vU)+uSunC*pow(sd,6.0)*0.5+vec3(0.36,0.13,0.03)*vG*uNight*exp(-vU*9.0)*(1.25-vY);
   // the haze the land has (HAZE_GLSL), so far plumes sit in the same air
   float hz=(1.0-exp(-max(0.0,rl-uHaze.x)*uHaze.y))*uHaze.w*mix(1.0,exp(-max(0.0,vWp.y-14.0)*uHaze.z),0.75);
   vec3 hc=fogColor*fogColor*vec3(0.62,0.80,1.02)+uSunC*(pow(sd,6.0)*0.16+pow(sd,48.0)*0.2); col=mix(col,hc,clamp(hz,0.0,1.0));
@@ -8085,16 +8198,20 @@ void main(){
   return {K,MAXS,RANGE,geo,aS,aP,attS,attP,U,mat,mesh,list:[],n:0,t:0,cx:1e9,cz:1e9,inH:null,dirty:true,off:false}; })();
 // the homes of a town whose fire is lit: about two in five, always at least two where there are three or more
 function smokeLit(L){ if(L.length<=2) return L.slice(0,1); L=L.slice().sort((a,b)=>a.s-b.s); return L.slice(0,Math.max(2,Math.round(L.length*0.42))); }
-const plumeLit=s=>s.status===undefined||/^(Baking|Grinding)/.test(s.status);   // (edits136) another's, whose day this page does not keep, smokes
+const plumeLit=s=>s.type==='tower'?!!s.fac&&s.fuel>0&&!s.powered:s.status===undefined||/^(Baking|Grinding)/.test(s.status);   // (edits136) another's, whose day this page does not keep, smokes
+// (edits145) the smoke of a campfire, or of a realm's own fire, from the top of its flames as it was last built
+const _plP=new THREE.Vector3();
+function firePlume(s){ if(!(s.type==='campfire'||s.type==='tower'&&!s.powered)||!s.flames||!s.group||!s.group.parent) return null; const o=s.firePl; if(o&&o.of===s.flames) return o;
+  s.flames[0].updateWorldMatrix(true,false); s.flames[0].getWorldPosition(_plP); const k=s.type==='tower'?s.flameScale||1:1; return s.firePl={x:_plP.x,y:_plP.y+0.55*k,z:_plP.z,s:((s.id||1)*0.618)%1,h:null,k:Math.min(1.05,0.34+0.11*k),g:1,of:s.flames}; }
 function smokePick(cx,cz,inH){ const S=SMOKE, L=[];
   for(const c of CITIES){ if(!c.smoke||!c.smoke.length||Math.hypot(c.x-cx,c.z-cz)-(c.R||60)>S.RANGE) continue;
     for(const s of c.smoke){ if(s.h===inH) continue; const d=Math.hypot(s.x-cx,s.z-cz); if(d<S.RANGE) L.push([d,s]); } }
-  for(const st of structs){ const p=st.plume; if(!p||!plumeLit(st)) continue; const d=Math.hypot(p.x-cx,p.z-cz); if(d<S.RANGE) L.push([d,p]); }   // (edits136)
+  for(const st of structs){ const p=st.plume||firePlume(st); if(!p||!plumeLit(st)) continue; const d=Math.hypot(p.x-cx,p.z-cz); if(d<S.RANGE) L.push([d,p]); }   // (edits136)
   if(L.length>S.MAXS){ L.sort((a,b)=>a[0]-b[0]); L.length=S.MAXS; }
   let same=L.length===S.list.length; if(same) for(let i=0;i<L.length;i++) if(L[i][1]!==S.list[i]){ same=false; break; }
   if(same) return;
   S.list=L.map(e=>e[1]); const K=S.K;
-  for(let i=0;i<S.list.length;i++){ const s=S.list[i], st=0.34+0.12*((s.s*7.7)%1); for(let k=0;k<K;k++){ const o=i*K+k; S.aS[o*4]=s.x; S.aS[o*4+1]=s.y; S.aS[o*4+2]=s.z; S.aS[o*4+3]=s.s; S.aP[o*2]=k/K; S.aP[o*2+1]=st; } }
+  for(let i=0;i<S.list.length;i++){ const s=S.list[i], st=0.34+0.12*((s.s*7.7)%1); for(let k=0;k<K;k++){ const o=i*K+k; S.aS[o*4]=s.x; S.aS[o*4+1]=s.y; S.aS[o*4+2]=s.z; S.aS[o*4+3]=s.s; S.aP[o*4]=k/K; S.aP[o*4+1]=s.g?st*0.72:st; S.aP[o*4+2]=s.k||1; S.aP[o*4+3]=s.g||0; } }
   S.n=S.list.length; S.geo.instanceCount=S.n*K; S.attS.needsUpdate=true; S.attP.needsUpdate=true; }
 const _smc=new THREE.Color();
 function smokeTick(dt){ const S=SMOKE, U=S.U;
@@ -8166,9 +8283,7 @@ function* cityMeshGen(c,slice){
   // street lamps (a post, an arm and a lantern whose light is drawn apart, always lit) and street trees
   for(const d of c.decor||[]){ tile=tileOf(d.x,d.z); const y=groundAt(d.x,d.z), h=hash2(Math.round(d.x*5),Math.round(d.z*5),77), B=at(d.x,y,d.z,h*6.28);
     if(d.k==='lamp') lampParts(at(d.x,y,d.z,lampAng(c,d,h*6.28)),put,glow);
-    else { const s=0.85+h*0.4, leaf=['#5a8a3a','#4f7f34','#6a9a48','#7a9a3a'][Math.floor(h*4)];
-      put(B,CGEO.cyl,0,1.1*s,0,0,0.16*s,2.2*s,0.16*s,'#6b4f37'); put(B,CGEO.box,0,0.05,0,0,1.1,0.1,1.1,'#7a6a52');
-      put(B,CGEO.cone,0,2.6*s,0,0,1.25*s,1.6*s,1.25*s,leaf); put(B,CGEO.cone,0,3.4*s,0,0.4,1.0*s,1.5*s,1.0*s,leaf); put(B,CGEO.cone,0,4.1*s,0,0.8,0.65*s,1.2*s,0.65*s,leaf); } if(pause()){ yield; t0=performance.now(); } }
+    else { put(B,CGEO.cyl,0,0.0,0,0,0.60,0.12,0.60,'#4f3f2d'); for(let i=0;i<9;i++) put(B,CGEO.box,Math.sin(i*0.698)*0.63,0.04,Math.cos(i*0.698)*0.63,i*0.698,0.33+0.05*((i*7)%3),0.17+0.03*(i%2),0.16,i%2?'#8b867c':'#98928a'); } if(pause()){ yield; t0=performance.now(); } }
   const n0=P.length; tile=-1; wallParts(c,put,fc,at); if(pause()){ yield; t0=performance.now(); }
   for(let i=n0;i<P.length;i++){ const e=P[i].m.elements; P[i].t=tileOf(e[12],e[14]); }
   c.builtFac=fac;
@@ -9117,7 +9232,7 @@ function makeRig(o){
     else if(o.hat==='beret') B.add('head',uCyl(12),HS(0,0,0,MX(0.04,0.27,-0.02,0.3,0.1,0.3,0,0,-0.25)),hc,'hat');
     else if(o.hat==='brim'){ B.add('head',uCyl(14),HS(0,0,0,MX(0,0.2,0,0.46,0.04,0.46)),hc,'hat'); B.add('head',uCyl(10),HS(0,0,0,MX(0,0.32,0,0.22,0.24,0.22)),hc,'hat'); }
     else if(o.hat==='cap'){ B.add('head',uSph(12,8),HS(0,0,0,MX(0,0.08,0,0.32,0.27,0.32)),hc,'hat'); B.add('head',uCyl(12),HS(0,0,0,MX(0,0.1,0,0.33,0.1,0.33)),o.hatTrim||'#d9c49a','hatTrim'); }
-    else if(o.hat==='straw'){ B.add('head',uCyl(14),HS(0,0,0,MX(0,0.2,0,0.53,0.04,0.53)),'#d9b85a'); B.add('head',uCyl(10),HS(0,0,0,MX(0,0.32,0,0.22,0.24,0.22)),'#c9a84a'); }
+    else if(o.hat==='straw'){ B.add('head',uCone(16),HS(0,0,0,MX(0,0.185,0,0.50,0.11,0.50)),'#b79a5c'); B.add('head',uCyl(12),HS(0,0,0,MX(0,0.29,0,0.235,0.17,0.235)),'#bfa266'); B.add('head',uSph(12,8),HS(0,0,0,MX(0,0.37,0,0.233,0.075,0.233)),'#bfa266'); B.add('head',uCyl(12),HS(0,0,0,MX(0,0.245,0,0.245,0.05,0.245)),'#5e4630'); }
   }
   // the crown sits round the head above the brows, its band no wider than the hair under it calls for
   if(o.crown) B.add('head',RG.crown,MX(0,1.82,-0.008,0.326,0.36,0.326),null);
@@ -17001,7 +17116,7 @@ function tryPlace(id){
   if(p.city!==undefined&&p.city>=0){ d.city=p.city; d.seg=p.seg; }
   // in a shared world the host raises it, and everyone sees it a moment later
   if(net.guest()) net.req(Object.assign({op:'build'},d)); else buildFor(MY_ID,player.fac,d);
-  const col=facById[player.fac].color;
+  const col=(facById[player.fac]||{color:'#ffc95e'}).color;
   if(WORK_IDS.has(id)&&(b.slots||0)>0) note(b.name+' built. Idle villagers will take the jobs here.',col);
   else if(id==='torch'){ if(!playerRules()) gainStanding(facById[player.fac],5); banner(facById[player.fac].name,'Your land','chapter'); flash('#ffb14a',0.2); }
   else if(id==='windmill'||id==='gaswell') note(id==='windmill'?'⚡ Windmill turning · fires within 45 steps lit by electricity':'🔵 Gas flowing · fires within 70 steps burn blue, no wood',col,true);
@@ -18881,21 +18996,69 @@ function aiMeet(f,capT){ if(!capT||armyWill(f.id)===0) return;
 function warBusy(x,y){ for(const a of armies){ if(a.gone||a.state==='home'||a.fac!==x&&a.fac!==y) continue; const o=a.fac===x?y:x, T=structById.get(a.target), M=a.meet&&armies.find(b=>b.id===a.meet); if(T&&T.fac===o||M&&M.fac===o) return true; } return false; }
 
 // ================= particles & weather =================
-const partGeo=new THREE.BufferGeometry(), PMAX=300;
-const partPos=new Float32Array(PMAX*3), partCol=new Float32Array(PMAX*3);
-partGeo.setAttribute('position',new THREE.BufferAttribute(partPos,3)); partGeo.setAttribute('color',new THREE.BufferAttribute(partCol,3));
-const parts=new THREE.Points(partGeo,new THREE.PointsMaterial({size:0.22,vertexColors:true,opacity:0})); parts.frustumCulled=false; scene.add(parts);
-const plist=[];
-function burst(x,y,z,color,n){ const c=new THREE.Color(color); for(let i=0;i<n;i++){ if(plist.length>=PMAX) plist.shift(); plist.push({x,y,z,vx:rand(-2.5,2.5),vy:rand(1,4.5),vz:rand(-2.5,2.5),life:rand(0.4,0.8),c}); } }
+// (edits145) CHIPS, SPARKS AND DUST. What a blow throws up was three hundred flat squares 22 cm across, all sent to the graphics card
+// every frame, thrown or not. Now each is what it is: splinters of wood, chips of stone, crumbs of earth, leaves, drops, sparks that
+// streak, and dust that swells and thins. They tumble, land and lie a moment, are lit by the hour (and by a fire near by), and
+// nothing is sent while nothing flies. One drawing for all of them
+const PMAX=300, BIT={chip:0,spark:1,gold:2,drop:3,leaf:4,dust:5,wood:6,earth:7};
+const BITK={'#ff9a3a':1,'#ffd75e':1,'#ffffff':1,'#ffd24d':2,'#e2b33a':2,'#d8ecf4':3,'#b33a2e':3,'#8a2a2a':3,'#5f8a44':4,'#4f7d3d':4,'#c9b79a':5,'#cbbf9f':5,'#a89a86':5,'#a89a80':5,'#b7a98a':5,'#d8c49a':5,'#d9c49a':5,'#a8916c':5,'#8a6440':6,'#c9a070':6,'#c9a06a':6,'#9a7048':6,'#8a6744':6,'#7a5e44':7};
+const partGeo=new THREE.InstancedBufferGeometry();
+partGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0],3)); partGeo.setIndex([0,1,2,0,2,3]);
+const bitAt=(k,n)=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(PMAX*n),n); a.setUsage(THREE.DynamicDrawUsage); partGeo.setAttribute(k,a); return a; };
+const bitP=bitAt('bP',4), bitC=bitAt('bC',4), bitV=bitAt('bV',4); partGeo.instanceCount=0;   // place and size; colour, kind (whole part) and how much is left of it (the rest); how it flies and how far it has turned
+const parts=new THREE.Mesh(partGeo,new THREE.ShaderMaterial(Object.assign({side:THREE.DoubleSide,
+  vertexShader:`attribute vec4 bP,bC,bV; varying vec2 vQ; varying vec3 vCol; varying float vK,vL,vT;
+void main(){
+  float k=floor(bC.w+0.001), l=clamp((bC.w-k)*1.0204,0.0,1.0), z; vec4 mv=viewMatrix*vec4(bP.xyz,1.0); z=max(-mv.z,0.05);
+  float cap=(k>4.5&&k<5.5?0.15:0.030)*z*2.0/projectionMatrix[1][1], s=min(bP.w,cap)*smoothstep(0.12,0.7,z)*0.5; vec2 h=vec2(s), ax=vec2(1.0,0.0); vec3 v=mat3(viewMatrix)*bV.xyz;
+  if(k>0.5&&k<1.5||k>2.5&&k<3.5){ float sp=length(v.xy); ax=sp>0.01?v.xy/sp:vec2(0.0,1.0); h.x=min(s+sp*(k<1.5?0.024:0.012),cap*1.6); h.y=s*(k<1.5?0.55:0.8); }
+  else { ax=vec2(cos(bV.w),sin(bV.w)); float tb=0.34+0.66*abs(cos(bV.w*0.73+bP.w*90.0)); if(k>5.5&&k<6.5) h*=vec2(1.45,0.17+0.13*tb); else if(k<4.5||k>6.5) h.y*=tb; }
+  vec2 q=position.xy*h; mv.xy+=vec2(ax.x*q.x-ax.y*q.y,ax.y*q.x+ax.x*q.y); mv.z+=0.02;
+  vQ=position.xy; vCol=bC.rgb; vK=k; vL=l; vT=bV.w; gl_Position=projectionMatrix*mv;
+}`,
+  fragmentShader:`varying vec2 vQ; varying vec3 vCol; varying float vK,vL,vT;
+void main(){
+  vec2 q=vQ; float a=1.0, aw=fwidth(q.x)+fwidth(q.y), w=clamp(aw*0.75,0.02,0.6); vec3 c=vCol;
+  if(vK<0.5||vK>1.5&&vK<2.5||vK>6.5){ float s=fract(vT*0.317)*0.5, d=max(max(abs(q.x*0.92+q.y*0.30)-0.70+s*0.3,abs(q.y*0.86-q.x*(0.15+s))-0.62),dot(q,vec2(0.62,-0.78))-0.66+s*0.3); a=1.0-smoothstep(-w,0.0,d);
+    c*=q.x*0.8+q.y*0.6>0.08-s*0.5?1.14:0.80; if(vK>1.5&&vK<2.5) c*=1.0+0.55*pow(abs(sin(vT*1.3)),6.0); }
+  else if(vK<1.5){ float r=1.0-abs(q.y); a=r*r*smoothstep(-1.0,0.6,q.x)*(1.0-smoothstep(0.75,1.0,q.x)); c*=1.0+0.5*r; }
+  else if(vK<3.5){ float r=dot(q,q); a=1.0-smoothstep(1.0-w,1.0,r); c*=1.0+0.7*smoothstep(0.5,0.0,length(q-vec2(0.3,0.35)))-0.2*r; }
+  else if(vK<4.5){ a=1.0-smoothstep(-w,0.0,abs(q.y)-0.62*(1.0-q.x*q.x)); c*=abs(q.y)<0.07?1.25:q.y>0.0?1.06:0.86; }
+  else if(vK<5.5){ float r=dot(q,q), l=exp(-3.0*dot(q-vec2(0.22,0.18),q-vec2(0.22,0.18)))+0.8*exp(-4.5*dot(q+vec2(0.32,0.2*sin(vT*9.0)),q+vec2(0.32,0.2*sin(vT*9.0)))); a=min(1.0,l)*(1.0-smoothstep(0.45,1.0,r))*0.42*vL; c*=0.92+0.12*q.y; }
+  else { float s=fract(vT*0.317); a=1.0-smoothstep(-w,0.0,max(abs(q.x+q.y*(0.10+0.1*s))-0.86,abs(q.y)-0.92+(0.25+0.5*s)*smoothstep(0.1,1.0,q.x*(s>0.5?1.0:-1.0)))); c*=(q.y>0.15?1.16:0.84)*(0.9+0.2*step(0.0,sin(q.y*9.0+s*20.0))); }
+  a*=smoothstep(0.0,0.05,vL); if(a<0.01) discard; gl_FragColor=vec4(c*a,a);
+}`},MOVBLEND))); parts.frustumCulled=false; parts.visible=false; parts.renderOrder=3; scene.add(parts);
+const plist=[], _bitL=new THREE.Color();
+// the light on a thing in the air by here, the noon sun's as 1: the hour's own, and that of the fires near by
+function bitLight(x,y,z){ const L=_bitL.setRGB(0.07,0.075,0.10); L.r+=hemi.color.r*hemi.intensity*BITLIT[0]+sun.color.r*sun.intensity*BITLIT[1]; L.g+=hemi.color.g*hemi.intensity*BITLIT[0]+sun.color.g*sun.intensity*BITLIT[1]; L.b+=hemi.color.b*hemi.intensity*BITLIT[0]+sun.color.b*sun.intensity*BITLIT[1];
+  for(const l of fireLights){ if(l.intensity<=0) continue; const d=Math.hypot(l.position.x-x,l.position.y-y,l.position.z-z); if(d<l.distance){ const k=l.intensity*0.5*(1-d/l.distance)**2; L.r+=l.color.r*k; L.g+=l.color.g*k; L.b+=l.color.b*k; } }
+  if(lantern.intensity>0&&player){ const d=Math.hypot(player.x-x,player.y+1.5-y,player.z-z); if(d<8){ const k=lantern.intensity*0.15*(1-d/8); L.r+=k; L.g+=k*0.85; L.b+=k*0.6; } }
+  L.r=Math.sqrt(Math.min(1.2,L.r)); L.g=Math.sqrt(Math.min(1.2,L.g)); L.b=Math.sqrt(Math.min(1.2,L.b)); return L; }
+const BITLIT=[0.3,0.2], BITSZ=[0.08,0.022,0.05,0.035,0.07,0.34,0.10,0.065];
+function bitAdd(p){ if(plist.length>=PMAX) plist.shift(); plist.push(p); }
+function burst(x,y,z,color,n,kind){ const c=new THREE.Color(color), K=kind!==undefined?kind:BITK[color]||0, L=bitLight(x,y,z), lit=k=>k===1?c.clone().multiplyScalar(1.25):k===2?new THREE.Color(c.r*Math.max(0.6,L.r),c.g*Math.max(0.6,L.g),c.b*Math.max(0.6,L.b)):new THREE.Color(c.r*L.r,c.g*L.g,c.b*L.b);
+  let gy=floorAt(x,y+0.3,z); if(!(gy<=y+0.3)) gy=-1e9;
+  for(let i=0;i<n;i++){ const k=K===5&&i%3===1?(i%2?0:7):K, dust=k===5, sp=k===1, lf=k===4, s=BITSZ[k]*rand(0.6,1.35), life=sp?rand(0.22,0.5):dust?rand(0.6,1.2):lf?rand(1.1,2.0):rand(0.7,1.25), a=rand(0,6.283), v=dust?rand(0.3,1.3):sp?rand(2.5,6.5):lf?rand(0.8,2.6):rand(0.7,2.9);
+    bitAdd({x:x+rand(-0.08,0.08),y:y+rand(-0.08,0.08),z:z+rand(-0.08,0.08),vx:Math.cos(a)*v,vy:dust?rand(0.2,1.1):sp?rand(0.5,4.5):rand(1,4.2),vz:Math.sin(a)*v,life,l0:life,c:lit(k),k,s,a:rand(0,6.283),w:rand(-11,11),gy}); }
+  // a chop or a blow of any weight leaves a breath of dust; iron on stone strikes sparks
+  if(n>=4&&(K===0||K===6||K===7)){ const L2=bitLight(x,y,z); for(let i=0;i<2;i++) bitAdd({x,y,z,vx:rand(-0.7,0.7),vy:rand(0.2,0.8),vz:rand(-0.7,0.7),life:0.9,l0:0.9,c:new THREE.Color((c.r*0.5+0.36)*L2.r,(c.g*0.5+0.33)*L2.g,(c.b*0.5+0.28)*L2.b),k:5,s:rand(0.2,0.36),a:rand(0,6.283),w:0.4,gy}); }
+  if(color==='#9a9994'&&n>=4) for(let i=0;i<3;i++){ const a=rand(0,6.283), v=rand(2,5); bitAdd({x,y,z,vx:Math.cos(a)*v,vy:rand(0.5,3.5),vz:Math.sin(a)*v,life:0.32,l0:0.32,c:new THREE.Color(1.25,0.85,0.4),k:1,s:0.02,a:0,w:0,gy}); } }
 // (v169) what a blow wins flies to you: a few bits in the colour of the take hop off the tree or rock and then home
 // on your hands, gone as they reach you
-function flyBits(x,y,z,color,n){ const c=new THREE.Color(color); for(let i=0;i<n;i++){ if(plist.length>=PMAX) plist.shift(); plist.push({x:x+rand(-0.3,0.3),y:y+rand(-0.2,0.3),z:z+rand(-0.3,0.3),vx:rand(-1.6,1.6),vy:rand(2.6,4.2),vz:rand(-1.6,1.6),life:1.0,c,home:-i*0.05}); } }
+function flyBits(x,y,z,color,n){ const c=new THREE.Color(color), k0=BITK[color]||0, k=k0===5?0:k0, L=bitLight(x,y,z), q=k===2||k===1?0.75:0; for(let i=0;i<n;i++) bitAdd({x:x+rand(-0.3,0.3),y:y+rand(-0.2,0.3),z:z+rand(-0.3,0.3),vx:rand(-1.6,1.6),vy:rand(2.6,4.2),vz:rand(-1.6,1.6),life:1.0,l0:1.0,c:new THREE.Color(c.r*Math.max(q,L.r),c.g*Math.max(q,L.g),c.b*Math.max(q,L.b)),k,s:BITSZ[k]*rand(1.0,1.5),a:rand(0,6.283),w:rand(-9,9),home:-i*0.05,gy:-1e9}); }
 function updateParts(dt){
-  for(let i=plist.length-1;i>=0;i--){ const p=plist[i]; p.life-=dt; if(p.life<=0){ plist.splice(i,1); continue; }
+  if(!plist.length){ if(parts.visible){ parts.visible=false; partGeo.instanceCount=0; } return; }
+  for(let i=plist.length-1;i>=0;i--){ const p=plist[i]; p.life-=dt; p.a+=p.w*dt; if(p.life<=0){ plist.splice(i,1); continue; }
     if(p.home!==undefined&&player){ p.home+=dt; if(p.home>0.2){ const tx=player.x-p.x, ty=player.y+1.05-p.y, tz=player.z-p.z, d=Math.hypot(tx,ty,tz); if(d<0.4){ plist.splice(i,1); continue; } const sp=Math.min(18,5+p.home*26); p.vx+=(tx/d*sp-p.vx)*Math.min(1,dt*10); p.vy+=(ty/d*sp-p.vy)*Math.min(1,dt*10); p.vz+=(tz/d*sp-p.vz)*Math.min(1,dt*10); } else p.vy-=12*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt; continue; }
-    p.vy-=12*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt; }
-  for(let i=0;i<PMAX;i++){ const p=plist[i]; if(p){ partPos[i*3]=p.x; partPos[i*3+1]=p.y; partPos[i*3+2]=p.z; partCol[i*3]=p.c.r; partCol[i*3+1]=p.c.g; partCol[i*3+2]=p.c.b; } else partPos[i*3+1]=-9999; }
-  partGeo.attributes.position.needsUpdate=true; partGeo.attributes.color.needsUpdate=true;
+    // dust hangs and swells, a leaf flutters down, the rest falls, hops where it lands and lies
+    if(p.k===5){ const q=Math.exp(-3.2*dt); p.vx*=q; p.vy=p.vy*q+0.10*dt; p.vz*=q; p.s+=0.42*dt; }
+    else if(p.k===4){ p.vy=Math.max(-1.3,p.vy-7*dt); const q=Math.exp(-1.8*dt); p.vx=p.vx*q+Math.sin(p.a*1.3)*2.2*dt; p.vz=p.vz*q+Math.cos(p.a*1.1)*2.2*dt; }
+    else p.vy-=(p.k===1?7:12)*dt;
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt;
+    if(p.y<p.gy+0.02&&p.vy<0){ p.y=p.gy+0.02; if(p.vy<-1.4&&p.k!==4&&p.k!==3){ p.vy*=-0.32; p.vx*=0.55; p.vz*=0.55; p.w*=0.6; } else { p.vx=p.vy=p.vz=p.w=0; } } }
+  const n=plist.length, A=bitP.array, C=bitC.array, V=bitV.array;
+  for(let i=0;i<n;i++){ const p=plist[i], o=i*4, l=p.l0?Math.max(0,p.life/p.l0):1, s=p.k===5||p.k===1||p.home!==undefined?p.s:p.s*Math.min(1,l*4); A[o]=p.x; A[o+1]=p.y; A[o+2]=p.z; A[o+3]=s; C[o]=p.c.r; C[o+1]=p.c.g; C[o+2]=p.c.b; C[o+3]=(p.k||0)+l*0.98; V[o]=p.vx; V[o+1]=p.vy; V[o+2]=p.vz; V[o+3]=p.a||0; }
+  parts.visible=n>0; partGeo.instanceCount=n; imSend(bitP,n); imSend(bitC,n); imSend(bitV,n);
 }
 const WN=1800, wGeo=new THREE.BufferGeometry(), wPos=new Float32Array(WN*3);
 for(let i=0;i<WN;i++){ wPos[i*3]=rand(-40,40); wPos[i*3+1]=rand(0,30); wPos[i*3+2]=rand(-40,40); }
@@ -19859,9 +20022,9 @@ function render(dt){ rtMark(); introTick(dt);
       s.flames[0].visible=lit&&!elec; s.flames[1].visible=lit&&!elec; s.flames[2].visible=lit&&elec;
       s.flames[0].material=gas?FLAME.gasO:FLAME.outer; s.flames[1].material=gas?FLAME.gasI:FLAME.inner;
       s.flames[0].scale.set(k,k*1.1,k); s.flames[1].scale.set(0.55*k,0.65*k,0.55*k);
-      if(lit&&Math.abs(s.x-focusX)+Math.abs(s.z-focusZ)<260) for(const ch of s.flames[0].children){ const q=ch.userData.tongue; if(q!==undefined){ ch.visible=!gas; ch.rotation.z=Math.sin(t*3.1+q*1.7+s.x)*0.2; ch.rotation.x=Math.cos(t*2.7+q*2.3+s.z)*0.18; ch.scale.y=(q<4?0.85:1.15)*(0.8+0.32*Math.abs(Math.sin(t*(8+q*1.3)+q))); } else if(ch.userData.halo) ch.visible=!gas; }
+      if(lit&&Math.abs(s.x-focusX)+Math.abs(s.z-focusZ)<260) for(const ch of s.flames[0].children) if(ch.userData.halo) ch.visible=!gas;
       if(lit) fires.push(s);
-    } else if(s.flames){ const k=0.85+Math.sin(t*13+s.x)*0.12; s.flames[0].scale.set(k*(s.type==='vent'?0.5:1),k*(s.type==='vent'?0.7:1.1),k*(s.type==='vent'?0.5:1)); if(s.type==='campfire') fires.push(s); }
+    } else if(s.flames){ const k=0.85+Math.sin(t*13+s.x)*0.12; { const f=s.flames[0], b=f.userData.b||(f.userData.b=f.scale.clone()); f.scale.set(b.x*k,b.y*k*1.1,b.z*k); } if(s.type==='campfire') fires.push(s); }
   }
   // (v123) after dark the street lamps nearest you light the ground as well, with whatever lights the fires leave free
   if(dl<0.75){ if(CITIES.length){ const c=cityOf(focusX,focusZ,12); if(c&&c.decor) for(const d of c.decor){ if(d.k!=='lamp'||Math.abs(d.x-focusX)+Math.abs(d.z-focusZ)>48) continue; if(d.ly===undefined) d.ly=groundAt(d.x,d.z); fires.push(d); } }
@@ -19871,6 +20034,7 @@ function render(dt){ rtMark(); introTick(dt);
   // (v166) the torches of a palace dungeon light it while you are down there (it was a vast room lit by nothing)
   if(running&&player&&player.inKeep) for(const s of towers) if(s.torches&&Math.abs(s.x-player.x)+Math.abs(s.z-player.z)<70){ const lv=player.y<s.y+(s.keepY0||4)-0.5?0:player.y<s.y+(s.keepY0||4)+6?1:2; for(const q of s.torches) if(q.lv===lv) fires.push(q); }
   fires.sort((a,b)=>Math.hypot(a.x-focusX,a.z-focusZ)-Math.hypot(b.x-focusX,b.z-focusZ));
+  embersTick(fires);
   // each is a pool with an edge you can see (a short reach and a steep fall-off: the old 24 m wash greyed the whole square)
   for(let i=0;i<fireLights.length;i++){
     const f=fires[i], l=fireLights[i];
@@ -21528,7 +21692,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:144,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:145,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
