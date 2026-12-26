@@ -170,13 +170,14 @@ test('the wall is one built line: neighbouring stretches meet, and a stretch mov
         // the line from one stretch's middle to the next stays within the wall all the way
         let ok = true; for (let q = 0; q <= 20 && ok; q++) { const x = A.w.x + (B.w.x - A.w.x) * q / 20, z = A.w.z + (B.w.z - A.w.z) * q / 20; if (!colHit(A.w, x, z, 0.02) && !colHit(B.w, x, z, 0.02)) ok = false; }
         if (!ok && out.open.length < 6) out.open.push([t.id, i, +A.rad.toFixed(2), +B.rad.toFixed(2)]);
-        if (Math.abs(A.rad - B.rad) > 1.0 && out.steep.length < 6) out.steep.push([t.id, i, +A.rad.toFixed(2), +B.rad.toFixed(2)]);
+        // (the bend's own 0.8 m a stretch, and up to half a metre more where something stands in a stretch's place)
+        if (Math.abs(A.rad - B.rad) > 1.4 && out.steep.length < 6) out.steep.push([t.id, i, +A.rad.toFixed(2), +B.rad.toFixed(2)]);
       } }
     return out;
   });
   assert.ok(r.joints > 1000, 'the joints of the world\'s tall walls ' + J(r));
   assert.deepEqual(r.open, [], 'every two neighbouring stretches meet ' + J(r));
-  assert.deepEqual(r.steep, [], 'no stretch is more than 1 m in or out from the next ' + J(r));
+  assert.deepEqual(r.steep, [], 'no stretch is more than 1.4 m in or out from the next ' + J(r));
   assert.ok(r.moved > 0 && r.deepest <= 10.5, 'stretches moved in off roads, by 10.5 m at most ' + J(r));
   assert.deepEqual(r.unbarred, [], 'beside a crossing, the band a moved stretch left is barred to animals ' + J(r));
 });
