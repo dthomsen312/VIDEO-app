@@ -177,7 +177,7 @@ test('people of the town come to your counter, and the till rings as each pays',
     __put(s.cx + Math.sin(s.face) * 5, s.cz + Math.cos(s.face) * 5); const paid0 = __E('SHOPR').paid; let first = -1, stood = 1e9;
     for (let i = 0; i < 200 && __E('SHOPR').paid - paid0 < 2; i++) { __noon(); realmstead.player.hp = 100; realmstead.player.food = 90; realmstead.player.warm = 90;
       for (const m of c.folk || []) if (!m.dead && m.job !== 'guard' && m.job !== 'child' && m.waitT > 6) m.waitT = 1;
-      __pump(30, 33); await new Promise(q => setTimeout(q, 0));
+      __pump(30, 33); if (i % 12 === 11) await new Promise(q => setTimeout(q, 0)); // (seldom: with no graphics card each pause may take seconds)
       for (const m of c.folk || []) if (m.tgt && m.tgt.sk === s.k && !m.path) stood = Math.min(stood, Math.hypot(m.x - s.cx, m.z - s.cz)); if (first < 0 && __E('SHOPR').paid > paid0) first = i; }
     out.paid = __E('SHOPR').paid - paid0; out.first = first; out.stood = stood; out.folk = (c.folk || []).length; __step(null); return out;
   });

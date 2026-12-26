@@ -251,4 +251,13 @@ test('homes, settlers, learning and contentment are counted; what comes by itsel
   assert.equal(r.mood, 42); assert.equal(r.sad, 'happy'); assert.equal(r.glad, true);
 });
 
+// (the glow round "Choose a gift" was a growing shadow: painted again every frame for as long as the gift waits)
+test('what moves on the screen without end is only faded or moved, never painted again', { timeout: 60000 }, async () => {
+  const r = await ev(() => { const out = [], b = document.getElementById('giftbtn'), was = b.hidden; b.hidden = false;
+    for (const S of [...document.styleSheets].filter(S => !S.href)) for (const R of S.cssRules) { if (!R.style || R.style.animationIterationCount !== 'infinite') continue;
+      const K = [...S.cssRules].find(q => q.type === CSSRule.KEYFRAMES_RULE && q.name === R.style.animationName), P = new Set(); for (const k of K.cssRules) for (let i = 0; i < k.style.length; i++) P.add(k.style[i]); out.push([R.selectorText, [...P].filter(p => !['opacity', 'transform', 'filter'].includes(p))]); }
+    const g = document.getAnimations().find(a => a.effect.target === b); const res = { out, glow: !!g && (g.effect.pseudoElement || '') }; b.hidden = was; return res; });
+  assert.ok(r.out.length >= 4, JSON.stringify(r)); assert.deepEqual(r.out.filter(q => q[1].length), []); assert.equal(r.glow, '::after', 'a gift that waits still glows');
+});
+
 test('no page errors', () => { assert.deepEqual(errors, []); });

@@ -114,3 +114,7 @@ r("  const hf=homeFire(); if(hf&&","  const hf=myNearFire(); if(hf&&")
 r("ok:()=>cnt('craft_cook')>0,at:homeFire,","ok:()=>cnt('craft_cook')>0,at:myNearFire,")
 # (the list of chapters names a workshop by its place, whatever the panel asks for first)
 r("+esc(p.done[g.id]||!(g.id==='town'||g.id==='outgrow')||(on&&c.g===g)?val(g.t):","+esc(g.tt&&!(on&&c.g===g)?g.tt:p.done[g.id]||!(g.id==='town'||g.id==='outgrow')||(on&&c.g===g)?val(g.t):")
+# ---- the glow round "Choose a gift" was a growing shadow, painted again every frame for as long as the gift waited: now one that is faded
+r("color:#1a1203;font:800 16px var(--display);animation:beat 1.1s ease-in-out infinite alternate}","color:#1a1203;font:800 16px var(--display);position:relative}#giftbtn::after{content:'';position:absolute;inset:-2px;border-radius:999px;pointer-events:none;box-shadow:0 0 0 7px rgba(255,205,80,.28);animation:beat 1.1s ease-in-out infinite alternate}")
+r("@keyframes beat{from{box-shadow:0 0 0 0 rgba(255,205,80,.1)}to{box-shadow:0 0 0 7px rgba(255,205,80,.28)}}","@keyframes beat{from{opacity:.05}to{opacity:1}}")
+r(".fd,#giftbtn,.bar.low,",".fd,#giftbtn::after,.bar.low,")
