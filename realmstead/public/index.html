@@ -393,6 +393,24 @@ input[type=range]{accent-color:var(--gold);border:none!important}
 .gcard{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 16px 20px;border-radius:24px;border:2px solid var(--line);background:linear-gradient(180deg,#1f1a11,#0c0a08);color:#fff;transition:transform .14s cubic-bezier(.2,1.6,.4,1),border-color .14s,box-shadow .14s;animation:rise .3s cubic-bezier(.2,1.4,.4,1) backwards}.gcard:nth-child(2){animation-delay:.06s}.gcard:nth-child(3){animation-delay:.12s}
 .gcard:hover,.gcard:focus-visible{transform:translateY(-7px) scale(1.02);border-color:var(--gold);box-shadow:0 18px 50px rgba(255,190,60,.25)}.gcard kbd{position:absolute;top:12px;left:12px}.gcard b{font:800 23px var(--display)}.gfx{font-weight:800;color:var(--gold);font-size:17px}.gic{display:block;width:70px;height:70px;color:var(--gold)}.gic svg{width:100%;height:100%}
 
+/* your place in the world (edits143) */
+#stchip{--p:0%;position:relative;background:linear-gradient(90deg,rgba(255,205,80,.34) var(--p),transparent 0),var(--glass);border:1.5px solid rgba(255,205,95,.5);border-radius:999px;color:#fff;font:800 13.5px var(--body);padding:4px 12px 4px 9px;display:flex;align-items:center;gap:6px;white-space:nowrap}#stchip[hidden]{display:none}#stchip svg{width:16px;height:16px;color:var(--gold)}
+#stchip::after{content:attr(data-k);font:700 11px var(--body);opacity:.7;border:1px solid rgba(255,255,255,.35);border-radius:5px;padding:0 5px}#stchip.up{animation:stup 1.6s cubic-bezier(.2,1.6,.4,1)}@keyframes stup{0%{transform:scale(1)}18%{transform:scale(1.35);box-shadow:0 0 30px rgba(255,205,80,.9)}100%{transform:scale(1)}}
+.pstair{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end}.pst{display:flex;flex-direction:column;align-items:center;gap:3px;color:#8d8474;min-width:0}.pst svg{width:26px;height:26px}.pst b{font:800 13px/1.1 var(--body)}
+.psb{position:relative;width:100%;height:calc(22px + var(--h)*17px);border-radius:9px 9px 0 0;background:rgba(255,255,255,.07);overflow:hidden}.psb i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#a8791f,#6d4a12)}.psb em{position:absolute;left:0;right:0;bottom:3px;text-align:center;font:800 11.5px var(--body);color:rgba(255,255,255,.72)}
+.pst.was{color:#d9b661}.pst.on{color:var(--gold)}.pst.on svg{width:38px;height:38px;filter:drop-shadow(0 0 10px rgba(255,205,80,.6))}.pst.on b{font-size:15px;color:#fff}.pst.on .psb i{background:linear-gradient(180deg,#ffe07a,#f2ab27)}.pst.on .psb em{color:#2a1c04}
+.pnow{display:flex;align-items:baseline;gap:8px;margin:16px 0 8px;flex-wrap:wrap}.pnow b{font:800 34px/1 var(--display);color:var(--gold)}.pnow span{color:var(--muted);font-weight:700}.pnow em{margin-left:auto;font:700 15px var(--body);color:#fff}
+.pw{display:grid;grid-template-columns:76px minmax(0,1.15fr) minmax(60px,1fr) 34px minmax(0,1.2fr);gap:12px;align-items:center;padding:7px 0;border-top:1px solid rgba(255,226,170,.12);font-size:14.5px;font-weight:700}.pw b{font:800 16px var(--display);color:#fff}.pw span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pwn{color:#d9d2c4}.pwb{height:8px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}.pwb i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#f2ab27,#ffe07a)}.pwv{text-align:right;color:var(--gold);font-variant-numeric:tabular-nums}.pwx{color:var(--muted);text-align:right}.pwx u{text-decoration:none;color:#8df07a;font-variant-numeric:tabular-nums}
+
+/* a shop's ledger, and your shops on your place in the world (edits144) */
+#place .sheet,#shop .sheet{max-height:calc(100vh - 48px);display:flex;flex-direction:column}#place-body,#shop-body{overflow:auto;min-height:0;scrollbar-width:thin}
+.stm{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:.3em;color:var(--gold)}.stm svg{width:100%;height:100%;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+#shop-title small{font:700 16px var(--body);color:var(--muted);margin-left:8px}
+.shs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.shc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 10px 12px;border-radius:16px;border:2px solid rgba(255,226,170,.14);background:rgba(255,255,255,.035);opacity:.62;min-width:0}.shc svg{width:100%;display:block;border-radius:10px;background:linear-gradient(180deg,#38465a,#221d17 88%)}
+.shc.nx,.shc.on{opacity:1}.shc.on{border-color:var(--gold);box-shadow:0 0 22px rgba(255,205,80,.28)}.shc.nx{border-color:rgba(255,205,95,.45)}.shc b{font:800 24px/1 var(--display);color:var(--gold)}.shc b small{font:700 13px var(--body);color:var(--muted)}.shc i{font:700 14.5px var(--body);min-height:44px;display:flex;align-items:center;gap:5px;color:#d9d2c4}.shc .btn{min-height:44px;width:100%;display:flex;align-items:center;justify-content:center;gap:6px}
+.shr{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:12px;font-weight:700}.shr>.btn{display:flex;align-items:center;gap:5px;min-height:40px}.shb{position:relative;height:30px;border-radius:10px;background:rgba(255,255,255,.09);overflow:hidden}.shb i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#ffdf74,#e39a1e);border-radius:10px 0 0 10px}.shb.st i{background:linear-gradient(180deg,#8fbf6a,#4f7d3a)}.shb em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;font:800 14.5px var(--body);color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000}
+.sht{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.sht .btn{font-size:14px;padding:7px 12px}.shf{display:flex;align-items:center;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,226,170,.14);font-weight:700;color:#d9d2c4;flex-wrap:wrap}.shf .shc-h{margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--gold);font:800 18px var(--display)}.shf .btn{display:flex;align-items:center;gap:5px}.shf .bad{color:#ff8a70}
+.pshops{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:16px}.pshop{text-align:left;display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:14px;border:1.5px solid rgba(255,226,170,.16);background:rgba(255,255,255,.04);color:#fff;cursor:pointer;font:700 13px var(--body);min-width:0}.pshop:hover{border-color:var(--gold)}.pshop b{font:800 16px var(--display)}.pshop span{color:var(--muted)}.pshop .shb{height:22px;margin-top:4px}.pshop .shb em{font-size:12.5px}.pshop.full{border-color:rgba(255,205,95,.6)}
 /* the path, in the Realm panel */
 .pl{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:18px;align-items:center}.plv b{font:800 56px/1 var(--display);color:var(--gold)}.plv span{font-size:13px;color:var(--muted);font-weight:700}.plg{display:flex;flex-wrap:wrap;gap:8px}.pg{display:inline-flex;align-items:center;gap:7px;padding:5px 13px 5px 8px;border-radius:999px;border:1.5px solid rgba(255,205,95,.28);font-weight:800;font-size:14px}.pg .gic{width:20px;height:20px}.pg em{font-style:normal;color:var(--gold)}
 .chs{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px;margin-top:4px}.cp{border:1.5px solid rgba(255,205,95,.16);border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.035);opacity:.66}.cp.on{opacity:1;border-color:var(--gold);background:rgba(255,210,77,.08)}.cp.full{opacity:.85}.cp h3{margin-bottom:6px;color:#fff}.cp h3 em{font-style:normal;color:var(--gold);font-size:15px}
@@ -433,7 +451,7 @@ input[type=range]{accent-color:var(--gold);border:none!important}
   <div id="tl">
     <div id="lvrow"><div id="lv"><span><b>1</b></span></div><div id="goals" class="card" hidden></div></div>
     <button id="giftbtn" hidden><kbd>N</kbd>Choose a gift</button>
-    <div id="chips"><div id="clock" class="card"><span id="c-ic">☀</span><span class="season" id="c-season">Spring</span><span class="sub" id="c-time">08:00</span><span class="sub" id="c-sub">Day 1</span></div><div id="moodchip" hidden></div></div>
+    <div id="chips"><div id="stchip" data-k="L" hidden></div><div id="clock" class="card"><span id="c-ic">☀</span><span class="season" id="c-season">Spring</span><span class="sub" id="c-time">08:00</span><span class="sub" id="c-sub">Day 1</span></div><div id="moodchip" hidden></div></div>
     <div id="leftcol"><div id="notes"></div></div>
   </div>
   <div id="mini-wrap"><canvas id="mini" width="176" height="176"></canvas><div id="where" class="card"></div></div>
@@ -490,6 +508,8 @@ input[type=range]{accent-color:var(--gold);border:none!important}
 
 <section id="town" class="overlay" hidden>  <div class="sheet" style="max-width:860px">    <div class="sheet-head"><h2 id="town-title">Town</h2><button class="btn" data-close="town">Close <kbd>Esc</kbd></button></div>    <div id="town-body"></div>  </div></section>
 <section id="court" class="overlay" hidden>  <div class="sheet" style="max-width:900px">    <div class="sheet-head"><h2 id="court-title">The court</h2><button class="btn" data-close="court">Close <kbd>J</kbd></button></div>    <div id="court-body"></div>  </div></section>
+<section id="shop" class="overlay" hidden><div class="sheet" style="max-width:760px"><div class="sheet-head"><h2 id="shop-title">Shop</h2><button class="btn" data-close="shop">Close <kbd>L</kbd></button></div><div id="shop-body"></div></div></section>
+<section id="place" class="overlay" hidden><div class="sheet" style="max-width:860px"><div class="sheet-head"><h2>Your place</h2><button class="btn" data-close="place">Close <kbd>L</kbd></button></div><div id="place-body"></div></div></section>
 <section id="realm" class="overlay" hidden>
   <div class="sheet">
     <div class="sheet-head"><h2>Kingdoms</h2><button class="btn" data-close="realm">Close <kbd>R</kbd></button></div>
@@ -3752,6 +3772,7 @@ function flagsTick(t){
   const cx=camera.position.x, cz=camera.position.z; let n=0; FLAGCLOTH.U.uT.value=t; FLAGCLOTH.yaw=Math.atan2(-Math.sin(windDir),Math.cos(windDir));   // (edits33) downwind
   for(const s of towers){ if(!s.flagDefs||!s.flagDefs.length||!s.fac||!s.group||Math.abs(s.x-cx)+Math.abs(s.z-cz)>900) continue; const F=facById[s.fac]; if(!F) continue; flagCol.set(F.color); const ry=FLAGCLOTH.yaw+Math.sin(t*1.3+s.x)*0.12;
     for(const d of s.flagDefs){ if(n>=FLAG_MAX) break; dummy.position.set(s.x+d.x,s.y+d.y,s.z+d.z); dummy.rotation.set(0,ry,0); dummy.scale.set(d.sx,d.sy,1); dummy.updateMatrix(); flagIM.setMatrixAt(n,dummy.matrix); flagIM.setColorAt(n,flagCol); n++; } }
+  if(SHOPM.size) n=shopFlags(n,t); shopCoins(t);
   flagIM.count=n; imSend(flagIM.instanceMatrix,n); if(flagIM.instanceColor) imSend(flagIM.instanceColor,n);
 }
 // (edits53) in play a great city's keep is made over a few frames and put up whole (the old one stands meanwhile)
@@ -4012,7 +4033,7 @@ const PLATE_OF={saw:['Saw bench','planks'],anvil:['Anvil','iron pickaxe · iron 
 const PLATES={pool:[],on:[],t:0,px:1e9,pz:1e9,tex:new Map(),fw:new THREE.Vector3()};
 // what a station is called and where its plate floats: {a name, b what it is for, x, y, z, far (m), big (a shop)}
 function plateOf(s){
-  if(s.kind==='shop'){ const a=SHOP_NAME[s.shop]; if(!a) return null; if(s.pl) return {a,b:'',x:s.pl[0],z:s.pl[1],y:s.pl[2],far:16,big:1}; return s.stall?{a,b:'',x:s.x,z:s.z,y:(s.y||0)+2.6,far:12,big:1}:null; }
+  if(s.kind==='shop'){ const a=SHOP_NAME[s.shop]; if(!a) return null; const b=s.sk?shopPlate(s):'', up=s.sk?shopRaise(s):0; if(s.pl) return {a,b,x:s.pl[0]+(up?(s.x-s.pl[0])*1.6:0),z:s.pl[1]+(up?(s.z-s.pl[1])*1.6:0),y:s.pl[2]+up,far:16,big:1}; return s.stall?{a,b,x:s.x,z:s.z,y:(s.y||0)+2.6+up,far:12,big:1}:null; }
   const L=PLATE_OF[s.kind==='craft'?s.craft:s.kind]; if(!L) return null;
   const town=s.kind==='market'||s.kind==='coach'||s.kind==='board'||s.kind==='bank'||s.kind==='guild';
   return {a:L[0],b:L[1],x:s.x,z:s.z,y:(s.y||0)+(town?2.6:s.kind==='furnace'||s.kind==='hearth'||s.kind==='oven'||s.craft==='loom'||s.craft==='larder'?2.05:1.65),far:town?12:7};
@@ -7468,8 +7489,8 @@ function cityStations(c){
     else if(h.kind==='markethall'){ for(const lx of [-h.w/4,h.w/4]){ const p=rotL(h.x,h.z,h.ry,lx,0); L.push({kind:'market',x:p[0],z:p[1],y:h.y,city:c}); } }
     else if(h.kind==='guild'){ const p=rotL(h.x,h.z,h.ry,0,-h.d/2+2.0); L.push({kind:'guild',x:p[0],z:p[1],y:h.y,city:c}); }
     else if(h.kind==='chapel') at(h,'altar',0,-h.d/2+1.9);
-    else if(h.kind==='house'){ at(h,'hearth',hearthX(h),-h.d/2+1.25); if(h.bench) at(h,'bench',h.benchX,-h.d/2+1.0); if(h.wing){ const Wg=wingOf(h); at(h,'bench',(Wg.x0+Wg.x1)/2,Wg.z0+1.1); } if(h.shop){ at(h,'shop',shopX(h),h.d/2+1.1); L[L.length-1].shop=h.shop; L[L.length-1].pl=[...rotL(h.x,h.z,h.ry,shopX(h),h.d/2+0.5),h.y+2.75]; if(h.shop==='smith') at(h,'anvil',shopX(h)+0.7,h.d/2-1.1); }
-      if(h.shop==='tavern'){ at(h,'shop',shopX(h)+1.6,h.d/2-1.2); L[L.length-1].shop='tavern'; }
+    else if(h.kind==='house'){ at(h,'hearth',hearthX(h),-h.d/2+1.25); if(h.bench) at(h,'bench',h.benchX,-h.d/2+1.0); if(h.wing){ const Wg=wingOf(h); at(h,'bench',(Wg.x0+Wg.x1)/2,Wg.z0+1.1); } if(h.shop){ at(h,'shop',shopX(h),h.d/2+1.1); L[L.length-1].shop=h.shop; if(SHOP_WORTH[h.shop]) L[L.length-1].sk=shopKey(h.x,h.z); L[L.length-1].pl=[...rotL(h.x,h.z,h.ry,shopX(h),h.d/2+0.5),h.y+2.75]; if(h.shop==='smith') at(h,'anvil',shopX(h)+0.7,h.d/2-1.1); }
+      if(h.shop==='tavern'){ at(h,'shop',shopX(h)+1.6,h.d/2-1.2); L[L.length-1].shop='tavern'; L[L.length-1].sk=shopKey(h.x,h.z); }
       // seats you can take: the bench at the table (and, in a tavern, the benches of the long table)
       if(!(h.shop==='library'||h.shop==='school'||h.hall)){ at(h,'seat',0.2,tableZ(h)+0.84); L[L.length-1].face=h.ry+Math.PI; }
       // (world version 14 homes) the cupboard and the settle in the hall, the chest at the foot of the bed
@@ -7483,7 +7504,7 @@ function cityStations(c){
       const C=homeCraft(h); if(C){ at(h,'craft',C.x-C.s*1.0,C.z); L[L.length-1].y+=C.y; L[L.length-1].craft=C.k; } }
   }
   // the market stalls on the square: a farmer's stall, a meat stall and a bread stall in turn
-  c.stalls.forEach((s,i)=>{ if(s.work) L.push({kind:'shop',shop:STALL_KINDS[i%8],x:s.work.x,z:s.work.z,y:s.y,stall:true}); });
+  c.stalls.forEach((s,i)=>{ if(s.work) L.push({kind:'shop',shop:STALL_KINDS[i%8],x:s.work.x,z:s.work.z,y:s.y,stall:true,sk:shopKey(s.x,s.z)}); });
   // the notice board, the trading post and the bank on the square
   for(const s of townSpots(c)) L.push({kind:s.kind,x:s.x,z:s.z,y:s.y,city:c});
   if(c.well) L.push({kind:'well',x:c.well.x,z:c.well.z,y:groundAt(c.well.x,c.well.z)});
@@ -8704,7 +8725,7 @@ function marketPoint(c){
   return {x:mh.x+lx*cs+lz*sn,z:mh.z-lx*sn+lz*cs,face:sd>0?mh.ry+Math.PI:mh.ry};
 }
 function strollPoint(c){
-  const r=Math.random();
+  const r=Math.random(), sp=shopStroll(c); if(sp) return sp;
   if(c.well&&r<0.3) return {x:c.well.work.x+rand(-1.5,1.5),z:c.well.work.z+rand(-1.5,1.5)};
   // (world version 9) strollers sometimes browse the covered market too
   const mh=GEN>=9&&c.markethall&&c.houses.includes(c.markethall)?c.markethall:null;
@@ -9425,7 +9446,7 @@ function pplHands(M,mesh,hr,hl,sc,sp,hd){
 // ordinary pace, 6.2, is the sprint at 1.9 times; the run, 11.5, slides a little at that cap)
 const PPL_GAIT=[['Walk_Loop',1.0],['Jog_Fwd_Loop',2.5],['Sprint_Loop',3.2]];
 function animModel(R,walk,moving,swing,climb,dt,swim,run){
-  { const mv=!!(moving||swing>0||climb||swim||R.air||R.riding||R.work); R.mov=mv;   // (a lent model is posed here for its person, not by animRig; one drawn part by part has its parts' own materials say so)
+  { const mv=!!(moving||swing>0||climb||swim||R.air||R.riding||R.work||R.bow); R.mov=mv;   // (a lent model is posed here for its person, not by animRig; one drawn part by part has its parts' own materials say so)
     if(Array.isArray(R.mat)&&(!PPLA.ok||R.model.B.noArr)){ const o=mv?player&&R===player.rig?0.25:0:1; for(const x of R.mat) if(!x.transparent) x.opacity=o; } }
   const AM=R.model; if(R.air){ R.airT=(R.airT||0)+dt; AM.up=R.airT>(R.jumped?0.0:0.16); AM.fall=Math.max(AM.fall||0,-(R.vy||0)); }
   else { if(AM.up){ const hard=AM.fall||0; AM.up=false; if(R.airT>0.18&&!swim&&!R.riding){ AM.land=0.001; AM.landK=clamp(0.35+hard/16,0.35,1)*(moving?0.6:1); if(R.onLand) R.onLand(hard); } } R.airT=0; AM.fall=0; }
@@ -9618,7 +9639,7 @@ function pplNear(m){
   m.nearK=k<1?k:undefined;
 }
 // each frame, after the townsperson's own figure has been placed
-function pplFollow(m,dt){ const F=m.ppl, R=m.rig; F.g.position.copy(R.g.position); F.g.rotation.y=R.g.rotation.y; F.sitting=R.sitting;
+function pplFollow(m,dt){ const F=m.ppl, R=m.rig; F.bow=!!m.greet; if(F.model.bent) greetRise(F.model); F.g.position.copy(R.g.position); F.g.rotation.y=R.g.rotation.y; F.sitting=R.sitting;
   const j=m.working&&m.job&&m.job.type; F.work=m.working?(j==='farm'?'Farm_Harvest':j==='lumber'||j==='mine'?'TreeChopping_Loop':null):null;
   animModel(F,m.walk,m.moving,m.swing,false,dt,false,(m.speedNow||0)>4);
   // (v155, the guide: "Eyes that blink and turn toward the player matter more than any other detail on a figure")
@@ -9627,7 +9648,8 @@ function pplFollow(m,dt){ const F=m.ppl, R=m.rig; F.g.position.copy(R.g.position
   const M=F.model, dx=player.x-m.x, dz=player.z-m.z, d=Math.hypot(dx,dz);
   let want=0; if(player.alive&&d<6&&d>0.6&&!m.enemy&&!(m.atk>0)&&!F.work){ let a=Math.atan2(dx,dz)-F.g.rotation.y; a=Math.atan2(Math.sin(a),Math.cos(a)); if(Math.abs(a)<2.3) want=clamp(a,-1.05,1.05); }
   M.look=lerp(M.look||0,want,Math.min(1,dt*3.5));
-  if(Math.abs(M.look)>0.01){ const H=F.head, P=H.parent; P.updateWorldMatrix(true,false); P.getWorldQuaternion(_pplQ1); _pplQ2.setFromAxisAngle(_pplUp,M.look); H.quaternion.premultiply(_pplQ1.clone().invert().multiply(_pplQ2).multiply(_pplQ1)); } }
+  if(Math.abs(M.look)>0.01){ const H=F.head, P=H.parent; P.updateWorldMatrix(true,false); P.getWorldQuaternion(_pplQ1); _pplQ2.setFromAxisAngle(_pplUp,M.look); H.quaternion.premultiply(_pplQ1.clone().invert().multiply(_pplQ2).multiply(_pplQ1)); }
+  if(m.greet) greetBend(m,F); }
 const _pplQ1=new THREE.Quaternion(), _pplQ2=new THREE.Quaternion(), _pplUp=new THREE.Vector3(0,1,0);
 // the scarf and cape of whoever you serve
 function setRigColors(R,fid){
@@ -10616,7 +10638,7 @@ function baseReset(seed){ WAR.known=null; WAR.near=false;
   for(const m of wallMeshes) scene.remove(m); wallMeshes=[]; wallGrid=new Map(); gates=[]; wallsFor=-1; wallJob=null; stairOK.clear(); if(signGroup){ scene.remove(signGroup); signGroup=null; } signFor=-1; signJob=null; lastTown=null; if(bobber){ bobber.visible=false; if(bobber.line) bobber.line.visible=false; } OLD_BIAS=false; GEN=window.__gen||26; fieldGen();
   edits.clear(); editCols.clear(); featCols.clear(); regGen.clear(); regReady.clear(); psCache.clear(); features=[]; NOFEAT=[]; blocks.clear(); blocksDirty=true; roadH.clear(); claimCache.v=-1;
   clearCities(); caves23Clear();
-  colony=newColony(); skills=newSkills(); terra.clear(); paths.clear(); flowCache.clear(); foam.length=0;
+  shopsReset(null); colony=newColony(); skills=newSkills(); terra.clear(); paths.clear(); flowCache.clear(); foam.length=0;
   bridgesClear(); roads=[]; trails.clear(); roadQueue=[]; relayJob=null; mtnLay=null; crownFac=null; discReset(); BIGMAP.roadKey=''; caravanQueue=[]; routeCache.clear(); peaks=[]; roadJoinRounds=0; roadSpurs=false; roadsSmoothed=false; smoothJob=null; smoothFull=true; smoothZ=null; roadJoinTried=new Set(); FAR=[]; GREAT=null; UNION=null;
   for(const n of [...INNS,...DOCKS]) if(n.mesh) scene.remove(n.mesh); INNS=[]; DOCKS=[]; innJob=null; innGrid=new Map(); if(player&&player.boat){ player.boat=null; } if(boatMesh) boatMesh.visible=false; JOBRT.clear();
   time=0.1; timeSpeed=1; SB.key='';
@@ -11848,7 +11870,7 @@ function damageStruct(s,dmg,byFac){
 }
 function captureTower(t,fid){
   ASL.delete(t.id);   // (edits112)
-  const old=t.fac; const nf=facById[fid]; battleWon(fid,old);
+  const old=t.fac; const nf=facById[fid]; battleWon(fid,old); wonFire(old,fid,t);
   t.fac=fid; t.reserve=0; t.hp=t.maxHp*0.4; t.fuel=Math.max(t.fuel,TIERS[t.tier].cap*0.3); buildTowerMesh(t); updateClaim(t,true);
   if(!old) return;
   const of=facById[old];
@@ -14087,7 +14109,7 @@ function priceOf(c,k){
   c.pm=c.pm||{}; const m=c.pm[k]; if(m){ const age=time-m.t; m.v=1+(m.v-1)*Math.exp(-age*0.8); m.t=time; p*=m.v; }
   return Math.max(0.3,p);
 }
-const buyPrice=(c,k)=>Math.max(1,Math.ceil(priceOf(c,k)*1.12)), sellPrice=(c,k)=>Math.max(1,Math.floor(priceOf(c,k)*0.88));
+const stMg=()=>STEPS[myStep().i].mg, buyPrice=(c,k)=>Math.max(1,Math.ceil(priceOf(c,k)*(1+stMg()))), sellPrice=(c,k)=>Math.max(1,Math.floor(priceOf(c,k)*(1-stMg())));   // (edits143) nearer the true price the higher you stand
 function nudgePrice(c,k,f){ c.pm=c.pm||{}; const m=c.pm[k]||(c.pm[k]={v:1,t:time}); m.v=clamp(m.v*f,0.5,2.2); m.t=time; }
 function marketDo(c,k,n,buy){
   for(let i=0;i<n;i++){
@@ -14097,7 +14119,7 @@ function marketDo(c,k,n,buy){
   renderRes(); renderTown();
 }
 // ---- the bank: safe keeping and loans ----
-const loanLimit=()=>{ const F=player.fac&&facById[player.fac]; return 50+25*(F?rankOf(F):0)+(playerRules()?100:0); };
+const loanLimit=()=>{ const F=player.fac&&facById[player.fac]; return 50+25*(F?rankOf(F):0)+(playerRules()?100:0)+25*myStep().i; };
 function bankDo(op,n){
   const S=jobsState();
   if(op==='in'){ n=Math.min(n,inv.coins||0); inv.coins-=n; S.bank+=n; }
@@ -17244,8 +17266,9 @@ function getActions(){
   // workstations: a workbench or anvil to make things, a furnace or hearth to cook at
   const stn=stationsNear(player.x,player.z,2.3).filter(s=>s.kind!=='seat'&&Math.abs(s.y-player.y)<2.2).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0];
   if(stn&&TOWN_KIND[stn.kind]){ const T=TOWN_KIND[stn.kind]; acts.push({key:'E',label:T.icon+' '+T.name,ok:true,run:()=>openTown(stn.city,stn.kind==='board'?'jobs':stn.kind==='coach'?'travel':stn.kind)}); }
-  else if(stn&&stn.kind==='shop'){ const T=SHOP_TRADE[stn.shop]||[]; T.forEach((tr,i)=>acts.push({key:i?'G':'E',label:(i?'':(stn.stall?'Market stall':SHOP_NAME[stn.shop])+' · ')+tr.label+' · you have '+(inv.coins||0)+' coins',ok:Object.keys(tr.give).every(k=>(inv[k]||0)>=tr.give[k]),run:()=>shopTrade(tr)}));
+  else if(stn&&stn.kind==='shop'){ const T=SHOP_TRADE[stn.shop]||[]; if(!shopActs(stn,acts)) T.forEach((tr,i)=>acts.push({key:i?'G':'E',label:(i?'':(stn.stall?'Market stall':SHOP_NAME[stn.shop])+' · ')+tr.label+' · you have '+(inv.coins||0)+' coins',ok:Object.keys(tr.give).every(k=>(inv[k]||0)>=tr.give[k]),run:()=>shopTrade(tr)}));
     // dice with the drinkers: X a small stake, U a big one (six games a day at each tavern)
+    shopSale(stn,acts);
     if(stn.shop==="tavern"){ const left=diceLeft(stn); for(const [k,st] of [["X",5],["U",20]]) acts.push({key:k,label:"🎲 Dice with the drinkers · stake "+st+" 🪙 · "+left+" games left today",ok:left>0&&(inv.coins||0)>=st,run:()=>playDice(stn,st)}); } }
   else if(stn&&stn.kind==='guild'){ acts.push({key:'E',label:'⚒ Guild master · work for the guild (jobs, bounties)',ok:true,run:()=>openTown(stn.city,'jobs')}); acts.push({key:'G',label:'⚒ Learn from the masters · 6 coins · building and mining',ok:(inv.coins||0)>=6,run:()=>{ inv.coins-=6; addXp('building',5); addXp('mining',3); floatText('⚒ You learn from the masters'); renderRes(); }}); }
   else if(stn&&stn.kind==='altar') acts.push({key:'E',label:(player.prayDay===Math.floor(time)?'🕯 You have prayed here today':'🕯 Light a candle and pray · healed and warmed'),ok:player.prayDay!==Math.floor(time),run:()=>{ player.prayDay=Math.floor(time); player.hp=Math.min(100,player.hp+50); player.warm=100; player.food=Math.min(100,player.food+10); note('🕯 A quiet moment by candlelight. You feel restored.','#f2d36a'); if(player.fac&&facById[player.fac]&&!playerRules()) gainStanding(facById[player.fac],1); }});
@@ -17776,6 +17799,7 @@ const GUIDE=[
   <tr><td><kbd>V</kbd> (hold)</td><td>Order wheel: move the mouse to charge, flank, shield wall, hold, fall back or follow, then let go</td></tr>
   <tr><td><kbd>Z</kbd></td><td>Choose who obeys: whole host, infantry or archers</td></tr>
   <tr><td><kbd>J</kbd></td><td>The court: your noble houses, council, taxes and your people's mood (or, serving a kingdom, how to rise)</td></tr>
+  <tr><td><kbd>L</kbd></td><td>Your place in the world · at a shop’s counter, buy it or see its ledger</td></tr>
   <tr><td><kbd>Tab</kbd></td><td>Battle map: time slows; click a squad, right-click ground to move or enemies to attack</td></tr>
   <tr><td><kbd>F</kbd></td><td>Eat</td></tr>
   <tr><td><kbd>R</kbd> / <kbd>K</kbd> / <kbd>M</kbd></td><td>Kingdoms / colony / map (drag to look around, scroll to zoom)</td></tr>
@@ -17796,7 +17820,7 @@ function renderGuide(){
 const cam={yaw:0,pitch:0.32,dist:8};
 const keys={};
 let mouseDown=false, locked=false, dragging=false;
-function anyOverlay(){ return ['title','guide','wheel','realm','colony','mapview','pause','death','town','court','gift'].some(id=>!$(id).hidden); }
+function anyOverlay(){ return ['title','guide','wheel','realm','colony','mapview','pause','death','town','court','gift','place','shop'].some(id=>!$(id).hidden); }
 function requestLock(){ if(!$('title').hidden&&$('loading').hidden) return; try{ const p=cvs.requestPointerLock&&cvs.requestPointerLock(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
 document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockElement===cvs; if(!locked) mouseDown=false; });
 cvs.addEventListener('mousedown',e=>{
@@ -17827,7 +17851,7 @@ window.addEventListener('keydown',e=>{
   if(!running) return;
   const c=e.code;
   if(c==='Escape'){ if(botOn){ BOTS.stop(); } if(BM.open){ bmClose(); return; } if(OW.open){ owClose(false); return; }
-    for(const id of ['gift','guide','wheel','realm','colony','mapview','town','court']) if(!$(id).hidden){ hideOverlay(id); requestLock(); return; }
+    for(const id of ['gift','guide','wheel','realm','colony','mapview','town','court','place','shop']) if(!$(id).hidden){ hideOverlay(id); requestLock(); return; }
     if(player.build){ player.build=null; buildHotbar(); return; }
     if(!$('pause').hidden){ resume(); return; }
     if($('death').hidden) pauseGame();
@@ -17843,6 +17867,7 @@ window.addEventListener('keydown',e=>{
   if(c==='KeyM'){ toggleOverlay('mapview'); return; }
   if(c==='KeyH'){ toggleOverlay('guide'); return; }
   if(c==='KeyJ'){ toggleOverlay('court'); return; }
+  if(c==='KeyL'){ if(!$('shop').hidden){ hideOverlay('shop'); requestLock(); return; } const a=!anyOverlay()&&player.alive&&getActions().find(a=>a.key==='L'); if(a) a.run(); else toggleOverlay('place'); return; }   // (edits143, edits144)
   if(c==='Tab'){ e.preventDefault(); if(!e.repeat) bmToggle(); return; }
   if(anyOverlay()) return;
   keys[c]=true;
@@ -17866,11 +17891,11 @@ function pauseGame(){ paused=true; if(document.pointerLockElement) document.exit
 function resume(){ paused=false; hideOverlay('pause'); requestLock(); }
 
 // ================= overlays =================
-function showOverlay(id){ $(id).hidden=false; if(id==='court') setTimeout(renderCourt,0); if(id==='realm') setTimeout(farSection,0); if(document.pointerLockElement) document.exitPointerLock(); for(const k in keys) keys[k]=false; mouseDown=false; if(id==='guide') renderGuide(); if(id==='realm') renderRealm(); if(id==='mapview'){ renderLegend(); BIGMAP.follow=true; } if(id==='colony') renderColony(); }
+function showOverlay(id){ $(id).hidden=false; if(id==='court') setTimeout(renderCourt,0); if(id==='place') renderPlace(); if(id==='shop') renderShop(); if(id==='realm') setTimeout(farSection,0); if(document.pointerLockElement) document.exitPointerLock(); for(const k in keys) keys[k]=false; mouseDown=false; if(id==='guide') renderGuide(); if(id==='realm') renderRealm(); if(id==='mapview'){ renderLegend(); BIGMAP.follow=true; } if(id==='colony') renderColony(); }
 function hideOverlay(id){ $(id).hidden=true; }
-function toggleOverlay(id){ if(!$(id).hidden){ hideOverlay(id); requestLock(); return; } for(const o of ['wheel','realm','colony','mapview']) $(o).hidden=true; if(!$('pause').hidden||!$('death').hidden) return; showOverlay(id); }
+function toggleOverlay(id){ if(!$(id).hidden){ hideOverlay(id); requestLock(); return; } for(const o of ['wheel','realm','colony','mapview','place','shop']) $(o).hidden=true; if(!$('pause').hidden||!$('death').hidden) return; showOverlay(id); }
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{ hideOverlay(b.dataset.close); requestLock(); }));
-for(const id of ['realm','colony','mapview','wheel','town','court']) $(id).addEventListener('mousedown',e=>{ if(e.target===$(id)||e.target===$('wheel-box')){ hideOverlay(id); requestLock(); } });
+for(const id of ['realm','colony','mapview','wheel','town','court','place','shop']) $(id).addEventListener('mousedown',e=>{ if(e.target===$(id)||e.target===$('wheel-box')){ hideOverlay(id); requestLock(); } });
 // colony panel: colony, research, skills and trade
 let ptab='path';
 document.querySelectorAll('[data-ptab]').forEach(b=>b.addEventListener('click',()=>{ ptab=b.dataset.ptab; renderColony(); }));
@@ -18188,7 +18213,7 @@ function updateHUD(dt){
     if(hint) lines.push('<div class="card">'+esc(hint)+'</div>');
   }
   const html=lines.join(''); if(html!==lastPromptHtml){ $('prompt').innerHTML=html; lastPromptHtml=html; }
-  { const big=['guide','realm','colony','mapview','town','court','wheel','gift'].some(id=>!$(id).hidden), hud=$('hud'); if(hud.dataset.b!==(big?'1':'0')){ hud.dataset.b=big?'1':'0'; hud.style.visibility=big?'hidden':''; } }   // (v122) a full panel owns the screen: the play HUD steps aside while one is open
+  { const big=['guide','realm','colony','mapview','town','court','wheel','gift','place','shop'].some(id=>!$(id).hidden), hud=$('hud'); if(hud.dataset.b!==(big?'1':'0')){ hud.dataset.b=big?'1':'0'; hud.style.visibility=big?'hidden':''; } }   // (v122) a full panel owns the screen: the play HUD steps aside while one is open
   if(locked||dragging) lookSeen=true; $('look').hidden=locked||anyOverlay()||lookSeen||lookT>6; if(running&&!paused) lookT+=1/60;   // (v117) a hint for the first seconds only, out of the middle of the picture
   drawNotes();
 }
@@ -18986,7 +19011,7 @@ function serialize(){
     player:{x:r2(player.x),z:r2(player.z),y:r2(player.y),hp:r2(player.hp),food:r2(player.food),warm:r2(player.warm),fac:player.fac,sel:player.sel,yaw:r2(cam.yaw)},
     inv:Object.assign({},inv), stash:Object.assign({},stash), spawn:spawnPt, far:FAR, great:GREAT, union:UNION,
     factions:factions.map(f=>({id:f.id,name:f.name,color:f.color,res:r2(f.res),grudge:r2(f.grudge),grudges:f.grudges,fallen:f.fallen,fallenAt:r2(f.fallenAt),standing:r2(f.standing||0),away:f.away||undefined,keyHeld:f.keyHeld||undefined,ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,lastOffer:f.lastOffer,kingDeadAt:r2(f.kingDeadAt),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,r2(v)])):undefined,tech:f.tech,foodDebt:r2(f.foodDebt||0),garrison:f.garrison===undefined?undefined:r2(f.garrison+(f.tp?0:armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0))),tp:f.tp?{army:r2((f.tp.army||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0)),archers:(f.tp.archers||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+Math.min(Math.floor(a.n),Math.floor(a.arch||0)),0)}:undefined,turned:f.turned,claim:f.claim,heirSince:f.heirSince,md:f.md,wl:f.wl})),
-    rel:Object.keys(rel), pacts:Object.keys(pacts), embargo:Object.keys(embargo), chron:chronicle.slice(-120),
+    rel:Object.keys(rel), pacts:Object.keys(pacts), embargo:Object.keys(embargo), shops:SHOPS, chron:chronicle.slice(-120),
     structs:structs.map(s=>({id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs,lvl:s.lvl,herd:s.herd})),
     cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,rv:c.rv24?1:undefined,hl:c.hl25?[c.hl25.gx,c.hl25.gz]:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
     mobs:mobs.filter(m=>!m.dead&&!m.traffic&&!m.jailed&&!m.captive&&!m.yielded&&m.kind!=='citizen'&&(m.fac||m.tamed)).map(m=>({coat:m.coat,tamed:m.tamed,owner:m.owner,kind:m.kind,fac:m.fac,x:r2(m.x),z:r2(m.z),hp:r2(m.hp),role:m.role,swayed:!!m.swayed,roll:r2(m.roll),hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom,route:m.kind==='caravan'?m.route.slice(m.idx).flat().map(v=>Math.round(v)):undefined,cargo:m.cargo,dest:m.dest,dg:m.kind==='dragon'?{col:m.col,age:r2(m.age),sex:m.sex,name:m.name,hunger:r2(m.hunger),roost:m.roost,lastLay:r2(m.lastLay),hp:r2(m.hp)}:undefined})),
@@ -19020,7 +19045,7 @@ function loadGame(d){
   if((d.v||2)>=4) for(const h of d.harvested||[]) pendingHarvest.set(ck(h[0],h[1]),{cx:h[0],cz:h[1],list:h[2]});
   // kingdoms from older saves start their stockpiles fresh
   for(const f of d.factions){ const F=makeFaction(f); if(!isFounded(F)&&F.ruler==='ai'){ if(!F.stock) F.stock={wood:60,stone:40,grain:60,iron:10}; if(!F.tech) F.tech=aiTechFor(3,F.id); } }
-  for(const k of d.rel||[]) rel[k]=1; pacts={}; embargo={}; for(const k of d.pacts||[]) pacts[k]=1; for(const k of d.embargo||[]) embargo[k]=1; chronicle=Array.isArray(d.chron)?d.chron.slice(-120):[];
+  for(const k of d.rel||[]) rel[k]=1; pacts={}; embargo={}; for(const k of d.pacts||[]) pacts[k]=1; for(const k of d.embargo||[]) embargo[k]=1; chronicle=Array.isArray(d.chron)?d.chron.slice(-120):[]; shopsReset(d.shops);
   for(const s of d.structs){
     const o={id:s.id,rot:s.rot,fac:s.fac,owner:s.owner,hp:s.hp,noClear:true,face:s.face,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:!!s.adit,aditZ:s.aditZ,guard:s.guard,reserve:s.reserve,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs,lvl:s.lvl,herd:s.herd&&typeof s.herd==='object'?cleanHerd(s.herd):undefined};
     if(WORK_IDS.has(s.type)) o.workers=[];
@@ -19531,7 +19556,7 @@ function update(dt){
       else m.lodT=0;
     }
     m.hurt-=mdt; m.swing=Math.max(0,(m.swing||0)-mdt/0.32);
-    if(m.kind==='soldier'||m.kind==='king') soldierAI(m,mdt); else if(m.kind==='villager') villagerAI(m,mdt); else if(m.kind==='citizen') citizenAI(m,mdt); else if(m.kind==='caravan') caravanAI(m,mdt); else if(m.kind==='dragon'){ dragonAI(m,dt); continue; } else animalAI(m,mdt);
+    if(m.greet&&greetHold(m)) ; else if(m.kind==='soldier'||m.kind==='king') soldierAI(m,mdt); else if(m.kind==='villager') villagerAI(m,mdt); else if(m.kind==='citizen') citizenAI(m,mdt); else if(m.kind==='caravan') caravanAI(m,mdt); else if(m.kind==='dragon'){ dragonAI(m,dt); continue; } else animalAI(m,mdt);
     m.y=mobY(m);
   }
   // people don't stand inside each other: nudge apart anyone closer than 0.9 m (neighbours found by 2 m squares)
@@ -20139,7 +20164,7 @@ function applyPresence(a,pr){
   const fac=pr.fc&&facById[pr.fc]?pr.fc:null;
   if(fac!==a.fac){ a.fac=fac; setRigColors(a.rig,fac); }
   const hp=+pr.hp||0; if(hp<a.hp-0.5) a.hurtT=0.3; a.hp=hp;
-  a.tool=pr.tl||''; a.ride=pr.rd|0; a.md=typeof pr.md==='number'?clamp(Math.round(pr.md),0,100):null; a.up=pr.up===1; { const F=facById[a.fac]; if(F&&humanRealm(F)&&!rulesFac(F.id)){ if(a.md!==null) F.md=a.md; F.up=a.up?1:0; if(Array.isArray(pr.ar)) F.ar=[clamp(+pr.ar[0]||1,1,2.5),clamp(+pr.ar[1]||1,1,2.5)]; } }
+  a.tool=pr.tl||''; a.ride=pr.rd|0; a.st=clamp(pr.st|0,0,STEPS.length-1); a.md=typeof pr.md==='number'?clamp(Math.round(pr.md),0,100):null; a.up=pr.up===1; { const F=facById[a.fac]; if(F&&humanRealm(F)&&!rulesFac(F.id)){ if(a.md!==null) F.md=a.md; F.up=a.up?1:0; if(Array.isArray(pr.ar)) F.ar=[clamp(+pr.ar[0]||1,1,2.5),clamp(+pr.ar[1]||1,1,2.5)]; } }
 }
 function removeAvatar(a){
   scene.remove(a.rig.g); if(a.tag) a.tag.remove(); a.gone=true;
@@ -20240,6 +20265,7 @@ function sendPresence(force){
   // (v115) how content your people are goes with you, so the others' maps can show it by your realm
   if(net.active&&p&&playerRules()&&colony&&colony.court) pr.md=Math.round(colony.court.mood);
   // (edits138) an army its ruler cannot pay; null takes it out again (presence is a patch: a key left out keeps its old value)
+  pr.st=net.active&&p&&running&&colony?myStep().i:0;   // (edits144) your step in the world
   pr.up=net.active&&p&&playerRules()&&colony&&colony.unpaid?1:null;
   pr.ar=net.active&&p&&playerRules()&&colony?(k=>[r2(k.hp),r2(k.dm)])(armsOf(p.fac)):null;   // (edits139) your soldiers' arms
   const sig=JSON.stringify(pr); if(!force&&sig===MP.lastPres) return;
@@ -20332,7 +20358,7 @@ function hostSendState(){
   const fl=[];
   for(const f of factions){ const j=JSON.stringify(facSync(f)); if(full||MP.facSent.get(f.id)!==j){ fl.push(JSON.parse(j)); MP.facSent.set(f.id,j); } }
   if(!MP.avatars.size) return;
-  sendChunks({t:'fs',always:1,time:r4(time),wx:[weather.kind,r4(weather.until)],rel:Object.keys(rel),off:MP.offers||[],ar:armies.filter(a=>!a.gone).map(armyWire)},{f:fl});
+  sendChunks({t:'fs',always:1,time:r4(time),wx:[weather.kind,r4(weather.until)],rel:Object.keys(rel),off:MP.offers||[],ar:armies.filter(a=>!a.gone).map(armyWire)},{f:fl}); shopSend(full);
 }
 // (edits133) a town raised in play reaches a friend's page: where it stands, its kind and gates, what a saved world keeps
 // of a town (to the last digit, so the friend's is the host's), and the friend's page raises it as the host did. A new
@@ -20451,6 +20477,7 @@ function hostReq(d,uid){
     case 'take': { const s=S(d.id); const rf=typeof d.fac==='string'&&facById[d.fac]&&facById[d.fac].ruler===uid?d.fac:(mine?fac:null);   // (edits112)
       if(!s||s.type!=='tower'||!rf||!s.fac||s.fac===rf||towerHeld(s)||!h||h.alive===false||Math.hypot(h.x-s.x,h.z-s.z)>TIERS[s.tier].col+TIERS[s.tier].reach+3) return;
       aggressionBy(h,s.fac,null); captureTower(s,rf); return; }
+    case 'shop': shopReq(d,uid); return;   // (edits144)
     case 'forgive': for(const f of factions) setGrudge(f,uid,-1); return;
     case 'egg': { const s=S(d.id); if(s&&s.type==='nest'&&s.egg>=0){ s.egg=-1; const nests=structs.filter(n=>n.type==='nest'&&n.egg<0); const pick=nests[(Math.random()*nests.length)|0]; if(pick) pick.eggAt=time+10; } return; }
   }
@@ -20496,6 +20523,7 @@ function onHostMsg(d){
     case 'st': for(const id of d.rm||[]){ const s=structById.get(id); if(s){ for(const m of mobs) if(m.job===s) m.job=null; removeStruct(s); } } for(const u of d.upd||[]) applyStructUpd(u); for(const a of d.add||[]) applyStructFull(a); return;
     case 'ids': { const keep=new Set(d.ids); for(const s of [...structs]) if(s.id>=d.lo&&s.id<=d.hi&&!keep.has(s.id)) removeStruct(s); return; }
     case 'fs': applyState(d); return;
+    case 'shops': shopTold(d.s); return;   // (edits144)
     case 'rd': if(!MP.roadSeen.has(d.i)){ MP.roadSeen.add(d.i); MP.rdQ.push(d); } return;
     case 'city': guestCity(d); return;   // (edits133)
     case 'note': note(String(d.text||''),d.color,!!d.big); return;
@@ -20530,7 +20558,7 @@ function applyStructUpd(d){
   if(s.type==='tower'){
     let rebuild=false;
     if(d.tier!==undefined&&d.tier!==s.tier&&TIERS[d.tier]){ const up=d.tier>s.tier; s.tier=d.tier; s.maxHp=TIERS[d.tier].hp; clearArea(s.x,s.z,TOWER_CLEAR[d.tier]); rebuild=true; s.upPending=0; if(up&&s.city) growCity(s.city); /* (edits133) its town grows as the host's */ }
-    if(fac!==(s.fac||null)){ s.fac=fac; rebuild=true; }
+    if(fac!==(s.fac||null)){ wonFire(s.fac,fac,s); s.fac=fac; rebuild=true; }
     if(d.isCapital!==undefined&&!!d.isCapital!==!!s.isCapital){ s.isCapital=!!d.isCapital; rebuild=true; }
     if(d.fuel!==undefined) s.fuel=d.fuel;
     if(rebuild){ buildTowerMesh(s); updateClaim(s,true); } else updateClaim(s);
@@ -20821,7 +20849,7 @@ function mpRender(dt){
     const dist=Math.hypot(a.x-camera.position.x,a.z-camera.position.z);
     if(!(tagV.z<1&&dist<90&&R.g.visible)){ a.tag.style.display='none'; continue; }
     a.tag.style.display=''; a.tag.style.left=((tagV.x+1)/2*innerWidth).toFixed(1)+'px'; a.tag.style.top=((1-tagV.y)/2*innerHeight).toFixed(1)+'px';
-    const F=a.fac&&facById[a.fac], html=esc(nameOf(a.uid))+(F?'<small style="color:'+F.color+'">'+esc(F.name)+(canStrike(a)?' · at war with you':'')+'</small>':'');
+    const F=a.fac&&facById[a.fac], html=stepMark(a.st)+esc(nameOf(a.uid))+(F?'<small style="color:'+F.color+'">'+esc(F.name)+(canStrike(a)?' · at war with you':'')+'</small>':'');
     if(a.tagHtml!==html){ a.tagHtml=html; a.tag.innerHTML=html; }
   }
 }
@@ -20831,10 +20859,10 @@ function renderPlayers(){
   const box=$('mp-list'); if(!box) return;
   if(!net.active){ box.hidden=true; return; }
   box.hidden=false;
-  const rows=[{uid:MY_ID,fac:player&&player.fac,me:true,host:net.isHost}];
-  for(const a of MP.avatars.values()) rows.push({uid:a.uid,fac:a.fac,host:a.peer===MP.hostPeer});
+  const rows=[{uid:MY_ID,fac:player&&player.fac,st:player&&colony?myStep().i:0,me:true,host:net.isHost}];
+  for(const a of MP.avatars.values()) rows.push({uid:a.uid,fac:a.fac,st:a.st,host:a.peer===MP.hostPeer});
   const pwr=r=>r.fac&&facById[r.fac]?powerOf(facById[r.fac]):0, best=Math.max(0,...rows.map(pwr));   // (the crown marks the strongest of the players here)
-  const html='<div class="h"><span>Shared world · '+rows.length+' here'+(MP.room&&!MP.room.connected()?' · reconnecting':'')+'</span><button class="mp-link" title="Copy invite link" aria-label="Copy invite link">🔗</button></div>'+rows.map(r=>{ const F=r.fac&&facById[r.fac], pw=pwr(r); return '<div class="p"><i style="background:'+(F?F.color:'#7a6a5a')+'"></i><span>'+(pw&&pw===best&&rows.length>1?'👑 ':'')+esc(r.me?'You':nameOf(r.uid))+(F?' <span class="muted">· '+esc(F.name)+' · '+pw+'</span>':'')+(r.host?' <span class="muted">· hosting</span>':'')+'</span></div>'; }).join('');
+  const html='<div class="h"><span>Shared world · '+rows.length+' here'+(MP.room&&!MP.room.connected()?' · reconnecting':'')+'</span><button class="mp-link" title="Copy invite link" aria-label="Copy invite link">🔗</button></div>'+rows.map(r=>{ const F=r.fac&&facById[r.fac], pw=pwr(r); return '<div class="p"><i style="background:'+(F?F.color:'#7a6a5a')+'"></i><span>'+(pw&&pw===best&&rows.length>1?'👑 ':'')+stepMark(r.st)+esc(r.me?'You':nameOf(r.uid))+(F?' <span class="muted">· '+esc(F.name)+' · '+pw+'</span>':'')+(r.host?' <span class="muted">· hosting</span>':'')+'</span></div>'; }).join('');
   if(box._html!==html){ box._html=html; box.innerHTML=html; }
 }
 function addChat(uid,text){
@@ -21136,9 +21164,11 @@ const CHAPTERS=[
   {id:'town',ic:'town',t:()=>{ const c=nearTown(); return c?'Find '+townName(c):'Find a town'; },ok:()=>!!cityOf(player.x,player.z,0)||cnt('town')>0,at:()=>gateOf(nearTown()),rw:[15,50]},
   {id:'job',ic:'flag',t:'Take a job',ok:()=>cnt('jobtake')>0,at:boardAt,rw:[10,30]},
   {id:'paid',ic:'coins',t:'Get paid',ok:()=>cnt('jobdone')>0,at:()=>{ const S=colony&&jobsState(); if(!S) return null; const j=S.jobs.find(j=>j.to); if(j) return j.to; const h=S.jobs.find(j=>j.kind==='hunt'&&(j.got||0)<j.n); if(h) return near(mobs,m=>!m.dead&&!m.tamed&&m.kind===h.what); const g=S.jobs.find(j=>j.kind==='gather'&&(inv[j.what]||0)>=j.n), C=g&&CITIES[g.city]; return C&&C.anchor?C.anchor:null; },rw:[20,70]},
+  {id:'stall',ic:'coins',t:'Buy a stall',when:()=>!!stallNear()||shopsMine().length>0,ok:()=>shopsMine().length>0,need:()=>{ const s=stallNear(); return {coins:s?shopWorth(s):25}; },at:()=>stallAt(),rw:[10,60]},
   {id:'ally',ic:'flag',key:'R',t:'Make an ally',when:()=>ownsRealm()&&!net.active,ok:()=>factions.some(f=>allied(player.fac,f.id)),rw:[25,80]},
   {id:'sword',ic:'sword',t:'Get a sword',ok:()=>inv.sword>0,need:()=>({wood:6,iron:6}),at:boardAt,rw:[15,60]},
   {id:'horse',ic:'horse',t:'Ride a horse',ok:()=>cnt('ride')>0||mobs.some(m=>m.kind==='horse'&&m.tamed&&m.owner===MY_ID),need:()=>({grain:2}),at:()=>near(mobs,m=>m.kind==='horse'&&!m.dead&&!m.ridden),rw:[15,70]},
+  {id:'grow',ic:'coins',t:()=>{ const u=shopNext(); return u?'Make your '+shopName(u.s).toLowerCase()+' bigger':'Make a shop bigger'; },when:()=>shopsMine().length>0,ok:()=>shopsMine().some(k=>SHOPS[k].lv>1),need:()=>{ const u=shopNext(); return {coins:u?u.p:40}; },at:()=>{ const u=shopNext(); return u?{x:u.s.cx,z:u.s.cz}:null; },rw:[20,80]},
   {id:'three',ic:'chest',t:'Open chests',n:5,v:()=>cnt('chest'),at:()=>chestWay(nearChest(900)),rw:[30,80]}]},
  {n:'In their service',when:()=>!!player.fac&&!playerRules()&&!net.active,g:[1,2,3].map(r=>({id:'rank'+r,ic:'flag',t:'Become a '+RANKS[r].name,ok:()=>!!player.fac&&(rankOf(facById[player.fac])>=r||playerRules()),n:RANKS[r].at,v:()=>Math.floor((facById[player.fac]||{}).standing||0),at:()=>{ const c=capitalOf(player.fac); return c||null; },rw:[r*25,r*80]})).concat([{id:'throne',ic:'crown',t:'Take the throne',ok:playerRules,at:()=>capitalOf(player.fac)||null,rw:[150,300]}])},
  {n:'A realm of your own',when:ownsRealm,g:[
@@ -21153,6 +21183,7 @@ const CHAPTERS=[
   {id:'troops',ic:'sword',t:'Raise troops',n:10,v:()=>Math.max(Math.floor(troopsOf(player.fac).army||0),cnt('recruit')),at:()=>near(structs,s=>s.type==='barracks'&&s.fac===player.fac),rw:[40,110]},
   Object.assign(fireGoal('center',4,[80,200]),{at:()=>shortAt(TIERS[4].cost)}),
   {id:'outgrow',ic:'flag',t:()=>{ const r=nextRival(); return r?'Outgrow '+r.f.name:'Outgrow a rival'; },ok:()=>{ const L=powerRanks(), i=L.findIndex(r=>r.f.id===player.fac); return i>=0&&i<L.length-1; },n:()=>{ const r=nextRival(); return r?r.p:1; },v:()=>powerOf(facById[player.fac]),rw:[60,150]},
+  {id:'shops',ic:'coins',t:'Own shops',n:3,v:()=>shopsMine().length,when:()=>shopLimit()>2,rw:[80,160]},
   {id:'two',ic:'torch',t:'Hold two fires',n:2,v:()=>facTowers(player.fac).length,rw:[80,180]},
   Object.assign(fireGoal('beacon',5,[120,300]),{at:()=>shortAt(TIERS[5].cost)})]},
  {n:'Legend',g:[
@@ -21290,6 +21321,7 @@ function compassDraw(){ if((CMP.n=(CMP.n+1)&1)) return; const cv=$('compass'), W
   for(const c of CMP.ch||[]) if(!chTaken(c)) put(c.x,c.z,CH_TIER[c.tier].c,(x,y)=>{ g.fillRect(x-5,y-4,10,8); g.fillStyle='#0c0a07'; g.fillRect(x-5,y-1,10,1.5); g.fillRect(x-1.5,y-2,3,4); });
   const hf=homeFire(); if(hf&&Math.hypot(hf.x-player.x,hf.z-player.z)>25&&hf!==PT.at) put(hf.x,hf.z,'#ff9a3c',(x,y)=>{ g.beginPath(); g.moveTo(x,y-8); g.quadraticCurveTo(x+8,y,x+4,y+5); g.quadraticCurveTo(x,y+8,x-4,y+5); g.quadraticCurveTo(x-8,y,x,y-8); g.fill(); },dist(hf.x,hf.z));
   for(const p of colony?pouchList():[]) put(p.x,p.z,pouchCol(p),(x,y)=>pouchGlyph(g,x,y,6,pouchCol(p)),dist(p.x,p.z),true);
+  for(const [,m] of SHOPM) if(m.full>=0.5&&Math.hypot(m.x-player.x,m.z-player.z)>4) put(m.cx,m.cz,'#ffc83a',dot(5));
   for(const j of colony?jobsState().jobs:[]) if(j.to&&j.to!==PT.at) put(j.to.x,j.to.z,'#b9f08a',dot(5),dist(j.to.x,j.to.z));
   for(const c of CITIES){ if(!c.found||Math.hypot(c.x-player.x,c.z-player.z)<c.R) continue; const F=c.t&&facById[c.t.fac]; put(c.x,c.z,F?F.color:'#bdb5a3',(x,y)=>{ g.fillRect(x-6,y-3,12,8); g.fillRect(x-6,y-7,3,5); g.fillRect(x-1.5,y-7,3,5); g.fillRect(x+3,y-7,3,5); },townName(c)); }
   g.globalAlpha=1; g.shadowBlur=0; g.fillStyle='#ffd24d'; g.beginPath(); g.moveTo(W/2-5,0); g.lineTo(W/2+5,0); g.lineTo(W/2,6); g.closePath(); g.fill();
@@ -21297,6 +21329,7 @@ function compassDraw(){ if((CMP.n=(CMP.n+1)&1)) return; const cv=$('compass'), W
 // the goal and your own mark on both maps
 function pathMarks(g,toPx,round){ const put=(x,z,col)=>{ let [px,py]=toPx(x,z); if(round){ const S=$('mini').width/2, dx=px-S, dy=py-S, d=Math.hypot(dx,dy), m=S-9; if(d>m){ px=S+dx/d*m; py=S+dy/d*m; } } const r=round?5.5:8; g.fillStyle=col; g.strokeStyle='#0c0a07'; g.lineWidth=2; g.beginPath(); g.moveTo(px,py-r); g.lineTo(px+r,py); g.lineTo(px,py+r); g.lineTo(px-r,py); g.closePath(); g.fill(); g.stroke(); };
   for(const c of CMP.ch||[]) if(!chTaken(c)){ const [x,y]=toPx(c.x,c.z); g.fillStyle=CH_TIER[c.tier].c; g.strokeStyle='#0c0a07'; g.lineWidth=1.5; g.fillRect(x-4,y-3,8,6); g.strokeRect(x-4,y-3,8,6); }
+  for(const k in SHOPS) if(SHOPS[k].o===MY_ID){ const i=k.indexOf(','), [x,y]=toPx(+k.slice(0,i),+k.slice(i+1)); g.fillStyle='#ffc83a'; g.strokeStyle='#0c0a07'; g.lineWidth=1.5; g.beginPath(); g.arc(x,y,round?3.5:5,0,6.2832); g.fill(); g.stroke(); }
   const w=pth().wp; if(w) put(w.x,w.z,'#63c7ff'); if(PT.at) put(PT.at.x,PT.at.z,'#ffd24d'); }
 function setMark(x,z){ const p=pth(), S=MAP_SCALES[BIGMAP.zi]; if(p.wp&&Math.hypot(p.wp.x-x,p.wp.z-z)<S*12) p.wp=null; else p.wp={x:r2(x),z:r2(z)}; sfx('click'); BIGMAP.key=''; }
 
@@ -21325,7 +21358,7 @@ window.addEventListener('keydown',introSkip); window.addEventListener('mousedown
 // ---- each frame, and a few times a second ----
 let pthSlow=0, dayWas=-1;
 function pathFrame(dt){ if(!running||!player) return; const run=!paused||net.active;
-  if(run){ pathTick(dt); chestTick(dt); theftTick(dt); feedTick(); }
+  if(run){ shopTick(dt); standTick(dt); greetTick(dt); pathTick(dt); chestTick(dt); theftTick(dt); feedTick(); }
   pthSlow-=dt; if(pthSlow<=0){ pthSlow=0.6; CMP.ch=chestsNear(26); DISC.R=100*(1+0.3*gift('eye')); pathPlaces(); }
   if(!$('hud').hidden&&$('hud').style.visibility!=='hidden'){ compassDraw(); glassTick(dt); pathHud(); } }
 // new kinds of country, the dawn, a summit, a mark reached
@@ -21495,7 +21528,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:142,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:144,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -21524,6 +21557,296 @@ function fmTick(now,cpu){
   FM.el.textContent=fps+' fps · slowest '+Math.round(worst)+' ms · hitches '+hitches+'/min\ngame '+(mCpu<10?mCpu.toFixed(1):Math.round(mCpu))+' ms · sharpness '+sharp+'%'+lim;
 }
 
+
+// ---- (edits143) your place in the world (the owner, 26 December: "Players should be playing a tycoon that genuinely feels
+// like there is a lot of social mobility and upward mobility for the player to navigate, and to make it always feel even if
+// you're smart enough, even if you're starting at the bottom with nothing. You'll be able to figure it out.") ----
+// One measure of where you stand, worked out afresh from what you have done and hold (nothing of it is saved but the
+// highest step you have been told of, pth().st). Each way of life adds to it, up to a most of its own: paid work, the
+// shops you hold, land if you rule, rank if you serve, fires won in war, your own renown. Seven steps on it, and the
+// world's people treat you by the step: a Stranger is moved along by a guard; from a Notable on they stop and dip the
+// head, then bow, then bow deep, one after another, once a day each.
+const stI=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+const STEPS=[
+  {n:'Stranger',at:0,mg:0.12,ic:stI('<path d="M4 20.500 16 7" stroke="currentColor" stroke-width="2.300" stroke-linecap="round"/><circle cx="17" cy="7.500" r="4.800" fill="currentColor"/>')},
+  {n:'Hand',at:3,mg:0.11,say:'The guards let you be',ic:stI('<path d="M5 20.500 13 11" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/><path d="M9.500 6.200 12.300 3l8.700 7.500-2.800 3.200z" fill="currentColor"/>')},
+  {n:'Freeholder',at:8,mg:0.10,say:'The shops know your name',ic:stI('<path d="M12 3 2.500 11.500h3V20.500h5v-5.500h3v5.500h5v-9h3z" fill="currentColor"/>')},
+  {n:'Burgher',at:18,mg:0.08,say:'People wish you good day',ic:stI('<path d="M8.500 2.500h7L13.800 7c4 1.600 6 5.200 6 8.300 0 3.700-2.900 6-7.800 6s-7.800-2.300-7.800-6c0-3.100 2-6.700 6-8.300z" fill="currentColor"/>')},
+  {n:'Notable',at:34,mg:0.06,say:'People stop for you',ic:stI('<path d="M6.500 2h4L12 6l1.500-4h4l-3 7.800h-5z" fill="currentColor"/><circle cx="12" cy="15.500" r="6.200" fill="currentColor"/>')},
+  {n:'Noble',at:58,mg:0.04,say:'People bow to you',ic:stI('<path d="M12 2 20.500 4.800v6.700c0 5.200-3.600 8.700-8.500 10.500-4.900-1.800-8.500-5.300-8.500-10.500V4.800z" fill="currentColor"/>')},
+  {n:'Sovereign',at:100,mg:0.02,say:'The world bows to you',ic:stI('<path d="M2.500 7l5 4.300L12 3l4.500 8.300 5-4.300-2 13h-15z" fill="currentColor"/>')}];
+// the most each way of life can bring; land by the greatest of your fires, then the fires beside it; service by rank
+const WAYS={work:{n:'Work',cap:30},trade:{n:'Trade',cap:60},land:{n:'Land',cap:60},service:{n:'Service',cap:45},war:{n:'War',cap:40},renown:{n:'Renown',cap:20}};
+const LAND_PT=[1,3,6,14,24,34], RANK_PT=[0,4,14,28,45], STAND={at:-1e9,m:null,t:0,hud:'',pg:''};
+const landPt=k=>k<0?0:LAND_PT[Math.min(k,5)]+Math.max(0,k-5)*2;
+function standWays(){
+  const p=pth(), c=p.c, F=player.fac&&facById[player.fac], W={work:0,trade:0,land:0,service:0,war:0,renown:0};
+  W.work=(c.jobdone||0)*1.5; W.trade=tradePt(); W.war=(c.won||0)*8; W.renown=p.l-1;
+  if(ownsRealm()){ const L=facTowers(player.fac); if(L.length) W.land=landPt(L.reduce((m,t)=>Math.max(m,t.tier),0))+Math.min(20,(L.length-1)*3); }
+  else if(F) W.service=RANK_PT[rankOf(F)];
+  for(const k in W) W[k]=Math.min(WAYS[k].cap,W[k]);
+  return W; }
+// where you stand: the step, the points, what the next step asks and how far along you are (looked up once a second)
+function myStep(now){
+  const t=performance.now(); if(!now&&STAND.m&&t-STAND.at<1000) return STAND.m;
+  STAND.at=t; const w=standWays(); let pts=0, i=0; for(const k in w) pts+=w[k]; STEPS.forEach((s,j)=>{ if(pts>=s.at) i=j; });
+  const nx=STEPS[i+1]; return STAND.m={i,pts,w,next:nx?nx.at:null,frac:nx?(pts-STEPS[i].at)/(nx.at-STEPS[i].at):1}; }
+// a step up is told once, large; one lost is shown, not told
+function standTick(dt){
+  STAND.t-=dt; if(STAND.t>0||!skills||!player||!player.alive||INTRO.on) return; STAND.t=0.5;
+  const m=myStep(), p=pth();
+  if(m.i>(p.st||0)){ p.st=m.i; const S=STEPS[m.i]; banner(S.n,S.say,'chapter'); flash('#ffd24d',0.22); for(const q of ['#ffd24d','#fff3c4']) burst(player.x,player.y+1.8,player.z,q,16); sfx('quest'); chron('👣','You rise to '+S.n,'#ffd24d',1); const e=$('stchip'); e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }
+  const k=m.i+'|'+m.frac.toFixed(2); if(k!==STAND.hud){ STAND.hud=k; const e=$('stchip'); e.hidden=false; e.style.setProperty('--p',(m.frac*100).toFixed(0)+'%'); e.innerHTML=STEPS[m.i].ic+STEPS[m.i].n; }
+  if(!$('place').hidden) renderPlace(); }
+// what each way has brought you, and what it would take to bring more
+function wayRows(){
+  const m=myStep(1), c=pth().c, F=player.fac&&facById[player.fac], own=ownsRealm(), L=own?facTowers(player.fac):[], top=L.reduce((a,t)=>Math.max(a,t.tier),-1), r=F&&!own?rankOf(F):-1, out=[];
+  const row=(k,now,next,gain)=>out.push({k,n:WAYS[k].n,v:m.w[k],cap:WAYS[k].cap,now,next:m.w[k]<WAYS[k].cap?next:'',gain:Math.round(Math.min(gain,WAYS[k].cap-m.w[k])*10)/10});
+  row('work',(c.jobdone||0)+' paid job'+(c.jobdone===1?'':'s'),'A paid job',1.5);
+  row('trade',...tradeRow());
+  row('land',top<0?'None':TIERS[top].name+(L.length>1?' · '+L.length+' fires':''),top<0?(F?'A realm of your own':'Light a torch'):top<TOP_TIER?TIERS[top+1].name:'Another fire',top<0?1:top<TOP_TIER?landPt(top+1)-landPt(top):3);
+  if(!net.active||m.w.service) row('service',r<0?own?'You rule':'None':RANKS[r].name+' of '+F.name,own?'':r<0?'Serve a realm':r<4?RANKS[r+1].name:'',r<0?4:r<4?RANK_PT[r+1]-RANK_PT[r]:0);
+  row('war',(c.won||0)+' fire'+(c.won===1?'':'s')+' won','Win a fire',8);
+  row('renown','Level '+pth().l,'Level '+(pth().l+1),1);
+  return out; }
+function renderPlace(){
+  const m=myStep(1), S=STEPS[m.i], n1=x=>String(Math.round(x*10)/10);
+  let h='<div class="pstair">'+STEPS.map((s,i)=>'<div class="pst'+(i<m.i?' was':i===m.i?' on':'')+'" data-n="'+s.n+'" style="--h:'+i+'">'+s.ic+'<b>'+s.n+'</b><div class="psb"><i style="height:'+(i<=m.i?100:i===m.i+1?m.frac*100:0).toFixed(0)+'%"></i><em>'+s.at+'</em></div></div>').join('')+'</div>';
+  h+='<div class="pnow"><b>'+n1(m.pts)+'</b>'+(m.next!==null?'<span>/ '+m.next+' '+STEPS[m.i+1].n+'</span>':'')+(S.say?'<em>'+S.say+'</em>':'')+'</div><div class="pways">'+wayRows().map(w=>'<div class="pw'+(w.v?'':' nil')+'" data-w="'+w.k+'"><b>'+w.n+'</b><span class="pwn">'+esc(w.now)+'</span><div class="pwb"><i style="width:'+(w.v/w.cap*100).toFixed(1)+'%"></i></div><span class="pwv">'+n1(w.v)+'</span><span class="pwx">'+(w.next?esc(w.next)+(w.gain?' <u>+'+n1(w.gain)+'</u>':''):'')+'</span></div>').join('')+'</div>'+shopCards();
+  if(h!==STAND.pg||!$('place-body').firstChild){ STAND.pg=h; $('place-body').innerHTML=h; $('place-body').querySelectorAll('[data-goshop]').forEach(b=>b.onclick=()=>shopWay(b.dataset.goshop)); } }
+// a fire won from a realm in war counts for whoever rules the realm that took it, and for anyone of it who stood by
+function wonFire(old,fid,t){ if(old&&fid&&old!==fid&&fid===player.fac&&(ownsRealm()||Math.hypot(t.x-player.x,t.z-player.z)<80)) tally('won'); }
+// ---- how people treat you ----
+// what each does by your step: nothing, a nod, a dip of the head, a bow, a deep one. s: how far the back bends, n: the
+// neck and head besides (radians); T: how long it takes. Your own people think a little more of you than strangers do;
+// soldiers dip the head at most, kings nod to a Noble; nobody does in a realm too unhappy to care (edits138), at war with
+// you, or after you for a theft
+const GRK={nod:{T:1.1,s:0.05,n:0.5},dip:{T:1.6,s:0.22,n:0.5,stop:1},bow:{T:2.3,s:0.95,n:0.2,stop:1},deep:{T:3,s:1.5,n:0.25,stop:1},eye:{T:2.2,s:0,n:0,stop:1}};
+const GR_BY=['','','nod','nod','dip','bow','deep'], GR_SAY=['','','','Good day.','An honour.','Your grace.','Your majesty.'], GREET={t:0,say:-1e9,eye:-1e9,L:[]};
+const GR_BONE=['spine_01','spine_02','spine_03','neck_01','Head','upperarm_l','upperarm_r'], _grA=new THREE.Vector3(), _grQ=new THREE.Quaternion();
+function greetKind(m){
+  const i=myStep().i, own=m.fac===player.fac&&ownsRealm(), k=own?Math.max(i,4):i, guard=m.kind==='soldier'||m.job==='guard';
+  if(m.kind==='king') return k>=5?'nod':'';
+  if(guard) return k>=4?'dip':k>=2?'nod':i===0&&time-GREET.eye>0.07?'eye':'';
+  return GR_BY[k]; }
+function greetTick(dt){
+  for(let i=GREET.L.length-1;i>=0;i--){ const m=GREET.L[i], g=m.greet; if(g&&!m.dead){ g.t+=dt; if(g.t<g.T) continue; m.greet=null; } GREET.L.splice(i,1); }
+  GREET.t-=dt; if(GREET.t>0||!player.alive||INTRO.on) return; GREET.t=0.2;
+  const day=Math.floor(time), near=[];
+  for(const m of mobs){ if(!m.ppl||m.greetD===day||m.greet) continue; const d=Math.hypot(m.x-player.x,m.z-player.z); if(d<5.5) near.push([d,m]); }
+  near.sort((a,b)=>a[0]-b[0]);
+  for(const [,m] of near){
+    if(m.job==='child'||m.working||m.pose||m.enemy||m.threat||m.armed||m.swing>0||m.role==='army'||m.pup&&m.moving||bandOf(m.fac)===0||hostileToPlayer(m.fac,m)||!sees23(m)) continue;
+    const F=facById[m.fac]; if(F&&grudgeOf(F,MY_ID)>time) continue;
+    const k=greetKind(m); if(!k) continue;
+    m.greetD=day; m.greet={k,t:0,T:GRK[k].T}; GREET.L.push(m); GREET.t=1.1;
+    const now=performance.now(), i=myStep().i;
+    if(k==='eye'){ GREET.eye=time; say23(m,'Move along.'); }
+    else if(GR_SAY[i]&&now-GREET.say>7000&&!SAY23.length){ GREET.say=now; say23(m,GR_SAY[i]); }
+    return; } }
+// they stand still for it and turn to you, unless something else comes up
+function greetHold(m){
+  if(m.enemy||m.threat||m.hurt>0){ m.greet=null; return false; }
+  if(!GRK[m.greet.k].stop) return false;
+  m.moving=false; m.speedNow=0; m.face=Math.atan2(player.x-m.x,player.z-m.z); return true; }
+// the back, neck and head bent forward over the hips, each a share, after the figure's own motion has been laid on; the
+// arms hang from the shoulders as it goes down (one with a tool in its hand less, or the tool would go into the ground)
+function greetBend(m,F){
+  const g=m.greet, K=GRK[g.k], M=F.model, u=Math.min(1,g.t/g.T), e=u<0.4?smooth(0.08,0.4,u):1-smooth(0.68,1,u); if(e<0.002||!K.n) return;
+  const r=F.g.rotation.y; _grA.set(Math.cos(r),0,-Math.sin(r)); if(!M.bq) M.bq=GR_BONE.map(()=>new THREE.Quaternion());
+  GR_BONE.forEach((n,i)=>{ const b=M.bones[M.B.idx[n]]; M.bq[i].copy(b.quaternion); b.parent.getWorldQuaternion(_pplQ1); _pplQ2.setFromAxisAngle(_grA,e*(i<3?K.s/3:i<5?K.n/2:-K.s*(i===6&&m.toolMesh?0.4:0.85))); b.quaternion.premultiply(_grQ.copy(_pplQ1).invert().multiply(_pplQ2).multiply(_pplQ1)); });
+  M.bent=1; }
+function greetRise(M){ M.bent=0; GR_BONE.forEach((n,i)=>M.bones[M.B.idx[n]].quaternion.copy(M.bq[i])); }
+
+// ---- (edits144) shops of your own (the owner, 26 December: "a tycoon that genuinely feels like there is a lot of social
+// mobility and upward mobility ... even if you're starting at the bottom with nothing. You'll be able to figure it out"):
+// every counter in a town can be bought, from a market stall for the pay of one job to a tavern. Who holds which, and its
+// size, is the world's (SHOPS: the shop's place -> {o: owner, lv: 1 to 3}; online the host keeps it); the till and the stock
+// are the owner's own, saved with them (colony.shops: the place -> {lv, t: coin in the till, st: goods, at: when the till was
+// last worked out, w: its worth}). The till fills with the world's time, whether you are there or not, until it is full.
+const SHOP_WORTH={pieshop:40,miller:45,cooper:45,grocer:45,potter:45,fishmonger:45,carpenter:50,chandler:50,cobbler:50,butcher:55,baker:55,weaver:55,stable:60,barber:60,tailor:65,smith:70,apothecary:80,jeweller:160,tavern:220};
+const SHOP_CITY={village:1,town:1.25,city:1.6,grand:1.9,empire:2.2};
+// what each sells from your own stores, the dearest first
+const SHOP_GOODS={butcher:['meat'],baker:['flour','grain'],grocer:['berries','mushrooms','eggs','milk'],tailor:['fiber'],weaver:['fiber'],cobbler:['fiber'],smith:['steel','iron'],carpenter:['planks','wood'],cooper:['planks','wood'],potter:['bricks','clay'],apothecary:['mushrooms','berries'],chandler:['coal'],fishmonger:['fish'],pieshop:['flour','cooked'],jeweller:['gold','silver'],miller:['grain'],stable:['grain'],tavern:['cooked','bread','milk'],barber:[]};
+// by size: how much more it takes, what that size costs (times its worth), how many days' takings the till holds, room for stock
+const SHOP_SIZE=[0,1,1.8,3], SHOP_COST=[0,1,1.5,3], SHOP_HOLD=[0,2,3,3], SHOP_ROOM=[0,20,40,60], SHOP_LIMIT=[1,2,3,5,8,12,20];
+let SHOPS={};
+const SHOPM=new Map(), SHOPR={t:0,paid:0,coins:0,pg:'',at:null,sure:0,sold:{},im:null,near:null,nearT:-1e9,nx:1e9,nz:1e9};
+const shopKey=(x,z)=>Math.round(x)+','+Math.round(z), SHOP_KEY=/^-?\d{1,6},-?\d{1,6}$/;
+// the shops of a town: each by its place, with the spot before its counter where you and its customers stand
+function shopList(c){
+  if(c._shL&&c._shH===c.houses&&c._shT===c.stalls&&c._shN===c.houses.length) return c._shL; const L=[];
+  for(const h of c.houses) if(h.kind==='house'&&SHOP_WORTH[h.shop]){ const p=rotL(h.x,h.z,h.ry,shopX(h),h.d/2+1.1); L.push({k:shopKey(h.x,h.z),kind:h.shop,x:h.x,z:h.z,y:h.y,face:h.ry,cx:p[0],cz:p[1],w:h.w,d:h.d,c,stall:false}); }
+  c.stalls.forEach((s,i)=>{ if(s.work) L.push({k:shopKey(s.x,s.z),kind:STALL_KINDS[i%8],x:s.x,z:s.z,y:s.y,face:s.ry,cx:s.work.x,cz:s.work.z,w:2.2,d:1.2,c,stall:true}); });
+  c._shH=c.houses; c._shT=c.stalls; c._shN=c.houses.length; return c._shL=L; }
+function shopBy(k){ if(!k) return null; const i=k.indexOf(','), c=cityOf(+k.slice(0,i),+k.slice(i+1),8); if(c) for(const s of shopList(c)) if(s.k===k) return s; return null; }
+const shopWorth=s=>Math.round((s.stall?25:SHOP_WORTH[s.kind])*(SHOP_CITY[s.c.kind]||1)), shopPrice=(s,lv)=>Math.round(shopWorth(s)*SHOP_COST[lv]);
+const shopTake=(s,lv)=>3.2*Math.pow(shopWorth(s),0.6)*SHOP_SIZE[lv], shopCap=(s,lv)=>shopTake(s,lv)*SHOP_HOLD[lv];
+const shopSum=(w,lv)=>{ let n=0; for(let i=1;i<=lv;i++) n+=Math.round(w*SHOP_COST[i]); return n; };
+const shopPt=s=>s.stall?2:s.kind==='tavern'||s.kind==='jeweller'?6:4, shopName=s=>SHOP_NAME[s.kind]+(s.stall?' stall':'');
+// shut: 'war' while your realm is at war with the one that holds the town, 'out' when nobody does
+function shopShut(s){ const f=s.c.t&&s.c.t.fac; return !f||!facById[f]?'out':player&&player.fac&&player.fac!==f&&atWar(player.fac,f)?'war':''; }
+const shopRecs=()=>colony.shops||(colony.shops={}), shopsMine=()=>Object.keys(SHOPS).filter(k=>SHOPS[k].o===MY_ID), shopLimit=()=>SHOP_LIMIT[myStep().i];
+function shopsClean(d){ const o={}; if(d&&typeof d==='object') for(const k of Object.keys(d).slice(0,400)){ const v=d[k]; if(SHOP_KEY.test(k)&&v&&typeof v.o==='string'&&v.o&&v.o.length<80&&(v.lv===1||v.lv===2||v.lv===3)) o[k]={o:v.o,lv:v.lv}; } return o; }
+function shopsReset(d){ SHOPS=shopsClean(d); for(const m of SHOPM.values()) shopHide(m); SHOPM.clear(); SHOPR.coins=0; SHOPR.sold={}; SHOPR.near=null; SHOPR.t=0; if(SHOPR.im) SHOPR.im.count=0; }
+// the till up to now: the shop's own trade, and as much again from your stock while it lasts; both stop at a full till
+const shopStock=q=>{ let n=0; for(const g in q.st) n+=q.st[g]*2*(VALUE[g]||0); return n; };
+function shopSettle(k){
+  const o=SHOPS[k], q=shopRecs()[k], s=shopBy(k); if(!o||!q||!s) return; const dt=time-q.at; q.at=time; q.w=shopWorth(s); if(!(dt>0)||shopShut(s)) return;
+  const rate=shopTake(s,o.lv), cap=shopCap(s,o.lv), room=cap-q.t; if(room<=0) return;
+  const t1=Math.min(dt,shopStock(q)/rate); let v=Math.min(rate*t1,room/2); q.t=Math.min(cap,q.t+v+(v<rate*t1?v:rate*dt));
+  for(const g of SHOP_GOODS[s.kind]){ if(v<=0||!q.st[g]) continue; const e=2*VALUE[g], u=Math.min(q.st[g],v/e); q.st[g]-=u; v-=u*e; if(q.st[g]<1e-6) delete q.st[g]; } }
+// yours, bigger, or given up: noted here at once, and with the host of a shared world
+function shopSet(k,lv){ if(lv) SHOPS[k]={o:MY_ID,lv}; else { delete SHOPS[k]; SHOPR.sold[k]=performance.now(); } if(net.active) net.req({op:'shop',k,lv}); STAND.at=-1e9; SHOPR.t=0; SHOPR.near=null; renderRes(); }
+function shopCheer(s,t,sub){ banner(t,sub,'place'); flash('#ffd24d',0.18); for(const q of ['#ffd24d','#fff3c4']) burst(s.cx,s.y+1.6,s.cz,q,18); sfx('quest'); }
+function shopBuy(s){
+  const w=shopWorth(s); if(SHOPS[s.k]||shopShut(s)||shopsMine().length>=shopLimit()||(inv.coins||0)<w) return false;
+  inv.coins-=w; delete SHOPR.sold[s.k]; shopRecs()[s.k]={lv:1,t:0,st:{},at:time,w}; shopSet(s.k,1); tally('shop'); renown(20);
+  shopCheer(s,shopName(s),'Yours · '+townName(s.c)); chron('🪙','You buy the '+shopName(s).toLowerCase()+' in '+townName(s.c),'#ffd24d',1); return true; }
+function shopGrow(s){
+  const o=SHOPS[s.k], q=shopRecs()[s.k]; if(!o||o.o!==MY_ID||!q||o.lv>=3||shopShut(s)) return false; const p=shopPrice(s,o.lv+1); if((inv.coins||0)<p) return false;
+  shopSettle(s.k); inv.coins-=p; q.lv=o.lv+1; shopSet(s.k,q.lv); renown(25); shopCheer(s,shopName(s),q.lv===3?'The finest in '+townName(s.c):'Bigger'); return true; }
+// what is in the till and on the shelves comes with you
+function shopClear(k){ const q=shopRecs()[k]; if(!q) return 0; const n=Math.floor(q.t+1e-6); for(const g in q.st){ const u=Math.floor(q.st[g]+0.01); if(u>0&&RES_NAME[g]) inv[g]=(inv[g]||0)+u; } delete shopRecs()[k]; return n; }
+function shopSell(s){ const o=SHOPS[s.k]; if(!o||o.o!==MY_ID) return false; shopSettle(s.k); const n=Math.floor(shopSum(shopWorth(s),o.lv)*0.7)+shopClear(s.k); shopSet(s.k,0); give('coins',n); return true; }
+function shopTill(s){ const q=shopRecs()[s.k]; if(!q) return 0; shopSettle(s.k); const n=Math.floor(q.t+1e-6); if(n<1) return 0; q.t-=n; give('coins',n); tally('till'); burst(s.cx-Math.sin(s.face)*0.7,s.y+1.2,s.cz-Math.cos(s.face)*0.7,'#ffd24d',Math.min(34,8+n/3)); SHOPR.t=0; return n; }
+// what you carry that it sells, as much as there is room for: [good, how many]
+function shopFill(s){ const q=shopRecs()[s.k], o=SHOPS[s.k]; if(!q||!o) return []; let room=SHOP_ROOM[o.lv]; for(const g in q.st) room-=Math.ceil(q.st[g]-1e-6); const out=[]; for(const g of SHOP_GOODS[s.kind]){ const n=Math.min(room,Math.floor(inv[g]||0)); if(n>0){ out.push([g,n]); room-=n; } } return out; }
+function shopStow(s){ const L=shopFill(s), q=shopRecs()[s.k]; if(!L.length) return false; shopSettle(s.k); for(const [g,n] of L){ inv[g]-=n; q.st[g]=(q.st[g]||0)+n; } sfx('thud',0.5); renderRes(); return true; }
+// ---- the world's list and your own made to agree ----
+// a shop another came to first, or one the town has built over, is paid back whole; one the host has not heard of is asked for
+// again; one the world says is yours and your own record has lost is taken up anew
+function shopBack(k,why){ const q=shopRecs()[k], n=shopSum(q.w||0,q.lv||1)+shopClear(k); if(n>0) give('coins',n); note('🪙 '+why+' You have your '+n+' coins back.','#d8ae57'); STAND.at=-1e9; }
+function shopAgree(){
+  const R=shopRecs(), now=performance.now();
+  for(const k in R){ const o=SHOPS[k], q=R[k]; if(!q.st) q.st={}; if(!q.lv) q.lv=o?o.lv:1; if(!(q.t>=0)) q.t=0; if(!isFinite(q.at)) q.at=time;
+    if(o&&o.o!==MY_ID){ shopBack(k,nameOf(o.o)+' came to that shop first.'); continue; }
+    if(!shopBy(k)){ if(!growJob&&!growQ.length&&(q.miss=(q.miss||0)+1)>(net.guest()?120:3)){ shopBack(k,'The town has built over your shop.'); shopSet(k,0); } continue; } q.miss=0;
+    if(!o||o.lv!==q.lv){ SHOPS[k]={o:MY_ID,lv:q.lv}; if(net.active&&!(now-(SHOPR.ask||-1e9)<400)){ SHOPR.ask=now; net.req({op:'shop',k,lv:q.lv}); } } }
+  for(const k in SHOPS) if(SHOPS[k].o===MY_ID&&!R[k]){ if(now-(SHOPR.sold[k]||-1e9)<8000) delete SHOPS[k]; else { const s=shopBy(k); if(s) R[k]={lv:SHOPS[k].lv,t:0,st:{},at:time,w:shopWorth(s)}; } } }
+// the host's side: a claim, a size or a giving up, from whoever holds it or for a shop nobody does; the list goes back out
+// with the next second's news either way, so a claim that came second is known at once
+function shopReq(d,uid){ const k=String(d.k||''), lv=d.lv|0, o=SHOPS[k]; MP.shSent=null; if(!SHOP_KEY.test(k)||lv<0||lv>3||(o&&o.o!==uid)) return; if(!lv){ delete SHOPS[k]; return; } if(!shopBy(k)||(!o&&Object.keys(SHOPS).filter(q=>SHOPS[q].o===uid).length>=20)) return; SHOPS[k]={o:uid,lv}; }
+function shopSend(full){ const j=JSON.stringify(SHOPS); if(full||j!==MP.shSent){ MP.shSent=j; mpSend('h',{t:'shops',s:SHOPS}); } }
+function shopTold(s){ SHOPS=shopsClean(s); SHOPR.t=0; }
+// ---- twice a second: the tills, the coin the greatest shops bring you at dawn, customers, what is seen from the street ----
+function shopTick(dt){
+  SHOPR.t-=dt; if(SHOPR.t>0||!running||!player||!colony) return; SHOPR.t=0.5; shopAgree();
+  const day=Math.floor(time), R=shopRecs(); let n=0; for(const k in R) shopSettle(k);
+  if(colony.shopDay===undefined||day<colony.shopDay) colony.shopDay=day; else if(day>colony.shopDay){ colony.shopDay=day; for(const k in R) if(R[k].lv===3){ const u=Math.floor(R[k].t+1e-6); R[k].t-=u; n+=u; } if(n>0){ give('coins',n); floatText('Your shops bring you '+n+' 🪙'); } }
+  shopCustomers(); shopLook(); if(!$('shop').hidden) renderShop(); }
+// half of those out for a stroll come by a shop somebody holds in their town, stand at its counter a while, and pay
+function shopStroll(c){ let L=null; for(const k in SHOPS){ const s=shopBy(k); if(s&&s.c===c&&(SHOPS[k].o!==MY_ID||!shopShut(s))) (L=L||[]).push(s); } if(!L||Math.random()>=0.5) return null;
+  const s=L[(Math.random()*L.length)|0], a=s.face, u=rand(-0.75,0.75), v=rand(0.05,0.55); return {x:s.cx+Math.cos(a)*u+Math.sin(a)*v,z:s.cz-Math.sin(a)*u+Math.cos(a)*v,face:a+Math.PI,sk:s.k}; }
+function shopCustomers(){
+  const c=cityOf(player.x,player.z,12); if(!c||!c.folk) return;
+  for(const m of c.folk){ const T=m.tgt; if(!T||!T.sk||m.path||m.dead||!(m.waitT>0)) continue;
+    if(m.paidT!==T){ m.paidT=T; m.payW=Math.max(0.4,m.waitT-rand(1.5,3.5)); continue; }
+    if(m.payW===null||m.waitT>m.payW) continue; m.payW=null; const s=SHOPS[T.sk]&&shopBy(T.sk); if(!s) continue; SHOPR.paid++;
+    const d=Math.hypot(s.cx-player.x,s.cz-player.z); if(d<26){ burst(s.cx-Math.sin(s.face)*0.75,s.y+1.15,s.cz-Math.cos(s.face)*0.75,'#ffd24d',5); sfx('coin',0.6*(1-d/26)); } } }
+// ---- what is seen from the street ----
+// your realm's colours, or the ones you would raise; every other player's their own
+function shopCol(uid){ const F=factions.find(f=>f.ruler===uid&&!f.fallen&&isFounded(f)); return F?F.color:net.active?realmColorFor(uid):PLAYER_DEF.color; }
+const SHOP_GOLD='#e0a93a';
+// the first size: your colours over the counter and on a staff; the second: a striped awning; the third: gilding, lanterns and
+// a second flag. All of it over people's heads or flat against the counter. In the shop's own frame, its counter toward +z.
+// Returns the parts, where the flags fly from, and where the coin turns
+function shopDress(s,lv,col){
+  const P=[], fl=[], box=CGEO.box, cream='#efe6d4', wood='#5a4434', iron='#33302b', put=(g,x,y,z,sx,sy,sz,c,rx,ry,surf)=>P.push({g,m:TRS(x,y,z,ry||0,sx,sy,sz,rx||0),c,surf});
+  const staff=(x,y0,z,h)=>{ put(CGEO.cyl8,x,y0+h/2,z,0.024,h,0.024,wood); put(CGEO.ball,x,y0+h+0.03,z,0.05,0.05,0.05,lv>2?SHOP_GOLD:'#8a6744'); fl.push({x,y:y0+h-0.31,z,sx:0.58,sy:0.58}); };
+  // cloth over the front of the counter: your colour, a pale hem, gold at the third size
+  const cloth=(x,y,z,w,h)=>{ put(box,x,y,z,w,h,0.02,col); put(box,x,y-h/2+0.045,z+0.004,w,0.05,0.02,lv>2?SHOP_GOLD:cream); const n=Math.round(w/0.3); for(let i=0;i<n;i++) put(CGEO.cone4,x-w/2+(i+0.5)*w/n,y-h/2-0.05,z,w/n*0.7,0.1,0.014,i%2?cream:col,Math.PI); };
+  // an awning from (yb, zb) at the back down to (yf, zf), in stripes, on a beam at each side, scallops along its edge
+  const awn=(x0,x1,yb,zb,yf,zf)=>{ const n=Math.max(4,Math.round((x1-x0)/0.36)), w=(x1-x0)/n, a=Math.atan2(yb-yf,zf-zb), L=Math.hypot(zf-zb,yb-yf), yc=(yb+yf)/2, zc=(zb+zf)/2;
+    for(const x of [x0+0.05,x1-0.05]) put(box,x,yc-0.05,zc,0.05,0.05,L-0.06,wood,a); put(box,(x0+x1)/2,yf-0.02,zf-0.02,x1-x0,0.045,0.045,wood);
+    for(let i=0;i<n;i++){ const x=x0+w*(i+0.5), c=i%2?cream:col; put(box,x,yc,zc,w+0.002,0.022,L,c,a); put(box,x,yf-0.085,zf+0.012,w+0.002,0.15,0.014,c); put(CGEO.cyl,x,yf-0.16,zf+0.012,w*0.48,0.013,0.055,c,Math.PI/2); if(lv>2) put(box,x,yf-0.015,zf+0.022,w+0.002,0.03,0.014,SHOP_GOLD); } };
+  const lantern=(x,y,z)=>{ put(box,x,y+0.2,z,0.014,0.16,0.014,iron); put(CGEO.cone4,x,y+0.115,z,0.14,0.08,0.14,iron,0,Math.PI/4); put(box,x,y-0.1,z,0.15,0.025,0.15,iron); for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]) put(box,x+a*0.06,y-0.01,z+b*0.06,0.016,0.18,0.016,iron); put(box,x,y-0.01,z,0.1,0.16,0.1,'#ffd98a',0,0,8); };
+  if(s.stall){
+    cloth(0,0.6,0.595,1.98,0.5); staff(-1,2.4,-0.5,1.55);
+    if(lv>1){ awn(-1.28,1.28,2.86,-0.78,2.42,1.12); for(const x of [-1,1]){ put(box,x,2.33,0.5,0.09,0.4,0.09,wood); put(box,x,2.58,-0.5,0.09,0.38,0.09,wood); } }
+    if(lv>2){ lantern(-1.2,2.05,1.06); lantern(1.2,2.05,1.06); staff(1,2.4,-0.5,1.55); put(box,0,2.98,0.62,1.3,0.34,0.05,'#4a3524'); for(const y of [2.8,3.16]) put(box,0,y,0.63,1.38,0.045,0.07,SHOP_GOLD); for(const x of [-0.67,0.67]) put(box,x,2.98,0.63,0.045,0.4,0.07,SHOP_GOLD); for(let i=-1;i<2;i++) put(CGEO.ball,i*0.3,2.98,0.655,0.09,0.09,0.03,SHOP_GOLD); }
+    return {P,fl,cy:lv>1?4.05:3.3,cx:0,cz:Math.hypot(s.cx-s.x,s.cz-s.z)+0.15}; }
+  const cx=-(s.w/2-1.25), sx=-s.w/2+0.25, fz=s.d/2; cloth(cx,0.66,fz+0.675,1.8,0.44); staff(sx,3.03,fz+0.98,1.55);
+  const x0=sx+0.17, x1=cx+1.2;
+  if(lv>1){ awn(x0,x1,2.96,fz+0.06,2.5,fz+1.42); for(const x of [x0+0.1,x1-0.1]) put(box,x,2.2,fz+0.66,0.04,0.04,1.3,iron,-0.36); }
+  if(lv>2){ lantern(x0+0.12,2.12,fz+1.36); lantern(x1-0.12,2.12,fz+1.36); staff(x1-0.05,2.5,fz+1.42,1.45);
+    for(const y of [2.22,2.88]) put(box,sx,y,fz+0.75,0.1,0.05,0.8,SHOP_GOLD); for(const z of [-0.375,0.375]) put(box,sx,2.55,fz+0.75+z,0.1,0.7,0.05,SHOP_GOLD); for(let i=-1;i<2;i++) put(CGEO.cone4,sx,3.0+(i?0.07:0.12),fz+0.75+i*0.2,0.06,i?0.14:0.24,0.06,SHOP_GOLD,0,Math.PI/4); }
+  return {P,fl,cy:lv>1?4.0:3.45,cx,cz:fz+(lv>1?1.65:0.75)}; }
+function shopHide(m){ if(!m.g) return; scene.remove(m.g); m.g.geometry.dispose(); m.g=null; }
+// shops somebody holds within 90 m wear their dress (one put up at a time); a coin turns over a till of yours half full
+function shopLook(){
+  let made=false; const cx=player.x, cz=player.z; SHOPR.coins=0;
+  for(const [k,m] of SHOPM){ if(!SHOPS[k]||Math.hypot(m.x-cx,m.z-cz)>104){ shopHide(m); SHOPM.delete(k); } }
+  for(const k in SHOPS){ const o=SHOPS[k], i=k.indexOf(','), x=+k.slice(0,i), z=+k.slice(i+1); if(Math.hypot(x-cx,z-cz)>90) continue; const s=shopBy(k); if(!s) continue;
+    const col=shopCol(o.o), sig=o.lv+col+s.kind+s.y; let m=SHOPM.get(k);
+    if((!m||m.sig!==sig)&&!made){ made=true; if(m) shopHide(m); const D=shopDress(s,o.lv,col), g=new THREE.Mesh(merge(D.P),vcMat); g.position.set(s.x,s.y,s.z); g.rotation.y=s.face; g.castShadow=g.receiveShadow=true; scene.add(g);
+      const at=(a,b)=>rotL(s.x,s.z,s.face,a,b), c=at(D.cx,D.cz); m={g,sig,x:s.x,z:s.z,col,cx:c[0],cz:c[1],cy:s.y+D.cy,full:0,fl:D.fl.map(f=>{ const p=at(f.x,f.z); return {x:p[0],z:p[1],y:s.y+f.y,sx:f.sx,sy:f.sy}; })}; SHOPM.set(k,m); }
+    if(!m) continue; const q=o.o===MY_ID&&shopRecs()[k]; m.full=q?q.t/shopCap(s,o.lv):0; if(m.full>=0.5) SHOPR.coins++; } }
+// a gold coin with a raised rim and a crown on each face
+const SHOP_COIN=(()=>{ const V=(x,y)=>new THREE.Vector2(x,y), g=new THREE.LatheGeometry([V(0,-0.02),V(0.175,-0.02),V(0.188,-0.036),V(0.224,-0.036),V(0.24,-0.02),V(0.24,0.02),V(0.224,0.036),V(0.188,0.036),V(0.175,0.02),V(0,0.02)],28); g.rotateX(Math.PI/2);
+  const P=[{g,m:M4(),c:'#b87a1a'}]; for(const z of [-0.022,0.022]){ P.push({g:CGEO.box,m:TRS(0,-0.062,z,0,0.19,0.045,0.018),c:'#e2ab3c'}); for(const [x,y,h] of [[-0.075,-0.005,0.1],[0,0.02,0.15],[0.075,-0.005,0.1]]){ P.push({g:CGEO.cone4,m:TRS(x,y,z,0,0.06,h,0.014),c:'#e2ab3c'}); P.push({g:CGEO.ball,m:TRS(x,y+h/2+0.005,z,0,0.028,0.028,0.014),c:'#f0c45c'}); } } return merge(P); })();
+// every frame: the flags (n: the next free place in the town flags' own batch) and the turning coins
+function shopFlags(n,t){ for(const m of SHOPM.values()){ flagCol.set(m.col); for(const f of m.fl){ if(n>=FLAG_MAX) return n; dummy.position.set(f.x,f.y,f.z); dummy.rotation.set(0,FLAGCLOTH.yaw+Math.sin(t*1.3+f.x)*0.12,0); dummy.scale.set(f.sx,f.sy,1); dummy.updateMatrix(); flagIM.setMatrixAt(n,dummy.matrix); flagIM.setColorAt(n,flagCol); n++; } } return n; }
+function shopCoins(t){
+  if(!SHOPR.coins){ if(SHOPR.im) SHOPR.im.count=0; return; }
+  if(!SHOPR.im){ SHOPR.im=new THREE.InstancedMesh(SHOP_COIN,new THREE.MeshPhongMaterial({vertexColors:true,emissive:'#2e1a00',specular:'#d8a848',shininess:38,opacity:0}),24); SHOPR.im.frustumCulled=false; SHOPR.im.castShadow=true; }
+  if(SHOPR.im.parent!==scene) scene.add(SHOPR.im); let n=0;
+  for(const m of SHOPM.values()){ if(m.full<0.5||n>=24) continue; dummy.position.set(m.cx,m.cy+Math.sin(t*2+m.x)*0.07,m.cz); dummy.rotation.set(0,t*1.9+m.z,0); dummy.scale.setScalar(0.8+0.45*m.full); dummy.updateMatrix(); SHOPR.im.setMatrixAt(n++,dummy.matrix); }
+  SHOPR.im.count=n; SHOPR.im.instanceMatrix.needsUpdate=true; }
+// what the plate over a counter says beneath the trade: whose it is; its price once you could pay it and may hold another
+function shopPlate(st){ const o=SHOPS[st.sk]; if(o) return o.o===MY_ID?'Yours':nameOf(o.o)+'’s'; const s=shopBy(st.sk); return s&&(inv.coins||0)>=shopWorth(s)&&shopsMine().length<shopLimit()&&!shopShut(s)?'For sale · '+shopWorth(s)+' coins':''; }
+const shopRaise=st=>{ const o=SHOPS[st.sk]; return o&&o.lv>1?(st.stall?0.75:0.55):0; };
+// ---- at the counter ----
+const shopGoods=L=>L.map(([g,n])=>n+' '+(RES_NAME[g]||g).toLowerCase()).join(', ');
+function shopActs(st,acts){
+  const s=st.sk&&shopBy(st.sk), o=s&&SHOPS[s.k], q=o&&o.o===MY_ID&&shopRecs()[s.k]; if(!q) return false; const n=Math.floor(q.t+1e-6), shut=shopShut(s), L=shopFill(s), G=SHOP_GOODS[s.kind];
+  acts.push({key:'E',label:shut?'🔒 '+shopName(s)+' · shut '+(shut==='war'?'by the war':'while the town has no fire'):n?'🪙 Take '+n+' from the till':'🪙 The till is empty',ok:n>0,run:()=>shopTill(s)});
+  if(G.length) acts.push({key:'G',label:L.length?'📦 Stock it with '+shopGoods(L)+' · sells at twice the price':'📦 It sells '+G.map(g=>(RES_NAME[g]||g).toLowerCase()).join(', '),ok:L.length>0,run:()=>shopStow(s)});
+  acts.push({key:'L',label:'📒 '+shopName(s)+(o.lv<3?' · make it bigger':''),ok:true,run:()=>openShop(s)}); return true; }
+function shopSale(st,acts){ const s=st.sk&&shopBy(st.sk); if(!s||SHOPS[s.k]||shopShut(s)) return; acts.push({key:'L',label:'🏷 Buy it · '+shopWorth(s)+' 🪙 · brings you '+Math.round(shopTake(s,1))+' a day',ok:true,run:()=>openShop(s)}); }
+// ---- its ledger ----
+function openShop(s){ SHOPR.at=s.k; SHOPR.sure=0; SHOPR.pg=''; showOverlay('shop'); }
+// the shop front at each size, in your colours
+function shopPic(lv,col,stall){
+  const R=(x,y,w,h,c,r)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'"'+(r?' rx="'+r+'"':'')+'/>', D=(d,c)=>'<path d="'+d+'" fill="'+c+'"/>', gold='#ffcf4a', cream='#efe6d4';
+  let h='<svg viewBox="0 0 160 104" aria-hidden="true">'+D('M0 104V96h160v8z','#2c251a');
+  if(stall) h+=R(36,40,5,58,'#7d5c3c')+R(119,40,5,58,'#7d5c3c')+D('M28 40l8-16h88l8 16z',lv<2?'#8f8878':'#5b5546');
+  else h+=D('M14 40 38 12h84l24 28z','#5d5a57')+R(22,40,116,58,'#cdbb95')+R(22,40,116,4,'#4a3a2c')+R(108,56,20,42,'#4a3524')+R(38,54,52,20,'#2b2620');
+  h+=R(stall?34:36,72,stall?92:56,5,'#9a7650')+R(stall?38:39,77,stall?84:50,20,'#7d5c3c');
+  if(lv) h+=R(stall?38:39,77,stall?84:50,13,col)+R(stall?38:39,87,stall?84:50,3,lv>2?gold:cream);
+  if(lv>1){ const x0=stall?22:28, w=stall?116:72, n=stall?8:6, y=stall?22:42, y1=stall?44:58; for(let i=0;i<n;i++){ const a=x0+4+i*(w-8)/n, b=a+(w-8)/n, c=x0+i*w/n, d=c+w/n, q=i%2?cream:col; h+=D('M'+a+' '+y+'H'+b+'L'+d+' '+y1+'a'+w/n/2+' 5 0 0 1 '+(-w/n)+' 0z',q); } if(lv>2) h+=R(x0,y1-2,w,2.500,gold); }
+  const pole=(x,y)=>R(x,y,2,34,'#8a6744')+'<circle cx="'+(x+1)+'" cy="'+y+'" r="2.600" fill="'+(lv>2?gold:'#8a6744')+'"/>'+D('M'+(x+2)+' '+(y+2)+'q8-3 14 0t13 0v13q-7 3-13 0t-14 0z',col);
+  if(lv) h+=stall?pole(28,4):pole(24,4); if(lv>2){ h+=stall?pole(124,4):pole(100,8); for(const x of stall?[26,134]:[32,96]) h+='<circle cx="'+x+'" cy="'+(stall?56:68)+'" r="9" fill="#ffd98a" opacity=".3"/>'+R(x-3,(stall?56:68)-5,6,9,'#ffe7a8',1.5); if(!stall) h+=R(112,44,12,9,gold,2); else h+=R(62,12,36,8,'#4a3524',2)+R(66,14,28,4,gold,2); }
+  return h+'</svg>'; }
+function renderShop(){
+  const el=$('shop-body'); if(!el||$('shop').hidden) return; const s=shopBy(SHOPR.at); if(!s){ hideOverlay('shop'); return; }
+  const o=SHOPS[s.k], mine=!!(o&&o.o===MY_ID), lv=mine?o.lv:0, q=mine?shopRecs()[s.k]:null, shut=shopShut(s), col=shopCol(MY_ID), have=Math.floor(inv.coins||0), n=shopsMine().length, lim=shopLimit(), full=!mine&&n>=lim, R1=v=>Math.round(v), coin=resIc('coins');
+  let h='<div class="shs">'; for(let i=1;i<=3;i++){ const p=shopPrice(s,i), nx=i===lv+1&&!(o&&!mine)&&!shut; h+='<div class="shc'+(i===lv?' on':i<lv?' was':'')+(nx?' nx':'')+'">'+shopPic(i,col,s.stall)+'<b>'+R1(shopTake(s,i))+'<small> a day</small></b>'+(nx?'<button class="btn primary" data-shop="'+(lv?'grow':'buy')+'"'+(have<p||full?' disabled':'')+'>'+(lv?'Grow':'Buy')+' '+coin+p+'</button>':'<i>'+(i<=lv?i===lv?'Yours':'':coin+p)+'</i>')+'</div>'; } h+='</div>';
+  if(q){ const cap=shopCap(s,lv), t=Math.floor(q.t+1e-6), L=shopFill(s), G=SHOP_GOODS[s.kind], room=SHOP_ROOM[lv];
+    h+='<div class="shr"><span>Till</span><div class="shb"><i style="width:'+(q.t/cap*100).toFixed(1)+'%"></i><em>'+t+' / '+R1(cap)+'</em></div><button class="btn" data-shop="till"'+(t?'':' disabled')+'>Take '+coin+t+'</button></div>';
+    if(G.length){ const S=G.filter(g=>q.st[g]>0), u=S.reduce((a,g)=>a+q.st[g],0); h+='<div class="shr"><span>Stock</span><div class="shb st"><i style="width:'+(u/room*100).toFixed(1)+'%"></i><em>'+(S.length?S.map(g=>resIc(g)+Math.ceil(q.st[g]-1e-6)).join(' '):G.map(g=>resIc(g)+(RES_NAME[g]||g)).join(' '))+'</em></div><button class="btn" data-shop="stow"'+(L.length?'':' disabled')+'>'+(L.length?'Add '+L.map(([g,k])=>resIc(g)+k).join(' '):'Add')+'</button></div>'; } }
+  const T=SHOP_TRADE[s.kind]||[]; h+='<div class="sht">'+T.map((t,i)=>'<button class="btn" data-shop="t'+i+'"'+(Object.keys(t.give).every(k=>(inv[k]||0)>=t.give[k])?'':' disabled')+'>'+esc(t.label)+'</button>').join('')+'</div>';
+  h+='<div class="shf">'+(shut?'<b class="bad">Shut '+(shut==='war'?'by the war':'· the town has no fire')+'</b>':mine?'<span>Shops '+n+' / '+lim+'</span>':o?'<span>'+esc(nameOf(o.o))+'’s</span>':full?'<b class="bad">'+STEPS[myStep().i].n+' · '+lim+' shop'+(lim===1?'':'s')+' at most</b>'+(STEPS[myStep().i+1]?'<span>'+STEPS[myStep().i+1].n+' · '+SHOP_LIMIT[myStep().i+1]+'</span>':''):'<span>Pays for itself in '+R1(shopWorth(s)/shopTake(s,1)*DAY_SEC/60)+' minutes</span>')+'<span class="shc-h">'+coin+have+'</span>'+(mine?'<button class="btn" data-shop="sell">'+(SHOPR.sure>performance.now()?'Sure? ':'Sell ')+coin+Math.floor(shopSum(shopWorth(s),lv)*0.7)+'</button>':'')+'</div>';
+  if(h===SHOPR.pg&&el.firstChild) return; SHOPR.pg=h; $('shop-title').innerHTML=esc(shopName(s))+' <small>'+esc(townName(s.c))+'</small>'; el.innerHTML=h;
+  el.querySelectorAll('[data-shop]').forEach(b=>b.onclick=()=>{ const a=b.dataset.shop; if(a==='buy') shopBuy(s); else if(a==='grow') shopGrow(s); else if(a==='till') shopTill(s); else if(a==='stow') shopStow(s); else if(a==='sell'){ if(SHOPR.sure>performance.now()){ SHOPR.sure=0; shopSell(s); } else SHOPR.sure=performance.now()+4000; } else if(T[+a.slice(1)]) shopTrade(T[+a.slice(1)]); renderShop(); }); }
+// ---- in your place in the world ----
+const stepMark=i=>i>0&&STEPS[i]?'<span class="stm" title="'+STEPS[i].n+'">'+STEPS[i].ic+'</span>':'';
+function tradePt(){ let n=0; for(const k of shopsMine()){ const s=shopBy(k); if(s) n+=shopPt(s)*SHOPS[k].lv; } return n; }
+function tradeRow(){
+  const S=shopsMine().map(k=>[shopBy(k),SHOPS[k].lv]).filter(q=>q[0]); if(!S.length) return ['None','A market stall',2];
+  const day=Math.round(S.reduce((a,q)=>a+shopTake(q[0],q[1]),0)), more=S.length<shopLimit(), up=S.filter(q=>q[1]<3).sort((a,b)=>shopPrice(a[0],a[1]+1)-shopPrice(b[0],b[1]+1))[0];
+  return [S.length+' shop'+(S.length===1?'':'s')+' · '+day+' a day',more?'Another shop':up?'A bigger '+shopName(up[0]).toLowerCase():'',more?4:up?shopPt(up[0]):0]; }
+function shopCards(){
+  const L=shopsMine().map(shopBy).filter(Boolean); if(!L.length) return '';
+  return '<div class="pshops">'+L.map(s=>{ const o=SHOPS[s.k], q=shopRecs()[s.k], cap=shopCap(s,o.lv), t=q?q.t:0, d=Math.hypot(s.cx-player.x,s.cz-player.z); return '<button class="pshop'+(t/cap>=0.5?' full':'')+'" data-goshop="'+s.k+'"><b>'+esc(shopName(s))+'</b><span>'+esc(townName(s.c))+' · '+(d>999?(d/1000).toFixed(1)+' km':Math.round(d)+' m')+'</span><div class="shb"><i style="width:'+(t/cap*100).toFixed(0)+'%"></i><em>'+resIc('coins')+Math.floor(t+1e-6)+' / '+Math.round(cap)+'</em></div></button>'; }).join('')+'</div>'; }
+function shopWay(k){ const s=shopBy(k); if(!s) return; pth().wp={x:r2(s.cx),z:r2(s.cz)}; BIGMAP.key=''; sfx('click'); hideOverlay('place'); requestLock(); }
+// the nearest stall for sale, for the path: looked up again every few seconds or as you move
+function stallNear(){
+  const now=performance.now(); if(now-SHOPR.nearT<4000&&Math.abs(player.x-SHOPR.nx)+Math.abs(player.z-SHOPR.nz)<40&&SHOPR.near) return SHOPR.near; let b=null, bd=1e9;
+  for(const c of CITIES){ const d0=Math.hypot(c.x-player.x,c.z-player.z)-c.R; if(d0>bd||!c.stalls.length||!c.t||!c.t.fac||gateHostile(c,player)) continue; for(const s of shopList(c)) if(s.stall&&!SHOPS[s.k]&&!shopShut(s)){ const d=Math.hypot(s.cx-player.x,s.cz-player.z); if(d<bd){ bd=d; b=s; } } }
+  Object.assign(SHOPR,{near:b,nearT:now,nx:player.x,nz:player.z}); return b; }
+const shopNext=()=>{ let b=null; for(const k of shopsMine()){ const s=shopBy(k), lv=SHOPS[k].lv; if(!s||lv>2) continue; const p=shopPrice(s,lv+1); if(!b||p<b.p) b={s,p}; } return b; };
+const stallAt=()=>{ const s=stallNear(); return s?{x:s.cx,z:s.cz}:null; };
 
 // ================= title & boot =================
 function newSeed(){ return (Math.random()*999999)|0; }
@@ -22215,7 +22538,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,dropOff,T,get last(){return report;}};
 })();
-window.realmstead={get FAR(){ return FAR; }, get LADS(){ return LADS; },FLOWM,get pouches(){ return colony?pouchList():[]; },POUCHRT,hurtPlayer,spawnAnimal,get floats(){ return floats.map(f=>f.t); },VCUL,vnormGen,renderFrame,rigMat,rigMov,vcMov,pplArrBuild,qualBench,qualityTick,GLT,glThin,get chunks(){ return chunks; },DECO,GLOD,get growQ(){ return growQ; },get growJob(){ return growJob; },get towerJobs(){ return towerJobs; },get signJob(){ return signJob; },signGen,CHW,farState:()=>{ const R=QUAL.lvl>=2?8:FARM.R, pcx=Math.floor(player.x/CHUNK), pcz=Math.floor(player.z/CHUNK); let pend=0, missing=0, far=0; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ if(x*x+z*z>R*R) continue; const c=chunks.get(ck(pcx+x,pcz+z)); if(c&&c.group) continue; if(!c||!c.farM){ missing++; continue; } far++; if(c.farM.pend) pend++; } return {R,pend,missing,far,q:FARM.q.length}; },PERF,applyQuality,spawnDragon,makeDragonRig,animDragon,DRAGON_FOLD,homeWall,surfOf,get bridges(){return BRIDGES;},waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,PPL_TONE,PPL_CLAY_H,PPL_FAR_H,PPL_POOL,SHP,PLOD,PPLA,GEAR,drawMap,sepPass,structPos,SPOS,pplLodTick,pplInit,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,hearthX,houseWalls,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={get SHOPS(){ return SHOPS; },SHOPM,SHOPR,shopList,shopBy,get FAR(){ return FAR; }, get LADS(){ return LADS; },FLOWM,get pouches(){ return colony?pouchList():[]; },POUCHRT,hurtPlayer,spawnAnimal,get floats(){ return floats.map(f=>f.t); },VCUL,vnormGen,renderFrame,rigMat,rigMov,vcMov,pplArrBuild,qualBench,qualityTick,GLT,glThin,get chunks(){ return chunks; },DECO,GLOD,get growQ(){ return growQ; },get growJob(){ return growJob; },get towerJobs(){ return towerJobs; },get signJob(){ return signJob; },signGen,CHW,farState:()=>{ const R=QUAL.lvl>=2?8:FARM.R, pcx=Math.floor(player.x/CHUNK), pcz=Math.floor(player.z/CHUNK); let pend=0, missing=0, far=0; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ if(x*x+z*z>R*R) continue; const c=chunks.get(ck(pcx+x,pcz+z)); if(c&&c.group) continue; if(!c||!c.farM){ missing++; continue; } far++; if(c.farM.pend) pend++; } return {R,pend,missing,far,q:FARM.q.length}; },PERF,applyQuality,spawnDragon,makeDragonRig,animDragon,DRAGON_FOLD,homeWall,surfOf,get bridges(){return BRIDGES;},waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,PPL_TONE,PPL_CLAY_H,PPL_FAR_H,PPL_POOL,SHP,PLOD,PPLA,GEAR,drawMap,sepPass,structPos,SPOS,pplLodTick,pplInit,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,hearthX,houseWalls,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

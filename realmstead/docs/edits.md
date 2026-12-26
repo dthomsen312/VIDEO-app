@@ -1480,3 +1480,33 @@ of the code you are about to touch; add one for each new edits file.
   posed: `animRig`, `animModel`, the beasts and the dragon); particles, birds, boats and carts likewise. An opaque material's opacity
   changes nothing else, and shares its shader. A new thing that moves by itself needs its material swapped so, or it goes half
   see-through on the move (as people did on the live game until this).
+- `edits143.py` is your place in the world, with `parts/climb.js` (the owner, 26 December: "a tycoon that genuinely feels like there is
+  a lot of social mobility and upward mobility for the player to navigate ... even if you're starting at the bottom with nothing. You'll
+  be able to figure it out"; design: `docs/superpowers/specs/2026-12-26-climb-design.md`). Seven steps, `STEPS`: Stranger 0, Hand 3,
+  Freeholder 8, Burgher 18, Notable 34, Noble 58, Sovereign 100 points, counted from what you have done and hold in six ways of life
+  (`WAYS`, `standWays`: work, trade, land, service, war, renown, each with the most it can bring), so there are as many roads up as ways
+  to play. `myStep(now)` gives the step (kept a second in `STAND`; set `STAND.at=-1e9` to have it worked out again), `standTick`
+  tells you of a step up once. The chip under the goal (`#stchip`) shows the step and how far the next is; L opens the page (`#place`,
+  `renderPlace`, `wayRows`): the seven steps as a stair, each way with where you stand and what brings more. People treat you by it:
+  townsfolk nod, dip or bow and say a word as you pass (`greetTick`, `greetKind`, `greetHold`, `greetBend`; only the twelve nearest the
+  camera, who wear a lent figure, once a day each, one every 1.1 s; a bend is laid on after the animation and taken off before the next
+  frame, `greetRise`: r128's mixer writes a bone only when its value changes), soldiers dip at most, kings nod, an unhappy realm does not
+  greet; shops ask a smaller margin (`mg`, 12% down to 2%). Each player's own page works out their step and their townsfolk's greetings.
+- `edits144.py` is shops of your own, with `parts/shops.js` (the same). Any counter in a town can be bought, from a market stall for the
+  pay of one job (25 coins in a village) to a tavern (`SHOP_WORTH`, times `SHOP_CITY` by the town's size); the library and school are not
+  for sale. Who holds which, and its size, is the world's: `SHOPS`, place key (`shopKey`: whole metres of the house or stall) to
+  `{o: owner, lv: 1 to 3}`, saved with the world (`shops`), kept online by the host (`shopReq` for a guest's `{op:'shop',k,lv}`, sent out by
+  `shopSend` when changed and with every full send; a claim refused sends it at once). The till and stock are the owner's own:
+  `colony.shops[key]={lv,t,st,at,w}`. The till fills with the world's time (`shopSettle`: `shopTake` a day until `shopCap`, two days'
+  takings, three from the second size), whether you are there or not; goods you grow or mine (`SHOP_GOODS`) sell from its shelves at twice
+  their value on top; it shuts while you are at war with the town's realm or its fire is out (`shopShut`). How many you may hold goes by
+  your step (`shopLimit`: 1, 2, 3, 5, 8, 12, 20), and shops bring points (`tradePt`), so work buys a stall, a stall brings standing, and
+  standing another shop. At your counter E takes the till, G stocks it, L opens its ledger (`openShop`, `renderShop`, `#shop`: three
+  sizes, till, stock, the trades, sell at 70% with a second click); at another's or one for sale E and G are the trades and L its price.
+  `shopAgree`, twice a second, makes the world's list and your records agree: a shop another came to first or the town has built over is
+  paid back whole, a claim the host has not heard is asked again, one with no record gets a new one. Seen from the street
+  (`shopDress`, `shopLook`, within 90 m, one put up a tick): your colours on the counter and a flag; a striped awning; gilding, lanterns
+  and a second flag. The flags fly in the town flags' own batch (`shopFlags`), a coin turns over a till of yours at least half full
+  (`shopCoins`), half of the strolls in a town with a held shop go by it and pay (`shopStroll`, `shopCustomers`), the name plate says whose
+  it is or its price once you could pay (`shopPlate`). Path goals `stall`, `grow` and `shops`; a friend's step stands by their name
+  (`stepMark`, presence `st`). A town's layout replaces `c.houses` and `c.stalls`, so `shopList` keeps its list only while they are the same.

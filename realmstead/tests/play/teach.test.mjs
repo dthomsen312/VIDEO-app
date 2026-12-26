@@ -158,10 +158,10 @@ test('the path meets food right after the first fire', { timeout: 60000 }, async
 // F6: the open road began with "Make an ally" (no marker, odds of 5–19%, gifts at 15 coins each), and "Get paid" had
 // no marker for a hunt job. The road now starts at the town, its board and a job, so you have coins before diplomacy,
 // and a hunt job's marker stands on the nearest animal of the kind wanted
-test('the open road starts at the town; making an ally comes once you have earned coins', { timeout: 60000 }, async () => {
+test('the open road starts at the town; a stall of your own and an ally come once you have earned coins', { timeout: 60000 }, async () => {
   const ids = await page.evaluate(() => realmstead.CHAPTERS.find(C => C.n === 'The open road').g.map(g => g.id));
-  assert.deepEqual(ids.slice(0, 4), ['town', 'job', 'paid', 'ally']);
-  assert.equal(ids.length, 7, 'nothing is lost from the chapter');
+  assert.deepEqual(ids.slice(0, 5), ['town', 'job', 'paid', 'stall', 'ally']);
+  assert.equal(ids.length, 9, 'nothing is lost from the chapter');
 });
 
 // (18 Dec, the visual pass) the path's page put a lone "Nothing" beside your level before your first gift, which reads

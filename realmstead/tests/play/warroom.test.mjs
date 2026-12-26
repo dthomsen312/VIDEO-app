@@ -421,7 +421,7 @@ test('on my word: armies wait at their marks, and one word sends every waiting a
       out.war0 = atWar(me, T.fac);
       // by the first army: your word
       __put(a1.x + 10, a1.z); const m0 = __chron();
-      const word = R.getActionsX().find(x => x.label === WORD); out.word = word ? word.key : null;
+      const word = R.getActionsX().find(x => x.label === WORD); out.word = word ? word.key : null; out.acts = R.getActionsX().map(x => x.key + ' ' + x.label);
       if (!word) return out;
       word.run();
       out.go = [a1, a2].map(a => ({ hold: a.hold, way: a.way, to: a._rjTo ? +Math.hypot(a._rjTo[0] - T.x, a._rjTo[1] - T.z).toFixed(2) : null }));
@@ -1024,7 +1024,7 @@ test('sent from inside your walls with its first mark out past your gate, the ar
         n1 = Math.min(n1, Math.hypot(A.x - M1[0], A.z - M1[1])); n2 = Math.min(n2, Math.hypot(A.x - M2[0], A.z - M2[1]));
         if (t % 10 === 0) tr.push([t, A.wpI, A.idx, A.route ? A.route.length : 0, A.route && A.route.gw ? 1 : 0, Math.round(A.x), Math.round(A.z)]);
         if (n2 < 12) break; }
-      out.res = { n1: Math.round(n1), n2: Math.round(n2), t, state: A.state, tr };
+      out.res = { n1: Math.floor(n1), n2: Math.floor(n2), t, state: A.state, tr };   // (floored: the walk ends within 12 m, and 11.6 rounded up failed it)
     } finally {
       AP.all = all0; __drop(R.armies.filter(a => !had.has(a))); __kill(__troops()); __undipl(dipl); C.army = keep[0]; C.archers = keep[1]; __put(p0.x, p0.z); __midday();
     }
