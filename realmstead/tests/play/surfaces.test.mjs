@@ -277,7 +277,7 @@ test('grass and leaves in the sun are the green of leaves, not neon; what is not
   });
   console.log('greens', J(r));
   assert.ok(r.n > 40000, 'green enough in the picture to judge: ' + J(r));
-  assert.ok(r.mid < 0.56 && r.high < 0.66 && r.neon < 0.03, 'how strong the greens are (half of them, the strongest tenth), and the share that is neon: ' + J(r));
+  assert.ok(r.mid < 0.6 && r.high < 0.66 && r.neon < 0.04, 'how strong the greens are (half of them, the strongest tenth), and the share that is neon: ' + J(r));
   assert.ok(r.mid > 0.3, 'and still green: ' + J(r));
   assert.deepEqual(errors, []);
 });

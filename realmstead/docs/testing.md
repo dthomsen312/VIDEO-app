@@ -149,7 +149,11 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   mine's spoil heaps and the ore in its cart drawn plain, not laid stone), `creatures.test.mjs` (a fish of each kind deep in the body with a
   narrow stalk and a forked tail, read from its silhouette; a fish bends as one skin; a dragon is one skin with its neck,
   head and tail among its bones; seen from above each of its wings is scalloped between four fingers; folded close on the
-  ground and spread over 12 m wide in flight, beating, with no page errors while drawn), `fire.test.mjs` (a realm's fire not drawn in a few flat colours; its flag, lit across its length, light and shade
+  ground and spread over 12 m wide in flight, beating, with no page errors while drawn), `surfaces.test.mjs` (what things are made of, close to, 11 tests: sheets of a town's own surfaces drawn square on and
+  read: lime with no stain in it, cracked finely, stone showing here and there; each roof tile its own tone and no neon moss; a stack in brick
+  courses; a shop's front with the beam and stones of a house's; a campfire's ragged tongues, sparks and smoke; a realm's fire in three
+  drawings; chips small, not square, dim at night, nothing sent while none fly; grass by a wall darker; a town's trees the forest's own;
+  greens not neon in the picture as shown; garden beds of earth with plants in rows), `fire.test.mjs` (a realm's fire not drawn in a few flat colours; its flag, lit across its length, light and shade
   running along it, not one light all over), `blur.test.mjs` (far
   land drawn softer than without the blur, near land as sharp; from the battle map the field looked down on as sharp;
   each read from the drawn frame against a second picture without the blur), `bridges.test.mjs` (each crossing of a river by a road away from the towns is a bridge

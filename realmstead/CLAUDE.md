@@ -24,7 +24,8 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `caves23.js` caves. `theft.js` home chests, witnesses, guards. `beast.js` animals. `pouch.js` the pouch you drop when you die.
 - `climb.js` your place in the world: points, seven steps, how people greet you. `shops.js` shops you buy, stock and grow.
 - `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
-  `flow.js` the rivers' current round the camera, for the water's ripples.
+  `flow.js` the rivers' current round the camera, for the water's ripples. `surface.glsl` what walls, tiles, brick and timber look like
+  close to, `fire.js` flames and sparks, `bits.js` the chips, sparks and dust a blow throws up.
 - `online.js` the connection to a world on the site. `server/` the Worker (`src/index.js`) and the world (`src/world.js`).
   The frames between page and server are listed under Task 1 in the plan (Interfaces).
 
@@ -69,7 +70,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging and what grows on the ground: dig, death, teach, land, river, hill, grass, ground; online dig.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
-    sharp, glthin, peoplegear, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md).
+    sharp, glthin, peoplegear, surfaces, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md).
   - teaching, menus, the path: teach, ladder, solo, stations.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,

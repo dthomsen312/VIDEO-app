@@ -1510,3 +1510,20 @@ of the code you are about to touch; add one for each new edits file.
   (`shopCoins`), half of the strolls in a town with a held shop go by it and pay (`shopStroll`, `shopCustomers`), the name plate says whose
   it is or its price once you could pay (`shopPlate`). Path goals `stall`, `grow` and `shops`; a friend's step stands by their name
   (`stepMark`, presence `st`). A town's layout replaces `c.houses` and `c.stalls`, so `shopList` keeps its list only while they are the same.
+- `edits145.py` is what things are made of, close to, with `parts/surface.glsl`, `parts/fire.js` and `parts/bits.js` (26 December: "I don't
+  see the quality of the game going through the roof with every prompt update"). **Walls** (`claySurface`, `clayWeather`, now in
+  `surface.glsl`): limewash is one even coat; hairline cracks run between uneven plates (`plates`), and where `limeOff` is over 0 (more near
+  the foot and in the older streets) the lime is gone in shards and the rubble shows, with the lip's shadow; the picture's brown blots are
+  gone. Tiles: the green painted on the picture takes the tile's clay, each tile its own tone, dark moss in clumps and laps. Any upright
+  tile-coloured face is brick, in 7.8 cm courses (chimneys). Rain and splash are thinner. **Fire** (`fire.js`): `FLAME.outer`/`inner`, two sheets
+  that turn to the camera, three torn tongues each; `EMBERS`, sparks for the eight nearest fires in one drawing, placed by the clock in the
+  shader (`embersTick`); `MOVBLEND` is the blending of whatever moves by itself, so the gathered picture (edits142) does not smear it. A
+  flame keeps the size it was built with (`userData.b`: an oven's was drawn as big as a campfire's). `SMOKE` takes a size and a glow a
+  plume; `firePlume` gives campfires and realm fires one. **A blow's bits** (`bits.js`): `burst(x,y,z,colour,n,kind)` makes splinters, chips,
+  sparks, coins, drops, leaves, clods or dust by its colour (`BITK`), quads in one instanced drawing, lit by the hour and your lantern
+  (`bitLight`), nothing sent while none fly. **Towns**: shop fronts have the houses' beam, stone course and doorposts; grass along a wall is darker;
+  flags let the sun through; straw hats have a brim, a crown and a band; well water is dark; the trees of streets, gardens and orchards are
+  the forest's own (`townTrees`, laid out by `forestSync` with a town's `decor` and `outsk`, the kind by the land's biome, each scaled to
+  1.5 m of crown), and so is what grows in the kitchen gardens' beds (`row`). **The greens** of grass and leaves are drawn toward olive and
+  their brightest held back in the last step (`postFinal`); other colours are as they were. And a player with no realm can build a campfire
+  again (`tryPlace` read the colour of a realm that was not there, after the wood was paid).

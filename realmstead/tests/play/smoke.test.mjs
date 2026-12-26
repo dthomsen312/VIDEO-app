@@ -31,11 +31,13 @@ const LOOK = `([eye, src, aimUp, halfW]) => { const R = realmstead, r = R.render
   big.sort((p, q) => q - p);
   // how strongly the smoke shows: the change at the twentieth most changed pixel (summed over red, green and blue)
   return { n, lo: +lo.toFixed(1), hi: +hi.toFixed(1), D: Math.round(D), mpp: +mpp.toFixed(2), mx, k10: big[9] || 0, k20: big[19] || 0 }; }`;
-// LOOK at each plume of a town drawn alone (every other plume in the world put out for the moment), from one eye
+// LOOK at each plume of a town drawn alone (every other plume in the world put out for the moment, the realm fires' and
+// campfires' own too), from one eye
 const EACH = `([cx, cz, eye]) => { const R = realmstead, S = R.smoke, c = (${NEAREST})(R, cx, cz), keep = R.cities.map(t => t.smoke), out = [];
+  const F = R.structs.filter(s => s.flames), fp = F.map(s => s.firePl); for (const s of F) s.firePl = { x: 1e7, y: 0, z: 1e7, s: 0, h: null, k: 1, g: 1, of: s.flames };
   for (const s of keep[R.cities.indexOf(c)]) { for (const t of R.cities) if (t.smoke) t.smoke = []; c.smoke = [s]; S.dirty = true; __pump(1);
     const r = (${LOOK})([eye, { x: s.x, y: s.y, z: s.z }, 8, 16]); r.drawn = S.n; out.push(r); }
-  R.cities.forEach((t, i) => t.smoke = keep[i]); S.dirty = true; __pump(1); return out; }`;
+  R.cities.forEach((t, i) => t.smoke = keep[i]); F.forEach((s, i) => { s.firePl = fp[i]; }); S.dirty = true; __pump(1); return out; }`;
 
 before(async () => {
   browser = await launch();
@@ -90,7 +92,7 @@ test('the smoke is drawn, from the pots to well above the roofs', { timeout: 120
   assert.ok(all.hi > 12, 'and climbs more than 12 m above them: ' + JSON.stringify(all));
 });
 
-test('the first village\'s smoke can be seen from 400 m off', { timeout: 120000 }, async () => {
+test('the first village\'s smoke can be seen from 400 m off', { timeout: 120000 }, async (t) => {
   // from about as far as the start is from the first village (424 m on this world), on the side towards the start,
   // high enough over the land that trees do not stand in the way: its smoke must still show over the roofs
   const at = await page.evaluate(`(() => { const R = realmstead, P = R.player, c = (${NEAREST})(R, ${SPAWN.x}, ${SPAWN.z});
@@ -109,6 +111,7 @@ test('the first village\'s smoke can be seen from 400 m off', { timeout: 120000 
   // chance (which homes are lit, the wind), and two in line read twice as strong as one. Drawn at a quarter of its
   // strength a plume changes its tenth pixel by 13 to 18; as it is, by 54 to 65 (one half hidden behind roofs, 25 to 30)
   const each = await page.evaluate(`(${EACH})([${SPAWN.x}, ${SPAWN.z}, ${JSON.stringify(at.eye)}])`);
+  t.diagnostic('each plume alone ' + JSON.stringify(each.map(e => [e.k10, e.k20, e.n, e.drawn])));
   assert.ok(each.length >= 2 && each.every(e => e.drawn === 1), 'each plume drawn alone: ' + JSON.stringify(each));
   assert.ok(Math.max(...each.map(e => e.k10)) >= 35, 'clearly, not as a faint smudge: ' + JSON.stringify(each));
   assert.deepEqual(errors, []);
