@@ -4,7 +4,8 @@
 // again in play, 6 ms a frame for the opening's first eight frames or so, the horizon bare meanwhile, and the last of
 // those frames knit its rings into a surface and worked out its light in one go (16.5 ms on seed 4242); walking on, it is
 // made again every 220 m, each time with that one long frame. Now it is made behind the loading card, and in play its
-// knitting and its light are worked out a slice at a time as its points are (edits83).
+// knitting and its light are worked out a slice at a time as its points are (edits83). (edits148) Now 37,632 points, some drawn onto the
+// shore, its light and colours kept in bytes: its light is three.js's to the byte's own step.
 // Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then
 //      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 realmstead/tests/play/farland.test.mjs
 import { test, before, after } from 'node:test';
@@ -40,7 +41,7 @@ after(async () => { if (browser) await browser.close(); });
 
 // the far land's arrays, read whole: its points, colours, grass, light and how they are knit
 const SNAP = `(()=>{ const g=FARL.mesh.geometry, A=k=>Array.from(g.attributes[k].array), sum=a=>{ let h=0; for(let i=0;i<a.length;i++) h=(h*31+Math.round(a[i]*1e6))%2147483647; return h; };
-  return { cx:FARL.cx, cz:FARL.cz, n:g.attributes.position.count, pos:sum(A('position')), col:sum(A('color')), grow:sum(A('grow')), nrm:sum(A('normal')), idx:sum(Array.from(g.index.array)), tris:g.index.count/3,
+  return { cx:FARL.cx, cz:FARL.cz, n:g.attributes.position.count, pos:sum(A('position')), col:sum(A('color')), grow:sum(A('grow')), nrm:sum(A('normal')), wood:g.attributes.wood?sum(A('wood')):0, idx:sum(Array.from(g.index.array)), tris:g.index.count/3,
     r:g.boundingSphere?+g.boundingSphere.radius.toFixed(3):null }; })()`;
 
 test('the far land is whole when play begins: made behind the loading card, not in the first frames', async () => {
@@ -77,16 +78,16 @@ test('walking on, the far land is made again a slice at a time, the same as made
     // its light as three.js's own computeVertexNormals works it out, and its knitting as the rings were knit before, on the same points
     const same = __E(`(()=>{ const g=FARL.mesh.geometry, c=new THREE.BufferGeometry(); c.setAttribute('position',g.attributes.position); const S=FARL.SEG, idx=[];
       for(let i=0;i<FARL.RINGS-1;i++) for(let j=0;j<S;j++){ const a=i*S+j, b=i*S+(j+1)%S, cc=(i+1)*S+j, d=(i+1)*S+(j+1)%S; if(i%2){ idx.push(a,d,cc,a,b,d); } else { idx.push(a,b,cc,b,d,cc); } }
-      c.setIndex(idx); c.computeVertexNormals(); const A=g.attributes.normal.array, B=c.attributes.normal.array, I=g.index.array, J=c.index.array; let dn=0, di=0;
-      for(let i=0;i<A.length;i++) if(A[i]!==B[i]) dn++; for(let i=0;i<J.length;i++) if(I[i]!==J[i]) di++;
-      return { normals: A.length, normalsDiffer: dn, index: J.length, indexDiffer: di + Math.abs(I.length-J.length), indexType: I.constructor.name+'/'+J.constructor.name }; })()`);
+      c.setIndex(idx); c.computeVertexNormals(); const NA=g.attributes.normal, by=NA.normalized, A=NA.array, st=by?NA.data.stride:3, B=c.attributes.normal.array, I=g.index.array, J=c.index.array; let dn=0, di=0;
+      for(let i=0;i<B.length;i++){ const v=A[((i/3)|0)*st+i%3]; if(by?Math.abs(v-B[i]*127)>0.502:v!==B[i]) dn++; } for(let i=0;i<J.length;i++) if(I[i]!==J[i]) di++;
+      return { normals: B.length, normalsDiffer: dn, index: J.length, indexDiffer: di + Math.abs(I.length-J.length), indexType: I.constructor.name+'/'+J.constructor.name }; })()`);
     // the same centre made at once
     __E('farLandStart(FARL.cx,FARL.cz); farLandStep(1e9)');
     const whole = __E(SNAP);
     return { jobs, sliced, whole, same };
   }, SNAP);
   console.log('against three.js:', JSON.stringify(r.same));
-  assert.equal(r.same.normalsDiffer, 0, 'its light the same as three.js works it out, to the bit');
+  assert.equal(r.same.normalsDiffer, 0, 'its light the same as three.js works it out');
   assert.equal(r.same.indexDiffer, 0, 'its rings knit as before');
   assert.equal(r.same.indexType, 'Uint16Array/Uint16Array');
   for (const j of r.jobs) console.log('made again in play:', j.frames, 'frames,', j.steps, 'steps, slowest', j.max, 'ms, the last', j.last, 'ms; over 4 ms:', j.over4);

@@ -1556,3 +1556,19 @@ of the code you are about to touch; add one for each new edits file.
   (`getX` gives 0 to 255), so a test that reads them calls `__townsAll()` first, which also makes every town's shape and keeps it.
   A village's smoke seen from 160 m and more is drawn denser, up to twice at 400 m: it had faded to half of what it was made, and it is
   how one who starts with nothing finds the first village.
+- `edits148.py` is how the land looks, near and far, with `parts/ground.glsl`, `parts/leaf.glsl` and `parts/farland.js` (26 December: "I
+  don't see the quality of the game going through the roof"). The map's colours (`PALS`) are a chart's, and stay as they are: the ground's
+  own code (`LAND_GLSL`, now in `ground.glsl`) reads from the colour what the ground is and gives it that thing's look. Sand is combed by
+  the wind (`comb`: ripples 18 cm apart over swells of 2.7 m), redder here and bleached there, with stones where it has blown away. Yellow
+  grass is straw (`dryK` how dry, `grassy` its colour; the blades use the same two, `DRY_GLSL`). The lap of a rock face is broken stone, not
+  pink earth; red rock is rust, in beds that run level round a hill. Blades are darker at the root, and the lawn past their reach
+  (`MDW.tint`) has their colour and their tufts. A card of broad leaves shows its picture twice each way near you (`leafTex`), so a leaf is
+  a hand's width, and a crown's green is a leaf's (`leafy`). A cactus is dark down its grooves (`dye`).
+  The far land (`FARL`) has 37,632 points for 20,161; those nearest the water are drawn onto the shore itself, where it had flooded and saw-toothed
+  it; colours, light and the rest are bytes. Each point also carries how far it stands over the snow line (`over`, 40 m to 1) and the woods
+  there (`wood`: the crowns' colour and how much they cover, `woodCover` from how `genObjs` sows trees). Its material sets `FARLAND`
+  for the ground's code: gullies on far slopes (`vnd3`, turning the light before rock and snow are chosen), snow by height, and crowns past
+  `uWoodR`, the reach of the last far trees, so a forest goes on to the horizon.
+  The air (`HAZE_GLSL`, and its copies for the water and the smoke) is thinner and takes red before blue, so far hills go blue, not milky; it
+  closes altogether from 2.5 to 3.1 km, where the land ends. The distance blur begins 70 m past what you look at and is never more than
+  two thirds (far land had been a watercolour). Cost: 4 to 6 in a hundred more to draw a view of open land.

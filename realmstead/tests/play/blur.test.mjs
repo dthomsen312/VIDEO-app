@@ -2,7 +2,7 @@
 // ... They shouldn't be super blurry, just what is natural to the human eye"). The same view is drawn with the blur off
 // and on; the local contrast of the drawn frame (a pixel against its four neighbours, over a few pixels round it) is
 // read where the camera's ray meets the land near (under 40 m) and far (400 m to 2.5 km): near it stays as it was, far
-// it is softer, and never smeared away.
+// it is softer, and never smeared away (edits148: a little, as an eye at rest sees it; it had been a watercolour).
 // Run: serve a build (python3 -m http.server 8125 -d public), then
 //      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/blur.test.mjs
 import { test, before, after } from 'node:test';
@@ -76,7 +76,7 @@ test('far land is drawn softer than near land, near land as sharp as without the
   assert.ok(Math.abs(r.ctlNear.med - 1) <= 0.05 && Math.abs(r.ctlFar.med - 1) <= 0.05, 'two pictures without the blur should read alike: ' + JSON.stringify([r.ctlNear, r.ctlFar]));
   assert.ok(r.near.med >= 0.92 && r.near.med <= 1.08, 'near land should be drawn as sharp as without the blur: ' + JSON.stringify(r.near));
   assert.ok(r.far.med <= 0.8, 'far land should be drawn softer: ' + JSON.stringify(r.far));
-  assert.ok(r.far.med >= 0.25, 'far land should not be smeared away: ' + JSON.stringify(r.far));
+  assert.ok(r.far.med >= 0.45, 'far land should not be smeared away: ' + JSON.stringify(r.far));
   assert.deepEqual(errors, []);
 });
 

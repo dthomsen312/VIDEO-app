@@ -153,7 +153,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   read: lime with no stain in it, cracked finely, stone showing here and there; each roof tile its own tone and no neon moss; a stack in brick
   courses; a shop's front with the beam and stones of a house's; a campfire's ragged tongues, sparks and smoke; a realm's fire in three
   drawings; chips small, not square, dim at night, nothing sent while none fly; grass by a wall darker; a town's trees the forest's own;
-  greens not neon in the picture as shown; garden beds of earth with plants in rows), `nearby.test.mjs` (what stands near you, 7 tests, real sending with the drawing
+  greens not neon in the picture as shown; garden beds of earth with plants in rows), `landlook.test.mjs` (how the land looks, 8 tests: sheets of ground in the game's own materials seen square on by a low sun, near and at 600 to 3280 m; leaves on a card counted; the far land's shape and shore against `heightAt`, its woods against the trees `genObjs` sows; blades against lawn four ways round), `nearby.test.mjs` (what stands near you, 7 tests, real sending with the drawing
   stubbed: a new world holds only the towns near you, under 60 MB of shapes; riding up to the great capital it always stands when in sight, no
   frame sends over 3 MB and no shader is made; the same turning round in it; a gate broken there takes no time and only the squares that
   changed are made again; a town left behind is let go, one you are set down beside stands at once; one that changes hands far off costs
