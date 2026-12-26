@@ -94,7 +94,12 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   lit at the start or 22 m off (the first way round where the ground has room); no realm's town, at the start or founded in play, crowds a fire that has no town yet;
   good starts and saved worlds stay put), `realm.test.mjs` (the realm wall never runs through your
   own town as its fire burns low; an AI realm's new buildings stand clear of its realm wall, and stay through a save and
-  load; the bots' save test names what a load took down), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
+  load; the bots' save test names what a load took down), `wallroad.test.mjs` (seed 4242, your fire lit at the start and raised
+  to the Town Square, then a minute of play for the world's first roads: your town's tall wall stands whole where the roads
+  run along its ring, at least 93% of what should be wall, no open run longer than a road crossing and at most 8 road gates,
+  and so does every realm's tall wall in the world, 95% in all and 90% each; no wall stands on a road; the wall is one built
+  line, each two neighbouring stretches meeting, none more than 1 m in or out from the next, none moved more than 10.5 m,
+  and beside a crossing a bar against animals closes the band to a moved neighbour's end; about a minute), `route.test.mjs` (a bot's long walk out of a great city goes by its gate, on foot
   the whole way; a ride to a far town sets the bot down on a road that leads into it; a walk past a great city whose gates are shut on
   the bot (an affront of its realm's, since edits119 opened gates at peace) goes round it; a short walk the roads would take kilometres round goes across the land, and one along the
   outside of a great city's wall never stalls), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`

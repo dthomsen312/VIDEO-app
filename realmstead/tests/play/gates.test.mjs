@@ -141,7 +141,7 @@ const AFF = `(i, hp) => { const R = realmstead, P = R.player, c = R.cities[i], f
   const civ = m => !m.dead && m.fac === fac && (m.kind === 'villager' || (m.kind === 'citizen' && m.job !== 'guard' && m.job !== 'noble')) && !m.hidden && !m.pose && Math.hypot(m.x - c.x, m.z - c.z) < gr - 6;
   P.x = c.anchor.x; P.z = c.anchor.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0;
   let m = null;
-  for (let k = 0; k < 16 && !m; k++) { if (k === 6 || k === 11) R.setTime(R.time + 0.12);   // (asleep in their homes at night: on to the morning)
+  for (let k = 0; k < 16 && !m; k++) { if (k === 6) R.setTime(Math.floor(R.time) + (R.time % 1 < 0.36 ? 0.36 : 1.36)); if (k === 11) R.setTime(R.time + 0.06);   // (asleep in their homes at night: on to the morning, whatever the hour)
     R.step(15); P.hp = 100; m = R.mobs.filter(civ).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; }
   if (!m) return { none: true };
   m.hp = m.maxHp = hp; P.x = m.x + 1.1; P.z = m.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = 0; R.cam.yaw = Math.atan2(m.x - P.x, m.z - P.z); P.face = R.cam.yaw;

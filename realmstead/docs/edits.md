@@ -1426,3 +1426,31 @@ of the code you are about to touch; add one for each new edits file.
   its way to a gate (6 m beyond it) takes up the rest of its way there and then, in sight or not (it waited to stand 2 m
   beyond the gate's ring: in sight a War Room's mark was passed over at the gate, an army going home was home at the gate,
   and thirty men in ranks facing a target straight out from the gate stood just past it for good).
+- **edits140: a realm's tall wall where a road runs along its ring** (the fault found while the War Room was built; the
+  owner, 25 December: "Fix the wall gaps"). A town's roads keep clear of every town by its size and 14 m (way23Gen's
+  `avoid`), and a town seat's tall wall stands at its size and 14.9 m (its claim is its size and 16, the ring 1.1 m in), so
+  a road going round a town ran right along the wall's line, and wallsGen left every stretch the road touched open as a
+  road gate (`onRoad(x,z,2.5)`, one every 6 m): seed 4242's town at the start lost 106 of its 260 stretches, with 37 road
+  gates; five worlds kept 71-89% of their tall wall. Now `wallOffGen` works out each tall ring's moves before it is laid:
+  a stretch that should be wall but lies on a road is moved in by the least whole metre that clears the road (`wallSpot`:
+  off the road, dry, the realm's own land, clear of a town's works, of a building and 1.6 m, of a stair or ramp and of any
+  wall already standing), at most `wallRoom` (10 m; a town seat's never within 2.5 m of the town's works, a square-built
+  town's by the side of its square it faces there; a small fire's 30% of its ring); where no move in clears it (the road
+  just inside the line and the town's works near) it is moved out by the least half metre, up to `WALL_OUT` (2.5 m, onto
+  the realm's own land or land no realm holds); a stretch no move clears is a crossing (`kind` 2), the road's gate as
+  before. Its neighbours bend to meet it (`WALL_BEND`, 0.8 m a stretch, round the ring both ways twice; a bend in never runs
+  on through a stretch moved out, nor out through one moved in), each stretch bent further than its own move tried there
+  and brought back half a metre at a time where the spot is taken. Where the road passes between two neighbouring
+  stretches (the one moved in past it, the next out) one of them, the one whose place on the ring is on the road, else the
+  one moved in, is left open as a crossing too: a realm's gate is passed straight across the ring (armies and walkers take
+  it by its angle and its distance from the fire: a gate set along the ring where the road ran between the two left an
+  army waiting at it for good). Beside a crossing, a bar against animals closes the band between the ring and the end of
+  the moved stretch (`wallBars`). Each stretch where the line bends is one straight piece from the point before it to the
+  point after it (`wallVert`, `wallBent`), reaching past each by 0.15 m and, where the wall turns there and the next
+  stretch is wall too (`wallJoin`), by as much more as closes the turn's outer corner. A planned gate in a bend stands in
+  the bent line, none where the bend is a crossing; no stair is put where the wall bends (`wallFlat`). A ring with no road
+  along it is laid as before. Walls are not saved (worked out again on load from the roads and claims), so every world gets
+  this, old ones too, and no world version changes. Five worlds now keep 95.5% to 97.4% of their tall
+  walls (71% to 89% before), no open run longer than 6 stretches. Left as they are: a realm's inside (`inWalls`, `beyondWalls`) is still its ring, so the band of road
+  outside a wall moved in counts as inside; and the roads themselves, which could aim each spur from the gate it leaves
+  and keep beyond a town's ring, would be a new world version.

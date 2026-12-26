@@ -1002,8 +1002,8 @@ test('sent from inside your walls with its first mark out past your gate, the ar
       out.walls = __wallsSettled();
       // a gate of your realm, nearest the muster before the War Room's door first; the first mark 50 m out from it and to
       // one side, the way to it from the muster running through the wall beside the gate (straight out from a gate it runs
-      // through the gate's opening, and no way to the gate is wanted; and where a road runs along the ring the wall is
-      // not built), the second 60 m out and 140 m to the other side (a way from the gate to the second passes the first
+      // through the gate's opening, and no way to the gate is wanted; and where a road crosses the ring the wall is open),
+      // the second 60 m out and 140 m to the other side (a way from the gate to the second passes the first
       // by more than 40 m)
       const mu = muster(s), gs = __E('gates').filter(g => g.fac === me).sort((p, q) => Math.hypot(p.x - mu.x, p.z - mu.z) - Math.hypot(q.x - mu.x, q.z - mu.z));
       out.gate = gs.length > 0; if (!gs.length) return out;
