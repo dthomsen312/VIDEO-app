@@ -153,11 +153,11 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   read: lime with no stain in it, cracked finely, stone showing here and there; each roof tile its own tone and no neon moss; a stack in brick
   courses; a shop's front with the beam and stones of a house's; a campfire's ragged tongues, sparks and smoke; a realm's fire in three
   drawings; chips small, not square, dim at night, nothing sent while none fly; grass by a wall darker; a town's trees the forest's own;
-  greens not neon in the picture as shown; garden beds of earth with plants in rows), `landlook.test.mjs` (how the land looks, 8 tests: sheets of ground in the game's own materials seen square on by a low sun, near and at 600 to 3280 m; leaves on a card counted; the far land's shape and shore against `heightAt`, its woods against the trees `genObjs` sows; blades against lawn four ways round), `nearby.test.mjs` (what stands near you, 7 tests, real sending with the drawing
+  greens not neon in the picture as shown; garden beds of earth with plants in rows), `landlook.test.mjs` (how the land looks, 8 tests: sheets of ground in the game's own materials seen square on by a low sun, near and at 600 to 3280 m; leaves on a card counted; the far land's shape and shore against `heightAt`, its woods against the trees `genObjs` sows; blades against lawn four ways round), `nearby.test.mjs` (what stands near you, 8 tests, real sending with the drawing
   stubbed: a new world holds only the towns near you, under 60 MB of shapes; riding up to the great capital it always stands when in sight, no
   frame sends over 3 MB and no shader is made; the same turning round in it; a gate broken there takes no time and only the squares that
   changed are made again; a town left behind is let go, one you are set down beside stands at once; one that changes hands far off costs
-  nothing until you come, then flies its new colours; a hole you dig shows in the frame it is made), `sky.test.mjs` (the clouds, 6 tests: cloud and clear sky all round by day, the lit side
+  nothing until you come, then flies its new colours; a realm's wagon coming by makes no shader; a hole you dig shows in the frame it is made), `sky.test.mjs` (the clouds, 6 tests: cloud and clear sky all round by day, the lit side
   at least twice the shaded one; morning and evening light different places of them; nothing jumps from one quarter second to the next, and in
   eight minutes they are other clouds; no star seen through one; a storm's sky has light and dark in it; a strip a frame takes under a
   twentieth of the frame's own drawing, the light follows a jump of the hour within seven seconds), `fire.test.mjs` (a realm's fire not drawn in a few flat colours; its flag, lit across its length, light and shade
@@ -179,7 +179,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - The picture (each reads drawn frames; the walking one takes some eight minutes, at most two such at once): `node --test
   --test-concurrency=1 tests/play/sharp.test.mjs` (a still view drawn at a quarter of the pixels nearer the whole picture, and with
   more of its edges, than the browser's stretching of it; a villager and you walking over grass whole, not see-through, and with no
-  trail, at full and at half size; the size of the canvas and of the drawing at each of the seven levels, and with the effects off),
+  trail, and your shadow going with you, at full and at half size; the size of the canvas and of the drawing at each of the seven levels, and with the effects off),
   `glthin.test.mjs` (the calls that repeat what a vertex array holds never reach the card, and the picture is the same to the pixel),
   `quality.test.mjs` (the drawing size against made-up frames: late ones that are the game's own work leave it be, late ones that are
   the card's bring it down, a trial that brings nothing is given back, and a replay of the owner's own frames keeps it at the timed

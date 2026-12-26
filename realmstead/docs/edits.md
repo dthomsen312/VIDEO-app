@@ -1578,3 +1578,5 @@ of the code you are about to touch; add one for each new edits file.
   gathered like the rest of the ground, it had all but gone). Your own figure takes 0.55, for 0.45.
   Leaves in the wind need no such thing: at a real 60 frames a second a crown 9 m off keeps 0.99 of its edges. The wind runs on the real
   clock (`performance.now`), so where a frame takes two seconds to draw, as in a test's pictures, leaves leap and look smeared.
+  The cloth of a realm's wagon flag made a shader the first time one came by: `warmKinds` makes it behind the loading card. All 22 bots and
+  57 test files were replayed with drawing on, draw calls left out and every shader logged; it was the only one still made in play.
