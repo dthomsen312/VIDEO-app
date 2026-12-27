@@ -20,10 +20,13 @@ function m34Of(M,o,oi){ const e=M.elements; for(let r=0;r<3;r++) for(let c=0;c<4
 function m34To(M,a,ai){ return M.set(a[ai],a[ai+1],a[ai+2],a[ai+3],a[ai+4],a[ai+5],a[ai+6],a[ai+7],a[ai+8],a[ai+9],a[ai+10],a[ai+11],0,0,0,1); }
 // every clip a row a 24th of a second (two to four times as many where a leg or an arm swings fast: two rows are blended
 // straight, and between two frames of a blow the sword arm comes half round): each bone's place and turn from the body as made (its world times its bind undone)
-const CROWD_FAST={Sword_Regular_A:4,TreeChopping_Loop:3,ClimbUp_1m:3,Sprint_Loop:3,Jog_Fwd_Loop:2};
+// (a gait held another way, `Walk_Loop~spear` (parts/arms.js), as its own; standing at the ready half as many, it hardly moves)
+const CROWD_FAST={Sword_Regular_A:4,TreeChopping_Loop:3,ClimbUp_1m:3,Sprint_Loop:3,Jog_Fwd_Loop:2,Spear_Hit:3,Bow_Shot:2}, cwFast=n=>{ const b=armGait(n); return CROWD_FAST[b]||(b!==n&&b==='Idle_Loop'?0.5:1); };
 function crowdMoves(key){
-  const B=PEOPLE.bodies[key], nb=B.names.length, clip={}; let rows=0;
-  for(const n in PEOPLE.clips){ const c=PEOPLE.clips[n], x=CROWD_FAST[n]||1; let nf=1; for(const t of c.tracks) nf=Math.max(nf,t.times.length); clip[n]={s:rows,n:(nf-1)*x+1,x,r:24*x,d:c.duration}; rows+=clip[n].n; }
+  const B=PEOPLE.bodies[key], nb=B.names.length, clip={}, held=n=>n.indexOf('~')>0, all=Object.keys(PEOPLE.clips), len=L=>L.reduce((a,n)=>a+Math.ceil(PEOPLE.clips[n].duration*24)*cwFast(n)+2,0); let rows=0;
+  // (arms are borne by men; a graphics card that takes no picture so tall does without the ways of holding them)
+  const names=key==='peasant_m'&&len(all)<=renderer.capabilities.maxTextureSize?all:all.filter(n=>!held(n));
+  for(const n of names){ const c=PEOPLE.clips[n], x=cwFast(n); let nf=1; for(const t of c.tracks) nf=Math.max(nf,t.times.length); clip[n]={s:rows,n:(nf-1)*x+1,x,r:24*x,d:c.duration}; rows+=clip[n].n; }
   const D=new Float32Array(rows*nb*12), W=new Float64Array(nb*12), L=new Float64Array(12), I=new Float64Array(nb*12), P=new Float64Array(12), Q=new Float64Array(4), T=new Float64Array(3), rest=B.rest;
   B.ibm.forEach((m,i)=>m34Of(m,I,i*12));
   for(const n in clip){ const C=clip[n], turn=[], move=[]; for(const t of PEOPLE.clips[n].tracks){ const k=t.name.lastIndexOf('.'), b=B.idx[t.name.slice(0,k)]; if(b!==undefined) (t.name.slice(k+1)==='position'?move:turn)[b]=t.values; }
@@ -124,14 +127,14 @@ function crowdWant(m,spd){ const R=m.rig, o=CW_G; o.c='Idle_Loop'; o.ts=1; const
   else if(work&&!(m.moving&&spd>0.35)) o.c=work;
   else if(m.moving&&spd>0.35){ let g=PPL_GAIT[0]; if(spd>2.6) g=PPL_GAIT[1]; if(spd>4.2||(m.speedNow||0)>4) g=PPL_GAIT[2]; o.c=g[0]; o.ts=clamp(spd/g[1],0.6,1.9); }
   return o; }
-const crowdOne=m=>m.cw||(m.cw={clip:null,t:0,prev:null,pt:0,w:0,spd:0,lx:undefined,lz:0,sw:0,st:-1,sk:0,tip:0,L:1,f:-9,sf:-9,S:null,a:0,b:0,k:0,e:null,i:0});
+const crowdOne=m=>m.cw||(m.cw={clip:null,t:0,prev:null,pt:0,w:0,spd:0,lx:undefined,lz:0,sw:0,st:-1,sk:0,hit:'Sword_Regular_A',tip:0,L:1,f:-9,sf:-9,S:null,a:0,b:0,k:0,e:null,i:0});
 function crowdStep(m,dt){ const R=m.rig, C=CROWD, W=crowdOne(m);
   const x=R.g.position.x, z=R.g.position.z; if(W.lx!==undefined&&C.f-W.sf<3&&dt>0){ const v=Math.hypot(x-W.lx,z-W.lz)/dt; W.spd=lerp(W.spd,Math.min(v,12),Math.min(1,dt*4)); } W.lx=x; W.lz=z; W.sf=C.f;
-  const want=crowdWant(m,W.spd), S=C.sk[CROWD_SK[(R.pl||pplAdopt(m)).key]]; W.S=S;
-  if(want.c!==W.clip){ if(W.clip){ W.prev=W.clip; W.pt=W.t; W.w=1; } W.clip=want.c; W.t=W.prev?0:(m.id||0)*0.37%S.clip[want.c].d; }   // (nobody in step with their neighbour)
+  const want=crowdWant(m,W.spd), S=C.sk[CROWD_SK[(R.pl||pplAdopt(m)).key]], held=armWant(want.c,m,dt); W.S=S; if(S.clip[held]) want.c=held;
+  if(want.c!==W.clip){ const on=armGait(W.clip)===armGait(want.c); if(W.clip){ W.prev=W.clip; W.pt=W.t; W.w=1; } W.clip=want.c; W.t=on?W.pt:W.prev?0:(m.id||0)*0.37%S.clip[want.c].d; }   // (nobody in step with their neighbour)
   const c=S.clip[W.clip]; W.t+=dt*want.ts; if(W.t>=c.d) W.t%=c.d; if(W.w>0){ W.w-=dt*5; W.pt=(W.pt+dt)%S.clip[W.prev].d; if(W.w<=0){ W.w=0; W.prev=null; } }
-  const hit=S.clip.Sword_Regular_A; if(m.swing>0&&!(W.sw>0)&&!(want.work&&W.clip===want.work)) W.st=0; W.sw=m.swing;
-  if(W.st>=0){ W.st+=dt*hit.d/0.4; if(W.st<hit.d) W.sk=Math.min(1,W.sk+dt*14); else { W.sk-=dt*7; if(W.sk<=0){ W.sk=0; W.st=-1; } } }
+  if(m.swing>0&&!(W.sw>0)&&!(want.work&&W.clip===want.work)){ W.st=0; const h=armHit(m); W.hit=S.clip[h]?h:'Sword_Regular_A'; } W.sw=m.swing; const hit=S.clip[W.hit];
+  if(W.st>=0){ W.st+=dt*hit.d/(ARM_SPAN[W.hit]||0.4); if(W.st<hit.d) W.sk=Math.min(1,W.sk+dt*14); else { W.sk-=dt*7; if(W.sk<=0){ W.sk=0; W.st=-1; } } }
   const tip=m.onLad&&m.onLad.k&&m.onLad.ln||0; W.tip=lerp(W.tip,tip,Math.min(1,dt*9)); if(!tip&&Math.abs(W.tip)<0.003) W.tip=0;
   // the two rows and how much of the second
   const row=(c,t)=>c.s+Math.min(c.n-1,Math.round(t*c.r)); let a=0, b=0, k=0;
@@ -142,10 +145,10 @@ function crowdStep(m,dt){ const R=m.rig, C=CROWD, W=crowdOne(m);
 function crowdGive(M,m){ const W=m.cw, C=CROWD; if(!C.ok||!W||!W.clip||C.f-W.sf>3) return; M.mixer.stopAllAction(); M.prev=M.shot=null; M.prevW=M.shotW=M.land=0;
   const run=(n,t)=>{ const a=M.acts[n]||(M.acts[n]=M.mixer.clipAction(PEOPLE.clips[n])); a.reset(); a.play(); a.time=t; return a; };
   M.baseA=run(W.clip,W.t); M.base=W.clip; M.spd=W.spd; if(W.prev&&W.w>0){ M.prev=run(W.prev,W.pt); M.prevW=W.w; }
-  if(W.st>=0){ const n='Sword_Regular_A', d=PEOPLE.clips[n].duration, a=run(n,Math.min(W.st,d)); a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.timeScale=d/0.4; M.shot=a; M.shotW=W.sk; M.sw=m.swing; } }
+  if(W.st>=0){ const n=W.hit, d=PEOPLE.clips[n].duration, a=run(n,Math.min(W.st,d)); a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.timeScale=d/(ARM_SPAN[n]||0.4); M.shot=a; M.shotW=W.sk; M.sw=m.swing; } }
 function crowdBack(M,m){ if(!CROWD.ok||!M.base||!M.baseA||!m.rig) return; const W=crowdOne(m), p=m.rig.g.position; W.clip=M.base; W.t=M.baseA.time; W.spd=M.spd; W.lx=p.x; W.lz=p.z; W.sf=CROWD.f; W.sw=m.swing; W.L=0;
   W.prev=M.prev&&M.prevW>0?M.prev.getClip().name:null; W.pt=W.prev?M.prev.time:0; W.w=W.prev?M.prevW:0;
-  const s=M.shot&&M.shotW>0&&M.shot.getClip().name==='Sword_Regular_A'; W.st=s?M.shot.time:-1; W.sk=s?M.shotW:0; }
+  const s=M.shot&&M.shotW>0?M.shot.getClip().name:null, on=s&&/^(Sword|Spear|Bow)/.test(s); W.st=on?M.shot.time:-1; W.sk=on?M.shotW:0; if(on) W.hit=s; }
 // (someone who starts before the art has come, or before the people's pictures are read, gets the crowd as soon as it is there)
 function crowdBegin(){ const C=CROWD; if(!C.ok&&C.on&&C.img&&C.shapes&&--C.wait<=0){ C.wait=20; try{ crowdInit(); }catch(e){ C.on=false; console.error(e); } }
   if(!C.ok||!C.on) return false; C.f++; C.n=0; C.list.length=0; for(const k in C.set){ const e=C.set[k]; for(const q of e.L) q.n=0; e.sh.n=0; }
@@ -153,7 +156,7 @@ function crowdBegin(){ const C=CROWD; if(!C.ok&&C.on&&C.img&&C.shapes&&--C.wait<
   return true; }
 function crowdPut(e,m,W,L){ if(e.n>=e.cap) return false; const a=e.a, i=e.n*CROWD.N, p=m.rig.g.position, f=m.rig.g.rotation.y/2, t=W.tip/2, cy=Math.cos(f), sy=Math.sin(f), cx=Math.cos(t), sx=Math.sin(t);
   a[i]=p.x; a[i+1]=p.y; a[i+2]=p.z; a[i+3]=L.sc; a[i+4]=cy*sx; a[i+5]=sy*cx; a[i+6]=-sy*sx; a[i+7]=cy*cx; a[i+8]=W.a; a[i+9]=W.b; a[i+10]=W.k; a[i+11]=L.alt?1:0;
-  a[i+12]=L.coat.r; a[i+13]=L.coat.g; a[i+14]=L.coat.b; a[i+15]=m.hurt>0?1:0; a[i+16]=L.skinT.r; a[i+17]=L.skinT.g; a[i+18]=L.skinT.b; a[i+19]=m.moving||m.swing>0||W.w>0||W.st>=0?0:1; a[i+20]=L.hairT.r; a[i+21]=L.hairT.g; a[i+22]=L.hairT.b; a[i+23]=L.helm?1:0;
+  a[i+12]=L.coat.r; a[i+13]=L.coat.g; a[i+14]=L.coat.b; a[i+15]=m.hurt>0?1:0; a[i+16]=L.skinT.r; a[i+17]=L.skinT.g; a[i+18]=L.skinT.b; a[i+19]=m.moving||m.swing>0||W.w>0||W.st>=0?0:1; a[i+20]=L.hairT.r; a[i+21]=L.hairT.g; a[i+22]=L.hairT.b; a[i+23]=L.helm||L.hood?1:0;
   e.n++; return true; }
 // one person, where their own figure was put this frame: into the picture if they are in view, at the simplest shape whose
 // error is under a pixel there (a twentieth of leeway, so one at the edge does not flicker), and into the shadow picture if they cast one
@@ -169,13 +172,17 @@ function crowdSend(){ const C=CROWD, one=e=>{ if(C.warm&&!e.n){ e.a.fill(0,0,C.N
 { const SM=renderer.shadowMap, R4=SM.render; SM.render=function(l,s,c){ const S=CROWD.shadow; for(const e of S) if(e.n&&e.mesh.castShadow) e.mesh.visible=true; try{ return R4.call(this,l,s,c); } finally{ for(const e of S) e.mesh.visible=false; } }; }
 
 // ---- what they carry ----
-// (each thing with the shape it is drawn as, its place in the hand, and far off a plainer helm)
-const _cwP=new THREE.Matrix4(), _cwB=new THREE.Matrix4(), _cwQ=new THREE.Quaternion(), _cwS=new THREE.Vector3(), _cwT=new THREE.Matrix4();
-function crowdKit(m){ const G=pplGear(m), K=m.ck; if(K&&K.G===G&&K.tool===m.toolMesh) return K; const o={G,tool:m.toolMesh,L:[]}, add=(bone,x,up)=>{ x.updateMatrix(); const M=up?up.clone().multiply(x.matrix):x.matrix.clone(), k=gearKind(x); if(k){ let lo=x; const f=x.geometry.userData.low; if(f){ lo=new THREE.Mesh(f(),x.material); lo.castShadow=x.castShadow; lo.receiveShadow=x.receiveShadow; } o.L.push({bone,x,k,M,lo}); } else for(const c of x.children) add(bone,c,M); };
-  for(const q of G) add(q.bone==='handL'||q.bone==='spine'||q.bone==='head'?q.bone:'handR',q.mesh); if(m.toolMesh) add('handR',m.toolMesh); return m.ck=o; }
+// (each thing with the shape it is drawn as, its place in the hand, and far off a plainer one)
+const _cwP=new THREE.Matrix4(), _cwB=new THREE.Matrix4(), _cwH=new THREE.Matrix4(), _cwX=new THREE.Matrix4(), _cwQ=new THREE.Quaternion(), _cwS=new THREE.Vector3(), _cwT=new THREE.Matrix4(), CROWD_BOW=[];
+function crowdLow(x){ const f=x.geometry.userData.low; if(!f) return x; const lo=new THREE.Mesh(f(),x.material); lo.castShadow=x.castShadow; lo.receiveShadow=x.receiveShadow; return lo; }
+function crowdKit(m){ const G=pplGear(m), K=m.ck; if(K&&K.G===G&&K.tool===m.toolMesh) return K; const o={G,tool:m.toolMesh,L:[]};
+  const add=(bone,x,q,up)=>{ const a=x.rotation.x; if(q.hang&&!up) x.quaternion.identity(); if(q.rest!==undefined&&!up) x.rotation.x=0; x.updateMatrix(); if(x.rotation.x!==a) x.rotation.x=a; const M=up?up.clone().multiply(x.matrix):x.matrix.clone(), k=gearKind(x); if(k) o.L.push({bone,x,k,M,lo:crowdLow(x),rest:q.rest,bow:q.bow,hang:q.hang}); else for(const c of x.children) add(bone,c,q,M); };
+  for(const q of G) add(q.bone==='handL'||q.bone==='spine'||q.bone==='head'?q.bone:'handR',q.mesh,q); if(m.toolMesh) add('handR',m.toolMesh,m.toolMesh.userData); return m.ck=o; }
 function crowdThings(){ const C=CROWD;
   for(const m of C.list){ const K=crowdKit(m); if(!K.L.length) continue; const W=m.cw, L=m.rig.pl, p=m.rig.g.position, f=m.rig.g.rotation.y/2, t=W.tip/2, cy=Math.cos(f), sy=Math.sin(f), cx=Math.cos(t), sx=Math.sin(t);
     _cwP.compose(p,_cwQ.set(cy*sx,sy*cx,-sy*sx,cy*cx),_cwS.set(L.sc,L.sc,L.sc)); let was=null;
     for(const q of K.L){ if(q.bone!==was){ was=q.bone; const H=W.S.hold[was]; crowdBone(W.S,W.a,W.b,W.k,H.b,_cwB).premultiply(_cwP).multiply(H.M).scale(_cwS.set(1/0.92,1/0.92,1/0.92)); }   // (what they carry is their size, as makeModelRig's hands have it)
-     
-      gearAdd(W.L>0?q.lo:q.x,q.k,_cwT.multiplyMatrices(_cwB,q.M)); } } }
+      let B=_cwB; if(q.hang){ const h=_cwH.copy(_cwP).scale(_cwS).elements, b=_cwB.elements; h[12]=b[12]; h[13]=b[13]; h[14]=b[14]; B=_cwH; }   // (by its handle, straight down)
+      _cwT.multiplyMatrices(B,q.M); if(q.rest!==undefined) _cwT.multiply(_cwX.makeRotationX(armMix(q.rest,W.clip,W.prev,W.w,W.st>=0?W.sk:0)));
+      let x=q.x, lo=q.lo; if(q.bow){ const d=armDraw(W.clip,W.st>=0?W.hit:null,W.st), e=CROWD_BOW[d]||(CROWD_BOW[d]=(x=>[x,crowdLow(x)])(armMesh('bow'+d))); x=e[0]; lo=e[1]; }
+      gearAdd(W.L>0?lo:x,q.k,_cwT); } } }
