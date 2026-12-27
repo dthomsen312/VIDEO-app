@@ -1,16 +1,18 @@
 # Real furniture (edits152): models from Poly Haven (CC0) and a few made here from their pictures (a plain bed, pillows, a rug), each slimmed
 # to a few hundred or thousand triangles, its carving kept in a picture of slopes, its soft shade in its colours, all on one sheet.
-# Run: <python with bpy, numpy, pillow> -I art-tools/furniture.py <folder of models, one folder each> <folder of surface pictures, made by furniture_tex.py> <out>
+# Run: <python with bpy, numpy, pillow> -I art-tools/furniture.py <folder of models, one folder each> <folder of surface pictures, made by furniture_tex.py> <out> [name,name…|all] [<an earlier out>]
+#   with names and an earlier out only those pieces are made again, the rest are taken from it (tiles.json says where they lay)
 # Out: furn.webp (colours), furnn.jpg (slopes in r and g, b: how much it shines), furn.bin (shapes), furn.json (what is where in both)
 import bpy,bmesh,sys,os,math,json,struct
 import numpy as np
 from PIL import Image
 from mathutils import Vector,noise
-SRC,TEX,OUT=sys.argv[1:4]; ONLY=sys.argv[4].split(',') if len(sys.argv)>4 else None
+SRC,TEX,OUT=sys.argv[1:4]; ONLY=sys.argv[4].split(',') if len(sys.argv)>4 and sys.argv[4]!='all' else None; WAS=sys.argv[5] if len(sys.argv)>5 else None
 os.makedirs(OUT,exist_ok=True)
 W,H=2048,4096
 # name: model, triangles, tile (w,h), which of its parts (None: all); turned: made round from the model's own outline; tub: a hollow, tapered box;
-# flat: only what lies in one plane is joined up (boards stay flat)
+# flat: only what lies in one plane is joined up (boards stay flat); cut: turned only up to that share of its height; kind 1: tinted by the game;
+# reach: how far over the slim shape the fine one is looked for, and how deep (shares of its size); tone: its colours times this (dark woods lifted, reds and oranges calmed)
 ITEMS=dict(
  gbed=dict(m='GothicBed_01',t=3600,s=(1024,1024)),
  bed=dict(made='bed',t=2600,s=(1024,1024)),
@@ -34,7 +36,7 @@ ITEMS=dict(
  wheel=dict(m='spinning_wheel_01',t=2600,s=(512,512)),
  books=dict(m='book_encyclopedia_set_01',t=600,s=(256,256),parts=('book01','book02','book03','book04','book05','book06','book07')),
  goblet=dict(m='brass_goblets',t=560,turned=18,s=(128,256),parts=('goblet_01',)),
- bowl=dict(m='wooden_bowl_02',t=240,s=(128,128)),
+ bowl=dict(m='wooden_bowl_02',t=600,turned=18,rings=7,cut=0.62,s=(128,128)),
  plate=dict(m='carved_wooden_plate',t=180,s=(128,128)),
  pot=dict(m='brass_pot_01',t=520,s=(256,256)),
  pan=dict(m='brass_pot_02',t=420,s=(256,256)),
@@ -43,7 +45,17 @@ ITEMS=dict(
  shield=dict(m='kite_shield',t=700,s=(256,512)),
  pillow=dict(made='pillow',t=420,s=(256,256)),
  rug=dict(made='rug',t=900,s=(512,512)),
+ crock=dict(m='ceramic_pot',t=520,s=(256,256)),
+ jar=dict(m='ceramic_vase_02',t=300,s=(256,256),kind=1,reach=(0.05,0.12)),
+ jug=dict(m='ceramic_vase_04',t=420,s=(256,256),kind=1,reach=(0.04,0.10)),
+ onion=dict(m='yellow_onion',t=110,s=(128,128),reach=(0.09,0.20)),
+ apple=dict(m='food_apple_01',t=110,s=(128,128),reach=(0.09,0.20)),
+ herbs=dict(paint='herbs',s=(64,64)),
 )
+TONE=dict(gbed=(1.5,1.6,1.6),press=(1.35,1.45,1.5),drawers=(1.4,1.6,1.7),round=(1.35,1.7,1.7),chair=(1.6,1.6,1.6),rocker=(1.35,1.6,1.7),wheel=(1.35,1.4,1.4),books=(1.2,1.2,1.2),settle=(1.15,1.4,1.35),
+ table=(1.0,1.02,1.45),desk=(0.88,0.98,1.15),bowl=(0.85,1.0,1.3))
+# stains as wide as a hand made a table top look painted: (how much of what is wider than `s` texels is evened out, how far its colour goes to a plain oak's)
+CALM=dict(table=(0.78,0.6,15))
 S=bpy.context.scene
 def wipe():
     bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.use_denoising=False; s.cycles.device='CPU'; s.render.bake.margin=6
@@ -64,8 +76,8 @@ def slim(o,t):
     if n>t:
         m=o.modifiers.new('d','DECIMATE'); m.ratio=t/n; m.use_collapse_triangulate=True; bpy.ops.object.modifier_apply(modifier=m.name)
     return o
-def turned(hi,P,seg,cup):   # a shape turned on a lathe: the model's widest place at each height, a barrel's head let in below its rim, a cup hollow
-    c=(P.min(0)+P.max(0))/2; z0,z1=P[:,2].min(),P[:,2].max(); H=z1-z0; rad=np.hypot(P[:,0]-c[0],P[:,1]-c[1]); R=rad.max(); q=[]; lv=np.linspace(0,1,15 if cup else 11)
+def turned(hi,P,seg,cup,cut=1.0,rings=None):   # a shape turned on a lathe: the model's widest place at each height, a barrel's head let in below its rim, a cup hollow
+    c=(P.min(0)+P.max(0))/2; z0,z1=P[:,2].min(),P[:,2].min()+cut*(P[:,2].max()-P[:,2].min()); H=z1-z0; rad=np.hypot(P[:,0]-c[0],P[:,1]-c[1]); R=rad.max(); q=[]; lv=np.linspace(0,1,rings or (15 if cup else 11))
     for t in lv:
         m=np.abs(P[:,2]-(z0+t*H))<H*0.035; q.append((float(np.percentile(rad[m],99)) if m.any() else 0.02*R,float(z0+t*H)))
     hit,at,_,_=hi.ray_cast(Vector((c[0]+0.05*R,c[1],z1+H)),Vector((0,0,-1))); k=float(at.z) if hit else z0+0.9*H; top=q[-1][0]; prof=[(0.0,z0)]+q+[(top*0.93,z1)]
@@ -180,7 +192,7 @@ def one(name,I):
             for o in obs:
                 if 'door' in o.name: o.rotation_mode='XYZ'; o.rotation_euler=(o.rotation_euler[0],o.rotation_euler[1],0)
         for o in obs:
-            a=o.data.attributes.new('kind','INT','FACE'); a.data.foreach_set('value',[0]*len(o.data.polygons))
+            a=o.data.attributes.new('kind','INT','FACE'); a.data.foreach_set('value',[I.get('kind',0)]*len(o.data.polygons))
     for o in obs: o.data.materials[0] if o.data.materials else None
     hi=join(obs,'hi'); P=np.empty(len(hi.data.vertices)*3); hi.data.vertices.foreach_get('co',P); P=P.reshape(-1,3); mn,mx=P.min(0),P.max(0); size=float((mx-mn).max())
     if name in('gbed',):   # its cover is cloth: every face paler than the wood
@@ -190,19 +202,20 @@ def one(name,I):
     lo=hi.copy(); lo.data=hi.data.copy(); bpy.context.scene.collection.objects.link(lo); lo.name='lo'; lo.data.materials.clear()
     while lo.data.uv_layers: lo.data.uv_layers.remove(lo.data.uv_layers[0])
     if I.get('turned') or I.get('tub'):
-        v,f=turned(hi,P,I['turned'],name=='goblet') if I.get('turned') else tub(P); bpy.data.objects.remove(lo); d=bpy.data.meshes.new('lo'); d.from_pydata(v,[],f); d.update(); lo=bpy.data.objects.new('lo',d); bpy.context.scene.collection.objects.link(lo); only(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+        v,f=turned(hi,P,I['turned'],name in('goblet','bowl'),I.get('cut',1.0),I.get('rings')) if I.get('turned') else tub(P); bpy.data.objects.remove(lo); d=bpy.data.meshes.new('lo'); d.from_pydata(v,[],f); d.update(); lo=bpy.data.objects.new('lo',d); bpy.context.scene.collection.objects.link(lo); only(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
     elif I.get('flat'):
         only(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=2e-5); bpy.ops.mesh.dissolve_limited(angle_limit=math.radians(1.5)); bpy.ops.object.mode_set(mode='OBJECT'); print(name,'flat',tris(lo)); slim(lo,I['t'])
     else: slim(lo,I['t'])
     only(lo); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(24 if I.get('flat') else 42)); lo.data.uv_layers.new(name='uv')
     w,h=I['s']; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60),island_margin=3.0/min(w,h),area_weight=0.0,correct_aspect=False,scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin_method='FRACTION',margin=3.0/min(w,h),rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
     bm=bpy.data.materials.new('bake'); bm.use_nodes=True; lo.data.materials.append(bm); node=bm.node_tree.nodes.new('ShaderNodeTexImage'); bm.node_tree.nodes.active=node
+    far=I.get('reach') or ((0.03,0.07) if I.get('turned') or I.get('tub') else (0.012,0.03))
     def bake(kind,samples,**k):
-        im=bpy.data.images.new('b',w,h,float_buffer=True); im.colorspace_settings.name='Non-Color' if kind!='EMIT' else 'Linear Rec.709'; node.image=im; bpy.context.scene.cycles.samples=samples; only(hi,lo); bpy.ops.object.bake(type=kind,use_selected_to_active=True,cage_extrusion=size*(0.03 if I.get('turned') or I.get('tub') else 0.012),max_ray_distance=size*(0.07 if I.get('turned') or I.get('tub') else 0.03),margin=6,**k); a=np.array(im.pixels[:]).reshape(h,w,4)[::-1]; return a
+        im=bpy.data.images.new('b',w,h,float_buffer=True); im.colorspace_settings.name='Non-Color' if kind!='EMIT' else 'Linear Rec.709'; node.image=im; bpy.context.scene.cycles.samples=samples; only(hi,lo); bpy.ops.object.bake(type=kind,use_selected_to_active=True,cage_extrusion=size*far[0],max_ray_distance=size*far[1],margin=6,**k); a=np.array(im.pixels[:]).reshape(h,w,4)[::-1]; return a
     back=[rewire(m,'col') for m in hi.data.materials]; col=bake('EMIT',4)[...,:3]; [b() for b in back]
     back=[rewire(m,'met') for m in hi.data.materials]; met=bake('EMIT',4)[...,0]; [b() for b in back]
     nor=bake('NORMAL',4,normal_space='TANGENT')[...,:3]
-    if name not in('lantern','hanging','goblet','bowl','plate','pillow','rug','candle'): bpy.ops.mesh.primitive_plane_add(size=6,location=(0,0,float(mn[2])-0.002)); fl=bpy.context.object
+    if name not in('lantern','hanging','goblet','bowl','plate','pillow','rug','candle','onion','apple'): bpy.ops.mesh.primitive_plane_add(size=6,location=(0,0,float(mn[2])-0.002)); fl=bpy.context.object
     ao=bake('AO',96)[...,0]
     def shape(o):   # one corner for each place, slope and spot on the sheet that differ
         d=o.data; d.calc_loop_triangles(); uv=d.uv_layers.active.data; nm=d.corner_normals; kd=d.attributes.get('kind'); V={}; vl=[]; ix=[]
@@ -214,6 +227,29 @@ def one(name,I):
                 ix.append(i)
         return np.array(vl,dtype=np.float64),np.array(ix,dtype=np.uint16)
     return dict(col=col,nor=nor,ao=ao,met=met,shape=shape(lo))
+def painted(name,I):   # drawn here, no model: a bunch of herbs tied with twine and hung to dry, its leaves of a few shades (kind 1: the game gives the herb its colour)
+    w,h=I['s']; R=np.random.default_rng(7); col=np.ones((h,w,3)); t=np.linspace(0,1,h)[:,None]; V=[]; X=[]
+    for c in range(8):   # a strip each: 0 the twine, 1 the stalks, 2..7 leaves, darkest first; each dark at its foot, a pale rib down its middle
+        a=np.linspace(-1,1,w//8)[None,:]; b=np.array([(0.42,0.31,0.17),(0.40,0.37,0.24)][c] if c<2 else (1,1,1))*(1 if c<2 else 0.26+0.075*c); g=(0.75+0.25*np.sin(t*40+a*3)) if c==0 else (0.45+0.55*t**0.7)*(1-0.12*np.abs(a))+0.10*np.exp(-(a*5)**2)*(c>1)
+        col[:,c*(w//8):(c+1)*(w//8)]=(b[None,None,:]*np.broadcast_to(g,(h,w//8))[...,None])**2.2*1.25
+    def add(P,N,UV,F,k): o=len(V); V.extend((*p,*n,*u,k) for p,n,u in zip(P,N,UV)); X.extend(o+i for f in F for i in f)
+    def tube(A,ra,strip,k):   # three-sided, along the points A
+        A=[np.array(p,float) for p in A]; P=[];N=[];U=[];F=[]
+        for i,p in enumerate(A):
+            d=A[min(i+1,len(A)-1)]-A[max(i-1,0)]; d/=np.linalg.norm(d); q=np.cross(d,(0.3,0.1,0.95) if abs(d[1])>0.5 else (0,1,0)); q/=np.linalg.norm(q); e=np.cross(d,q)
+            for j in range(3): b=j*2.0944; n=q*math.cos(b)+e*math.sin(b); P.append(p+n*ra[i]); N.append(n); U.append(((strip+0.25+0.25*j)/8,0.03+0.94*i/(len(A)-1)))
+        for i in range(len(A)-1):
+            for j in range(3): a=i*3+j; b=i*3+(j+1)%3; F+=[(a,b,b+3),(a,b+3,a+3)]
+        add(P,N,U,[f if np.dot(np.cross(P[f[1]]-P[f[0]],P[f[2]]-P[f[0]]),N[f[0]]+N[f[1]]+N[f[2]])>0 else f[::-1] for f in F],k)
+    tube([(0,0.62,0),(0,0.40,0)],[0.004,0.004],0,0); tube([(0.0,0.445,0),(0.0,0.405,0)],[0.021,0.021],0,0)
+    for n in range(17):
+        a=n*2.39996; q=math.sqrt((n+0.5)/17); L=0.36+0.05*R.random(); o=np.array((math.cos(a),0,math.sin(a))); top=o*0.010*q+np.array((0,0.47+0.02*R.random(),0)); tie=o*0.012*q+np.array((0,0.425,0)); sp=0.105*q+0.012
+        S0=[top,tie,tie+o*sp*0.45+np.array((0,-L*0.45,0)),tie+o*sp*1.05+np.array((0,-L,0))]; tube(S0,[0.0028,0.0032,0.0024,0.0012],1,1)
+        for m in range(8):   # leaves in turn round the stalk, a little longer toward the middle
+            f=0.24+0.76*(m+R.random()*0.6)/8; p=tie+o*sp*(f**1.15)+np.array((0,-L*f,0)); b=a+m*2.4+R.random(); d=np.array((math.cos(b)*0.72,-0.70,math.sin(b)*0.72)); d/=np.linalg.norm(d); l=0.060*(0.75+0.5*math.sin(f*math.pi))*(0.85+0.3*R.random()); q2=np.cross(d,(0,1,0)); q2/=np.linalg.norm(q2); up=np.cross(q2,d); up*=np.sign(up[1]) or 1
+            wd=l*0.17; P=[p,p+d*l*0.45+q2*wd-up*wd*0.35,p+d*l-up*l*0.10,p+d*l*0.45-q2*wd-up*wd*0.35]; c=2+min(5,int((0.35*R.random()+0.65*q*(0.4+0.6*f))*6)); U=[((c+0.5)/8,0.02),((c+0.94)/8,0.5),((c+0.5)/8,0.98),((c+0.06)/8,0.5)]
+            for sd in (1,-1): F=[(0,1,2),(0,2,3)]; nn=np.cross(P[1]-P[0],P[2]-P[0]); fl=(np.dot(nn,up*sd)>0); add([v+up*sd*0.0004 for v in P],[up*sd]*4,U,[x if fl else x[::-1] for x in F],1)
+    v=np.array(V,dtype=np.float64); one=np.ones((h,w)); return dict(col=col,nor=np.dstack([one*0.50196,one*0.50196,one]),ao=one,met=one*0,shape=(v,np.array(X,dtype=np.uint16)))
 def srgb(x): x=np.clip(x,0,1); return np.where(x<0.0031308,x*12.92,1.055*x**(1/2.4)-0.055)
 # ---- the sheet: rows of tiles, the tallest first
 def place(items):
@@ -224,14 +260,29 @@ def place(items):
         if fh>h: free.append((x,y+h,fw,fh-h))
     return at
 def main():
-    items={k:v for k,v in ITEMS.items() if not ONLY or k in ONLY}; at=place(ITEMS); C=np.zeros((H,W,3),np.uint8); N=np.zeros((H,W,3),np.uint8); N[...]=(128,128,0); J={}; B=bytearray(); used=0
-    for k,I in items.items():
-        r=one(k,I); x,y,w,h=at[k]; ao=np.clip(r['ao'],0,1)[...,None]; ao=0.42+0.58*ao**1.1
+    at=place(ITEMS); C=np.zeros((H,W,3),np.uint8); N=np.zeros((H,W,3),np.uint8); N[...]=(128,128,0); J={}; B=bytearray(); used=0; N2=np.zeros((H//2,W//2,3),np.uint8); N2[...]=(128,128,0); half=lambda k:tuple(v//2 for v in at[k])
+    if WAS: was=json.load(open(os.path.join(WAS,'furn.json')))['items']; wt=json.load(open(os.path.join(WAS,'tiles.json'))); wc=np.array(Image.open(os.path.join(WAS,'furn.png')).convert('RGB')); wn=np.array(Image.open(os.path.join(WAS,'furnn.jpg')).convert('RGB')); wb=open(os.path.join(WAS,'furn.bin'),'rb').read()
+    for k,I in ITEMS.items():
+        if ONLY and k not in ONLY:
+            if not WAS or k not in was: continue
+            a,b,w,h=wt[k]; x,y,_,_=at[k]; q=was[k]; used=max(used,y+h); C[y:y+h,x:x+w]=wc[b:b+h,a:a+w]; N2[y//2:(y+h)//2,x//2:(x+w)//2]=wn[b//2:(b+h)//2,a//2:(a+w)//2]; rec=np.frombuffer(wb,dtype=[('p','<u2',3),('k','<u2'),('n','i1',4),('u','<u2',2)],count=q['n'],offset=q['o']).copy(); u=rec['u'].astype(np.float64)/65535; u[:,0]+=(x-a)/W; u[:,1]+=(y-b)/H; rec['u']=np.round(np.clip(u,0,1)*65535).astype(np.uint16)
+            while len(B)%4: B.append(0)
+            o=len(B); B+=rec.tobytes(); o2=len(B); B+=wb[q['i']:q['i']+q['c']*2]; J[k]=dict(q,o=o,i=o2); continue
+        r=painted(k,I) if 'paint' in I else one(k,I); x,y,w,h=at[k]; ao=np.clip(r['ao'],0,1)[...,None]; ao=0.42+0.58*ao**1.1
         C[y:y+h,x:x+w]=(srgb(r['col']*ao)*255+0.5).astype(np.uint8); n=r['nor']; N[y:y+h,x:x+w,0]=np.clip(n[...,0]*255+0.5,0,255); N[y:y+h,x:x+w,1]=np.clip(n[...,1]*255+0.5,0,255); N[y:y+h,x:x+w,2]=np.clip(r['met']*255,0,255); used=max(used,y+h)
         V,ix=r['shape']; mn=V[:,:3].min(0); mx=V[:,:3].max(0); sz=np.maximum(mx-mn,1e-4); q=np.round((V[:,:3]-mn)/sz*65535).astype(np.uint16); nn=V[:,3:6]/np.maximum(np.linalg.norm(V[:,3:6],axis=1,keepdims=True),1e-6); uv=np.stack([(x+V[:,6]*w)/W,(y+V[:,7]*h)/H],1)
         rec=np.zeros(len(V),dtype=[('p','<u2',3),('k','<u2'),('n','i1',4),('u','<u2',2)]); rec['p']=q; rec['k']=V[:,8].astype(np.uint16); rec['n'][:,:3]=np.round(nn*127).astype(np.int8); rec['u']=np.round(np.clip(uv,0,1)*65535).astype(np.uint16)
         while len(B)%4: B.append(0)
         o=len(B); B+=rec.tobytes(); o2=len(B); B+=ix.astype('<u2').tobytes(); J[k]=dict(o=o,n=len(V),i=o2,c=len(ix),mn=[round(float(v),4) for v in mn],sz=[round(float(v),4) for v in sz])
         print(k,len(ix)//3,'tris',len(V),'corners; size',J[k]['sz'],flush=True)
-    H2=int(math.ceil(used/256)*256); Image.fromarray(C[:H2]).save(os.path.join(OUT,'furn.webp'),quality=86,method=6); Image.fromarray(C[:H2]).save(os.path.join(OUT,'furn.png')); Image.fromarray(N[:H2]).resize((W//2,H2//2),Image.BOX).save(os.path.join(OUT,'furnn.jpg'),quality=88,subsampling=0); open(os.path.join(OUT,'furn.bin'),'wb').write(B); json.dump(dict(w=W,h=H2,full=H,items=J),open(os.path.join(OUT,'furn.json'),'w'),separators=(',',':')); print('sheet',W,H2,'shapes',len(B))
+        X,Y,w2,h2=half(k); N2[Y:Y+h2,X:X+w2]=np.array(Image.fromarray(N[y:y+h,x:x+w]).resize((w2,h2),Image.BOX))
+    H2=int(math.ceil(used/256)*256); Image.fromarray(C[:H2]).save(os.path.join(OUT,'furn.png')); json.dump(at,open(os.path.join(OUT,'tiles.json'),'w')); D=C[:H2].astype(np.float32)
+    for k,g in TONE.items():
+        if k in J: x,y,w,h=at[k]; D[y:y+h,x:x+w]=np.minimum(255,D[y:y+h,x:x+w]*np.array(g)/(1+(np.array(g)-1)*(D[y:y+h,x:x+w]/255)))   # (what is pale already stays below white)
+    for k,(e,t,s) in CALM.items():
+        if k in J:
+            from scipy.ndimage import gaussian_filter as G
+            x,y,w,h=at[k]; q=D[y:y+h,x:x+w]; m=(q.max(2)>10).astype(np.float32); g=lambda a:G(a*m,s)/np.maximum(G(m,s),1e-3); L=q@np.array([0.3,0.59,0.11],np.float32); mean=float((L*m).sum()/m.sum())
+            u=np.clip(mean/np.maximum(g(L),4),0.4,2.2)**e; edge=np.clip(g(L)/mean,0,1); u=np.where(edge<0.55,np.minimum(u,1.15),u); q=q*u[...,None]; L=q@np.array([0.3,0.59,0.11],np.float32); D[y:y+h,x:x+w]=np.clip(q+(L[...,None]*np.array([1.34,0.95,0.62],np.float32)-q)*t,0,255)
+    Image.fromarray((D+0.5).astype(np.uint8)).save(os.path.join(OUT,'furn.webp'),quality=86,method=6); Image.fromarray(N2[:H2//2]).save(os.path.join(OUT,'furnn.jpg'),quality=88,subsampling=0); open(os.path.join(OUT,'furn.bin'),'wb').write(B); json.dump(dict(w=W,h=H2,full=H,items=J),open(os.path.join(OUT,'furn.json'),'w'),separators=(',',':')); print('sheet',W,H2,'shapes',len(B))
 main()

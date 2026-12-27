@@ -1620,3 +1620,19 @@ of the code you are about to touch; add one for each new edits file.
   size (18 to 28 steps), so shafts stand between trees, by towers and through windows; it is laid on in `postFinal` as far as there is shade about it
   (`LOOK.beam`), at every drawing size. It takes the place of the old rays, which cost eighteen reads a dot and showed only at the largest sizes.
   Nothing is drawn while neither light shows. The dots' order in the corner shade held six of sixteen places twice and six never, which left blotches: `BAY` has each once.
+- `edits152.py` is the furniture (27 December, with six pictures: "find a good packet for internal furniture ... make sure that these things don't clip
+  anymore", "the chimney that clips through the ceiling, the chest that doesn't open right"). `art-tools/furniture.py` takes CC0 models from Poly Haven,
+  slims them (Blender's Python module), works out each one's own shade and lays them all on one sheet: `furn.webp`, `furnn.jpg` (light and bumps), `furn.bin`
+  (shapes), `furn.json` (37 kinds, their sizes). Run it for one piece with the last run's folder as the last argument; the rest are copied.
+  `furn.js`: `furnMain(h)` lists a home's large pieces (bed, wardrobe, table, chairs, chest and lid, shelves), `homeFurn(h)` adds the small ones at the
+  first place of several that is clear; both are worked out from the house, never saved. Sizes are constants (`FSZ`), so a town's bumps do not wait for the
+  art; a test holds them to `furn.json`. Everything that needs a place asks the list: bumps (`furnBumps`, marked `fx`), stations, seats and beds
+  (`homeSt`), windows (`homeWins`: no window behind a stair, a loom or the mantel), and shade on the floor.
+  Pieces are drawn as copies of one shape a kind (`furnTick`), only for your own home and for homes whose room you can see through the door.
+  A chest is hollow, its lid a piece of its own turning on its back edge (`LID_OPEN`), at home and in the wild.
+  The hearth is a recess with logs, ash and embers (`hearthParts`), flames of `fire.js` in the four nearest (`hearthFires`); its chimney breast runs through
+  every storey to the roof.
+  Someone asleep lies under a quilt made from the bed's own blanket (`coverShape`: its cloth cut finer and raised over a body), the figure's covered
+  parts drawn in (`bedRig`), hat, apron and load off (bones of their own now). Children have no bed yet.
+  Corners: the shade painted indoors and the one the picture works out lay on top of each other; `uShade` shares it out. The picture's own (`fxAO`) reads
+  each depth at the middle of its dot and evens out along the surface, so walls seen at a slant have no stripes.

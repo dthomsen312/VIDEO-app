@@ -33,7 +33,7 @@ function woodPart(p0,g,m,sf){
   side(1,z[c]); side(2,z[b]); side(3,half);
   // an end: rings, but a tub's lid is boards and the end of something wide shows as a side, its grain the longer way
   const wm=Math.max(z[b],z[c]), rings=log||(wm<=0.45&&!tub), swap=!rings&&!turned&&z[c]>z[b], k=turned||log?0.97:0.62, ou=turned||log?0:((sd%5)-2)*0.04, ov=turned||log?0:((sd%7)-3)*0.03;
-  if(rings) S[0]=2+(3*4096+2*512+2*64+sd)/32768; else if(turned) set(0,0,z[b],Math.max(2,Math.round(z[c]/0.2)),sd); else set(0,1,Math.max(z[b],z[c]),Math.min(z[b],z[c]),sd);
+  if(rings) S[0]=2+(3*4096+2*512+(log?2:3)*64+sd)/32768; else if(turned) set(0,0,z[b],Math.max(2,Math.round(z[c]/0.2)),sd); else set(0,1,Math.max(z[b],z[c]),Math.min(z[b],z[c]),sd);
   const F=L.f, A=L.u, C=L.v, WS=W.s, WU=W.u, WV=W.v;
   for(let i=0;i<n;i++){ const f=F[i]; let u, v; WS[i]=S[f];
     if(f===0){ if(rings){ u=(0.5+ou+(A[i]-0.5)*z[b]/wm*k)*256; v=(0.5+ov+(C[i]-0.5)*z[c]/wm*k)*256; } else if(swap){ u=C[i]*U[0]; v=A[i]*V[0]; } else { u=A[i]*U[0]; v=C[i]*V[0]; } }

@@ -23,7 +23,7 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `hill25.js` hillside villages: where a village may stand on a slope, its ground, and the level pads cut for its homes.
 - `caves23.js` caves. `theft.js` home chests, witnesses, guards. `beast.js` animals. `pouch.js` the pouch you drop when you die.
 - `climb.js` your place in the world: points, seven steps, how people greet you. `shops.js` shops you buy, stock and grow.
-- `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
+- `furn.js` a home's furniture: what stands where, how it is drawn, the hearth, someone asleep. `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
   `flow.js` the rivers' current round the camera, for the water's ripples. `ground.glsl` what the ground looks like, near and far, `leaf.glsl` leaves,
   `farland.js` the land past the loaded squares, out to the horizon. `surface.glsl` what walls, tiles, brick and timber look like
   close to, `wood.js`, `wood.glsl` timber laid by the piece, `fire.js` flames and sparks, `bits.js` the chips, sparks and dust a blow throws up. `clouds.glsl`, `clouds.js` the clouds,
@@ -69,11 +69,11 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - economy, workers, settlers, building: newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
     timespeed, pasture, bakery, content, shops, nowait; online pasture, content, shops.
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
-  - towns, houses, walls, gates: houses, nearby, realm, gates, grow, start, route, wallroad; walljob and wallcull for the walls; online towns.
+  - towns, houses, walls, gates: houses, furniture, nearby, realm, gates, grow, start, route, wallroad; walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging and what grows on the ground: dig, death, teach, land, river, hill, grass, ground; online dig.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
-    sharp, glthin, peoplegear, surfaces, photos, air, landlook, sky, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md).
+    sharp, glthin, peoplegear, surfaces, photos, air, landlook, sky, furniture, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md).
   - teaching, menus, the path: teach, ladder, nowait, solo, stations; `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,
@@ -88,5 +88,5 @@ loading it keep their pictures). Build and test first.
 
 ## Art
 All free CC0: Quaternius (people, plants, animals, some surfaces), and photographs from Poly Haven and ambientCG (`art-tools/photos.py`: stone, lime,
-tiles, timber, bark, cloth), baked by the scripts in `art-tools/`.
+tiles, timber, bark, cloth) and its furniture (`art-tools/furniture.py`, `furniture_tex.py`), baked by the scripts in `art-tools/`.
 `art-tools/beasts.py` turns the models in `animals/` into `public/art/beasts.json`.
