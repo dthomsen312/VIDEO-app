@@ -88,7 +88,7 @@ function winGone(h,o,own){ const C=SEE.cutN.value; if(h!==own) return h.hid===C.
   if(!(SEE.cutY.value<1e5)||SEE.cut.value!==h.hid) return false; const A=SEE.a.value, B=SEE.b.value, x=A.x-B.x, z=A.z-B.z, l=Math.hypot(x,z)||1, cs=Math.cos(h.ry), sn=Math.sin(h.ry), dx=(x*cs-z*sn)/l, dz=(x*sn+z*cs)/l; return (o.f===0?dz:o.f===1?-dz:o.f===2?-dx:dx)>0.2; }
 // the homes near the camera, nearest first (the light of their rooms on what is in them), and every pane near enough to be glass, the farthest drawn first
 const WINL={N:[],P:[],pool:[],v:[]}, winFar=(a,b)=>b.d-a.d, winNear=(a,b)=>a[0]-b[0];
-function winsTick(dt){ const W=WINS, P=camera.position; W.t-=dt||0; { const k=smooth(0.25,0.75,PAINTU.night.value); W.lamp.value.set(1.0,0.60,0.27).multiplyScalar(0.10+2.5*k); if(scene.fog) WIN_MAT.uniforms.uRim.value.copy(scene.fog.color); }
+function winsTick(dt){ const W=WINS, P=camera.position; W.t-=dt||0; SEE.fill.value.set(0.22,0.17,0.11).multiplyScalar(0.3+0.7*DAYK); { const k=smooth(0.25,0.75,PAINTU.night.value); W.lamp.value.set(1.0,0.60,0.27).multiplyScalar(0.10+2.5*k); if(scene.fog) WIN_MAT.uniforms.uRim.value.copy(scene.fog.color); }
   const own=running&&player&&!BM.open?player.inHouse:null, key=own?own.hid*8+(SEE.cutY.value<1e5?Math.round(Math.atan2(P.x-player.x,P.z-player.z)*8):0)+hidU.value*0.1+roofU.value*0.01+SEE.cutN.value.x*0.001:0;
   if(W.mesh&&W.t>0&&key===W.key&&P.distanceToSquared(W.p)<0.3) return; if(!W.mesh) winsInit(); W.t=0.5; W.key=key; W.p.copy(P);
   const N=WINL.N, L=WINL.P, c=running&&player&&!BM.open&&CITIES.length?cityOf(P.x,P.z,24):null, y2=W.near.value.y+0.6; N.length=L.length=0;

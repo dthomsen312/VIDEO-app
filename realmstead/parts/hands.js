@@ -1,31 +1,32 @@
 // ---- your own hands, seen through your own eyes ----
 // The arms of the figure others see you as, worked out each frame to hold what you hold: where the fist is and how it is turned comes from a few
 // poses (`HAND_POSE`, metres from the eye: x to the left, y up, z ahead; what is held lies along its own z, its edge at -y), and elbow and
-// shoulder follow. They are drawn a third as far off as they are (`near`): the same picture, but nearer than any wall you can stand against. Their
+// shoulder follow. The picture's depth has them 0.1 to 0.24 m off, however far they reach (`near`: a plane through depth, so faces still cut each other
+// rightly): nearer than any wall you can stand against, and cut off by the lens only 0.1 m from it, where nothing of them is on the screen. Their
 // shade is taken 0.7 m toward the sun, clear of your own body, which casts your shadow though it is not drawn (SHP.me).
-const HANDS={on:true,g:null,body:null,of:null,arms:[],tools:{},tool:null,name:'',k:0,t:-1,sw:0,kind:'',keys:null,n:0,ph:0,sp:0,run:0,amp:0,yaw:0,pit:0,sx:0,sy:0,dip:0,fall:0,px:0,pz:0,air:false,still:false,warm:false,lens:{value:1},near:{value:0.35},SC:0.92,uv:[0,0]};
+const HANDS={on:true,g:null,body:null,of:null,arms:[],tools:{},tool:null,name:'',k:0,t:-1,sw:0,kind:'',keys:null,n:0,ph:0,sp:0,run:0,amp:0,yaw:0,pit:0,sx:0,sy:0,dip:0,fall:0,px:0,pz:0,air:false,still:false,warm:false,lens:{value:1},near:{value:new THREE.Vector2(0.173,0.1173)},SC:0.92,uv:[0,0]};
 // at rest, running, and in a blow: [seconds, fist x,y,z, along what is held x,y,z, from the fist toward the wrist x,y,z]
 const HAND_REST={
   hatchet:[-0.24,-0.25,0.44, 0.16,0.92,0.36, -0.1,0.33,-0.94],
   pickaxe:[-0.24,-0.26,0.44, 0.16,0.90,0.40, -0.1,0.36,-0.93],
   sword:[-0.25,-0.26,0.44, 0.20,0.90,0.38, -0.2,0.36,-0.9],
-  shovel:[-0.17,-0.27,0.30, 0.34,-0.10,0.93, -0.4,0.85,-0.35],
+  shovel:[-0.20,-0.26,0.32, 0.55,0.16,0.80, 0.4,-0.85,0.2],
   hand:[-0.24,-0.62,0.26, 0.3,0.95,0, 0,0,-1] };
 const HAND_RUN={
   hatchet:[-0.25,-0.31,0.40, 0.45,0.72,0.52, -0.3,0.55,-0.78],
   pickaxe:[-0.25,-0.32,0.40, 0.45,0.70,0.55, -0.3,0.55,-0.78],
   sword:[-0.27,-0.32,0.38, 0.62,0.62,0.48, -0.4,0.6,-0.7],
-  shovel:[-0.19,-0.31,0.28, 0.55,0.10,0.83, -0.4,0.85,-0.35] };
+  shovel:[-0.21,-0.31,0.30, 0.66,0.28,0.70, 0.4,-0.85,0.35] };
 const HAND_BLOW={
   hatchet:[[0.05,-0.21,-0.07,0.33, 0.04,0.80,-0.60, -0.1,-0.6,-0.79],[0.11,-0.09,-0.15,0.55, 0.24,0.36,0.90, -0.15,0.92,-0.36],[0.17,-0.09,-0.17,0.54, 0.24,0.30,0.92, -0.15,0.92,-0.34],[0.41]],
   pickaxe:[[0.06,-0.19,-0.03,0.32, 0.03,0.72,-0.69, -0.1,-0.69,-0.71],[0.12,-0.09,-0.16,0.55, 0.22,0.34,0.91, -0.15,0.92,-0.34],[0.18,-0.09,-0.18,0.54, 0.22,0.28,0.93, -0.15,0.93,-0.3],[0.41]],
   sword:[[0.05,-0.30,-0.09,0.36, -0.35,0.85,-0.38, -0.5,-0.4,-0.76],[0.10,-0.05,-0.16,0.55, 0.45,0.42,0.79, -0.75,0.62,0.1],[0.16,0.14,-0.28,0.46, 0.88,-0.10,0.46, -0.3,0.93,-0.2],[0.41]],
   back:[[0.06,0.10,-0.17,0.42, 0.86,0.46,-0.20, 0.35,-0.75,-0.55],[0.11,-0.06,-0.17,0.55, 0.12,0.40,0.91, 0.85,0.35,-0.3],[0.17,-0.29,-0.21,0.45, -0.72,0.22,0.66, 0.5,0.8,0.25],[0.41]],
-  shovel:[[0.09,-0.12,-0.30,0.40, 0.26,-0.42,0.87, -0.4,0.8,-0.2],[0.17,-0.13,-0.24,0.36, 0.30,0.05,0.95, -0.4,0.85,-0.35],[0.33]],
+  shovel:[[0.09,-0.13,-0.28,0.40, 0.15,0.12,0.98, 0.3,-0.8,-0.3],[0.18,-0.16,-0.21,0.36, 0.44,0.24,0.87, 0.35,-0.85,0.1],[0.33]],
   fist:[[0.08,-0.08,-0.14,0.56, 0.35,0.93,-0.1, 0.05,0.05,-1],[0.12,-0.08,-0.15,0.55, 0.35,0.93,-0.1, 0.05,0.05,-1],[0.36]],
   grab:[[0.10,-0.10,-0.18,0.56, 0.80,0.58,0.1, 0.1,0.25,-0.96],[0.20,-0.11,-0.20,0.52, 0.80,0.58,0.1, 0.1,0.25,-0.96],[0.41]] };
 // how far out along the haft the other hand holds it, and how that hand is turned
-const HAND_TWO={shovel:[0.36, 0.75,-0.1,-0.65]}, HAND_POLE=[-0.75,-0.65,-0.1];
+const HAND_TWO={shovel:[0.30, 0.75,-0.1,-0.65]}, HAND_POLE=[-0.75,-0.65,-0.1];
 const _haV=Array.from({length:9},()=>new THREE.Vector3()), _haQ=Array.from({length:7},()=>new THREE.Quaternion()), _haM=new THREE.Matrix4(), HAND_TURN=new THREE.Quaternion(0,1,0,0);
 function handTurn(z,y,out){ const Z=_haV[0].set(z[0],z[1],z[2]).normalize(), Y=_haV[1].set(y[0],y[1],y[2]); Y.addScaledVector(Z,-Y.dot(Z)).normalize(); const X=_haV[2].crossVectors(Y,Z); return out.setFromRotationMatrix(_haM.makeBasis(X,Y,Z)); }
 function handAt(a,i){ return {p:new THREE.Vector3(a[i],a[i+1],a[i+2]),q:handTurn(a.slice(i+3,i+6),a.slice(i+6,i+9),new THREE.Quaternion())}; }
@@ -33,24 +34,28 @@ function handPoses(){ const H=HANDS; H.rest={}; H.fast={}; H.blow={}; for(const 
   for(const k in HAND_BLOW) H.blow[k]=HAND_BLOW[k].map(a=>a.length>1?Object.assign(handAt(a,1),{t:a[0]}):{t:a[0]}); }
 // the same shading as on others' clothes and gear, lit by the place you stand in, drawn close (see above); opacity 0.36 tells the picture's gathering that it
 // is fixed to the lens (fxTAA)
-function handShader(sh){ sh.uniforms.uNear=HANDS.near; sh.uniforms.uSunD=TEXU.uSunD; sh.vertexShader='uniform float uNear;\nuniform vec3 uSunD;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\nworldPosition.xyz+=uSunD*0.7;\n#endif\ngl_Position=projectionMatrix*vec4(mvPosition.xyz*uNear,1.0);'); }
+function handShader(sh){ sh.uniforms.uNear=HANDS.near; sh.uniforms.uSunD=TEXU.uSunD; sh.vertexShader='uniform vec2 uNear;\nuniform vec3 uSunD;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\nworldPosition.xyz+=uSunD*0.7;\n#endif\ngl_Position.z=uNear.x*gl_Position.w-uNear.y;'); }
 function handMats(){ const H=HANDS; if(!H.toolMat){ const M=H.toolMat=toonMat({vertexColors:true,opacity:0.36}); M.onBeforeCompile=sh=>{ clayShader(sh); roomShader(sh); metalShader(sh); handShader(sh); }; M.customProgramCacheKey=()=>'handTool'; } return H.toolMat; }
 function handsMake(){ const H=HANDS; if(H.g) return true; if(!H.on||!pplInit()) return false; const B=PEOPLE.bodies.ranger_m, C=PEOPLE.clips.Idle_Loop; if(!B||!C) return false;
   // which arm each corner belongs to, by the bones that bear it, and the body's faces cut down to the arms
   const G=B.geo, J=G.attributes.skinIndex.array, W=G.attributes.skinWeight.array, I=G.index.array, nv=G.attributes.position.count, of=new Uint8Array(nv), side=B.names.map(n=>/^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(n)?(n.endsWith('_r')?1:2):0);
   for(let v=0;v<nv;v++){ let r=0, l=0; for(let k=0;k<4;k++){ const s=side[J[v*4+k]]; if(s===1) r+=W[v*4+k]; else if(s===2) l+=W[v*4+k]; } of[v]=r>140?1:l>140?2:0; }
+  // (a corner by the shoulder hangs partly by the collarbone, which stays with the body, far over your head: an arm here hangs by its own bones alone)
+  const w2=new W.constructor(W.length); for(let v=0;v<nv;v++){ const s=of[v]; if(!s) continue; let t=0, big=-1; for(let k=0;k<4;k++) if(side[J[v*4+k]]===s){ t+=W[v*4+k]; if(big<0||W[v*4+k]>W[v*4+big]) big=k; } let u=255; for(let k=0;k<4;k++) if(side[J[v*4+k]]===s){ const q=Math.round(W[v*4+k]*255/t); w2[v*4+k]=q; u-=q; } w2[v*4+big]+=u; }
   const bones=B.names.map((n,i)=>{ const b=new THREE.Bone(), r=B.rest[i]; b.name=n; b.position.set(r[0],r[1],r[2]); b.quaternion.set(r[3],r[4],r[5],r[6]); b.scale.set(r[7],r[8],r[9]); return b; });
   const g=new THREE.Group(), body=new THREE.Group(), top=new THREE.Group(); g.add(body); body.add(top); body.scale.setScalar(H.SC); B.arm.decompose(top.position,top.quaternion,top.scale); bones.forEach((b,i)=>{ if(B.par[i]>=0) bones[B.par[i]].add(b); else top.add(b); });
   H.mats=B.groups.map((q,i)=>{ const m=toonMat({skinning:true,map:B.texs[i],opacity:0.36}); m.onBeforeCompile=sh=>{ clayShader(sh); roomShader(sh); handShader(sh); sh.fragmentShader=pplPlain(sh.fragmentShader); }; m.customProgramCacheKey=()=>'handArm'; return m; });
-  const sk=new THREE.Skeleton(bones,B.ibm), meshes=[1,2].map(s=>{ const ix=[], geo=new THREE.BufferGeometry(); for(const a in G.attributes) geo.setAttribute(a,G.attributes[a]);
+  const WA=new THREE.BufferAttribute(w2,4,G.attributes.skinWeight.normalized), sk=new THREE.Skeleton(bones,B.ibm), meshes=[1,2].map(s=>{ const ix=[], geo=new THREE.BufferGeometry(); for(const a in G.attributes) geo.setAttribute(a,G.attributes[a]); geo.setAttribute('skinWeight',WA);
     B.groups.forEach((q,i)=>{ const a=ix.length; for(let t=q.s;t<q.s+q.c;t+=3) if(of[I[t]]===s&&of[I[t+1]]===s&&of[I[t+2]]===s) ix.push(I[t],I[t+1],I[t+2]); if(ix.length>a) geo.addGroup(a,ix.length-a,i); });
     geo.setIndex(ix); geo.boundingSphere=G.boundingSphere; const m=new THREE.SkinnedMesh(geo,H.mats); m.frustumCulled=false; m.receiveShadow=true; m.renderOrder=-9; body.add(m); m.bind(sk,new THREE.Matrix4()); return m; });
   // the body at ease: where each joint is and how it is turned (the first moment of the standing motion), and the fingers closed and open
-  const mx=new THREE.AnimationMixer(body), A=mx.clipAction(C); A.play(); mx.setTime(0); A.paused=true; const Q=[], P=[], id=n=>B.idx[n]; bones.forEach((b,i)=>{ const u=B.par[i]; b.quaternion.normalize(); Q[i]=u>=0?Q[u].clone().multiply(b.quaternion):b.quaternion.clone(); P[i]=u>=0?b.position.clone().applyQuaternion(Q[u]).add(P[u]):b.position.clone(); });
+  const mx=new THREE.AnimationMixer(body), A=mx.clipAction(C); A.play(); mx.setTime(0); const ease=bones.map(b=>[b.position.clone(),b.quaternion.clone().normalize()]); A.stop(); mx.uncacheRoot(body);
+  bones.forEach((b,i)=>{ b.position.copy(ease[i][0]); b.quaternion.copy(ease[i][1]); });   // (an action stopped puts its bones back as they were made)
+  const Q=[], P=[], id=n=>B.idx[n]; bones.forEach((b,i)=>{ const u=B.par[i]; Q[i]=u>=0?Q[u].clone().multiply(b.quaternion):b.quaternion.clone(); P[i]=u>=0?b.position.clone().applyQuaternion(Q[u]).add(P[u]):b.position.clone(); });
   H.arms=['r','l'].map((s,j)=>{ const u=bones[id('upperarm_'+s)], l=bones[id('lowerarm_'+s)], h=bones[id('hand_'+s)], c=id('clavicle_'+s), hr=new THREE.Object3D(), q0=Q[id('hand_'+s)].clone(); hr.quaternion.copy(q0).invert(); hr.position.set(0,0.085,0.02); hr.scale.setScalar(1/H.SC); h.add(hr);
-    return {s:j,on:false,u,l,h,hr,q0,mesh:meshes[j],cq:Q[c].clone().invert(),cp:P[c].clone(),a:l.position.length(),b:h.position.length(),S:new THREE.Vector3(j?0.19:-0.19,-0.30,-0.02),p:new THREE.Vector3(),q:new THREE.Quaternion(),pole:new THREE.Vector3((j?-1:1)*HAND_POLE[0],HAND_POLE[1],HAND_POLE[2]),open:0,was:-1,
+    return {s:j,on:false,u,l,h,hr,q0,mesh:meshes[j],cq:Q[c].clone().invert(),cp:P[c].clone(),a:l.position.length(),b:h.position.length(),S:new THREE.Vector3(j?0.21:-0.21,-0.46,-0.06),p:new THREE.Vector3(),q:new THREE.Quaternion(),pole:new THREE.Vector3((j?-1:1)*HAND_POLE[0],HAND_POLE[1],HAND_POLE[2]),open:0,was:-1,
       fing:B.names.map((n,i)=>i).filter(i=>/^(index|middle|ring|pinky|thumb)/.test(B.names[i])&&B.names[i].endsWith('_'+s)).map(i=>({b:bones[i],q0:bones[i].quaternion.clone(),q1:new THREE.Quaternion(B.rest[i][3],B.rest[i][4],B.rest[i][5],B.rest[i][6]).normalize()}))}; });
-  A.stop(); mx.uncacheRoot(body); H.g=g; H.body=body; H.meshes=meshes; g.visible=false; scene.add(g); handPoses(); handMats(); return true; }
+  H.g=g; H.body=body; H.meshes=meshes; g.visible=false; scene.add(g); handPoses(); handMats(); return true; }
 // what you hold, made when first held
 function handTool(k){ const H=HANDS; let m=H.tools[k]; if(!m){ m=H.tools[k]=new THREE.Mesh(armGeo(k),handMats()); m.receiveShadow=true; m.frustumCulled=false; m.renderOrder=-10; m.visible=false; H.arms[0].hr.add(m); } return m; }
 // an arm put to a place: the fist's middle at A.p, turned as A.q; the shoulder comes along when the reach is longer than the arm (it is never seen)

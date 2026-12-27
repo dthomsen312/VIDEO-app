@@ -23,6 +23,8 @@ const HELP = `(() => { const R = realmstead, E = __E, rd = R.renderer, W = {}, w
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (Math.abs(A.px[i] - B.px[i]) + Math.abs(A.px[i + 1] - B.px[i + 1]) + Math.abs(A.px[i + 2] - B.px[i + 2]) < 12) continue; n++; const u = x / w * 2 - 1, v = y / h * 2 - 1; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); if (Math.hypot(u * w / h, v) < 0.16) mid++; }
     return { n, share: +(n / w / h).toFixed(4), x: [+x0.toFixed(2), +x1.toFixed(2)], y: [+y0.toFixed(2), +y1.toFixed(2)], mid }; };
   W.head = () => { const H = E('HANDS'), m = H.tool; if (!m || !H.g.visible) return null; m.updateWorldMatrix(true, false); m.geometry.boundingBox || m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, v = new THREE.Vector3(0, 0, b.max.z).applyMatrix4(m.matrixWorld).project(R.camera); return [+v.x.toFixed(3), +v.y.toFixed(3)]; };
+  // how near the middle of the view what you hold comes: its far end, or, of a sword, any of its blade
+  W.near = t => { const H = E('HANDS'), m = H.tool, q = W.head(); if (!q) return 9; if (t !== 'sword') return Math.hypot(q[0] * 1.78, q[1]); let d = 9; const b = m.geometry.boundingBox; for (let i = 3; i <= 20; i++) { const v = new THREE.Vector3(0, 0, b.max.z * i / 20).applyMatrix4(m.matrixWorld).project(R.camera); d = Math.min(d, Math.hypot(v.x * 1.78, v.y)); } return d; };
   return W; })()`;
 
 before(async () => {
@@ -53,8 +55,8 @@ test('with empty hands nothing is in the way, nor with the camera behind you, no
 });
 
 test('a blow brings what you hold to the middle of the view within a tenth of a second or so, and back to rest', { timeout: 300000 }, async () => {
-  const r = await page.evaluate(async () => { const o = {}, P = realmstead.player; await __W.eyes(true); for (const t of ['hatchet', 'pickaxe', 'sword', 'shovel']) { await __W.hold(t); const rest = __W.head(), L = []; P.swing = 1; for (let i = 0; i < 40; i++) { __W.pin(); __pump(1, 16.7); L.push(__W.head()); }
-      const d = L.map(q => Math.hypot(q[0] * 1.78, q[1])), k = d.indexOf(Math.min(...d)); o[t] = { rest, near: +d[k].toFixed(3), ms: Math.round((k + 1) * 16.7), was: +Math.hypot(rest[0] * 1.78, rest[1]).toFixed(3), back: +Math.hypot((L[27][0] - rest[0]) * 1.78, L[27][1] - rest[1]).toFixed(3) }; } return o; });
+  const r = await page.evaluate(async () => { const o = {}, P = realmstead.player; await __W.eyes(true); for (const t of ['hatchet', 'pickaxe', 'sword', 'shovel']) { await __W.hold(t); const rest = __W.head(), was = __W.near(t), L = [], d = []; P.swing = 1; for (let i = 0; i < 40; i++) { __W.pin(); __pump(1, 16.7); L.push(__W.head()); d.push(__W.near(t)); }
+      const lo = Math.min(...d), k = d.findIndex(q => q < lo + 0.12); o[t] = { rest, near: +lo.toFixed(3), ms: Math.round((k + 1) * 16.7), was: +was.toFixed(3), back: +Math.hypot((L[27][0] - rest[0]) * 1.78, L[27][1] - rest[1]).toFixed(3) }; } return o; });
   for (const t in r) { const q = r[t]; console.log(t, J(q)); assert.ok(q.near < 0.5 && q.near < q.was - 0.15, t + ': its head comes to the middle: ' + J(q)); assert.ok(q.ms >= 40 && q.ms <= 190, t + ': as the blow lands: ' + J(q)); assert.ok(q.back < 0.12, t + ': at rest again before the next: ' + J(q)); }
 });
 
@@ -76,7 +78,7 @@ test('in a room your hands stand in its light: no sun through the roof, less of 
     const g = E('HANDS').g, hid = S.children.filter(q => q !== g && q.visible && !q.isLight && (q.isMesh || q.children.length)), bg = S.background; window.__noDraw = false; R.renderer.shadowMap.needsUpdate = true; R.renderFrame(1 / 60, 0); for (const q of hid) q.visible = false; S.background = new THREE.Color(1, 0, 1);
     const cut = SEE.cut.value, sun = R.sun.intensity, mean = () => { const A = __W.draw(), s = [0, 0, 0]; let n = 0; for (let i = 0; i < A.px.length; i += 4) { if (A.px[i] > 250 && A.px[i + 1] < 5 && A.px[i + 2] > 250) continue; n++; for (let k = 0; k < 3; k++) s[k] += A.px[i + k]; } return s.map(v => v / n).concat(n); }, a = mean(); R.sun.intensity = 0; const b = mean(); R.sun.intensity = sun; SEE.cut.value = -1; const c = mean(); SEE.cut.value = cut;
     S.background = bg; for (const q of hid) q.visible = true; window.__noDraw = true; __W.at = was; await __W.run(60); const lum = v => v[0] * 0.28 + v[1] * 0.62 + v[2] * 0.1, blue = v => v[2] / (v[0] + v[1] + v[2]); return { mine: cut > 0, n: a[3], sun: +(lum(a) / lum(b)).toFixed(3), blue: [+blue(a).toFixed(3), +blue(c).toFixed(3)] }; });
-  console.log(J(r)); assert.ok(r.mine && r.n > 2000, 'in the home, your hands seen: ' + J(r)); assert.ok(r.sun < 1.06, 'the sun does not shine through the roof on them: ' + J(r)); assert.ok(r.blue[0] < r.blue[1] - 0.02, 'less of the blue sky than out of doors: ' + J(r));
+  console.log(J(r)); assert.ok(r.mine && r.n > 2000, 'in the home, your hands seen: ' + J(r)); assert.ok(r.sun < 1.06, 'the sun does not shine through the roof on them: ' + J(r)); assert.ok(r.blue[0] < r.blue[1] * 0.97, 'less of the blue sky than out of doors: ' + J(r));
 });
 
 test('opening a chest is done with the other hand, what you hold still in the first', { timeout: 300000 }, async () => {

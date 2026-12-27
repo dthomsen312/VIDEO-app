@@ -78,4 +78,18 @@ test('someone in the street sees you through the window, and not through the wal
   console.log(J(r)); assert.ok(r.length >= 3, 'homes to be seen in'); for (const q of r) { assert.ok(q.inside, 'in the home'); assert.ok(q.before, 'seen from before the window: ' + J(q)); assert.ok(q.passing, 'and by someone walking by it: ' + J(q)); assert.ok(!q.wall, 'not through the side wall: ' + J(q)); assert.ok(!q.behind, 'nor by someone looking the other way: ' + J(q)); }
 });
 
+test('a dark room is as dark whatever home you were in last, and at what hour', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(async () => { const R = realmstead, winLit = __E("typeof winLit==='function'?winLit:()=>false"), D = __H.filter(q => !winLit(q.h)), L = __H.find(q => q !== D[0]), at = t => { R.setTime(Math.floor(R.time) + t); R.weather.until = R.time + 1; };
+    const visit = async t => { at(t); await __V.stand(L.h, L.w.c, L.h.d / 2 - 1.5, L.w.c, 1.5, L.h.d / 2 + 2, 0.13, 60); return realmstead.player.inHouse === L.h; };
+    const look = async () => { at(0.75); const { h, w } = D[0], my = w.b + (w.t - w.b) * 0.76, qx = w.c + w.w * 0.26; await __V.stand(h, qx, h.d / 2 + 1.5, qx, my, h.d / 2 - 0.14, undefined, 70); window.__noDraw = false; R.renderer.shadowMap.needsUpdate = true; R.renderFrame(1 / 60, 0); const { w: W, h: H, px } = __V.shot(); window.__noDraw = true; let s = 0, n = 0; for (let y = (H * 0.46) | 0; y < H * 0.54; y++) for (let x = (W * 0.47) | 0; x < W * 0.53; x++) { const i = (y * W + x) * 4; s += px[i] * 0.28 + px[i + 1] * 0.62 + px[i + 2] * 0.1; n++; } return +(s / n).toFixed(1); };
+    const o = { in: [await visit(0.25)] }; o.afterNoon = await look(); o.in.push(await visit(0.75)); o.afterNight = await look(); at(0.25); await __V.run(5); return o; });
+  console.log(J(r)); assert.deepEqual(r.in, [true, true]); assert.ok(Math.abs(r.afterNoon - r.afterNight) < 2, 'the same dark: ' + J(r));
+});
+
+test('what stands in a home is reached from inside it, not through its wall', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(async () => { const R = realmstead, E = __E, o = []; for (const { h, c } of __H.slice(0, 5)) { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), L = R.cityStations(c).map(s => ({ s, lx: (s.x - h.x) * cs - (s.z - h.z) * sn, lz: (s.x - h.x) * sn + (s.z - h.z) * cs })).filter(q => q.s.kind !== 'seat' && Math.abs(q.s.y - h.y) < 0.5 && Math.abs(q.lz) < h.d / 2 && Math.abs(q.lx) < h.w / 2 && Math.abs(q.lx) > h.w / 2 - 1.6 && !(h.wing && q.lx > 0));
+      for (const q of L.slice(0, 2)) { const S = E('stationsNear'), has = () => S(R.player.x, R.player.z, 2.3).includes(q.s), side = Math.sign(q.lx); await __V.stand(h, side * (h.w / 2 + 0.55), q.lz, q.lx, 1, q.lz, h.y ? 0.1 : 0.1, 20); const out = has(), was = !!R.player.inHouse; await __V.stand(h, q.lx - side * 0.9, q.lz, q.lx, 1, q.lz, 0.13, 20); o.push({ kind: q.s.kind, out, in: has(), mine: R.player.inHouse === h, was }); } } return o; });
+  console.log(J(r)); assert.ok(r.length >= 4, 'things to reach for: ' + J(r)); for (const q of r) { assert.ok(q.mine, 'inside: ' + J(q)); assert.ok(q.in, 'there to use inside: ' + J(q)); assert.ok(!q.out, 'not from the street: ' + J(q)); }
+});
+
 test('nothing went wrong meanwhile', () => { assert.deepEqual(errors, []); });
