@@ -2,6 +2,8 @@
 // and so laggy"). Every jointed figure was posed every frame (animRig: about 3 ms a frame round a town on seed 4242, 300
 // people), though past 34 m from the camera a person is drawn as a far glimpse and farther still not at all: only the
 // figures drawn need posing. One that comes into sight is posed in its first frame there, as if it had been all along.
+// (Since edits154 everyone is drawn by the crowd, whose own checks are in figures.test.mjs; these are of the plain figures,
+// which stand in where the graphics card cannot take the crowd: it is switched off here.)
 // Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then
 //      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 realmstead/tests/play/crowd.test.mjs
 import { test, before, after } from 'node:test';
@@ -26,7 +28,7 @@ before(async () => {
   await waitReady(page);
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, 4242);
   for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden))) break; await sleep(500); }
-  await sleep(1000); await page.evaluate(() => { __pump(5); realmstead.INTRO.on = false; __pump(300, 33); });
+  await sleep(1000); await page.evaluate(() => { if (realmstead.CROWD) realmstead.CROWD.on = false; __pump(5); realmstead.INTRO.on = false; __pump(300, 33); });
 });
 after(async () => { if (browser) await browser.close(); });
 

@@ -29,7 +29,8 @@ before(async () => {
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, 4242);
   for (let i = 0; i < 240; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden))) break; await sleep(500); }
   // (in the nearest town, among its people)
-  await page.evaluate(() => { const R = realmstead, P = R.player; window.__noDraw = true; __pump(5); R.INTRO.on = false;
+  await page.evaluate(() => { const R = realmstead, P = R.player; if (R.CROWD) R.CROWD.on = false;   // (the gear of the figures lent; the crowd's is checked in figures.test.mjs)
+    window.__noDraw = true; __pump(5); R.INTRO.on = false;
     let best = null, bd = 1e9; for (const c of R.cities) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } }
     P.x = best.x + 6; P.z = best.z + 6; Object.assign(R.cam, { dist: 8, pitch: 0.32 }); __pump(240, 16.7); });
 });

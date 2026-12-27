@@ -85,7 +85,7 @@ const ARM_MAKE={
   // a bow of yew, strung: its hand's hole runs along it, the string toward the archer (+y); drawn by a part, an arrow on the string
   bow0:low=>armBow(low,0), bow1:low=>armBow(low,0.4), bow2:low=>armBow(low,0.75), bow3:low=>armBow(low,1),
   // a quiver on the back, with its arrows
-  quiver:low=>{ const C=ARM_C, P=[[armRod(low?6:11,low?[[-0.25,0.034],[0.2,0.045]]:[[-0.262,0.024],[-0.256,0.0335],[-0.2,0.0365],[0,0.0405],[0.19,0.0445]],{cap:1}),C.leather,0]]; if(low){ P.push([armRod(5,[[0.17,0.034],[0.3,0.036]]),'#cfc6b0',0]); return P; }
+  quiver:low=>{ const C=ARM_C, P=[[armRod(low?6:11,low?[[-0.25,0.034],[0.2,0.045]]:[[-0.262,0.024],[-0.256,0.0335],[-0.2,0.0365],[0,0.0405],[0.19,0.0445]],{cap:1}),C.leather,0]]; if(low){ P.push([armRod(5,[[0.17,0.034],[0.3,0.036]]),'#77705f',0]); return P; }
     P.push([armRod(11,[[0.166,0.0465],[0.17,0.0486],[0.196,0.049],[0.2,0.0465]]),'#3e281d',0],[armRod(11,[[-0.2,0.0388],[-0.196,0.0402],[-0.176,0.0408],[-0.172,0.0392]]),'#3e281d',0],[armRod(11,[[0.186,0.044],[0.187,0.001]],{cap:0}),'#1c1410',0]);
     for(let i=0;i<7;i++){ const a=i*2.4, r=0.03*Math.sqrt((i+0.4)/7), x=r*Math.cos(a), y=r*Math.sin(a), h=0.265+0.035*armSeed(i,2), t=new THREE.Matrix4().makeTranslation(x,y,0); P.push([armRod(5,[[0.12,0.0034],[h,0.0034]]),'#b8975f',0,t]); for(let k=0;k<3;k++){ const q=k*2.094+i, c=Math.cos(q), s=Math.sin(q); P.push([armLoft([[h-0.075,0.002],[h-0.058,0.0125],[h-0.012,0.0125],[h-0.006,0.002]].map(v=>[[c*0.003,s*0.003,v[0]],[c*(0.003+v[1]),s*(0.003+v[1]),v[0]]]),{open:true,two:true}),k?'#d9d2c2':'#a33a2c',0,t]); } } return P; },
   // what townsfolk carry by a handle: a pail of water, a basket of bread, a strongbox
@@ -168,8 +168,9 @@ function armHood(low){ const A=0.111, B=0.123, CZ=0.001, F0=0.27, Y=f=>0.098+0.1
 // ---- a shield, in the hand and on the forearm behind it: out is +x, up +z, the elbow at +y; the realm's colour with a plain device ----
 function armShield(col,low){ const c=new THREE.Color(col), v=(c.r+c.g+c.b)/3; c.lerp(new THREE.Color(v,v,v),0.26).multiplyScalar(0.82); const field='#'+c.getHexString(), dev=v>0.62?'#6d4a24':'#d8cdb2', kind=(strHash(col)>>>3)%5, W=0.255, H=0.64, Y=0.1, X0=0.076, TOP=0.29;
   const half=u=>u<0.4?W*(0.985+0.0375*u):W*Math.pow(Math.max(0,Math.cos((u-0.4)/0.6*Math.PI/2)),0.72), at=(s,u,o)=>{ const w=half(u), y=s*w, z=TOP-u*H+0.014*s*s*(1-u)*(1-u); return [X0-0.62*y*y-0.05*Math.pow(z+0.02,2)+(o||0),Y+y,z]; };
-  const S=low?[-1,-0.3,0.3,1]:[-1,-0.86,-0.6,-0.3,0,0.3,0.6,0.86,1], U=low?[0,0.42,0.75,1]:[0,0.06,0.16,0.29,0.42,0.55,0.66,0.77,0.87,0.94,0.98,1], T=0.011, P=[], G=o=>U.map(u=>S.map(s=>at(s,u,o)));
-  const on=(i,j)=>{ const s=(S[i]+S[i+1])/2, u=(U[j]+U[j+1])/2, pale=Math.abs(s)<0.3, fess=u>0.29&&u<0.55, a=kind===0?pale:kind===1?fess:kind===2?pale||fess:kind===3?(s<0)===(u<0.42):Math.abs(s)>0.6||u<0.16; return low?(kind===0?pale:kind===2?pale:kind===3?(s<0)===(u<0.42):false):a; };
+  // (from afar the same device in the fewest pieces: its edges are where the pieces meet)
+  const S=low?(kind===3?[-1,0,1]:kind===4?[-1,-0.6,0.6,1]:[-1,-0.3,0.3,1]):[-1,-0.86,-0.6,-0.3,0,0.3,0.6,0.86,1], U=low?(kind===0||kind===3?[0,0.42,0.75,1]:kind===4?[0,0.16,0.6,0.85,1]:[0,0.29,0.55,0.8,1]):[0,0.06,0.16,0.29,0.42,0.55,0.66,0.77,0.87,0.94,0.98,1], T=0.011, P=[], G=o=>U.map(u=>S.map(s=>at(s,u,o)));
+  const on=(i,j)=>{ const s=(S[i]+S[i+1])/2, u=(U[j]+U[j+1])/2, pale=Math.abs(s)<0.3, fess=u>0.29&&u<0.55, a=kind===0?pale:kind===1?fess:kind===2?pale||fess:kind===3?(s<0)===(u<0.42):Math.abs(s)>0.6||u<0.16; return a; };
   const F=G(T/2), Bk=G(-T/2); P.push([armLoft(F,{open:true,flip:true,sides:(i,j)=>!on(i,j)}),field,0],[armLoft(F,{open:true,flip:true,sides:(i,j)=>on(i,j)}),dev,0],[armLoft(Bk,{open:true}),'#7c5c3c',low?0:2.1]);
   // its rim, bound in iron
   const E=[]; for(const s of S) E.push(at(s,0)); for(const u of U.slice(1,-1)) E.push(at(1,u)); E.push(at(0,1)); for(const u of U.slice(1,-1).reverse()) E.push(at(-1,u));

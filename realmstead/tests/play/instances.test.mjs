@@ -53,6 +53,7 @@ before(async () => {
       const map = new Map(), add = (nm, m) => { map.set(m.instanceMatrix.array, [nm, m, m.instanceMatrix]); if (m.instanceColor) map.set(m.instanceColor.array, [nm, m, m.instanceColor]); };
       for (const [nm, m] of __named()) add(nm, m);
       realmstead.scene.traverse(o => { if (o.isInstancedMesh && !map.has(o.instanceMatrix.array)) add('other', o); });
+      const CS = realmstead.CROWD ? realmstead.CROWD.set : {}; for (const k in CS) for (const e of [...CS[k].L, CS[k].sh]) map.set(e.a, ['people', { count: e.n }, { itemSize: 24 }]);   // (24 numbers a person)
       const f = {}; for (const [src, bytes] of U) { const e = map.get(src); if (!e) continue; const [nm, m, a] = e, use = m.count * a.itemSize * 4;
         const r = f[nm] || (f[nm] = { sent: 0, use: 0, over: 0, n: 0 }); r.sent += bytes; r.use += use; r.over += Math.max(0, bytes - use); r.n++; }
       return f; };
@@ -67,7 +68,7 @@ before(async () => {
   phases.start = await page.evaluate(() => { window.__noDraw = false; __pump(240, 16.7); return __phase(60); });
   // looking round: the undergrowth in view changes
   phases.turn = await page.evaluate(() => __phase(120, () => { realmstead.cam.yaw += 0.03; }));
-  // standing in the nearest town, settled, its people about their day (some past 34 m, drawn as far glimpses)
+  // standing in the nearest town, settled, its people about their day
   phases.town = await page.evaluate(() => { const R = realmstead, P = R.player; window.__noDraw = true; R.INTRO.on = false;
     let best = null, bd = 1e9; for (const c of R.cities) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } }
     P.x = best.x + 6; P.z = best.z + 6; Object.assign(R.cam, { dist: 8, pitch: 0.32 });
@@ -82,10 +83,10 @@ test('each instanced drawing sends only the copies it draws, standing, looking r
   const over = [];
   for (const k in phases) for (const nm in phases[k].kinds) if (nm !== 'other' && phases[k].kinds[nm].over > 0) over.push(`${k}: ${nm} ${phases[k].kinds[nm].over} KB past what it drew`);
   assert.deepEqual(over, [], 'sent past the copies drawn');
-  // still sent: the flags at the start, the far glimpses in the town, each frame they are drawn
-  const fl = phases.start.kinds.flags, ff = phases.town.kinds['far folk'];
+  // still sent: the flags at the start, the people in the town, each frame they are drawn
+  const fl = phases.start.kinds.flags, ff = phases.town.kinds.people;
   assert.ok(fl && fl.n >= 50, `the flags sent each frame at the start (${fl ? fl.n : 0} of 60)`);
-  assert.ok(ff && ff.n >= 5 * 30, `the far glimpses sent in the town (${ff ? ff.n : 0} sendings over 60 frames)`);
+  assert.ok(ff && ff.n >= 60, `the people sent in the town (${ff ? ff.n : 0} sendings over 60 frames)`);
   assert.ok(phases.start.kbFrame <= 40 && phases.town.kbFrame <= 120, `KB sent a frame: ${phases.start.kbFrame} at the start, ${phases.town.kbFrame} in the town`);
   assert.deepEqual(errors, []);
 });
@@ -96,9 +97,10 @@ test('the picture drawn from what was sent is the picture drawn from every copy 
     const out = [];
     for (let s = 0; s < 3; s++) {
       __pump(6, 16.7); R.cam.yaw += 0.5; __pump(2, 16.7);
-      const fl = __E('flagIM?flagIM.count:0'), ff = __E('folkIM.length?folkIM[0].count:0');
+      const fl = __E('flagIM?flagIM.count:0'), ff = R.CROWD.n;
       R.renderer.setRenderTarget(null); R.renderer.render(R.scene, R.camera); const A = grab();
       R.scene.traverse(o => { if (o.isInstancedMesh) for (const a of [o.instanceMatrix, o.instanceColor]) if (a) { a.updateRange.offset = 0; a.updateRange.count = -1; a.needsUpdate = true; } });
+      for (const k in R.CROWD.set) for (const e of [...R.CROWD.set[k].L, R.CROWD.set[k].sh]) { e.ib.updateRange.offset = 0; e.ib.updateRange.count = -1; e.ib.needsUpdate = true; }
       R.renderer.render(R.scene, R.camera); const B = grab();
       let diff = 0, lit = 0; for (let i = 0; i < A.length; i += 4) { if (A[i] !== B[i] || A[i + 1] !== B[i + 1] || A[i + 2] !== B[i + 2]) diff++; if (A[i] + A[i + 1] + A[i + 2] > 30) lit++; }
       out.push({ diff, lit, px: W * H, flags: fl, folk: ff });
@@ -106,7 +108,7 @@ test('the picture drawn from what was sent is the picture drawn from every copy 
     window.__STUB = true; return out; });
   console.log(JSON.stringify(r));
   assert.ok(r.every(s => s.lit > s.px / 4), 'a picture drawn each time: ' + JSON.stringify(r));
-  assert.ok(r.some(s => s.flags > 0) && r.some(s => s.folk > 0), 'flags and far glimpses among what was drawn: ' + JSON.stringify(r));
+  assert.ok(r.some(s => s.flags > 0) && r.some(s => s.folk > 0), 'flags and people among what was drawn: ' + JSON.stringify(r));
   assert.deepEqual(r.map(s => s.diff), r.map(() => 0), 'pixels that differ');
   assert.deepEqual(errors, []);
 });

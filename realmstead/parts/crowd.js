@@ -100,7 +100,8 @@ function crowdSet(S,body,geo,sh,cap,shadow){
   scene.add(mesh); return {body,S,mesh,g,ib,a,cap,n:0}; }
 function crowdFar(B,q){ const b64=(s,T)=>pplB64(s,T), v=b64(q.v,Uint16Array), u=b64(q.u,Uint16Array), n=q.n, G=B.geo.attributes, g=new THREE.BufferGeometry();
   const take=(k,T,w,norm)=>{ const s=G[k].array, o=new T(n*w); for(let i=0;i<n;i++) for(let c=0;c<w;c++) o[i*w+c]=s[v[i]*w+c]; g.setAttribute(k,new THREE.BufferAttribute(o,w,norm)); };
-  take('position',Float32Array,3); take('normal',Float32Array,3); take('skinIndex',Uint8Array,4); take('skinWeight',Uint8Array,4,true);
+  take('position',Float32Array,3); if(q.m) g.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(b64(q.m,Int8Array),x=>x/127),3)); else take('normal',Float32Array,3);   // (a plain shape's corners look the way all of the body near them does)
+  take('skinIndex',Uint8Array,4); take('skinWeight',Uint8Array,4,true);
   const uv=new Float32Array(n*2); for(let i=0;i<n*2;i++) uv[i]=u[i]/65535; g.setAttribute('uv',new THREE.BufferAttribute(uv,2)); g.setAttribute('ppart',new THREE.BufferAttribute(b64(q.p,Uint8Array),1)); g.setIndex(new THREE.BufferAttribute(b64(q.x,Uint16Array),1)); return g; }
 // all of it made ready, behind the loading card, once the people's pictures are layers of one (pplArrBuild)
 function crowdInit(){ const C=CROWD; if(C.ok||!C.on||!C.img||!C.shapes||!pplArrBuild()) return C.ok;

@@ -156,4 +156,38 @@ test('nobody fills the lens, a blow shows white, and those asleep lie in their b
   console.log(J(r)); assert.ok(r.far, 'drawn nine metres off: ' + J(r)); assert.equal(r.lens, false, 'not with their back against the lens: ' + J(r)); assert.ok(r.white > 0.5 && r.plain === 0, 'white for the moment of a blow: ' + J(r)); assert.deepEqual(r.asleep, { crowd: false, own: true }, J(r));
 });
 
+// (the owner, 20 December: "It needs to play smooth as possible") someone the camera cannot see, nor their shadow, is not
+// posed or sent to the graphics card; and leaving them out changes nothing you see
+test('people out of reach of the view cost nothing, and the picture is the same as with everyone in it', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(async () => { const F = __F, R = realmstead, E = __E, C = R.CROWD, rd = R.renderer, gl = rd.getContext(), P = R.player, T = THREE, cam = R.camera, o = { looks: [], tries: 0 };
+    F.noLend(); const fid = R.factions.find(q => q.id !== P.fac && q.id !== 'outlaws').id, made = [];
+    // two dozen people walking rings round you, 11, 18 and 25 m off
+    for (let i = 0; i < 24; i++) { const a = i * Math.PI / 4 + (i >> 3) * 0.4, d = 11 + (i >> 3) * 7, cx = P.x + Math.sin(a) * d, cz = P.z + Math.cos(a) * d, route = [];
+      for (let k = 0; k < 400; k++) { const b = k * Math.PI / 4 * (i % 2 ? 1 : -1); route.push([cx + Math.sin(b) * 2.5, cz + Math.cos(b) * 2.5]); }
+      made.push(R.spawnUnit('villager', fid, route[0][0], route[0][1], 'traveler', { route, idx: 0, lane: 0 })); }
+    __pump(60, 16.7); await F.wait(5);
+    const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, who = m => !m.dead && !m.hidden && m.pose !== 'sleep' && !m.ppl && m.rig && m.rig.legL && !m.rig.model;
+    const put = k => { E('crowdBegin')(); for (const m of R.mobs) if (who(m) && (m.rig.vc === 3 ? k > 0 : m.rig.vc === 1 && k > 1)) E('crowdAdd')(m, 0); E('crowdSend')(); };
+    const shot = () => { rd.shadowMap.needsUpdate = true; rd.setRenderTarget(null); rd.render(R.scene, cam); const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+    const cmp = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++; return n; };
+    for (const [t, yaw] of [[0.1, 0], [0.1, 3.142], [0.25, 1.571], [0.25, 4.712], [0.4, 0.8], [0.4, 3.9]]) { F.fine(); R.setTime(Math.floor(R.time) + t); R.cam.yaw = yaw; window.__noDraw = true; __pump(3, 16.7);
+      const fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), L = new T.Vector3().subVectors(R.sun.target.position, R.sun.position).normalize(), dn = Math.max(0.05, -L.y), S = new T.Sphere(new T.Vector3(), 1);
+      const reach = (x, y, z, r, len) => { for (const p of fr.planes) { const n = p.normal, a = n.x * x + n.y * y + n.z * z + p.constant; if (a < -r && a + len * (n.x * L.x + n.y * L.y + n.z * L.z) < -r) return false; } return true; };
+      const e = { t, yaw, seen: 0, drawn: 0, away: 0, spent: 0 };
+      for (const m of R.mobs) { if (!who(m)) continue; const p = m.rig.g.position, dc = Math.hypot(p.x - cam.position.x, p.z - cam.position.z); if (dc < 2 || Math.abs(m.x - P.x) + Math.abs(m.z - P.z) > 60) continue; S.center.set(p.x, p.y + 1, p.z);
+        if (fr.intersectsSphere(S)) { e.seen++; if (m.cw && m.cw.f === C.f) e.drawn++; }
+        else if (!reach(p.x, p.y + 1, p.z, 3.2, m.rig.sh !== false ? Math.min(400, (1 + 3.2 + 30) / dn) : 0)) { e.away++; if (C.list.includes(m) || (m.cw && m.cw.sf === C.f)) e.spent++; } }
+      put(1); const a = shot(); put(2); const b = shot(); put(0); const n = shot(); e.differs = cmp(a, b); e.people = cmp(a, n); o.looks.push(e); }
+    // one of those out of sight, brought before the camera: drawn, and in the stride of that moment, in the first frame
+    const hid = m => who(m) && m.rig.vc === 1 && m.moving, m = R.mobs.find(q => made.includes(q) && hid(q)) || R.mobs.find(hid); if (m) { const f = cam.getWorldDirection(new T.Vector3()); f.y = 0; f.normalize(); const was = m.cw ? m.cw.f : -1;
+      m.x = cam.position.x + f.x * 7; m.z = cam.position.z + f.z * 7; m.y = R.groundAt(m.x, m.z); m.moving = true; __pump(1, 16.7); o.first = { was, drawn: m.cw && m.cw.f === C.f, clip: m.cw && m.cw.clip, kind: m.kind }; }
+    made.forEach(F.drop); F.lend(); window.__noDraw = true; F.fine(); return o; });
+  for (const e of r.looks) console.log(J(e)); console.log(J(r.first));
+  const sum = k => r.looks.reduce((a, e) => a + e[k], 0);
+  assert.ok(sum('seen') >= 24 && sum('away') >= 24, 'people in view and out of it, to tell: ' + J([sum('seen'), sum('away')]));
+  assert.equal(sum('drawn'), sum('seen'), 'everyone in view is drawn'); assert.equal(sum('spent'), 0, 'nothing spent on those out of reach');
+  assert.equal(sum('differs'), 0, 'the same picture to the pixel, shadows and all'); assert.ok(sum('people') > 400, 'people do show in it: ' + sum('people'));
+  assert.ok(r.first && r.first.drawn && r.first.clip, 'one brought into view is drawn in the first frame there: ' + J(r.first));
+});
+
 test('nothing went wrong meanwhile', () => { assert.deepEqual(errors, []); });

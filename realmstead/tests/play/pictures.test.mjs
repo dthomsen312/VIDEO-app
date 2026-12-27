@@ -25,7 +25,7 @@ before(async () => {
     const P = WebGL2RenderingContext.prototype, o = P.texImage2D; window.__TX = { on: false, list: [] };
     P.texImage2D = function () { const r = o.apply(this, arguments); if (window.__TX.on) { const a = arguments, s = a[a.length - 1];
       const w = (s && s.width) || (typeof a[3] === 'number' ? a[3] : 0), h = (s && s.height) || (typeof a[4] === 'number' ? a[4] : 0);
-      window.__TX.list.push({ w, h, at: window.__TX.at || '', src: s && s.src ? String(s.src).slice(-24) : s ? s.constructor.name : 'empty' }); } return r; };
+      window.__TX.list.push({ w, h, kb: Math.round((s && s.byteLength || w * h * 4) / 1024), at: window.__TX.at || '', src: s && s.src ? String(s.src).slice(-24) : s ? s.constructor.name : 'empty' }); } return r; };
   });
   page = await ctx.newPage();
   page.on('pageerror', e => errors.push(String(e && e.stack || e).slice(0, 400)));
@@ -67,7 +67,8 @@ test('the first towns send no big pictures to the graphics card: the people\'s w
     console.log(label + ': ' + n + ' of the artist\'s people drawn');
   }
   const L = await page.evaluate(() => __TX.list);
-  const bigs = L.filter(t => t.w * t.h >= 256 * 256).map(t => `${t.at}: ${t.w}x${t.h} ${t.src}`);
+  // (256 KB and up: the map of dry places round you, sent when you go far, is a byte a dot, 64 KB)
+  const bigs = L.filter(t => t.kb >= 256).map(t => `${t.at}: ${t.w}x${t.h} ${t.kb} KB ${t.src}`);
   console.log('pictures sent in play: ' + L.length + ', big: ' + bigs.length + (bigs.length ? '\n   ' + bigs.join('\n   ') : ''));
   assert.deepEqual(bigs, [], 'big pictures sent to the graphics card in play');
   assert.deepEqual(errors, []);

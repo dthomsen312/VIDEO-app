@@ -4,6 +4,8 @@
 // away; and under each of the twelve nearest, who wear the artist's models, their own figure stood on, never drawn (only
 // its body hidden), posed and walked all the same. Now a figure whose body and shadow cannot reach the view, or whose person
 // wears a model, is hidden for the frame: not posed, not walked, not drawn.
+// (Since edits154 everyone is drawn by the crowd, whose own checks are in figures.test.mjs; these are of the plain figures,
+// which stand in where the graphics card cannot take the crowd: it is switched off here.)
 // Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then
 //      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 realmstead/tests/play/unseen.test.mjs
 import { test, before, after } from 'node:test';
@@ -30,7 +32,7 @@ before(async () => {
   // in the middle of the nearest town, the camera where it is in play, behind the player; and a crowd walking round about
   // (a young town's ten folk are mostly the twelve nearest, who wear models): 24 travellers, each walking a ring of 2.5 m
   // 11, 18 or 25 m from the player in eight ways
-  await page.evaluate(() => { const R = realmstead, P = R.player; window.__noDraw = true; __pump(5); R.INTRO.on = false;
+  await page.evaluate(() => { const R = realmstead, P = R.player; if (R.CROWD) R.CROWD.on = false; window.__noDraw = true; __pump(5); R.INTRO.on = false;
     let best = null, bd = 1e9; for (const c of R.cities) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } }
     P.x = best.x + 6; P.z = best.z + 6; Object.assign(R.cam, { dist: 8, pitch: 0.32 }); __pump(60, 16.7);
     const fid = best.fac || R.factions.find(q => q.id !== P.fac && q.id !== 'outlaws').id;

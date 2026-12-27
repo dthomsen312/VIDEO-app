@@ -49,3 +49,6 @@ r("const P=[], DOME=PPL_DOME||(PPL_DOME=new THREE.SphereGeometry(1,28,9,0,Math.P
 r("P.push({g:PPL_NAPE||(PPL_NAPE=new THREE.CylinderGeometry(1,1.12,1,16,1,true,Math.PI*0.55,Math.PI*0.9)),","P.push({g:low?new THREE.CylinderGeometry(1,1.12,1,5,1,true,Math.PI*0.55,Math.PI*0.9):PPL_NAPE||(PPL_NAPE=new THREE.CylinderGeometry(1,1.12,1,16,1,true,Math.PI*0.55,Math.PI*0.9)),")
 r("P.push({g:uSph(12,8),m:MX(0,0.4,-0.04,0.032,0.1,0.2,-0.2),c:pl});","P.push({g:low?uSph(6,4):uSph(12,8),m:MX(0,0.4,-0.04,0.032,0.1,0.2,-0.2),c:pl});")
 r("g=merge(P); PPL_HELM.set(key,g); return g; }","g=merge(P); PPL_HELM.set(key,g); if(!low) g.userData.low=()=>pplHelmGeo(st,pl,true); return g; }")
+
+# 6. (for the checks: the crowd, and whether it draws)
+r("window.realmstead={pouchFoot,","window.realmstead={CROWD,pouchFoot,")
