@@ -151,6 +151,8 @@ exec(rd('edits146.py'))   # the clouds: heaps of real depth, a map of the sky dr
 exec(rd('edits147.py'))   # what stands near you: towns made as you come, shapes handed to the card a little a frame (nearby.js)
 exec(rd('edits148.py'))
 exec(rd('edits149.py'))   # the way up never waits: goals passed over while they wait, selling, shops, workshops, an army; the pouch rolls to your reach
+exec(rd('edits150.py'))   # what things are made of, from photographs
+exec(rd('edits151.py'))   # the air: haze, mist and the sun's light in it
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: exec(rd(f))

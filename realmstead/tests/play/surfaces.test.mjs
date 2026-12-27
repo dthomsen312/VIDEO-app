@@ -95,15 +95,18 @@ test('a tiled roof: each tile fired apart from the next, no bright green dashes,
     for (let i = 0; i < 6; i++) {
       const s = __sheet(4, '#a9552f', 10, 6, 40, { at: [i * 61, i * 37], tilt: 0.85, wall: false });
       for (let q = 0; q < s.w * s.h; q++) { const o = q * 4, r = s.px[o], g = s.px[o + 1], b = s.px[o + 2]; n++; if (g > r * 1.12 && g > b * 1.25) { if (g > 95) neon++; else moss++; } }
-      // the tiles: 0.32 m by 0.48 m; the middle of each against its neighbour's
-      const L = []; for (let y = 0; y < 11; y++) for (let x = 0; x < 30; x++) { let t = 0, c = 0; for (let j = -3; j <= 3; j++) for (let k = -3; k <= 3; k++) { const X = Math.round((x + 0.5) * 0.32 * 40) + k, Y = Math.round((y + 0.5) * 0.48 * 40) + j; if (X >= s.w || Y >= s.h) continue; t += __lum(s.px, (Y * s.w + X) * 4); c++; } L.push(t / c); }
-      let d = 0, m = 0, k = 0; for (let y = 0; y < 11; y++) for (let x = 0; x < 29; x++) { d += Math.abs(L[y * 30 + x] - L[y * 30 + x + 1]); m += L[y * 30 + x]; k++; } vary.push(+(d / m).toFixed(3));
+      // the tiles (photographed, edits150): twelve to a picture's width and eight rows to its height, 0.185 m by 0.278 m; the
+      // middle of each against its neighbour's, wherever along the roof the first one starts
+      const TW = 1 / 0.45 / 12, TH = 1 / 0.45 / 8, nx = Math.floor(10 / TW) - 2, ny = Math.floor(6 / TH) - 2; let best = 0;
+      for (let py = 0; py < 4; py++) for (let p = 0; p < 6; p++) { const L = []; for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { let t = 0, c = 0; for (let j = -3; j <= 3; j++) for (let k = -2; k <= 2; k++) { const X = Math.round((x + 0.5 + p / 6) * TW * 40) + k, Y = Math.round((y + 0.5 + py / 4) * TH * 40) + j; t += __lum(s.px, (Y * s.w + X) * 4); c++; } L.push(t / c); }
+        let d = 0, m = 0; for (let y = 0; y < ny; y++) for (let x = 0; x < nx - 1; x++) { d += Math.abs(L[y * nx + x] - L[y * nx + x + 1]); m += L[y * nx + x]; } best = Math.max(best, d / m); }
+      vary.push(+best.toFixed(3));
     }
     return { neon: +(neon / n).toFixed(5), moss: +(moss / n).toFixed(5), vary, varyMean: +(vary.reduce((a, b) => a + b, 0) / vary.length).toFixed(3) };
   });
   console.log('tiles', J(r));
   assert.ok(r.neon < 0.0005, 'bright green on a roof, a share of it: ' + J(r));
-  assert.ok(r.varyMean > 0.07, 'one tile\'s tone differs from the next: ' + J(r));
+  assert.ok(r.varyMean > 0.03, 'one tile\'s tone differs from the next (as in the photograph: 0.04): ' + J(r));
   assert.deepEqual(errors, []);
 });
 

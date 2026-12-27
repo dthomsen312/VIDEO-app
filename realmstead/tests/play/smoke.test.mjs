@@ -50,7 +50,7 @@ before(async () => {
   await waitReady(page);
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, 4242);
   for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden))) break; await sleep(500); }
-  await sleep(1000); await page.evaluate(() => __pump(5));
+  await sleep(1000); await page.evaluate(() => { __pump(5); __townsAll(); });   // (edits147: a town has its shape, and its smoke, only near you: every town's made here)
   SPAWN = await page.evaluate(() => { const P = realmstead.player; return { x: P.x, z: P.z }; });
   // a clear day: the hour alone is not enough, for moving the clock on rolls the weather again, and rain or snow
   // rightly lays the smoke low and hides it in the haze (from 400 m it would no longer show clearly)

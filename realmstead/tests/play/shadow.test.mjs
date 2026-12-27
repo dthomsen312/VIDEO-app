@@ -36,7 +36,8 @@ after(async () => { if (browser) await browser.close(); });
 test('the shadow picture drawn every frame at every level: 2048 square at the top three, 1024 at the next three, 512 at the lowest', { timeout: 900000 }, async () => {
   const r = await page.evaluate(() => {
     window.__noDraw = false; const R = realmstead, Q = R.QUAL, SM = R.renderer.shadowMap, s0 = SM.render.bind(SM); let n = 0;
-    SM.render = function (l, s, c) { if (SM.enabled && (SM.autoUpdate || SM.needsUpdate)) n++; return s0(l, s, c); };
+    // (a picture without a light, the water's own and the clouds', asks for shadows too and draws none: only one with the sun in it counts)
+    SM.render = function (l, s, c) { if (l.length && SM.enabled && (SM.autoUpdate || SM.needsUpdate)) n++; return s0(l, s, c); };
     const at = lvl => { Q.lvl = lvl; R.applyQuality(); Q.block = 1e9; __pump(2, 16.7); n = 0; __pump(12, 16.7); return { lvl, drawn: n, size: R.sun.shadow.mapSize.x }; };
     const out = [at(0), at(1), at(2), at(3), at(4), at(5), at(6), at(0)]; SM.render = s0; return out; });
   console.log(JSON.stringify(r));

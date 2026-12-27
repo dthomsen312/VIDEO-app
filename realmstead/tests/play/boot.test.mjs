@@ -108,6 +108,8 @@ test('from the air at the opening, the grass round you is no dark disc on the la
 const BAND = `async (day) => {
   const R = realmstead, M = R.MDW, P = R.player;
   R.setTime(Math.floor(R.time) + day); const w = R.weather; w.kind = 'clear'; w.until = R.time + 1; w.amt = 0;
+  // the clouds' shadows held off: they drift by the real clock, and one crossing the ground between the two pictures would be measured as grass
+  const cloud = R.PAINTU.cloud.value; Object.defineProperty(cloud, 'z', { get: () => 0, set() {}, configurable: true });
   R.cam.dist = 8; R.cam.pitch = 0.32;
   for (let i = 0; i < 240; i++) { __pump(1, 16.7); if (i % 30 === 0) await new Promise(r => setTimeout(r, 0)); }
   const shot = () => { window.__noDraw = false; for (let i = 0; i < 4; i++) __pump(1, 16.7); window.__noDraw = true;
@@ -117,6 +119,7 @@ const BAND = `async (day) => {
   const lum = (S, p) => { const sx = Math.round(p[0] * S.W), sy = Math.round(p[1] * S.H); let s = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = sx + dx, y = sy + dy; if (x < 0 || y < 0 || x >= S.W || y >= S.H) continue; const o = (y * S.W + x) * 4; s += 0.2126 * S.px[o] + 0.7152 * S.px[o + 1] + 0.0722 * S.px[o + 2]; n++; } return s / n; };
   const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
   const A = shot(); M.on = false; const B = shot(); M.on = true;
+  Object.defineProperty(cloud, 'z', { value: 0, writable: true, configurable: true, enumerable: true });
   return { hour: +(((R.time % 1) * 24 + 6) % 24).toFixed(1), n: pts.length, grass: +med(pts.map(p => lum(A, p))).toFixed(1), bare: +med(pts.map(p => lum(B, p))).toFixed(1) };
 }`;
 

@@ -1598,3 +1598,25 @@ of the code you are about to touch; add one for each new edits file.
   `pouchFoot(x,z)` rolls it down as you would have slid, to ground one can walk or swim away over (`pouchShut`: 40 m of it or 700 cells).
   The glow of "Choose a gift" is a fading one, not a growing shadow (that is painted again every frame): what moves on screen without end
   may only be faded, moved or filtered.
+- `edits150.py` is what things are made of, from photographs (27 December, with six pictures: "a lot of these things look very fake and plastic",
+  "the black outlines on all the textures when you're standing in the nature biomes", "a little bit less grainy and noisy", "the side of a log
+  should look like a tree that got chopped down"). `art-tools/photos.py` bakes CC0 photographs (Poly Haven, ambientCG) into the art's layers: laid
+  stone, rubble, lime, tiles, pine boards, cut log ends, barks, cloth (17 layers now, `ground2.webp`), and prints their mean colours (`TMEAN`).
+  Run it again only with the old art taken from git: it starts from those files.
+  Black rims: the leaves had lain on black, so each smaller copy of the picture was darker. They now lie on their own colour, spread out past
+  their edge. Grass far off had been darkened by that very fault, so the blades and the meadow take a factor by the size of the copy read instead.
+  Timber (`wood.js`, `wood.glsl`) is laid by the piece, not by its place in the world: `woodPart` gives each point where it lies on its own piece
+  (`cutU`, `cutV`, the spare bytes beside the colour and the normal; the kind of cut is in `surf`, 2 to 2.5), so the grain runs along every
+  beam, wide sides are boards with gaps, a barrel has staves, an end shows its rings and a log has bark. A part may ask: `surf` 2 along its
+  longest side, 2.1 upright, 2.3 level, 2.25 a log. Shapes made without `merge` (`castleGeo`, `shadedGeo`, `joinGeo`) keep the old mapping.
+  The picture at the sizes a laptop's card settles at (4th to 7th) is gathered over frames like the others, on a canvas of 1.4, 1.25, 1.1 and 1
+  dots a point (`outK`), and surfaces are read twice aslant there for six times (`texSharp`, `anisoK`): before, the small picture was stretched
+  by the browser, its edges jagged and crawling. The view creeping by a tenth of a dot changes the picture a sixth of what it did.
+- `edits151.py` is the air (27 December: "atmosphereic haze", "volumetric clouds and lighting"). `air.js` is the haze, one text (`airGLSL`) for land,
+  water, smoke and the far land: a far thing fades into the very colour the sky dome has in that direction, so a ridge melts into the sky beside it; 0.0005
+  a metre (`LOOK.haze`: nothing to see within 40 m, about a fifth at 500 m), more at dusk and in rain, all sky by 3100 m where the land ends. A low mist
+  (`LOOK.mist`, `uMist`) lies over water and valleys at dawn, thick some days and thin others, and a little in the evening.
+  `beams.js` is the sun's light in the air: `fxAir` walks each view ray through the sun's own shadow map over 56 m at a quarter of the picture's
+  size (18 to 28 steps), so shafts stand between trees, by towers and through windows; it is laid on in `postFinal` as far as there is shade about it
+  (`LOOK.beam`), at every drawing size. It takes the place of the old rays, which cost eighteen reads a dot and showed only at the largest sizes.
+  Nothing is drawn while neither light shows. The dots' order in the corner shade held six of sixteen places twice and six never, which left blotches: `BAY` has each once.

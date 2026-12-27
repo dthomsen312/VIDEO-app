@@ -156,7 +156,13 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   read: lime with no stain in it, cracked finely, stone showing here and there; each roof tile its own tone and no neon moss; a stack in brick
   courses; a shop's front with the beam and stones of a house's; a campfire's ragged tongues, sparks and smoke; a realm's fire in three
   drawings; chips small, not square, dim at night, nothing sent while none fly; grass by a wall darker; a town's trees the forest's own;
-  greens not neon in the picture as shown; garden beds of earth with plants in rows), `landlook.test.mjs` (how the land looks, 8 tests: sheets of ground in the game's own materials seen square on by a low sun, near and at 600 to 3280 m; leaves on a card counted; the far land's shape and shore against `heightAt`, its woods against the trees `genObjs` sows; blades against lawn four ways round), `nearby.test.mjs` (what stands near you, 8 tests, real sending with the drawing
+  greens not neon in the picture as shown; garden beds of earth with plants in rows), `photos.test.mjs` (surfaces from photographs, 6 tests: no leaf with a
+  dark rim in any size of its picture; the mean of each of the 17 surfaces as the shader is told it; on sheets drawn square on, the grain along a
+  beam whichever way it lies and rings where it was sawn, a whole number of boards to a floor and none across a post, a barrel's staves, a log's
+  bark and pale ringed ends; leaves deep in a bush in shade, not black), `air.test.mjs` (the air, 7 tests: a far wall takes the colour of the sky beside
+  it at every hour and one near you keeps its own; the sea fades into the sky where they meet; light between two shadows shows in the air at every
+  drawing size, with no grain in it; open country has no veil over it; beams round the sun at the small sizes too; the shade at a wall's foot even
+  along it, no blotches; no errors), `landlook.test.mjs` (how the land looks, 8 tests: sheets of ground in the game's own materials seen square on by a low sun, near and at 600 to 3280 m; leaves on a card counted; the far land's shape and shore against `heightAt`, its woods against the trees `genObjs` sows; blades against lawn four ways round), `nearby.test.mjs` (what stands near you, 8 tests, real sending with the drawing
   stubbed: a new world holds only the towns near you, under 60 MB of shapes; riding up to the great capital it always stands when in sight, no
   frame sends over 3 MB and no shader is made; the same turning round in it; a gate broken there takes no time and only the squares that
   changed are made again; a town left behind is let go, one you are set down beside stands at once; one that changes hands far off costs
@@ -182,7 +188,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - The picture (each reads drawn frames; the walking one takes some eight minutes, at most two such at once): `node --test
   --test-concurrency=1 tests/play/sharp.test.mjs` (a still view drawn at a quarter of the pixels nearer the whole picture, and with
   more of its edges, than the browser's stretching of it; a villager and you walking over grass whole, not see-through, and with no
-  trail, and your shadow going with you, at full and at half size; the size of the canvas and of the drawing at each of the seven levels, and with the effects off),
+  trail, and your shadow going with you, at full and at half size; at the 5th and 6th sizes the shown
+  picture nearer the full one than the small one stretched, and calmer as the view creeps (the wind held still between two pictures); surfaces read twice aslant there, also those that come late; the size of the canvas and of the drawing at each of the seven levels, and with the effects off),
   `glthin.test.mjs` (the calls that repeat what a vertex array holds never reach the card, and the picture is the same to the pixel),
   `quality.test.mjs` (the drawing size against made-up frames: late ones that are the game's own work leave it be, late ones that are
   the card's bring it down, a trial that brings nothing is given back, and a replay of the owner's own frames keeps it at the timed

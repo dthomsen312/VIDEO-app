@@ -26,8 +26,8 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
   `flow.js` the rivers' current round the camera, for the water's ripples. `ground.glsl` what the ground looks like, near and far, `leaf.glsl` leaves,
   `farland.js` the land past the loaded squares, out to the horizon. `surface.glsl` what walls, tiles, brick and timber look like
-  close to, `fire.js` flames and sparks, `bits.js` the chips, sparks and dust a blow throws up. `clouds.glsl`, `clouds.js` the clouds,
-  a map of the sky drawn a strip a frame. `nearby.js` towns' shapes made near you and let go when far, and shapes handed to the graphics
+  close to, `wood.js`, `wood.glsl` timber laid by the piece, `fire.js` flames and sparks, `bits.js` the chips, sparks and dust a blow throws up. `clouds.glsl`, `clouds.js` the clouds,
+  a map of the sky drawn a strip a frame. `air.js` the haze, `beams.js` the sun's light in the air. `nearby.js` towns' shapes made near you and let go when far, and shapes handed to the graphics
   card a little a frame before they are seen.
 - `online.js` the connection to a world on the site. `server/` the Worker (`src/index.js`) and the world (`src/world.js`).
   The frames between page and server are listed under Task 1 in the plan (Interfaces).
@@ -73,7 +73,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging and what grows on the ground: dig, death, teach, land, river, hill, grass, ground; online dig.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
-    sharp, glthin, peoplegear, surfaces, landlook, sky, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md).
+    sharp, glthin, peoplegear, surfaces, photos, air, landlook, sky, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md).
   - teaching, menus, the path: teach, ladder, nowait, solo, stations; `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,
@@ -87,5 +87,6 @@ Worker pointing at it (older versions' files are removed, but for the one that w
 loading it keep their pictures). Build and test first.
 
 ## Art
-All free CC0 packs: Quaternius (people, plants, animals, some surfaces) and photo textures, baked by the scripts in `art-tools/`.
+All free CC0: Quaternius (people, plants, animals, some surfaces), and photographs from Poly Haven and ambientCG (`art-tools/photos.py`: stone, lime,
+tiles, timber, bark, cloth), baked by the scripts in `art-tools/`.
 `art-tools/beasts.py` turns the models in `animals/` into `public/art/beasts.json`.
