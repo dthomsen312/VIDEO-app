@@ -190,4 +190,23 @@ test('people out of reach of the view cost nothing, and the picture is the same 
   assert.ok(r.first && r.first.drawn && r.first.clip, 'one brought into view is drawn in the first frame there: ' + J(r.first));
 });
 
+test("someone in your room stands in the room's light, not under the open sky", { timeout: 300000 }, async () => {
+  const r = await page.evaluate(async () => { const F = __F, R = realmstead, E = __E, P = R.player, S = R.scene, rd = R.renderer, gl = rd.getContext(), SEE = E('SEE'), CV = E('CAMV'), C = E('CROWD'), o = {}; F.fine();
+    const h = window.__big.houses.find(q => q.kind === 'house' && q.fl === 1 && !q.wing && !q.hall && q.d > 7), cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), at = (x, z) => [h.x + x * cs + z * sn, h.z - x * sn + z * cs], was = { always: CV.always, dist: R.cam.dist, pitch: R.cam.pitch };
+    const stand = () => { const [x, z] = at(0.2, h.d / 2 - 0.9); Object.assign(P, { x, z, y: h.y + 0.13, vx: 0, vy: 0, vz: 0, peakY: h.y + 0.13, lpx: undefined, face: Math.PI + (h.ry || 0) }); R.cam.yaw = P.face; R.cam.pitch = 0.05; R.cam.dist = 0.01; };
+    CV.always = true; F.noLend(); const mk = (kind, x) => { const [a, b] = at(x, h.d / 2 - 3.1), m = F.make(kind, a, b, h.ry || 0); m._p = [a, h.y + 0.13, b]; return m; }, L = [mk('villager', -0.25), mk('soldier', 0.75)];
+    const pin = () => { for (const m of L) { m.x = m._p[0]; m.y = m._p[1]; m.z = m._p[2]; m.face = m.faceS = h.ry || 0; m.moving = false; m.goal = null; } stand(); };
+    const run = async n => { for (let i = 0; i < n; i++) { pin(); __pump(1, 16.7); if (i % 10 === 9) await F.wait(10); } pin(); }; await run(60); o.mine = SEE.cut.value > 0;
+    // only these two drawn, the walls' shadows as they fell; the mean of what is drawn, with the room yours and as if it were not
+    const look = m => { const keep = new Set([m.rig.g]); if (m.ppl) keep.add(m.ppl.g); for (const k in C.set) for (const l of C.set[k].L) keep.add(l.mesh); const only = q => q.isLight || keep.has(q) || (q.userData && q.userData.gear) || !(q.isMesh || q.children.length); window.__one = m; E('(()=>{ if(!crowdBegin()) return; const m=window.__one; m.rig.g.position.set(m.x,m.y,m.z); m.rig.g.rotation.y=m.faceS; if(!m.ppl) crowdAdd(m,0); crowdSend(); })()');
+      const hid = S.children.filter(q => q.visible && !only(q)), bg = S.background, W = rd.domElement.width, H = rd.domElement.height, px = new Uint8Array(W * H * 4), out = []; for (const q of hid) q.visible = false; S.background = new THREE.Color(1, 0, 1); rd.shadowMap.needsUpdate = false; const cut = SEE.cut.value;
+      const sun = R.sun.intensity; for (const [c, k] of [[cut, 1], [-1, 1], [cut, 0]]) { SEE.cut.value = c; R.sun.intensity = sun * k; rd.setRenderTarget(null); rd.render(S, R.camera); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); const s = [0, 0, 0]; let n = 0; for (let i = 0; i < px.length; i += 4) { if (px[i] > 250 && px[i + 1] < 5 && px[i + 2] > 250) continue; n++; for (let k = 0; k < 3; k++) s[k] += (px[i + k] / 255) ** 2; } out.push(s.map(v => v / n).concat(n)); }
+      SEE.cut.value = cut; R.sun.intensity = sun; S.background = bg; for (const q of hid) q.visible = true; const lum = v => v[0] * 0.28 + v[1] * 0.62 + v[2] * 0.1, blue = v => v[2] / (v[0] + v[1] + v[2]); return { n: out[0][3], sun: +(lum(out[0]) / lum(out[2])).toFixed(3), light: +(lum(out[0]) / lum(out[1])).toFixed(3), blue: [+blue(out[0]).toFixed(3), +blue(out[1]).toFixed(3)] }; };
+    window.__noDraw = false; E('prewarm')(); pin(); rd.shadowMap.needsUpdate = true; for (let i = 0; i < 3; i++) { pin(); R.renderFrame(1 / 60, 0); } o.crowd = L.map(look);
+    F.lend(); window.__noDraw = true; await run(50); o.own = L.map(m => !!m.ppl); window.__noDraw = false; rd.shadowMap.needsUpdate = true; pin(); R.renderFrame(1 / 60, 0); o.lent = L.map(look); window.__noDraw = true;
+    for (const m of L) F.drop(m); CV.always = was.always; R.cam.dist = was.dist; R.cam.pitch = was.pitch; return o; });
+  console.log(J(r)); assert.ok(r.mine, 'you are in the home'); assert.deepEqual(r.own, [true, true], 'and near enough for figures of their own');
+  for (const k of ['crowd', 'lent']) for (const q of r[k]) { assert.ok(q.n > 2000, k + ': in view: ' + J(q)); assert.ok(q.sun < 1.06, k + ': the sun does not shine through the roof, on them or on what they carry: ' + J(q)); assert.ok(q.light < 1.15 && q.blue[0] < q.blue[1] - 0.03, k + ': less of the blue sky, and the room\'s own warmth: ' + J(q)); }
+});
+
 test('nothing went wrong meanwhile', () => { assert.deepEqual(errors, []); });

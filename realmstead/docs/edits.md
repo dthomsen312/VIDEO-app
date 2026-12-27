@@ -1645,3 +1645,20 @@ of the code you are about to touch; add one for each new edits file.
   (`lowWet`), a pouch. Not drawn: `DRY.tex`, 256 x 256 columns round the camera, 0 at a dry hollow open at the level (`dryFill`, in slices), read by the water's own
   shader and by the plain sheet used with the effects off (`tDry`, `uDry`). `dryFace` marks dug faces with no water by (`grow` under 0): no wet darkening.
   `lostDeep`: the great caves go down past 50 m; under 30 m everyone died, "lost to the deep".
+- `edits154.py` (**everyone a real figure, near and far**; `crowd.js`; the owner, 27 December: "these things look very fake and plastic", "a vibrant and almost real
+  sense of community"). Only the twelve people nearest you wore the artist's figures; everyone else was a jointed mannequin and past 34 m a doll. Now a body is drawn
+  in one go however many wear it (`CROWD`): the artist's motions are worked out once, a row of numbers for each 24th of a second of every clip (`crowdMoves`, a picture
+  the graphics card reads for each corner), so nobody is posed bone by bone; a person is 24 numbers a frame (`crowdAdd`, `crowdSend`): place, size, turn, rows, colours.
+  Three shapes a body, each where its error is under a dot (`CROWD.px`): the slimmed body, then 1400 and 520 triangles made by `art-tools/crowd/` (`shapes.mjs` gives
+  faces, arms and hands more of them; `bake.py` paints them) into `art/crowd.json` and `crowd.webp`. What they carry goes with the gear of the nearest (`crowdThings`,
+  `gearAdd(o,k,at)`), plainer past the first shape (`userData.low`). A figure of their own is lent within 18 m (`CROWD.near`) and goes on in the same stride
+  (`crowdGive`, `crowdBack`). Sleepers, and everyone on a graphics card that cannot do it (no WebGL2, or the art not come), are drawn as before.
+  `roomShader`: in the home you are in, people and what they carry stand in the room's light (three fifths of the sky, its own warmth), not in the open sky's blue.
+  By name: `R.vc===3` someone of the crowd, `m.cw` their motion, `CROWD.on=false` the stand-ins for a check.
+- `edits155.py` (**what people hold and wear, made to measure**; `arms.js`, `necks.js`; the owner, 27 December: "the way the crown sits on the king's head. It just feels
+  off", "nothing really clips"). Crown, helms, mail, shields, swords, spears, bows, tools, aprons and hoods worked out from the head and hands of the artist's figures
+  (`ARM_MAKE`, `armHelm`, `armShield`, `armGeo(name)`): held things lie along z with the fist at 0 and the edge at -y, things for the head in the skull's own upright
+  (`SKULL_Q`). Metal is a surface (`surf` 0.2 to 0.45, over 0.35 mail; `METAL_GLSL` on `vcMat`): next to no colour of its own, a made-up sky and ground mirrored in it; mail's
+  rings are drawn from `cutU`, `cutV`. Soldiers stand, walk, strike and shoot with what they hold: clips put together from the artist's (`armClips`, names with `~`), chosen by
+  `armWant`, the strike by `armHit`. At rest a tool lies turned in the fist and comes straight in a blow (`ARM_REST`, `armMix`). `necks.js` (made by
+  `art-tools/crowd/necks.mjs`) moves the few corners where a neck showed outside its collar. Everything carried takes shadows (it shone in the shade as in full sun).

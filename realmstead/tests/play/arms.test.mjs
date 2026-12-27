@@ -220,4 +220,19 @@ test('archers aim down the arrow, bow upright in the left hand', async () => {
   assert.ok(r.bow && r.bow.len > 1.1 && r.bow.len < 1.7 && r.bow.up > 0.93, 'a bow of its length, upright: ' + J(r.bow));
 });
 
+test("a plumed helm's crest stands up from it, in its realm's colour, and a gilt one's ridge", async () => {
+  const r = await page.evaluate(() => { const top = (st, low) => { const P = __E('armHelm')(st, '#6a3fa6', low), hi = q => { q[0].computeBoundingBox(); return q[0].boundingBox.max.y; }; const dome = hi(P[0]); return { up: +(Math.max(...P.slice(1).map(hi)) - dome).toFixed(4), hair: +(Math.max(-1, ...P.filter(q => q[1] === '#6a3fa6').map(hi)) - dome).toFixed(4) }; }; return { plume: top('plume'), far: top('plume', true), gilt: top('gilt'), leather: top('leather') }; });
+  console.log(J(r));
+  assert.ok(r.plume.hair > 0.04 && r.plume.hair < 0.11, 'horsehair over the crown of it: ' + J(r)); assert.ok(r.far.hair > 0.04, 'from afar too: ' + J(r)); assert.ok(r.gilt.up > 0.018, 'the gilt ridge: ' + J(r)); assert.ok(r.leather.up < 0.01, 'a leather cap is plain: ' + J(r));
+});
+
+test("a soldier won over carries his new realm's shield, and your pickaxe is the iron one once you have forged it", async () => {
+  const r = await page.evaluate(() => { const A = __A, E = __E, R = realmstead, P = R.player, RG = E('RG'), SH = E('PPL_SHIELD'), style = E('styleOf'), o = {}; window.__pk = E('pplPick'); E('pplPick=()=>{}'); const m = A.make('soldier', P.x + 30, P.z, 0, null, {});
+    const of = () => { for (let i = 0; i < 3; i++) { E('crowdBegin')(); m.rig.g.position.set(m.x, m.y, m.z); E('crowdStep')(m, 1 / 60); } const L = A.carried(m); return [...SH].filter(q => L.some(t => t.g === q[1])).map(q => q[0].split('|')[0]); };
+    const F = R.factions.find(f => f.id !== P.fac && f.id !== 'outlaws' && style(f.id).a !== style(m.fac).a); o.first = style(m.fac).a; o.was = of(); E('setUnitFaction')(m, F.id); o.then = style(F.id).a; o.now = of(); A.drop(m); E('pplPick=window.__pk');
+    const inv = E('inv'), had = inv.pickaxe, sel = P.sel; P.sel = E('TOOLS').indexOf('pickaxe'); inv.pickaxe = 1; __pump(3, 16.7); o.stone = P.tools.pickaxe.visible && P.tools.pickaxe.geometry === RG.pickaxe; inv.pickaxe = 2; __pump(3, 16.7); o.iron = P.tools.pickaxe.visible && P.tools.pickaxe.geometry === RG.ipick; inv.pickaxe = had; P.sel = sel; __pump(3, 16.7); return o; });
+  console.log(J(r));
+  assert.deepEqual(r.was, [r.first], 'his first realm\'s shield'); assert.deepEqual(r.now, [r.then], 'and the new one\'s'); assert.ok(r.stone && r.iron, 'stone first, then iron: ' + J(r));
+});
+
 test('nothing went wrong on the way', () => { assert.deepEqual(errors, []); });

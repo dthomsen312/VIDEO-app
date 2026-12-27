@@ -2,7 +2,7 @@
 // (the owner, 27 December: "a lot of these things look very fake and plastic" ... "A vibrant and almost real sense of
 // community") The twelve people nearest you wear the artist's figures (`pplLend`); everyone else was a jointed mannequin, and
 // past 34 m a doll. Now they are the artist's people too, a body drawn in one go however many wear it (`CROWD`):
-// - three shapes a body: up close the slimmed body with its own pictures (PEOPLE_LOD), then about 900 and about 300 triangles
+// - three shapes a body: up close the slimmed body with its own pictures (PEOPLE_LOD), then 1400 and 520 triangles
 //   with a small picture of their own (art/crowd.json, crowd.webp; art-tools/crowd/), each where its error is under a pixel;
 // - the artist's motions worked out once, a row of numbers for each 24th of a second of every clip (`crowdMoves`), read by the
 //   graphics card for each corner, so nobody is posed bone by bone; a change of motion blends two rows for a fifth of a second;
@@ -77,7 +77,7 @@ void cwPose(inout vec3 p,inout vec3 n){ vec4 q=vec4(p,1.0); vec3 P=vec3(0.0),N=v
   p=iPos.xyz+cwTurn(iTurn,P*iPos.w); n=cwTurn(iTurn,normalize(N)); }
 `, CROWD_LOOK=`{ int k=int(ppart+0.5); vec4 c=uPart[k]; float al=iRow.w; vCwUv=uv+uAlt*al; vCwTint=c.z<0.5?uBase[k]:c.z<1.5?iCoat.rgb:c.z<2.5?iSkin.rgb:iHair.rgb; vCwMark=vec3(al>0.5?c.y:c.x,iCoat.w,iSkin.w); }`;
 function crowdMat(S,sh){ const m=toonMat({side:THREE.DoubleSide,shadowSide:THREE.BackSide}); m.customProgramCacheKey=()=>'crowd';
-  m.onBeforeCompile=s=>{ clayShader(s); Object.assign(s.uniforms,{uRows:{value:S.tex},uArr:{value:sh.tex},uPart:{value:sh.part},uBase:{value:sh.base},uAlt:{value:sh.alt}});
+  m.onBeforeCompile=s=>{ clayShader(s); roomShader(s); Object.assign(s.uniforms,{uRows:{value:S.tex},uArr:{value:sh.tex},uPart:{value:sh.part},uBase:{value:sh.base},uAlt:{value:sh.alt}});
     s.vertexShader=CROWD_VS+s.vertexShader.replace('#include <beginnormal_vertex>','vec3 cwP=position,objectNormal=normal; cwPose(cwP,objectNormal);').replace('#include <begin_vertex>','vec3 transformed=cwP;\n'+CROWD_LOOK);
     s.fragmentShader='precision highp sampler2DArray;\nuniform sampler2DArray uArr;\nvarying vec2 vCwUv;\nflat varying vec3 vCwTint;\nflat varying vec3 vCwMark;\n'+pplPlain(s.fragmentShader)
       .replace('#include <map_fragment>','{ vec4 tc=texture(uArr,vec3(vCwUv,max(vCwMark.x,0.0))); if(vCwMark.x<0.0) tc=vec4(1.0); diffuseColor.rgb*=vCwTint*tc.rgb; diffuseColor.a=vCwMark.z; }')
@@ -87,6 +87,13 @@ function crowdDepth(S,sh){ const m=new THREE.MeshDepthMaterial({depthPacking:THR
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,{uRows:{value:S.tex},uPart:{value:sh.part},uBase:{value:sh.base},uAlt:{value:sh.alt}});
     s.vertexShader=CROWD_VS+s.vertexShader.replace('#include <begin_vertex>','vec3 cwP=position,cwN=normal; cwPose(cwP,cwN); vec3 transformed=cwP;'); };
   return m; }
+// under the roof of the home you are in, people and what they carry stand in the room's light, as its walls and its furniture
+// do (cutShader, furnShader): no cloud's shadow, three fifths of the open sky, and the room's own warmth
+function roomShader(sh){ sh.uniforms.uCut=SEE.cut; sh.uniforms.uHouse=SEE.house; sh.uniforms.uHouseH=SEE.houseH; sh.uniforms.uWing=SEE.wing; sh.uniforms.uFill=SEE.fill;
+  sh.fragmentShader='uniform float uCut;\nuniform vec4 uHouse;\nuniform vec2 uHouseH;\nuniform vec4 uWing;\nuniform vec3 uFill;\nfloat rmIn=0.0;\n'+sh.fragmentShader
+    .replace('void main() {','void main() {\nif(uCut>0.5){ vec2 dl=vClayP.xz-uHouse.xy, hl=vec2(dl.x*uHouse.z-dl.y*uHouse.w,dl.x*uHouse.w+dl.y*uHouse.z), he=abs(hl)-uHouseH, we=abs(hl-uWing.xy)-uWing.zw; if(max(he.x,he.y)<-0.1||(uWing.z>0.0&&max(we.x,we.y)<-0.1)){ rmIn=1.0; clayIndoor=1.0; } }')
+    .replace('#include <lights_fragment_end>','irradiance*=mix(1.0,vClayN.y>0.75?0.8:0.62,rmIn);\n#include <lights_fragment_end>')
+    .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight+=diffuseColor.rgb*uFill*rmIn;\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );'); }
 // (the clay's mottling is laid out in the world: on someone walking it crawled over their clothes and face)
 function pplPlain(f){ return f.replace('if(vSurf<0.5){ float pv=','if(false){ float pv='); }
 // a shape's corners for the graphics card, with room for `cap` people

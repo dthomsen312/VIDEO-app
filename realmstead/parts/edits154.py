@@ -37,7 +37,12 @@ r("if(ok) gearScan(a); } }\n  for(const [key,e] of S){","if(ok) gearScan(a); } }
 # 5. their clothes seen from inside too (a collar and a sleeve were open to whatever stood behind), without the clay's mottling
 r("const m=toonMat({skinning:true}), tint=[], layer=new Float32Array(8);","const m=toonMat({skinning:true,side:THREE.DoubleSide}), tint=[], layer=new Float32Array(8);")
 r("sh.fragmentShader='precision highp sampler2DArray;\\nuniform sampler2DArray uArr;\\nuniform vec3 uTint[8];\\nuniform float uLayer[8];\\nflat varying float vPart;\\n'+\n      sh.fragmentShader.replace(","sh.fragmentShader='precision highp sampler2DArray;\\nuniform sampler2DArray uArr;\\nuniform vec3 uTint[8];\\nuniform float uLayer[8];\\nflat varying float vPart;\\n'+\n      pplPlain(sh.fragmentShader).replace(")
-# (a helm of 640 to 810 triangles and a shield of 300 on someone of 290: past 17 m plainer ones, in the same colours)
+# (and in your own room, the room's light on them and on what they carry: roomShader in parts/crowd.js)
+r("m.onBeforeCompile=sh=>{ clayShader(sh); sh.uniforms.uArr=PPLA.U;","m.onBeforeCompile=sh=>{ clayShader(sh); roomShader(sh); sh.uniforms.uArr=PPLA.U;")
+r("GEAR.colMov||(GEAR.colMov=toonMat({color:'#ffffff',opacity:0}))","gearColMov()")
+r("function gearSet(key,o,k,cap,old){","function gearColMov(){ return GEAR.colMov||(GEAR.colMov=Object.assign(toonMat({color:'#ffffff',opacity:0}),{onBeforeCompile:sh=>{ clayShader(sh); roomShader(sh); },customProgramCacheKey:()=>'gearCol'})); }\nfunction gearSet(key,o,k,cap,old){")
+r("inst(GEAR.colMat).instanceColor=","inst(gearColMov()).instanceColor=")
+# (a helm of 640 to 810 triangles and a shield of 300 on someone of 520: past 17 m plainer ones, in the same colours)
 r("function pplShieldGeo(col){ let g=PPL_SHIELD.get(col); if(g) return g;","function pplShieldGeo(col,low){ const key=low?col+'|low':col; let g=PPL_SHIELD.get(key); if(g) return g;")
 r("""  const P=[{g:uBox(),m:MX(0,0.155,0,0.06,0.31,0.5),c:top},{g:uBox(),m:MX(0,-0.155,0,0.06,0.31,0.5),c:bot}];
   for(const z of""","""  const P=low?[{g:uBox(),m:MX(0.004,0,0,0.056,0.63,0.52),c:shade(iron,0.9)},{g:uBox(),m:MX(-0.02,0.133,0,0.034,0.266,0.42),c:shade(top,0.97)},{g:uBox(),m:MX(-0.02,-0.133,0,0.034,0.266,0.42),c:shade(bot,0.97)},{g:uSph(6,4),m:MX(-0.038,0,0,0.045,0.085,0.085),c:'#5e646c'}]:[{g:uBox(),m:MX(0,0.155,0,0.06,0.31,0.5),c:top},{g:uBox(),m:MX(0,-0.155,0,0.06,0.31,0.5),c:bot}];
