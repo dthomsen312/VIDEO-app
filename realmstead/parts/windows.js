@@ -9,7 +9,7 @@
 //   list of the homes nearest the camera (WINS.rooms).
 // - What a room holds is drawn while the line to it from the camera passes a window or the open door (winEyes, winSeen; furnTick).
 // - A line of sight passes them too (sightClear): whoever stands outside sees you in there, and you see them.
-const WINS={dim:{value:1},lamp:{value:new THREE.Vector3()},near:{value:new THREE.Vector2(15,19)},cap:256,mesh:null,n:0,t:0,p:new THREE.Vector3(1e9,0,0),rooms:12,
+const WINS={dim:{value:1},lamp:{value:new THREE.Vector3()},pt:{value:[0,0,0,0,0]},near:{value:new THREE.Vector2(15,19)},cap:256,mesh:null,n:0,t:0,p:new THREE.Vector3(1e9,0,0),rooms:12,
   A:{value:Array.from({length:12},()=>new THREE.Vector4())},B:{value:Array.from({length:12},()=>new THREE.Vector4())},C:{value:Array.from({length:12},()=>new THREE.Vector4())}};
 const ROOMT={w:512,h:64,tex:null}; ROOMT.tex=new THREE.DataTexture(new Float32Array(ROOMT.w*ROOMT.h*4),ROOMT.w,ROOMT.h,THREE.RGBAFormat,THREE.FloatType); ROOMT.tex.needsUpdate=true;
 // is somebody up on this floor of a home after dark?
@@ -32,6 +32,9 @@ vec2 roomsAt(vec3 p,vec3 n){ if(uRoomOn<0.5) return vec2(0.0); for(int i=0;i<12;
  if(abs(l.x)<B.x-0.1&&abs(l.y)<B.y-0.1&&r>-0.1&&r<B.w){ float f=roomFloor(r); return vec2(1.0,roomLit(uRoomC[i],f)*roomFall(roomLamp(A,B,uRoomC[i],f,p),n)); } } return vec2(0.0); }
 `;
 function roomsBind(sh){ Object.assign(sh.uniforms,{uRoomA:WINS.A,uRoomB:WINS.B,uRoomC:WINS.C,uRoomOn:WINS.dim,uLampC:WINS.lamp}); }
+// fires and lamps are lights without shadows, and shone through walls: what is in the room you are in has the light of the ones in there with you (WINS.pt: which of
+// them those are), what is out of doors the light of the others, and the rooms of others none (they have their own, above)
+function roomLights(sh,mine,other){ sh.uniforms.uPtIn=WINS.pt; sh.fragmentShader='#if NUM_POINT_LIGHTS > 0\nuniform float uPtIn[NUM_POINT_LIGHTS];\n#endif\n'+sh.fragmentShader.replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace('getPointDirectLightIrradiance( pointLight, geometry, directLight );','getPointDirectLightIrradiance( pointLight, geometry, directLight ); directLight.color*='+other+'>0.5?0.0:'+mine+'>0.5?uPtIn[ i ]:1.0-uPtIn[ i ];')); }
 // the sky a pane holds: its top and rim, the glow round the sun; low down the houses over the street
 const WIN_SKY=`vec3 winSky(vec3 r,vec3 rim){ vec3 hc=mix(rim,uSkyT,(sqrt(max(r.y,0.0)+0.004)-0.0632)/0.9388); hc*=hc*1.12; float hs=max(dot(r,uSunD),0.0); hc+=uSkyL*(pow(hs,6.0)*0.10+pow(hs,40.0)*0.28); return hc*mix(0.2,1.0,smoothstep(0.05,0.42,r.y)); }
 `;
@@ -42,7 +45,7 @@ function winShader(sh){
 { float id=hid<-0.5?-hid:floor(hid+0.001); vRm=vec4(0.0); vRl=vec3(0.0); vRn=vec3(0.0,1.0,0.0);
  if(id>0.5){ float q=mod(id,8192.0), row=floor(q/128.0); vec2 uv=vec2(((q-row*128.0)*4.0+0.5)/512.0,(row+0.5)/64.0); vec4 A=texture2D(tRoom,uv), B=texture2D(tRoom,uv+vec2(1.0/512.0,0.0)), C=texture2D(tRoom,uv+vec2(2.0/512.0,0.0));
   if(B.x>0.0){ vec3 wp=(modelMatrix*vec4(transformed,1.0)).xyz; vec2 dl=wp.xz-A.xy; float up=step(0.5,hid), r=wp.y-B.z, f=roomFloor(r+(up>0.5?0.03:-0.03)); vRm=vec4(dl.x*A.z-dl.y*A.w,dl.x*A.w+dl.y*A.z,B.xy+up*C.z); vRl=vec3(r,B.w,roomLit(C,f)); vRn=roomLamp(A,B,C,f,wp); } } }`);
-  sh.fragmentShader='varying vec4 vRm;\nvarying vec3 vRl;\nvarying vec3 vRn;\nuniform float uRoomOn;\nuniform vec3 uLampC;\nuniform vec2 uWinNear;\nfloat rmO=0.0, rmF=0.0;\n'+ROOM_GLSL+sh.fragmentShader.replace('void main() {',WIN_SKY+'void main() {'); }
+  sh.fragmentShader='varying vec4 vRm;\nvarying vec3 vRl;\nvarying vec3 vRn;\nuniform float uRoomOn;\nuniform vec3 uLampC;\nuniform vec2 uWinNear;\nfloat rmO=0.0, rmF=0.0;\n'+ROOM_GLSL+sh.fragmentShader.replace('void main() {',WIN_SKY+'void main() {'); roomLights(sh,'cutMine*cutIn.x','rmO'); }
 // ---- the glass ----
 const WIN_MAT=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
   uniforms:{uSkyT:skyU.top,uSkyL:skyU.sunLin,uSunD:TEXU.uSunD,uNight:PAINTU.night,uRim:{value:new THREE.Color()},uWinNear:WINS.near},
@@ -85,7 +88,7 @@ function winGone(h,o,own){ const C=SEE.cutN.value; if(h!==own) return h.hid===C.
   if(!(SEE.cutY.value<1e5)||SEE.cut.value!==h.hid) return false; const A=SEE.a.value, B=SEE.b.value, x=A.x-B.x, z=A.z-B.z, l=Math.hypot(x,z)||1, cs=Math.cos(h.ry), sn=Math.sin(h.ry), dx=(x*cs-z*sn)/l, dz=(x*sn+z*cs)/l; return (o.f===0?dz:o.f===1?-dz:o.f===2?-dx:dx)>0.2; }
 // the homes near the camera, nearest first (the light of their rooms on what is in them), and every pane near enough to be glass, the farthest drawn first
 const WINL={N:[],P:[],pool:[],v:[]}, winFar=(a,b)=>b.d-a.d, winNear=(a,b)=>a[0]-b[0];
-function winsTick(dt){ const W=WINS, P=camera.position; W.t-=dt||0; { const k=smooth(0.25,0.75,PAINTU.night.value); W.lamp.value.set(1.0,0.60,0.27).multiplyScalar(0.10+1.45*k); if(scene.fog) WIN_MAT.uniforms.uRim.value.copy(scene.fog.color); }
+function winsTick(dt){ const W=WINS, P=camera.position; W.t-=dt||0; { const k=smooth(0.25,0.75,PAINTU.night.value); W.lamp.value.set(1.0,0.60,0.27).multiplyScalar(0.10+2.5*k); if(scene.fog) WIN_MAT.uniforms.uRim.value.copy(scene.fog.color); }
   const own=running&&player&&!BM.open?player.inHouse:null, key=own?own.hid*8+(SEE.cutY.value<1e5?Math.round(Math.atan2(P.x-player.x,P.z-player.z)*8):0)+hidU.value*0.1+roofU.value*0.01+SEE.cutN.value.x*0.001:0;
   if(W.mesh&&W.t>0&&key===W.key&&P.distanceToSquared(W.p)<0.3) return; if(!W.mesh) winsInit(); W.t=0.5; W.key=key; W.p.copy(P);
   const N=WINL.N, L=WINL.P, c=running&&player&&!BM.open&&CITIES.length?cityOf(P.x,P.z,24):null, y2=W.near.value.y+0.6; N.length=L.length=0;
