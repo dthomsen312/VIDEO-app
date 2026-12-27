@@ -13,7 +13,8 @@ export const SERVER_DIR = join(HERE, '..');
 export async function startDev(port = 8790) {
   const persist = mkdtempSync(join(tmpdir(), 'rs-dev-'));
   const env = { ...process.env, NO_PROXY: '127.0.0.1,localhost', WRANGLER_SEND_METRICS: 'false', CI: '1' };
-  const args = ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, '--log-level', 'warn'];
+  const args = ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, '--log-level', 'warn',
+    '--inspector-port', String(port + 1000)];   // (its own: two servers asked for the same one, so online tests could not run side by side)
   if (process.env.RS_PUBLIC) {
     const cfg = readFileSync(join(SERVER_DIR, 'wrangler.jsonc'), 'utf8').replace('"../public"', JSON.stringify(process.env.RS_PUBLIC));
     const f = join(SERVER_DIR, `.dev-${port}.jsonc`); writeFileSync(f, cfg); args.push('-c', f);
