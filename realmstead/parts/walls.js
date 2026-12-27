@@ -142,8 +142,9 @@ function portGeo(m){ let g=PORTGEO[m]; if(g) return g; const h=m*0.62+0.16, W=wa
   for(let i=0;i<m;i++){ const y=0.4+0.62*i; W.box(-w,w,y-0.045,y+0.045,-0.065,0.065,''); }
   PORTGEO[m]=g=W.geo('p'+m); g.userData.clay=g; return g; }
 function wallParts(c,put,fc,at){ for(const _ of wallPartsGen(c,put,fc,at)){} }
-// over a gateway: what keeps you on the walk (marked as a fitting: worked out from code, it is no part of a town's plan)
-function gateEdge(c,col,x,z,ry,TOP){ const sx=Math.sin(ry), sz=Math.cos(ry); col({x:x+sx*0.74,z:z+sz*0.74,rot:ry,hx:2.9,hz:0.32,lo:TOP-0.1,hi:TOP+1.1,city:c,br:3,fx:1}); col({x:x-sx*0.96,z:z-sz*0.96,rot:ry,hx:2.9,hz:0.12,lo:TOP-0.1,hi:TOP+0.95,city:c,br:3,fx:1}); }
+// over a gateway: what keeps you on the walk (fx: a fitting, worked out from code, no part of a town's plan; over: high above the street,
+// it takes no room there, so ways, stalls and posts pass beneath it)
+function gateEdge(c,col,x,z,ry,TOP){ const sx=Math.sin(ry), sz=Math.cos(ry); col({x:x+sx*0.74,z:z+sz*0.74,rot:ry,hx:2.9,hz:0.32,lo:TOP-0.1,hi:TOP+1.1,city:c,br:3,fx:1,over:1}); col({x:x-sx*0.96,z:z-sz*0.96,rot:ry,hx:2.9,hz:0.12,lo:TOP-0.1,hi:TOP+0.95,city:c,br:3,fx:1,over:1}); }
 
 // ================= the great wall round a realm =================
 // Every stretch is drawn as one of many of a single shape. Each ends where the next begins, at the corner between them: its two ends are

@@ -141,6 +141,8 @@ r("put(B,box,0,g-0.2,d/2-0.2,0,w,0.3,0.25,'#5a4434');","put(B,box,0,g-0.2,d/2-0.
 r("put(B,box,0,g-0.12,d/2+0.02,0,w,0.2,0.06,bc);","put(B,box,0,g-0.12,d/2+0.02,0,w,0.2,0.09,bc);")
 r("em('#5a3a24',-0.06,-0.06,0.36,0.16); em('#5a3a24',-0.19,0.08,0.1,0.34);","em('#5a3a24',-0.06,-0.06,0.36,0.16); em('#5a3a24',-0.183,0.08,0.1,0.34);")
 r("put(B,box,bx+ox,bot+0.018,zc,","put(B,box,bx+ox,bot+0.018-(i%2)*0.006,zc,")
+# the cooper's barrels stand beside each other (they stood 2 cm in one another)
+r("for(const [x,z,hh] of [[cx-0.6,fz-2.1,0.9],[cx+0.1,fz-2.15,0.9],[cx+0.8,fz-2.0,0.7]]){","for(const [x,z,hh] of [[cx-0.66,fz-2.1,0.9],[cx+0.1,fz-2.12,0.9],[cx+0.86,fz-2.05,0.7]]){")
 
 # 10. a market stall: its counter's top a finger proud of the cloth before it, each stripe of its awning lapping the next
 r("put(B,box,0,0.885,0.25,0,2.14,0.05,0.66,'#9a7650');","put(B,box,0,0.885,0.255,0,2.14,0.05,0.68,'#9a7650');")
@@ -178,10 +180,16 @@ cut("function wallParts(c,put,fc,at){","const meshJobs=new Set();",rd('walls.js'
 r("num(p.g.id); for(let i=0;i<15;i++)","num(p.g.userData.hk||p.g.id); for(let i=0;i<15;i++)")
 r("tile=-1; wallParts(c,put,fc,at); if(pause()){ yield; t0=performance.now(); }","tile=-1; yield* wallPartsGen(c,put,fc,at,pause); if(pause()){ yield; t0=performance.now(); }")
 # the gate that falls before an enemy is the same grating as the one that hangs in the arch, one shape (it was nine sparse bars), as high as
-# the arch, and 12 mm off the hanging one so the two never lie level; the walk over a gateway has its breastwork and rail to keep you on it (it
-# had no edge)
+# the arch, and 12 mm off the hanging one so the two never lie level; the walk over a gateway has its breastwork and rail to keep you on it (you
+# were held at an edge with nothing drawn there)
 upto("if(!P){ if(!PORTC.mat) PORTC.mat=toonMat({color:0x3a3a40});","scene.add(grp); P={grp,g:null}; PORTC.pool.push(P); }","if(!P){ if(!PORTC.mat) PORTC.mat=toonMat({color:0x3a3a40}); const m=new THREE.Mesh(CGEO.box,PORTC.mat); m.castShadow=true; scene.add(m); P={grp:m,g:null}; PORTC.pool.push(P); }")
 upto("P.g=g; const wh=c.K.wallH, lo=Math.max(wh-2.2,4.2),","m.position.set(0,y0+0.35+m.userData.h*(lo-0.6)/2,-0.3); } }","P.g=g; const AC=gateArch(c.K.wallH), y=(1-g.drop)*(AC-0.62); P.grp.visible=true; P.grp.geometry=portGeo(portRows(AC,y)); P.grp.rotation.y=a.ry; P.grp.position.set(a.x-Math.sin(a.ry)*0.312+Math.cos(a.ry)*0.012,a.y+y,a.z-Math.cos(a.ry)*0.312-Math.sin(a.ry)*0.012); }")
+# (what stands high over a gateway takes no room in the street beneath it: whether a spot in a town is free is asked without a height)
+r("if(L) for(const w of L) if(colHit(w,x,z,r)) return true; } return false; }","if(L) for(const w of L) if(colHit(w,x,z,r)&&!w.over) return true; } return false; }")
+r("if(L) for(const w of L) if(w.own!==own&&colHit(w,x,z,r)) return true; }","if(L) for(const w of L) if(w.own!==own&&colHit(w,x,z,r)&&!w.over) return true; }")
+r("const L=cityGrid.get(cgKey(i+a,j+b)); if(L) for(const w of L) out.push(w); } return out; }","const L=cityGrid.get(cgKey(i+a,j+b)); if(L) for(const w of L) if(!w.over) out.push(w); } return out; }")
+r("const L=cityColsAt(x,z); if(L) for(const w of L) if(colHit(w,x,z,0.3)) return true;","const L=cityColsAt(x,z); if(L) for(const w of L) if(colHit(w,x,z,0.3)&&!w.over) return true;")
+r("const L=cityColsAt(x,z); if(L) for(const w of L) if(colHit(w,x,z,0.01)) return w.house?","const L=cityColsAt(x,z); if(L) for(const w of L) if(colHit(w,x,z,0.01)&&!w.over) return w.house?")
 r("c.arches.push({x:gx,z:gz,y:groundAt(gx,gz),ry:face,w:7.2});","c.arches.push({x:gx,z:gz,y:groundAt(gx,gz),ry:face,w:7.2}); gateEdge(c,col,gx,gz,face,TOP);")
 r("c.arches.push({x:cx,z:cz,y:groundAt(cx,cz),ry,w:7.2});","c.arches.push({x:cx,z:cz,y:groundAt(cx,cz),ry,w:7.2}); gateEdge(c,col,cx,cz,ry,TOP);")
 

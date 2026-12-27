@@ -1684,3 +1684,10 @@ of the code you are about to touch; add one for each new edits file.
   A line of sight passes them too (`sightClear`, in `sees23`): whoever is in the street sees you at the chest, and someone passing within 4.5 m glances to the side.
   What stands in a home is used, and named, from inside it (`inHome`): a larder could be emptied through the wall from the street. In first person no round hole opens in a
   wall you stand close to. Shutters are painted boards.
+- **edits158** (nothing lies level with something else) and `parts/walls.js`. A finder (`tests/play/levelfind.mjs`) goes over every kind of house, stall, gate and wall and lists the pairs of faces
+  that share a plane; every one it found was mended by two rules: walls that meet end where the other begins, and a piece fixed to another stands at least 5 mm proud of it or sunk in it.
+  Homes, shops, the workshop wing (its walls now run up to its roof, a barred window, real logs), cathedral, halls, stalls, bridges, graves. No bump one walks on or into moved, so no saved town changes.
+  Town walls are whole shapes (`wallPartsGen`, `wallStretch`, `wallTower`, `wallGate`): each stretch is cut on the line halfway to its neighbour (`wallJoins`), towers are round rooms with doorways on the walk,
+  a gateway is a round arch with the walk over it held by a breastwork and a rail (`gateEdge`; bumps marked `over` take no room in the street beneath: `colsHit`, `colsNear` leave them out); the gate that falls is the one that hangs (`portGeo`). A shape made for one place is known by its measures (`userData.hk`), so squares that did not change are kept.
+  The great wall round a realm (`tallGeo`, `tallMat`): one shape drawn many times, its two ends cut by slopes its colour carries (green, blue; red is its shade: `tallMeet`), battlement on the outside with a bump that keeps you on the walk,
+  arched gateways between pillars (`tallTrim`, `tallGate`, `tallArch`, `pillarGeo`), a pillar wherever the wall ends (`tallFinish`), one sloping rail a stair, and the trees and rocks in its way cleared (`tallClears`, `inTall`).

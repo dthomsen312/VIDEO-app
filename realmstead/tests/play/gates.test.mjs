@@ -57,6 +57,18 @@ test('sworn to your own realm, you walk out of another realm\'s walled town by i
   }
 });
 
+test('the townsfolk\'s ways run on under every gate of a walled town, from its streets out to the road', async () => {
+  const r = await page.evaluate(() => { const shut = []; let n = 0;
+    for (const c of realmstead.cities) { if (!c.K.wallH) continue; const N = c.nodes;
+      for (const g of c.gates) { n++; const L = Math.hypot(g.x - c.x, g.z - c.z), ux = (g.x - c.x) / L, uz = (g.z - c.z) / L;   // (out of the town, through the gate)
+        const out = p => (p.x - g.x) * ux + (p.z - g.z) * uz, side = p => (p.x - g.x) * uz - (p.z - g.z) * ux;
+        const through = N.some(p => out(p) <= 0 && out(p) > -7 && p.adj.some(([j]) => { const q = N[j], a = out(p), b = out(q); return b > 0 && Math.abs(side(p) + (side(q) - side(p)) * a / (a - b)) < 2.6; }));
+        if (!through) shut.push(c.kind + (g.ring ? ' (inner)' : '') + ' ' + Math.round(g.x) + ',' + Math.round(g.z)); } }
+    return { n, shut }; });
+  assert.ok(r.n >= 8, 'gates of walled towns: ' + r.n);
+  assert.deepEqual(r.shut, [], 'gates no way runs through, of ' + r.n);
+});
+
 test('at peace with its realm, sworn to your own, you walk in by its gate', async () => {
   const T = await page.evaluate(`(${TOWNS})()`);
   for (const t of T) {

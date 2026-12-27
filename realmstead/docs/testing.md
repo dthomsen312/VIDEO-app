@@ -112,7 +112,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   the whole way; a ride to a far town sets the bot down on a road that leads into it; a walk past a great city whose gates are shut on
   the bot (an affront of its realm's, since edits119 opened gates at peace) goes round it; a short walk the roads would take kilometres round goes across the land, and one along the
   outside of a great city's wall never stalls), `grow.test.mjs` (stairs and bridge decks stay underfoot while a town grows), `gates.test.mjs`
-  (sworn to a realm, you walk out of another realm's town by its gate; at peace you walk in by it, at war it shuts on you;
+  (the townsfolk's ways run on under every gate of a walled town; sworn to a realm, you walk out of another realm's town by its gate; at peace you walk in by it, at war it shuts on you;
   nothing unseen at the foot of a town's towers, and turning in at a gateway close by its tower you are not stopped dead; a
   blow on a townsperson is no war: the watch comes for you inside the walls and not past them, the gate shuts on you for
   two minutes, and beaten down by the watch you are put out of the gate, not killed; a townsperson felled is war; with no
@@ -202,6 +202,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `windows.test.mjs` (a ball in a home seen from the street and one in the street seen from the room; leads, a little sky, more aslant; what a room holds drawn when the line passes the window
   and only then; dimmer than the street by day, lit rooms warm and brighter than dark ones at night, whatever home you were in last; someone in the street sees you through the window
   and not through the wall; hearth and larder reached from inside alone). Both look at drawn pictures, a few minutes each, fine two at a time.
+- Nothing lies level: `level.test.mjs` (with `levelfind.mjs`, the finder: every kind of house, stall, well, lamp, thing outside a town and town wall has no two faces in one plane to be seen; a wall has no hole from either side
+  and stands where it stops you; the walk is drawn where your feet are; over a gate you stop against its stone; from a workshop wing's door to its bench) and `greatwall.test.mjs` (the wall round a realm: every joint closed at both
+  faces, the battlement outside and holding you, no tree or rock in it on land old or new, gateways as wide as they look, a pillar at every end).
 - The picture (each reads drawn frames; the walking one takes some eight minutes, at most two such at once): `node --test
   --test-concurrency=1 tests/play/sharp.test.mjs` (a still view drawn at a quarter of the pixels nearer the whole picture, and with
   more of its edges, than the browser's stretching of it; a villager and you walking over grass whole, not see-through, and with no
