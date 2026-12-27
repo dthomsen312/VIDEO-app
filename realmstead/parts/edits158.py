@@ -1,0 +1,151 @@
+# edits158 (the owner, 27 December: "I want you to make sure that all the textures in the game interact with each other, and nothing
+# really clips. There shouldn't be any textures that sit on the same level. They should either sit above or below each other", "I see a
+# lot of textures that clip between each other"). Two faces in one plane flicker against each other as you move. A finder goes over every
+# part of every kind of building (tests/play/levelfind.mjs) and lists each place where that could be seen; here each is mended where it
+# is made. Two rules: walls that meet no longer share their corner (one ends where the other begins), and a piece fixed to another
+# stands at least 5 mm proud of it or sunk in it, as a joiner would have it. Nothing one walks on or into is moved.
+
+# 1. a home's walls: the side walls stand between the front and the back wall
+r("wall(false,x,-d/2,d/2,0,g,L,0);","wall(false,x,-d/2+t,d/2-t,0,g,L,0);")
+r("wall(false,x,-od/2,od/2,g,g2,hs,H);","wall(false,x,-od/2+t,od/2-t,g,g2,hs,H);")
+r("wall(false,x,-od/2,od/2,g2,g3,ts,H3);","wall(false,x,-od/2+t,od/2-t,g2,g3,ts,H3);")
+r("wall(false,x,-od/2,od/2,g3,wh,qs,H4);","wall(false,x,-od/2+t,od/2-t,g3,wh,qs,H4);")
+# a window's upright posts stand 12 mm back from its head and foot, its cross bar behind its upright one, and its frame ends short of
+# a neighbouring opening's edge
+r("Q(o.c,o.b-0.06,0,o.w+0.26,0.13,t+0.14,bc); Q(o.c,o.t+0.06,0,o.w+0.26,0.13,t+0.14,bc);","Q(o.c,o.b-0.06,0,o.w+0.244,0.13,t+0.14,bc); Q(o.c,o.t+0.06,0,o.w+0.244,0.13,t+0.14,bc);")
+r("Q(o.c+s*(o.w/2+0.05),mid,0,0.13,hh+0.2,t+0.14,bc);","Q(o.c+s*(o.w/2+0.045),mid,0,0.13,hh+0.2,t+0.116,bc);")
+r("Q(o.c,mid,0,o.w,0.07,0.07,bc);","Q(o.c,mid,0,o.w,0.06,0.054,bc);")
+r("Q(o.c,o.b-0.15,-out*(t/2+0.06),o.w+0.34,0.05,0.13,bc); PK=pk0; }","Q(o.c,o.b-0.1465,-out*(t/2+0.06),o.w+0.34,0.057,0.13,bc); PK=pk0; }")
+# the door's posts stand 12 mm into the doorway, before the wall's cut end; the lintels of the doors indoors hang 14 mm below it, and the
+# sills beside them end 12 mm past it
+r("put(B,box,D.dx+s*(D.dw/2+0.1),D.dh/2,z,0,0.2,D.dh+0.1,t+0.2,bc,0);","put(B,box,D.dx+s*(D.dw/2+0.094),D.dh/2,z,0,0.212,D.dh+0.1,t+0.2,bc,0);")
+r("put(B,box,RW.dx,2.27,RW.z,0,1.34,0.14,t+0.08,bc);","put(B,box,RW.dx,2.256,RW.z,0,1.34,0.14,t+0.08,bc);")
+r("put(B,box,RW.dx,g+2.22,RW.z,0,1.3,0.14,t+0.08,bc,H);","put(B,box,RW.dx,g+2.206,RW.z,0,1.3,0.14,t+0.08,bc,H);")
+r("for(const [a,b] of [[-w/2+t,RW.dx-0.55],[RW.dx+0.55,w/2-t]])","for(const [a,b] of [[-w/2+t,RW.dx-0.538],[RW.dx+0.538,w/2-t]])")
+r("for(const [a,b] of [[RW.x0,RW.dx-0.525],[RW.dx+0.525,ow/2-t]])","for(const [a,b] of [[RW.x0-0.012,RW.dx-0.513],[RW.dx+0.513,ow/2-t]])")
+
+# 2. stairs: every flight as the first one: solid steps, each a little narrower than the one before it, and on each a paler tread
+# board with a lip; the last step's body stops under its board, not level with the floor it leads to
+r("put(B,CGEO.fbox,(S.x0+S.x1)/2,top/2,(z0+z1)/2,0,S.x1-S.x0,top,z1-z0+0.01,'#5e4534');","put(B,CGEO.fbox,(S.x0+S.x1)/2,(top-0.014)/2,(z0+z1)/2,0,S.x1-S.x0-(k%2)*0.012,top-0.014,z1-z0+0.01,'#5e4534');")
+r("put(B,CGEO.fbox,(S2.x0+S2.x1)/2,(top+g)/2,(z0+z1)/2,0,S2.x1-S2.x0,top-g,z1-z0+0.01,k%2?'#7a5a3e':'#6b4f37',H); }","put(B,CGEO.fbox,(S2.x0+S2.x1)/2,(top-0.014+g)/2,(z0+z1)/2,0,S2.x1-S2.x0-(k%2)*0.012,top-0.014-g,z1-z0+0.01,'#5e4534',H); put(B,CGEO.fbox,(S2.x0+S2.x1)/2,top-0.01,(z0-0.035+z1)/2,0,S2.x1-S2.x0+0.02,0.04,z1-z0+0.035,['#a07c54','#967350','#a8835a'][k%3],H); }")
+r("put(B,CGEO.fbox,(S.x0+S.x1)/2,(top+g2)/2,(z0+z1)/2,0,S.x1-S.x0,top-g2,z1-z0+0.01,k%2?'#7a5a3e':'#6b4f37',H3); }","put(B,CGEO.fbox,(S.x0+S.x1)/2,(top-0.014+g2)/2,(z0+z1)/2,0,S.x1-S.x0-(k%2)*0.012,top-0.014-g2,z1-z0+0.01,'#5e4534',H3); put(B,CGEO.fbox,(S.x0+S.x1)/2,top-0.01,(z0+z1+0.035)/2,0,S.x1-S.x0+0.02,0.04,z1-z0+0.035,['#a07c54','#967350','#a8835a'][k%3],H3); }")
+# the stair up the outside wall: its landing a finger wider than its steps, its rail and posts on their outer edge
+r("put(B,CGEO.fbox,sx,top/2,(z0+z1)/2,0,sw,top,z1-z0+0.01,k%2?sc1:sc2); }","put(B,CGEO.fbox,sx,(top-(k===n-1?0.01:0))/2,(z0+z1)/2,0,sw-(k%2)*0.014,top-(k===n-1?0.01:0),z1-z0+0.01,k%2?sc1:sc2); }")
+r("put(B,CGEO.fbox,sx,g/2,(O.zl+O.zt)/2,0,sw,g,O.zt-O.zl,sc2);","put(B,CGEO.fbox,sx,g/2,(O.zl+O.zt)/2,0,sw+0.03,g,O.zt-O.zl,sc2);")
+r("put(B,box,O.x0+0.03,g*0.5+0.95,O.zt+L*0.5,0,0.06,0.06,Math.hypot(g,L),'#5a4434',0,Math.atan2(g,L));","put(B,box,O.x0+0.02,g*0.5+0.95,O.zt+L*0.5,0,0.06,0.06,Math.hypot(g,L),'#5a4434',0,Math.atan2(g,L));")
+r("put(B,box,O.x0+0.03,g*(k/4)+0.5,z,0,0.06,1.0,0.06,'#5a4434'); }","put(B,box,O.x0+0.02,g*(k/4)+0.5,z,0,0.074,1.0,0.074,'#5a4434'); }")
+r("put(B,box,O.x0+0.03,g+0.95,(O.zl+O.zt)/2,0,0.06,0.06,O.zt-O.zl,'#5a4434'); put(B,box,sx,g+0.95,O.zl+0.03,0,sw,0.06,0.06,'#5a4434');","put(B,box,O.x0+0.02,g+0.95,(O.zl+O.zt)/2,0,0.06,0.06,O.zt-O.zl,'#5a4434'); put(B,box,sx+0.03,g+0.95,O.zl+0.02,0,sw-0.06,0.05,0.05,'#5a4434');")
+r("for(const [px,pz] of [[O.x0+0.03,O.zl+0.03],[O.x0+0.03,O.zt]]) put(B,box,px,g+0.5,pz,0,0.07,1.0,0.07,'#5a4434');","for(const [px,pz] of [[O.x0+0.02,O.zl+0.02],[O.x0+0.02,O.zt]]) put(B,box,px,g+0.5,pz,0,0.09,1.0,0.09,'#5a4434');")
+
+# 3. the boards of an upper floor end inside the walls, not level with their outer face
+r("put(B,box,(S.x1+0.05+w/2)/2,g-0.06,0,0,w/2-S.x1-0.05,0.12,d-0.1,FLC,H);","put(B,box,(S.x1+w/2)/2,g-0.06,0,0,w/2-S.x1-0.1,0.12,d-0.1,FLC,H);")
+r("put(B,box,(-w/2+S.x1+0.05)/2,g-0.06,(-d/2+S.zt)/2,0,S.x1+0.05+w/2,0.12,S.zt+d/2,FLC,H); put(B,box,(-w/2+S.x1+0.05)/2,g-0.06,(S.zb+0.05+d/2)/2,0,S.x1+0.05+w/2,0.12,d/2-S.zb-0.05,FLC,H);","put(B,box,(-w/2+S.x1+0.1)/2,g-0.06,(-d/2+0.05+S.zt)/2,0,S.x1+w/2,0.12,S.zt+d/2-0.05,FLC,H); put(B,box,(-w/2+S.x1+0.1)/2,g-0.06,(S.zb+d/2)/2,0,S.x1+w/2,0.12,d/2-S.zb-0.1,FLC,H);")
+r("put(B,box,(-w/2+S2.x0-0.05)/2,g2-0.06,0,0,S2.x0-0.05+w/2,0.12,d-0.1,FLC,H3);","put(B,box,(-w/2+S2.x0)/2,g2-0.06,0,0,S2.x0-0.1+w/2,0.12,d-0.1,FLC,H3);")
+r("put(B,box,(S2.x0-0.05+w/2)/2,g2-0.06,(-d/2+S2.zt)/2,0,w/2-S2.x0+0.05,0.12,S2.zt+d/2,FLC,H3);","put(B,box,(S2.x0-0.1+w/2)/2,g2-0.06,(-d/2+0.05+S2.zt)/2,0,w/2-S2.x0,0.12,S2.zt+d/2-0.05,FLC,H3);")
+r("put(B,box,(S.x1+0.05+w/2)/2,g3-0.06,0,0,w/2-S.x1-0.05,0.12,d-0.1,FLC,H4);","put(B,box,(S.x1+w/2)/2,g3-0.06,0,0,w/2-S.x1-0.1,0.12,d-0.1,FLC,H4);")
+r("put(B,box,(-w/2+S.x1+0.05)/2,g3-0.06,(-d/2+S.zt)/2,0,S.x1+0.05+w/2,0.12,S.zt+d/2,FLC,H4); put(B,box,(-w/2+S.x1+0.05)/2,g3-0.06,(S.zb+0.05+d/2)/2,0,S.x1+0.05+w/2,0.12,d/2-S.zb-0.05,FLC,H4);","put(B,box,(-w/2+S.x1+0.1)/2,g3-0.06,(-d/2+0.05+S.zt)/2,0,S.x1+w/2,0.12,S.zt+d/2-0.05,FLC,H4); put(B,box,(-w/2+S.x1+0.1)/2,g3-0.06,(S.zb+d/2)/2,0,S.x1+w/2,0.12,d/2-S.zb-0.1,FLC,H4);")
+
+# 4. a home's timber frame, laid as a carpenter would peg it: braces deepest, then the studs, then the beams and the rail. The rail ran
+# across the open doorway at the height of your waist: it stops at the door and at a shop's window
+r("put(B,fb,0,1.05,z,0,w-0.1,0.12,0.05,bc);","{ let u=-w/2+0.05; for(const o of arr.filter(o=>o.door||o.shop).sort((p,q)=>p.c-q.c).concat({c:w/2+0.85,w:1.6,end:1})){ const e=o.end?w/2-0.05:o.c-o.w/2-0.19; if(e-u>0.1) put(B,fb,(u+e)/2,1.05,z,0,e-u,0.12,0.09,bc); u=o.c+o.w/2+0.19; } }")
+r("alongX?put(B,box,(u0+u1)/2,y,f,0,u1-u0,hh,0.07,fcol,hid):put(B,box,f,y,(u0+u1)/2,0,0.07,hh,u1-u0,fcol,hid); };","alongX?put(B,box,(u0+u1)/2,y,f,0,u1-u0,hh,0.094,fcol,hid):put(B,box,f,y,(u0+u1)/2,0,0.094,hh,u1-u0,fcol,hid); };")
+r("alongX?put(B,box,um,ym,f,Math.PI/2,0.07,L,0.12,fcol,0,th):put(B,box,f,ym,um,0,0.07,L,0.12,fcol,0,th); };","alongX?put(B,box,um,ym,f,Math.PI/2,0.046,L,0.12,fcol,0,th):put(B,box,f,ym,um,0,0.046,L,0.12,fcol,0,th); };")
+# the square corner posts of a timber house end a finger below the stouter ones set cornerwise round them
+r("put(B,box,sx*w/2,g/2,sz*d/2,0,0.24,g,0.24,bc);","put(B,box,sx*w/2,(g-0.012)/2,sz*d/2,0,0.24,g-0.012,0.24,bc);")
+
+# 5. outside a home. The corner posts of each storey end short of the next one's; the roll along the ridge is laid in lengths of two
+# widths, one lapping the other; the banner's gold hem hangs a finger below its cloth, its brackets each their own thickness
+r("put(B,box,sx*(ow/2-0.03),(a+b)/2,sz*(od/2-0.03),Math.PI/4,ps*0.9,b-a,ps*0.9,pc,tag); }","put(B,box,sx*(ow/2-0.03),(a+b)/2,sz*(od/2-0.03),Math.PI/4,ps*0.9,b-a-0.03,ps*0.9,pc,tag); }")
+r("put(B,box,u*L,wh+rh*sg+0.02,0,0,L/n+0.03,0.13,0.32,shade(rc,0.8),HR); } }","put(B,box,u*L,wh+rh*sg+0.02,0,0,L/n+0.03,0.13,i%2?0.34:0.32,shade(rc,0.8),HR); } }")
+r("put(B,box,bx+ox,bot+0.025,zc,0,0.038,0.05,0.174,'#c9a23a',hb); }","put(B,box,bx+ox,bot+0.018,zc,0,0.044,0.052,0.188,'#c9a23a',hb); }")
+r("put(B,box,bx,2.54,z0+0.25,0,0.03,0.03,0.64,ir,hb,-0.7);","put(B,box,bx,2.54,z0+0.25,0,0.022,0.03,0.64,ir,hb,-0.7);")
+# the chimney: one stack in two lengths that meet, the upper one darkened by soot in three courses (a dark box stood a few
+# millimetres round the top of a red one, and the two fought from afar)
+upto("PSURF=stone?1:4; put(B,box,cx,y0+H1/2,cz,0,0.74,H1,0.64,c1,HR,lean);","'#3d302a',HR,lean); PSURF=undefined;","""PSURF=stone?1:4; { const hs=Math.min(1,H1*0.26), cl=Math.cos(lean), sl=Math.sin(lean), piece=(a,b,c)=>{ const m=(a+b)/2-H1/2; put(B,box,cx,y0+H1/2+m*cl,cz+m*sl,0,0.74,b-a,0.64,c,HR,lean); };
+        piece(0,H1-hs,c1); for(let k=0;k<3;k++) piece(H1-hs+hs*k/3,H1-hs+hs*(k+1)/3,'#'+_rcA.set(c1).lerp(_rcB.set('#3d302a'),[0.4,0.72,0.92][k]).getHexString()); }
+      put(B,box,cx,top-0.24,cz+dz*0.9,0,0.84,0.12,0.74,shade(c1,0.6),HR); PSURF=undefined;""")
+# the hood over the door is left out where a balcony hangs over it: it stood up through the balcony's floor
+r("const hv=hash2(Math.round(h.x*3),Math.round(h.z*3),901), fb=CGEO.fbox;","const hv=hash2(Math.round(h.x*3),Math.round(h.z*3),901), fb=CGEO.fbox, hoodOn=!h.shop&&!(GEN>=9&&two&&hv<0.32&&h.style!=='jetty'&&D&&Math.abs(D.dx)<1.2+(D.dw+1.1)/2);")
+r("if(!h.shop) put(B,box,D.dx+s*(D.dw/2+0.34),D.dh+0.02,d/2+0.3,0,0.12,0.46,0.46,bc,HR); }","if(hoodOn) put(B,box,D.dx+s*(D.dw/2+0.34),D.dh+0.02,d/2+0.3,0,0.12,0.46,0.46,bc,HR); }")
+r("if(!h.shop) put(B,CGEO.prismO,D.dx,D.dh+0.27,d/2+0.36,Math.PI/2,1.2,0.52,D.dw+1.1,rc,HR);","if(hoodOn) put(B,CGEO.prismO,D.dx,D.dh+(two?0.27:0.34),d/2+0.36,Math.PI/2,1.2,0.52,D.dw+1.1,rc,HR);")   # (over a cottage's door it lies on the eaves, a raised brow: 7 cm higher it is clear of them all along)
+
+# 6. a shop's front and room
+r("put(B,box,cx,2.27,fz+0.84,0,1.9,0.16,0.05,shade(fc,0.75));","put(B,box,cx,2.27,fz+0.84,0,1.924,0.16,0.05,shade(fc,0.75));")
+r("put(B,box,sx,3.0,fz+0.5,0,0.06,0.06,1.0,'#2e2e32');","put(B,box,sx,2.985,fz+0.5,0,0.06,0.06,1.0,'#2e2e32');")
+r("const em=(c,dy,dz,sy,sz)=>{ put(B,box,sx,2.55+dy,fz+0.75+dz,0,0.1,sy,sz,c); };","let emN=0; const em=(c,dy,dz,sy,sz)=>{ put(B,box,sx,2.55+dy,fz+0.75+dz,0,0.1+0.012*emN++,sy,sz,c); };   // (each piece of the sign's picture laid on the one before)")
+r("put(B,box,cx+0.75,0.75,fz-1.02,0,0.2,0.3,0.1,'#4a4c54');","put(B,box,cx+0.765,0.75,fz-1.02,0,0.2,0.3,0.1,'#4a4c54');")
+r("put(B,box,cx,1.78,fz-1.5,0,1.3,0.1,0.1,wood); put(B,box,cx,0.98,fz-1.0,0,1.3,0.1,0.1,wood);","put(B,box,cx,1.735,fz-1.5,0,1.33,0.08,0.08,wood); put(B,box,cx,0.935,fz-1.0,0,1.33,0.08,0.08,wood);")
+r("put(B,box,cx,1.76,fz-1.3,0,1.5,0.08,0.08,wood);","put(B,box,cx,1.74,fz-1.3,0,1.52,0.066,0.066,wood);")
+r("put(B,box,cx,1.4,fz-1.4,0,1.9,0.1,0.1,wood);","put(B,box,cx,1.385,fz-1.4,0,1.93,0.1,0.12,wood);")
+r("put(B,box,cx-0.6+i*0.4,1.12,fz+0.24,0,0.12,0.16,0.12,i%2?'#5a3a24':'#7a5a3a'); }","put(B,box,cx-0.6+i*0.4,1.12,fz+0.244,0,0.106,0.16,0.114,i%2?'#5a3a24':'#7a5a3a'); }")
+r("put(B,box,cx+0.3,1.0,fz-1.48,0,0.6,1.0,0.08,wood); for(const s of [-0.3,0.3]) put(B,box,cx+0.3+s,0.72,fz-1.2,0,0.07,0.36,0.6,wood);","put(B,box,cx+0.3,1.0,fz-1.488,0,0.576,1.0,0.08,wood); for(const s of [-0.3,0.3]) put(B,box,cx+0.3+s,0.72,fz-1.2,0,0.07,0.36,0.62,wood);")
+r("for(const f of [0.25,0.75]) put(B,CGEO.cyl,x,hh*f,z,0,0.375,0.05,0.375,'#3a3a40'); }","for(const f of [0.2,0.78]) put(B,CGEO.cyl,x,hh*f+x*0.004,z,0,0.375,0.05,0.375,'#3a3a40'); }")
+# a school's board stands clear of the wall behind it, its tray before it
+r("put(B,box,0,1.6,-d/2+0.32,0,w*0.55,1.1,0.06,'#2e3a34'); put(B,box,0,2.2,-d/2+0.32,0,w*0.6,0.1,0.1,wood);","put(B,box,0,1.6,-d/2+0.345,0,w*0.55,1.1,0.06,'#2e3a34'); put(B,box,0,2.2,-d/2+0.35,0,w*0.6,0.1,0.1,wood);")
+# a loom's beams pass through its uprights and show their ends
+r("put(B,box,x,y+1.62,z,0,0.12,0.1,1.1,wood,tag); put(B,box,x,y+0.32,z,0,0.16,0.16,1.1,wood,tag);","put(B,box,x,y+1.62,z,0,0.12,0.1,1.14,wood,tag); put(B,box,x,y+0.32,z,0,0.16,0.16,1.14,wood,tag);")
+# the lamp by a door: its corner bars stand inside its plates
+r("for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]) put(B,box,x+a*0.07,y+0.22,lz+b*0.07,0,0.018,0.24,0.018,ir);","for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]) put(B,box,x+a*0.066,y+0.22,lz+b*0.066,0,0.018,0.24,0.018,ir);")
+
+# 7. a home's workshop wing. Its lean-to roof lay 9 to 32 cm above its walls, with a square block standing up through it near the house:
+# the walls now run up to the roof's underside. A window with two bars and no glass in place of a blue board; the logs of its pile lie
+# side by side (they were spaced along their own length, one inside another), with bark and cut ends
+r("CGEO.torus=new THREE.TorusGeometry(1,0.38,6,12);","CGEO.wedge=(()=>{ const a=[-0.5,0], b=[0.5,0], c=[-0.5,1], p=[], v=(q,z)=>p.push(q[0],q[1],z), side=(q,s)=>{ v(q,0.5); v(q,-0.5); v(s,0.5); v(s,0.5); v(q,-0.5); v(s,-0.5); }; v(a,0.5); v(b,0.5); v(c,0.5); v(a,-0.5); v(c,-0.5); v(b,-0.5); side(b,c); side(c,a); side(a,b); const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.computeVertexNormals(); g.userData.clay=g; return g; })();   // (edits158) a wall's top under a sloping roof: one wide, one high at its left end and nothing at its right, one thick\nCGEO.torus=new THREE.TorusGeometry(1,0.38,6,12);")
+upto("put(B,box,cx,wl/2,Wg.z0+t/2,0,ww,wl,t,wc); put(B,box,Wg.x0+0.65,wl+0.25,Wg.z0+t/2,0,1.3,0.5,t,wc);","put(B,box,Wg.x1+0.04,1.55,cz+s*0.45,0,0.04,0.55,0.3,sc);","""const under=x=>wl+(hi-wl)*(Wg.x1+0.5-x)/(ww+0.5), yb=under(Wg.x1)+0.04, yt=under(Wg.x0)+0.04;   // the roof's underside; the walls' tops lie 4 cm up inside it
+    for(const zz of [Wg.z0+t/2,Wg.z1-t/2]) put(B,CGEO.wedge,cx,yb,zz,0,ww,yt-yb,t,wc);
+    put(B,box,cx,yb/2,Wg.z0+t/2,0,ww,yb,t,wc);
+    { const ox=Wg.x1-t/2, wz=0.31, b0=1.25, b1=1.85, a=Wg.z0+t, b=Wg.z1-t; put(B,box,ox,yb/2,(a+cz-wz)/2,0,t,yb,cz-wz-a,wc); put(B,box,ox,yb/2,(cz+wz+b)/2,0,t,yb,b-cz-wz,wc); put(B,box,ox,b0/2,cz,0,t,b0,wz*2,wc); put(B,box,ox,(b1+yb)/2,cz,0,t,yb-b1,wz*2,wc);
+      for(const y of [b0-0.04,b1+0.04]) put(B,box,ox,y,cz,0,t+0.12,0.1,wz*2+0.24,bc); for(const s of [-1,1]) put(B,box,ox,(b0+b1)/2,cz+s*(wz+0.035),0,t+0.096,b1-b0+0.1,0.1,bc); for(const s of [-1,1]) put(B,box,ox,(b0+b1)/2,cz+s*0.1,0,0.045,b1-b0,0.045,bc);
+      PSURF=2.1; for(const s of [-1,1]) put(B,box,Wg.x1+0.045,(b0+b1)/2,cz+s*(wz+0.25),0,0.05,b1-b0+0.06,0.3,sc); PSURF=undefined; }
+    for(const [a,b] of [[Wg.x0,Wg.dx0],[Wg.dx1,Wg.x1]]) put(B,box,(a+b)/2,yb/2,Wg.z1-t/2,0,b-a,yb,t,wc);
+    put(B,box,(Wg.dx0+Wg.dx1)/2,(2.1+yb)/2,Wg.z1-t/2,0,Wg.dx1-Wg.dx0,yb-2.1,t,wc);
+    put(B,box,(Wg.dx0+Wg.dx1)/2,2.14,Wg.z1+0.02,0,Wg.dx1-Wg.dx0+0.24,0.16,t+0.06,bc);
+    for(const z of [Wg.z0,Wg.z1]) put(B,box,Wg.x1,(yb-0.05)/2,z,0,0.2,yb-0.05,0.2,bc);""")
+r("put(B,CGEO.cyl,Wg.x1-0.5,0.14+i*0.24,Wg.z1-1.4+j*0.26+i*0.13,0,0.12,1.0,0.12,i%2?'#a0784a':'#8a6440',0,Math.PI/2);","put(B,CGEO.log,Wg.x1-t-0.175-j*0.245-i*0.1225,0.176+i*0.21,wingPile(Wg)+((i*3+j)%3-1)*0.03,0,0.12,1.0,0.12,'#6b5038',0,Math.PI/2);")
+r("put(B,box,Wg.x1-t/2,0.16,cz,0,t+0.1,0.3,wd+0.1,c1);","put(B,box,Wg.x1-t/2,0.16,cz,0,t+0.1,0.3,wd-0.1-2*t,c1);")
+r("// the wing's back, outer and front walls (a doorway in the front), and its workbench: [x, z, half-w, half-d, lo, hi]\n","const wingPile=Wg=>(Wg.z0+1.0+Wg.z1-HT-0.05)/2;   // (edits158) where its woodpile lies along the outer wall: the middle of the logs\n// the wing's back, outer and front walls (a doorway in the front), and its workbench: [x, z, half-w, half-d, lo, hi]\n")
+r("[cx,Wg.z0+0.6,0.75,0.36,undefined,1.1]];\n}","[cx,Wg.z0+0.6,0.75,0.36,undefined,1.1],[Wg.x1-t-0.42,wingPile(Wg),0.36,0.52,undefined,0.62,1],[Wg.x0+0.45,Wg.z1-0.9,0.24,0.24,undefined,0.8,1]];   // (edits158: and its woodpile and barrel)\n}")
+r("for(const w of wingWalls(hs)){ const r=rotL(hs.x,hs.z,hs.ry,w[0],w[1]); col({x:r[0],z:r[1],rot:hs.ry,hx:w[2],hz:w[3],house:true,own:hs,","for(const w of wingWalls(hs)){ const r=rotL(hs.x,hs.z,hs.ry,w[0],w[1]); col({x:r[0],z:r[1],rot:hs.ry,hx:w[2],hz:w[3],house:true,own:hs,fx:w[6]?1:undefined,")
+
+# 8. the cathedral. Its two towers stand 14 cm proud of the front and the side walls (their faces were level with them over 140 m2);
+# the piers between its windows 8 cm proud inside and out; its walls meet at the corners; its tall windows are one pane to their top
+r("put(B,box,x,1.5,0,0,t,3,d,stone); ","put(B,box,x,1.5,0,0,t,3,d-2*t,stone); ")
+r("put(B,box,x,g-1.2,0,0,t,2.4,d,stone); ","put(B,box,x,g-1.2,0,0,t,2.4,d-2*t,stone); ")
+r("put(B,fb,x,g/2,z-1.7,0,t,g,0.9,stone2);","put(B,fb,x,g/2,z-1.7,0,t+0.16,g,0.9,stone2);")
+r("put(B,fb,x,6.3,z,0,t*0.4,6.4,2.4,glass[(i+(sx>0?2:0))%5]); put(B,fb,x,6.3,z,0,t*0.5,6.4,0.1,'#2a2622'); put(B,fb,x,9.6,z,0,t*0.4,0.9,1.4,glass[(i+3)%5]); }","put(B,fb,x,6.3,z,0,t*0.4,6.7,2.5,glass[(i+(sx>0?2:0))%5]); put(B,fb,x,6.3,z,0,t*0.56,6.72,0.1,'#2a2622'); put(B,fb,x,8.5,z,0,t*0.5,0.09,2.5,'#2a2622'); }")
+r("put(B,CGEO.arch,D.dx,ys,d/2-t/2,0,aw,ah,t,stone2);","put(B,CGEO.arch,D.dx,ys,d/2-t/2,0,aw,ah,t+0.05,stone2);")
+r("put(B,CGEO.cyl8,x,ys/2,z,0,0.13,ys,0.13,stone2); put(B,box,x,ys-0.1,z,0,0.38,0.2,0.38,stone); put(B,box,x,0.12,z,0,0.38,0.24,0.38,stone); } }","put(B,CGEO.cyl8,x,(ys-0.05)/2,z,0,0.13,ys-0.05,0.13,stone2); put(B,box,x,ys-0.1-k*0.012,z,0,0.38,0.2,0.38,stone); put(B,box,x,0.12-k*0.012,z,0,0.38,0.24,0.38,stone); } }")
+r("put(B,box,x,(g+11)/2,z,0,3.2,g+11,3.2,stone2,H); put(B,box,x,g+11.2,z,0,3.6,0.4,3.6,stone,H);","put(B,box,x,(g+11)/2,z,0,3.48,g+11,3.48,stone2,H); put(B,box,x,g+11.2,z,0,3.88,0.4,3.88,stone,H);")
+r("put(B,box,x+a*1.5,g+11.9,z+b*1.5,0,0.5,1,0.5,stone,H);","put(B,box,x+a*1.64,g+11.9,z+b*1.64,0,0.5,1,0.5,stone,H);")
+r("put(B,fb,x+a*1.62,g+8.6,z+b*1.62,0,b?0.9:0.06,2.6,b?0.06:0.9,'#2a2622',H);","put(B,fb,x+a*1.76,g+8.6,z+b*1.76,0,b?0.9:0.06,2.6,b?0.06:0.9,'#2a2622',H);")
+r("put(B,CGEO.cone4,x,g+15.6,z,Math.PI/4,2.2,8.4,2.2,'#4f545c',H); put(B,fb,x,g+20.2,z,0,0.12,1.2,0.12,'#e2b33a',H); put(B,fb,x,g+20.4,z,0,0.6,0.12,0.12,'#e2b33a',H);","put(B,CGEO.cone4,x,g+15.6,z,Math.PI/4,2.4,8.4,2.4,'#4f545c',H); put(B,fb,x,g+20.2,z,0,0.12,1.2,0.12,'#e2b33a',H); put(B,fb,x,g+20.4,z,0,0.6,0.12,0.1,'#e2b33a',H);")
+r("{ const zf=z+1.6, gl='#232a36';","{ const zf=z+1.74, gl='#232a36';")
+r("put(B,CGEO.cyl,x,8.3,zf+0.03,0,0.65,0.06,0.65,stone,undefined,Math.PI/2);","put(B,CGEO.cyl,x,8.3,zf+0.022,0,0.65,0.06,0.65,stone,undefined,Math.PI/2);")
+r("put(B,CGEO.cyl,x,8.3,zf+0.065,0,0.4,0.03,0.4,gl,undefined,Math.PI/2);","put(B,CGEO.cyl,x,8.3,zf+0.058,0,0.4,0.03,0.4,gl,undefined,Math.PI/2);")
+r("put(B,fb,0,2.2,-d/2+1.6,0,0.12,1.4,0.12,'#e2b33a'); put(B,fb,0,2.55,-d/2+1.6,0,0.7,0.12,0.12,'#e2b33a');","put(B,fb,0,2.2,-d/2+1.6,0,0.12,1.4,0.12,'#e2b33a'); put(B,fb,0,2.55,-d/2+1.6,0,0.7,0.12,0.1,'#e2b33a');")
+
+# 9. the market hall, the guild hall, the chapel and the smithy: walls that meet at the corners, frames of two depths, windows' round
+# heads a few millimetres behind the panes under them, pew ends a finger above the backs between them
+r("put(B,fb,x,0.15,z,0,0.6,0.3,0.6,'#8f8a80'); put(B,fb,x,g-0.35,z,0,0.9,0.18,0.18,beam); }","put(B,fb,x,0.15,z,0,0.56,0.3,0.56,'#8f8a80'); put(B,fb,x,g-0.35,z,0,0.9,0.18,0.18,beam); }")
+r("put(B,box,x,g/2,0,0,t,g,d,wc); for(let z=-d/2+1.6;","put(B,box,x,g/2,0,0,t,g,d-2*t,wc); for(let z=-d/2+1.6;")
+r("put(B,fb,0,g-0.1,d/2+0.03,0,w,0.22,0.08,bc); put(B,fb,0,2.0*1.8,d/2+0.03,0,w,0.18,0.08,bc);","put(B,fb,0,g-0.1,d/2+0.04,0,w+0.03,0.22,0.1,bc); put(B,fb,0,2.0*1.8,d/2+0.04,0,w+0.03,0.18,0.1,bc);")
+r("y=g+0.6+k*1.1; put(B,box,0,y,z,0,ww,1.2,t,wc,H);","y=g+0.6+k*1.1; put(B,box,0,k?y+0.05:y,z,0,ww,k?1.1:1.2,t,wc,H);")
+r("for(const sx of [-1,1]) put(B,box,sx*(w/2-t/2),g/2,0,0,t,g,d,wc);\n  if(D){","for(const sx of [-1,1]) put(B,box,sx*(w/2-t/2),g/2,D?0:t/2,0,t,g,D?d-2*t:d-t,wc);\n  if(D){")
+r("put(B,box,sx*1.5+e*0.87,0.5,-0.52+r*1.15,0,0.07,1.0,0.5,'#5a4434'); }","put(B,box,sx*1.5+e*0.87,0.515,-0.52+r*1.15,0,0.07,1.03,0.5,'#5a4434'); }")
+r("put(B,CGEO.cyl,x,3.45,z+zs*0.03,0,0.415,0.06,0.415,st,0,Math.PI/2);","put(B,CGEO.cyl,x,3.45,z+zs*0.022,0,0.415,0.06,0.415,st,0,Math.PI/2);")
+r("put(B,CGEO.cyl,x,3.45,z+zs*0.065,0,0.275,0.03,0.275,'#2c3a52',0,Math.PI/2); PANE=false;","put(B,CGEO.cyl,x,3.45,z+zs*0.057,0,0.275,0.03,0.275,'#2c3a52',0,Math.PI/2); PANE=false;")
+r("put(B,box,x,1.9,z+zs*0.09,0,0.99,0.1,0.18,st); }","put(B,box,x,1.89,z+zs*0.09,0,0.99,0.1,0.18,st); }")
+r("put(B,box,sx*(w/2-0.225),(g-0.2)/2,zs*(d/2+0.05),0,0.65,g-0.2,0.1,st); }","put(B,box,sx*(w/2-0.275),(g-0.2)/2,zs*(d/2+0.05),0,0.55,g-0.2,0.1,st); }")
+r("PANE=true; put(B,CGEO.cyl,tx+ox*1.31,g+3.2,oz*1.31,ry,0.3,0.06,0.3,'#2a2a2e',H,Math.PI/2); PANE=false;","PANE=true; put(B,CGEO.cyl,tx+ox*1.303,g+3.2,oz*1.303,ry,0.3,0.06,0.3,'#2a2a2e',H,Math.PI/2); PANE=false;")
+r("put(B,box,0,g-0.2,d/2-0.2,0,w,0.3,0.25,'#5a4434');","put(B,box,0,g-0.2,d/2-0.2,0,w+0.05,0.3,0.26,'#5a4434');")
+r("put(B,box,0,g-0.12,d/2+0.02,0,w,0.2,0.06,bc);","put(B,box,0,g-0.12,d/2+0.02,0,w,0.2,0.09,bc);")
+r("em('#5a3a24',-0.06,-0.06,0.36,0.16); em('#5a3a24',-0.19,0.08,0.1,0.34);","em('#5a3a24',-0.06,-0.06,0.36,0.16); em('#5a3a24',-0.183,0.08,0.1,0.34);")
+r("put(B,box,bx+ox,bot+0.018,zc,","put(B,box,bx+ox,bot+0.018-(i%2)*0.006,zc,")
+
+# 10. a market stall: its counter's top a finger proud of the cloth before it, each stripe of its awning lapping the next
+r("put(B,box,0,0.885,0.25,0,2.14,0.05,0.66,'#9a7650');","put(B,box,0,0.885,0.255,0,2.14,0.05,0.68,'#9a7650');")
+r("put(B,box,x,yc,zc,0,sw+0.002,0.02,L,col,0,a);","put(B,box,x,yc+(i%2)*0.006,zc,0,sw+0.012,0.02,L+(i%2)*0.012,col,0,a);")
+r("put(B,box,x,yf-0.075,zf+0.005,0,sw+0.002,0.13,0.014,col);","put(B,box,x,yf-0.075+(i%2)*0.006,zf+0.005+(i%2)*0.006,0,sw+0.012,0.13,0.014,col);")
+r("put(B,CGEO.cyl,x,yf-0.14,zf+0.002,0,sw*0.48,0.012,0.05,col,0,Math.PI/2); } }","put(B,CGEO.cyl,x,yf-0.14,zf+0.006+(i%2)*0.006,0,sw*0.48,0.005,0.05,col,0,Math.PI/2); } }")
+r("put(B,box,0,0.36,0.57,0,1.96,0.09,0.03,ac);","put(B,box,0,0.36,0.57,0,1.98,0.09,0.034,ac);")
+r("put(B,box,-0.62+i*0.62,1.24,0.5,0,0.48,0.05,0.035,shade(cl[(i*2+1)%4],0.8)); }","put(B,box,-0.62+i*0.62,1.24,0.5,0,0.494,0.05,0.044,shade(cl[(i*2+1)%4],0.8)); }")
