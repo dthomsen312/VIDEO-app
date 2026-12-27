@@ -115,6 +115,8 @@ function winThrough(h,x0,y0,z0,x1,y1,z1,px,pz){ const cs=Math.cos(h.ry), sn=Math
       for(const o of q[f]||[]) if(Math.abs(u-o.c)<o.w/2-0.03&&y>o.b+0.02&&y<o.t-0.02) return true; } }
   return false; }
 const homeUnder=(x,z,g)=>{ const c=CITIES.length?cityOf(x,z,2):null; if(c) for(const h of c.houses) if(h.kind==='house'&&Math.abs(h.x-x)+Math.abs(h.z-z)<(h.w+h.d)*0.75+1&&insideBox(x,z,h.x,h.z,h.ry,h.w/2+g,h.d/2+g)) return h; return null; };
+// is this spot in this home, its workshop wing counted
+const inHome=(h,x,z)=>{ if(insideBox(x,z,h.x,h.z,h.ry,h.w/2-0.1,h.d/2-0.1)) return true; if(!h.wing) return false; const W=wingOf(h), q=rotL(h.x,h.z,h.ry,(W.x0+W.x1)/2,(W.z0+W.z1)/2); return insideBox(x,z,q[0],q[1],h.ry,(W.x1-W.x0)/2-0.1,(W.z1-W.z0)/2-0.1); };
 // no wall between two points: as wallBetween, but a home's walls let a line by at its windows and its open door
 function sightClear(x0,y0,z0,x1,y1,z1){ const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/0.3); for(let i=1;i<n;i++){ const t=i/n, x=x0+(x1-x0)*t, z=z0+(z1-z0)*t, y=y0+(y1-y0)*t, L=cityColsAt(x,z); if(!L) continue; let h;
     for(const w of L) if((w.lo===undefined||y>w.lo)&&(w.hi===undefined||y<w.hi)&&!(w.gate&&w.open)&&colHit(w,x,z,0.02)){ if(h===undefined) h=homeUnder(x,z,0.3); if(!h||!winThrough(h,x0,y0,z0,x1,y1,z1,x,z)) return false; } } return true; }

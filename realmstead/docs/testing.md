@@ -196,6 +196,12 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `arms.test.mjs` (crown, helms, hoods, shields and tools fit the heads and hands of the artist's figures, no skin through them; crests stand up; edges lead the blow; sizes, surfaces
   and triangles; faces of all five skins not burnt at noon; soldiers' stances and strikes; a soldier won over carries his new realm's shield; your iron pickaxe).
   `crowd`, `unseen` and `peoplegear` keep the plain stand-ins in order, with `realmstead.CROWD.on=false`.
+- You and the rooms of a town: `hands.test.mjs` (your hands and what they hold low on the right with the middle of the view clear; bare, behind you, swimming, climbing or riding
+  nothing; a blow at the middle within 0.19 s and back at rest before the next; the same picture hard against a wall as in the open; your shadow; the room's light; a chest
+  opened with the left; as steady as what stands still),
+  `windows.test.mjs` (a ball in a home seen from the street and one in the street seen from the room; leads, a little sky, more aslant; what a room holds drawn when the line passes the window
+  and only then; dimmer than the street by day, lit rooms warm and brighter than dark ones at night, whatever home you were in last; someone in the street sees you through the window
+  and not through the wall; hearth and larder reached from inside alone). Both look at drawn pictures, a few minutes each, fine two at a time.
 - The picture (each reads drawn frames; the walking one takes some eight minutes, at most two such at once): `node --test
   --test-concurrency=1 tests/play/sharp.test.mjs` (a still view drawn at a quarter of the pixels nearer the whole picture, and with
   more of its edges, than the browser's stretching of it; a villager and you walking over grass whole, not see-through, and with no

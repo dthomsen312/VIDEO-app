@@ -1665,3 +1665,22 @@ of the code you are about to touch; add one for each new edits file.
   rings are drawn from `cutU`, `cutV`. Soldiers stand, walk, strike and shoot with what they hold: clips put together from the artist's (`armClips`, names with `~`), chosen by
   `armWant`, the strike by `armHit`. At rest a tool lies turned in the fist and comes straight in a blow (`ARM_REST`, `armMix`). `necks.js` (made by
   `art-tools/crowd/necks.mjs`) moves the few corners where a neck showed outside its collar. Everything carried takes shadows (it shone in the shade as in full sun).
+- `edits156.py` (**your own hands, and what they hold, through your own eyes**; `hands.js`; the owner, 27 December: "I also just want you to add realism"). In first
+  person, always so indoors, nothing of you was drawn: a tree fell to a blow nobody struck. Now the arms of the figure others see you as hold what you hold
+  (`HANDS`, `handsTick`). A few poses say where the fist is and how it is turned (`HAND_REST`, `HAND_RUN`, `HAND_BLOW`, in metres from the eye); elbow and shoulder
+  follow (`handReach`). Each arm hangs by its own bones alone, and is drawn on a plane through depth 0.1 to 0.24 m off (`HANDS.near`), nearer than any wall you can
+  stand against, so none cuts through it. A blow lands about a tenth of a second after the click, as the hit itself counts. Bare hands are not shown but to strike,
+  to take hold and to open a chest (the left, what you hold still in the right). What is fixed to the lens has alpha 0.36: the picture's gathering (`fxTAA`, `lens`,
+  `lensV`) follows it rather than the world, so it does not smear as you turn. Your figure, not drawn, is still drawn into the shadows (`SHP.me`).
+  By name: `HANDS.on=false` is the game without them. All of it is made behind the loading card (`handsWarm`).
+- `edits157.py` (**windows you can see through, both ways**; `windows.js`; the owner, 27 December: "make sure that the windows are see-through so that you have a higher
+  chance of people seeing you when you're stealing things in the houses"). Every pane was a flat board, and from inside a painted street. Near you a window is leaded
+  glass (`WINS.mesh`, one draw for all of them): small panes a little out of true that hold some of the sky, more of it aslant; from 15 to 19 m off the board comes back,
+  shaded as that glass over a dim room or a lit one. The rooms of others have a light of their own: a town's walls find their home by its number in a small picture
+  (`ROOMT`, `roomRow`: place, size, hearth, which floors have someone up, `winLit`), furniture and people in a list of the twelve homes nearest the camera
+  (`roomsAt`). Fires and lamps are lights without shadows and shone through walls: a room now has only the ones that are in it (`roomLights`, `WINS.pt`). The open sky's
+  blue is half gone from light that came in at a window, in your own rooms too, so a room looks the same from the street and from inside.
+  What a room holds is drawn while the line to it passes a window or the open door (`winEyes`, `winSeen`), at most one home worked out a turn.
+  A line of sight passes them too (`sightClear`, in `sees23`): whoever is in the street sees you at the chest, and someone passing within 4.5 m glances to the side.
+  What stands in a home is used, and named, from inside it (`inHome`): a larder could be emptied through the wall from the street. In first person no round hole opens in a
+  wall you stand close to. Shutters are painted boards.

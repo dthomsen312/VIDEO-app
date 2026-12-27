@@ -51,4 +51,4 @@ r("SEE.n.value=running&&player&&!player.indoors&&!BM.open?1.7:0;","SEE.n.value=r
 r("    for(const s of [-1,1]) Q(o.c+s*(o.w/2+0.27),mid,out*(t/2+0.05),0.38,hh+0.08,0.07,sc);\n","    PSURF=2.1; for(const s of [-1,1]) Q(o.c+s*(o.w/2+0.27),mid,out*(t/2+0.05),0.38,hh+0.08,0.07,sc); PSURF=undefined;\n")
 # 10. What stands in a home is used, and named, from inside it: a larder was emptied, a hearth cooked at, a bed slept in through the wall from the street
 r("L.push({kind,x:p[0],z:p[1],y:h.y}); }, seat=","L.push({kind,x:p[0],z:p[1],y:h.y,in:h.kind==='house'&&Math.abs(lz)<h.d/2?h:null}); }, seat=")
-r("for(const st of cityStations(c)) if(Math.hypot(st.x-x,st.z-z)<r) out.push(st);","for(const st of cityStations(c)) if(Math.hypot(st.x-x,st.z-z)<r&&!(st.in&&player&&player.inHouse!==st.in)) out.push(st);")
+r("for(const st of cityStations(c)) if(Math.hypot(st.x-x,st.z-z)<r) out.push(st);","for(const st of cityStations(c)) if(Math.hypot(st.x-x,st.z-z)<r&&(!st.in||inHome(st.in,x,z))) out.push(st);")
