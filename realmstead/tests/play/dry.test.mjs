@@ -108,15 +108,18 @@ test('a clay pit on low land stays dry', { timeout: 60000 }, async () => {
 
 test('no water is drawn in a pit on dry land; it is in the trench and in the river', { timeout: 240000 }, async () => {
   const r = await page.evaluate(async () => { const R = realmstead, E = __E, D = __W, P = R.player, b = window.__bank, wait = ms => new Promise(ok => setTimeout(ok, ms)); R.setTime(Math.floor(R.time) + 0.3); R.weather.kind = 'clear'; R.weather.amt = 0; window.__noDraw = false; R.QUAL.lvl = 3; R.applyQuality(); R.QUAL.block = 1e9; E('prewarm')();
-    const V = new THREE.Vector3(), W = E('WATR');
+    const V = new THREE.Vector3(), W = E('WATR'); let slow = 0;
     // how much of what is under the water's level, close by, is covered by the water's own picture, seen from above
-    const see = async (x, z) => { P.x = x; P.z = z; P.y = 6; for (let i = 0; i < 24; i++) { __pump(1, 33); await wait(4); } const cam = E('camera'), T = E('POST'), rd = R.renderer, k = [cam.position.clone(), cam.quaternion.clone()], cam0 = E('camera');
+    // (set down far off, the map of the dry places is worked out anew a slice of a millisecond a frame: looked at once it is
+    // there, which on a machine busy with other work takes more frames)
+    const still = () => { const d = E('DRY'); return !d.gen && !d.full && !d.job && !d.q.length; };
+    const see = async (x, z) => { P.x = x; P.z = z; P.y = 6; let i = 0; for (; i < 24 || i < 400 && !still(); i++) { __pump(1, 33); await wait(4); } slow = Math.max(slow, i); const cam = E('camera'), T = E('POST'), rd = R.renderer, k = [cam.position.clone(), cam.quaternion.clone()], cam0 = E('camera');
       cam.position.set(x + 0.6, 9, z + 0.8); cam.up.set(0, 0, 1); cam.lookAt(x, -2, z); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); E('renderFrame')(1, 0);
       const w = T.w.width, h = T.w.height, A = new Uint16Array(w * h * 4), B = new Uint16Array(w * h * 4); rd.readRenderTargetPixels(T.rt, 0, 0, w, h, A); rd.readRenderTargetPixels(T.w, 0, 0, w, h, B); let n = 0, m = 0;
       // (the middle of the picture: about a stride round the shaft's own middle)
       for (let yy = Math.round(h * 0.42); yy < h * 0.58; yy++) for (let xx = Math.round(w * 0.44); xx < w * 0.56; xx++) { const q = (yy * w + xx) * 4; m++; if (A[q] !== B[q] || A[q + 1] !== B[q + 1] || A[q + 2] !== B[q + 2]) n++; }
       cam.position.copy(k[0]); cam.quaternion.copy(k[1]); cam.up.set(0, 1, 0); return +(n / m).toFixed(3); };
-    const o = { err: R.renderer.getContext().getError() }; o.pit = await see(window.__pits[0].x, window.__pits[0].z); o.pit2 = await see(window.__pits[1].x, window.__pits[1].z); o.clay = await see(window.__clay.x, window.__clay.z); o.trench = await see(...D.at(b, 9)); o.dammed = await see(...D.at(b, 20)); o.river = await see(...D.at(b, -10)); window.__noDraw = true; return o; });
+    const o = { err: R.renderer.getContext().getError() }; o.pit = await see(window.__pits[0].x, window.__pits[0].z); o.pit2 = await see(window.__pits[1].x, window.__pits[1].z); o.clay = await see(window.__clay.x, window.__clay.z); o.trench = await see(...D.at(b, 9)); o.dammed = await see(...D.at(b, 20)); o.river = await see(...D.at(b, -10)); o.frames = slow; window.__noDraw = true; return o; }); console.log('water', J(r));
   assert.ok(r.river > 0.95, 'the river is drawn: ' + J(r)); assert.ok(r.trench > 0.75, 'and the trench dug from it: ' + J(r)); assert.ok(r.pit === 0 && r.pit2 === 0 && r.clay === 0, 'none in a pit on dry land: ' + J(r)); assert.equal(r.dammed, 0, 'nor where it was packed shut: ' + J(r));
 });
 
