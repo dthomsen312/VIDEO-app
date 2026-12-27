@@ -155,6 +155,8 @@ exec(rd('edits150.py'))   # what things are made of, from photographs
 exec(rd('edits151.py'))   # the air: haze, mist and the sun's light in it
 exec(rd('edits152.py'))   # real furniture, a chimney that runs floor to roof, a chest that opens
 exec(rd('edits153.py'))   # dry holes: water only where the land was made low or a way leads from there
+exec(rd('edits154.py'))   # everyone a real figure, near and far
+exec(rd('edits155.py'))   # crowns, helms, weapons and tools made to measure
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: exec(rd(f))

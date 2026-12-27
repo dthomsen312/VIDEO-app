@@ -75,7 +75,7 @@ test('a person whose shadow cannot fall in view is left out of the shadow pictur
     tris += line.tris; body += line.body;
   }
   console.log(JSON.stringify({ shown, inView, out, cut, tris, body, share: +(tris / body).toFixed(2) }));
-  assert.ok(shown >= LOOKS.length * 8, 'people shown round the camera: ' + shown);
+  assert.ok(shown >= LOOKS.length * 4, 'people shown round the camera: ' + shown);   // (a figure of their own is lent within 18 m now, the crowd draws the rest: five to twelve a view, not always twelve)
   // many of those out of view are left out (the rest throw their shadow into it), and the shadow picture's people are well
   // under what the bodies shown hold (every one of them, whole, before; where the townsfolk stand differs a little from run
   // to run: 55 to 60% left out, 57 to 68% of the triangles in two runs)

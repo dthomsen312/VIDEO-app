@@ -53,7 +53,7 @@ after(async () => { if (browser) await browser.close(); });
 test('people whose shapes are the same point for point share one shape, each with colours of its own', { timeout: 120000 }, async () => {
   const r = await page.evaluate(() => {
     const all = window.__people.soldiers.concat(window.__people.folk), byShape = new Map(), cols = new Set();
-    for (const m of all) { const g = m.rig.mesh.geometry, k = __hash(g.attributes.position.array) + '|' + __hash(g.attributes.skinIndex.array) + '|' + __hash(g.index.array);
+    for (const m of all) { __E('rigWhole')(m.rig); const g = m.rig.mesh.geometry, k = __hash(g.attributes.position.array) + '|' + __hash(g.attributes.skinIndex.array) + '|' + __hash(g.index.array);
       const s = byShape.get(k) || byShape.set(k, { n: 0, pos: new Set(), nor: new Set(), si: new Set(), sw: new Set(), idx: new Set() }).get(k);
       s.n++; s.pos.add(g.attributes.position); s.nor.add(g.attributes.normal); s.si.add(g.attributes.skinIndex); s.sw.add(g.attributes.skinWeight); s.idx.add(g.index); cols.add(g.attributes.color); }
     const S = [...byShape.values()];
@@ -68,7 +68,7 @@ test('people whose shapes are the same point for point share one shape, each wit
 test('a figure made in a shape already made is the same as made afresh, point for point, its colours too', { timeout: 120000 }, async () => {
   const r = await page.evaluate(() => {
     // one of each shape made so far, made twice more from the same look (the second surely in the shape kept), and once afresh
-    const seen = new Map(); for (const e of window.__mr) { const g = e.R.mesh.geometry, k = __hash(g.attributes.position.array) + '|' + __hash(g.index.array); if (!seen.has(k)) seen.set(k, e.o); }
+    const seen = new Map(); for (const e of window.__mr) { __E('rigWhole')(e.R); const g = e.R.mesh.geometry, k = __hash(g.attributes.position.array) + '|' + __hash(g.index.array); if (!seen.has(k)) seen.set(k, e.o); }
     const out = { kinds: seen.size, differ: [] }, made = [];
     for (const [k, o] of seen) {
       const A1 = __E('makeRig')(o), A = __E('makeRig')(o);
@@ -105,7 +105,7 @@ test('repainting one person leaves the others who share their shape as they were
 test('a figure in a shape already made is made in a fraction of the time it takes afresh', { timeout: 120000 }, async () => {
   const r = await page.evaluate(() => {
     const R = realmstead, P = R.player, f = R.factions.find(f => f.id !== P.fac && f.id !== 'outlaws' && !f.fallen).id;
-    const med = a => { a = a.slice().sort((x, y) => x - y); return +a[a.length >> 1].toFixed(3); }, run = n => { const k = window.__mr.length; for (let i = 0; i < n; i++) R.spawnUnit('soldier', f, P.x + 30 + i * 0.5, P.z + 50, 'patrol'); return window.__mr.slice(k).map(e => e.ms); };
+    const med = a => { a = a.slice().sort((x, y) => x - y); return +a[a.length >> 1].toFixed(3); }, run = n => { const k = window.__mr.length; for (let i = 0; i < n; i++) R.spawnUnit('soldier', f, P.x + 30 + i * 0.5, P.z + 50, 'patrol'); return window.__mr.slice(k).map(e => { const t = performance.now(); __E('rigWhole')(e.R); return e.ms + performance.now() - t; }); };   // (its body made too: play waits with that until the figure is to be drawn)
     run(10); const kept = run(40);
     let fresh; try { try { __E('PGEO.off=true'); } catch (e) {} fresh = run(40); } finally { try { __E('PGEO.off=false'); } catch (e) {} }
     return { n: kept.length, kept: med(kept), fresh: med(fresh) };

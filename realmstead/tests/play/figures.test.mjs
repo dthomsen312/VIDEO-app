@@ -156,6 +156,19 @@ test('nobody fills the lens, a blow shows white, and those asleep lie in their b
   console.log(J(r)); assert.ok(r.far, 'drawn nine metres off: ' + J(r)); assert.equal(r.lens, false, 'not with their back against the lens: ' + J(r)); assert.ok(r.white > 0.5 && r.plain === 0, 'white for the moment of a blow: ' + J(r)); assert.deepEqual(r.asleep, { crowd: false, own: true }, J(r));
 });
 
+// Everyone still has the old jointed figure as a stand-in, to lie in their bed and for a computer that cannot draw the crowd. Making its
+// body for each was most of the time it took to make a person, and hardly any was ever drawn
+test('a stand-in gets its body only once it is to be drawn: nobody up and about has one, a sleeper has, and all have without the crowd', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(async () => { const R = realmstead, E = __E, o = {}, C = E('CROWD'), c = window.__big, up = () => R.mobs.filter(m => !m.dead && m.rig && m.rig.legL && !m.rig.model && (m.kind === 'citizen' || m.kind === 'villager' || m.kind === 'soldier')); __F.fine();
+    const made = []; for (const j of ['baker', 'smith', 'priest', 'merchant']) { const x = R.player.x + 5 + made.length, z = R.player.z + 5; made.push(E('makeCitizen')(c, j, c.t.fac, x, z, c.houses.find(h => h.kind === 'house'))); } made.push(__F.make('soldier', R.player.x + 6, R.player.z + 7, 0), __F.make('villager', R.player.x + 7, R.player.z + 6, 0)); for (let i = 0; i < 40; i++) __pump(1, 16.7);
+    o.made = made.length; o.whole = made.filter(m => !m.rig.later).length; o.empty = made.filter(m => m.rig.later && m.rig.mesh.geometry.attributes.position.count).length;
+    const s = made[made.length - 1], w = s.rig; __F.noLend(); for (let i = 0; i < 6; i++) { const yaw = R.cam.yaw; s.x = R.player.x + Math.sin(yaw) * 5; s.z = R.player.z + Math.cos(yaw) * 5; s.y = R.groundAt(s.x, s.z) + 0.5; s.pose = 'sleep'; s.hidden = true; __pump(1, 16.7); }
+    o.asleep = { whole: !w.later, points: w.mesh.geometry.attributes.position.count, bones: w.mesh.skeleton.bones.length, slots: Object.values(w.slots).every(a => a.length > 0) }; s.pose = null; s.hidden = false; __F.lend();
+    C.on = false; try { for (let i = 0; i < 4; i++) { __F.fine(); __pump(1, 16.7); } o.without = { shown: up().filter(m => m.rig.g.visible && !m.ppl).length, empty: up().filter(m => m.rig.g.visible && !m.ppl && !m.rig.mesh.geometry.attributes.position.count).length }; } finally { C.on = true; } __pump(2, 16.7);
+    for (const m of made) __F.drop(m); return o; });
+  console.log(J(r)); assert.equal(r.whole, 0, 'nobody up and about: ' + J(r)); assert.equal(r.empty, 0, J(r)); assert.ok(r.asleep.whole && r.asleep.points > 300 && r.asleep.slots, 'a sleeper has theirs: ' + J(r)); assert.ok(r.without.shown > 3 && r.without.empty === 0, 'without the crowd everyone in view: ' + J(r));
+});
+
 // (the owner, 20 December: "It needs to play smooth as possible") someone the camera cannot see, nor their shadow, is not
 // posed or sent to the graphics card; and leaving them out changes nothing you see
 test('people out of reach of the view cost nothing, and the picture is the same as with everyone in it', { timeout: 300000 }, async () => {

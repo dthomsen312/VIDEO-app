@@ -1654,7 +1654,10 @@ of the code you are about to touch; add one for each new edits file.
   `gearAdd(o,k,at)`), plainer past the first shape (`userData.low`). A figure of their own is lent within 18 m (`CROWD.near`) and goes on in the same stride
   (`crowdGive`, `crowdBack`). Sleepers, and everyone on a graphics card that cannot do it (no WebGL2, or the art not come), are drawn as before.
   `roomShader`: in the home you are in, people and what they carry stand in the room's light (three fifths of the sky, its own warmth), not in the open sky's blue.
-  By name: `R.vc===3` someone of the crowd, `m.cw` their motion, `CROWD.on=false` the stand-ins for a check.
+  A plain stand-in's body is made only when it is first to be drawn (`makeRig(o,later)`, `rigLater`, `rigWhole`, at most two a frame while the crowd draws): coming into a
+  town made one for everybody there, and the crowd draws them all without it. Its gear is the plainer shapes; every tool, helm, shield, apron and hood is made behind the
+  loading card (`armWarm`).
+  By name: `R.vc===3` someone of the crowd, `m.cw` their motion, `R.later` a stand-in without its body yet, `CROWD.on=false` the stand-ins for a check.
 - `edits155.py` (**what people hold and wear, made to measure**; `arms.js`, `necks.js`; the owner, 27 December: "the way the crown sits on the king's head. It just feels
   off", "nothing really clips"). Crown, helms, mail, shields, swords, spears, bows, tools, aprons and hoods worked out from the head and hands of the artist's figures
   (`ARM_MAKE`, `armHelm`, `armShield`, `armGeo(name)`): held things lie along z with the fist at 0 and the edge at -y, things for the head in the skull's own upright

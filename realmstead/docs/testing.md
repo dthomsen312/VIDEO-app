@@ -191,7 +191,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   figure of their own after a crowd of townsfolk; a friend online drawn as the artist's figure).
 - People and what they carry: `figures.test.mjs` (everyone in a town, near and far, a real figure; every joint of every clip where the figure close by has it; nobody misses
   a step when lent a figure or giving it back; what they carry in their hands and on their heads; sixty soldiers in a few draws, each with a shadow; nobody in the lens; people out
-  of reach of the view cost nothing; someone in your room in the room's light, no sun through the roof on them or their gear),
+  of reach of the view cost nothing; someone in your room in the room's light, no sun through the roof on them or their gear; a stand-in's body made only once it is to be drawn: a test that reads one calls `rigWhole(m.rig)`
+  first, one that times people being made calls `armWarm()`, as the loading card does),
   `arms.test.mjs` (crown, helms, hoods, shields and tools fit the heads and hands of the artist's figures, no skin through them; crests stand up; edges lead the blow; sizes, surfaces
   and triangles; faces of all five skins not burnt at noon; soldiers' stances and strikes; a soldier won over carries his new realm's shield; your iron pickaxe).
   `crowd`, `unseen` and `peoplegear` keep the plain stand-ins in order, with `realmstead.CROWD.on=false`.

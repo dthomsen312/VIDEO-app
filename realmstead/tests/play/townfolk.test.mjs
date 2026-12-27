@@ -38,7 +38,7 @@ before(async () => {
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, 4242);
   for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden))) break; await sleep(500); }
   await sleep(1000);
-  await page.evaluate(() => { realmstead.INTRO && (realmstead.INTRO.on = false); __pump(5);
+  await page.evaluate(() => { realmstead.INTRO && (realmstead.INTRO.on = false); __pump(5); __E('armWarm')();   // (their gear, made behind the loading card in play; pictures are off here)
     window.__cz = { ms: 0, made: [] };
     __E('makeCitizen=(f=>function(c,job,fac,x,z,home){ const t=performance.now(), m=f.apply(this,arguments), d=performance.now()-t; window.__cz.ms+=d; window.__cz.made.push({ c, job, home, m, ms: d }); return m; })(makeCitizen)'); });
 });

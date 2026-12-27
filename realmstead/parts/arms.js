@@ -260,5 +260,5 @@ function armTools(T,R){ if(R.model) for(const k in T) if(T[k].visible) T[k].rota
 function armPart(bone,arm){ return {bone,arm,g:armGeo(arm==='bow'?'bow0':arm),c:null,m:arm==='quiver'?RT(0,0,0.34,0.02,0.2,-0.165).multiply(RT(-Math.PI/2,0,0,0,0,0)):new THREE.Matrix4()}; }
 function armMesh(k){ const x=new THREE.Mesh(armGeo(k),vcMat); x.castShadow=x.receiveShadow=true; x.rotation.x=x.userData.rest=ARM_REST[k]||0; return x; }
 // (all of them made behind the loading card)
-function armWarm(){ for(const k in ARM_MAKE){ const g=armGeo(k); g.userData.low(); } for(const k in HELM_K) pplHelmGeo(k,'#8a8a86').userData.low();
+function armWarm(){ const G=citizenGeo(); G.apron.userData.low(); G.hood.userData.low(); for(const k in ARM_MAKE){ const g=armGeo(k); g.userData.low(); } for(const k in HELM_K) pplHelmGeo(k,'#8a8a86').userData.low();
   for(const f of factions){ const S=styleOf(f.id); pplShieldGeo(S.a).userData.low(); if(S.helm==='plume') pplHelmGeo('plume',S.a).userData.low(); } }   // (every realm's shield and crest)

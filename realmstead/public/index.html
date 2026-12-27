@@ -775,7 +775,7 @@ const TOON_GRAD=(()=>{ const v=[78,128,182,224], d=new Uint8Array(16); v.forEach
 const TMEAN=[[0.1258, 0.1614, 0.0298], [0.2507, 0.1511, 0.0833], [0.2955, 0.2516, 0.1175], [0.0812, 0.0756, 0.062], [0.2299, 0.1752, 0.1081], [0.7409, 0.8641, 0.9882], [0.1997, 0.1751, 0.1368], [0.3055, 0.2792, 0.233], [0.1865, 0.1468, 0.0992], [0.3689, 0.2933, 0.2012], [0.4072, 0.3651, 0.3504], [0.2765, 0.095, 0.0405], [0.4334, 0.172, 0.0507], [0.0928, 0.0832, 0.0692], [0.4482, 0.2994, 0.1464], [0.2184, 0.1826, 0.122], [0.5549, 0.5493, 0.5371]];
 const TEXU={tA:{value:null},tN:{value:null},tL:{value:null},tB:{value:null},tBn:{value:null},tW:{value:null},tC:{value:null},tC2:{value:null},tMean:{value:TMEAN.map(m=>new THREE.Vector3(m[0],m[1],m[2]))},
   uSunD:{value:new THREE.Vector3(0.4,0.7,0.3)},uSunC:{value:new THREE.Color(1,0.9,0.7)},uHaze:{value:new THREE.Vector4(40,0.0011,0.006,1)},uMist:{value:new THREE.Vector4(0,0.11,40,0)},uWin:{value:0},uFrame:{value:0}};
-const ART={n:0,need:12,ready:false,err:null};
+const ART={n:0,need:13,ready:false,err:null};
 function texArr(d,w,h,n,o){ const t=new THREE.DataTexture2DArray(d,w,h,n); t.format=THREE.RGBAFormat; t.type=THREE.UnsignedByteType; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=w>1?THREE.LinearMipmapLinearFilter:THREE.LinearFilter; t.generateMipmaps=w>1; t.anisotropy=w>1?anisoK:1; t.needsUpdate=true; if(w>1) t.onUpdate=()=>{ t.image.data=null; }; return t; }
 { const one=(n,f)=>{ const d=new Uint8Array(n*4); for(let i=0;i<n;i++) d.set(f(i),i*4); return texArr(d,1,1,n); };
   TEXU.tA.value=one(17,i=>TMEAN[i].map(v=>Math.round(Math.sqrt(v)*255)).concat(255)); TEXU.tN.value=one(17,()=>[128,128,128,255]); TEXU.tL.value=one(13,()=>[200,200,200,255]); TEXU.tB.value=one(5,()=>[110,85,65,255]); TEXU.tBn.value=one(5,()=>[128,128,255,255]);
@@ -797,7 +797,7 @@ function artLoad(){
     strip('groundn.jpg',512,17).then(t=>{ TEXU.tN.value=t; }),
     Promise.all([pic('leaf.jpg'),pic('leafa.jpg')]).then(([a,b])=>{ const o=new Uint8Array(512*512*4*13); cut(a,512,13,o,0); cut(b,512,13,o,0,true); const t=texArr(o,512,512,13); t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.anisotropy=4; TEXU.tL.value=t; }),
     strip('bark.jpg',512,5).then(t=>{ TEXU.tB.value=t; }), strip('barkn.jpg',512,5).then(t=>{ TEXU.tBn.value=t; }),
-    flat('waves.jpg').then(t=>{ TEXU.tW.value=t; }), pic('cloudn.webp').then(cloudInit), furnLoad(pic,small)
+    flat('waves.jpg').then(t=>{ TEXU.tW.value=t; }), pic('cloudn.webp').then(cloudInit), furnLoad(pic,small), crowdLoad(pic)
   ]).catch(e=>{ ART.err=e; console.error(e); }).then(()=>{ try{ furnInit(); }catch(e){ ART.err=e; console.error(e); } ART.ready=true; artBar(); });
 }
 function artBar(){ const e=document.getElementById('artbar'); if(!e) return; e.firstElementChild.style.width=Math.round(100*Math.min(1,ART.n/ART.need))+'%'; if(ART.ready) setTimeout(()=>{ const s=document.getElementById('artload'); if(s){ s.classList.add('done'); setTimeout(()=>s.remove(),900); } },250); }
@@ -2448,7 +2448,21 @@ const landShader=sh=>{ clayShader(sh); sh.uniforms.uGF=PAINTU.gf; sh.vertexShade
 terrainMat.onBeforeCompile=landShader;
 terrainMat.extensions={derivatives:true};
 terrainMat.customProgramCacheKey=()=>'terrainGrain';
-const vcMat=toonMat({vertexColors:true}); vcMat.onBeforeCompile=sh=>{ clayShader(sh); seeShader(sh); }; vcMat.customProgramCacheKey=()=>'vcSee';
+const METAL_GLSL=`if(vSurf>0.2&&vSurf<0.45){ vec3 mN=normalize(vClayN), mV=normalize(cameraPosition-vClayP), mR=reflect(-mV,mN), mC=diffuseColor.rgb; float mail=step(0.35,vSurf), nv=clamp(dot(mN,mV),0.0,1.0), open=mix(1.0,0.2,clayIndoor)*sAO;
+ vec3 mF=mC+(1.0-mC)*pow(1.0-nv,5.0)*0.4, sky=vec3(0.5), sunl=vec3(0.0), amb=irradiance*0.3183;
+#ifdef USE_FOG
+ sky=mix(fogColor,uSkyT,(sqrt(max(mR.y,0.0)+0.004)-0.0632)/0.9388); sky*=sky*0.95; sky=mix(vec3(dot(sky,LUM)),sky,0.32-0.2*mail);
+#endif
+#if NUM_DIR_LIGHTS > 0
+ sunl=directionalLights[0].color*max(uSunD.y,0.0);
+#endif
+ vec3 low=vec3(0.19,0.165,0.12)*(amb+sunl*0.45), env=mix(low,sky,smoothstep(-0.2-0.5*mail,0.2+0.4*mail,mR.y));
+ env*=1.0-(1.0-mail)*exp(-14.0*(mR.y-0.04)*(mR.y-0.04))*(0.5+0.4*sin(mR.x*7.0+0.8)*cos(mR.z*6.0-0.4));
+ reflectedLight.directDiffuse*=mix(0.1,0.2,mail); reflectedLight.indirectDiffuse=mix(vec3(dot(reflectedLight.indirectDiffuse,LUM)),reflectedLight.indirectDiffuse,0.35);
+ outgoingLight=mF*env*open*mix(1.0,0.5,mail)+min(reflectedLight.directSpecular*mC,vec3(1.6))*mix(1.0,0.4,mail)+reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*mix(0.2,0.6,mail); }
+`;
+function metalShader(sh){ sh.fragmentShader=sh.fragmentShader.replace('if(vSurf<0.5){ float pv=','if(vSurf<0.2&&diffuseColor.a>0.5){ float pv=').replace('clayWeather(diffuseColor.rgb);','if(vSurf>0.2&&vSurf<0.45){ sRough=0.36; sSpec=1.0; if(vSurf>0.35){ sRough=0.62; vec2 mu=vCut; float odd=mod(floor(mu.y),2.0), mr=length((fract(vec2(mu.x+0.5*odd,mu.y))-0.5)*vec2(1.0,1.15)); diffuseColor.rgb*=mix(0.93,mix(0.6,1.25,1.0-smoothstep(0.05,0.17,abs(mr-0.34))),1.0-smoothstep(0.2,0.55,max(fwidth(mu.x),fwidth(mu.y)))); } }\nclayWeather(diffuseColor.rgb);').replace('{ vec2 cq=vClayP.xz*0.011+uCloud.xy;',METAL_GLSL+'{ vec2 cq=vClayP.xz*0.011+uCloud.xy;'); }
+const vcMat=toonMat({vertexColors:true}); vcMat.onBeforeCompile=sh=>{ clayShader(sh); seeShader(sh); roomShader(sh); metalShader(sh); }; vcMat.customProgramCacheKey=()=>'vcMetal';
 // wind: foliage and grass sway in the vertex shader, phase-shifted by each plant's position
 const windU={time:{value:0},strength:{value:1},dir:{value:new THREE.Vector2(1,0)}};
 // (owner, 25 Nov: "more dynamic") gusts: waves of wind travel across the land along its heading; grass, corn and trees
@@ -9525,8 +9539,7 @@ const JOB_NAME={merchant:'Merchant',baker:'Baker',smith:'Smith',farmer:'Farmer',
 let citG=null;
 function citizenGeo(){
   if(citG) return citG;
-  citG={apron:new THREE.BoxGeometry(0.5,0.6,0.05),hat:new THREE.ConeGeometry(0.5,0.3,8),hood:new THREE.ConeGeometry(0.31,0.45,8),bucket:new THREE.CylinderGeometry(0.15,0.12,0.26,8),loaf:new THREE.BoxGeometry(0.36,0.16,0.2),crate:new THREE.BoxGeometry(0.42,0.3,0.34),
-    hammer:merge([{g:new THREE.CylinderGeometry(0.035,0.035,0.62,5),m:RT(Math.PI/2,0,0,0,0,0.26),c:'#6b4f37'},{g:new THREE.BoxGeometry(0.12,0.24,0.14),m:T(0,0,0.56),c:'#4a4a50'}])};
+  citG={apron:armApron(),hood:armHood()}; citG.apron.userData.low=()=>citG.apronLow||(citG.apronLow=armApron(true)); citG.hood.userData.low=()=>citG.hoodLow||(citG.hoodLow=armHood(true));
   return citG;
 }
 function makeCitizen(c,job,fac,x,z,home){
@@ -9542,16 +9555,15 @@ function makeCitizen(c,job,fac,x,z,home){
   else if(job==='guard'){ Object.assign(o,soldierLook(fac)); o.hat=undefined; o.robe=undefined; }
   if(job==='child'){ o.scale=0.64; o.robe=undefined; o.hat=undefined; o.collar=undefined; o.beard=false; }
   // what they wear and carry for good is part of their body; offsets are from the bone it hangs on
-  const parts=o.parts=[], put=(bone,g,col,m)=>parts.push({bone,g,c:col,m});
-  if(job==='baker') put('spine',cg.apron,'#f4f1ea',MX(0,-0.08,0.16,0.8,1,1,0.12));
-  if(job==='smith'){ put('spine',cg.apron,'#6b4a32',MX(0,-0.08,0.16,0.8,1,1,0.12)); put('handR',cg.hammer,null,MX(0,0,0,1)); }
-  if(job==='farmer') put('handR',RG.shovel,null,MX(0,0,0,1));
-  if(job==='priest') put('head',cg.hood,S.b,MX(0,0.42,-0.02,0.75));
-  if(job==='woodcutter') put('handR',RG.hatchet,null,MX(0,0,0,1));
-  if(job==='guard') put('handR',RG.spear,null,MX(0,0,0,1));
-  if(job==='water') put('handL',cg.bucket,'#7a5a3a',MX(0,-0.12,0,1));
-  if(job==='baker') put('handL',cg.loaf,'#c08a4a',MX(0,-0.05,0.12,1));
-  if(job==='merchant') put('handL',cg.crate,'#a07a4a',MX(0,-0.08,0.16,1));
+  const parts=o.parts=[], put=(bone,g,col,m)=>parts.push({bone,g,c:col,m}), hold=(bone,k)=>parts.push(armPart(bone,k));
+  if(job==='baker'){ put('spine',cg.apron,'#a79e8b',MX(0,0,0,1)); hold('handL','basket'); }
+  if(job==='smith'){ put('spine',cg.apron,'#5b3f2b',MX(0,0,0,1)); hold('handR','hammer'); }
+  if(job==='farmer') hold('handR','hoe');
+  if(job==='priest') o.hood=true, parts.push({bone:'head',g:cg.hood,c:shade(S.b,1.15),m:new THREE.Matrix4().makeRotationFromQuaternion(SKULL_Q)});
+  if(job==='woodcutter') hold('handR','axe');
+  if(job==='guard') hold('handR','spear');
+  if(job==='water') hold('handL','pail');
+  if(job==='merchant') hold('handL','coffer');
   const R=pplRig('citizen',fac,o,job);
   const m={kind:'citizen',job,fac,city:c,home,x,z,y:groundAt(x,z),face:rand(0,6.28),hp:30,maxHp:30,r:0.38,roll:Math.random(),think:Math.random(),atk:0,goal:null,stuck:0,rig:R,walk:0,hurt:0,swing:0,moving:false,path:null,pi:0,waitT:rand(0,5)};
   mobs.push(m); return m;
@@ -9745,19 +9757,275 @@ function clearCities(){
 // Every person and animal is one smooth mesh bent by a handful of bones: one draw each (and one for its shadow),
 // with knees, elbows, a face and clothes in their own colours. Colours live in the mesh, so a change of
 // allegiance repaints the matching part (rigColor) instead of swapping materials.
-const RG={
-  crown:merge([{g:new THREE.CylinderGeometry(0.27,0.27,0.12,10,1,true),m:T(0,0,0),c:'#e2b33a'},...[0,1,2,3,4].map(i=>({g:new THREE.ConeGeometry(0.05,0.16,4),m:T(Math.cos(i*1.256)*0.26,0.12,Math.sin(i*1.256)*0.26),c:'#e2b33a'}))]),
-  shield:merge([{g:new THREE.BoxGeometry(0.06,0.62,0.5),m:T(0,0,0),c:'#ffffff'},{g:new THREE.IcosahedronGeometry(0.08,0),m:T(-0.05,0,0),c:'#bbbbbb'}]),
-  spear:merge([{g:new THREE.CylinderGeometry(0.017,0.019,2.0,6),m:RT(Math.PI/2,0,0,0,0,0.5),c:'#6b4f37'},{g:new THREE.CylinderGeometry(0.024,0.021,0.14,6),m:RT(Math.PI/2,0,0,0,0,1.53),c:'#4a4f57',surf:0},{g:new THREE.ConeGeometry(0.035,0.34,4),m:new THREE.Matrix4().compose(new THREE.Vector3(0,0,1.77),new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,0,0)),new THREE.Vector3(1,1,0.3)),c:'#8c9096',surf:0}]),
-  hatchet:merge([{g:new THREE.CylinderGeometry(0.035,0.035,0.8,5),m:RT(Math.PI/2,0,0,0,0,0.3),c:'#6b4f37'},{g:new THREE.BoxGeometry(0.05,0.26,0.22),m:T(0,0.11,0.62),c:'#8b8a86'}]),
-  pickaxe:merge([{g:new THREE.CylinderGeometry(0.035,0.035,0.85,5),m:RT(Math.PI/2,0,0,0,0,0.32),c:'#6b4f37'},{g:new THREE.ConeGeometry(0.045,0.55,4),m:T(0,0.1,0.7),c:'#8b8a86'},{g:new THREE.ConeGeometry(0.045,0.3,4),m:RT(Math.PI,0,0,0,-0.12,0.7),c:'#8b8a86'}]),
-  ipick:merge([{g:new THREE.CylinderGeometry(0.035,0.035,0.85,5),m:RT(Math.PI/2,0,0,0,0,0.32),c:'#6b4f37'},{g:new THREE.BoxGeometry(0.08,0.1,0.12),m:T(0,0,0.7),c:'#3e4249',surf:0},{g:new THREE.ConeGeometry(0.042,0.62,4),m:T(0,0.12,0.7),c:'#a3abb5',surf:0},{g:new THREE.ConeGeometry(0.042,0.36,4),m:RT(Math.PI,0,0,0,-0.14,0.7),c:'#a3abb5',surf:0}]),
-  shovel:merge([{g:new THREE.CylinderGeometry(0.035,0.035,1.0,5),m:RT(Math.PI/2,0,0,0,0,0.4),c:'#6b4f37'},{g:new THREE.BoxGeometry(0.26,0.04,0.32),m:T(0,0,1.0),c:'#8b8a86'}]),
-  sword:merge([{g:new THREE.BoxGeometry(0.05,0.07,0.74),m:T(0,0,0.595),c:'#9aa3ad',surf:0},{g:new THREE.BoxGeometry(0.32,0.05,0.06),m:T(0,0,0.2),c:'#a07a3a'},{g:new THREE.BoxGeometry(0.05,0.05,0.2),m:T(0,0,0.06),c:'#5a4030'}]),
+// ================= what people hold and wear, made to measure (edits155) =================
+// (the owner, 27 December: "a lot of these things look very fake and plastic", "the way the crown sits on the king's head.
+// It just feels off") Swords, spears, axes, picks, shields, helms, bows and the crown, in metal, timber and leather:
+// - everything held lies along z with the fist at 0 and its cutting side at -y: so the artist's hands close round it, and that
+//   side leads in their strikes. Metres. What goes on the head is in the skull's own frame (`SKULL_Q`), y up, z the face;
+// - `surf` 0.3 is metal and 0.4 mail (METAL_GLSL: it shines with what is round it), 0 leather, cloth and stone, 2 timber;
+// - each has a plainer shape for far off (`userData.low()`), made the first time it is asked for (`armGeo`);
+// - how soldiers stand and strike with them is worked out once from the artist's motions (`armClips`).
+const ARM_G=new Map(), SKULL_Q=new THREE.Quaternion(0.122,-0.02,0.027,0.992).normalize();
+const ARM_C={steel:'#b6babf',edge:'#dadde0',groove:'#8f9398',iron:'#8a8c90',dark:'#66686d',gold:'#e8bb64',brass:'#c9a45f',haft:'#a98256',old:'#7d5f40',leather:'#54382a',cord:'#a58d5e',ruby:'#b3142c',sapphire:'#2347b8',flint:'#646a6c',ground:'#8b9294'};
+// a body drawn through rings of points ([x,y,z] each, all of one count). o.open: the rings are not closed; o.loop: the last ring
+// joins the first; o.hard: an edge between one side and the next; o.flat: between all; o.sides, o.rows: only some of them;
+// o.cap: 1 its foot, 2 its end, 3 both (a closed body has both unless told); o.two: seen from both sides
+function armLoft(R,o){ o=o||{}; const n=R[0].length, m=R.length, w=o.open?n-1:n, jm=o.loop?m:m-1, at=(j,i)=>R[j%m][i%n], F=[], P=[], N=[], UV=o.uv?[]:null;
+  const X=(a,b,c,d)=>{ const ux=c[0]-a[0], uy=c[1]-a[1], uz=c[2]-a[2], vx=d[0]-b[0], vy=d[1]-b[1], vz=d[2]-b[2]; return [uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx]; };
+  for(let j=0;j<jm;j++){ F[j]=[]; for(let i=0;i<w;i++) F[j][i]=X(at(j,i),at(j,i+1),at(j+1,i+1),at(j+1,i)); }
+  const mid=R.map(r=>[0,1,2].map(k=>r.reduce((a,p)=>a+p[k],0)/n)); let flip=!!o.flip;
+  if(!o.open){ let s=0; for(let j=0;j<jm;j++) for(let i=0;i<w;i++){ const a=at(j,i), b=at(j,i+1), c=mid[j]; for(let k=0;k<3;k++) s+=((a[k]+b[k])/2-c[k])*F[j][i][k]; } flip=s<0; }   // (whichever way round the rings were given, its sides face out)
+  const get=(j,i)=>{ if(o.loop) j=(j+jm)%jm; if(!o.open) i=(i+w)%w; return F[j]&&F[j][i]; }, unit=(v,s)=>{ const l=(Math.hypot(v[0],v[1],v[2])||1)*(s||1); return [v[0]/l,v[1]/l,v[2]/l]; };
+  const nrm=(j,i,sj,si)=>{ if(o.flat) return unit(F[sj][si]); const s=[0,0,0]; for(const a of [j-1,j]) for(const b of o.hard?[si]:[i-1,i]){ const f=get(a,b); if(f) for(let k=0;k<3;k++) s[k]+=f[k]; } return unit(s); };
+  const same=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])<1e-7;
+  const tri=(a,b,c,na,nb,nc,f,uv)=>{ if(same(a,b)||same(b,c)||same(a,c)) return; if(UV) for(const q of f?[uv[0],uv[2],uv[1]]:uv) UV.push(q[0],q[1]); if(f){ const t=b; b=c; c=t; const u=nb; nb=nc; nc=u; } for(const p of [a,b,c]) P.push(p[0],p[1],p[2]); const k=f?-1:1; for(const q of [na,nb,nc]) N.push(q[0]*k,q[1]*k,q[2]*k); };
+  const put=f=>{ for(let j=0;j<jm;j++){ if(o.rows&&!o.rows(j)) continue; for(let i=0;i<w;i++){ if(o.sides&&!o.sides(i,j)) continue; const a=at(j,i), b=at(j,i+1), c=at(j+1,i+1), d=at(j+1,i), A=nrm(j,i,j,i), B=nrm(j,i+1,j,i), C=nrm(j+1,i+1,j,i), D=nrm(j+1,i,j,i); const u=UV&&[o.uv(j,i),o.uv(j,i+1),o.uv(j+1,i+1),o.uv(j+1,i)]; tri(a,b,c,A,B,C,f,u&&[u[0],u[1],u[2]]); tri(a,c,d,A,C,D,f,u&&[u[0],u[2],u[3]]); } } };
+  put(flip); if(o.two) put(!flip);
+  const cap=o.cap===undefined?(o.open||o.loop||o.sides||o.rows?0:3):o.cap;
+  for(const e of [1,2]){ if(!(cap&e)) continue; const j=e===1?0:m-1, r=R[j], c=mid[j], v=[0,0,0]; for(let i=0;i<n;i++){ const p=r[i], q=r[(i+1)%n]; v[0]+=(p[1]-c[1])*(q[2]-c[2])-(p[2]-c[2])*(q[1]-c[1]); v[1]+=(p[2]-c[2])*(q[0]-c[0])-(p[0]-c[0])*(q[2]-c[2]); v[2]+=(p[0]-c[0])*(q[1]-c[1])-(p[1]-c[1])*(q[0]-c[0]); }
+    if(Math.hypot(v[0],v[1],v[2])<1e-10) continue; const u=unit(v), f=(e===1)!==flip; for(let i=0;i<n;i++) tri(c,r[i],r[(i+1)%n],u,u,u,f); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); g.userData.clay=g; if(UV) g.userData.uvc=UV; return g; }   // (its faces as they are: `merge` does not round them)
+// the parts of a thing made one, mail with the place of each ring (`o.uv`) for the surface to draw
+function armMerge(L){ const g=merge(L.map(p=>({g:p[0],c:p[1],surf:p[2]||0,m:p[3]}))); if(!L.some(p=>p[0].userData.uvc)) return g; const n=g.attributes.position.count, U=g.attributes.cutU||new THREE.Float32BufferAttribute(new Float32Array(n),1), V=g.attributes.cutV||new THREE.Float32BufferAttribute(new Float32Array(n),1); let k=0; for(const p of L){ const c=p[0].attributes.position.count, q=p[0].userData.uvc; if(q) for(let i=0;i<c;i++){ U.array[k+i]=q[i*2]; V.array[k+i]=q[i*2+1]; } k+=c; } g.setAttribute('cutU',U); g.setAttribute('cutV',V); return g; }
+const armOval=(n,a,b,r)=>{ const o=[]; for(let i=0;i<n;i++){ const t=(i+(r||0))/n*Math.PI*2; o.push([a*Math.cos(t),(b===undefined?a:b)*Math.sin(t)]); } return o; };
+// straight along z: rows of [z, half its width in x, half in y, how far it lies aside in y]
+const armRod=(n,L,o)=>armLoft(L.map(q=>armOval(n,q[1],q[2],o&&o.r).map(p=>[p[0],p[1]+(q[3]||0),q[0]])),o);
+// along a path: `prof(k)` the outline at its k-th point, x to `side`, y square to it and to the path
+function armAlong(path,prof,side,o){ const m=path.length, R=[], loop=o&&o.loop; for(let k=0;k<m;k++){ const a=path[loop?(k+m-1)%m:Math.max(0,k-1)], b=path[loop?(k+1)%m:Math.min(m-1,k+1)], t=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize(), u=new THREE.Vector3(...side); u.addScaledVector(t,-u.dot(t)).normalize(); const v=t.clone().cross(u), p=path[k];
+    R.push(prof(k).map(q=>[p[0]+u.x*q[0]+v.x*q[1],p[1]+u.y*q[0]+v.y*q[1],p[2]+u.z*q[0]+v.z*q[1]])); } return armLoft(R,o); }
+const armSeed=(a,b)=>{ const x=Math.sin(a*127.1+b*311.7)*43758.5453; return x-Math.floor(x); };
+// ---- the parts they are put together from ----
+// a haft for one hand or two: oval, a swell at its foot to stop the hand, a little curve
+const armHaft=(z0,z1,low,k)=>{ k=k||1; const L=low?[[z0,0.016,0.021],[z0+0.05,0.012,0.017],[z1,0.0125,0.018]]:[[z0,0.0115,0.016,-0.011],[z0+0.007,0.0155,0.0215,-0.0105],[z0+0.02,0.0165,0.023,-0.009],[z0+0.045,0.0135,0.0195,-0.005],[z0+0.09,0.0118,0.0168,-0.0012],[z0+(z1-z0)*0.45,0.0112,0.016,0.0012],[z1-0.09,0.0118,0.0175,0.0008],[z1-0.02,0.0126,0.019],[z1,0.0118,0.018]]; return armRod(low?5:9,L.map(q=>[q[0],q[1]*k,q[2]*k,q[3]])); };
+// cord wound round it at a few places
+const armCord=(zs,a,b,low)=>low?[[armRod(6,[[Math.min(...zs)-0.004,a+0.002,b+0.002],[Math.max(...zs)+0.004,a+0.002,b+0.002]]),ARM_C.cord]]:zs.map((z,i)=>[armAlong(armOval(12,a,b).map(p=>[p[0],p[1],z+(i%2?0.001:-0.001)]),()=>armOval(5,0.0034),[0,0,1],{loop:true}),i%2?ARM_C.cord:'#96804f']);
+// a stone worked by blows: rings of uneven facets; bright where it was ground
+const armKnap=(rows,z0,low)=>{ const n=low?4:7, R=rows.map((q,j)=>armOval(n,1,1,armSeed(j,3)*0.6).map((p,i)=>{ const e=1-0.16*armSeed(i,j+1); return [p[0]*q[1]*e,q[0]+(armSeed(i,j+9)-0.5)*Math.min(0.012,q[1]),z0+(q[3]||0)+p[1]*q[2]*e]; })); return R; };
+// a blade of a sword: ground edges, flats, and a fuller that runs out below the point
+const armBlade=low=>{ const Z=low?[0.062,0.42,0.7,0.8,0.863]:[0.062,0.2,0.34,0.46,0.53,0.6,0.67,0.72,0.765,0.8,0.828,0.848,0.858,0.863];
+  return Z.map((z,j)=>{ const u=z<0.69?0:(z-0.69)/0.173, end=j===Z.length-1, w=end?0:u?0.0196*Math.sqrt(1-u*u):0.0256-0.006*(z-0.062)/0.628, t=end?0:(0.0032-0.0014*(z/0.86))*(u>0.75?1-(u-0.75)*2.2:1), d=z<0.45?0.45:z<0.61?0.45+0.55*(z-0.45)/0.16:1;
+    return (low?[[0,-w],[t,0],[0,w],[-t,0]]:[[0,-w],[t,-0.5*w],[t*d,-0.17*w],[t*d,0.17*w],[t,0.5*w],[0,w],[-t,0.5*w],[-t*d,0.17*w],[-t*d,-0.17*w],[-t,-0.5*w]]).map(p=>[p[0],p[1],z]); }); };
+const ARM_MAKE={
+  sword:low=>armSword(low,false), kingsword:low=>armSword(low,true),
+  // a spear taller than the one who bears it: an ash shaft, a socketed leaf blade with a rib, an iron foot
+  spear:low=>{ const C=ARM_C, P=[[armRod(low?5:8,low?[[-1.07,0.015],[0.75,0.0135]]:[[-1.06,0.0152],[-0.6,0.0156],[-0.1,0.0152],[0.35,0.0146],[0.75,0.0136]]),C.haft,2]];
+    if(low){ P.push([armLoft([[0.71,0.017,0.017],[0.79,0.008,0.008],[0.85,0.0045,0.027],[0.99,0,0]].map(q=>[[0,-q[2],q[0]],[q[1],0,q[0]],[0,q[2],q[0]],[-q[1],0,q[0]]])),C.steel,0.3]); return P; }
+    P.push([armRod(9,[[-1.074,0.004],[-1.071,0.0125],[-1.062,0.0172],[-0.985,0.0176],[-0.98,0.0166]]),C.iron,0.3],[armRod(10,[[0.692,0.0176],[0.695,0.0198],[0.703,0.0198],[0.707,0.0182],[0.77,0.0125],[0.8,0.0078]]),C.steel,0.3]);
+    const L=[[0.776,0.0085,0.0075,0.006],[0.8,0.0165,0.0064,0.0036],[0.824,0.0238,0.0058,0.003],[0.846,0.0268,0.0054,0.0028],[0.874,0.0258,0.005,0.0026],[0.91,0.0212,0.0046,0.0023],[0.945,0.0145,0.004,0.0019],[0.972,0.0078,0.003,0.0014],[0.99,0,0,0]], R=L.map(q=>[[0,-q[1]],[q[3],-0.55*q[1]],[q[3]*1.15,-0.2*q[1]],[q[2],0],[q[3]*1.15,0.2*q[1]],[q[3],0.55*q[1]],[0,q[1]],[-q[3],0.55*q[1]],[-q[3]*1.15,0.2*q[1]],[-q[2],0],[-q[3]*1.15,-0.2*q[1]],[-q[3],-0.55*q[1]]].map(p=>[p[0],p[1],q[0]])), ed=i=>i===0||i===5||i===6||i===11;
+    P.push([armLoft(R,{hard:true,sides:i=>ed(i)}),C.edge,0.3],[armLoft(R,{hard:true,sides:i=>!ed(i)}),C.steel,0.3]);
+    for(const y of [1,-1]) P.push([armAlong([[0,y*0.0165,0.722],[0,y*0.0212,0.722]],k=>armOval(5,k?0.0022:0.0034),[1,0,0]),C.dark,0.3]); return P; },
+  // your first axe: a ground stone through the head of its haft, bound with cord
+  hatchet:low=>{ const C=ARM_C, R=armKnap([[0.064,0.006,0.012],[0.05,0.0135,0.02],[0.018,0.0175,0.0265],[-0.03,0.018,0.029],[-0.072,0.0145,0.0325],[-0.105,0.0092,0.0355],[-0.128,0.004,0.0375],[-0.142,0.0004,0.036]].filter((q,j)=>!low||j===1||j===3||j===7),0.535,low), P=[[armHaft(-0.14,0.5,low),C.haft,2]];
+    P.push([armRod(low?5:9,low?[[0.49,0.014,0.02],[0.54,0.021,0.024],[0.595,0.015,0.019]]:[[0.485,0.0128,0.019],[0.502,0.017,0.0215],[0.52,0.0212,0.0235],[0.55,0.0216,0.0238],[0.574,0.0186,0.022],[0.592,0.0146,0.0186],[0.6,0.0085,0.0115]]),C.haft,2]);
+    P.push([armLoft(R,{flat:true,rows:j=>low?j===0:j<5}),C.flint,0],[armLoft(R,{flat:true,rows:j=>low?j===1:j>=5}),C.ground,0]); if(!low) P.push([armLoft([R[0],R[0].map(()=>[0,0.066,0.535])],{flat:true}),C.flint,0]);
+    return P.concat(armCord([0.474,0.481,0.488,0.495],0.0165,0.0215,low),armCord([0.581,0.588],0.0185,0.0225,low)); },
+  pickaxe:low=>{ const C=ARM_C, bow=y=>-1.35*y*y, R=armKnap([[0.175,0.001,0.001],[0.15,0.007,0.0085],[0.1,0.0125,0.0155],[0.045,0.0175,0.0225],[0,0.019,0.0255],[-0.05,0.0178,0.0232],[-0.11,0.0138,0.0175],[-0.165,0.0085,0.0105],[-0.215,0.001,0.001]].filter((q,j)=>!low||j%4===0).map(q=>[q[0],q[1],q[2],bow(q[0])]),0.545,low);
+    const P=[[armHaft(-0.15,0.51,low),C.haft,2],[armRod(low?5:9,low?[[0.5,0.014,0.02],[0.55,0.0225,0.024],[0.6,0.014,0.018]]:[[0.495,0.0128,0.019],[0.512,0.0178,0.0215],[0.53,0.0224,0.0235],[0.56,0.0226,0.0238],[0.584,0.019,0.022],[0.602,0.0146,0.0186],[0.61,0.0085,0.0115]]),C.haft,2]];
+    P.push([armLoft(R,{flat:true,rows:j=>low||j>0&&j<7}),C.flint,0]); if(!low) P.push([armLoft(R,{flat:true,rows:j=>j===0||j===7}),C.ground,0]);
+    return P.concat(armCord([0.484,0.491,0.498,0.505],0.0165,0.0215,low),armCord([0.592,0.599],0.0185,0.0225,low)); },
+  // iron: an axe with a bearded blade, a pick with a point and a chisel, a sickle, a smith's hammer, a spade shod with iron
+  axe:low=>{ const C=ARM_C, P=[[armHaft(-0.15,0.602,low),C.haft,2]], Q=[[0.034,0.0135,0.52,0.568],[0.03,0.0172,0.516,0.572],[-0.012,0.0176,0.516,0.572],[-0.032,0.0125,0.518,0.572],[-0.058,0.0082,0.506,0.577],[-0.088,0.0058,0.482,0.586],[-0.112,0.0042,0.462,0.594],[-0.132,0.0004,0.452,0.599]].filter((q,j)=>!low||j===1||j===3||j===7);
+    const R=Q.map((q,j)=>{ const [y,x,a,b]=q, c=Math.min(0.006,x*0.6), last=j===Q.length-1, s=last||low?0:(b-a)*0.02; return (low?[[x,a],[x,b],[-x,b],[-x,a]]:[[x-c,a],[x,a+c+s],[x,b-c-s],[x-c,b],[c-x,b],[-x,b-c-s],[-x,a+c+s],[c-x,a]]).map(p=>[p[0],y-(last&&!low?0.012*(1-Math.pow((p[1]-(a+b)/2)/((b-a)/2),2)):0),p[1]]); });
+    P.push([armLoft(R,{hard:true,rows:j=>low||j<6}),C.iron,0.3]); if(!low) P.push([armLoft(R,{hard:true,rows:j=>j===6}),C.edge,0.3]); P.push([armLoft([R[0],R[0].map(p=>[p[0]*0.6,p[1]+0.003,(p[2]-0.544)*0.7+0.544])]),C.iron,0.3]);
+    if(!low) P.push([armRod(4,[[0.6,0.003,0.013],[0.606,0.0022,0.011]]),C.dark,0.3]); return P; },
+  ipick:low=>{ const C=ARM_C, Y=[0.27,0.262,0.23,0.17,0.1,0.04,0,-0.04,-0.1,-0.17,-0.235,-0.285,-0.31].filter((q,j)=>!low||j%4===0), path=Y.map(y=>[0,y,0.58-0.62*y*y]), hx=y=>y>0.22?0.0175:y>0?0.0175-0.0085*Math.sin(Math.min(1,y/0.2)*Math.PI)+0:Math.max(0.0008,0.0145*(1+y/0.312)+0.0015), hz=y=>y>0.255?0.0012:y>0?0.017-0.052*Math.max(0,y-0.02):Math.max(0.0008,0.0175*(1+y/0.312));
+    const R=k=>{ const y=Y[k], a=hx(y), b=hz(y); return low?[[a,-b],[a,b],[-a,b],[-a,-b]]:[[a*0.55,-b],[a,-b*0.45],[a,b*0.45],[a*0.55,b],[-a*0.55,b],[-a,b*0.45],[-a,-b*0.45],[-a*0.55,-b]]; }, ends=j=>j<1||j>=Y.length-3;
+    const P=[[armHaft(-0.16,0.628,low,1.04),C.haft,2],[armRod(low?5:10,low?[[0.555,0.0225,0.032],[0.61,0.0225,0.032]]:[[0.548,0.0175,0.0255],[0.551,0.0208,0.0315],[0.606,0.0214,0.0325],[0.611,0.0182,0.027]]),C.iron,0.3]];
+    P.push([armAlong(path,R,[1,0,0],{hard:true,cap:3,rows:low?undefined:j=>!ends(j)}),C.iron,0.3]); if(!low) P.push([armAlong(path,R,[1,0,0],{hard:true,cap:3,rows:ends}),C.edge,0.3]); return P; },
+  sickle:low=>{ const C=ARM_C, A=[0,18,40,64,90,116,142,168,190,205].filter((q,j)=>!low||j%3===0), path=[[0,0,0.05],[0,0,0.1]].concat(A.map(d=>{ const a=d*Math.PI/180; return [0,-0.12+0.12*Math.cos(a),0.12+0.145*Math.sin(a)]; })), n=path.length, W=k=>k<2?0.005:0.0145*Math.min(1,1.15-Math.max(0,(k-2)/(n-3)-0.25)*1.3), T=k=>k<2?0.004:k===n-1?0:0.0021;
+    return [[armRod(low?5:9,[[-0.068,0.0105,0.0125],[-0.06,0.0142,0.0165],[-0.02,0.0128,0.015],[0.02,0.0136,0.0162],[0.048,0.0112,0.013]]),C.haft,2],[armRod(low?5:9,[[0.044,0.0132,0.015],[0.06,0.012,0.0135]]),C.dark,0.3],[armAlong(path,k=>{ const w=k===n-1?0:W(k), t=T(k); return k<2?[[t,-w],[t,w],[-t,w],[-t,-w]].concat([]):[[0,-w],[t,w],[0,w*1.02],[-t,w]]; },[1,0,0],{hard:true}),C.steel,0.3]]; },
+  hammer:low=>{ const C=ARM_C, L=[[0.056,0.0185,0.0035],[0.046,0.0195,0.0095],[0.022,0.0195,0.0185],[-0.03,0.0195,0.0195],[-0.034,0.0215,0.0215],[-0.056,0.0222,0.0222],[-0.0595,0.0198,0.0198]].filter((q,j)=>!low||j===0||j===2||j===6), R=L.map(q=>{ const [y,x,z]=q, c=low?0:Math.min(x,z)*0.3; return (low?[[x,-z],[x,z],[-x,z],[-x,-z]]:[[x-c,-z],[x,c-z],[x,z-c],[x-c,z],[c-x,z],[-x,z-c],[-x,c-z],[c-x,-z]]).map(p=>[p[0],y,0.287+p[1]]); });
+    return [[armHaft(-0.11,0.316,low,0.96),C.haft,2],[armLoft(R,{hard:true}),C.dark,0.3]]; },
+  hoe:low=>{ const C=ARM_C, L=[[0.028,0.012,0.0115],[0.016,0.021,0.0165],[-0.016,0.021,0.0165],[-0.03,0.028,0.0045],[-0.05,0.05,0.0036],[-0.075,0.064,0.0032],[-0.15,0.071,0.0026],[-0.166,0.071,0.0003]].filter((q,j)=>!low||j===1||j===4||j===7), R=L.map(q=>[[q[1],-q[2]],[q[1],q[2]],[-q[1],q[2]],[-q[1],-q[2]]].map(p=>[p[0],q[0],0.695+p[1]+0.28*Math.min(0,q[0]+0.016)]));
+    const P=[[armRod(low?5:9,low?[[-0.5,0.0145],[0.715,0.0135]]:[[-0.5,0.0125],[-0.494,0.0148],[-0.1,0.0142],[0.4,0.0136],[0.68,0.0142],[0.72,0.013]]),C.haft,2],[armLoft(R,{hard:true,rows:low?undefined:j=>j<6}),C.iron,0.3]]; if(!low) P.push([armLoft(R,{hard:true,rows:j=>j===6}),C.edge,0.3]); return P; },
+  shovel:low=>{ const C=ARM_C, W=z=>z<0.52?0.022+(z-0.45)*0.9:0.0955, B=(L,t)=>L.map(q=>{ const [z,w]=q, T=q[2]===undefined?t:q[2], X=low?[-1,0,1]:[-1,-0.86,-0.45,0,0.45,0.86,1], up=X.map(x=>[x*w,0.016*x*x*(w/0.0955)-0.004+(Math.abs(x)===1&&!low?0:T),z]), dn=X.slice().reverse().map(x=>[x*w,0.016*x*x*(w/0.0955)-0.004-(Math.abs(x)===1&&!low?0:T),z]); return low?up.concat(dn):up.slice(1,-1).concat([up[up.length-1]],dn.slice(1,-1),[up[0]]); });
+    const P=[[armRod(low?5:9,low?[[-0.35,0.0145],[0.52,0.015]]:[[-0.35,0.0145],[0,0.0142],[0.3,0.0148],[0.44,0.0165],[0.5,0.0168,0.0135],[0.6,0.012,0.0085],[0.66,0.004,0.004]]),C.haft,2],[armAlong([[-0.066,0,-0.352],[-0.058,0,-0.353],[0,0,-0.354],[0.058,0,-0.353],[0.066,0,-0.352]].filter((q,j)=>!low||j%4===0),k=>armOval(low?4:8,low||k===0||k===4?0.0105:0.0142),[0,1,0]),C.haft,2]];
+    P.push([armLoft(B(low?[[0.45,0.022],[0.53,0.0955],[0.7,0.0955]]:[[0.45,0.022],[0.472,0.05],[0.497,0.079],[0.525,0.0925],[0.56,0.0955],[0.72,0.0955]],0.0062)),C.haft,2.3],[armLoft(B(low?[[0.665,0.0985],[0.78,0.096],[0.85,0.012,0]]:[[0.662,0.0982,0.0076],[0.668,0.0992,0.0086],[0.76,0.0985,0.0062],[0.8,0.0885,0.0045],[0.826,0.066,0.003],[0.842,0.038,0.0014],[0.849,0.012,0.0003]],0.0062)),C.iron,0.3]); return P; },
+  // a bow of yew, strung: its hand's hole runs along it, the string toward the archer (+y); drawn by a part, an arrow on the string
+  bow0:low=>armBow(low,0), bow1:low=>armBow(low,0.4), bow2:low=>armBow(low,0.75), bow3:low=>armBow(low,1),
+  // a quiver on the back, with its arrows
+  quiver:low=>{ const C=ARM_C, P=[[armRod(low?6:11,low?[[-0.25,0.034],[0.2,0.045]]:[[-0.262,0.024],[-0.256,0.0335],[-0.2,0.0365],[0,0.0405],[0.19,0.0445]],{cap:1}),C.leather,0]]; if(low){ P.push([armRod(5,[[0.17,0.034],[0.3,0.036]]),'#77705f',0]); return P; }
+    P.push([armRod(11,[[0.166,0.0465],[0.17,0.0486],[0.196,0.049],[0.2,0.0465]]),'#3e281d',0],[armRod(11,[[-0.2,0.0388],[-0.196,0.0402],[-0.176,0.0408],[-0.172,0.0392]]),'#3e281d',0],[armRod(11,[[0.186,0.044],[0.187,0.001]],{cap:0}),'#1c1410',0]);
+    for(let i=0;i<7;i++){ const a=i*2.4, r=0.03*Math.sqrt((i+0.4)/7), x=r*Math.cos(a), y=r*Math.sin(a), h=0.265+0.035*armSeed(i,2), t=new THREE.Matrix4().makeTranslation(x,y,0); P.push([armRod(5,[[0.12,0.0034],[h,0.0034]]),'#b8975f',0,t]); for(let k=0;k<3;k++){ const q=k*2.094+i, c=Math.cos(q), s=Math.sin(q); P.push([armLoft([[h-0.075,0.002],[h-0.058,0.0125],[h-0.012,0.0125],[h-0.006,0.002]].map(v=>[[c*0.003,s*0.003,v[0]],[c*(0.003+v[1]),s*(0.003+v[1]),v[0]]]),{open:true,two:true}),k?'#d9d2c2':'#a33a2c',0,t]); } } return P; },
+  // what townsfolk carry by a handle: a pail of water, a basket of bread, a strongbox
+  pail:low=>{ const C=ARM_C, n=low?7:14, P=[]; const ring=(r,y)=>armOval(n,r).map(p=>[p[0],y,p[1]]);
+    P.push([armLoft(low?[ring(0.122,-0.43),ring(0.146,-0.17)]:[ring(0.118,-0.432),ring(0.1235,-0.43),ring(0.1475,-0.166),ring(0.1465,-0.163),ring(0.136,-0.163),ring(0.1345,-0.166),ring(0.13,-0.222)],{cap:1,flat:true}),'#8d6a44',2.1],[armLoft([ring(low?0.144:0.131,low?-0.172:-0.212),ring(0.001,low?-0.172:-0.212)],{cap:0}),'#5d7f86',0.3]); if(low) return P;
+    for(const [y,r] of [[-0.392,0.1282],[-0.21,0.1448]]) P.push([armLoft([[y-0.013,r-0.0024],[y-0.0125,r-0.0002],[y+0.0125,r+0.0022],[y+0.013,r]].map(q=>ring(q[1],q[0])),{cap:0}),C.dark,0.3]);
+    return P.concat(armBail(0.147,-0.18,C.dark)); },
+  basket:low=>{ const n=low?7:16, P=[], ring=(r,y)=>armOval(n,r*1.16,r*0.86).map(p=>[p[1],y,p[0]]), L=[]; if(low) L.push(ring(0.1,-0.33),ring(0.135,-0.21)); else for(let j=0;j<=10;j++) L.push(ring(0.104+0.0034*j+(j%2?0.0052:0),-0.334+0.0125*j));
+    P.push([armLoft(L,{cap:1,rows:low?undefined:j=>j%2===0}),'#a98650',0]); if(!low) P.push([armLoft(L,{rows:j=>j%2===1}),'#8f6d3d',0],[armLoft([ring(0.14,-0.212),ring(0.146,-0.205),ring(0.14,-0.198),ring(0.131,-0.201),ring(0.126,-0.23)],{cap:0}),'#b3905a',0],[armLoft([ring(0.128,-0.226),ring(0.001,-0.222)],{cap:0}),'#e4dac4',0]);
+    const loaf=(x,y,z,a,k)=>{ const N=low?5:10, J=low?[0,0.5,1]:[0,0.06,0.2,0.4,0.6,0.8,0.94,1]; return [armLoft(J.map(j=>{ const r=Math.sqrt(Math.max(0,1-Math.pow(2*j-1,2)*(low?0.9:1))); return armOval(N,0.043*k*r+0.0005,0.034*k*r+0.0005).map(p=>[p[0],p[1]+0.004*Math.sin(j*Math.PI),(j-0.5)*0.19*k]); })),'#b7793a',0,RT(0,a,0,x,y,z)]; };
+    P.push(loaf(-0.045,-0.196,0.01,0.25,1),loaf(0.048,-0.194,-0.012,-0.2,0.95)); if(!low) P.push(loaf(0.004,-0.158,0.004,1.25,0.86)); return low?P:P.concat(armBail(0.158,-0.2,'#8f6d3d',0.0075)); },
+  coffer:low=>{ const C=ARM_C, P=[], box=(x,y,z,a,b,c,e)=>armLoft([[-1,0.93],[-0.96,1],[0.96,1],[1,0.93]].filter((q,j)=>!low||j===1||j===2).map(q=>[[1,-1],[1,1],[-1,1],[-1,-1]].map(p=>[x+p[0]*a*q[1],y+q[0]*b,z+p[1]*c*q[1]])),{flat:true}); P.push([box(0,-0.21,0,0.085,0.085,0.15),'#7d5836',2.3]); if(low) return P;
+    for(const z of [-0.105,0.105]) P.push([armLoft([[-0.298,0],[-0.122,0]].map(q=>[[0.0885,z-0.012],[0.0885,z+0.012],[-0.0885,z+0.012],[-0.0885,z-0.012]].map(p=>[p[0],q[0],p[1]])),{flat:true}),C.dark,0.3]); P.push([box(0.0875,-0.165,0,0.004,0.024,0.02),C.brass,0.3],[armAlong([[0,-0.124,-0.052],[0,-0.05,-0.052],[0,-0.008,-0.04],[0,0,-0.02],[0,0,0.02],[0,-0.008,0.04],[0,-0.05,0.052],[0,-0.124,0.052]],()=>armOval(6,0.0058),[1,0,0]),C.dark,0.3]); return P; },
+  // a ruler's crown: a band to the measure of the head and hair, four leaves and four pearls, cabochons between beaded rims
+  crown:low=>armCrown(low)
 };
-const BLACK=matOf('#141414'), SKIN=['#e4c4a0','#c99a72','#a8754e','#f0d4b8','#8a5a3c'], HAIR=['#3b2a1e','#6b4a2a','#1e1a18','#a87a3a','#8a8a86','#b0522e'];
-let bowG=null;
-const bowGeo=()=>bowG||(bowG=new THREE.TorusGeometry(0.42,0.03,4,9,Math.PI*0.9));
+function armSword(low,king){ const C=ARM_C, hilt=king?C.gold:C.iron, R=armBlade(low), P=[], ed=i=>i===0||i===4||i===5||i===9, fu=i=>i===2||i===7;
+  if(low){ P.push([armLoft(R,{hard:true}),C.steel,0.3],[armAlong([[0,-0.097,0.056],[0,0.097,0.056]],()=>[[0.007,-0.006],[0.007,0.006],[-0.007,0.006],[-0.007,-0.006]],[1,0,0]),hilt,0.3],[armRod(4,[[-0.066,0.012,0.0145],[0.05,0.012,0.0145]]),C.leather,0],[armAlong([[-0.01,0,-0.087],[0.01,0,-0.087]],()=>armOval(6,0.022),[0,1,0]),hilt,0.3]); return P; }
+  P.push([armLoft(R,{hard:true,sides:ed}),C.edge,0.3],[armLoft(R,{hard:true,sides:i=>!ed(i)&&!fu(i)}),C.steel,0.3],[armLoft(R,{hard:true,sides:fu}),C.groove,0.3]);
+  const Y=[-0.099,-0.0965,-0.09,-0.078,-0.055,-0.02,0.02,0.055,0.078,0.09,0.0965,0.099], ax=[0.003,0.0062,0.0082,0.0066,0.0056,0.0078], az=[0.003,0.0062,0.0078,0.0058,0.005,0.0068], q=k=>Math.min(k,11-k);
+  P.push([armAlong(Y.map(y=>[0,y,0.05+0.013*Math.pow(y/0.099,2)]),k=>armOval(9,ax[q(k)],az[q(k)]),[1,0,0]),hilt,0.3],[armRod(10,[[0.038,0.0112,0.015],[0.043,0.0128,0.0205],[0.057,0.0118,0.0215],[0.066,0.0052,0.0245]]),hilt,0.3]);
+  const G=[]; for(let i=0;i<=20;i++){ const u=i/20, b=1+0.09*Math.sin(u*Math.PI); G.push([-0.064+0.105*u,0.0104*b*(i%2?1.09:1),0.0132*b*(i%2?1.08:1)]); } P.push([armRod(10,G),king?'#5a1a1e':C.leather,0],[armRod(10,[[-0.0655,0.0112,0.0142],[-0.0645,0.0128,0.0158],[-0.0595,0.0128,0.0158],[-0.0585,0.0112,0.0142]]),hilt,0.3]);
+  P.push([armAlong([-0.0128,-0.0105,-0.0068,0.0068,0.0105,0.0128].map(x=>[x,0,-0.0885]),k=>armOval(16,[0.0125,0.0195,0.0236][Math.min(k,5-k)]),[0,1,0]),hilt,0.3]);
+  for(const s of [1,-1]) P.push([armAlong([[s*0.0122,0,-0.0885],[s*0.0142,0,-0.0885],[s*0.0156,0,-0.0885]],k=>armOval(8,[0.0088,0.0072,0.0034][k]),[0,1,0]),king?C.ruby:hilt,0.3]); return P; }
+function armBail(r,y,col,k){ const pts=[]; for(let i=0;i<=12;i++){ const a=i/12*Math.PI; pts.push([0,y*(1-Math.pow(Math.sin(a),0.8)),-r*Math.cos(a)]); } return [[armAlong(pts,()=>armOval(5,k||0.0042),[1,0,0]),col,k?0:0.3],[armRod(8,[[-0.05,0.009],[-0.046,0.0112],[0.046,0.0112],[0.05,0.009]]),'#8d6a44',2]]; }
+function armBow(low,u){ const C=ARM_C, Z=low?[-0.7,-0.36,0,0.36,0.7]:[-0.705,-0.69,-0.62,-0.5,-0.36,-0.2,-0.07,0.07,0.2,0.36,0.5,0.62,0.69,0.705], give=0.17+0.16*u, pull=u*0.52, bend=z=>{ const a=Math.max(0,(Math.abs(z)-0.07)/0.635); return give*a*a*(1.25-0.25*a); }, span=z=>z*(1-0.1*u*Math.abs(z)/0.7), path=Z.map(z=>[0,bend(z),span(z)]), last=Z.length-1;
+  const P=[[armAlong(path,k=>{ const a=Math.abs(Z[k])/0.705, w=(a<0.12?0.0125:0.0152)*(1-0.52*a), t=(a<0.12?0.0155:0.0118)*(1-0.46*a), end=k===0||k===last?0.45:1; return armOval(low?4:7,w*end,t*end,0.5); },[1,0,0]),'#9a6b3a',2]]; const tip=[bend(0.705)-0.004,span(0.692)], str=(a,b)=>armAlong([a,b],()=>armOval(3,low?0.0022:0.0016),[1,0,0]), mid=tip[0]+pull;
+  P.push([str([0,tip[0],-tip[1]],[0,mid,0]),'#d8ccb0',0],[str([0,mid,0],[0,tip[0],tip[1]]),'#d8ccb0',0]); if(!low) P.push([armRod(8,[[-0.062,0.0135,0.0165],[-0.055,0.0152,0.0182],[0.055,0.0152,0.0182],[0.062,0.0135,0.0165]]),C.leather,0]);
+  // (the arrow, from the string past the bow's side)
+  if(u>0){ const x=0.0185, f=mid, t=mid-0.76; P.push([armAlong([[x,f,0.012],[x,t,0.012]],()=>armOval(low?3:5,0.0038),[1,0,0]),'#b8975f',0],[armLoft([[t+0.002,0.0042,0.0042],[t-0.012,0.0035,0.0095],[t-0.05,0,0]].map(q=>[[x,q[0],0.012-q[2]],[x+q[1],q[0],0.012],[x,q[0],0.012+q[2]],[x-q[1],q[0],0.012]])),C.steel,0.3]);
+    if(!low) for(let k=0;k<3;k++){ const a=k*2.094+0.5, c=Math.cos(a), s=Math.sin(a); P.push([armLoft([[f-0.018,0.002],[f-0.028,0.012],[f-0.082,0.012],[f-0.1,0.002]].map(v=>[[x+c*0.003,v[0],0.012+s*0.003],[x+c*(0.003+v[1]),v[0],0.012+s*(0.003+v[1])]]),{open:true,two:true}),k?'#d9d2c2':'#a33a2c',0]); } }
+  return P; }
+function armCrown(low){ const C=ARM_C, A=0.0922, B=0.1046, CZ=0.008, H=0.033, FL=0.13, P=[], n=low?14:56;
+  // (a point of it: an angle from the face, how far out from the hair, how high)
+  const at=(t,o,y)=>[(A+o+FL*y)*Math.sin(t),y,CZ+(B+o+FL*y)*Math.cos(t)], ring=(o,y,m)=>{ const r=[]; for(let i=0;i<(m||n);i++) r.push(at(Math.PI+i/(m||n)*Math.PI*2,o,y)); return r; };
+  P.push([armLoft([ring(0,0),ring(0.0028,0),ring(0.0028,H),ring(0,H)],{hard:false,loop:true}),C.gold,0.3]);
+  if(!low) for(const y of [0.0024,H-0.0014]) P.push([armAlong(ring(0.0031,y,60),k=>armOval(4,k%2?0.0021:0.003),[0,1,0],{loop:true}),C.gold,0.3]);
+  // its leaves and points, cut from the plate, a little hollow, each bent to the band
+  const leaf=(w,h,pts,m)=>{ const R=pts.map(q=>q[1]), S=[-1,-0.5,0,0.5,1]; return R.map((y,j)=>{ const o=S.map(s=>[s*pts[j][0]*w,(1-s*s)*0.0016]).map(q=>[q[0],y*h,q[1]]), b=S.slice().reverse().map(s=>[s*pts[j][0]*w,y*h,(1-s*s)*0.0016-0.0022]); return o.concat(b); }); };
+  const place=(R,t)=>R.map(r=>r.map(p=>{ const a=t+p[0]/0.1, y=H-0.004+p[1], q=at(a,0.0012+p[2],y); return q; }));
+  const big=[[0.92,0],[0.62,0.1],[0.34,0.2],[0.3,0.28],[0.62,0.34],[1,0.42],[1.08,0.52],[0.86,0.61],[0.48,0.64],[0.5,0.7],[0.46,0.8],[0.3,0.9],[0.02,1]], small=[[1,0],[0.62,0.22],[0.36,0.5],[0.2,0.8],[0.14,1]];
+  for(let i=0;i<8;i++){ const t=i*Math.PI/4, B0=i%2===0; if(low){ const w=B0?0.02:0.012, h=B0?0.04:0.024; P.push([armLoft(place([[[-w,0,0],[w,0,0]],[[-w*0.8,h*0.6,0],[w*0.8,h*0.6,0]],[[-0.001,h,0],[0.001,h,0]]],t),{open:true,two:true}),C.gold,0.3]); continue; }
+    P.push([armLoft(place(B0?leaf(0.0152,0.044,big):leaf(0.0108,0.02,small),t),{cap:1}),C.gold,0.3]);
+    const ball=(o,y,r,c)=>{ const q=at(t,o,y); return [armLoft([[-1,0.1],[-0.8,0.6],[-0.3,0.95],[0.3,0.95],[0.8,0.6],[1,0.1]].map(v=>armOval(6,v[1]*r).map(p=>[q[0]+p[0],q[1]+v[0]*r,q[2]+p[1]]))),c,0.3]; };
+    if(!B0) P.push(ball(0.0014,H+0.0185,0.0044,'#eee6d6'));
+    // the stones, set in the band: large at the leaves, small between
+    const st=(tt,w,h,c,m)=>{ const M=[[0,1.32],[0.0016,1.32],[0.0016,1],[0.0024,1],[0.0042,0.72],[0.005,0.3],[0.0051,0.02]]; const g=(j0,j1,col)=>P.push([armLoft(M.slice(j0,j1).map(v=>armOval(m,1).map(p=>at(tt+p[0]*w*v[1]/0.1,0.0028+v[0],H/2+p[1]*h*v[1]))),{cap:2}),col,0.3]); g(0,3,C.gold); g(3,7,c); };
+    st(t,B0?0.0085:0.006,B0?0.0078:0.0062,B0?(i%4===0?C.ruby:C.sapphire):(i%4===1?'#1d7a4c':C.ruby),B0?10:8); for(const s of [-1,1]) st(t+s*Math.PI/8*0.5,0.0024,0.0024,'#efe7d8',5); }
+  return P; }
+function armGeo(name,low){ const key=low?name+'|low':name; let g=ARM_G.get(key); if(g) return g; g=armMerge(ARM_MAKE[name](!!low)); if(!low) g.userData.low=()=>armGeo(name,true); ARM_G.set(key,g); return g; }
+// ---- a helm on the head: a dome of plates, its band and ribs, a guard for the nose or the cheeks, mail or leather over the nape ----
+const HELM_K={
+  spike:{c:'#77797e',b:'#5b5d62',h:0.142,p:1.5,nose:1,mail:1,spike:1}, plume:{c:'#c3c7cc',b:'#a3a7ad',h:0.124,p:0.78,cheek:1,crest:1}, gilt:{c:'#b9bdc2',b:ARM_C.gold,h:0.126,p:0.82,cheek:1,ridge:1,mail:1},
+  leather:{c:'#7a5636',b:'#4d3422',h:0.118,p:0.8,soft:1,cheek:1}, plain:{c:'#9a9da2',b:'#7c7f84',h:0.128,p:0.86,nose:1,mail:1} };
+function armHelm(st,pl,low){ const K=HELM_K[st]||HELM_K.plain, A=0.0995, B=0.1165, CZ=0.0035, Y0=0.116, P=[], n=low?8:26, S=K.soft?0:0.3;
+  const dome=(t,f,o)=>{ const c=Math.pow(Math.cos(f),K.p), y=Y0+(K.h+(o||0))*Math.sin(f); return [((A+(o||0))*c)*Math.sin(t),y,CZ+((B+(o||0))*c)*Math.cos(t)]; }, F=low?[0,0.7,1.2]:[0,0.16,0.34,0.54,0.76,0.98,1.2,1.4], ringF=(f,o)=>{ const r=[]; for(let i=0;i<n;i++) r.push(dome(i/n*Math.PI*2,f,o)); return r; };
+  P.push([armLoft(F.map(f=>ringF(f)).concat([ringF(Math.PI/2-0.001)]),{cap:2}),K.c,S]);
+  const band=[]; for(let i=0;i<(low?8:40);i++){ const p=dome(i/(low?8:40)*Math.PI*2,0.03,0.0005); band.push([p[0],Y0+0.0065,p[2]]); }
+  P.push([armAlong(band,()=>low?[[0.0125,0],[0,0.0045],[-0.0125,0]]:[[-0.0135,0.0012],[-0.0125,0.0034],[0.0125,0.0034],[0.0135,0.0012],[0.0135,-0.002],[-0.0135,-0.002]],[0,1,0],{loop:true,hard:true}),K.b,S]);
+  const arc=(t,a,b,m)=>{ const r=[]; for(let i=0;i<=m;i++){ const f=a+(b-a)*i/m; r.push(f<=Math.PI/2?dome(t,f,0.0004):dome(t+Math.PI,Math.PI-f,0.0004)); } return r; };
+  if(!low&&!K.crest) for(const t of K.ridge?[Math.PI/2]:[0,Math.PI/2]) P.push([armAlong(arc(t,0.08,Math.PI-0.08,18),()=>[[0.0095,-0.002],[0.0085,0.0024],[-0.0085,0.0024],[-0.0095,-0.002]],t?[0,0,1]:[-1,0,0],{hard:true}),K.b,S]);   // (front to back: up is out only with its side at -x)
+  // rivets along the band
+  if(!low) for(let i=0;i<14;i++){ const t=(i+0.5)/14*Math.PI*2, a=dome(t,0.03,0.0028), b=dome(t,0.03,0.0056); P.push([armAlong([[a[0],Y0+0.0065,a[2]],[b[0],Y0+0.0065,b[2]]],k=>armOval(5,k?0.0014:0.003),[0,1,0]),K.soft?ARM_C.iron:K.c,0.3]); }
+  if(K.spike) P.push([armRod(low?4:8,low?[[0,0.014],[0.075,0.0008]]:[[-0.004,0.024],[0.004,0.0185],[0.01,0.0095],[0.016,0.0115],[0.022,0.0078],[0.082,0.0008]]),K.b,0.3,RT(-Math.PI/2,0,0,0,Y0+K.h-0.004,CZ)]);
+  if(K.ridge) P.push([armAlong(arc(0,0.24,Math.PI-0.3,low?4:16),k=>{ const m=low?4:16, u=k/m, h=0.004+0.024*Math.sin(Math.min(1,u*1.5+0.05)*Math.PI/2)*Math.sqrt(Math.max(0,1-Math.pow(Math.max(0,u-0.55)/0.46,2))); return [[0.0042,-0.003],[0.0022,h],[-0.0022,h],[-0.0042,-0.003]]; },[-1,0,0],{hard:true}),K.b,0.3]);
+  if(K.crest){ const m=low?5:44, path=arc(0,0.42,Math.PI-0.12,m), prof=k=>{ const u=k/m, h=(0.022+0.05*Math.pow(Math.sin(Math.min(1,u*1.25+0.06)*Math.PI/2),1.3))*(u>0.75?1-(u-0.75)*1.1:1)*(low?1:0.965+0.07*armSeed(k,4)); return low?[[0.011,0],[0.014,h],[-0.014,h],[-0.011,0]]:[[0.0095,0.002],[0.0135,h*0.6],[0.0118,h*0.97],[0,h*1.05],[-0.0118,h*0.97],[-0.0135,h*0.6],[-0.0095,0.002]]; };
+    P.push([armAlong(path,prof,[-1,0,0],{cap:3,rows:low?undefined:j=>j%3!==1}),pl,0]); if(!low) P.push([armAlong(path,prof,[-1,0,0],{rows:j=>j%3===1}),shade(pl,0.9),0],[armAlong(arc(0,0.36,Math.PI-0.08,18),()=>[[0.0125,-0.002],[0.011,0.0052],[-0.011,0.0052],[-0.0125,-0.002]],[-1,0,0],{hard:true}),K.b,0.3]); }
+  if(K.nose) P.push([armAlong([[0,0.14,0.1195],[0,0.116,0.1262],[0,0.092,0.1362],[0,0.066,0.1445],[0,0.047,0.1492],[0,0.042,0.1492]].filter((q,j)=>!low||j===1||j===4),k=>{ const w=low?0.009:[0.0125,0.0095,0.0078,0.0092,0.0135,0.0105][k]; return [[w,-0.0018],[w*0.4,0.002],[-w*0.4,0.002],[-w,-0.0018]]; },[1,0,0],{hard:true}),K.b,0.3]);
+  if(K.cheek) for(const s of [1,-1]){ const J=low?[0,1]:[0,0.2,0.45,0.7,0.88,1], I=low?[0,1]:[0,0.25,0.5,0.75,1], R=J.map(v=>{ const t0=1.02+0.12*v*v, t1=1.62-0.3*v*v*v, y=Y0+0.002-0.118*v, a=A+0.002-0.012*v, b=B+0.002-0.012*v; return I.map(u=>{ const t=s*(t0+(t1-t0)*u); return [a*Math.sin(t),y+0.016*(v>0.5?(u-0.4)*(v-0.5)*2:0),CZ+b*Math.cos(t)]; }); }); P.push([armLoft(R,{open:true,two:true,flip:s>0}),st==='gilt'?K.b:K.c,S]); }
+  if(K.mail){ const J=low?2:7, I=low?6:28, R=[]; for(let j=0;j<=J;j++){ const v=j/J, r=[]; for(let i=0;i<=I;i++){ const t=1.2+(Math.PI*2-2.4)*i/I, e=low?0:0.0016*Math.sin(i*1.9)*v, bk=Math.max(0,-Math.cos(t)), k=v*v; r.push([(A-0.0005+e+0.03*k)*Math.sin(t),Y0+0.002-(0.128+0.022*bk+(low||j<J?0:(i%2?0.006:0)))*v,CZ+(B-0.0005+e+0.016*k)*Math.cos(t)]); } R.push(r); } P.push([armLoft(R,{open:true,two:true,uv:(j,i)=>[i/I*48,j/J*20]}),'#66686c',0.4]); }
+  return P; }
+// several of these shapes as one
+function armJoin(L){ const n=L.reduce((a,g)=>a+g.attributes.position.array.length,0), P=new Float32Array(n), N=new Float32Array(n); let k=0; for(const g of L){ P.set(g.attributes.position.array,k); N.set(g.attributes.normal.array,k); k+=g.attributes.position.array.length; } const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(P,3)); g.setAttribute('normal',new THREE.BufferAttribute(N,3)); g.userData.clay=g; return g; }
+// a cloth hood, the hair under it: closed over the brow, open at the face, gathered below the chin, its edge rolled
+function armHood(low){ const A=0.111, B=0.123, CZ=0.001, F0=0.27, Y=f=>0.098+0.152*Math.sin(f), J=low?[F0,0.8,1.25]:[F0,0.42,0.6,0.8,1.0,1.2,1.38], n=low?10:28, I=low?6:20, V=low?[1,0.5,-0.02]:[1,0.84,0.68,0.5,0.33,0.16,-0.02];
+  const back=(a,f)=>Math.max(0,-Math.cos(a))*(Math.sin(f)-Math.sin(F0)), cap=J.map(f=>{ const c=Math.pow(Math.cos(f),0.7), r=[]; for(let i=0;i<n;i++){ const a=i/n*Math.PI*2; r.push([A*c*Math.sin(a),Y(f)+0.012*back(a,f),CZ+B*c*Math.cos(a)-0.02*back(a,f)]); } return r; });
+  const c0=Math.pow(Math.cos(F0),0.7), side=(a,v)=>{ const k=v*v, f=low?0:0.0035*Math.sin(a*9)*v; return [(A*c0+0.05*k+f)*Math.sin(a),Y(F0)-0.215*v,CZ+(B*c0+0.034*k+f)*Math.cos(a)]; }, w=v=>0.74+0.05*Math.sin(v*3)-0.36*v*v*v, drape=V.map(v=>Array.from({length:I+1},(q,i)=>side(w(v)+(Math.PI*2-2*w(v))*i/I,v)));
+  const L=[armLoft(cap,{cap:2}),armLoft(drape,{open:true,two:true})]; if(low) return armJoin(L);
+  const E=[]; for(const v of [1,0.84,0.68,0.5,0.33,0.16]) E.push(side(w(v),v)); for(let i=0;i<=8;i++) E.push(side(0.74*(1-i/4),0)); for(const v of [0.16,0.33,0.5,0.68,0.84,1]) E.push(side(-w(v),v)); L.push(armAlong(E,()=>armOval(6,0.0055),[0,0,1],{})); return armJoin(L); }
+// ---- a shield, in the hand and on the forearm behind it: out is +x, up +z, the elbow at +y; the realm's colour with a plain device ----
+function armShield(col,low){ const c=new THREE.Color(col), v=(c.r+c.g+c.b)/3; c.lerp(new THREE.Color(v,v,v),0.26).multiplyScalar(0.82); const field='#'+c.getHexString(), dev=v>0.62?'#6d4a24':'#d8cdb2', kind=(strHash(col)>>>3)%5, W=0.255, H=0.64, Y=0.1, X0=0.076, TOP=0.29;
+  const half=u=>u<0.4?W*(0.985+0.0375*u):W*Math.pow(Math.max(0,Math.cos((u-0.4)/0.6*Math.PI/2)),0.72), at=(s,u,o)=>{ const w=half(u), y=s*w, z=TOP-u*H+0.014*s*s*(1-u)*(1-u); return [X0-0.62*y*y-0.05*Math.pow(z+0.02,2)+(o||0),Y+y,z]; };
+  // (from afar the same device in the fewest pieces: its edges are where the pieces meet)
+  const S=low?(kind===3?[-1,0,1]:kind===4?[-1,-0.6,0.6,1]:[-1,-0.3,0.3,1]):[-1,-0.86,-0.6,-0.3,0,0.3,0.6,0.86,1], U=low?(kind===0||kind===3?[0,0.42,0.75,1]:kind===4?[0,0.16,0.6,0.85,1]:[0,0.29,0.55,0.8,1]):[0,0.06,0.16,0.29,0.42,0.55,0.66,0.77,0.87,0.94,0.98,1], T=0.011, P=[], G=o=>U.map(u=>S.map(s=>at(s,u,o)));
+  const on=(i,j)=>{ const s=(S[i]+S[i+1])/2, u=(U[j]+U[j+1])/2, pale=Math.abs(s)<0.3, fess=u>0.29&&u<0.55, a=kind===0?pale:kind===1?fess:kind===2?pale||fess:kind===3?(s<0)===(u<0.42):Math.abs(s)>0.6||u<0.16; return a; };
+  const F=G(T/2), Bk=G(-T/2); P.push([armLoft(F,{open:true,flip:true,sides:(i,j)=>!on(i,j)}),field,0],[armLoft(F,{open:true,flip:true,sides:(i,j)=>on(i,j)}),dev,0],[armLoft(Bk,{open:true}),'#7c5c3c',low?0:2.1]);
+  // its rim, bound in iron
+  const E=[]; for(const s of S) E.push(at(s,0)); for(const u of U.slice(1,-1)) E.push(at(1,u)); E.push(at(0,1)); for(const u of U.slice(1,-1).reverse()) E.push(at(-1,u));
+  P.push([armAlong(E,()=>low?[[0.0085,-0.005],[0.0085,0.005],[-0.0085,0.005],[-0.0085,-0.005]]:[[0.0098,-0.0045],[0.0088,0.004],[-0.0088,0.004],[-0.0098,-0.0045],[-0.006,-0.0095],[0.006,-0.0095]],[1,0,0],{loop:true}),ARM_C.dark,0.3]); if(low) return P;
+  // its grip, a strap for the forearm, and the nails that hold them
+  const strap=(y,k)=>[armAlong([[0,-0.075],[0.03,-0.06],[0.046+k,-0.02],[0.046+k,0.02],[0.03,0.06],[0,0.075]].map(q=>{ const p=at((y-Y)/W,0.45,-T/2); return [p[0]-q[0],y,q[1]]; }),()=>[[0.014,-0.0022],[0.014,0.0022],[-0.014,0.0022],[-0.014,-0.0022]],[0,1,0],{hard:true}),ARM_C.leather,0]; P.push(strap(0.0,0.008),strap(0.24,0.045));
+  for(const y of [-0.0,0.24]) for(const z of [-0.075,0.075]){ const s=(y-Y)/half((TOP-z)/H), a=at(s,(TOP-z)/H,T/2); P.push([armAlong([a,[a[0]+0.0042,a[1],a[2]]],k=>armOval(6,k?0.0035:0.0062),[0,1,0]),ARM_C.iron,0.3]); }
+  return P; }
+// an apron tied round the waist, hanging to the knees in a few folds (in the spine's frame; the band lies on any of the bodies)
+function armApron(low){ const W=[0.13,0.133,0.147,0.156,0.157,0.147,0.143,0.137,0.125,0.127], K=[0.198,0.2,0.206,0.208,0.196], pick=(T,a)=>{ const x=Math.min(T.length-1.001,Math.abs(a)/(Math.PI/9)), i=Math.floor(x); return T[i]+(T[i+1]-T[i])*(x-i); }, at=(a,r,y)=>[r*Math.sin(a),y,r*Math.cos(a)];
+  const V=low?[0,0.35,1]:[0,0.08,0.2,0.35,0.5,0.66,0.83,1], I=low?4:22, R=V.map(v=>Array.from({length:I+1},(q,i)=>{ const s=i/I*2-1, a=s*(1.3-0.16*v), k=Math.min(1,v*1.7), r=pick(W,a)+0.002+(pick(K,a)-pick(W,a))*k*(2-k)+0.018*v*v+(low?0:0.0065*Math.min(1,v*2.2)*Math.cos(s*17+1.1*Math.sin(s*5))); return at(a,r,0.004-0.37*v-0.012*(1-s*s)*v); })), L=[armLoft(R,{open:true,two:true})];
+  const band=[], m=low?10:36; for(let i=0;i<m;i++){ const a=i/m*Math.PI*2; band.push(at(a,pick(W,a>Math.PI?a-Math.PI*2:a)+0.004,0)); } L.push(armAlong(band,()=>low?[[0.012,0],[0,0.004],[-0.012,0]]:[[0.012,-0.002],[0.011,0.0022],[-0.011,0.0022],[-0.012,-0.002]],[0,1,0],{loop:true}));
+  if(!low) for(const s of [-1,1]) L.push(armAlong([[0,0.002,-0.136],[s*0.018,0.012,-0.144],[s*0.04,0.006,-0.141],[s*0.03,-0.012,-0.14],[s*0.004,-0.002,-0.139]],()=>[[0.0075,-0.0018],[0.0075,0.0018],[-0.0075,0.0018],[-0.0075,-0.0018]],[0,1,0.3],{}),armAlong([[0,0,-0.137],[s*0.012,-0.03,-0.143],[s*0.02,-0.075,-0.144],[s*0.024,-0.125,-0.147]],()=>[[0.0085,-0.0016],[0.0085,0.0016],[-0.0085,0.0016],[-0.0085,-0.0016]],[1,0,0],{}));
+  return armJoin(L); }
+// ---- standing and striking with them: the artist's motions, with the arms put to what they hold ----
+// Each way of holding (`ARM_POSE`): the right hand's and the left's place and turn in the body at ease (p, z along the fist's
+// hole, y toward the wrist), how much of the chest's sway (kt) and turn (kr) they follow, and which way the elbow points
+const ARM_UP={p:[-0.265,1.165,0.235],z:[0,1,0.01],y:[-0.42,0,-0.9],pole:[-0.8,-0.5,-0.5],kt:0,kr:0}, ARM_LOW={p:[-0.275,1.03,0.05],z:[0.07,0.05,0.996],y:[-0.25,0.96,-0.1],pole:[-0.7,-0.1,-1],kt:1,kr:0.3}, ARM_SH={p:[0.115,1.115,0.285],z:[0.03,0.995,0.02],y:[0.86,-0.1,-0.5],pole:[0.9,-0.6,-0.1],kt:1,kr:0.35};
+const ARM_POSE={
+  spear:{R:ARM_UP,L:ARM_SH}, spearF:{R:ARM_LOW,L:{...ARM_SH,p:[0.1,1.18,0.3]}},
+  watch:{R:ARM_UP}, watchF:{R:{...ARM_LOW,p:[-0.21,1.05,-0.03],z:[0.19,0.06,0.98]},L:{on:0.36,y:[0.35,0.45,-0.8],pole:[0.8,-0.7,0]},yaw:-0.32},
+  sword:{L:ARM_SH}, swordF:{R:{p:[-0.255,1.17,0.245],z:[0.1,0.93,0.35],y:[-0.5,0.3,-0.81],pole:[-0.7,-0.8,-0.2],kt:1,kr:0.3},L:{...ARM_SH,p:[0.1,1.18,0.3]}},
+  king:{R:{p:[-0.018,0.962,0.272],z:[0,1,0],y:[-0.66,0,-0.75],pole:[-0.9,-0.3,-0.3],kt:0,kr:0},L:{p:[0.012,1.048,0.268],z:[0,1,0],y:[0.68,0,-0.73],pole:[0.9,-0.3,-0.3],kt:0,kr:0}}, kingF:{R:{p:[-0.255,1.17,0.245],z:[0.1,0.93,0.35],y:[-0.5,0.3,-0.81],pole:[-0.7,-0.8,-0.2],kt:1,kr:0.3}},
+  bowF:{R:{p:[-0.065,1.478,0.1],z:[0.05,0.97,0.22],y:[-0.9,0.05,-0.42],pole:[-0.8,0.35,-0.7],kt:1,kr:0},L:{p:[-0.05,1.478,0.72],z:[0,1,0],y:[0.18,0,-0.98],pole:[0.6,-0.8,0],kt:1,kr:0},yaw:-0.95} };
+const ARM_TURN={king:Math.PI}, ARM_SPAN={'Spear_Hit~spear':0.44,'Spear_Hit~watch':0.44,'Bow_Shot~bow':1.3}, ARM_REST={sword:0.66,kingsword:0.66,hatchet:0.6,pickaxe:0.55,ipick:0.55,axe:0.6,sickle:0.5,hammer:0.55,shovel:1.0,hoe:0.85,spear:-Math.PI/2,bow:-0.8};
+function armClips(){ const B=PEOPLE.bodies.soldier_m, C=PEOPLE.clips; if(!B||!C.Idle_Loop||!C.Sword_Regular_A) return; const V=THREE.Vector3, Q=THREE.Quaternion, nb=B.names.length, id=n=>B.idx[n], v3=a=>new V(a[0],a[1],a[2]);
+  const read=c=>{ const q=[], p=[]; let n=1; for(const t of C[c].tracks){ const k=t.name.lastIndexOf('.'), b=B.idx[t.name.slice(0,k)]; if(b===undefined) continue; const pos=t.name.slice(k+1)==='position'; (pos?p:q)[b]=t.values; n=Math.max(n,t.times.length); } return {q,p,n}; };
+  const pose=(R,f)=>{ const L=[]; for(let b=0;b<nb;b++){ const r=B.rest[b], q=R.q[b], p=R.p[b], i=q?Math.min(f,q.length/4-1)*4:0, j=p?Math.min(f,p.length/3-1)*3:0; L.push({q:(q?new Q(q[i],q[i+1],q[i+2],q[i+3]):new Q(r[3],r[4],r[5],r[6])).normalize(),p:p?new V(p[j],p[j+1],p[j+2]):new V(r[0],r[1],r[2])}); } return L; };
+  const fk=L=>{ const W=[]; for(let b=0;b<nb;b++){ const u=B.par[b]>=0?W[B.par[b]]:null, l=L[b]; W.push(u?{q:u.q.clone().multiply(l.q),p:l.p.clone().applyQuaternion(u.q).add(u.p)}:{q:l.q.clone(),p:l.p.clone()}); } return W; };
+  const idle=read('Idle_Loop'), I0=pose(idle,0), W0=fk(I0), chest=id('spine_03'), c0=W0[chest], hand={}, off=new V(0,0.085,0.02), ax=new V(), ay=new V(), az=new V(), m4=new THREE.Matrix4(); for(const s of ['r','l']) hand[s]={q0:W0[id('hand_'+s)].q.clone(),fing:B.names.map((n,i)=>i).filter(i=>/index|middle|ring|pinky|thumb/.test(B.names[i])&&B.names[i].endsWith('_'+s))};
+  const basis=(y,z)=>{ az.copy(z).normalize(); ay.copy(y).addScaledVector(az,-y.dot(az)).normalize(); ax.crossVectors(ay,az); return new Q().setFromRotationMatrix(m4.makeBasis(ax,ay,az)); }, bend=(x,y)=>{ ay.copy(y).normalize(); ax.copy(x).addScaledVector(ay,-x.dot(ay)).normalize(); az.crossVectors(ax,ay); return new Q().setFromRotationMatrix(m4.makeBasis(ax,ay,az)); };
+  // a joint turned about the world's own axis
+  const spin=(L,b,axis,a)=>{ const u=fk(L)[B.par[b]].q; L[b].q.premultiply(u.clone().invert().multiply(new Q().setFromAxisAngle(axis,a)).multiply(u)); }, UP=new V(0,1,0), SIDE=new V(1,0,0);
+  const twist=(L,yaw,pitch)=>{ for(const n of ['spine_01','spine_02','spine_03']){ spin(L,id(n),UP,yaw/3); if(pitch) spin(L,id(n),SIDE,pitch/3); } for(const n of ['neck_01','Head']){ spin(L,id(n),UP,-yaw/2); if(pitch) spin(L,id(n),SIDE,-pitch/2); } };
+  // an arm put to a place: the shortest bend of shoulder and elbow that brings the fist there, half its turn taken by the forearm
+  const reach=(L,W,s,T)=>{ const u=id('upperarm_'+s), l=id('lowerarm_'+s), h=id('hand_'+s), hq=T.q.clone().multiply(hand[s].q0), wrist=T.p.clone().sub(off.clone().applyQuaternion(hq)), S=W[u].p, a=L[l].p.length(), b=L[h].p.length(), d=wrist.clone().sub(S), D=Math.min(d.length(),(a+b)*0.998); d.normalize();
+    const x=(a*a-b*b+D*D)/(2*D), k=Math.sqrt(Math.max(0,a*a-x*x)), pl=T.pole.clone().addScaledVector(d,-T.pole.dot(d)).normalize(), E=S.clone().addScaledVector(d,x).addScaledVector(pl,k), H=S.clone().addScaledVector(d,D), up=E.clone().sub(S), fo=H.clone().sub(E), n=up.clone().cross(fo).normalize();
+    const uq=bend(n,up), l0=bend(n,fo), rel=l0.clone().invert().multiply(hq); let t=2*Math.atan2(rel.y,rel.w); if(t>Math.PI) t-=2*Math.PI; if(t<-Math.PI) t+=2*Math.PI; const lq=l0.clone().multiply(new Q().setFromAxisAngle(UP,t*0.5));
+    L[u].q.copy(W[B.par[u]].q.clone().invert().multiply(uq)); L[l].q.copy(uq.clone().invert().multiply(lq)); L[h].q.copy(lq.clone().invert().multiply(hq)); for(const i of hand[s].fing) L[i].q.copy(I0[i].q); };
+  const goal=(G,W,other)=>{ const c=W[chest], dq=new Q().slerp(c.q.clone().multiply(c0.q.clone().invert()),G.kr||0), z=v3(G.z||[0,1,0]).applyQuaternion(dq), y=v3(G.y).applyQuaternion(dq), pole=v3(G.pole).applyQuaternion(dq); let p;   // (`off`: the fist's middle from the wrist, pplHands)
+    if(G.on!==undefined){ z.copy(other.z); p=other.p.clone().addScaledVector(z,G.on); } else p=v3(G.p).sub(c0.p).applyQuaternion(dq).add(c0.p).addScaledVector(c.p.clone().sub(c0.p),G.kt||0); return {p,z:z.clone().normalize(),q:basis(y,z),pole}; };
+  const arms=(L,S)=>{ const W=fk(L); let r=null; if(S.R){ r=goal(S.R,W); reach(L,W,'r',r); } if(S.L) reach(L,W,'l',goal(S.L,W,r)); return L; };
+  const make=(name,n,at,d)=>{ const K=B.names.map(()=>new Float32Array(n*4)), pel=id('pelvis'), pp=new Float32Array(n*3), times=new Float32Array(n), last=B.names.map(()=>null); for(let f=0;f<n;f++){ times[f]=Math.min(d,f/24); const L=at(f); L[pel].p.toArray(pp,f*3); for(let b=0;b<nb;b++){ const q=L[b].q.normalize(); if(last[b]&&last[b].dot(q)<0) q.set(-q.x,-q.y,-q.z,-q.w); q.toArray(K[b],f*4); last[b]=q; } }
+    C[name]=new THREE.AnimationClip(name,d,[new THREE.VectorKeyframeTrack('pelvis.position',times,pp)].concat(B.names.map((b,i)=>new THREE.QuaternionKeyframeTrack(b+'.quaternion',times,K[i])))); };
+  // at ease people stand with their feet under them: the artist's standing motions have them set wide, one a stride before the
+  // other, as for a fight (kept for those ready for one). The feet come in, the toes forward, the hips up until the knees bend as they did
+  const wide=read('Idle_Loop'), nearer=name=>{ if(!C[name]) return; const R=read(name), TO={l:[0.112,-0.045,0.2,0.16],r:[-0.108,-0.155,0.52,-0.2]}, fr=(d,n)=>bend(n,d), leg=(W,s)=>['thigh_','calf_','foot_'].map(n=>W[id(n+s)]), at0=fk(pose(R,0)); let up=0;
+    for(const s of ['l','r']){ const [h,,f]=leg(at0,s), D=h.p.distanceTo(f.p), dx=h.p.x-TO[s][0], dz=h.p.z-TO[s][1]; up+=(Math.sqrt(Math.max(0.01,D*D-dx*dx-dz*dz))-(h.p.y-f.p.y))/2; }
+    make(name,R.n,f=>{ const L=pose(R,f), W=fk(L), pel=id('pelvis'); L[pel].p.y+=up; for(const s of ['l','r']){ const [h,k,a]=leg(W,s), a0=at0[id('foot_'+s)].p, T=TO[s], S=h.p.clone(); S.y+=up; const H=new V(T[0]+(a.p.x-a0.x)*0.6,a.p.y,T[1]+(a.p.z-a0.z)*0.6), la=k.p.distanceTo(h.p), lb=a.p.distanceTo(k.p), d=H.clone().sub(S), D=Math.min(d.length(),(la+lb)*0.999); d.normalize();
+        const x=(la*la-lb*lb+D*D)/(2*D), q=Math.sqrt(Math.max(0,la*la-x*x)), pole=new V(T[3],0,1), E=S.clone().addScaledVector(d,x).addScaledVector(pole.addScaledVector(d,-pole.dot(d)).normalize(),q), n0=k.p.clone().sub(h.p).cross(a.p.clone().sub(k.p)).normalize(), n1=E.clone().sub(S).cross(H.clone().sub(E)).normalize();
+        const tq=fr(E.clone().sub(S),n1).multiply(fr(k.p.clone().sub(h.p),n0).invert()).multiply(h.q), cq=fr(H.clone().sub(E),n1).multiply(fr(a.p.clone().sub(k.p),n0).invert()).multiply(k.q), fq=new Q().setFromAxisAngle(UP,T[2]).multiply(a.q);
+        L[id('thigh_'+s)].q.copy(W[B.par[id('thigh_'+s)]].q.clone().invert().multiply(tq)); L[id('calf_'+s)].q.copy(tq.clone().invert().multiply(cq)); L[id('foot_'+s)].q.copy(cq.clone().invert().multiply(fq)); } return L; },C[name].duration); };
+  for(const n of ['Idle_Loop','Idle_Talking_Loop','Idle_FoldArms_Loop','Idle_Lantern_Loop','Idle_Torch_Loop','Yes','Consume','Interact','PickUp_Table']) nearer(n);
+  const over=(base,st,lift)=>{ const R=base==='Idle_Loop'&&/F$/.test(st)?wide:read(base), S=ARM_POSE[st], T=lift&&S.R&&S.R.kt===0?{...S,R:{...S.R,p:[S.R.p[0],S.R.p[1]+lift,S.R.p[2]],kt:0.4,kr:0.12}}:S; make(base+'~'+st,R.n,f=>{ const L=pose(R,f); if(S.yaw) twist(L,S.yaw,0); return arms(L,T); },C[base].duration); };
+  for(const st of ['spear','sword','watch']){ over('Idle_Loop',st,0); over('Walk_Loop',st,0.07); for(const b of ['Idle_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop']) over(b,st+'F',0); }
+  over('Idle_Loop','king',0); over('Idle_Loop','kingF',0); over('Idle_Loop','bowF',0); over('Sword_Regular_A','sword',0);
+  // the thrust: from the hip, drawn back, out with the shoulder behind it and a step under it, and home
+  const walk=read('Walk_Loop'); let best=0, far=-9; for(let f=0;f<walk.n;f++){ const W=fk(pose(walk,f)), d=W[id('foot_l')].p.z-W[id('foot_r')].p.z; if(d>far){ far=d; best=f; } } const step=pose(walk,best), legs=B.names.map((n,i)=>i).filter(i=>/thigh|calf|foot|ball/.test(B.names[i])), ease=x=>x*x*(3-2*x), key=(K,t)=>{ let i=0; while(i<K.length-2&&t>K[i+1][0]) i++; const a=K[i], b=K[i+1], u=ease(clamp((t-a[0])/(b[0]-a[0]),0,1)); return a.slice(1).map((v,k)=>v+(b[k+1]-v)*u); };
+  for(const st of ['spear','watch']){ const two=st==='watch', S=ARM_POSE[st+'F'], p=S.R.p, z=S.R.z, K=two?[[0,...p,...z,-0.32,0,0,0.36],[0.12,p[0]-0.02,p[1]+0.01,p[2]-0.12,...z,-0.45,0,0.3,0.4],[0.23,-0.12,1.2,0.3,0.04,-0.02,1,0.3,0.14,0.9,0.14],[0.29,-0.12,1.2,0.31,0.04,-0.02,1,0.32,0.14,0.9,0.14],[0.5,...p,...z,-0.32,0,0,0.36]]:[[0,...p,...z,0,0,0,0],[0.12,p[0]-0.02,p[1]+0.03,p[2]-0.15,0.1,0.02,0.99,-0.4,0,0.3,0],[0.23,-0.13,1.235,0.5,0.02,-0.03,1,0.55,0.16,0.95,0],[0.29,-0.13,1.235,0.51,0.02,-0.03,1,0.57,0.16,0.95,0],[0.5,...p,...z,0,0,0,0]];
+    make('Spear_Hit~'+st,13,f=>{ const k=key(K,f/24), L=pose(idle,0), u=k[8]; for(const i of legs) L[i].q.slerp(step[i].q,u); L[id('pelvis')].p.lerp(step[id('pelvis')].p,u); L[id('pelvis')].p.z+=0.07*u; twist(L,k[6],k[7]); return arms(L,{R:{...S.R,p:[k[0],k[1],k[2]],z:[k[3],k[4],k[5]],kt:0,kr:0},L:two?{...S.L,on:k[9]}:{...S.L,kr:0.15}}); },0.5); }
+  // the shot: the string let go, a breath, another arrow from the quiver, laid on and drawn
+  const F=ARM_POSE.bowF, r=F.R.p, KB=[[0,...r,...F.R.z,...F.R.y],[0.07,r[0]-0.13,r[1]+0.01,r[2]-0.12,0.05,0.97,0.22,-0.95,0.05,-0.25],[0.3,r[0]-0.14,r[1]+0.01,r[2]-0.12,0.05,0.97,0.22,-0.95,0.05,-0.25],[0.52,-0.2,1.63,-0.09,0.2,0.7,0.65,-0.5,0.5,-0.7],[0.62,-0.2,1.66,-0.07,0.2,0.7,0.65,-0.5,0.5,-0.7],[0.86,-0.055,1.45,0.6,0,1,0,-0.75,0,-0.66],[0.93,-0.055,1.47,0.6,0,1,0,-0.75,0,-0.66],[1.24,...r,...F.R.z,...F.R.y],[1.3,...r,...F.R.z,...F.R.y]];
+  make('Bow_Shot~bow',33,f=>{ const k=key(KB,f/24), L=pose(idle,0); twist(L,F.yaw,0); return arms(L,{R:{...F.R,p:k.slice(0,3),z:k.slice(3,6),y:k.slice(6,9)},L:F.L}); },32/24); }
+// what someone bears, told by how it is held: spear and shield, sword and shield, a spear alone, a bow, a ruler's sword
+function armBears(m){ let s=null, sh=false; for(const p of (m.rig.look&&m.rig.look.parts)||[]){ if(p.slot==='shield') sh=true; else if(/^(spear|sword|kingsword|bow)$/.test(p.arm)) s=p.arm; } return s==='spear'?(sh?'spear':'watch'):s==='sword'?(sh?'sword':null):s==='kingsword'?'king':s; }
+// (with an enemy before them they hold it ready; a friend's page is not told whom they fight, only that they strike)
+function armWant(c,m,dt){ if(m.arms===undefined) m.arms=armBears(m); const a=m.arms; if(!a) return c; const e=m.enemy, near=e&&Math.hypot(e.x-m.x,e.z-m.z)<(a==='bow'?48:13); m.hotT=near||m.swing>0?2.4:Math.max(0,(m.hotT||0)-dt); const C=PEOPLE.clips, n=c+'~'+a+(m.hotT>0||/^(Jog|Sprint)/.test(c)?'F':''); return C[n]?n:c; }
+// (one gait held another way: the stride goes on)
+const armGait=c=>{ const i=c?c.indexOf('~'):-1; return i>0?c.slice(0,i):c; };
+function armHit(m){ if(!m) return 'Sword_Regular_A'; if(m.arms===undefined) m.arms=armBears(m); const a=m.arms, n=a==='spear'||a==='watch'?'Spear_Hit~'+a:a==='bow'?'Bow_Shot~bow':a==='sword'?'Sword_Regular_A~sword':'Sword_Regular_A'; return PEOPLE.clips[n]?n:'Sword_Regular_A'; }
+// how far what they hold is turned in the fist: at ease its point hangs down and forward; straight along the fist in a blow, at
+// work, and where an arm was put to it; a ruler at rest stands with the blade's point down
+const ARM_FREE=new Map(); const armFree=c=>{ let v=ARM_FREE.get(c); if(v===undefined){ const st=c.indexOf('~')>0?c.slice(c.indexOf('~')+1):''; v=/^(Sword|Spear|Bow|TreeChop|Farm|ClimbUp|Swim|Death)/.test(c)?0:ARM_POSE[st]&&ARM_POSE[st].R?(ARM_TURN[st]?2:0):1; ARM_FREE.set(c,v); } return v; };
+const armTurn=(rest,c)=>{ const f=armFree(c); return f===2?Math.PI:f*rest; };
+const armMix=(rest,c,prev,w,sk)=>{ let a=armTurn(rest,c); if(prev&&w>0) a+=(armTurn(rest,prev)-a)*w; return a*(1-(sk||0)); };
+const armMixM=(rest,M)=>M&&M.base?armMix(rest,M.base,M.prev&&M.prevW>0?M.prev.getClip().name:null,M.prevW,M.shot&&armFree(M.shot.getClip().name)===0?M.shotW:0):rest;
+// how far a bow is drawn: on the aim, full; let go, and drawn again
+const armDraw=(c,hit,t)=>hit==='Bow_Shot~bow'&&t>=0?(t<0.015?3:t<0.95?0:t<1.04?1:t<1.14?2:3):c==='Idle_Loop~bowF'?3:0;
+// the things in a lent figure's hands, each frame, and the tools in yours or a friend's; what hangs by a handle hangs straight down
+const _arQ=new THREE.Quaternion();
+function armHands(m,F){ const M=F.model, hit=M.shot&&M.shotW>0?M.shot.getClip().name:null;
+  for(const q of pplGear(m)){ if(q.rest!==undefined) q.mesh.rotation.x=armMixM(q.rest,M); if(q.bow){ const g=armGeo('bow'+armDraw(M.base,hit,hit?M.shot.time:-1)); if(q.mesh.geometry!==g) q.mesh.geometry=g; }
+    if(q.hang&&q.mesh.parent) q.mesh.quaternion.copy(q.mesh.parent.getWorldQuaternion(_arQ).invert().multiply(F.g.quaternion)); }
+  const t=m.toolMesh; if(t&&t.userData.rest!==undefined) t.rotation.x=armMixM(t.userData.rest,M); }
+function armTools(T,R){ if(R.model) for(const k in T) if(T[k].visible) T[k].rotation.x=armMixM(ARM_REST[k]||0,R.model); }
+// one of them as part of how someone looks (`look.parts`): what it is, on which bone, and where on it (a quiver over the right shoulder)
+function armPart(bone,arm){ return {bone,arm,g:armGeo(arm==='bow'?'bow0':arm),c:null,m:arm==='quiver'?RT(0,0,0.34,0.02,0.2,-0.165).multiply(RT(-Math.PI/2,0,0,0,0,0)):new THREE.Matrix4()}; }
+function armMesh(k){ const x=new THREE.Mesh(armGeo(k),vcMat); x.castShadow=x.receiveShadow=true; x.rotation.x=x.userData.rest=ARM_REST[k]||0; return x; }
+// (all of them made behind the loading card)
+function armWarm(){ const G=citizenGeo(); G.apron.userData.low(); G.hood.userData.low(); for(const k in ARM_MAKE){ const g=armGeo(k); g.userData.low(); } for(const k in HELM_K) pplHelmGeo(k,'#8a8a86').userData.low();
+  for(const f of factions){ const S=styleOf(f.id); pplShieldGeo(S.a).userData.low(); if(S.helm==='plume') pplHelmGeo('plume',S.a).userData.low(); } }   // (every realm's shield and crest)
+// (made by art-tools/crowd/necks.mjs: where the open edge of each neck goes, behind the collar)
+const NECKS={"peasant_m":[12984,548,15270,-1107,928,9425,374,15250,-1130,928,13055,704,15290,-1032,1292,12998,959,15330,-785,1291,12991,402,15170,137,1047,12993,566,15190,39,1048,12997,1019,15310,-632,1289,12996,1017,15290,-480,1288,13066,955,15270,-306,1287,9429,204,15250,-1157,927,9422,0,15250,-1170,927,13058,835,15310,-932,1292,13090,711,15210,-52,1048,13072,863,15250,-192,1287,13085,224,14730,162,1283,13039,0,14490,532,1005,13086,743,15230,-79,1286,11226,-374,15250,-1130,1464,11220,-548,15270,-1107,1464,14273,-704,15290,-1032,1817,14225,-959,15330,-785,1816,14220,-566,15190,39,1576,14219,-402,15170,137,1575,14224,-1019,15310,-632,1814,14223,-1017,15290,-480,1813,14281,-955,15270,-306,1812,9423,0,15250,-1170,927,11228,-204,15250,-1157,927,14275,-835,15310,-932,1817,14287,-863,15250,-192,1812,14305,-711,15210,-52,1576,14300,-224,14730,162,1808,14301,-743,15230,-79,1811],"peasant_f":[10802,484,14910,-975,6258,10801,310,14910,-1006,6259,10872,751,14890,-608,6249,10804,735,14910,-751,6260,10803,641,14930,-885,6255,10791,286,14710,21,6246,10793,400,14730,-18,6257,10870,372,14730,-34,6257,10839,0,14530,89,6262,10889,135,14910,-988,6248,10851,0,14910,-967,6252,10897,494,14730,-67,6256,10874,577,14750,-140,6254,10868,628,14790,-235,6253,10867,716,14830,-380,6250,10866,728,14850,-491,6244,10892,165,14690,41,6247,10853,308,14910,-1007,6259,13073,-484,14910,-975,6940,13072,-310,14910,-1006,6941,13131,-751,14890,-608,6933,13075,-734,14910,-751,6942,13074,-641,14930,-885,6937,13129,-372,14730,-34,6939,13066,-400,14730,-18,6939,13065,-286,14710,21,6930,13147,-135,14910,-988,6932,10852,0,14910,-967,6252,13133,-577,14750,-140,6936,13155,-494,14730,-67,6938,13127,-628,14790,-235,6935,13126,-716,14830,-380,6934,13125,-728,14850,-491,6929,13150,-165,14690,41,6931,13117,-308,14910,-1007,6941],"soldier_m":[13703,341,15700,42,-1,13640,314,15562,20,-1,13641,400,15618,-34,-1,13568,196,15844,458,-1,13713,125,16006,-870,-1,13700,264,16033,-911,-1,13634,219,15932,-804,-1,13686,121,15912,-804,-1,13658,296,15621,-743,-1,13588,300,15730,-750,3168,10029,204,15730,-763,3175,13657,197,15624,-755,-1,13659,395,15690,-719,3156,13695,79,15629,173,-1,13638,82,15551,152,-1,13697,412,16044,-883,-1,13635,459,15931,-749,-1,13636,332,15939,-785,-1,13627,634,15768,-379,-1,13629,649,15838,-475,-1,13630,621,15881,-584,-1,13631,554,15911,-677,-1,13692,469,15657,-110,-1,13642,536,15681,-206,-1,13628,597,15706,-311,-1,13606,309,15732,-758,-1,13605,205,15733,-773,-1,13667,213,15831,-788,-1,13664,319,15828,-771,-1,13712,256,15647,82,-1,13711,187,15636,121,-1,13680,144,15467,104,-1,13685,215,15495,76,-1,13699,137,15630,145,-1,13678,108,15508,131,-1,13674,599,15777,-589,-1,13602,559,15630,-591,3164,13608,509,15709,-675,-1,13663,531,15809,-676,-1,13607,415,15725,-728,-1,13675,435,15828,-739,-1,13673,294,15453,14,-1,13595,285,15430,4,3758,13597,393,15450,-71,3750,13672,395,15507,-50,-1,13668,637,15748,-493,-1,13601,599,15590,-503,3173,13669,629,15706,-394,-1,13600,599,15570,-414,3166,13670,563,15530,-311,3753,13687,106,15619,-755,-1,10033,109,15750,-767,3175,10026,0,15750,-763,3153,13655,0,15580,-744,-1,13662,485,15670,-675,3162,13639,130,15809,-787,-1,14787,0,15776,-777,-1,13632,0,15863,-792,-1,13603,0,15662,-758,-1,13681,121,15712,-771,-1,13694,458,15470,-147,3749,13676,525,15510,-242,3753,13689,179,15410,64,3760,13643,0,15130,192,3743,13708,0,15976,-811,-1,13690,474,15490,-166,3749,14860,-400,15618,-34,-1,14859,-313,15562,20,-1,14917,-341,15700,42,-1,17151,-196,15844,458,-1,14925,-125,16006,-870,-1,14901,-121,15912,-804,-1,14854,-219,15932,-804,-1,14914,-264,16033,-911,-1,14876,-296,15621,-743,-1,14875,-197,15624,-755,-1,11830,-204,15730,-763,4177,11824,-300,15730,-750,4170,14877,-395,15690,-719,4158,14910,-79,15629,173,-1,14857,-81,15551,152,-1,14911,-412,16044,-883,-1,14856,-332,15939,-785,-1,14855,-459,15931,-749,-1,14851,-649,15838,-475,-1,14849,-634,15768,-379,-1,14853,-554,15911,-677,-1,14852,-621,15881,-584,-1,14907,-469,15657,-110,-1,14850,-597,15706,-311,-1,14861,-536,15681,-206,-1,14831,-309,15732,-758,-1,14881,-319,15828,-771,-1,14882,-213,15831,-788,-1,14830,-205,15733,-773,-1,14924,-256,15647,82,-1,14900,-215,15495,76,-1,14895,-144,15467,104,-1,14923,-187,15636,121,-1,14893,-108,15508,131,-1,14913,-137,15630,145,-1,14889,-599,15777,-589,-1,14880,-531,15809,-676,-1,14833,-509,15709,-675,-1,14829,-559,15630,-591,4166,14890,-435,15828,-739,-1,14832,-415,15725,-728,-1,14888,-294,15453,14,-1,14887,-395,15507,-50,-1,14824,-393,15450,-71,4683,14823,-285,15430,4,4691,14883,-637,15748,-493,-1,14828,-599,15590,-503,4175,14884,-629,15706,-394,-1,14827,-599,15570,-414,4168,14885,-563,15530,-311,4686,14902,-106,15619,-755,-1,13656,0,15580,-744,-1,10027,0,15750,-763,3153,11832,-109,15750,-767,4177,14879,-485,15670,-675,4164,13633,0,15863,-792,-1,14788,0,15776,-777,-1,14858,-130,15809,-787,-1,14896,-121,15712,-771,-1,13604,0,15662,-758,-1,14891,-525,15510,-242,4686,14909,-458,15470,-147,4682,14904,-179,15410,64,4693,13709,0,15976,-811,-1,14905,-474,15490,-166,4682,16188,231,15996,704,-1,16192,232,15937,603,-1,16193,120,15879,570,-1,16194,121,15796,435,-1,16195,210,15858,477,-1,16196,346,15941,533,-1,13567,196,15844,458,-1,16798,-231,15996,704,-1,16802,-232,15937,603,-1,16803,-120,15879,570,-1,16804,-121,15796,435,-1,16805,-210,15858,477,-1,16806,-346,15941,533,-1,17150,-196,15844,458,-1],"ranger_m":[29117,341,15700,43,-1,29054,314,15562,20,-1,29055,400,15618,-34,-1,28982,196,15844,458,-1,29127,125,16006,-870,-1,29114,264,16033,-911,-1,29048,219,15932,-804,-1,29100,121,15912,-804,-1,29072,296,15621,-743,-1,29002,300,15730,-750,7168,25443,204,15730,-763,7175,29071,197,15624,-755,-1,29073,395,15690,-719,7156,29109,79,15629,173,-1,29052,82,15551,152,-1,29111,412,16043,-883,-1,29049,459,15931,-749,-1,29050,332,15939,-785,-1,29041,634,15769,-379,-1,29043,649,15838,-475,-1,29044,621,15881,-584,-1,29045,554,15911,-677,-1,29106,469,15657,-110,-1,29056,536,15681,-206,-1,29042,597,15706,-311,-1,29020,309,15732,-758,-1,29019,205,15733,-773,-1,29081,213,15831,-788,-1,29078,319,15828,-771,-1,29126,256,15647,82,-1,29125,187,15636,121,-1,29094,144,15467,104,-1,29099,215,15495,76,-1,29113,137,15630,145,-1,29092,108,15508,131,-1,29088,599,15777,-589,-1,29016,559,15630,-591,7164,29022,509,15708,-675,-1,29077,531,15809,-676,-1,29021,415,15725,-728,-1,29089,435,15828,-739,-1,29087,294,15453,14,-1,29009,285,15430,4,7758,29011,393,15450,-71,7750,29086,395,15508,-50,-1,29082,637,15748,-493,-1,29015,599,15590,-503,7173,29083,629,15706,-394,-1,29014,599,15570,-414,7166,29084,563,15530,-311,7753,29101,106,15619,-755,-1,25447,109,15750,-767,7175,25440,0,15750,-763,7153,29069,0,15580,-744,-1,29076,485,15670,-675,7162,29053,130,15808,-787,-1,30201,0,15776,-777,-1,29046,0,15863,-792,-1,29017,0,15662,-758,-1,29095,121,15712,-771,-1,29108,458,15470,-147,7749,29090,525,15510,-242,7753,29103,179,15410,64,7760,29057,0,15130,192,22442,29122,0,15976,-811,-1,29104,474,15490,-166,7749,30274,-400,15618,-34,-1,30273,-313,15562,20,-1,30331,-341,15700,43,-1,32565,-196,15844,458,-1,30339,-125,16006,-870,-1,30315,-121,15912,-804,-1,30268,-219,15932,-804,-1,30328,-264,16033,-911,-1,30290,-296,15621,-743,-1,30289,-197,15624,-755,-1,27244,-204,15730,-763,8177,27238,-300,15730,-750,8170,30291,-395,15690,-719,8158,30324,-79,15629,173,-1,30271,-81,15551,152,-1,30325,-412,16043,-883,-1,30270,-332,15939,-785,-1,30269,-459,15931,-749,-1,30265,-649,15838,-475,-1,30263,-634,15769,-379,-1,30267,-554,15911,-677,-1,30266,-621,15881,-584,-1,30321,-469,15657,-110,-1,30264,-597,15706,-311,-1,30275,-536,15681,-206,-1,30245,-309,15732,-758,-1,30295,-319,15828,-771,-1,30296,-213,15831,-788,-1,30244,-205,15733,-773,-1,30338,-256,15647,82,-1,30314,-215,15495,76,-1,30309,-144,15467,104,-1,30337,-187,15636,121,-1,30307,-108,15508,131,-1,30327,-137,15630,145,-1,30303,-599,15777,-589,-1,30294,-531,15809,-676,-1,30247,-509,15708,-675,-1,30243,-559,15630,-591,8166,30304,-435,15828,-739,-1,30246,-415,15725,-728,-1,30302,-294,15453,14,-1,30301,-395,15508,-50,-1,30238,-393,15450,-71,8683,30237,-285,15430,4,8691,30297,-637,15748,-493,-1,30242,-599,15590,-503,8175,30298,-629,15706,-394,-1,30241,-599,15570,-414,8168,30299,-563,15530,-311,8686,30316,-106,15619,-755,-1,29070,0,15580,-744,-1,25441,0,15750,-763,7153,27246,-109,15750,-767,8177,30293,-485,15670,-675,8164,29047,0,15863,-792,-1,30202,0,15776,-777,-1,30272,-130,15808,-787,-1,30310,-121,15712,-771,-1,29018,0,15662,-758,-1,30305,-525,15510,-242,8686,30323,-458,15470,-147,8682,30318,-179,15410,64,8693,29123,0,15976,-811,-1,30319,-474,15490,-166,8682,31602,231,15996,705,-1,31606,232,15938,603,-1,31607,120,15879,570,-1,31608,121,15796,435,-1,31609,210,15858,477,-1,31610,346,15941,533,-1,28981,196,15844,458,-1,32212,-231,15996,705,-1,32216,-232,15938,603,-1,32217,-120,15879,570,-1,32218,-121,15796,435,-1,32219,-210,15858,477,-1,32220,-346,15941,533,-1,32564,-196,15844,458,-1]};
+function neckSet(){ for(const k in NECKS){ const B=PEOPLE.bodies[k]; if(!B) continue; const N=NECKS[k], g=B.geo.attributes, p=g.position.array, j=g.skinIndex.array, w=g.skinWeight.array; for(let i=0;i<N.length;i+=5){ const a=N[i], s=N[i+4]; for(let e=0;e<3;e++) p[a*3+e]=N[i+1+e]/1e4; if(s>=0) for(let e=0;e<4;e++){ j[a*4+e]=j[s*4+e]; w[a*4+e]=w[s*4+e]; } } } }
+const RG={}; for(const [k,g] of [['crown'],['sword'],['spear'],['hatchet'],['pickaxe'],['ipick'],['shovel']]) Object.defineProperty(RG,k,{get:()=>armGeo(g||k)});
+const BLACK=matOf('#141414'), SKIN=['#c79b78','#b5825a','#936241','#d0a88e','#6e442c'], HAIR=['#3b2a1e','#6b4a2a','#1e1a18','#a87a3a','#8a8a86','#96512f'];
 // every kingdom dresses its people its own way: two main colours, a trim, and a hat or helm you can pick out at a distance
 const FAC_STYLE={
   dom:{a:'#8e2219',b:'#2a2422',t:'#c9a24a',legs:'#2a2422',hat:'hood',helm:'spike',dress:'robe'},
@@ -9900,6 +10168,7 @@ SkinB.prototype.buildP=function(mat){
 function rigColor(R,slot,c){
   const s=R&&R.slots&&R.slots[slot]; if(!s||!c) return;
   if(R.far&&(slot==='tabard'||slot==='robe'||(slot==='tunic'&&!R.slots.tabard&&!R.slots.robe))) R.far.body=c;
+  if(R.later){ for(const p of R.later.parts) if(p.slot===slot) p.c=c; return; }
   const a=R.mesh.geometry.attributes.color, C=new THREE.Color(c);
   for(let i=0;i<s.length;i+=2) for(let v=s[i];v<s[i+1];v++) a.setXYZ(v,C.r,C.g,C.b);
   a.needsUpdate=true;
@@ -9915,7 +10184,11 @@ const ROBE_PTS=[[0.3,0.12],[0.29,0.16],[0.26,0.4],[0.22,0.7],[0.185,0.95],[0.17,
 // hats and helms were made for the old head, two and a half times this one: carried over, a size down about the
 // middle of the new head
 const HEADWEAR=m=>new THREE.Matrix4().makeTranslation(0,1.706,-0.008).multiply(new THREE.Matrix4().makeScale(0.455,0.455,0.455)).multiply(new THREE.Matrix4().makeTranslation(0,-1.706,0)).multiply(m);
-function makeRig(o){
+// a stand-in without its shape yet: its bones as they stand, what it is made of kept (`later`), at most two a frame made whole (`rigWhole`)
+const RIG_NONE=new THREE.BufferGeometry(); RIG_NONE.setAttribute('position',new THREE.BufferAttribute(new Float32Array(0),3)); RIG_NONE.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1); const RIGW={n:0,made:0};
+function rigLater(B){ const mesh=new THREE.SkinnedMesh(RIG_NONE,rigMat), slots={}; for(const p of B.parts) if(p.slot) slots[p.slot]=[]; mesh.castShadow=mesh.receiveShadow=true; mesh.add(B.list[0]); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(B.list)); return {mesh,slots}; }
+function rigWhole(R){ const B=R.later; if(!B) return; R.later=null; RIGW.made++; const T=new SkinB(); T.bones=B.bones; T.parts=B.parts; T.list=B.list.map(()=>new THREE.Bone()); const q=T.buildP(); R.mesh.geometry=q.mesh.geometry; R.slots=q.slots; }   // (other bones for the making: its own may be posed by now)
+function makeRig(o,later){
   const B=new SkinB();
   // (v178, the owner: "I just want to see the game look more realistic") built as the artist's people are, who are
   // drawn nearer: a head an eighth of their height, a neck, shoulders broader than the head, slim arms and legs, hands
@@ -10012,7 +10285,7 @@ function makeRig(o){
     else if(o.hat==='straw'){ B.add(hatB,uCone(16),HS(0,0,0,MX(0,0.185,0,0.50,0.11,0.50)),'#b79a5c'); B.add(hatB,uCyl(12),HS(0,0,0,MX(0,0.29,0,0.235,0.17,0.235)),'#bfa266'); B.add(hatB,uSph(12,8),HS(0,0,0,MX(0,0.37,0,0.233,0.075,0.233)),'#bfa266'); B.add(hatB,uCyl(12),HS(0,0,0,MX(0,0.245,0,0.245,0.05,0.245)),'#5e4630'); }
   }
   // the crown sits round the head above the brows, its band no wider than the hair under it calls for
-  if(o.crown) B.add('head',RG.crown,MX(0,1.82,-0.008,0.326,0.36,0.326),null);
+  if(o.crown) B.add('head',RG.crown,MX(0,1.775,-0.008,1.12),null);
   // things carried for good (a spear, a shield, a bow...) are part of the body; tools that come and go hang off the hands.
   // (v178) Placed for the arms' old sides, they go over with the arms (mirrored about the body's middle, S·m·S: the
   // place mirrored, the thing itself not turned inside out). At rest they are carried as the artist's people carry them
@@ -10021,21 +10294,21 @@ function makeRig(o){
   // beside the left thigh, its face turned out (it was a flat board in the full colour, held out at the side like a door)
   const SX=new THREE.Matrix4().makeScale(-1,1,1), ARM=/^(arm|fore|hand)[RL]$/; let pole=false, shieldL=false;
   if(o.parts) for(const p of o.parts){ const w=B.bones[p.bone].userData.w, M=new THREE.Matrix4().makeTranslation(w[0],w[1],w[2]);
-    let pm=p.m?p.m.clone():new THREE.Matrix4(), g=p.g, c=p.c||null;
+    let pm=p.m?p.m.clone():new THREE.Matrix4(), g=p.g.userData.low?p.g.userData.low():p.g, c=p.c||null;
     if(ARM.test(p.bone)) pm=SX.clone().multiply(pm).multiply(SX);
-    if(p.slot==='shield'&&(p.c0||p.c)){ const s=new THREE.Vector3(); pm.decompose(new THREE.Vector3(),new THREE.Quaternion(),s); g=pplShieldGeo(p.c0||p.c); c=null; shieldL=true;
-      M.multiply(MX(0.05,0.04,0.06,0.82*s.x,0.82*s.x,0.82*s.x,0,Math.PI/2+0.95,0)); }   // (beside the thigh, its face turned out 54 degrees)
+    if(p.slot==='shield'&&(p.c0||p.c)){ const s=new THREE.Vector3(); pm.decompose(new THREE.Vector3(),new THREE.Quaternion(),s); g=pplShieldGeo(p.c0||p.c,true); c=null; shieldL=true;
+      M.multiply(new THREE.Matrix4().makeBasis(new THREE.Vector3(0.81,0,0.59),new THREE.Vector3(0.59,0,-0.81),new THREE.Vector3(0,1,0))).multiply(new THREE.Matrix4().makeScale(s.x,s.x,s.x)); }   // (beside the thigh, its face turned out 54 degrees)
     else { M.multiply(pm);
-      if(p.bone==='handR'){ if(!g.boundingBox) g.computeBoundingBox(); const b=g.boundingBox, L=b.max.z-b.min.z;
+      if(p.bone==='handR'&&p.arm&&p.arm!=='spear') M.multiply(new THREE.Matrix4().makeRotationX(ARM_REST[p.arm]||0)); else if(p.bone==='handR'){ if(!g.boundingBox) g.computeBoundingBox(); const b=g.boundingBox, L=b.max.z-b.min.z;
         if(L>0.9&&L>2*(b.max.y-b.min.y)){ M.multiply(new THREE.Matrix4().makeRotationX(L>1.5?-Math.PI/2:Math.PI*0.42)); if(L>1.5){ pole=true; M.premultiply(new THREE.Matrix4().makeTranslation(0,0.03-w[1]-b.min.z,0)); } } } }
     B.add(p.bone==='head'?hatB:p.bone==='spine'?loadB:p.bone,g,M,c,p.slot); }
-  const {mesh,slots}=B.buildP(), g=new THREE.Group(); g.add(mesh);   // (edits97) the shape kept for its parts, if made
+  const {mesh,slots}=later?rigLater(B):B.buildP(), g=new THREE.Group(); g.add(mesh);   // (edits97) the shape kept for its parts, if made
   if(o.scale) g.scale.setScalar(o.scale);
   scene.add(g);
   const b=B.bones;
   // the colours a far glimpse of them shows: coat, face, and the hair, hat or helm on top
   const far={body:o.tabard||o.robe||o.tunic||tunic,skin:sk,top:o.helm?({gilt:'#d9b04a',leather:'#6b4f37',spike:'#5a5c62',plume:'#b8bcc4'}[o.helm]||'#a9aeb6'):o.hat&&o.hat!=='straw'?(o.hatC||'#4a3a2c'):o.hat==='straw'?'#d9b85a':hair,w:W*(o.scale||1),wide:!!o.helm};
-  return {g,mesh,slots,far,look:o,inner:b.root,legL:b.legL,legR:b.legR,shinL:b.shinL,shinR:b.shinR,armR:b.armR,armL:b.armL,foreR:b.foreR,foreL:b.foreL,handR:b.handR,handL:b.handL,torso:b.spine,head:b.head,hat:b.hat||null,load:b.load||null,cape:b.cape||null,pole,shieldL,phase:0,amt:0,swimK:0};
+  return {g,mesh,slots,later:later?B:null,far,look:o,inner:b.root,legL:b.legL,legR:b.legR,shinL:b.shinL,shinR:b.shinR,armR:b.armR,armL:b.armL,foreR:b.foreR,foreL:b.foreL,handR:b.handR,handL:b.handL,torso:b.spine,head:b.head,hat:b.hat||null,load:b.load||null,cape:b.cape||null,pole,shieldL,phase:0,amt:0,swimK:0};
 }
 // smooth, weighted body motion: blends between idle, walking, running, climbing, gliding and swimming
 // (v178) each arm's turn about the upright and the forward line, and the twist of the body and head that go with the
@@ -10160,7 +10433,7 @@ function pplInit(){
   try{ const P=window.PEOPLE_PACK; if(!P||!P.bodies){ PEOPLE.failed=true; return false; }
     for(const k in P.bodies){ PEOPLE.bodies[k]=pplBody(P.bodies[k]); pplLodMake(k,PEOPLE.bodies[k]); }
     const names=PEOPLE.bodies[Object.keys(PEOPLE.bodies)[0]].names; for(const c of P.clips) PEOPLE.clips[c.n]=pplClip(c,names);
-    PEOPLE.ready=true; }
+    neckSet(); armClips(); PEOPLE.ready=true; }
   catch(e){ PEOPLE.failed=true; console.warn('people pack',e); }
   return PEOPLE.ready; }
 // a figure from a packed body. o.scale: the body is about 1.85 m tall; the player is drawn at 1.7
@@ -10239,12 +10512,12 @@ function pplArrBuild(){
   PPLA.tex=A; PPLA.U.value=A; PPLA.ok=true; return true; }
 // a person's one material: the clay look as each part's, its picture and colour looked up by the part
 function pplArrMat(F){ if(F.arrM) return F.arrM;
-  const m=toonMat({skinning:true}), tint=[], layer=new Float32Array(8); for(let i=0;i<8;i++) tint.push(new THREE.Color(1,1,1));
+  const m=toonMat({skinning:true,side:THREE.DoubleSide}), tint=[], layer=new Float32Array(8); for(let i=0;i<8;i++) tint.push(new THREE.Color(1,1,1));
   m.defines={USE_UV:''}; m.customProgramCacheKey=()=>'pplArr'; m.userData.tint=tint; m.userData.layer=layer;
-  m.onBeforeCompile=sh=>{ clayShader(sh); sh.uniforms.uArr=PPLA.U; sh.uniforms.uTint={value:tint}; sh.uniforms.uLayer={value:layer};
+  m.onBeforeCompile=sh=>{ clayShader(sh); roomShader(sh); sh.uniforms.uArr=PPLA.U; sh.uniforms.uTint={value:tint}; sh.uniforms.uLayer={value:layer};
     sh.vertexShader='attribute float ppart;\nflat varying float vPart;\n'+sh.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvPart=ppart;');
     sh.fragmentShader='precision highp sampler2DArray;\nuniform sampler2DArray uArr;\nuniform vec3 uTint[8];\nuniform float uLayer[8];\nflat varying float vPart;\n'+
-      sh.fragmentShader.replace('#include <map_fragment>','{ int p=int(vPart+0.5); float L=uLayer[p]; vec4 tc=texture(uArr,vec3(vUv,max(L,0.0))); if(L<0.0) tc=vec4(1.0); diffuseColor*=vec4(uTint[p],1.0)*tc; }'); };
+      pplPlain(sh.fragmentShader).replace('#include <map_fragment>','{ int p=int(vPart+0.5); float L=uLayer[p]; vec4 tc=texture(uArr,vec3(vUv,max(L,0.0))); if(L<0.0) tc=vec4(1.0); diffuseColor*=vec4(uTint[p],1.0)*tc; }'); };
   F.arrM=m; F.arrA=[m]; return m; }
 // the body's buffers drawn as the runs of its shown parts, one material for all (per geometry and way of showing its parts)
 function pplRunGeo(G,mats){ let key=0; for(let i=0;i<G.groups.length;i++){ const x=mats[G.groups[i].materialIndex]; if(x&&x.visible) key|=1<<i; }
@@ -10280,20 +10553,21 @@ function gearKind(o){ if(!o.isMesh||o.isSkinnedMesh||o.isInstancedMesh||o.childr
   const C=GEAR.colMat; for(const k of GEAR.KEYS) if(m[k]!==C[k]) return null; for(const k of GEAR.MAPS) if(m[k]) return null;
   if(m.emissive.getHex()!==C.emissive.getHex()||m.specular.getHex()!==C.specular.getHex()) return null;
   return 'col'; }
-function gearSet(key,o,k,cap,old){ const I=new THREE.InstancedMesh(o.geometry,k==='vc'?vcMov:GEAR.colMov||(GEAR.colMov=toonMat({color:'#ffffff',opacity:0})),cap);
+function gearColMov(){ return GEAR.colMov||(GEAR.colMov=Object.assign(toonMat({color:'#ffffff',opacity:0}),{onBeforeCompile:sh=>{ clayShader(sh); roomShader(sh); },customProgramCacheKey:()=>'gearCol'})); }
+function gearSet(key,o,k,cap,old){ const I=new THREE.InstancedMesh(o.geometry,k==='vc'?vcMov:gearColMov(),cap);
   I.frustumCulled=false; I.castShadow=o.castShadow; I.receiveShadow=o.receiveShadow; I.matrixAutoUpdate=false; I.userData.gear=true;
   I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); I.instanceColor=new THREE.InstancedBufferAttribute(k==='col'?new Float32Array(cap*3):new Float32Array(cap*3).fill(1),3); if(k==='col') I.instanceColor.setUsage(THREE.DynamicDrawUsage);
   const e={mesh:I,n:0,cap,k,idle:0,pic:false};
   if(old){ I.instanceMatrix.array.set(old.mesh.instanceMatrix.array.subarray(0,old.n*16)); if(k==='col') I.instanceColor.array.set(old.mesh.instanceColor.array.subarray(0,old.n*3)); e.n=old.n; e.pic=old.pic;
     scene.remove(old.mesh); old.mesh.dispose(); }
   I.count=0; I.visible=false; scene.add(I); GEAR.sets.set(key,e); return e; }
-function gearAdd(o,k){
-  if(o.matrixWorld.determinant()<0) return;   // (an instance cannot turn its faces as a mirrored piece's are turned)
+function gearAdd(o,k,at){ const mw=at||o.matrixWorld;   // (`at`: where someone of the crowd has it)
+  if(mw.determinant()<0) return;   // (an instance cannot turn its faces as a mirrored piece's are turned)
   const key=o.geometry.id*8+(k==='vc'?0:4)+(o.castShadow?2:0)+(o.receiveShadow?1:0);
   let e=GEAR.sets.get(key); if(!e) e=gearSet(key,o,k,16); else if(e.n>=e.cap) e=gearSet(key,o,k,e.cap*2,e);
-  const I=e.mesh; I.instanceMatrix.array.set(o.matrixWorld.elements,e.n*16); if(k==='col') o.material.color.toArray(I.instanceColor.array,e.n*3);
-  if(!e.pic){ const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere(); if(GEAR.fr.intersectsSphere(GEAR.sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld))) e.pic=true; }   // (one in the camera's view: the shape is drawn in the picture)
-  e.n++; o.visible=false; GEAR.hid.push(o); }
+  const I=e.mesh; I.instanceMatrix.array.set(mw.elements,e.n*16); if(k==='col') o.material.color.toArray(I.instanceColor.array,e.n*3);
+  if(!e.pic){ const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere(); if(GEAR.fr.intersectsSphere(GEAR.sp.copy(g.boundingSphere).applyMatrix4(mw))) e.pic=true; }   // (one in the camera's view: the shape is drawn in the picture)
+  e.n++; if(!at){ o.visible=false; GEAR.hid.push(o); } }
 function gearScan(o){ const C=o.children; for(let i=0;i<C.length;i++){ const c=C[i]; if(!c.visible) continue; const k=gearKind(c); if(k) gearAdd(c,k); else if(c.children.length) gearScan(c); } }
 function gearBefore(){ const S=GEAR.sets; for(const e of S.values()){ e.n=0; e.pic=false; }
   GEAR.m4.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); GEAR.fr.setFromProjectionMatrix(GEAR.m4);
@@ -10301,6 +10575,7 @@ function gearBefore(){ const S=GEAR.sets; for(const e of S.values()){ e.n=0; e.p
     let on=true; for(let p=g.parent;p&&p!==scene;p=p.parent) if(!p.visible){ on=false; break; } if(!on) continue;   // (one ridden or carried, under another group)
     for(let i=0;i<4;i++){ const a=GEAR.pick[i](F); if(!a||!a.visible||!a.children.length) continue;
       let ok=true; for(let p=a.parent;p&&p!==M;p=p.parent) if(!p.visible){ ok=false; break; } if(ok) gearScan(a); } }
+  if(CROWD.ok&&CROWD.list.length) crowdThings();
   for(const [key,e] of S){ const I=e.mesh; I.count=e.n;
     if(e.n){ e.idle=0; I.visible=e.pic; imSend(I.instanceMatrix,e.n); if(e.k==='col') imSend(I.instanceColor,e.n); GEAR.live.push(I); }
     else if(++e.idle>1800){ scene.remove(I); I.dispose(); S.delete(key); } } }   // (a shape no one has carried for a while)
@@ -10355,10 +10630,11 @@ function animModel(R,walk,moving,swing,climb,dt,swim,run){
   // (v151, the critic: townsfolk "in a full sprint with arms flung wide, through a calm market") townsfolk walk on
   // their errands (1.7 m/s) and jog only above 2.6; R.calm is set for every figure lent to a townsperson
   else if(moving&&M.spd>0.35){ let g=PPL_GAIT[0]; if(M.spd>(R.calm?2.6:1.8)) g=PPL_GAIT[1]; if(M.spd>(R.calm?4.2:4.5)||run) g=PPL_GAIT[2]; want=g[0]; ts=clamp(M.spd/g[1],0.6,1.9); }
-  if(want!==M.base){ if(M.prev&&M.prev!==M.baseA) M.prev.stop(); M.prev=M.baseA; M.prevW=M.baseA?1:0; const a=act(want); a.reset(); if(want==='Jump_Start'){ a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.time=0.22; } a.play(); M.baseA=a; M.base=want; }
+  if(R.m) want=armWant(want,R.m,dt); const same=want!==M.base&&armGait(want)===armGait(M.base);
+  if(want!==M.base){ if(M.prev&&M.prev!==M.baseA) M.prev.stop(); M.prev=M.baseA; M.prevW=M.baseA?1:0; const a=act(want); a.reset(); if(want==='Jump_Start'){ a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.time=0.22; } a.play(); if(same&&M.prev) a.time=M.prev.time; M.baseA=a; M.base=want; }
   M.baseA.timeScale=ts;
   // a strike: the quick sword cut serves every tool (it lasts the swing's third of a second)
-  if(swing>0&&!(M.sw>0)&&!(R.work&&M.base===R.work)){ const a=act(R.shotClip||'Sword_Regular_A'); a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.reset(); a.timeScale=a.getClip().duration/0.4; a.play(); M.shot=a; }
+  if(swing>0&&!(M.sw>0)&&!(R.work&&M.base===R.work)){ const hn=R.shotClip||armHit(R.m), a=act(hn); a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.reset(); a.timeScale=a.getClip().duration/(ARM_SPAN[hn]||0.4); a.play(); M.shot=a; }
   M.sw=swing;
   const shotOn=M.shot&&M.shot.isRunning(); M.shotW=clamp(M.shotW+(shotOn?dt*14:-dt*7),0,1); if(!shotOn&&M.shotW<=0&&M.shot){ M.shot.stop(); M.shot=null; }
   M.prevW=Math.max(0,M.prevW-dt*(want==='Jump_Start'?16:M.land?9:5)); if(M.prev&&M.prevW<=0){ M.prev.stop(); M.prev=null; }
@@ -10384,50 +10660,17 @@ const pplFolk=m=>(m.kind==='villager'||m.kind==='citizen'||m.kind==='soldier'||m
 // now the artist-made figure stood bareheaded up close): a rounded dome over the hair with a darker rim, leaving the
 // face clear, and each kingdom's crest: a spike and nasal bar, a plume in the kingdom's colour, a gilt crest with
 // cheek guards, or a leather cap with a peak. Made in the head's own frame (metres; +z the face, +y up)
-const PPL_HELM=new Map(); let PPL_NAPE=null, PPL_DOME=null, PPL_RIM=null;
-// (v177, the critic: shields "flat painted boards ... the loudest colour in the group") a soldier's shield up close:
-// planks with darker seams, a third darker toward the foot, a dark iron rim and boss on its face, the kingdom's colour
-// greyer and darker so the shield no longer outshouts the king
-const PPL_SHIELD=new Map();
-function pplShieldGeo(col){ let g=PPL_SHIELD.get(col); if(g) return g;
-  const c=new THREE.Color(col), v=(c.r+c.g+c.b)/3; c.lerp(new THREE.Color(v,v,v),0.32).multiplyScalar(0.78);
-  const top='#'+c.getHexString(), bot=shade(top,0.84), seam=shade(top,0.62), iron='#4a4f57';
-  const P=[{g:uBox(),m:MX(0,0.155,0,0.06,0.31,0.5),c:top},{g:uBox(),m:MX(0,-0.155,0,0.06,0.31,0.5),c:bot}];
-  for(const z of [-0.125,0,0.125]) P.push({g:uBox(),m:MX(-0.031,0,z,0.004,0.58,0.012),c:seam});
-  for(const y of [0.29,-0.29]) P.push({g:uBox(),m:MX(-0.034,y,0,0.016,0.05,0.52),c:iron});
-  for(const z of [0.235,-0.235]) P.push({g:uBox(),m:MX(-0.034,0,z,0.016,0.63,0.05),c:iron});
-  P.push({g:uSph(12,8),m:MX(-0.038,0,0,0.045,0.085,0.085),c:'#5e646c'});
-  for(const y of [0.15,-0.15]) P.push({g:uBox(),m:MX(0.034,y,0,0.014,0.05,0.42),c:'#4a3626'});   // (two battens across its back)
-  for(const p of P) p.surf=0;
-  g=merge(P); PPL_SHIELD.set(col,g); return g; }
-function pplHelmGeo(st,pl){ const key=st+'|'+pl; let g=PPL_HELM.get(key); if(g) return g;
-  // (the hair goes under it, and a guard hangs over the nape)
-  // (the critic on the first fitting: "one plastic bowl in four colours", crests that vanish at play distance, a
-  // nasal bar read as an eye patch: a smoother dome, crests a third of the head's height, truer metal and leather)
-  const P=[], DOME=PPL_DOME||(PPL_DOME=new THREE.SphereGeometry(1,28,9,0,Math.PI*2,0,Math.PI/2)), RIM=PPL_RIM||(PPL_RIM=new THREE.CylinderGeometry(1,1,1,28)),
-    dome=(c,k)=>{ k=k||1; P.push({g:DOME,m:MX(0,0.19,0.004,0.15*k,0.19*k,0.185*k),c}); P.push({g:RIM,m:MX(0,0.196,0.004,0.157*k,0.024,0.192*k),c:shade(c,0.72)});
-    P.push({g:PPL_NAPE||(PPL_NAPE=new THREE.CylinderGeometry(1,1.12,1,16,1,true,Math.PI*0.55,Math.PI*0.9)),m:MX(0,0.135,0.004,0.148*k,0.11,0.176*k),c:shade(c,0.85)}); };
-  if(st==='spike'){ dome('#6a6c72'); P.push({g:uCone(8),m:MX(0,0.45,-0.004,0.026,0.17,0.026),c:'#4a4c52'}); }
-  else if(st==='plume'){ dome('#c8ccd4'); P.push({g:uSph(12,8),m:MX(0,0.4,-0.04,0.032,0.1,0.2,-0.2),c:pl}); P.push({g:uCone(8),m:MX(0,0.34,-0.25,0.045,0.3,0.045,-2.2),c:shade(pl,0.8)}); }
-  else if(st==='gilt'){ dome('#a07c2c'); P.push({g:uBox(),m:MX(0,0.4,-0.004,0.018,0.085,0.27),c:'#7e6020'}); for(const s of [1,-1]) P.push({g:uBox(),m:MX(s*0.138,0.12,0.075,0.012,0.1,0.09,0,s*0.3,0),c:'#7e6020'}); }
-  else if(st==='leather'){ dome('#9b7a52',0.98); P.push({g:uBox(),m:MX(0,0.196,0.19,0.16,0.016,0.07,0.22),c:'#5e4430'}); }
-  else dome('#a9aeb6');
-  for(const p of P) p.surf=0;   // (plain metal and leather: no stone or timber painted on by colour)
-  g=merge(P); PPL_HELM.set(key,g); return g; }
-function pplGear(m){ if(m.pplGear) return m.pplGear; const L=[];
-  for(const p of (m.rig.look&&m.rig.look.parts)||[]){
-    // (v151, the critic: spears "lie flat across the fire and through the nearest soldier", swords "stick out sideways",
-    // shields "the loudest colour in every frame") at rest a spear stands upright and a sword hangs point down by the
-    // leg; a shield is a size smaller, its colour a quarter greyer and a little darker
-    const sh=p.slot==='shield'&&(p.c0||p.c), col=sh?null:p.c;
-    const mesh=new THREE.Mesh(sh?pplShieldGeo(sh):p.g,col?toonMat({color:col}):vcMat); mesh.castShadow=true; if(p.m) p.m.decompose(mesh.position,mesh.quaternion,mesh.scale);
-    if(p.bone==='handR'){ if(!p.g.boundingBox) p.g.computeBoundingBox(); const b=p.g.boundingBox, L=b.max.z-b.min.z; if(L>0.9&&L>2*(b.max.y-b.min.y)) mesh.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),L>1.5?-Math.PI/2:Math.PI*0.42)); }
-    if(p.slot==='shield') mesh.scale.multiplyScalar(0.82);
-    L.push({bone:p.bone,mesh}); }
-  // (v150) the ruler's crown, on the head
-  // (v177, the critic: the crown "does not read at this distance") half as big again
-  if(m.rig.look&&m.rig.look.crown){ const c=new THREE.Mesh(RG.crown,vcMat); c.castShadow=true; c.position.set(0,0.165,0.03); c.scale.set(0.37,0.58,0.37); L.push({bone:'head',mesh:c}); }
-  if((m.kind==='soldier'||m.job==='guard')&&m.rig.look&&m.rig.look.helm){ const h=new THREE.Mesh(pplHelmGeo(m.rig.look.helm===true?'plain':m.rig.look.helm,m.rig.look.plume||'#8a8a86'),vcMat); h.castShadow=true; h.scale.setScalar(0.72); h.position.set(0,-0.05,0); L.push({bone:'head',mesh:h}); }   // (seated down on the hair: the figure's head is smaller than the old one's)
+const PPL_HELM=new Map(), PPL_SHIELD=new Map(); let PPL_NAPE=null;
+function pplShieldGeo(col,low){ const key=low?col+'|low':col; let g=PPL_SHIELD.get(key); if(g) return g;
+  g=armMerge(armShield(col,low)); PPL_SHIELD.set(key,g); if(!low) g.userData.low=()=>pplShieldGeo(col,true); return g; }
+function pplHelmGeo(st,pl,low){ if(st!=='plume') pl=''; const key=st+'|'+pl+(low?'|low':''); let g=PPL_HELM.get(key); if(g) return g;
+  g=armMerge(armHelm(st,pl||'#8a8a86',low)); PPL_HELM.set(key,g); if(!low) g.userData.low=()=>pplHelmGeo(st,pl,true); return g; }
+function pplGear(m){ if(m.pplGear) return m.pplGear; const L=[], K=m.rig.look||{}, add=(bone,g,col,o)=>{ const x=new THREE.Mesh(g,col?toonMat({color:col}):vcMat); x.castShadow=x.receiveShadow=true; L.push(Object.assign({bone,mesh:x},o)); return x; };
+  for(const p of K.parts||[]){
+    if(p.slot==='shield'&&(p.c0||p.c)){ add('handL',pplShieldGeo(p.c0||p.c)).scale.setScalar(p.m?p.m.elements[0]:1); continue; }
+    const rest=p.arm?ARM_REST[p.arm]:undefined, x=add(p.bone,p.g,p.arm?null:p.c,p.arm?{rest,bow:p.arm==='bow',hang:/^(pail|basket|coffer)$/.test(p.arm)}:{}); if(p.m) p.m.decompose(x.position,x.quaternion,x.scale); if(rest!==undefined) x.rotation.x=rest; }
+  if(K.crown){ const c=add('head',RG.crown); c.quaternion.copy(SKULL_Q); c.position.set(0,0.13,0).applyQuaternion(SKULL_Q); }
+  if((m.kind==='soldier'||m.job==='guard')&&K.helm) add('head',pplHelmGeo(K.helm===true?'plain':K.helm,K.plume||'#8a8a86')).quaternion.copy(SKULL_Q);
   return m.pplGear=L; }
 // the artist's people as painted, measured unlit from eight sides in their idle pose: for each band of their height
 // (boots to 0.25 of it, legs to 0.45, body to 0.8, head) the share of what shows that is outfit (the part a dye or a
@@ -10440,13 +10683,13 @@ const PPL_TONE={
   soldier_m:{h:1.809,boots:{gear:[0.98,'#4d3c20'],coat:[0.02,'#655c4c']},legs:{coat:[0.991,'#695e4f'],gear:[0.009,'#473117']},body:{coat:[0.987,'#564a33'],skin:[0.013,'#b27d5e']},head:{coat:[0.394,'#443820'],skin:[0.328,'#af805f'],hair:[0.277,'#9b9c99']}},
   ranger_m:{h:1.847,boots:{coat:[1,'#5d432e']},legs:{coat:[1,'#192515']},body:{coat:[0.988,'#47482e'],skin:[0.012,'#b47f60']},head:{coat:[0.871,'#3a5327'],skin:[0.121,'#ae8160'],hair:[0.007,'#a1a09a']}}};
 const PPL_CLAY_H=1.856, PPL_FAR_H=1.856;   // (the old figure's height at scale 1 to the top of its hair, and the far glimpse's)
-const PPL_HELM_C={spike:'#6a6c72',plume:'#c8ccd4',gilt:'#a07c2c',leather:'#9b7a52',plain:'#a9aeb6'};   // (the helms' domes, pplHelmGeo)
+const PPL_HELM_C={spike:'#66686d',plume:'#a9adb2',gilt:'#a39f92',leather:'#7a5636',plain:'#85888d'};   // (the helms' domes, pplHelmGeo)
 // a person's look: which of the artist's bodies and its colourway, the skin and hair the old figure was given them, the
 // dye of their clothes, and their height (1.55 to 1.77 m grown, a child about 1.25)
 function pplPerson(kind,fid,o,job){
   const r=Math.random, key=kind==='soldier'||job==='guard'?'soldier_m':kind==='king'?'peasant_m':r()<0.5?'peasant_m':'peasant_f';
   const L={kind,job:job||null,key,alt:key!=='soldier_m'&&r()<1/3,hair:o.hair||HAIR[(r()*HAIR.length)|0],skin:o.skin||SKIN[(r()*SKIN.length)|0],
-    helm:key==='soldier_m'&&o.helm?(o.helm===true?'plain':o.helm):null,crown:!!o.crown,sc:(0.86+r()*0.12)*(job==='child'?0.78:(o.scale||1))};
+    helm:key==='soldier_m'&&o.helm?(o.helm===true?'plain':o.helm):null,hood:!!o.hood,crown:!!o.crown,sc:(0.86+r()*0.12)*(job==='child'?0.78:(o.scale||1))};
   L.coat=pplCoat(L,fid,r);
   const T=PPL_TONE[key], sb=new THREE.Color(T.head.skin[1]), hb=new THREE.Color(T.head.hair[1]), s=new THREE.Color(L.skin), h=new THREE.Color(L.hair);
   L.skinT=new THREE.Color(clamp(s.r/sb.r,0.3,2.4),clamp(s.g/sb.g,0.3,2.4),clamp(s.b/sb.b,0.3,2.4));
@@ -10482,9 +10725,9 @@ function pplClay(o,L){
 const PPL_BUILD={peasant_f:{w:0.94,ax:0.168,fx:0.91}};
 function pplFar(R){ const L=R&&R.pl, F=R&&R.far; if(!L||!F) return; const hex=c=>'#'+c.getHexString();
   F.body=hex(pplShows(L,'body')); F.legs=hex(pplShows(L,'legs')); F.boots=hex(pplShows(L,'boots')); F.skin=L.skin;
-  F.top=L.helm?PPL_HELM_C[L.helm]||PPL_HELM_C.plain:L.crown?hex(new THREE.Color(L.hair).lerp(new THREE.Color('#e2b33a'),0.45)):L.hair;   // (the crown's gold, as RG.crown is painted, over their hair)
+  F.top=L.helm?PPL_HELM_C[L.helm]||PPL_HELM_C.plain:L.crown?hex(new THREE.Color(L.hair).lerp(new THREE.Color(ARM_C.gold),0.45)):L.hair;   // (the crown's gold, as RG.crown is painted, over their hair)
   F.w=L.sc*PPL_TONE[L.key].h/PPL_FAR_H; F.wide=L.helm?1:L.key==='peasant_f'&&!L.crown?2:0; F.sx=(PPL_BUILD[L.key]||{}).fx||1; F.cb=null; }
-function pplRig(kind,fid,o,job){ const L=pplPerson(kind,fid,o,job), R=makeRig(pplClay(o,L)); R.pl=L; pplFar(R); return R; }
+function pplRig(kind,fid,o,job){ const L=pplPerson(kind,fid,o,job), R=makeRig(pplClay(o,L),CROWD.ok&&CROWD.on); R.pl=L; pplFar(R); return R; }
 // (one made some other way takes a look from what it wears: its colours and cut stay, its height and far glimpse follow)
 function pplAdopt(m){ const R=m.rig, o=Object.assign({},R.look||{}), L=pplPerson(m.kind,m.fac,o,m.job); R.pl=L;
   R.g.scale.setScalar(L.sc*PPL_TONE[L.key].h/PPL_CLAY_H); pplFar(R); return L; }
@@ -10492,23 +10735,23 @@ function pplAdopt(m){ const R=m.rig, o=Object.assign({},R.look||{}), L=pplPerson
 // their hair (tucked away under a helm: it stood up through the dome) and skin, at their height
 function pplWear(F,m){ const L=m.rig.pl||pplAdopt(m), B=F.model.B, coat=F.key==='soldier_m'?/Ranger/:/Ranger|Peasant/;
   F.mesh.material.forEach((x,i)=>{ const k=B.groups[i].k, t=L.alt&&B.alt[i]?B.alt[i]:B.texs[i]; if(t&&x.map!==t) x.map=t;
-    if(coat.test(k)) x.color.copy(L.coat); else if(/Hair/.test(k)){ x.color.copy(L.hairT); x.visible=!L.helm; } else if(/Regular_|Superhero_/.test(k)) x.color.copy(L.skinT); });
-  F.mesh.scale.setScalar(L.sc); }
-function pplLend(F,m){ F.m=m; m.ppl=F; m.rig.mesh.visible=false; F.g.visible=true; const M=F.model; M.lx=undefined; M.spd=0; m.nearK=0.5;   // (faded or not, worked out again this frame)
+    if(coat.test(k)) x.color.copy(L.coat); else if(/Hair/.test(k)){ x.color.copy(L.hairT); x.visible=!L.helm&&!L.hood; } else if(/Regular_|Superhero_/.test(k)) x.color.copy(L.skinT); });
+  F.mesh.scale.setScalar(L.sc); F.sc0=L.sc; }
+function pplLend(F,m){ F.m=m; m.ppl=F; m.rig.mesh.visible=false; F.g.visible=true; const M=F.model; M.lx=undefined; M.spd=0; crowdGive(M,m); m.nearK=0.5;   // (faded or not, worked out again this frame)
   F.mesh.visible=true; for(const x of F.mesh.material){ x.transparent=false; x.opacity=1; x.depthWrite=true; }
   if(m.toolMesh){ F.handR.add(m.toolMesh); }
   // the person's own look (pplWear), and what they carry: a soldier's arms, the ruler's crown, the townsfolk's tools,
   // buckets, loaves and crates as the old figure carries them
   pplWear(F,m);
   for(const q of pplGear(m)) (q.bone==='handL'?F.handL:q.bone==='spine'?F.spineA:q.bone==='head'?F.headA:F.handR).add(q.mesh); }
-function pplTake(F){ const m=F.m; if(m){ m.ppl=null; if(m.rig&&m.rig.mesh) m.rig.mesh.visible=true; if(m.toolMesh&&m.rig) m.rig.handR.add(m.toolMesh); if(m.pplGear) for(const q of m.pplGear) if(q.mesh.parent) q.mesh.parent.remove(q.mesh); } F.m=null; F.g.visible=false; }
+function pplTake(F){ const m=F.m; if(m){ m.ppl=null; crowdBack(F.model,m); if(m.rig&&m.rig.mesh) m.rig.mesh.visible=true; if(m.toolMesh&&m.rig) m.rig.handR.add(m.toolMesh); if(m.pplGear) for(const q of m.pplGear) if(q.mesh.parent) q.mesh.parent.remove(q.mesh); } F.m=null; F.g.visible=false; }
 function pplDrop(F){ const i=PPL_POOL.indexOf(F); if(i>=0) PPL_POOL.splice(i,1); if(F.g.parent) F.g.parent.remove(F.g);
   F.model.mixer.stopAllAction(); F.model.mixer.uncacheRoot(F.mesh); for(const x of F.mat) x.dispose(); if(F.arrM) F.arrM.dispose(); if(F.mesh.skeleton) F.mesh.skeleton.dispose(); }
 function pplPick(dt){
   pplT-=dt; if(pplT>0||!PEOPLE.bodies.peasant_m&&!pplInit()) return; pplT=0.4;
   if(!PEOPLE.bodies.peasant_m) return;
   const cx=camera.position.x, cz=camera.position.z, near=[];
-  for(const m of mobs){ if(!pplFolk(m)) continue; const d=Math.hypot(m.x-cx,m.z-cz); if(d<PPL_NEAR) near.push([d,m]); }
+  for(const m of mobs){ if(!pplFolk(m)) continue; const d=Math.hypot(m.x-cx,m.z-cz); if(d<(CROWD.ok&&CROWD.on?CROWD.near:PPL_NEAR)) near.push([d,m]); }
   near.sort((a,b)=>a[0]-b[0]); const want=new Set(near.slice(0,PPL_MAX).map(e=>e[1]));
   for(const F of PPL_POOL) if(F.m&&(!want.has(F.m)||!mobs.includes(F.m))) pplTake(F);
   for(const m of want){ if(m.ppl) continue; const key=(m.rig.pl||pplAdopt(m)).key; if(!PEOPLE.bodies[key]) continue;
@@ -10533,7 +10776,7 @@ function pplNear(m){
 // each frame, after the townsperson's own figure has been placed
 function pplFollow(m,dt){ const F=m.ppl, R=m.rig; F.bow=!!m.greet; if(F.model.bent) greetRise(F.model); F.g.position.copy(R.g.position); F.g.rotation.y=R.g.rotation.y; F.sitting=R.sitting;
   const j=m.working&&m.job&&m.job.type; F.work=m.working?(j==='farm'?'Farm_Harvest':j==='lumber'||j==='mine'?'TreeChopping_Loop':null):null;
-  animModel(F,m.walk,m.moving,m.swing,false,dt,false,(m.speedNow||0)>4);
+  F.climbV=R.climbV; F.climbLean=R.climbLean; animModel(F,m.walk,m.moving,m.swing,R.climbV!==undefined,dt,false,(m.speedNow||0)>4); armHands(m,F);
   // (v155, the guide: "Eyes that blink and turn toward the player matter more than any other detail on a figure")
   // within six metres a townsperson turns their head after you, up to 60 degrees, easing in and out; not while
   // fighting or at work
@@ -10543,6 +10786,202 @@ function pplFollow(m,dt){ const F=m.ppl, R=m.rig; F.bow=!!m.greet; if(F.model.be
   if(Math.abs(M.look)>0.01){ const H=F.head, P=H.parent; P.updateWorldMatrix(true,false); P.getWorldQuaternion(_pplQ1); _pplQ2.setFromAxisAngle(_pplUp,M.look); H.quaternion.premultiply(_pplQ1.clone().invert().multiply(_pplQ2).multiply(_pplQ1)); }
   if(m.greet) greetBend(m,F); }
 const _pplQ1=new THREE.Quaternion(), _pplQ2=new THREE.Quaternion(), _pplUp=new THREE.Vector3(0,1,0);
+// ================= everyone a real figure, near and far (edits154) =================
+// (the owner, 27 December: "a lot of these things look very fake and plastic" ... "A vibrant and almost real sense of
+// community") The twelve people nearest you wear the artist's figures (`pplLend`); everyone else was a jointed mannequin, and
+// past 34 m a doll. Now they are the artist's people too, a body drawn in one go however many wear it (`CROWD`):
+// - three shapes a body: up close the slimmed body with its own pictures (PEOPLE_LOD), then 1400 and 520 triangles
+//   with a small picture of their own (art/crowd.json, crowd.webp; art-tools/crowd/), each where its error is under a pixel;
+// - the artist's motions worked out once, a row of numbers for each 24th of a second of every clip (`crowdMoves`), read by the
+//   graphics card for each corner, so nobody is posed bone by bone; a change of motion blends two rows for a fifth of a second;
+// - for each person their place, turn, row, colours and a few marks, written afresh each frame (`crowdAdd`, `crowdSend`);
+// - what they carry goes with the gear of the nearest (`crowdThings`, GEAR), their shadows in one draw a body.
+// Without it (an old graphics card, the art not come) everyone is drawn as before.
+const CROWD={on:true,ok:false,warm:false,f:0,n:0,img:null,shapes:null,tex:null,wait:0,sk:{},set:{},shadow:[],list:[],px:[50,18],N:24,near:18,vp:0,fr:new THREE.Frustum(),m4:new THREE.Matrix4(),sp:new THREE.Sphere(new THREE.Vector3(),1.3)};
+const CROWD_SK={peasant_m:'peasant_m',soldier_m:'peasant_m',peasant_f:'peasant_f'};   // (the men's bodies share one skeleton)
+function crowdLoad(pic){ return Promise.all([pic('crowd.webp').then(b=>{ CROWD.img=b; }),artGet('crowd.json',r=>r.json()).then(j=>{ CROWD.shapes=j; })]); }
+
+// ---- the motions ----
+// matrices here are the upper three rows of four, a row after a row: just what the graphics card reads, a bone in three dots
+function m34(o,oi,a,ai,b,bi){ for(let r=0;r<12;r+=4){ const x=a[ai+r], y=a[ai+r+1], z=a[ai+r+2]; for(let c=0;c<4;c++) o[oi+r+c]=x*b[bi+c]+y*b[bi+4+c]+z*b[bi+8+c]; o[oi+r+3]+=a[ai+r+3]; } }
+function m34Of(M,o,oi){ const e=M.elements; for(let r=0;r<3;r++) for(let c=0;c<4;c++) o[oi+r*4+c]=e[c*4+r]; }
+function m34To(M,a,ai){ return M.set(a[ai],a[ai+1],a[ai+2],a[ai+3],a[ai+4],a[ai+5],a[ai+6],a[ai+7],a[ai+8],a[ai+9],a[ai+10],a[ai+11],0,0,0,1); }
+// every clip a row a 24th of a second (two to four times as many where a leg or an arm swings fast: two rows are blended
+// straight, and between two frames of a blow the sword arm comes half round): each bone's place and turn from the body as made (its world times its bind undone)
+// (a gait held another way, `Walk_Loop~spear` (parts/arms.js), as its own; standing at the ready half as many, it hardly moves)
+const CROWD_FAST={Sword_Regular_A:4,TreeChopping_Loop:3,ClimbUp_1m:3,Sprint_Loop:3,Jog_Fwd_Loop:2,Spear_Hit:3,Bow_Shot:2}, cwFast=n=>{ const b=armGait(n); return CROWD_FAST[b]||(b!==n&&b==='Idle_Loop'?0.5:1); };
+function crowdMoves(key){
+  const B=PEOPLE.bodies[key], nb=B.names.length, clip={}, held=n=>n.indexOf('~')>0, all=Object.keys(PEOPLE.clips), len=L=>L.reduce((a,n)=>a+Math.ceil(PEOPLE.clips[n].duration*24)*cwFast(n)+2,0); let rows=0;
+  // (arms are borne by men; a graphics card that takes no picture so tall does without the ways of holding them)
+  const names=key==='peasant_m'&&len(all)<=renderer.capabilities.maxTextureSize?all:all.filter(n=>!held(n));
+  for(const n of names){ const c=PEOPLE.clips[n], x=cwFast(n); let nf=1; for(const t of c.tracks) nf=Math.max(nf,t.times.length); clip[n]={s:rows,n:(nf-1)*x+1,x,r:24*x,d:c.duration}; rows+=clip[n].n; }
+  const D=new Float32Array(rows*nb*12), W=new Float64Array(nb*12), L=new Float64Array(12), I=new Float64Array(nb*12), P=new Float64Array(12), Q=new Float64Array(4), T=new Float64Array(3), rest=B.rest;
+  B.ibm.forEach((m,i)=>m34Of(m,I,i*12));
+  for(const n in clip){ const C=clip[n], turn=[], move=[]; for(const t of PEOPLE.clips[n].tracks){ const k=t.name.lastIndexOf('.'), b=B.idx[t.name.slice(0,k)]; if(b!==undefined) (t.name.slice(k+1)==='position'?move:turn)[b]=t.values; }
+    for(let f=0;f<C.n;f++){ const at=(C.s+f)*nb*12, f0=Math.floor(f/C.x), fk=f/C.x-f0;
+      for(let b=0;b<nb;b++){ const r=rest[b]; let q=turn[b], p=move[b], qi=q?Math.min(f0,q.length/4-1)*4:0, pi=p?Math.min(f0,p.length/3-1)*3:0;
+        if(fk>0){ if(q&&qi+4<q.length){ THREE.Quaternion.slerpFlat(Q,0,q,qi,q,qi+4,fk); q=Q; qi=0; } if(p&&pi+3<p.length){ for(let c=0;c<3;c++) T[c]=p[pi+c]*(1-fk)+p[pi+3+c]*fk; p=T; pi=0; } }
+        const x=q?q[qi]:r[3], y=q?q[qi+1]:r[4], z=q?q[qi+2]:r[5], w=q?q[qi+3]:r[6], sx=r[7], sy=r[8], sz=r[9], xx=2*x*x, yy=2*y*y, zz=2*z*z, xy=2*x*y, xz=2*x*z, yz=2*y*z, wx=2*w*x, wy=2*w*y, wz=2*w*z;
+        L[0]=(1-yy-zz)*sx; L[1]=(xy-wz)*sy; L[2]=(xz+wy)*sz; L[3]=p?p[pi]:r[0]; L[4]=(xy+wz)*sx; L[5]=(1-xx-zz)*sy; L[6]=(yz-wx)*sz; L[7]=p?p[pi+1]:r[1]; L[8]=(xz-wy)*sx; L[9]=(yz+wx)*sy; L[10]=(1-xx-yy)*sz; L[11]=p?p[pi+2]:r[2];
+        if(B.par[b]>=0) m34(W,b*12,W,B.par[b]*12,L,0); else W.set(L,b*12);
+        m34(P,0,W,b*12,I,b*12); D.set(P,at+b*12); } } }
+  const tex=new THREE.DataTexture(D,nb*3,rows,THREE.RGBAFormat,THREE.FloatType); tex.minFilter=tex.magFilter=THREE.NearestFilter; tex.generateMipmaps=false; tex.needsUpdate=true;
+  const bind=B.ibm.map(m=>m.clone().invert()), S={key,B,nb,clip,data:D,tex,bind,hold:{}};
+  // where the things they carry hang: the hands' own frame (pplHands) seen from the body as made, so a row's matrix brings it along
+  const q=new THREE.Quaternion(), v=new THREE.Vector3(), s=new THREE.Vector3(), one=new THREE.Vector3(1,1,1);
+  for(const [k,n] of [['handR','hand_r'],['handL','hand_l'],['spine','spine_01'],['head','Head']]){ const b=B.idx[n]; crowdJoint(S,'Idle_Loop',0,b,CROWD.m4); CROWD.m4.decompose(v,q,s);
+    const M=new THREE.Matrix4().compose(v.set(0,k[0]==='h'&&k!=='head'?0.085:0,k[0]==='h'&&k!=='head'?0.02:0),q.invert(),one); S.hold[k]={b,M:M.premultiply(bind[b])}; }
+  return S; }
+// a bone's matrix between two rows
+const _cwA=new Float64Array(12);
+function crowdBone(S,a,b,k,bone,M){ const D=S.data, i=(a*S.nb+bone)*12, j=(b*S.nb+bone)*12; for(let q=0;q<12;q++) _cwA[q]=D[i+q]*(1-k)+D[j+q]*k; return m34To(M,_cwA,0); }
+// (a joint of someone standing at the origin, `t` seconds into a clip)
+function crowdJoint(S,clip,t,bone,M){ if(typeof S==='string') S=CROWD.sk[S]; const C=S.clip[clip], f=Math.min(C.n-1,Math.max(0,t*C.r)), a=Math.floor(f); return crowdBone(S,C.s+a,C.s+Math.min(C.n-1,a+1),f-a,bone,M).multiply(S.bind[bone]); }
+
+// ---- the shapes and how they are drawn ----
+const CROWD_VS=`attribute vec4 iPos;
+attribute vec4 iTurn;
+attribute vec4 iRow;
+attribute vec4 iCoat;
+attribute vec4 iSkin;
+attribute vec4 iHair;
+attribute float ppart;
+attribute vec4 skinIndex;
+attribute vec4 skinWeight;
+uniform highp sampler2D uRows;
+uniform vec4 uPart[8];
+uniform vec3 uBase[8];
+uniform vec2 uAlt;
+varying vec2 vCwUv;
+flat varying vec3 vCwTint;
+flat varying vec3 vCwMark;
+vec3 cwTurn(vec4 q,vec3 v){ return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
+void cwPose(inout vec3 p,inout vec3 n){ vec4 q=vec4(p,1.0); vec3 P=vec3(0.0),N=vec3(0.0); int ra=int(iRow.x+0.5),rb=int(iRow.y+0.5);
+  for(int i=0;i<4;i++){ float w=skinWeight[i]; if(w<=0.0) continue; int b=int(skinIndex[i]+0.5)*3;
+    vec4 x=texelFetch(uRows,ivec2(b,ra),0),y=texelFetch(uRows,ivec2(b+1,ra),0),z=texelFetch(uRows,ivec2(b+2,ra),0);
+    if(iRow.z>0.0){ x=mix(x,texelFetch(uRows,ivec2(b,rb),0),iRow.z); y=mix(y,texelFetch(uRows,ivec2(b+1,rb),0),iRow.z); z=mix(z,texelFetch(uRows,ivec2(b+2,rb),0),iRow.z); }
+    P+=w*vec3(dot(x,q),dot(y,q),dot(z,q)); N+=w*vec3(dot(x.xyz,n),dot(y.xyz,n),dot(z.xyz,n)); }
+  int k=int(ppart+0.5); if(uPart[k].z>2.5&&iHair.w>0.5) P=vec3(0.0,1.6,0.0);   // (the hair tucked away under a helm: its corners all in one place)
+  p=iPos.xyz+cwTurn(iTurn,P*iPos.w); n=cwTurn(iTurn,normalize(N)); }
+`, CROWD_LOOK=`{ int k=int(ppart+0.5); vec4 c=uPart[k]; float al=iRow.w; vCwUv=uv+uAlt*al; vCwTint=c.z<0.5?uBase[k]:c.z<1.5?iCoat.rgb:c.z<2.5?iSkin.rgb:iHair.rgb; vCwMark=vec3(al>0.5?c.y:c.x,iCoat.w,iSkin.w); }`;
+function crowdMat(S,sh){ const m=toonMat({side:THREE.DoubleSide,shadowSide:THREE.BackSide}); m.customProgramCacheKey=()=>'crowd';
+  m.onBeforeCompile=s=>{ clayShader(s); roomShader(s); Object.assign(s.uniforms,{uRows:{value:S.tex},uArr:{value:sh.tex},uPart:{value:sh.part},uBase:{value:sh.base},uAlt:{value:sh.alt}});
+    s.vertexShader=CROWD_VS+s.vertexShader.replace('#include <beginnormal_vertex>','vec3 cwP=position,objectNormal=normal; cwPose(cwP,objectNormal);').replace('#include <begin_vertex>','vec3 transformed=cwP;\n'+CROWD_LOOK);
+    s.fragmentShader='precision highp sampler2DArray;\nuniform sampler2DArray uArr;\nvarying vec2 vCwUv;\nflat varying vec3 vCwTint;\nflat varying vec3 vCwMark;\n'+pplPlain(s.fragmentShader)
+      .replace('#include <map_fragment>','{ vec4 tc=texture(uArr,vec3(vCwUv,max(vCwMark.x,0.0))); if(vCwMark.x<0.0) tc=vec4(1.0); diffuseColor.rgb*=vCwTint*tc.rgb; diffuseColor.a=vCwMark.z; }')
+      .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight=mix(outgoingLight,vec3(1.0),vCwMark.y); gl_FragColor = vec4( outgoingLight, diffuseColor.a );'); };
+  return m; }
+function crowdDepth(S,sh){ const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}); m.customProgramCacheKey=()=>'crowdDepth';
+  m.onBeforeCompile=s=>{ Object.assign(s.uniforms,{uRows:{value:S.tex},uPart:{value:sh.part},uBase:{value:sh.base},uAlt:{value:sh.alt}});
+    s.vertexShader=CROWD_VS+s.vertexShader.replace('#include <begin_vertex>','vec3 cwP=position,cwN=normal; cwPose(cwP,cwN); vec3 transformed=cwP;'); };
+  return m; }
+// under the roof of the home you are in, people and what they carry stand in the room's light, as its walls and its furniture
+// do (cutShader, furnShader): no cloud's shadow, three fifths of the open sky, and the room's own warmth
+function roomShader(sh){ sh.uniforms.uCut=SEE.cut; sh.uniforms.uHouse=SEE.house; sh.uniforms.uHouseH=SEE.houseH; sh.uniforms.uWing=SEE.wing; sh.uniforms.uFill=SEE.fill;
+  sh.fragmentShader='uniform float uCut;\nuniform vec4 uHouse;\nuniform vec2 uHouseH;\nuniform vec4 uWing;\nuniform vec3 uFill;\nfloat rmIn=0.0;\n'+sh.fragmentShader
+    .replace('void main() {','void main() {\nif(uCut>0.5){ vec2 dl=vClayP.xz-uHouse.xy, hl=vec2(dl.x*uHouse.z-dl.y*uHouse.w,dl.x*uHouse.w+dl.y*uHouse.z), he=abs(hl)-uHouseH, we=abs(hl-uWing.xy)-uWing.zw; if(max(he.x,he.y)<-0.1||(uWing.z>0.0&&max(we.x,we.y)<-0.1)){ rmIn=1.0; clayIndoor=1.0; } }')
+    .replace('#include <lights_fragment_end>','irradiance*=mix(1.0,vClayN.y>0.75?0.8:0.62,rmIn);\n#include <lights_fragment_end>')
+    .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight+=diffuseColor.rgb*uFill*rmIn;\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );'); }
+// (the clay's mottling is laid out in the world: on someone walking it crawled over their clothes and face)
+function pplPlain(f){ return f.replace('if(vSurf<0.5){ float pv=','if(false){ float pv='); }
+// a shape's corners for the graphics card, with room for `cap` people
+function crowdSet(S,body,geo,sh,cap,shadow){
+  const g=new THREE.InstancedBufferGeometry(); for(const k of ['position','normal','uv','skinIndex','skinWeight','ppart']) g.setAttribute(k,geo.attributes[k]); g.setIndex(geo.index);
+  const a=new Float32Array(cap*CROWD.N), ib=new THREE.InstancedInterleavedBuffer(a,CROWD.N); ib.setUsage(THREE.DynamicDrawUsage);
+  ['iPos','iTurn','iRow','iCoat','iSkin','iHair'].forEach((k,i)=>g.setAttribute(k,new THREE.InterleavedBufferAttribute(ib,4,i*4)));
+  g.instanceCount=0; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e9);
+  const mesh=new THREE.Mesh(g,crowdMat(S,sh)); mesh.frustumCulled=false; mesh.matrixAutoUpdate=false; mesh.receiveShadow=true; mesh.castShadow=!!shadow; mesh.visible=false; mesh.userData.crowd=true;
+  if(shadow) mesh.customDepthMaterial=crowdDepth(S,sh);
+  scene.add(mesh); return {body,S,mesh,g,ib,a,cap,n:0}; }
+function crowdFar(B,q){ const b64=(s,T)=>pplB64(s,T), v=b64(q.v,Uint16Array), u=b64(q.u,Uint16Array), n=q.n, G=B.geo.attributes, g=new THREE.BufferGeometry();
+  const take=(k,T,w,norm)=>{ const s=G[k].array, o=new T(n*w); for(let i=0;i<n;i++) for(let c=0;c<w;c++) o[i*w+c]=s[v[i]*w+c]; g.setAttribute(k,new THREE.BufferAttribute(o,w,norm)); };
+  take('position',Float32Array,3); if(q.m) g.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(b64(q.m,Int8Array),x=>x/127),3)); else take('normal',Float32Array,3);   // (a plain shape's corners look the way all of the body near them does)
+  take('skinIndex',Uint8Array,4); take('skinWeight',Uint8Array,4,true);
+  const uv=new Float32Array(n*2); for(let i=0;i<n*2;i++) uv[i]=u[i]/65535; g.setAttribute('uv',new THREE.BufferAttribute(uv,2)); g.setAttribute('ppart',new THREE.BufferAttribute(b64(q.p,Uint8Array),1)); g.setIndex(new THREE.BufferAttribute(b64(q.x,Uint16Array),1)); return g; }
+// all of it made ready, behind the loading card, once the people's pictures are layers of one (pplArrBuild)
+function crowdInit(){ const C=CROWD; if(C.ok||!C.on||!C.img||!C.shapes||!pplArrBuild()) return C.ok;
+  { const S=512, d=new Uint8Array(S*S*8), cv=document.createElement('canvas'); cv.width=cv.height=S; const g=cv.getContext('2d',{willReadFrequently:true});
+    for(let i=0;i<2;i++){ g.clearRect(0,0,S,S); g.drawImage(C.img,S*i,0,S,S,0,0,S,S); d.set(g.getImageData(0,0,S,S).data,i*S*S*4); }
+    const A=C.tex=new THREE.DataTexture2DArray(d,S,S,2); A.format=THREE.RGBAFormat; A.type=THREE.UnsignedByteType; A.minFilter=THREE.LinearMipmapLinearFilter; A.magFilter=THREE.LinearFilter; A.generateMipmaps=true; A.wrapS=A.wrapT=THREE.ClampToEdgeWrapping; A.anisotropy=anisoK; A.needsUpdate=true; A.onUpdate=()=>{ A.image.data=null; }; }
+  for(const k of new Set(Object.values(CROWD_SK))) C.sk[k]=crowdMoves(k);
+  for(const body in CROWD_SK){ const B=PEOPLE.bodies[body], S=C.sk[CROWD_SK[body]], Q=C.shapes[body]; if(!B||!Q||B.noArr||!B.lod||B.lod.length<2) return false;
+    const coat=body==='soldier_m'?/Ranger/:/Ranger|Peasant/, kind=k=>coat.test(k)?1:/Hair/.test(k)?3:/Regular_|Superhero_/.test(k)?2:0;
+    const base=[], part=(lay)=>{ const o=[]; for(let i=0;i<8;i++){ const g=B.groups[i]; const [a,b]=g?lay(i):[0,0]; o.push(new THREE.Vector4(a,b,g?kind(g.k):0,0)); } return o; };
+    for(let i=0;i<8;i++) base.push(new THREE.Color(B.groups[i]&&B.groups[i].tint||'#ffffff'));
+    const L=t=>{ const l=t?PPLA.layer.get(t):undefined; return l===undefined?-1:l; }, e={body,L:[]};
+    e.L.push(crowdSet(S,body,B.lod[1],{tex:PPLA.tex,part:part(i=>[L(B.texs[i]),L(B.alt[i]||B.texs[i])]),base,alt:new THREE.Vector2(0,0)},128));
+    Q.forEach((q,i)=>{ const at=q.a||[0,0,q.l]; e.L.push(crowdSet(S,body,crowdFar(B,q),{tex:C.tex,part:part(()=>[q.l,at[2]]),base,alt:new THREE.Vector2(at[0],at[1])},i?1200:512)); });
+    e.sh=crowdSet(S,body,e.L[1].g,{tex:C.tex,part:part(()=>[0,0]),base,alt:new THREE.Vector2(0,0)},700,true); C.shadow.push(e.sh); C.set[body]=e; }
+  C.img=C.shapes=null; return C.ok=true; }
+
+// ---- who, where, doing what ----
+// what someone is doing, as animModel tells it for the nearest: the clip and how fast it runs, by how fast they really go
+const CW_G={c:'Idle_Loop',ts:1,work:null};
+function crowdWant(m,spd){ const R=m.rig, o=CW_G; o.c='Idle_Loop'; o.ts=1; const j=m.working&&m.job&&m.job.type, work=o.work=j==='farm'?'Farm_Harvest':j==='lumber'||j==='mine'?'TreeChopping_Loop':null;
+  if(R.sitting) o.c='Sitting_Idle_Loop';
+  else if(m.onLad&&m.onLad.k){ o.c='ClimbUp_1m'; o.ts=m.moving?1.333:0; }
+  else if(work&&!(m.moving&&spd>0.35)) o.c=work;
+  else if(m.moving&&spd>0.35){ let g=PPL_GAIT[0]; if(spd>2.6) g=PPL_GAIT[1]; if(spd>4.2||(m.speedNow||0)>4) g=PPL_GAIT[2]; o.c=g[0]; o.ts=clamp(spd/g[1],0.6,1.9); }
+  return o; }
+const crowdOne=m=>m.cw||(m.cw={clip:null,t:0,prev:null,pt:0,w:0,spd:0,lx:undefined,lz:0,sw:0,st:-1,sk:0,hit:'Sword_Regular_A',tip:0,L:1,f:-9,sf:-9,S:null,a:0,b:0,k:0,e:null,i:0});
+function crowdStep(m,dt){ const R=m.rig, C=CROWD, W=crowdOne(m);
+  const x=R.g.position.x, z=R.g.position.z; if(W.lx!==undefined&&C.f-W.sf<3&&dt>0){ const v=Math.hypot(x-W.lx,z-W.lz)/dt; W.spd=lerp(W.spd,Math.min(v,12),Math.min(1,dt*4)); } W.lx=x; W.lz=z; W.sf=C.f;
+  const want=crowdWant(m,W.spd), S=C.sk[CROWD_SK[(R.pl||pplAdopt(m)).key]], held=armWant(want.c,m,dt); W.S=S; if(S.clip[held]) want.c=held;
+  if(want.c!==W.clip){ const on=armGait(W.clip)===armGait(want.c); if(W.clip){ W.prev=W.clip; W.pt=W.t; W.w=1; } W.clip=want.c; W.t=on?W.pt:W.prev?0:(m.id||0)*0.37%S.clip[want.c].d; }   // (nobody in step with their neighbour)
+  const c=S.clip[W.clip]; W.t+=dt*want.ts; if(W.t>=c.d) W.t%=c.d; if(W.w>0){ W.w-=dt*5; W.pt=(W.pt+dt)%S.clip[W.prev].d; if(W.w<=0){ W.w=0; W.prev=null; } }
+  if(m.swing>0&&!(W.sw>0)&&!(want.work&&W.clip===want.work)){ W.st=0; const h=armHit(m); W.hit=S.clip[h]?h:'Sword_Regular_A'; } W.sw=m.swing; const hit=S.clip[W.hit];
+  if(W.st>=0){ W.st+=dt*hit.d/(ARM_SPAN[W.hit]||0.4); if(W.st<hit.d) W.sk=Math.min(1,W.sk+dt*14); else { W.sk-=dt*7; if(W.sk<=0){ W.sk=0; W.st=-1; } } }
+  const tip=m.onLad&&m.onLad.k&&m.onLad.ln||0; W.tip=lerp(W.tip,tip,Math.min(1,dt*9)); if(!tip&&Math.abs(W.tip)<0.003) W.tip=0;
+  // the two rows and how much of the second
+  const row=(c,t)=>c.s+Math.min(c.n-1,Math.round(t*c.r)); let a=0, b=0, k=0;
+  if(W.st>=0&&W.sk>0){ a=row(c,W.t); b=row(hit,Math.min(W.st,hit.d)); k=W.sk; } else if(W.w>0){ a=row(S.clip[W.prev],W.pt); b=row(c,W.t); k=1-W.w; }
+  else { const f=Math.min(c.n-1,W.t*c.r), i=Math.floor(f); a=c.s+i; b=c.s+Math.min(c.n-1,i+1); k=f-i; }
+  W.a=a; W.b=b; W.k=k; return W; }
+// lent a figure of their own, or giving it back, they go on from where they were in their stride
+function crowdGive(M,m){ const W=m.cw, C=CROWD; if(!C.ok||!W||!W.clip||C.f-W.sf>3) return; M.mixer.stopAllAction(); M.prev=M.shot=null; M.prevW=M.shotW=M.land=0;
+  const run=(n,t)=>{ const a=M.acts[n]||(M.acts[n]=M.mixer.clipAction(PEOPLE.clips[n])); a.reset(); a.play(); a.time=t; return a; };
+  M.baseA=run(W.clip,W.t); M.base=W.clip; M.spd=W.spd; if(W.prev&&W.w>0){ M.prev=run(W.prev,W.pt); M.prevW=W.w; }
+  if(W.st>=0){ const n=W.hit, d=PEOPLE.clips[n].duration, a=run(n,Math.min(W.st,d)); a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.timeScale=d/(ARM_SPAN[n]||0.4); M.shot=a; M.shotW=W.sk; M.sw=m.swing; } }
+function crowdBack(M,m){ if(!CROWD.ok||!M.base||!M.baseA||!m.rig) return; const W=crowdOne(m), p=m.rig.g.position; W.clip=M.base; W.t=M.baseA.time; W.spd=M.spd; W.lx=p.x; W.lz=p.z; W.sf=CROWD.f; W.sw=m.swing; W.L=0;
+  W.prev=M.prev&&M.prevW>0?M.prev.getClip().name:null; W.pt=W.prev?M.prev.time:0; W.w=W.prev?M.prevW:0;
+  const s=M.shot&&M.shotW>0?M.shot.getClip().name:null, on=s&&/^(Sword|Spear|Bow)/.test(s); W.st=on?M.shot.time:-1; W.sk=on?M.shotW:0; if(on) W.hit=s; }
+// (someone who starts before the art has come, or before the people's pictures are read, gets the crowd as soon as it is there)
+function crowdBegin(){ const C=CROWD; if(!C.ok&&C.on&&C.img&&C.shapes&&--C.wait<=0){ C.wait=20; try{ crowdInit(); }catch(e){ C.on=false; console.error(e); } }
+  if(!C.ok||!C.on) return false; C.f++; C.n=0; C.list.length=0; for(const k in C.set){ const e=C.set[k]; for(const q of e.L) q.n=0; e.sh.n=0; }
+  C.vp=(POST.on&&POST.H?POST.H:renderer.domElement.height)*camera.zoom/(2*Math.tan(camera.fov*Math.PI/360));
+  return true; }
+function crowdPut(e,m,W,L){ if(e.n>=e.cap) return false; const a=e.a, i=e.n*CROWD.N, p=m.rig.g.position, f=m.rig.g.rotation.y/2, t=W.tip/2, cy=Math.cos(f), sy=Math.sin(f), cx=Math.cos(t), sx=Math.sin(t);
+  a[i]=p.x; a[i+1]=p.y; a[i+2]=p.z; a[i+3]=L.sc; a[i+4]=cy*sx; a[i+5]=sy*cx; a[i+6]=-sy*sx; a[i+7]=cy*cx; a[i+8]=W.a; a[i+9]=W.b; a[i+10]=W.k; a[i+11]=L.alt?1:0;
+  a[i+12]=L.coat.r; a[i+13]=L.coat.g; a[i+14]=L.coat.b; a[i+15]=m.hurt>0?1:0; a[i+16]=L.skinT.r; a[i+17]=L.skinT.g; a[i+18]=L.skinT.b; a[i+19]=m.moving||m.swing>0||W.w>0||W.st>=0?0:1; a[i+20]=L.hairT.r; a[i+21]=L.hairT.g; a[i+22]=L.hairT.b; a[i+23]=L.helm||L.hood?1:0;
+  e.n++; return true; }
+// one person, where their own figure was put this frame: into the picture if they are in view, at the simplest shape whose
+// error is under a pixel there (a twentieth of leeway, so one at the edge does not flicker), and into the shadow picture if they cast one
+function crowdAdd(m,dt){ const C=CROWD, R=m.rig, L=R.pl||pplAdopt(m), E=C.set[L.key]; if(!E) return false; const W=crowdStep(m,dt), p=R.g.position, cp=camera.position;
+  const dx=p.x-cp.x, dy=p.y+1.1-cp.y, dz=p.z-cp.z, d=Math.sqrt(dx*dx+dy*dy+dz*dz); W.f=-9; C.sp.center.set(p.x,p.y+1,p.z);
+  if(d>1.35&&frustum.intersectsSphere(C.sp)){ const px=C.vp/d, a=px<C.px[0]?px<C.px[1]?2:1:0; let l=W.L; if(a>l) l=px<C.px[a-1]*0.95?a:Math.max(l,a-1); else if(a<l) l=px>C.px[a]*1.05?a:Math.min(l,a+1); W.L=l;
+    for(let q=l;q<3;q++) if(crowdPut(E.L[q],m,W,L)){ W.f=C.f; W.e=E.L[q]; W.i=E.L[q].n-1; C.n++; break; } }
+  if(R.sh!==false) crowdPut(E.sh,m,W,L); else if(W.f!==C.f) return true;
+  C.list.push(m); return true; }
+function crowdSend(){ const C=CROWD, one=e=>{ if(C.warm&&!e.n){ e.a.fill(0,0,C.N); e.a[7]=1; e.n=1; }   // (behind the loading card every shape is drawn once, of someone no size at all: its shaders and pictures are ready)
+     e.g.instanceCount=e.n; if(e.n){ e.ib.updateRange.offset=0; e.ib.updateRange.count=e.n*C.N; e.ib.needsUpdate=true; } }; for(const k in C.set){ const e=C.set[k]; for(const q of e.L){ one(q); q.mesh.visible=q.n>0; } one(e.sh); } }
+// (their shadows are drawn in the shadow picture alone, a body in one draw)
+{ const SM=renderer.shadowMap, R4=SM.render; SM.render=function(l,s,c){ const S=CROWD.shadow; for(const e of S) if(e.n&&e.mesh.castShadow) e.mesh.visible=true; try{ return R4.call(this,l,s,c); } finally{ for(const e of S) e.mesh.visible=false; } }; }
+
+// ---- what they carry ----
+// (each thing with the shape it is drawn as, its place in the hand, and far off a plainer one)
+const _cwP=new THREE.Matrix4(), _cwB=new THREE.Matrix4(), _cwH=new THREE.Matrix4(), _cwX=new THREE.Matrix4(), _cwQ=new THREE.Quaternion(), _cwS=new THREE.Vector3(), _cwT=new THREE.Matrix4(), CROWD_BOW=[];
+function crowdLow(x){ const f=x.geometry.userData.low; if(!f) return x; const lo=new THREE.Mesh(f(),x.material); lo.castShadow=x.castShadow; lo.receiveShadow=x.receiveShadow; return lo; }
+function crowdKit(m){ const G=pplGear(m), K=m.ck; if(K&&K.G===G&&K.tool===m.toolMesh) return K; const o={G,tool:m.toolMesh,L:[]};
+  const add=(bone,x,q,up)=>{ const a=x.rotation.x; if(q.hang&&!up) x.quaternion.identity(); if(q.rest!==undefined&&!up) x.rotation.x=0; x.updateMatrix(); if(x.rotation.x!==a) x.rotation.x=a; const M=up?up.clone().multiply(x.matrix):x.matrix.clone(), k=gearKind(x); if(k) o.L.push({bone,x,k,M,lo:crowdLow(x),rest:q.rest,bow:q.bow,hang:q.hang}); else for(const c of x.children) add(bone,c,q,M); };
+  for(const q of G) add(q.bone==='handL'||q.bone==='spine'||q.bone==='head'?q.bone:'handR',q.mesh,q); if(m.toolMesh) add('handR',m.toolMesh,m.toolMesh.userData); return m.ck=o; }
+function crowdThings(){ const C=CROWD;
+  for(const m of C.list){ const K=crowdKit(m); if(!K.L.length) continue; const W=m.cw, L=m.rig.pl, p=m.rig.g.position, f=m.rig.g.rotation.y/2, t=W.tip/2, cy=Math.cos(f), sy=Math.sin(f), cx=Math.cos(t), sx=Math.sin(t);
+    _cwP.compose(p,_cwQ.set(cy*sx,sy*cx,-sy*sx,cy*cx),_cwS.set(L.sc,L.sc,L.sc)); let was=null;
+    for(const q of K.L){ if(q.bone!==was){ was=q.bone; const H=W.S.hold[was]; crowdBone(W.S,W.a,W.b,W.k,H.b,_cwB).premultiply(_cwP).multiply(H.M).scale(_cwS.set(1/0.92,1/0.92,1/0.92)); }   // (what they carry is their size, as makeModelRig's hands have it)
+      let B=_cwB; if(q.hang){ const h=_cwH.copy(_cwP).scale(_cwS).elements, b=_cwB.elements; h[12]=b[12]; h[13]=b[13]; h[14]=b[14]; B=_cwH; }   // (by its handle, straight down)
+      _cwT.multiplyMatrices(B,q.M); if(q.rest!==undefined) _cwT.multiply(_cwX.makeRotationX(armMix(q.rest,W.clip,W.prev,W.w,W.st>=0?W.sk:0)));
+      let x=q.x, lo=q.lo; if(q.bow){ const d=armDraw(W.clip,W.st>=0?W.hit:null,W.st), e=CROWD_BOW[d]||(CROWD_BOW[d]=(x=>[x,crowdLow(x)])(armMesh('bow'+d))); x=e[0]; lo=e[1]; }
+      gearAdd(W.L>0?lo:x,q.k,_cwT); } } }
 // the scarf and cape of whoever you serve
 function setRigColors(R,fid){
   const c=fid?facById[fid].color:'#d8ae57';
@@ -11547,11 +11986,7 @@ function makePlayer(x,z){
   player={x,z,y:groundAt(x,z),vy:0,face:0,hp:100,food:85,warm:100,alive:true,fac:null,sel:0,cd:0,swing:0,grounded:true,hurt:0,cause:'',build:null,walk:0,r:0.42,dig:'dig',runDist:0};
   player.rig=pplPlayerRig(MY_ID)||makeRig({tunic:'#b5533c',sleeve:'#cdb68c',collar:'#efe6d0',legs:'#3f4a68',boots:'#4a3222',belt:'#3a2a1c',hair:'#5a3d26',scarf:'#d8ae57',hairStyle:'short',beard:false,build:1});   // (v117) the hero wears a colour nothing else does: a madder tunic, pale sleeves, a mustard scarf (was dark brown on near-black)
   player.tools={};
-  for(const t of ['hatchet','pickaxe','sword','shovel']){ const m=new THREE.Mesh(RG[t],vcMat); m.visible=false; m.castShadow=true; m.rotation.x=0; player.rig.handR.add(m); player.tools[t]=m; }
-  // (v156, the critic: "at rest the axe hangs blade-down by the knee") in an artist-made hand the tools are carried:
-  // an axe or a pick upright, its head by the shoulder; a sword or a shovel point down by the leg (in this hand's frame
-  // a turn the one way lifts the point, the other way lowers it)
-  if(player.rig.model) for(const t in player.tools) player.tools[t].rotation.x={hatchet:-1.6,pickaxe:-1.6,sword:1.3,shovel:1.2}[t]||0;
+  for(const t of ['hatchet','pickaxe','sword','shovel']){ const m=armMesh(t); m.visible=false; player.rig.handR.add(m); player.tools[t]=m; }
   // the paraglider's canopy, shown only in flight
   const gl=new THREE.Mesh(gliderGeo(),toonMat({vertexColors:true,side:THREE.DoubleSide})); gl.visible=false; gl.castShadow=true; player.rig.g.add(gl); player.rig.glider=gl;
   cam.yaw=Math.atan2(-x,-z)+Math.PI; cam.pitch=0.32; cam.dist=8;
@@ -11755,12 +12190,12 @@ function spawnUnit(kind,fid,x,z,role,extra){
   const f=facById[fid]; let rig, hp=60;
   if(kind==='soldier'){ const ar=extra&&extra.archer, el=extra&&extra.elite, S=styleOf(fid), parts=[];
     // bow and quiver, or spear (sword for the elite) and a shield in the kingdom's colour
-    if(ar){ parts.push({bone:'handL',g:bowGeo(),c:'#6b4f37',m:MX(0,0,0.05,1,1,1,0,Math.PI/2,0)}); parts.push({bone:'spine',g:uBox(),c:'#5a4030',m:MX(0.1,0.28,-0.2,0.14,0.5,0.14,0,0,0.3)}); }
+    if(ar) parts.push(armPart('handL','bow'),armPart('spine','quiver'));
     // (v177) the king's guard carries spears, one carry for the whole ring
-    else { const sw=el&&!(extra&&extra.kg); parts.push({bone:'handR',g:sw?RG.sword:RG.spear,c:null,m:MX(0,0,0,1)}); parts.push({bone:'handL',g:RG.shield,c:S.a,slot:'shield',m:MX(-0.1,0.12,0.08,el?1.15:1)}); }
+    else { const sw=el&&!(extra&&extra.kg); parts.push(armPart('handR',sw?'sword':'spear')); parts.push({bone:'handL',g:uBox(),c:S.a,slot:'shield',m:MX(0,0,0,el?1.08:1)}); }
     rig=pplRig('soldier',fid,Object.assign(soldierLook(fid,el),{skin:SKIN[(Math.random()*SKIN.length)|0],parts})); hp=el?180:ar?55:90; }
   else if(kind==='villager'){ rig=pplRig('villager',fid,Object.assign(folkLook(fid),{skin:SKIN[(Math.random()*SKIN.length)|0],hair:HAIR[(Math.random()*HAIR.length)|0],pack:!!(extra&&extra.pack)})); hp=35; }
-  else { const S=styleOf(fid); rig=pplRig('king',fid,{tunic:S.a,sleeve:S.b,robe:S.a,collar:S.t,belt:S.t,legs:S.legs,cape:S.b,crown:true,scale:1.12,skin:SKIN[(Math.random()*SKIN.length)|0],hair:'#8a8a86',hairStyle:'short',beard:true,parts:[{bone:'handR',g:RG.sword,c:null,m:MX(0,0,0,1)}]}); hp=700; }
+  else { const S=styleOf(fid); rig=pplRig('king',fid,{tunic:S.a,sleeve:S.b,robe:S.a,collar:S.t,belt:S.t,legs:S.legs,cape:S.b,crown:true,scale:1.12,skin:SKIN[(Math.random()*SKIN.length)|0],hair:'#8a8a86',hairStyle:'short',beard:true,parts:[armPart('handR','kingsword')]}); hp=700; }
   const m=Object.assign({kind,fac:fid,x,z,y:groundAt(x,z),face:rand(0,6.28),hp,maxHp:hp,r:0.42,role:role||'patrol',roll:Math.random(),think:Math.random(),atk:0,goal:null,stuck:0,rig,walk:0,hurt:0,swing:0,moving:false},extra||{});
   if(m.hp>m.maxHp) m.hp=m.maxHp;
   if(kind==='soldier'){ const k=armsOf(fid).hp; if(k!==1){ m.maxHp=Math.round(hp*k); m.hp=m.maxHp; } }   // (edits139) every realm's soldiers as tough as its arms
@@ -14497,7 +14932,7 @@ const facVillagers=fid=>mobs.filter(m=>m.kind==='villager'&&!m.dead&&m.fac===fid
 const myWorks=()=>player&&player.fac&&playerRules()?facWorks(player.fac):[];
 const myVillagers=()=>mobs.filter(m=>m.kind==='villager'&&!m.dead&&m.fac===player.fac);
 const hasWork=t=>myWorks().some(s=>s.type===t);
-const JOB_TOOL={lumber:'hatchet',mine:'pickaxe',cavemine:'pickaxe',claypit:'pickaxe',farm:'hatchet'};
+const JOB_TOOL={lumber:'axe',mine:'ipick',cavemine:'ipick',claypit:'shovel',farm:'sickle'};
 // every realm's villagers take open jobs at that realm's workplaces
 function jobsTick(){
   for(const F of factions) if(!F.fallen) assignJobs(F.id);
@@ -14507,7 +14942,7 @@ function assignJobs(fid){
   const works=facWorks(fid), own=humanRealm(facById[fid]), slots=s=>WORK.find(w=>w.id===s.type).slots;
   for(const s of works) s.workers=(s.workers||[]).filter(m=>!m.dead&&m.job===s&&m.fac===s.fac);
   const free=m=>{ m.job=null; if(m.toolMesh){ if(m.toolMesh.parent) m.toolMesh.parent.remove(m.toolMesh); m.toolMesh=null; } };
-  const give=(m,s)=>{ m.job=s; s.workers.push(m); const tk=JOB_TOOL[s.type]; if(tk&&!m.toolMesh){ m.toolMesh=new THREE.Mesh(RG[tk],vcMat); (m.ppl?m.ppl.handR:m.rig.handR).add(m.toolMesh); } };
+  const give=(m,s)=>{ m.job=s; s.workers.push(m); const tk=JOB_TOOL[s.type]; if(tk&&!m.toolMesh){ m.toolMesh=armMesh(tk); (m.ppl?m.ppl.handR:m.rig.handR).add(m.toolMesh); } };
   for(const m of facVillagers(fid)){
     if(m.job&&(m.job.fac!==m.fac||structs.indexOf(m.job)<0)) free(m);
     if(m.job) continue;
@@ -20385,7 +20820,7 @@ function farFolk(){
   for(const m of mobs){
     const R=m.rig; if(m.dead||!R||!R.legL) continue;
     const d=Math.abs(m.x-player.x)+Math.abs(m.z-player.z), vis=(!m.hidden||!!m.pose)&&d<(m.kind==='citizen'||m.kind==='villager'?80:130);
-    const dx=R.g.position.x-cx, dz=R.g.position.z-cz, far=vis&&R.far&&m.pose!=='sleep'&&dx*dx+dz*dz>F2&&n<FOLK_MAX;
+    const dx=R.g.position.x-cx, dz=R.g.position.z-cz, far=!(CROWD.ok&&CROWD.on)&&vis&&R.far&&m.pose!=='sleep'&&dx*dx+dz*dz>F2&&n<FOLK_MAX;
     const show=vis&&!far; if(R.g.visible!==show) R.g.visible=show;
     if(!far) continue;
     // only those in view take a copy
@@ -20862,12 +21297,13 @@ function render(dt){ rtMark(); introTick(dt);
     { const S=player.onLad&&player.onLad.k?player.onLad:null; R.climbV=S?Math.hypot(player.vx,player.vz)*S.sl:undefined; R.climbLean=S?S.ln:undefined; }   // (edits124)
     animRig(R,player.walk,player.moving&&(player.grounded||player.swimming||!!R.air),player.swing,player.climbing,dt,player.swimming,(keys.ShiftLeft||keys.ShiftRight)&&player.moving);
     const tool=curTool(); for(const k in player.tools) player.tools[k].visible=k===tool&&!player.build&&!player.swimming;
+    armTools(player.tools,R);
     if(player.tools.pickaxe){ const pg=(inv.pickaxe||0)>=2?RG.ipick:RG.pickaxe; if(player.tools.pickaxe.geometry!==pg) player.tools.pickaxe.geometry=pg; }
     if(player.dash>0||player.leanK>0.01){ const on=player.dash>0?1:0; player.leanK=(player.leanK||0)+(on-(player.leanK||0))*Math.min(1,dt*18); R.g.rotation.order='YXZ'; R.g.rotation.x=(player.dashBack?-0.34:0.5)*player.leanK; R.g.position.y-=0.12*player.leanK; } else if(R.g.rotation.x!==0){ R.g.rotation.x=0; player.leanK=0; }
     rigFlash(R,player.hurt>0.23);   // (v178) the white of a blow for its first eighth of a second, not a third
   }
   pplPick(dt);   // (v148) the nearest townsfolk get the artist-made figures
-  vculFrame();
+  vculFrame(); const cwOn=crowdBegin(); RIGW.n=0;
   for(const m of mobs){
     if(m.dead) continue;
     const R=m.rig; R.g.position.set(m.x,m.y,m.z);
@@ -20878,8 +21314,9 @@ function render(dt){ rtMark(); introTick(dt);
       // (edits99) hidden for the frame if it wears a model or neither it nor its shadow can reach the view (farFolk shows it
       // afresh each frame of play, before the models are picked and the soft patches laid; off play nothing is hidden so)
       if(R.vc){ R.vc=0; if(!player) R.g.visible=true; }
-      if(player&&VCUL.on&&R.g.visible&&!R.model){ const v=m.ppl?2:vculOut(R)?1:0; if(v){ R.vc=v; R.g.visible=false; VCUL.n++; } }
+      if(player&&VCUL.on&&R.g.visible&&!R.model){ const v=m.ppl?2:vculOut(R)?1:cwOn&&m.pose!=='sleep'?3:0; if(v){ R.vc=v; R.g.visible=false; VCUL.n++; } }
       const cl=!!(m.onLad&&m.onLad.k); R.climbV=cl?(m.moving?2:0):undefined; R.climbLean=cl?m.onLad.ln:undefined;   // (edits124)
+      if(R.vc===3) crowdAdd(m,dt); else if(R.later&&R.g.visible&&!m.ppl&&(!cwOn||RIGW.n++<2)) rigWhole(R);
       if(R.g.visible||R.model) animRig(R,m.walk*0.55,m.moving,m.swing,cl,dt,false,(m.speedNow||0)>4); else rigEase(R,m.moving,dt,(m.speedNow||0)>4);
       rigFlash(R,m.hurt>0);
       if(m.ppl) pplFollow(m,dt);
@@ -20888,6 +21325,7 @@ function render(dt){ rtMark(); introTick(dt);
     else if(R.dragon){ R.mov=true; animDragon(R,m,dt); }
     else { R.mov=!!m.moving||m.swing>0; if(!beastStep(R,m,dt)){ animAnimal(R,m,dt); rigFlash(R,m.hurt>0); } if(R.wheels) for(const w of R.wheels) w.rotation.x=-m.walk*2.4; }
   }
+  if(cwOn) crowdSend();
   beastsTick(dt); rtMark('characters'); mpRender(dt);
   updateBirds(running&&!paused?dt:dt*0.3,t);
   // placement preview
@@ -21122,7 +21560,7 @@ function makeAvatar(peer,uid){
   const key=uid||peer;
   const rig=pplPlayerRig(key)||makeRig({tunic:'#4d4238',legs:'#34343a',boots:'#241e1a',belt:'#2e2620',hair:HAIR[strHash(key)%HAIR.length],scarf:'#7a6a5a',skin:SKIN[strHash(key+'s')%SKIN.length],hairStyle:['short','long','bun','bald'][strHash(key+'h')%4],beard:strHash(key+'b')%3===0,build:1});
   const tools={};
-  for(const t of ['hatchet','pickaxe','sword','shovel']){ const m=new THREE.Mesh(RG[t],vcMat); m.visible=false; m.castShadow=true; if(rig.model) m.rotation.x={hatchet:-1.6,pickaxe:-1.6,sword:1.3,shovel:1.2}[t]||0; rig.handR.add(m); tools[t]=m; }
+  for(const t of ['hatchet','pickaxe','sword','shovel']){ const m=armMesh(t); m.visible=false; rig.handR.add(m); tools[t]=m; }
   rig.g.visible=false;
   return {isAvatar:true,peer,uid,x:0,y:-999,z:0,tx:0,ty:-999,tz:0,tface:0,faceS:0,fac:null,hp:100,alive:false,gone:false,r:0.42,walk:0,moving:false,swing:0,rig,tools,hurtT:0,tag:null,placed:false};
 }
@@ -21812,7 +22250,7 @@ function mpRender(dt){
     a.faceS=a.tfaceI!==undefined?angLerp(a.faceS,a.tfaceI,Math.min(1,dt*25)):angLerp(a.faceS,a.tface,dt*12); R.g.rotation.y=a.faceS;
     a.swing=Math.max(0,a.swing-dt/0.32); a.hurtT-=dt;
     animRig(R,a.walk,a.moving,a.swing,a.climb,dt,a.swim,a.sprint);
-    for(const k in a.tools) a.tools[k].visible=k===a.tool&&!a.swim;
+    for(const k in a.tools) a.tools[k].visible=k===a.tool&&!a.swim; armTools(a.tools,R);
     rigFlash(R,a.hurtT>0);
     // a name above their head
     if(!a.tag){ a.tag=document.createElement('div'); a.tag.className='tag'; $('tags').appendChild(a.tag); }
@@ -22533,7 +22971,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:153,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:155,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -22876,7 +23314,7 @@ function warmKinds(){
   const tex=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1); tex.needsUpdate=true;
   const L=[], mesh=m=>{ const o=new THREE.Mesh(g,m); L.push(o); return o; }, inst=m=>{ const o=new THREE.InstancedMesh(g,m,1); L.push(o); return o; };
   mesh(cityMat).customDepthMaterial=cityDepthMat; mesh(detailMat(1)).customDepthMaterial=cityDepthMat;
-  mesh(FARL.mat); mesh(wingMat); inst(wingMat); inst(rock23); inst(birdMat); inst(vcMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); inst(GEAR.colMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FOOT_MAT[0]); mesh(signPostMat); mesh(new THREE.MeshLambertMaterial({map:tex}));
+  mesh(FARL.mat); mesh(wingMat); inst(wingMat); inst(rock23); inst(birdMat); inst(vcMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); inst(gearColMov()).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FOOT_MAT[0]); mesh(signPostMat); mesh(new THREE.MeshLambertMaterial({map:tex}));
   mesh(ghostPool[0].mt); inst(capM23); inst(crysMat23[0]); mesh(pool23); mesh(toonMat({map:tex})); mesh(toonMat({side:THREE.DoubleSide}));   // (edits139) a War Room's map table
   if(FURN.mat){ inst(FURN.mat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FURN.wild[0]); }   // a home's furniture, a chest in the wild
   { const sg=g.clone(); sg.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Array(12).fill(0),4)); sg.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4));
@@ -22894,10 +23332,11 @@ function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.n
     for(const m of [fxCopy,fxAO,fxAOB,fxTAA,fxShow,fxDown,fxUp,fxAir,fxAirB,postFinal]){ postQuad.material=m; renderer.compile(postScene,postCam); }   // (edits67) every pass of the picture's development, whichever the drawing size uses now
     renderer.setRenderTarget(rt); if(pplInit()) for(const t of PPL_TEX.values()) if(t.version>0) renderer.initTexture(t);
     renderer.initTexture(FURN.col.value); renderer.initTexture(FURN.nrm.value); furnWarm(true);
+    try{ crowdInit(); }catch(e){ CROWD.on=false; console.error(e); } CROWD.warm=true; armWarm();
     if(pplArrBuild()){ renderer.initTexture(PPLA.tex); pplPicSwap(true); try{ renderer.compile(scene,camera); } finally{ pplPicUnswap(); } }
     render(0.001); render(0.001); }
   catch(e){ console.error(e); }
-  furnWarm(false); for(const o of kinds) scene.remove(o);
+  furnWarm(false); CROWD.warm=false; for(const o of kinds) scene.remove(o);
   qualStart();   // (edits88) a first visit's drawing size, timed here
   pinShaders(); PROF.warm=performance.now()-t0; }
 // (edits85) the game's first steps taken behind the loading card, and the thick grass round you grown whole there: each step as a
@@ -23545,7 +23984,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,dropOff,T,get last(){return report;}};
 })();
-window.realmstead={pouchFoot,townsAll,get SHOPS(){ return SHOPS; },SHOPM,SHOPR,shopList,shopBy,get FAR(){ return FAR; }, get LADS(){ return LADS; },FLOWM,get pouches(){ return colony?pouchList():[]; },POUCHRT,hurtPlayer,spawnAnimal,get floats(){ return floats.map(f=>f.t); },VCUL,vnormGen,renderFrame,rigMat,rigMov,vcMov,pplArrBuild,qualBench,qualityTick,GLT,glThin,get chunks(){ return chunks; },DECO,GLOD,get growQ(){ return growQ; },get growJob(){ return growJob; },get towerJobs(){ return towerJobs; },get signJob(){ return signJob; },signGen,CHW,farState:()=>{ const R=QUAL.lvl>=2?8:FARM.R, pcx=Math.floor(player.x/CHUNK), pcz=Math.floor(player.z/CHUNK); let pend=0, missing=0, far=0; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ if(x*x+z*z>R*R) continue; const c=chunks.get(ck(pcx+x,pcz+z)); if(c&&c.group) continue; if(!c||!c.farM){ missing++; continue; } far++; if(c.farM.pend) pend++; } return {R,pend,missing,far,q:FARM.q.length}; },PERF,applyQuality,spawnDragon,makeDragonRig,animDragon,DRAGON_FOLD,homeWall,surfOf,get bridges(){return BRIDGES;},waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,PPL_TONE,PPL_CLAY_H,PPL_FAR_H,PPL_POOL,SHP,PLOD,PPLA,GEAR,drawMap,sepPass,structPos,SPOS,pplLodTick,pplInit,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,hearthX,houseWalls,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={CROWD,pouchFoot,townsAll,get SHOPS(){ return SHOPS; },SHOPM,SHOPR,shopList,shopBy,get FAR(){ return FAR; }, get LADS(){ return LADS; },FLOWM,get pouches(){ return colony?pouchList():[]; },POUCHRT,hurtPlayer,spawnAnimal,get floats(){ return floats.map(f=>f.t); },VCUL,vnormGen,renderFrame,rigMat,rigMov,vcMov,pplArrBuild,qualBench,qualityTick,GLT,glThin,get chunks(){ return chunks; },DECO,GLOD,get growQ(){ return growQ; },get growJob(){ return growJob; },get towerJobs(){ return towerJobs; },get signJob(){ return signJob; },signGen,CHW,farState:()=>{ const R=QUAL.lvl>=2?8:FARM.R, pcx=Math.floor(player.x/CHUNK), pcz=Math.floor(player.z/CHUNK); let pend=0, missing=0, far=0; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ if(x*x+z*z>R*R) continue; const c=chunks.get(ck(pcx+x,pcz+z)); if(c&&c.group) continue; if(!c||!c.farM){ missing++; continue; } far++; if(c.farM.pend) pend++; } return {R,pend,missing,far,q:FARM.q.length}; },PERF,applyQuality,spawnDragon,makeDragonRig,animDragon,DRAGON_FOLD,homeWall,surfOf,get bridges(){return BRIDGES;},waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,PPL_TONE,PPL_CLAY_H,PPL_FAR_H,PPL_POOL,SHP,PLOD,PPLA,GEAR,drawMap,sepPass,structPos,SPOS,pplLodTick,pplInit,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,hearthX,houseWalls,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

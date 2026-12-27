@@ -52,7 +52,7 @@ before(async () => {
   await waitReady(page);
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, 4242);
   for (let i = 0; i < 120; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden))) break; await sleep(500); }
-  await sleep(1000); await page.evaluate(() => { realmstead.INTRO && (realmstead.INTRO.on = false); __pump(5); });
+  await sleep(1000); await page.evaluate(() => { realmstead.INTRO && (realmstead.INTRO.on = false); __pump(5); __E('armWarm')(); });   // (what a soldier wears and carries, made behind the loading card in play; pictures are off here)
   const s = await page.evaluate(() => { realmstead.forceRule(); return { x: realmstead.spawn.x, z: realmstead.spawn.z }; });
   T1 = await page.evaluate(`(${LIGHT})(${JSON.stringify({ x: s.x + 110, z: s.z + 40 })})`);
   F = await page.evaluate(() => { const R = realmstead, P = R.player;
