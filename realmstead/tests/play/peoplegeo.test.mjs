@@ -102,10 +102,10 @@ test('repainting one person leaves the others who share their shape as they were
   assert.equal(r.changedB, 0, 'the other is as it was');
 });
 
-test('a figure in a shape already made is made in a fraction of the time it takes afresh', { timeout: 120000 }, async () => {
+test('a figure in a shape already made is made in a fraction of the time it takes afresh', { timeout: 120000 }, async () => {   // (the mean of the quickest three quarters: the page's clock steps by a tenth of a millisecond, half of what one takes)
   const r = await page.evaluate(() => {
     const R = realmstead, P = R.player, f = R.factions.find(f => f.id !== P.fac && f.id !== 'outlaws' && !f.fallen).id;
-    const med = a => { a = a.slice().sort((x, y) => x - y); return +a[a.length >> 1].toFixed(3); }, run = n => { const k = window.__mr.length; for (let i = 0; i < n; i++) R.spawnUnit('soldier', f, P.x + 30 + i * 0.5, P.z + 50, 'patrol'); return window.__mr.slice(k).map(e => { const t = performance.now(); __E('rigWhole')(e.R); return e.ms + performance.now() - t; }); };   // (its body made too: play waits with that until the figure is to be drawn)
+    const med = a => { a = a.slice().sort((x, y) => x - y).slice(0, Math.ceil(a.length * 0.75)); return +(a.reduce((p, q) => p + q, 0) / a.length).toFixed(3); }, run = n => { const k = window.__mr.length; for (let i = 0; i < n; i++) R.spawnUnit('soldier', f, P.x + 30 + i * 0.5, P.z + 50, 'patrol'); return window.__mr.slice(k).map(e => { const t = performance.now(); __E('rigWhole')(e.R); return e.ms + performance.now() - t; }); };   // (its body made too: play waits with that until the figure is to be drawn)
     run(10); const kept = run(40);
     let fresh; try { try { __E('PGEO.off=true'); } catch (e) {} fresh = run(40); } finally { try { __E('PGEO.off=false'); } catch (e) {} }
     return { n: kept.length, kept: med(kept), fresh: med(fresh) };

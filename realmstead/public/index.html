@@ -2082,7 +2082,7 @@ vec3 vp(vec2 uv){ float z=lz(uv); return vec3((uv*2.0-1.0)/P.xy*z,-z); }
 void main(){ vec2 px=1.0/res, o0=sn(vUv-0.25*px); vec3 p=vp(o0); float z=-p.z; if(z>150.0){ gl_FragColor=vec4(1.0); return; }
  vec3 a=vp(sn(o0+vec2(px.x,0.0)))-p, b=p-vp(sn(o0-vec2(px.x,0.0))), c=vp(sn(o0+vec2(0.0,px.y)))-p, d=p-vp(sn(o0-vec2(0.0,px.y))); vec3 dx=abs(a.z)<abs(b.z)?a:b, dy=abs(c.z)<abs(d.z)?c:d, n=normalize(cross(dx,dy));
  float nz=(bay(gl_FragCoord.xy)+0.5)/16.0, R=1.5+z*0.018, rad=clamp(R*P.y*0.5/z,4.0*px.y,0.16), o=0.0;
- for(int i=0;i<12;i++){ float f=(float(i)+nz)/12.0, an=float(i)*2.399963+nz*6.2832; vec2 u=sn(o0+vec2(cos(an)*P.x/P.y,sin(an))*rad*(0.08+0.92*f*f)); vec3 q=vp(u)-p; float l=length(q)+1e-4; o+=max(0.0,dot(n,q)/l-0.1-0.004*z)*(1.0-smoothstep(R*0.4,R*1.6,l)); }
+ for(int i=0;i<12;i++){ float f=(float(i)+nz)/12.0, an=float(i)*2.399963+nz*6.2832; vec2 u=sn(o0+vec2(cos(an)*P.x/P.y,sin(an))*rad*(0.08+0.92*f*f)); vec3 q=vp(u)-p; float l=length(q)+1e-4; o+=max(0.0,dot(n,q)/l-0.1-0.004*z)*(1.0-smoothstep(R*0.4,R*1.6,l))*step(min(z*0.5,0.3),-q.z-p.z); }
  o*=2.6/12.0; gl_FragColor=vec4(mix(1.0-o/(1.0+0.9*o),1.0,smoothstep(80.0,150.0,z))); }`);
 const fxAOB=qmat({t:{value:null},tD:{value:null},P:PU,res:{value:new THREE.Vector2()}},LZ+`uniform sampler2D t; uniform vec2 res; varying vec2 vUv; void main(){ vec2 px=1.0/res, o0=vUv-0.25*px; float z=lz(o0), w0=1.0/z, l=1.0/lz(o0-vec2(px.x,0.0)), r=1.0/lz(o0+vec2(px.x,0.0)), d=1.0/lz(o0-vec2(0.0,px.y)), u=1.0/lz(o0+vec2(0.0,px.y)), a=0.0, w=0.0;
  vec2 g=vec2(abs(r-w0)<abs(w0-l)?r-w0:w0-l,abs(u-w0)<abs(w0-d)?u-w0:w0-d);
@@ -2094,16 +2094,16 @@ const fxAOB=qmat({t:{value:null},tD:{value:null},P:PU,res:{value:new THREE.Vecto
 // gathered picture's alpha keeps where such a thing was, three frames long. There this frame counts for most, laid out evenly (cs), not by nearness
 // k: this frame's share; 1, a fresh start (a jump of the view, a new size), takes the whole of it (the old gathering, and this one at first, kept two thirds
 // of what was there before: its limits were crossed)
-const fxTAA=qmat({t:{value:null},h:{value:null},tD:{value:null},P:PU,res:{value:new THREE.Vector2()},outR:{value:new THREE.Vector2()},iVP:{value:new THREE.Matrix4()},pVP:{value:new THREE.Matrix4()},jit:{value:new THREE.Vector2()},k:{value:0.1},still:{value:0},shP:{value:new THREE.Vector4(0,-1e4,0,0.45)},shD:{value:new THREE.Vector3(0,1,0)}},LZ+`uniform vec4 shP; uniform vec3 shD; uniform sampler2D t,h; uniform vec2 res,outR,jit; uniform mat4 iVP,pVP; uniform float k,still; varying vec2 vUv;
+const fxTAA=qmat({t:{value:null},h:{value:null},tD:{value:null},P:PU,res:{value:new THREE.Vector2()},outR:{value:new THREE.Vector2()},iVP:{value:new THREE.Matrix4()},pVP:{value:new THREE.Matrix4()},jit:{value:new THREE.Vector2()},k:{value:0.1},still:{value:0},lens:{value:1},lensV:{value:new THREE.Vector2()},shP:{value:new THREE.Vector4(0,-1e4,0,0.45)},shD:{value:new THREE.Vector3(0,1,0)}},LZ+`uniform vec4 shP; uniform vec3 shD; uniform sampler2D t,h; uniform vec2 res,outR,jit,lensV; uniform mat4 iVP,pVP; uniform float k,still,lens; varying vec2 vUv;
 vec3 hist(vec2 uv){ vec2 s=uv*outR, c=floor(s-0.5)+0.5, f=s-c, w0=f*(-0.5+f*(1.0-0.5*f)), w1=1.0+f*f*(-2.5+1.5*f), w2=f*(0.5+f*(2.0-1.5*f)), w3=f*f*(-0.5+0.5*f), w12=w1+w2; vec2 p0=(c-1.0)/outR, p3=(c+2.0)/outR, p12=(c+w2/w12)/outR;
  vec4 r=vec4(texture2D(h,vec2(p12.x,p0.y)).rgb,1.0)*w12.x*w0.y+vec4(texture2D(h,vec2(p0.x,p12.y)).rgb,1.0)*w0.x*w12.y+vec4(texture2D(h,p12).rgb,1.0)*w12.x*w12.y+vec4(texture2D(h,vec2(p3.x,p12.y)).rgb,1.0)*w3.x*w12.y+vec4(texture2D(h,vec2(p12.x,p3.y)).rgb,1.0)*w12.x*w3.y; return clamp(r.rgb/r.a,0.0,1.0); }
 void main(){ vec2 px=1.0/res, ip=vUv*res-jit, c0=floor(ip)+0.5, d0=c0-ip, rt=outR/res; vec3 m=vec3(0.0), v=vec3(0.0), c=vec3(0.0), cs=vec3(0.0); float zb=2.0, W=0.0, Ws=0.0, near=0.0, am=1.0, ab=1.0; vec2 cb=c0;
  for(int i=0;i<9;i++){ vec2 o=vec2(float(i)-floor(float(i)/3.0)*3.0-1.0,floor(float(i)/3.0)-1.0), at=(c0+o)*px, d=(d0+o)*rt; vec4 q4=texture2D(t,at); vec3 q=q4.rgb; m+=q; v+=q*q; float w=exp(-2.29*dot(d,d)), ws=exp(-2.29*dot(d0+o,d0+o)); near=max(near,w); w+=1e-5*ws; c+=q*w; W+=w; cs+=q*ws; Ws+=ws; am=min(am,q4.a); float z=texture2D(tD,at).x; if(z<zb){ zb=z; cb=c0+o; ab=q4.a; } }
  c/=W; cs/=Ws; m/=9.0; v=sqrt(max(v/9.0-m*m,0.0));
- vec4 wp=iVP*vec4(cb*px*2.0-1.0,zb*2.0-1.0,1.0); wp/=wp.w; vec4 pc=pVP*wp; float own=step(0.12,ab)*step(ab,0.5); vec2 vel=(pc.xy/pc.w*0.5+0.5-(cb+jit)*px)*(1.0-own), pu=vUv+vel; float in1=step(0.0,pu.x)*step(0.0,pu.y)*step(pu.x,1.0)*step(pu.y,1.0), mv=length(vel*outR);
+ vec4 wp=iVP*vec4(cb*px*2.0-1.0,zb*2.0-1.0,1.0); wp/=wp.w; vec4 pc=pVP*wp; float own=step(0.12,ab)*step(ab,0.5); vec2 vel=(pc.xy/pc.w*0.5+0.5-(cb+jit)*px)*(1.0-own)+lensV*step(0.3,ab)*step(ab,0.45), pu=vUv+vel; float in1=step(0.0,pu.x)*step(0.0,pu.y)*step(pu.x,1.0)*step(pu.y,1.0), mv=length(vel*outR);
  vec3 H=hist(pu), e=v*mix(1.25,1.75,still)+0.004, q=H-m; vec3 aq=abs(q/e); float mq=max(aq.x,max(aq.y,aq.z)); if(mq>1.0) H=mix(H,m+q/mq,mix(1.0,0.5,still));
  vec2 zx=shP.xz-wp.xz; float zt=dot(zx,shD.xz)/(dot(shD.xz,shD.xz)+1e-4), sh=step(0.0,zt)*smoothstep(shP.w*1.6,shP.w,length(zx-shD.xz*zt))*step(wp.y+shD.y*zt,shP.y+shP.w+1.95)*smoothstep(0.1,0.6,mv);
- float now=1.0-smoothstep(0.5,0.9,am), was=1.0-texture2D(h,pu).a, mo=max(now,was)*in1;
+ float now=(1.0-smoothstep(0.5,0.9,am))*(1.0-lens*step(0.3,am)*step(am,0.45)), was=1.0-texture2D(h,pu).a, mo=max(now,was)*in1;
  float b=k>0.9?1.0:mix(1.0,mix(mix(clamp(k+mv*0.004,k,0.35)*mix(0.12,1.0,near),0.6,sh),mix(0.75,0.55,own),mo),in1); if(k>0.9) was=0.0; gl_FragColor=vec4(mix(H,mix(c,cs,mo),b),1.0-max(now,was-0.34)); }`);
 // the gathered picture laid on the canvas, its edges crisped (never past what stands beside them), its tones broken up finer than the screen shows
 const fxShow=qmat({t:{value:null},px:{value:new THREE.Vector2()},k:{value:0.3},fr:{value:0}},`uniform sampler2D t; uniform vec2 px; uniform float k,fr; varying vec2 vUv;
@@ -2741,17 +2741,139 @@ function cutShader(sh){
   sh.uniforms.uCut=SEE.cut; sh.uniforms.uCutY=SEE.cutY; sh.uniforms.uHouse=SEE.house; sh.uniforms.uHouseH=SEE.houseH; sh.uniforms.uWing=SEE.wing; sh.uniforms.uShared=SEE.shared; sh.uniforms.uInner=SEE.inner; sh.uniforms.uCutN=SEE.cutN; sh.uniforms.uCutNY=SEE.cutNY; sh.uniforms.uFloorY=SEE.floorY; sh.uniforms.uBaseY=SEE.baseY; sh.uniforms.uFill=SEE.fill; sh.uniforms.uShade=SEE.shade;
   sh.vertexShader='varying float vHid;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHid=hid;');
   sh.fragmentShader='varying float vHid;\nuniform float uCut;\nuniform float uCutY;\nuniform vec4 uHouse;\nuniform vec2 uHouseH;\nuniform vec4 uWing;\nuniform float uShared;\nuniform float uInner;\nuniform vec3 uCutN;\nuniform vec3 uCutNY;\nuniform float uFloorY;\nuniform float uBaseY;\nuniform vec3 uFill;\nuniform float uShade;\nvec3 cutIn=vec3(0.0);\nfloat cutMine=0.0;\n'+sh.fragmentShader
-    .replace('void main() {','void main() {\nif(uCut>0.5){ float hsId=vHid<-0.5?-vHid:floor(vHid+0.001), code=floor(vWall.w*6.375+0.5), kerb=step(5.5,code)*100.0;\n if(hsId>0.5){ seeOwn=1.0; vec3 dn=abs(vec3(hsId)-uCutN); if((dn.x<0.5&&vClayP.y+kerb>uCutNY.x)||(dn.y<0.5&&vClayP.y+kerb>uCutNY.y)||(dn.z<0.5&&vClayP.y+kerb>uCutNY.z)) discard; }\n if(abs(hsId-uCut)<0.5){ cutMine=1.0; clayFrame=uHouse; vec2 dl=vClayP.xz-uHouse.xy, hl=vec2(dl.x*uHouse.z-dl.y*uHouse.w,dl.x*uHouse.w+dl.y*uHouse.z), he=abs(hl)-uHouseH, wl=hl-uWing.xy, we=abs(wl)-uWing.zw;\n vec2 dd=uSeeA.xz-uSeeB.xz; dd/=max(length(dd),0.001); float dx=dot(vec2(uHouse.z,-uHouse.w),dd), dz=dot(vec2(uHouse.w,uHouse.z),dd);\n bool wing=uWing.z>0.0&&hl.x>uHouseH.x+0.005&&we.x<0.3&&we.y<0.3;\n if(max(he.x,he.y)<-0.27){ clayIndoor=1.0; cutIn=vec3(1.0,-0.28-he.x,-0.28-he.y); }\n else if(!wing&&max(he.x,he.y)<0.05){ vec2 nl=vec2(vClayN.x*uHouse.z-vClayN.z*uHouse.w,vClayN.x*uHouse.w+vClayN.z*uHouse.z); if(dot(nl,hl)<0.0) clayIndoor=1.0; }\n else if(wing&&we.y<-0.27&&we.x<-0.27*step(0.0,wl.x)){ clayIndoor=1.0; cutIn=vec3(1.0,wl.x>0.0?-0.28-we.x:-we.x,-0.28-we.y); }\n if(vWall.z>0.5||(code>0.5&&code<5.5)){ float low=uInner;\n if(code<4.5){\n if(wing){ float lx=step(0.2,dx), lzs=step(0.2,sign(wl.y)*dz);\n if(vClayP.y>uBaseY+2.33) low=max(lx,max(step(0.2,dz),step(0.2,-dz)));\n else if(wl.x<0.3-uWing.z&&we.y<-0.3) low=uShared>-0.5?uShared:lx;\n else if(wl.x>0.0&&max(we.x,we.y)<0.3&&min(we.x,we.y)>-0.283) low=lx*lzs; else if(wl.x>0.0&&we.x>we.y) low=lx; else low=lzs; }\n else { vec2 sg=code>3.5?vec2(0.0,-1.0):code>2.5?vec2(0.0,1.0):code>1.5?vec2(-1.0,0.0):code>0.5?vec2(1.0,0.0):sign(hl);\n float lowX=step(0.2,sg.x*dx), lowZ=step(0.2,sg.y*dz);\n if(code>0.5) low=lowX+lowZ; else if(uShared>-0.5&&uWing.z>0.0&&hl.x>0.0&&he.x>-0.283&&he.x<0.02&&abs(wl.y)<uWing.w&&vClayP.y<uBaseY+3.0) low=uShared; else if(max(he.x,he.y)<0.3&&min(he.x,he.y)>-0.283) low=lowX*lowZ; else low=he.x>he.y?lowX:lowZ; } }\n if(low>0.5&&vClayP.y>uCutY-(code>0.5&&code<4.5?0.3:0.0)) discard; } } }')
-    .replace('#include <lights_fragment_end>','irradiance*=mix(1.0,vClayN.y>0.75?0.8:0.62,cutIn.x);\nif(vClayN.y<-0.7&&cutIn.x>0.5){ irradiance=vec3(dot(irradiance,vec3(0.3,0.55,0.15)))*vec3(0.80,0.78,0.80); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(0.3,0.55,0.15))),diffuseColor.rgb,0.7)*0.66; material.diffuseColor=diffuseColor.rgb; }\n#include <lights_fragment_end>')   // (v162: floors keep four fifths: the boards upstairs had gone nearly black)   // (v161, the critic: "inside is as bright as the cobbles outside") under a roof the open sky lights a room far less: about three fifths of its fill indoors
-    .replace('clayWeather(diffuseColor.rgb);','clayWeather(diffuseColor.rgb);\nif(cutIn.x>0.5){ vec3 an=abs(normalize(vClayN)); float fy=vClayP.y-uFloorY;\n if(an.y<0.5){ diffuseColor.rgb*=mix(vec3(1.0),vec3(0.78,0.79,0.84),uShade*(1.0-smoothstep(0.0,0.8,fy))*step(-0.05,fy)); diffuseColor.rgb*=1.0-0.1*uShade*smoothstep(2.3,2.85,fy)*(1.0-step(3.2,fy)); if(min(cutIn.y,cutIn.z)<0.03){ float cr=1.0-min(max(cutIn.y,cutIn.z)/0.85,1.0); diffuseColor.rgb*=1.0-0.18*uShade*cr*cr; } }\n else if(vClayN.y>0.0&&abs(fy)<0.06) diffuseColor.rgb*=1.0-0.18*uShade*(1.0-smoothstep(0.0,0.5,min(cutIn.y,cutIn.z))); }')   // (v137, the critic\'s "single biggest lever", three reads running: where two things meet indoors goes darker: a wall\'s foot about a quarter, cooler, over half a metre; an inside corner up to 30% over 0.45 m; the top of a wall under its cap 12%; the floor along a wall about a fifth)
-    .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight+=diffuseColor.rgb*uFill*cutIn.x;\n if(vSurf>7.5&&vSurf<8.5){ outgoingLight=diffuseColor.rgb*1.45; } else if(vSurf>5.5&&vSurf<8.5){ if(cutMine>0.5&&dot(vClayN.xz,uHouse.xy-vClayP.xz)>0.0){ vec3 skyC=vec3(0.78,0.86,0.95)*(1.0-0.88*uNight);\n#ifdef USE_FOG\n skyC=fogColor;\n#endif\n float fy=vClayP.y-uFloorY, hzY=1.28+0.05*sin((vClayP.x+vClayP.z)*2.3)+0.03*sin((vClayP.x-vClayP.z)*5.7), hz=smoothstep(hzY-0.025,hzY+0.025,fy); vec3 land=mix(skyC,vec3(0.4,0.5,0.3)*(1.0-0.86*uNight),0.52)*mix(0.74,0.96,smoothstep(hzY-0.4,hzY-0.03,fy)); outgoingLight=mix(land,skyC*mix(1.0,1.3,smoothstep(hzY,hzY+0.55,fy)),hz); }\n else { outgoingLight+=vec3(0.36,0.42,0.5)*(1.0-uNight)*0.55; outgoingLight+=vec3(1.0,0.66,0.32)*1.25*smoothstep(0.25,0.75,uNight)*(1.0-step(6.5,vSurf)); } }\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );');   // (v138, the critic: "every window is black" at night) window glass: by day it holds a little of the sky; after dusk every lit window (6) glows a warm lamp colour, the others (7) stay dark
+    .replace('void main() {','void main() {\nif(uCut>0.5){ float hsId=vHid<-0.5?-vHid:floor(vHid+0.001), code=floor(vWall.w*6.375+0.5), kerb=step(5.5,code)*100.0;\n if(hsId>0.5){ seeOwn=1.0; vec3 dn=abs(vec3(hsId)-uCutN); if((dn.x<0.5&&vClayP.y+kerb>uCutNY.x)||(dn.y<0.5&&vClayP.y+kerb>uCutNY.y)||(dn.z<0.5&&vClayP.y+kerb>uCutNY.z)) discard; }\n if(abs(hsId-uCut)<0.5){ cutMine=1.0; clayFrame=uHouse; vec2 dl=vClayP.xz-uHouse.xy, hl=vec2(dl.x*uHouse.z-dl.y*uHouse.w,dl.x*uHouse.w+dl.y*uHouse.z), he=abs(hl)-uHouseH, wl=hl-uWing.xy, we=abs(wl)-uWing.zw;\n vec2 dd=uSeeA.xz-uSeeB.xz; dd/=max(length(dd),0.001); float dx=dot(vec2(uHouse.z,-uHouse.w),dd), dz=dot(vec2(uHouse.w,uHouse.z),dd);\n bool wing=uWing.z>0.0&&hl.x>uHouseH.x+0.005&&we.x<0.3&&we.y<0.3;\n if(max(he.x,he.y)<-0.27){ clayIndoor=1.0; cutIn=vec3(1.0,-0.28-he.x,-0.28-he.y); }\n else if(!wing&&max(he.x,he.y)<0.05){ vec2 nl=vec2(vClayN.x*uHouse.z-vClayN.z*uHouse.w,vClayN.x*uHouse.w+vClayN.z*uHouse.z); if(dot(nl,hl)<0.0) clayIndoor=1.0; }\n else if(wing&&we.y<-0.27&&we.x<-0.27*step(0.0,wl.x)){ clayIndoor=1.0; cutIn=vec3(1.0,wl.x>0.0?-0.28-we.x:-we.x,-0.28-we.y); }\n if(vWall.z>0.5||(code>0.5&&code<5.5)){ float low=uInner;\n if(code<4.5){\n if(wing){ float lx=step(0.2,dx), lzs=step(0.2,sign(wl.y)*dz);\n if(vClayP.y>uBaseY+2.33) low=max(lx,max(step(0.2,dz),step(0.2,-dz)));\n else if(wl.x<0.3-uWing.z&&we.y<-0.3) low=uShared>-0.5?uShared:lx;\n else if(wl.x>0.0&&max(we.x,we.y)<0.3&&min(we.x,we.y)>-0.283) low=lx*lzs; else if(wl.x>0.0&&we.x>we.y) low=lx; else low=lzs; }\n else { vec2 sg=code>3.5?vec2(0.0,-1.0):code>2.5?vec2(0.0,1.0):code>1.5?vec2(-1.0,0.0):code>0.5?vec2(1.0,0.0):sign(hl);\n float lowX=step(0.2,sg.x*dx), lowZ=step(0.2,sg.y*dz);\n if(code>0.5) low=lowX+lowZ; else if(uShared>-0.5&&uWing.z>0.0&&hl.x>0.0&&he.x>-0.283&&he.x<0.02&&abs(wl.y)<uWing.w&&vClayP.y<uBaseY+3.0) low=uShared; else if(max(he.x,he.y)<0.3&&min(he.x,he.y)>-0.283) low=lowX*lowZ; else low=he.x>he.y?lowX:lowZ; } }\n if(low>0.5&&vClayP.y>uCutY-(code>0.5&&code<4.5?0.3:0.0)) discard; } } }\nif(vRm.z>0.0){ if(vSurf>5.5&&vSurf<7.5){ float wk=smoothstep(uWinNear.x,uWinNear.y,distance(vClayP,cameraPosition)); if(wk<0.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))>=wk) discard; }\n if(uRoomOn>0.5&&cutMine<0.5){ vec2 re=abs(vRm.xy)-vRm.zw; float r1=max(re.x,re.y); if(r1<-0.1&&vRl.x>-0.05&&vRl.x<vRl.y){ rmO=1.0-smoothstep(-0.24,-0.1,r1); clayIndoor=max(clayIndoor,step(0.5,rmO)); cutIn=vec3(rmO,-0.28-re.x,-0.28-re.y); rmF=vRl.z*roomFall(vRn,normalize(vClayN)); } } }')
+    .replace('#include <lights_fragment_end>','irradiance*=mix(1.0,(vClayN.y>0.75?0.8:0.62)*(rmO>0.0?0.6:1.0),cutIn.x); irradiance=mix(irradiance,vec3(dot(irradiance,vec3(0.3,0.55,0.15))),0.55*cutIn.x);\nif(vClayN.y<-0.7&&cutIn.x>0.5){ irradiance=vec3(dot(irradiance,vec3(0.3,0.55,0.15)))*vec3(0.80,0.78,0.80); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(0.3,0.55,0.15))),diffuseColor.rgb,0.7)*0.66; material.diffuseColor=diffuseColor.rgb; }\n#include <lights_fragment_end>')   // (v162: floors keep four fifths: the boards upstairs had gone nearly black)   // (v161, the critic: "inside is as bright as the cobbles outside") under a roof the open sky lights a room far less: about three fifths of its fill indoors
+    .replace('clayWeather(diffuseColor.rgb);','clayWeather(diffuseColor.rgb);\nif(cutIn.x>0.5){ vec3 an=abs(normalize(vClayN)); float fy=rmO>0.0?vRl.x-roomFloor(vRl.x):vClayP.y-uFloorY;\n if(an.y<0.5){ diffuseColor.rgb*=mix(vec3(1.0),vec3(0.78,0.79,0.84),uShade*(1.0-smoothstep(0.0,0.8,fy))*step(-0.05,fy)); diffuseColor.rgb*=1.0-0.1*uShade*smoothstep(2.3,2.85,fy)*(1.0-step(3.2,fy)); if(min(cutIn.y,cutIn.z)<0.03){ float cr=1.0-min(max(cutIn.y,cutIn.z)/0.85,1.0); diffuseColor.rgb*=1.0-0.18*uShade*cr*cr; } }\n else if(vClayN.y>0.0&&abs(fy)<0.06) diffuseColor.rgb*=1.0-0.18*uShade*(1.0-smoothstep(0.0,0.5,min(cutIn.y,cutIn.z))); }')   // (v137, the critic\'s "single biggest lever", three reads running: where two things meet indoors goes darker: a wall\'s foot about a quarter, cooler, over half a metre; an inside corner up to 30% over 0.45 m; the top of a wall under its cap 12%; the floor along a wall about a fifth)
+    .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight+=diffuseColor.rgb*(rmO>0.0?uFill*0.2+uLampC*rmF:uFill)*cutIn.x;\n if(vSurf>7.5&&vSurf<8.5){ outgoingLight=diffuseColor.rgb*1.45; } else if(vSurf>5.5&&vSurf<8.5){ if(vRm.z>0.0){ vec3 wv=normalize(cameraPosition-vClayP), wn=normalize(vClayN), rim=uSkyT;\n#ifdef USE_FOG\n rim=fogColor;\n#endif\n wn*=dot(wn,wv)<0.0?-1.0:1.0; float wf=0.07+0.88*pow(1.0-max(dot(wn,wv),0.0),5.0); outgoingLight=mix(vec3(0.045,0.040,0.034)*(1.0-0.9*uNight)+uLampC*0.25*vRl.z,winSky(reflect(-wv,wn),rim),wf); }\n else if(cutMine>0.5&&dot(vClayN.xz,uHouse.xy-vClayP.xz)>0.0){ vec3 skyC=vec3(0.78,0.86,0.95)*(1.0-0.88*uNight);\n#ifdef USE_FOG\n skyC=fogColor;\n#endif\n float fy=vClayP.y-uFloorY, hzY=1.28+0.05*sin((vClayP.x+vClayP.z)*2.3)+0.03*sin((vClayP.x-vClayP.z)*5.7), hz=smoothstep(hzY-0.025,hzY+0.025,fy); vec3 land=mix(skyC,vec3(0.4,0.5,0.3)*(1.0-0.86*uNight),0.52)*mix(0.74,0.96,smoothstep(hzY-0.4,hzY-0.03,fy)); outgoingLight=mix(land,skyC*mix(1.0,1.3,smoothstep(hzY,hzY+0.55,fy)),hz); }\n else { outgoingLight+=vec3(0.36,0.42,0.5)*(1.0-uNight)*0.55; outgoingLight+=vec3(1.0,0.66,0.32)*1.25*smoothstep(0.25,0.75,uNight)*(1.0-step(6.5,vSurf)); } }\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );');   // (v138, the critic: "every window is black" at night) window glass: by day it holds a little of the sky; after dusk every lit window (6) glows a warm lamp colour, the others (7) stay dark
 }
-const cityMat=toonMat({vertexColors:true}); cityMat.onBeforeCompile=sh=>{ clayShader(sh); hideShader(sh); seeShader(sh); wallShader(sh); cutShader(sh); }; cityMat.customProgramCacheKey=()=>'cityHideSeeWallCut';
+// ================= windows you can see through (27 December) =================
+// The owner: "make sure that the windows are see-through so that you have a higher chance of people seeing you when you're stealing
+// things in the houses." Every pane was a flat grey-blue board, and from inside a painted sky and land. Now a pane near you is leaded
+// glass (WINS.mesh, one draw for every window near the camera): small panes in lead, each a little out of true, that hold some of the sky,
+// more of it aslant. Farther off (WINS.near, metres) the board fades in again, shaded as that same glass over a dim room, or a lit one.
+// - The rooms behind them are lit as rooms: half as bright as your own home looks from within, since your eye is used to the street, and
+//   after dark by the hearth and a lamp on each floor where someone is up (winLit). A town's walls find their home by its number in a small
+//   picture (ROOMT: where it stands, how big it is, its hearth, which floors are lit); furniture, people and what they carry, in a short
+//   list of the homes nearest the camera (WINS.rooms).
+// - What a room holds is drawn while the line to it from the camera passes a window or the open door (winEyes, winSeen; furnTick).
+// - A line of sight passes them too (sightClear): whoever stands outside sees you in there, and you see them.
+const WINS={dim:{value:1},lamp:{value:new THREE.Vector3()},pt:{value:[0,0,0,0,0]},near:{value:new THREE.Vector2(15,19)},cap:256,mesh:null,n:0,t:0,p:new THREE.Vector3(1e9,0,0),rooms:12,
+  A:{value:Array.from({length:12},()=>new THREE.Vector4())},B:{value:Array.from({length:12},()=>new THREE.Vector4())},C:{value:Array.from({length:12},()=>new THREE.Vector4())}};
+const ROOMT={w:512,h:64,tex:null}; ROOMT.tex=new THREE.DataTexture(new Float32Array(ROOMT.w*ROOMT.h*4),ROOMT.w,ROOMT.h,THREE.RGBAFormat,THREE.FloatType); ROOMT.tex.needsUpdate=true;
+// is somebody up on this floor of a home after dark?
+function winLit(h,L){ return hash2(Math.round(h.x*7),Math.round(h.z*7)+(L||0)*977,761)<(L?0.45:0.62); }
+const homeEaves=h=>h.fl>=4?11.4:h.fl===3?8.6:h.fl===2?5.8:3.0, homeJet=h=>h.fl>=2&&h.style==='jetty'?0.25:0;
+// what the shaders are told of a home: middle and turn; half sizes, foot, eaves; its hearth, the floors lit, how far the upper ones stand out
+function roomRow(h,a,i){ let lit=0; for(let L=0;L<h.fl;L++) if(winLit(h,L)) lit+=1<<L; a[i]=h.x; a[i+1]=h.z; a[i+2]=Math.cos(h.ry); a[i+3]=Math.sin(h.ry); a[i+4]=h.w/2; a[i+5]=h.d/2; a[i+6]=h.y; a[i+7]=homeEaves(h); a[i+8]=hearthX(h); a[i+9]=lit; a[i+10]=homeJet(h); a[i+11]=0; }
+function roomsPut(c){ const a=ROOMT.tex.image.data; for(const h of c.houses) if(h.kind==='house'&&h.hid) roomRow(h,a,(h.hid%8192)*16); ROOMT.tex.needsUpdate=true; }
+// the light of a room's lamp on a point of it: from the hearth on the ground floor, from a lamp hung in the middle on the floors above.
+// R: the point over the home's foot and its floor's height; the way to the lamp in the world, and which floor (for its light)
+const ROOM_GLSL=`
+float roomFloor(float r){ return r<2.98?0.0:r<5.78?3.0:r<8.58?5.8:8.6; }
+vec3 roomLamp(vec4 A,vec4 B,vec4 C,float f,vec3 p){ vec3 L=f<1.0?vec3(C.x,1.0,1.25-B.y):vec3(0.0,f+1.9,0.0); return vec3(A.x+L.x*A.z+L.z*A.w,B.z+L.y,A.y-L.x*A.w+L.z*A.z)-p; }
+float roomLit(vec4 C,float f){ float i=f<1.0?1.0:f<4.0?2.0:f<7.0?4.0:8.0; return mod(floor(C.y/i+0.001),2.0); }
+float roomFall(vec3 l,vec3 n){ float d=dot(l,l); return (0.34+0.66*max(dot(n,l)/sqrt(max(d,0.01)),0.0))/(1.0+0.22*d); }
+`;
+// for whatever is not part of a town's walls: is this point in one of the homes near the camera, and how much of its lamp reaches it
+const ROOMS_GLSL='uniform vec4 uRoomA[12];\nuniform vec4 uRoomB[12];\nuniform vec4 uRoomC[12];\nuniform float uRoomOn;\nuniform vec3 uLampC;\n'+ROOM_GLSL+`
+vec2 roomsAt(vec3 p,vec3 n){ if(uRoomOn<0.5) return vec2(0.0); for(int i=0;i<12;i++){ vec4 A=uRoomA[i], B=uRoomB[i]; if(B.x<=0.0) break; vec2 dl=p.xz-A.xy, l=vec2(dl.x*A.z-dl.y*A.w,dl.x*A.w+dl.y*A.z); float r=p.y-B.z;
+ if(abs(l.x)<B.x-0.1&&abs(l.y)<B.y-0.1&&r>-0.1&&r<B.w){ float f=roomFloor(r); return vec2(1.0,roomLit(uRoomC[i],f)*roomFall(roomLamp(A,B,uRoomC[i],f,p),n)); } } return vec2(0.0); }
+`;
+function roomsBind(sh){ Object.assign(sh.uniforms,{uRoomA:WINS.A,uRoomB:WINS.B,uRoomC:WINS.C,uRoomOn:WINS.dim,uLampC:WINS.lamp}); }
+// fires and lamps are lights without shadows, and shone through walls: what is in the room you are in has the light of the ones in there with you (WINS.pt: which of
+// them those are), what is out of doors the light of the others, and the rooms of others none (they have their own, above)
+function roomLights(sh,mine,other){ sh.uniforms.uPtIn=WINS.pt; sh.fragmentShader='#if NUM_POINT_LIGHTS > 0\nuniform float uPtIn[NUM_POINT_LIGHTS];\n#endif\n'+sh.fragmentShader.replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace('getPointDirectLightIrradiance( pointLight, geometry, directLight );','getPointDirectLightIrradiance( pointLight, geometry, directLight ); directLight.color*='+other+'>0.5?0.0:'+mine+'>0.5?uPtIn[ i ]:1.0-uPtIn[ i ];')); }
+// the sky a pane holds: its top and rim, the glow round the sun; low down the houses over the street
+const WIN_SKY=`vec3 winSky(vec3 r,vec3 rim){ vec3 hc=mix(rim,uSkyT,(sqrt(max(r.y,0.0)+0.004)-0.0632)/0.9388); hc*=hc*1.12; float hs=max(dot(r,uSunD),0.0); hc+=uSkyL*(pow(hs,6.0)*0.10+pow(hs,40.0)*0.28); return hc*mix(0.2,1.0,smoothstep(0.05,0.42,r.y)); }
+`;
+// ---- a town's walls: whose room this is, seen from outside it (the vertex shader finds the home by its number, `hid`) ----
+function winShader(sh){
+  Object.assign(sh.uniforms,{tRoom:{value:ROOMT.tex},uRoomOn:WINS.dim,uLampC:WINS.lamp,uWinNear:WINS.near});
+  sh.vertexShader='uniform highp sampler2D tRoom;\nvarying vec4 vRm;\nvarying vec3 vRl;\nvarying vec3 vRn;\n'+ROOM_GLSL+sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+{ float id=hid<-0.5?-hid:floor(hid+0.001); vRm=vec4(0.0); vRl=vec3(0.0); vRn=vec3(0.0,1.0,0.0);
+ if(id>0.5){ float q=mod(id,8192.0), row=floor(q/128.0); vec2 uv=vec2(((q-row*128.0)*4.0+0.5)/512.0,(row+0.5)/64.0); vec4 A=texture2D(tRoom,uv), B=texture2D(tRoom,uv+vec2(1.0/512.0,0.0)), C=texture2D(tRoom,uv+vec2(2.0/512.0,0.0));
+  if(B.x>0.0){ vec3 wp=(modelMatrix*vec4(transformed,1.0)).xyz; vec2 dl=wp.xz-A.xy; float up=step(0.5,hid), r=wp.y-B.z, f=roomFloor(r+(up>0.5?0.03:-0.03)); vRm=vec4(dl.x*A.z-dl.y*A.w,dl.x*A.w+dl.y*A.z,B.xy+up*C.z); vRl=vec3(r,B.w,roomLit(C,f)); vRn=roomLamp(A,B,C,f,wp); } } }`);
+  sh.fragmentShader='varying vec4 vRm;\nvarying vec3 vRl;\nvarying vec3 vRn;\nuniform float uRoomOn;\nuniform vec3 uLampC;\nuniform vec2 uWinNear;\nfloat rmO=0.0, rmF=0.0;\n'+ROOM_GLSL+sh.fragmentShader.replace('void main() {',WIN_SKY+'void main() {'); roomLights(sh,'cutMine*cutIn.x','rmO'); }
+// ---- the glass ----
+const WIN_MAT=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
+  uniforms:{uSkyT:skyU.top,uSkyL:skyU.sunLin,uSunD:TEXU.uSunD,uNight:PAINTU.night,uRim:{value:new THREE.Color()},uWinNear:WINS.near},
+  vertexShader:`attribute vec4 win;
+varying vec2 vP;
+varying float vSeed;
+varying vec3 vW;
+varying vec3 vN;
+void main(){ vec4 w=instanceMatrix*vec4(position,1.0); vP=position.xy*win.xy; vSeed=win.z; vW=w.xyz; vN=normalize(instanceMatrix[2].xyz); gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader:`precision highp float;
+uniform vec3 uSkyT,uSkyL,uSunD,uRim;
+uniform float uNight;
+uniform vec2 uWinNear;
+varying vec2 vP;
+varying float vSeed;
+varying vec3 vW;
+varying vec3 vN;
+${WIN_SKY}
+// how much of a dot e wide, d off a line's middle, a line of half width w covers
+float lead(float d,float w,float e){ return clamp((min(d+e*0.5,w)-max(d-e*0.5,-w))/e,0.0,1.0); }
+void main(){
+ vec3 V=cameraPosition-vW; float far=length(V), k=1.0-smoothstep(uWinNear.x,uWinNear.y,far); if(k<0.004) discard; V/=far;
+ vec3 N=normalize(vN); float in_=step(dot(N,V),0.0); if(in_>0.5) N=-N;
+ // lozenges, 16 cm by 23
+ vec2 q=vP/vec2(0.16,0.23); float a=q.x+q.y, b=q.x-q.y; const float g=0.13133;
+ float L=1.0-(1.0-lead(abs(a-floor(a+0.5))*g,0.0045,max(fwidth(a)*g,1e-5)))*(1.0-lead(abs(b-floor(b+0.5))*g,0.0045,max(fwidth(b)*g,1e-5)));
+ vec2 id=floor(vec2(a,b))+vSeed; vec3 h=fract(sin(vec3(dot(id,vec2(12.9898,78.233)),dot(id,vec2(39.346,11.135)),dot(id,vec2(73.156,52.235))))*43758.5453)-0.5;
+ vec3 n=normalize(N+vec3(N.z,0.0,-N.x)*h.x*0.10+vec3(0.0,1.0,0.0)*h.y*0.08); float F=0.07+0.88*pow(1.0-max(dot(n,V),0.0),5.0), day=1.0-0.93*uNight;
+ vec3 sky=in_>0.5?vec3(0.10,0.075,0.05):winSky(reflect(-V,n),uRim), body=vec3(0.20,0.26,0.20)*day*(1.0+0.5*h.z);
+ float s=0.055+0.03*h.z, al=F+(1.0-F)*s; vec3 c=sqrt(sky)*F+sqrt(body)*(1.0-F)*s, ld=sqrt(vec3(0.050,0.050,0.054)*mix(day,0.5*day,in_)+0.0008);
+ gl_FragColor=vec4(mix(c,ld,L),mix(al,1.0,L))*k; }`});
+function winsInit(){ if(WINS.mesh) return; const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3)); g.setIndex([0,1,2,0,2,3]);
+  const w=new THREE.InstancedBufferAttribute(new Float32Array(WINS.cap*4),4); w.setUsage(THREE.DynamicDrawUsage); g.setAttribute('win',w);
+  const m=WINS.mesh=new THREE.InstancedMesh(g,WIN_MAT,WINS.cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count=0; m.frustumCulled=false; m.castShadow=m.receiveShadow=false; m.renderOrder=3; scene.add(m); }
+// every window of a home (its door and a shop's open front left out): how it stands in the home's own frame. f: which way out (0 front, 1 back, 2 left, 3 right)
+function winAll(h){ if(h._wa) return h._wa; const W=homeWins(h), L=h._wa=[], add=(l,f,at,s)=>{ if(l) for(const o of l) if(!o.door&&!o.shop) L.push({f,L:s,x:f<2?o.c:at,z:f<2?at:o.c,y:(o.b+o.t)/2,w:o.w,h:o.t-o.b}); }, a=(q,W2,D2,s)=>{ add(q[0],0,D2-HT/2,s); add(q[1],1,-D2+HT/2,s); add(q[2],2,-W2+HT/2,s); add(q[3],3,W2-HT/2,s); };
+  a([W.front,W.back,W.left,W.right],h.w/2,h.d/2,0); const j=homeJet(h); for(let s=1;s<4;s++) if(W.up[s]) a(W.up[s],h.w/2+j,h.d/2+j,s); return L; }
+// is a pane of your own home away with its wall, or its floor (lowered or folded so the camera sees you), or one of a home lowered whole before it?
+function winGone(h,o,own){ const C=SEE.cutN.value; if(h!==own) return h.hid===C.x||h.hid===C.y||h.hid===C.z; const T=o.L?h.hid+[0,0,0.12,0.2][o.L]:0, U=hidU.value; if(T>0.5&&((T>U-0.01&&T<U+0.4)||Math.abs(T-roofU.value)<0.02)) return true;
+  if(!(SEE.cutY.value<1e5)||SEE.cut.value!==h.hid) return false; const A=SEE.a.value, B=SEE.b.value, x=A.x-B.x, z=A.z-B.z, l=Math.hypot(x,z)||1, cs=Math.cos(h.ry), sn=Math.sin(h.ry), dx=(x*cs-z*sn)/l, dz=(x*sn+z*cs)/l; return (o.f===0?dz:o.f===1?-dz:o.f===2?-dx:dx)>0.2; }
+// the homes near the camera, nearest first (the light of their rooms on what is in them), and every pane near enough to be glass, the farthest drawn first
+const WINL={N:[],P:[],pool:[],v:[]}, winFar=(a,b)=>b.d-a.d, winNear=(a,b)=>a[0]-b[0];
+function winsTick(dt){ const W=WINS, P=camera.position; W.t-=dt||0; SEE.fill.value.set(0.22,0.17,0.11).multiplyScalar(0.3+0.7*DAYK); { const k=smooth(0.25,0.75,PAINTU.night.value); W.lamp.value.set(1.0,0.60,0.27).multiplyScalar(0.10+2.5*k); if(scene.fog) WIN_MAT.uniforms.uRim.value.copy(scene.fog.color); }
+  const own=running&&player&&!BM.open?player.inHouse:null, key=own?own.hid*8+(SEE.cutY.value<1e5?Math.round(Math.atan2(P.x-player.x,P.z-player.z)*8):0)+hidU.value*0.1+roofU.value*0.01+SEE.cutN.value.x*0.001:0;
+  if(W.mesh&&W.t>0&&key===W.key&&P.distanceToSquared(W.p)<0.3) return; if(!W.mesh) winsInit(); W.t=0.5; W.key=key; W.p.copy(P);
+  const N=WINL.N, L=WINL.P, c=running&&player&&!BM.open&&CITIES.length?cityOf(P.x,P.z,24):null, y2=W.near.value.y+0.6; N.length=L.length=0;
+  if(c&&c.mesh&&!c.bare) for(const h of c.houses){ if(h.kind!=='house'||!h.hid) continue; const d=Math.hypot(h.x-P.x,h.z-P.z)-Math.hypot(h.w,h.d)*0.5; if(d<y2) N.push([d,h]); }
+  N.sort(winNear); let k=0; const v=WINL.v; for(const [,h] of N){ if(h===own||k>=W.rooms) continue; roomRow(h,v,0); W.A.value[k].set(v[0],v[1],v[2],v[3]); W.B.value[k].set(v[4],v[5],v[6],v[7]); W.C.value[k].set(v[8],v[9],v[10],0); k++; } for(;k<W.rooms;k++) W.B.value[k].set(0,0,0,0);
+  for(const [,h] of N){ const cs=Math.cos(h.ry), sn=Math.sin(h.ry), all=winAll(h); for(let i=0;i<all.length&&L.length<W.cap;i++){ const o=all[i], x=h.x+o.x*cs+o.z*sn, y=h.y+o.y, z=h.z-o.x*sn+o.z*cs, dx=x-P.x, dy=y-P.y, dz=z-P.z, d=dx*dx+dy*dy+dz*dz; if(d>y2*y2||winGone(h,o,own)) continue;
+      const q=WINL.pool[L.length]||(WINL.pool[L.length]={}); q.h=h; q.o=o; q.i=i; q.x=x; q.y=y; q.z=z; q.d=d; L.push(q); } }
+  L.sort(winFar); const M=W.mesh.instanceMatrix.array, Q=W.mesh.geometry.attributes.win.array, n=L.length;
+  for(let i=0;i<n;i++){ const q=L[i], o=q.o, a=q.h.ry+(o.f===0?0:o.f===1?Math.PI:o.f===2?-Math.PI/2:Math.PI/2), ca=Math.cos(a), sa=Math.sin(a), hw=o.w/2+0.06, hh=o.h/2+0.06, j=i*16; M[j]=ca*hw; M[j+1]=0; M[j+2]=-sa*hw; M[j+3]=0; M[j+4]=0; M[j+5]=hh; M[j+6]=0; M[j+7]=0; M[j+8]=sa; M[j+9]=0; M[j+10]=ca; M[j+11]=0; M[j+12]=q.x; M[j+13]=q.y; M[j+14]=q.z; M[j+15]=1;
+    Q[i*4]=hw; Q[i*4+1]=hh; Q[i*4+2]=(q.h.hid*7+q.i*3)%97; Q[i*4+3]=0; }
+  W.n=W.mesh.count=n; W.mesh.visible=n>0; if(n){ imSend(W.mesh.instanceMatrix,n); imSend(W.mesh.geometry.attributes.win,n); } }
+// ---- looking in ----
+// a home's openings (windows, the door, a shop's front) turned toward a point, the point in the home's own frame
+function winEyes(h,P){ const cs=Math.cos(h.ry), sn=Math.sin(h.ry), dx=P.x-h.x, dz=P.z-h.z, E={h,x:dx*cs-dz*sn,y:P.y-h.y,z:dx*sn+dz*cs,L:[]}, W=homeWins(h);
+  const add=(l,ax,at,out,s)=>{ if(l&&((ax?E.z:E.x)-at)*out>0.02) for(const o of l) E.L.push({ax,at,c:o.c,w:o.w/2,b:o.b,t:o.t,s,o}); }, a=(q,W2,D2,s)=>{ add(q[0],true,D2-HT/2,1,s); add(q[1],true,-D2+HT/2,-1,s); add(q[2],false,-W2+HT/2,-1,s); add(q[3],false,W2-HT/2,1,s); };
+  a([W.front,W.back,W.left,W.right],h.w/2,h.d/2,0); const j=homeJet(h); for(let s=1;s<4;s++) if(W.up[s]) a(W.up[s],h.w/2+j,h.d/2+j,s); return E; }
+// does something r wide and 2·hy tall about (x,y,z) of the home's frame, on floor s, show through one of them?
+function winSeen(E,x,y,z,r,hy,s){ for(const q of E.L){ if(q.s!==s) continue; const n=q.ax?E.z:E.x, t=(q.at-n)/(((q.ax?z:x)-n)||1e-6); if(!(t>0&&t<1)) continue; const u=(q.ax?E.x:E.z)+((q.ax?x:z)-(q.ax?E.x:E.z))*t, v=E.y+(y-E.y)*t; if(Math.abs(u-q.c)<q.w+r*t+0.08&&v>q.b-hy*t-0.08&&v<q.t+hy*t+0.08) return true; } return false; }
+// ---- being seen ----
+// a home's outer wall, where the line from (x0,y0,z0) to (x1,y1,z1) meets it at (px,pz): is there an opening just there?
+function winThrough(h,x0,y0,z0,x1,y1,z1,px,pz){ const cs=Math.cos(h.ry), sn=Math.sin(h.ry), X=(x,z)=>(x-h.x)*cs-(z-h.z)*sn, Z=(x,z)=>(x-h.x)*sn+(z-h.z)*cs, j=homeJet(h), W=homeWins(h), lx=X(px,pz), lz=Z(px,pz), a=X(x0,z0), b=Z(x0,z0), c=X(x1,z1), d=Z(x1,z1);
+  for(let s=0;s<4;s++){ const q=s?W.up[s]:[W.front,W.back,W.left,W.right]; if(!q) continue; const W2=h.w/2+(s?j:0), D2=h.d/2+(s?j:0);
+    for(let f=0;f<4;f++){ const ax=f<2, at=(f===0?D2:f===1?-D2:f===2?-W2:W2)*1, m=at-Math.sign(at)*HT/2; if(Math.abs((ax?lz:lx)-m)>HT/2+0.2) continue; const n0=ax?b:a, n1=ax?d:c, t=(m-n0)/((n1-n0)||1e-6); if(!(t>=0&&t<=1)) continue; const u=ax?a+(c-a)*t:b+(d-b)*t, y=y0+(y1-y0)*t-h.y;
+      for(const o of q[f]||[]) if(Math.abs(u-o.c)<o.w/2-0.03&&y>o.b+0.02&&y<o.t-0.02) return true; } }
+  return false; }
+const homeUnder=(x,z,g)=>{ const c=CITIES.length?cityOf(x,z,2):null; if(c) for(const h of c.houses) if(h.kind==='house'&&Math.abs(h.x-x)+Math.abs(h.z-z)<(h.w+h.d)*0.75+1&&insideBox(x,z,h.x,h.z,h.ry,h.w/2+g,h.d/2+g)) return h; return null; };
+// is this spot in this home, its workshop wing counted
+const inHome=(h,x,z)=>{ if(insideBox(x,z,h.x,h.z,h.ry,h.w/2-0.1,h.d/2-0.1)) return true; if(!h.wing) return false; const W=wingOf(h), q=rotL(h.x,h.z,h.ry,(W.x0+W.x1)/2,(W.z0+W.z1)/2); return insideBox(x,z,q[0],q[1],h.ry,(W.x1-W.x0)/2-0.1,(W.z1-W.z0)/2-0.1); };
+// no wall between two points: as wallBetween, but a home's walls let a line by at its windows and its open door
+function sightClear(x0,y0,z0,x1,y1,z1){ const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/0.3); for(let i=1;i<n;i++){ const t=i/n, x=x0+(x1-x0)*t, z=z0+(z1-z0)*t, y=y0+(y1-y0)*t, L=cityColsAt(x,z); if(!L) continue; let h;
+    for(const w of L) if((w.lo===undefined||y>w.lo)&&(w.hi===undefined||y<w.hi)&&!(w.gate&&w.open)&&colHit(w,x,z,0.02)){ if(h===undefined) h=homeUnder(x,z,0.3); if(!h||!winThrough(h,x0,y0,z0,x1,y1,z1,x,z)) return false; } } return true; }
+const cityMat=toonMat({vertexColors:true}); cityMat.onBeforeCompile=sh=>{ clayShader(sh); hideShader(sh); seeShader(sh); wallShader(sh); cutShader(sh); winShader(sh); }; cityMat.customProgramCacheKey=()=>'cityHideSeeWallCutWin';
 // (edits29) a town's detail on its way in or out: the town's material with a fade, a fine dither (interleaved gradient noise)
 // leaving out the share of its pixels not yet in
-const DETAIL_BUILD=function(sh){ clayShader(sh); hideShader(sh); seeShader(sh); wallShader(sh); cutShader(sh); sh.uniforms.uFade=this.userData.uFade;
+const DETAIL_BUILD=function(sh){ clayShader(sh); hideShader(sh); seeShader(sh); wallShader(sh); cutShader(sh); winShader(sh); sh.uniforms.uFade=this.userData.uFade;
   sh.fragmentShader='uniform float uFade;\n'+sh.fragmentShader.replace('void main() {','void main() {\n  if(uFade<0.999){ float dn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))); if(dn>=uFade) discard; }'); };
-function detailMat(f){ const m=cityMat.clone(); m.onBeforeCompile=DETAIL_BUILD; m.customProgramCacheKey=()=>'cityHideSeeWallCutFade'; m.userData={uFade:{value:f}}; return m; }
+function detailMat(f){ const m=cityMat.clone(); m.onBeforeCompile=DETAIL_BUILD; m.customProgramCacheKey=()=>'cityHideSeeWallCutWinFade'; m.userData={uFade:{value:f}}; return m; }
 const DFADE=new Set(); let DETAIL_WARM=false;
 // (v127, the critic: "every room is lit like a roofless yard, shadows fall from walls that are not drawn ... the cut-away never changes the light") in the shadow pass a building is always whole: the roof and floors folded away for the eye still keep the sun out, as lowered walls always did. (Until now the fold-away was copied into the shadow pass, so stepping indoors let the sun pour in)
 const cityDepthMat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
@@ -4618,7 +4740,7 @@ function platesTick(dt){
 function stationsNear(x,z,r){
   const out=[];
   for(const s of structs) if(s.stations&&Math.abs(s.x-x)+Math.abs(s.z-z)<r+(s.type==='tower'?90:14)) for(const st of s.stations) if(Math.hypot(st.x-x,st.z-z)<r) out.push(st);
-  const c=CITIES.length?cityOf(x,z,4):null; if(c) for(const st of cityStations(c)) if(Math.hypot(st.x-x,st.z-z)<r) out.push(st);
+  const c=CITIES.length?cityOf(x,z,4):null; if(c) for(const st of cityStations(c)) if(Math.hypot(st.x-x,st.z-z)<r&&(!st.in||inHome(st.in,x,z))) out.push(st);
   return out;
 }
 function nearStation(kind){ return !!player&&stationsNear(player.x,player.z,2.4).some(s=>s.kind===kind&&Math.abs(s.y-player.y)<2.2); }
@@ -7780,9 +7902,9 @@ function furnGeo(k){ let g=FURN.geo[k]; if(g) return g; const S=furnShape(k), ib
 // whose bands are iron, silver or gold (uTint)
 function furnShader(sh,inside){
   clayShader(sh);
-  sh.uniforms.map=FURN.col; sh.uniforms.uFurnN=FURN.nrm; sh.uniforms.uCut=SEE.cut; sh.uniforms.uHouse=SEE.house; sh.uniforms.uHouseH=SEE.houseH; sh.uniforms.uFloorY=SEE.floorY; sh.uniforms.uFill=SEE.fill;
+  sh.uniforms.map=FURN.col; sh.uniforms.uFurnN=FURN.nrm; sh.uniforms.uCut=SEE.cut; sh.uniforms.uHouse=SEE.house; sh.uniforms.uHouseH=SEE.houseH; sh.uniforms.uFloorY=SEE.floorY; sh.uniforms.uFill=SEE.fill; if(inside){ roomsBind(sh); sh.vertexShader='varying vec2 vRoom;\n'+ROOMS_GLSL+sh.vertexShader.replace('vCut=vec2(cutU,cutV); }','vCut=vec2(cutU,cutV); } vRoom=roomsAt(vClayP,normalize(vClayN+vec3(0.0,1e-5,0.0)));'); }
   sh.vertexShader=sh.vertexShader.replace('cn=mat3(instanceMatrix)*cn;','mat3 im=mat3(instanceMatrix); cn/=vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2])); cn=im*cn;');   // (a stretched piece keeps its slopes true)
-  sh.fragmentShader='uniform sampler2D uFurnN;\nuniform float uCut;\nuniform vec4 uHouse;\nuniform vec2 uHouseH;\nuniform float uFloorY;\nuniform vec3 uFill;\nuniform vec3 uTint;\nfloat fOwn=0.0;\n'+sh.fragmentShader
+  sh.fragmentShader='uniform sampler2D uFurnN;\nuniform float uCut;\nuniform vec4 uHouse;\nuniform vec2 uHouseH;\nuniform float uFloorY;\nuniform vec3 uFill;\nuniform vec3 uTint;\nfloat fOwn=0.0;\n'+(inside?'varying vec2 vRoom;\nuniform vec3 uLampC;\n':'')+sh.fragmentShader
     .replace(/#include <color_fragment>[\s\S]*?clayWeather\(diffuseColor\.rgb\);/,`{ vec3 q=texture2D(uFurnN,vUv).xyz, N=normalize(vClayN); float ck=abs(vCut.y), fd=1.0;
 #ifdef DOUBLE_SIDED
  if(!gl_FrontFacing){ N=-N; fd=-1.0; }
@@ -7794,10 +7916,12 @@ function furnShader(sh,inside){
  sWN=normalize((S*nt.x-V*nt.y)*sc+N*sqrt(max(0.05,1.0-dot(nt,nt)))); sOn=1.0;
  float me=smoothstep(0.3,0.7,q.z); sRough=mix(ck>0.25?0.95:0.74,0.4,me); sSpec=mix(ck>0.25?0.02:0.04,0.45,me);
 ${inside?` clayIndoor=1.0; sAO=mix(0.62,0.8,smoothstep(0.3,0.9,sWN.y));
- if(uCut>0.5){ vec2 dl=vClayP.xz-uHouse.xy, hl=vec2(dl.x*uHouse.z-dl.y*uHouse.w,dl.x*uHouse.w+dl.y*uHouse.z), he=abs(hl)-uHouseH; if(max(he.x,he.y)<0.05){ fOwn=1.0; float fy=vClayP.y-uFloorY; if(abs(N.y)<0.5) diffuseColor.rgb*=mix(1.0,0.84,(1.0-smoothstep(0.0,0.6,fy))*step(-0.05,fy)); } }`
+ if(uCut>0.5){ vec2 dl=vClayP.xz-uHouse.xy, hl=vec2(dl.x*uHouse.z-dl.y*uHouse.w,dl.x*uHouse.w+dl.y*uHouse.z), he=abs(hl)-uHouseH; if(max(he.x,he.y)<0.05){ fOwn=1.0; float fy=vClayP.y-uFloorY; if(abs(N.y)<0.5) diffuseColor.rgb*=mix(1.0,0.84,(1.0-smoothstep(0.0,0.6,fy))*step(-0.05,fy)); } }
+ sAO*=1.0-0.4*vRoom.x*(1.0-fOwn);`
 :` diffuseColor.rgb=mix(diffuseColor.rgb,min(vec3(1.0),dot(diffuseColor.rgb,vec3(0.3,0.6,0.1))*uTint),me);`}
 }`)
-    .replace(' gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight+=diffuseColor.rgb*uFill*fOwn;\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );');
+    .replace(' gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight+=diffuseColor.rgb*(uFill*fOwn'+(inside?'+(uFill*0.2+uLampC*vRoom.y)*vRoom.x*(1.0-fOwn)':'')+');\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );');
+  if(inside){ roomLights(sh,'fOwn','vRoom.x'); sh.fragmentShader=sh.fragmentShader.replace('irradiance*=sAO;','irradiance*=sAO; irradiance=mix(irradiance,vec3(dot(irradiance,vec3(0.3,0.55,0.15))),0.55);'); }
 }
 const FURN_WILD=function(sh){ furnShader(sh,false); sh.uniforms.uTint=this.userData.uTint; };
 function furnMats(){ if(FURN.mat) return; const m=FURN.mat=toonMat({map:FURN.col.value}); m.onBeforeCompile=sh=>{ furnShader(sh,true); sh.uniforms.uTint={value:new THREE.Vector3(1,1,1)}; }; m.customProgramCacheKey=()=>'furnIn';
@@ -7833,11 +7957,12 @@ function furnTick(dt){
   const fires=HFIRE.h; fires.length=0; if(h&&l<=1) fires.push(h);
   if(h){ const H=h.hid, U=F.hu, R=F.ru; for(const p of homeFurn(h)){ if(Math.abs(p.L-l)>1) continue; const T=p.L?H+[0,0,0.12,0.2][p.L]:p.hang?H:0; if(T>0.5&&((T>U-0.01&&T<U+0.4)||Math.abs(T-R)<0.02)) continue; furnM(h,p); furnTint(h,p); F.q[p.k].push(p); } furnCover(h,l); }
   for(const k of F.ids) F.ns[k]=F.low?0:F.q[k].length;
-  const c=on?cityOf(P.x,P.z,2):null; if(c) for(const o of c.houses){ if(o===h||o.kind!=='house') continue; const dx=P.x-o.x, dz=P.z-o.z; if(dx*dx+dz*dz>400) continue;
-    const cs=Math.cos(o.ry), sn=Math.sin(o.ry), lx=dx*cs-dz*sn, lz=dx*sn+dz*cs, dr=houseDoor(o); if(!dr||lz<o.d/2-0.3||lz>o.d/2+13||Math.abs(lx-dr.dx)>2+(lz-o.d/2)*1.6||P.y>o.y+6) continue;
-    const kx=(lx-dr.dx)/Math.max(0.5,lz-o.d/2);   // (what one sees through the doorway lies along the line from the eye through it)
-    if(fires.length<4&&Math.abs(hearthX(o)-(dr.dx-kx*(o.d-0.7)))<1.3+(o.d-0.7)*0.75/Math.max(0.5,lz-o.d/2)) fires.push(o);
-    for(const p of homeFurn(o)){ if(p.L||(p.sm&&lz>o.d/2+5)) continue; const into=o.d/2-p.z, r=Math.hypot(p.s[0],p.s[2])/2; if(Math.abs(p.x-(dr.dx-kx*into))>r+0.8+into*0.75/Math.max(0.5,lz-o.d/2)) continue; const m=furnM(o,p); if((m[12]-P.x)*F.f.x+(m[13]-P.y)*F.f.y+(m[14]-P.z)*F.f.z<-r) continue; furnTint(o,p); F.q[p.k].push(p); } furnCover(o,0); }
+  const c=on?cityOf(P.x,P.z,24):null, FL=FURN.fl; FL.length=0; let fresh=0; if(c) for(const o of c.houses){ if(o===h||o.kind!=='house') continue; const dx=P.x-o.x, dz=P.z-o.z, far=Math.hypot(dx,dz)-Math.hypot(o.w,o.d)*0.5; if(far>WINS.near.value.y) continue;
+    if(!o._fu&&fresh++>0){ F.dirty=true; continue; } const E=winEyes(o,P); if(!E.L.length) continue;
+    if(winSeen(E,hearthX(o),0.7,-o.d/2+0.7,0.4,0.4,0)) FL.push([far,o]);
+    for(const p of homeFurn(o)){ if(p.sm&&far>7) continue; const r=Math.hypot(p.s[0],p.s[2])/2, hy=p.s[1]/2; if(!winSeen(E,p.x,p.y+hy,p.z,r,hy,p.L)) continue; const m=furnM(o,p); if((m[12]-P.x)*F.f.x+(m[13]-P.y)*F.f.y+(m[14]-P.z)*F.f.z<-r) continue; furnTint(o,p); F.q[p.k].push(p); }
+    if(o.abed) furnCover(o,0); }
+  FL.sort(winNear); for(const f of FL) if(fires.length<4) fires.push(f[1]);
   for(const k of F.ids){ const L=F.q[k], n=L.length; let m=F.mesh[k]; F.n[k]=n; if(n>m.userData.cap) m=furnMesh(k,n*2); m.visible=n>0; m.userData.n=n; m.userData.ns=m.castShadow?F.ns[k]:0; m.count=m.userData.ns; if(!n) continue;
     const A=m.instanceMatrix.array, C=m.instanceColor.array; for(let i=0;i<n;i++){ A.set(L[i]._m,i*16); C.set(L[i]._c,i*3); } imSend(m.instanceMatrix,n); imSend(m.instanceColor,n); }
 }
@@ -7889,6 +8014,7 @@ function hearthParts(B,put,hx,fz,pot){
   for(const [x,h,z,a,l,q] of [[-0.03,0.115,0.51,0.06,0.78,0.066],[0.04,0.11,0.70,-0.1,0.70,0.06],[0.02,0.225,0.60,0.42,0.62,0.056]]) put(B,cyl,hx+x,y+h,fz+z,Q+a,q,l,q,'#4a3728',0,Q);
   PSURF=0; if(pot){ put(B,CGEO.pot,hx+0.17,y+0.40,fz+0.68,0,0.27,0.22,0.27,'#2c2c30'); put(B,box,hx+0.17,y+0.71,fz+0.68,0,0.012,0.2,0.012,'#2c2c30'); }
   PSURF=undefined; }
+FURN.fl=[];
 const HFIRE={h:[],m:null,t:0,S:0.62};
 function hearthFires(dt){ const F=HFIRE; if(!F.m) F.m=[0,1,2,3].map(()=>[FLAME.outer,FLAME.inner].map((mt,k)=>{ const m=new THREE.Mesh(G.flame,mt); m.visible=false; m.renderOrder=k+1; scene.add(m); return m; }));
   F.t+=dt||0; for(let i=0;i<4;i++){ const h=F.h[i], M=F.m[i]; if(!h){ if(M[0].visible) M[0].visible=M[1].visible=false; continue; }
@@ -8014,11 +8140,11 @@ function homeParts(h,B,put,fc){
     Q(o.c,mid,0,0.07,hh,0.07,bc); Q(o.c,mid,0,o.w,0.07,0.07,bc);
     // (v138) the glass: about half the windows of a town are lit after dusk. It is drawn at any distance (a lit window
     // is what you see of a town at night) and goes with its wall when the wall is lowered for the view indoors
-    { const lit=hash2(Math.round((h.x+o.c)*7),Math.round((h.z+mid)*7+at*13),761)<0.55; PSURF=lit?6:7; PANE=true; Q(o.c,mid,0,o.w+0.14,hh+0.14,0.03,lit?'#3c4452':'#2c3038'); PANE=false; PSURF=undefined; }
+    { const lit=winLit(h,mid<3?0:mid<5.8?1:mid<8.6?2:3); PSURF=lit?6:7; PANE=true; Q(o.c,mid,0,o.w+0.14,hh+0.14,0.03,lit?'#3c4452':'#2c3038'); PANE=false; PSURF=undefined; }
     Q(o.c,o.b-0.12,out*(t/2+0.1),o.w+0.4,0.1,0.26,bc);
     // (v161, the critic: "the windows look like stickers") a sill inside too, a ledge under the frame; it goes with its wall
     { const pk0=PK; PK=alongX?(out>0?3:4):(out>0?1:2); Q(o.c,o.b-0.15,-out*(t/2+0.06),o.w+0.34,0.05,0.13,bc); PK=pk0; }
-    for(const s of [-1,1]) Q(o.c+s*(o.w/2+0.27),mid,out*(t/2+0.05),0.38,hh+0.08,0.07,sc);
+    PSURF=2.1; for(const s of [-1,1]) Q(o.c+s*(o.w/2+0.27),mid,out*(t/2+0.05),0.38,hh+0.08,0.07,sc); PSURF=undefined;
   };
   // ground floor
   const RW=h.rooms?roomWall(h):null, WN=homeWins(h), front=WN.front, back=WN.back, sideL=WN.left, sideR=WN.right;
@@ -8298,7 +8424,7 @@ function houseFloors(e,ey){
 // the workbenches, anvils, furnaces and hearths of a city's homes and smithy
 function cityStations(c){
   if(c.stations) return c.stations;
-  const L=[], at=(h,kind,lx,lz)=>{ const p=rotL(h.x,h.z,h.ry,lx,lz); L.push({kind,x:p[0],z:p[1],y:h.y}); }, seat=(h,s)=>{ at(h,'seat',s.x,s.z); const q=L[L.length-1]; q.face=h.ry+s.f; q.top=s.top; };   // (top: how high the seat is over the house's foot)
+  const L=[], at=(h,kind,lx,lz)=>{ const p=rotL(h.x,h.z,h.ry,lx,lz); L.push({kind,x:p[0],z:p[1],y:h.y,in:h.kind==='house'&&Math.abs(lz)<h.d/2?h:null}); }, seat=(h,s)=>{ at(h,'seat',s.x,s.z); const q=L[L.length-1]; q.face=h.ry+s.f; q.top=s.top; };   // (top: how high the seat is over the house's foot)
   for(const h of c.houses){
     if(h.kind==='smithy'){ at(h,'anvil',0.6,0.2); at(h,'furnace',-h.w/2+1.1,-h.d/2+0.9); }
     else if(h.kind==='cathedral') at(h,'altar',0,-h.d/2+3.3);
@@ -9049,6 +9175,7 @@ function lampParts(B,put,glow){ const box=CGEO.box, I='#33302b', S='#7a756c', X=
   put(B,box,X,2.445,0,0,0.27,0.035,0.27,I); put(B,CGEO.cone4,X,2.385,0,Math.PI/4,0.1,0.09,0.1,I,0,Math.PI);
   glow.push({g:CGEO.box,m:M4().multiplyMatrices(B,TRS(X,2.62,0,0,0.22,0.31,0.22)),c:'#fff6d8'}); }
 function* cityMeshGen(c,slice){
+  roomsPut(c);
   let t0=0; const pause=()=>slice&&performance.now()-MJOB.t0>MJOB.ms;
   const fac=c.t&&c.t.fac||null, fc=fac&&facById[fac]?facById[fac].color:'#6a6560';
   const P=[], at=(x,y,z,ry)=>TRS(x,y,z,ry,1,1,1);
@@ -10463,6 +10590,7 @@ function shpSees(x,y,z,r,L,T){ const P=SHP.fr.planes;
 function shpBefore(){
   SHP.m4.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); SHP.fr.setFromProjectionMatrix(SHP.m4);
   const L=SHP.L.subVectors(sun.target.position,sun.position).normalize(), dn=Math.max(0.05,-L.y), c=SHP.c;
+  { const R=running&&player&&player.rig; SHP.me=null; if(R&&player.fpHid&&player.alive!==false&&!R.g.visible&&R.g.parent&&FPK>0.55){ R.g.visible=true; R.g.updateMatrixWorld(); if(R.mesh&&R.mesh.skeleton) R.mesh.skeleton.update(); SHP.me=R.g; } }   // (edits156)
   for(const F of SHP.rigs){ const g=F.g, M=F.mesh;
     if(!g.parent){ SHP.rigs.delete(F); continue; }   // (dropped from the pool)
     if(!g.visible||!M.visible||!M.castShadow) continue;
@@ -10487,7 +10615,7 @@ function pplLodShadow(F,s){ const M=F.mesh, B=F.model&&F.model.B; if(!PLOD.on||!
   const SC=sun.shadow.camera, tx=(SC.right-SC.left)/sun.shadow.mapSize.x;
   for(let l=B.lod.length-1;l>0;l--) if(B.lodE[l]*s<=PLOD.shK*tx) return B.lod[l];
   return M.geometry; }
-function shpAfter(){ const H=SHP.hid, W=SHP.swp; for(let i=0;i<H.length;i++) H[i].visible=true; H.length=0; for(let i=0;i<W.length;i+=2) W[i].geometry=W[i+1]; W.length=0; }
+function shpAfter(){ const H=SHP.hid, W=SHP.swp; for(let i=0;i<H.length;i++) H[i].visible=true; if(SHP.me){ SHP.me.visible=false; SHP.me=null; } H.length=0; for(let i=0;i<W.length;i+=2) W[i].geometry=W[i+1]; W.length=0; }
 { const SM=renderer.shadowMap, R0=SM.render;
   SM.render=function(lights,scn,cam){
     if(!SHP.on||!SM.enabled||!SM.needsUpdate&&!SM.autoUpdate||cam!==camera||!lights.length) return R0.call(this,lights,scn,cam);
@@ -10877,11 +11005,11 @@ function crowdDepth(S,sh){ const m=new THREE.MeshDepthMaterial({depthPacking:THR
   return m; }
 // under the roof of the home you are in, people and what they carry stand in the room's light, as its walls and its furniture
 // do (cutShader, furnShader): no cloud's shadow, three fifths of the open sky, and the room's own warmth
-function roomShader(sh){ sh.uniforms.uCut=SEE.cut; sh.uniforms.uHouse=SEE.house; sh.uniforms.uHouseH=SEE.houseH; sh.uniforms.uWing=SEE.wing; sh.uniforms.uFill=SEE.fill;
-  sh.fragmentShader='uniform float uCut;\nuniform vec4 uHouse;\nuniform vec2 uHouseH;\nuniform vec4 uWing;\nuniform vec3 uFill;\nfloat rmIn=0.0;\n'+sh.fragmentShader
-    .replace('void main() {','void main() {\nif(uCut>0.5){ vec2 dl=vClayP.xz-uHouse.xy, hl=vec2(dl.x*uHouse.z-dl.y*uHouse.w,dl.x*uHouse.w+dl.y*uHouse.z), he=abs(hl)-uHouseH, we=abs(hl-uWing.xy)-uWing.zw; if(max(he.x,he.y)<-0.1||(uWing.z>0.0&&max(we.x,we.y)<-0.1)){ rmIn=1.0; clayIndoor=1.0; } }')
-    .replace('#include <lights_fragment_end>','irradiance*=mix(1.0,vClayN.y>0.75?0.8:0.62,rmIn);\n#include <lights_fragment_end>')
-    .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight+=diffuseColor.rgb*uFill*rmIn;\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );'); }
+function roomShader(sh){ sh.uniforms.uCut=SEE.cut; sh.uniforms.uHouse=SEE.house; sh.uniforms.uHouseH=SEE.houseH; sh.uniforms.uWing=SEE.wing; sh.uniforms.uFill=SEE.fill; roomsBind(sh); roomLights(sh,'rmIn','vRoom.x'); sh.vertexShader='varying vec2 vRoom;\n'+ROOMS_GLSL+sh.vertexShader.replace('vCut=vec2(cutU,cutV); }','vCut=vec2(cutU,cutV); } vRoom=roomsAt(vClayP,normalize(vClayN+vec3(0.0,1e-5,0.0)));');
+  sh.fragmentShader='varying vec2 vRoom;\nuniform vec3 uLampC;\nuniform float uCut;\nuniform vec4 uHouse;\nuniform vec2 uHouseH;\nuniform vec4 uWing;\nuniform vec3 uFill;\nfloat rmIn=0.0;\n'+sh.fragmentShader
+    .replace('void main() {','void main() {\nif(uCut>0.5){ vec2 dl=vClayP.xz-uHouse.xy, hl=vec2(dl.x*uHouse.z-dl.y*uHouse.w,dl.x*uHouse.w+dl.y*uHouse.z), he=abs(hl)-uHouseH, we=abs(hl-uWing.xy)-uWing.zw; if(max(he.x,he.y)<-0.1||(uWing.z>0.0&&max(we.x,we.y)<-0.1)){ rmIn=1.0; clayIndoor=1.0; } }\nif(vRoom.x>0.5) clayIndoor=1.0;')
+    .replace('#include <lights_fragment_end>','irradiance*=mix(1.0,vClayN.y>0.75?0.8:0.62,rmIn)*mix(1.0,vClayN.y>0.75?0.48:0.37,vRoom.x*(1.0-rmIn)); irradiance=mix(irradiance,vec3(dot(irradiance,vec3(0.3,0.55,0.15))),0.55*max(vRoom.x,rmIn));\n#include <lights_fragment_end>')
+    .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight+=diffuseColor.rgb*(uFill*rmIn+(uFill*0.2+uLampC*vRoom.y)*vRoom.x*(1.0-rmIn));\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );'); }
 // (the clay's mottling is laid out in the world: on someone walking it crawled over their clothes and face)
 function pplPlain(f){ return f.replace('if(vSurf<0.5){ float pv=','if(false){ float pv='); }
 // a shape's corners for the graphics card, with room for `cap` people
@@ -11770,8 +11898,8 @@ function sees23(m){
   if(m.dead||!m.fac||m.fac==='outlaws'||m.myTroop||m.troop||m.captive||m.jailed||m.yielded||m.pose==='sleep'||(m.hidden&&!m.pose)||!(m.kind==='citizen'||m.kind==='villager'||m.kind==='soldier'||m.kind==='king')) return false;
   const guard=m.kind==='soldier'||m.kind==='king', my=(m.pose?m.lift+0.9:m.y)+1.5, dx=player.x-m.x, dz=player.z-m.z, d=Math.hypot(dx,dz), far=(guard?19:13)*(nightAmount()>0.5&&!player.inHouse?0.6:1);
   if(d>far||Math.abs(my-1.5-player.y)>2.6) return false;
-  if(d>2&&Math.abs(angW23(Math.atan2(dx,dz)-(m.faceS!==undefined?m.faceS:m.face||0)))>1.2) return false;
-  return !wallBetween(m.x,my,m.z,player.x,player.y+1.2,player.z); }
+  if(d>2&&Math.abs(angW23(Math.atan2(dx,dz)-(m.faceS!==undefined?m.faceS:m.face||0)))>(d<4.5?1.65:1.2)) return false;
+  return sightClear(m.x,my,m.z,player.x,player.y+1.2,player.z); }
 function watchers(){ const out=[]; for(const m of mobs) if(Math.abs(m.x-player.x)<20&&Math.abs(m.z-player.z)<20&&sees23(m)) out.push(m); return out; }
 function say23(m,txt){ if(SAY23.some(s=>s.m===m)) return; const e=document.createElement('div'); e.className='say23'; e.textContent=txt; $('fx').appendChild(e); SAY23.push({m,e,t:0}); }
 function stealFrom(stn){
@@ -17943,7 +18071,7 @@ function primary(){ if(player) player.lastSwing=time*DAY_SEC;
   const tool=curTool();
   if(tool==='shovel'){ player.cd=0.34; player.swing=1; const t=pickTarget(); if(t&&t.kind==='obj'&&t.obj.t===CLAY) gather(t.obj); else if(player.dig==='dig'||player.dig==='raise') digAim(player.dig==='raise'); else useShovel(); return; }
   player.cd=0.42; player.swing=1;
-  const t=pickTarget();
+  const t=pickTarget(); player.hitK=t?t.kind:'';
   if((tool==='pickaxe'||tool==='hatchet')&&blocks.size&&!(t&&(t.kind==='mob'||t.kind==='avatar'))){ const a=aimRay(5); if(a&&a.block&&(!t||Math.hypot(a.x-player.x,a.z-player.z)<=t.d+0.6)){   // (edits123)
     if(a.block.t==='stone'&&tool==='hatchet'){ floatText('Stone needs a pickaxe'); return; } takeBlock(a.block); return; } }
   if(!t){ if(tool==='pickaxe'||tool==='hatchet') digAim(false); return; }
@@ -21153,7 +21281,7 @@ function render(dt){ rtMark(); introTick(dt);
   camera.position.set(cx,cy,cz); camera.lookAt(target); DOF.f=camera.position.distanceTo(target);
   // the battle map looks straight down on the field
   if(BM.open){ const gy=groundAt(BM.cx,BM.cz); camera.position.set(BM.cx,gy+BM.h,BM.cz+BM.h*0.42); camera.lookAt(BM.cx,gy,BM.cz); DOF.f=BM.h*1.085; }
-  camera.updateMatrixWorld(); SEE.a.value.copy(camera.position); if(player) SEE.b.value.set(player.x,player.y+1.25,player.z); SEE.r.value=running&&player&&player.indoors&&!BM.open&&!FPON?(player.inKeep?2.2:3.1):0; SEE.n.value=running&&player&&!player.indoors&&!BM.open?1.7:0;
+  camera.updateMatrixWorld(); SEE.a.value.copy(camera.position); if(player) SEE.b.value.set(player.x,player.y+1.25,player.z); SEE.r.value=running&&player&&player.indoors&&!BM.open&&!FPON?(player.inKeep?2.2:3.1):0; SEE.n.value=running&&player&&!player.indoors&&!BM.open?1.7*(1-FPK):0;
   // (v126) inside a town home: its number, where it stands, the height its camera-side walls are lowered to, and which other buildings stand in the line of sight (see cutShader)
   { const h=running&&player&&player.indoors&&!BM.open?player.inHouse:null, hs=h?(FPON?h.hid:Math.max(hidU.value,roofU.value)):-1; SEE.cut.value=h&&hs>0.5?Math.floor(hs+0.001):-1; SEE.cutN.value.set(-1,-1,-1);
     if(!h){ cutDress(null); cutRings([]); }
@@ -21184,7 +21312,7 @@ function render(dt){ rtMark(); introTick(dt);
       cutRings(gone); }
     // (v163) seen through your own eyes nothing is lowered: the home's number stays set for its indoor light, its glass and floors, but no wall goes and no stub is drawn
     if(h&&FPON){ SEE.cutY.value=1e6; SEE.cutN.value.set(-1,-1,-1); cutDress(null); cutRings([]); } }
-  furnTick(dt);
+  furnTick(dt); winsTick(dt);
   rtMark('camera');   // (v123) a clean cut, and a smaller one: the speckled rim showed as a dotted patch on any wall the lens passed close to
   const focusX=running?player.x:TV.fx, focusZ=running?player.z:TV.fz;
   TEXU.uWin.value=SB.w; farForest(focusX,focusZ,running?jobMs(1.2,0.3):3); streamChunks(focusX,focusZ,running?1:3); objWantStep(); rtMark('chunks');
@@ -21287,7 +21415,7 @@ function render(dt){ rtMark(); introTick(dt);
   const under=running&&player&&player.alive&&featAt(player.x,player.z)&&(solidAt(player.x,player.y+5,player.z)||solidAt(player.x,player.y+9,player.z)||player.y<groundAt(player.x,player.z)-6);
   if(player) player.under=!!under; caves23Tick(dt); bridgesTick(dt);
   lantern.intensity=running&&player.alive?Math.max((1-smooth(0.3,0.8,dl))*LOOK.lantern,under?1.3:0):0; lantern.distance=under?26:LOOK.lanternR;
-  if(player) lantern.position.set(player.x,player.y+2.3,player.z);
+  if(player) lantern.position.set(player.x,player.y+2.3,player.z); { const q=WINS.pt.value; for(let i=0;i<4;i++) q[i]=fires[i]&&fires[i].hearth?1:0; q[4]=player&&player.inHouse?1:0; }
   // characters
   if(player&&player.rig){
     const R=player.rig; R.riding=!!player.riding; R.gliding=!!player.gliding; if(R.glider) R.glider.visible=R.gliding; R.sitting=!!player.sit; R.g.position.set(player.x,player.sit?player.sit.y:player.y+(player.riding?1.05:0),player.z);
@@ -21302,6 +21430,7 @@ function render(dt){ rtMark(); introTick(dt);
     if(player.dash>0||player.leanK>0.01){ const on=player.dash>0?1:0; player.leanK=(player.leanK||0)+(on-(player.leanK||0))*Math.min(1,dt*18); R.g.rotation.order='YXZ'; R.g.rotation.x=(player.dashBack?-0.34:0.5)*player.leanK; R.g.position.y-=0.12*player.leanK; } else if(R.g.rotation.x!==0){ R.g.rotation.x=0; player.leanK=0; }
     rigFlash(R,player.hurt>0.23);   // (v178) the white of a blow for its first eighth of a second, not a third
   }
+  handsTick(dt);
   pplPick(dt);   // (v148) the nearest townsfolk get the artist-made figures
   vculFrame(); const cwOn=crowdBegin(); RIGW.n=0;
   for(const m of mobs){
@@ -21556,6 +21685,108 @@ function pplPlayerRig(key){ const R=makeModelRig('ranger_m',{own:true,farBody:'#
     if(/Hair/.test(k)) x.color.setRGB(clamp(h.r/hb.r,0,1.8),clamp(h.g/hb.g,0,1.8),clamp(h.b/hb.b,0,1.8));
     else if(/Regular_|Superhero_/.test(k)) x.color.setRGB(clamp(s.r/sb.r,0.3,2.4),clamp(s.g/sb.g,0.3,2.4),clamp(s.b/sb.b,0.3,2.4)); });
   return R; }
+// ---- your own hands, seen through your own eyes ----
+// The arms of the figure others see you as, worked out each frame to hold what you hold: where the fist is and how it is turned comes from a few
+// poses (`HAND_POSE`, metres from the eye: x to the left, y up, z ahead; what is held lies along its own z, its edge at -y), and elbow and
+// shoulder follow. The picture's depth has them 0.1 to 0.24 m off, however far they reach (`near`: a plane through depth, so faces still cut each other
+// rightly): nearer than any wall you can stand against, and cut off by the lens only 0.1 m from it, where nothing of them is on the screen. Their
+// shade is taken 0.7 m toward the sun, clear of your own body, which casts your shadow though it is not drawn (SHP.me).
+const HANDS={on:true,g:null,body:null,of:null,arms:[],tools:{},tool:null,name:'',k:0,t:-1,sw:0,kind:'',keys:null,n:0,ph:0,sp:0,run:0,amp:0,yaw:0,pit:0,sx:0,sy:0,dip:0,fall:0,px:0,pz:0,air:false,still:false,warm:false,lens:{value:1},near:{value:new THREE.Vector2(0.173,0.1173)},SC:0.92,uv:[0,0]};
+// at rest, running, and in a blow: [seconds, fist x,y,z, along what is held x,y,z, from the fist toward the wrist x,y,z]
+const HAND_REST={
+  hatchet:[-0.24,-0.25,0.44, 0.16,0.92,0.36, -0.1,0.33,-0.94],
+  pickaxe:[-0.24,-0.26,0.44, 0.16,0.90,0.40, -0.1,0.36,-0.93],
+  sword:[-0.25,-0.26,0.44, 0.20,0.90,0.38, -0.2,0.36,-0.9],
+  shovel:[-0.20,-0.26,0.32, 0.55,0.16,0.80, 0.4,-0.85,0.2],
+  hand:[-0.24,-0.62,0.26, 0.3,0.95,0, 0,0,-1] };
+const HAND_RUN={
+  hatchet:[-0.25,-0.31,0.40, 0.45,0.72,0.52, -0.3,0.55,-0.78],
+  pickaxe:[-0.25,-0.32,0.40, 0.45,0.70,0.55, -0.3,0.55,-0.78],
+  sword:[-0.27,-0.32,0.38, 0.62,0.62,0.48, -0.4,0.6,-0.7],
+  shovel:[-0.21,-0.31,0.30, 0.66,0.28,0.70, 0.4,-0.85,0.35] };
+const HAND_BLOW={
+  hatchet:[[0.05,-0.21,-0.07,0.33, 0.04,0.80,-0.60, -0.1,-0.6,-0.79],[0.11,-0.09,-0.15,0.55, 0.24,0.36,0.90, -0.15,0.92,-0.36],[0.17,-0.09,-0.17,0.54, 0.24,0.30,0.92, -0.15,0.92,-0.34],[0.41]],
+  pickaxe:[[0.06,-0.19,-0.03,0.32, 0.03,0.72,-0.69, -0.1,-0.69,-0.71],[0.12,-0.09,-0.16,0.55, 0.22,0.34,0.91, -0.15,0.92,-0.34],[0.18,-0.09,-0.18,0.54, 0.22,0.28,0.93, -0.15,0.93,-0.3],[0.41]],
+  sword:[[0.05,-0.30,-0.09,0.36, -0.35,0.85,-0.38, -0.5,-0.4,-0.76],[0.10,-0.05,-0.16,0.55, 0.45,0.42,0.79, -0.75,0.62,0.1],[0.16,0.14,-0.28,0.46, 0.88,-0.10,0.46, -0.3,0.93,-0.2],[0.41]],
+  back:[[0.06,0.10,-0.17,0.42, 0.86,0.46,-0.20, 0.35,-0.75,-0.55],[0.11,-0.06,-0.17,0.55, 0.12,0.40,0.91, 0.85,0.35,-0.3],[0.17,-0.29,-0.21,0.45, -0.72,0.22,0.66, 0.5,0.8,0.25],[0.41]],
+  shovel:[[0.09,-0.13,-0.28,0.40, 0.15,0.12,0.98, 0.3,-0.8,-0.3],[0.18,-0.16,-0.21,0.36, 0.44,0.24,0.87, 0.35,-0.85,0.1],[0.33]],
+  fist:[[0.08,-0.08,-0.14,0.56, 0.35,0.93,-0.1, 0.05,0.05,-1],[0.12,-0.08,-0.15,0.55, 0.35,0.93,-0.1, 0.05,0.05,-1],[0.36]],
+  grab:[[0.10,-0.10,-0.18,0.56, 0.80,0.58,0.1, 0.1,0.25,-0.96],[0.20,-0.11,-0.20,0.52, 0.80,0.58,0.1, 0.1,0.25,-0.96],[0.41]] };
+// how far out along the haft the other hand holds it, and how that hand is turned
+const HAND_TWO={shovel:[0.30, 0.75,-0.1,-0.65]}, HAND_POLE=[-0.75,-0.65,-0.1];
+const _haV=Array.from({length:9},()=>new THREE.Vector3()), _haQ=Array.from({length:7},()=>new THREE.Quaternion()), _haM=new THREE.Matrix4(), HAND_TURN=new THREE.Quaternion(0,1,0,0);
+function handTurn(z,y,out){ const Z=_haV[0].set(z[0],z[1],z[2]).normalize(), Y=_haV[1].set(y[0],y[1],y[2]); Y.addScaledVector(Z,-Y.dot(Z)).normalize(); const X=_haV[2].crossVectors(Y,Z); return out.setFromRotationMatrix(_haM.makeBasis(X,Y,Z)); }
+function handAt(a,i){ return {p:new THREE.Vector3(a[i],a[i+1],a[i+2]),q:handTurn(a.slice(i+3,i+6),a.slice(i+6,i+9),new THREE.Quaternion())}; }
+function handPoses(){ const H=HANDS; H.rest={}; H.fast={}; H.blow={}; for(const k in HAND_REST) H.rest[k]=handAt(HAND_REST[k],0); for(const k in HAND_RUN) H.fast[k]=handAt(HAND_RUN[k],0);
+  for(const k in HAND_BLOW) H.blow[k]=HAND_BLOW[k].map(a=>a.length>1?Object.assign(handAt(a,1),{t:a[0]}):{t:a[0]}); }
+// the same shading as on others' clothes and gear, lit by the place you stand in, drawn close (see above); opacity 0.36 tells the picture's gathering that it
+// is fixed to the lens (fxTAA)
+function handShader(sh){ sh.uniforms.uNear=HANDS.near; sh.uniforms.uSunD=TEXU.uSunD; sh.vertexShader='uniform vec2 uNear;\nuniform vec3 uSunD;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\nworldPosition.xyz+=uSunD*0.7;\n#endif\ngl_Position.z=uNear.x*gl_Position.w-uNear.y;'); }
+function handMats(){ const H=HANDS; if(!H.toolMat){ const M=H.toolMat=toonMat({vertexColors:true,opacity:0.36}); M.onBeforeCompile=sh=>{ clayShader(sh); roomShader(sh); metalShader(sh); handShader(sh); }; M.customProgramCacheKey=()=>'handTool'; } return H.toolMat; }
+function handsMake(){ const H=HANDS; if(H.g) return true; if(!H.on||!pplInit()) return false; const B=PEOPLE.bodies.ranger_m, C=PEOPLE.clips.Idle_Loop; if(!B||!C) return false;
+  // which arm each corner belongs to, by the bones that bear it, and the body's faces cut down to the arms
+  const G=B.geo, J=G.attributes.skinIndex.array, W=G.attributes.skinWeight.array, I=G.index.array, nv=G.attributes.position.count, of=new Uint8Array(nv), side=B.names.map(n=>/^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(n)?(n.endsWith('_r')?1:2):0);
+  for(let v=0;v<nv;v++){ let r=0, l=0; for(let k=0;k<4;k++){ const s=side[J[v*4+k]]; if(s===1) r+=W[v*4+k]; else if(s===2) l+=W[v*4+k]; } of[v]=r>140?1:l>140?2:0; }
+  // (a corner by the shoulder hangs partly by the collarbone, which stays with the body, far over your head: an arm here hangs by its own bones alone)
+  const w2=new W.constructor(W.length); for(let v=0;v<nv;v++){ const s=of[v]; if(!s) continue; let t=0, big=-1; for(let k=0;k<4;k++) if(side[J[v*4+k]]===s){ t+=W[v*4+k]; if(big<0||W[v*4+k]>W[v*4+big]) big=k; } let u=255; for(let k=0;k<4;k++) if(side[J[v*4+k]]===s){ const q=Math.round(W[v*4+k]*255/t); w2[v*4+k]=q; u-=q; } w2[v*4+big]+=u; }
+  const bones=B.names.map((n,i)=>{ const b=new THREE.Bone(), r=B.rest[i]; b.name=n; b.position.set(r[0],r[1],r[2]); b.quaternion.set(r[3],r[4],r[5],r[6]); b.scale.set(r[7],r[8],r[9]); return b; });
+  const g=new THREE.Group(), body=new THREE.Group(), top=new THREE.Group(); g.add(body); body.add(top); body.scale.setScalar(H.SC); B.arm.decompose(top.position,top.quaternion,top.scale); bones.forEach((b,i)=>{ if(B.par[i]>=0) bones[B.par[i]].add(b); else top.add(b); });
+  H.mats=B.groups.map((q,i)=>{ const m=toonMat({skinning:true,map:B.texs[i],opacity:0.36}); m.onBeforeCompile=sh=>{ clayShader(sh); roomShader(sh); handShader(sh); sh.fragmentShader=pplPlain(sh.fragmentShader); }; m.customProgramCacheKey=()=>'handArm'; return m; });
+  const WA=new THREE.BufferAttribute(w2,4,G.attributes.skinWeight.normalized), sk=new THREE.Skeleton(bones,B.ibm), meshes=[1,2].map(s=>{ const ix=[], geo=new THREE.BufferGeometry(); for(const a in G.attributes) geo.setAttribute(a,G.attributes[a]); geo.setAttribute('skinWeight',WA);
+    B.groups.forEach((q,i)=>{ const a=ix.length; for(let t=q.s;t<q.s+q.c;t+=3) if(of[I[t]]===s&&of[I[t+1]]===s&&of[I[t+2]]===s) ix.push(I[t],I[t+1],I[t+2]); if(ix.length>a) geo.addGroup(a,ix.length-a,i); });
+    geo.setIndex(ix); geo.boundingSphere=G.boundingSphere; const m=new THREE.SkinnedMesh(geo,H.mats); m.frustumCulled=false; m.receiveShadow=true; m.renderOrder=-9; body.add(m); m.bind(sk,new THREE.Matrix4()); return m; });
+  // the body at ease: where each joint is and how it is turned (the first moment of the standing motion), and the fingers closed and open
+  const mx=new THREE.AnimationMixer(body), A=mx.clipAction(C); A.play(); mx.setTime(0); const ease=bones.map(b=>[b.position.clone(),b.quaternion.clone().normalize()]); A.stop(); mx.uncacheRoot(body);
+  bones.forEach((b,i)=>{ b.position.copy(ease[i][0]); b.quaternion.copy(ease[i][1]); });   // (an action stopped puts its bones back as they were made)
+  const Q=[], P=[], id=n=>B.idx[n]; bones.forEach((b,i)=>{ const u=B.par[i]; Q[i]=u>=0?Q[u].clone().multiply(b.quaternion):b.quaternion.clone(); P[i]=u>=0?b.position.clone().applyQuaternion(Q[u]).add(P[u]):b.position.clone(); });
+  H.arms=['r','l'].map((s,j)=>{ const u=bones[id('upperarm_'+s)], l=bones[id('lowerarm_'+s)], h=bones[id('hand_'+s)], c=id('clavicle_'+s), hr=new THREE.Object3D(), q0=Q[id('hand_'+s)].clone(); hr.quaternion.copy(q0).invert(); hr.position.set(0,0.085,0.02); hr.scale.setScalar(1/H.SC); h.add(hr);
+    return {s:j,on:false,u,l,h,hr,q0,mesh:meshes[j],cq:Q[c].clone().invert(),cp:P[c].clone(),a:l.position.length(),b:h.position.length(),S:new THREE.Vector3(j?0.21:-0.21,-0.46,-0.06),p:new THREE.Vector3(),q:new THREE.Quaternion(),pole:new THREE.Vector3((j?-1:1)*HAND_POLE[0],HAND_POLE[1],HAND_POLE[2]),open:0,was:-1,
+      fing:B.names.map((n,i)=>i).filter(i=>/^(index|middle|ring|pinky|thumb)/.test(B.names[i])&&B.names[i].endsWith('_'+s)).map(i=>({b:bones[i],q0:bones[i].quaternion.clone(),q1:new THREE.Quaternion(B.rest[i][3],B.rest[i][4],B.rest[i][5],B.rest[i][6]).normalize()}))}; });
+  H.g=g; H.body=body; H.meshes=meshes; g.visible=false; scene.add(g); handPoses(); handMats(); return true; }
+// what you hold, made when first held
+function handTool(k){ const H=HANDS; let m=H.tools[k]; if(!m){ m=H.tools[k]=new THREE.Mesh(armGeo(k),handMats()); m.receiveShadow=true; m.frustumCulled=false; m.renderOrder=-10; m.visible=false; H.arms[0].hr.add(m); } return m; }
+// an arm put to a place: the fist's middle at A.p, turned as A.q; the shoulder comes along when the reach is longer than the arm (it is never seen)
+function handReach(A){ const hq=_haQ[0].copy(A.q).multiply(A.q0), S=_haV[0].copy(A.S), w=_haV[1].set(0,0.085,0.02).applyQuaternion(hq).negate().add(A.p), d=_haV[2].copy(w).sub(S), a=A.a, b=A.b, far=(a+b)*0.985; let D=d.length(); d.divideScalar(D); if(D>far){ S.addScaledVector(d,D-far); D=far; }
+  const x=(a*a-b*b+D*D)/(2*D), k=Math.sqrt(Math.max(0,a*a-x*x)), pl=_haV[3].copy(A.pole).addScaledVector(d,-A.pole.dot(d)).normalize(), E=_haV[4].copy(S).addScaledVector(d,x).addScaledVector(pl,k), up=_haV[5].copy(E).sub(S), fo=_haV[6].copy(w).sub(E), n=_haV[7].crossVectors(up,fo).normalize();
+  const uq=handBend(n,up,_haQ[1]), l0=handBend(n,fo,_haQ[2]), rel=_haQ[3].copy(l0).invert().multiply(hq); let t=2*Math.atan2(rel.y,rel.w); if(t>Math.PI) t-=2*Math.PI; if(t<-Math.PI) t+=2*Math.PI; const lq=_haQ[4].setFromAxisAngle(_haV[8].set(0,1,0),t*0.5).premultiply(l0);
+  A.u.position.copy(S).sub(A.cp).applyQuaternion(A.cq); A.u.quaternion.copy(A.cq).multiply(uq); A.l.quaternion.copy(uq).invert().multiply(lq); A.h.quaternion.copy(lq).invert().multiply(hq);
+  if(A.was!==A.open){ A.was=A.open; for(const f of A.fing) f.b.quaternion.copy(f.q0).slerp(f.q1,A.open); } }
+function handBend(x,y,out){ const Y=_haV[8].copy(y).normalize(), a=x.x, b=x.y, c=x.z, k=a*Y.x+b*Y.y+c*Y.z; let X0=a-Y.x*k, X1=b-Y.y*k, X2=c-Y.z*k; const L=Math.hypot(X0,X1,X2)||1; X0/=L; X1/=L; X2/=L; const e=_haM.elements; e[0]=X0; e[1]=X1; e[2]=X2; e[3]=0; e[4]=Y.x; e[5]=Y.y; e[6]=Y.z; e[7]=0; e[8]=X1*Y.z-X2*Y.y; e[9]=X2*Y.x-X0*Y.z; e[10]=X0*Y.y-X1*Y.x; e[11]=0; e[12]=e[13]=e[14]=0; e[15]=1; return out.setFromRotationMatrix(_haM); }
+// where a blow has got to: from rest through its moments and home again
+function handKey(K,t,rest,p,q){ let i=0; while(i<K.length-1&&t>=K[i].t) i++; const b=K[i], a=i?K[i-1]:null, t0=a?a.t:0, u=clamp((t-t0)/(b.t-t0),0,1), e=u*u*(3-2*u), A=a||rest, Z=b.p?b:rest; p.lerpVectors(A.p,Z.p,e); q.copy(A.q).slerp(Z.q,e); }
+const HAND_OPEN=[[0.13,0.09,-0.20,0.55, -0.9,0.35,0.2, -0.1,0.35,-0.93],[0.26,0.09,-0.12,0.50, -0.9,0.35,0.2, -0.1,0.2,-0.97],[0.46]];
+function handsTick(dt){ const H=HANDS, P=player; dt=Math.min(dt||0.016,0.05);
+  const eyes=H.warm||(H.on&&running&&P&&P.alive!==false&&FPK>0.55&&!BM.open&&!INTRO.on); if(!eyes){ if(H.g) H.g.visible=false; H.k=0; H.t=-1; H.sw=P?P.swing:0; H.yaw=cam.yaw; H.pit=cam.pitch; return; }
+  if(!H.g&&!handsMake()) return; const R=P.rig; if(H.of!==R&&R&&Array.isArray(R.mat)){ H.of=R; H.mats.forEach((m,i)=>{ if(R.mat[i]) m.color.copy(R.mat[i].color); }); }
+  // what is held: put away before the next is taken up, and while your hands are needed elsewhere
+  const busy=!!(P.build||P.swimming||P.climbing||P.gliding||P.riding||P.sit||P.boat), it=busy?'':curTool(), want=it==='hand'?'':it==='pickaxe'&&(inv.pickaxe||0)>=2?'ipick':it;
+  if(want!==H.name){ H.k-=dt*7; if(H.k<=0){ H.k=0; H.name=want; if(H.tool) H.tool.visible=false; H.tool=want?handTool(want):null; if(H.tool) H.tool.visible=true; } } else if(H.k<1) H.k=Math.min(1,H.k+dt*4.5);
+  if(H.warm){ H.k=1; }
+  const name=H.name==='ipick'?'pickaxe':H.name||'hand', rest=H.rest[name];
+  // a blow begins
+  if(P.swing>H.sw+0.05&&!busy){ const shot=R&&R.shotClip; H.t=0; H.kind=shot?'open':name==='sword'?(H.n++%2?'back':'sword'):name==='hand'?(P.hitK==='obj'?'grab':'fist'):name; if(H.kind==='fist'||H.kind==='grab') H.n++; H.left=H.kind==='open'||(H.kind==='fist'&&H.n%2===0); } H.sw=P.swing; if(H.t>=0) H.t+=dt;
+  const K=H.kind==='open'?H.reach||(H.reach=HAND_OPEN.map(a=>a.length>1?Object.assign(handAt(a,1),{t:a[0]}):{t:a[0]})):H.blow[H.kind], on=H.t>=0&&K&&H.t<K[K.length-1].t; if(H.t>=0&&!on) H.t=-1;
+  // how you go: a step to a side and back, lower and quicker the faster; the lag of a hand behind a turning head; the give on landing
+  const mv=Math.hypot(P.x-H.px,P.z-H.pz), v=mv<3?mv/dt:0; H.px=P.x; H.pz=P.z; H.sp+=(Math.min(v,12)-H.sp)*Math.min(1,dt*9); const go=P.grounded!==false&&H.sp>0.4, quick=go&&(keys.ShiftLeft||keys.ShiftRight)&&P.moving; if(go&&mv<3) H.ph+=mv*Math.PI/(quick?1.45:1.05);
+  H.amp+=((go?Math.min(1.25,0.35+H.sp/6):0)-H.amp)*Math.min(1,dt*8); H.run+=((quick&&!on?1:0)-H.run)*Math.min(1,dt*(on?18:7));
+  let dy=cam.yaw-H.yaw, dp=cam.pitch-H.pit; H.yaw=cam.yaw; H.pit=cam.pitch; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); if(Math.abs(dy)>0.6) dy=0; const e=1-Math.exp(-dt*11); H.sx+=(clamp(dy/dt*0.016,-0.05,0.05)-H.sx)*e; H.sy+=(clamp(dp/dt*0.013,-0.035,0.035)-H.sy)*e;
+  if(P.grounded===false){ H.air=true; H.fall=Math.max(H.fall,-(P.vy||0)); } else if(H.air){ H.air=false; H.dip=Math.min(0.07,H.fall*0.007); H.fall=0; } H.dip*=Math.exp(-dt*8); const lift=P.grounded===false?clamp((P.vy||0)*-0.004,-0.03,0.03):0;
+  const tm=performance.now()/1000, br=H.still?0:1, s=Math.sin(H.ph), c=Math.cos(H.ph*2), hid=1-H.k*H.k*(3-2*H.k), B=H.body;
+  if(H.still){ H.sx=H.sy=H.dip=0; }
+  B.position.set(-s*0.013*H.amp+H.sx,(c-1)*0.0065*H.amp+H.sy-H.dip+lift+br*Math.sin(tm*1.5)*0.0022,0); B.rotation.set((c-1)*0.006*H.amp-H.sy*0.8,H.sx*0.9,-s*0.012*H.amp+H.sx*0.6);
+  // the fists
+  const A=H.arms[0], L=H.arms[1], f=1-Math.exp(-dt*(on?60:16)), p=_haV[5], q=_haQ[5], r0=H.sway||(H.sway={p:new THREE.Vector3(),q:new THREE.Quaternion()}); r0.p.copy(rest.p); r0.q.copy(rest.q); const fa=H.fast[name]; if(fa&&H.run>0.01){ r0.p.lerp(fa.p,H.run); r0.q.slerp(fa.q,H.run); }
+  const mine=on&&!H.left; if(mine) handKey(K,H.t,r0,p,q); else { p.copy(r0.p); q.copy(r0.q); } if(!A.on||H.k<0.05){ A.p.copy(p); A.q.copy(q); } else { A.p.lerp(p,f); A.q.slerp(q,f); }
+  A.on=!!H.name||(mine||A.p.y>-0.55); const y0=A.p.y; if(hid>0&&H.name) A.p.y-=hid*0.45; A.open=H.kind==='grab'&&on?0.75*(1-smooth(0.08,0.2,H.t)):0; if(A.on) handReach(A); A.mesh.visible=A.on; A.p.y=y0;
+  const two=HAND_TWO[name], z=_haV[6];
+  if(two){ z.set(0,0,1).applyQuaternion(A.q); L.p.copy(A.p).addScaledVector(z,two[0]/H.SC); L.p.y-=hid*0.45; handTurn([z.x,z.y,z.z],[two[1],two[2],two[3]],L.q); L.on=true; L.open=0; }
+  else if(on&&H.left){ if(H.kind==='open'){ const o=H.lo||(H.lo={p:new THREE.Vector3(0.24,-0.62,0.26),q:handTurn([-0.9,0.35,0.2],[0,0.2,-1],new THREE.Quaternion())}); handKey(K,H.t,o,L.p,L.q); L.open=0.7*(1-smooth(0.1,0.24,H.t)); } else { handKey(K,H.t,r0,L.p,L.q); L.p.x*=-1; L.q.set(L.q.x,-L.q.y,-L.q.z,L.q.w); L.open=0; } L.on=true; }
+  else L.on=false; if(L.on) handReach(L); L.mesh.visible=L.on;
+  H.g.position.copy(camera.position); H.g.quaternion.copy(camera.quaternion).multiply(HAND_TURN); H.g.visible=A.on||L.on; if(H.warm){ H.g.visible=true; for(const m of H.meshes) m.visible=true; }
+  // how far they went on the screen since the last picture, for its gathering; in a blow each picture stands for itself
+  z.copy(A.on?A.p:L.p).multiplyScalar(H.SC).applyEuler(B.rotation).add(B.position); const kx=0.5/(Math.tan(camera.fov*Math.PI/360)*Math.max(0.15,z.z)), ux=-z.x*kx/camera.aspect, uy=z.y*kx, T=fxTAA.uniforms, mvd=Math.hypot(ux-H.uv[0],uy-H.uv[1]); T.lensV.value.set(clamp(H.uv[0]-ux,-0.05,0.05),clamp(H.uv[1]-uy,-0.05,0.05)); T.lens.value=1-smooth(0.004,0.02,mvd); H.uv[0]=ux; H.uv[1]=uy; }
+// (made and drawn once behind the loading card)
+function handsWarm(on){ const H=HANDS; if(!handsMake()) return; H.warm=on; if(on) for(const k of ['hatchet','pickaxe','ipick','sword','shovel']) handTool(k).visible=true; else { for(const k in H.tools) H.tools[k].visible=false; if(H.tool) H.tool.visible=true; H.g.visible=false; } for(const m of H.meshes) m.visible=true; }
 function makeAvatar(peer,uid){
   const key=uid||peer;
   const rig=pplPlayerRig(key)||makeRig({tunic:'#4d4238',legs:'#34343a',boots:'#241e1a',belt:'#2e2620',hair:HAIR[strHash(key)%HAIR.length],scarf:'#7a6a5a',skin:SKIN[strHash(key+'s')%SKIN.length],hairStyle:['short','long','bun','bald'][strHash(key+'h')%4],beard:strHash(key+'b')%3===0,build:1});
@@ -22971,7 +23202,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:155,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:157,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -23314,7 +23545,7 @@ function warmKinds(){
   const tex=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1); tex.needsUpdate=true;
   const L=[], mesh=m=>{ const o=new THREE.Mesh(g,m); L.push(o); return o; }, inst=m=>{ const o=new THREE.InstancedMesh(g,m,1); L.push(o); return o; };
   mesh(cityMat).customDepthMaterial=cityDepthMat; mesh(detailMat(1)).customDepthMaterial=cityDepthMat;
-  mesh(FARL.mat); mesh(wingMat); inst(wingMat); inst(rock23); inst(birdMat); inst(vcMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); inst(gearColMov()).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FOOT_MAT[0]); mesh(signPostMat); mesh(new THREE.MeshLambertMaterial({map:tex}));
+  inst(WIN_MAT); mesh(FARL.mat); mesh(wingMat); inst(wingMat); inst(rock23); inst(birdMat); inst(vcMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); inst(gearColMov()).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FOOT_MAT[0]); mesh(signPostMat); mesh(new THREE.MeshLambertMaterial({map:tex}));
   mesh(ghostPool[0].mt); inst(capM23); inst(crysMat23[0]); mesh(pool23); mesh(toonMat({map:tex})); mesh(toonMat({side:THREE.DoubleSide}));   // (edits139) a War Room's map table
   if(FURN.mat){ inst(FURN.mat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FURN.wild[0]); }   // a home's furniture, a chest in the wild
   { const sg=g.clone(); sg.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Array(12).fill(0),4)); sg.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4));
@@ -23332,11 +23563,11 @@ function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.n
     for(const m of [fxCopy,fxAO,fxAOB,fxTAA,fxShow,fxDown,fxUp,fxAir,fxAirB,postFinal]){ postQuad.material=m; renderer.compile(postScene,postCam); }   // (edits67) every pass of the picture's development, whichever the drawing size uses now
     renderer.setRenderTarget(rt); if(pplInit()) for(const t of PPL_TEX.values()) if(t.version>0) renderer.initTexture(t);
     renderer.initTexture(FURN.col.value); renderer.initTexture(FURN.nrm.value); furnWarm(true);
-    try{ crowdInit(); }catch(e){ CROWD.on=false; console.error(e); } CROWD.warm=true; armWarm();
+    try{ crowdInit(); }catch(e){ CROWD.on=false; console.error(e); } CROWD.warm=true; armWarm(); handsWarm(true);
     if(pplArrBuild()){ renderer.initTexture(PPLA.tex); pplPicSwap(true); try{ renderer.compile(scene,camera); } finally{ pplPicUnswap(); } }
     render(0.001); render(0.001); }
   catch(e){ console.error(e); }
-  furnWarm(false); CROWD.warm=false; for(const o of kinds) scene.remove(o);
+  furnWarm(false); CROWD.warm=false; try{ handsWarm(false); }catch(e){ console.error(e); } for(const o of kinds) scene.remove(o);
   qualStart();   // (edits88) a first visit's drawing size, timed here
   pinShaders(); PROF.warm=performance.now()-t0; }
 // (edits85) the game's first steps taken behind the loading card, and the thick grass round you grown whole there: each step as a
