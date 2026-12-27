@@ -42,6 +42,7 @@ after(async () => { if (browser) await browser.close(); });
 const WALK = `async (c, from, to) => { const R = realmstead, P = R.player, K = R.keys;
   P.x = from.x; P.z = from.z; P.y = R.groundAt(from.x, from.z) + 0.1; P.vx = P.vz = P.vy = 0; R.step(5);
   K.KeyW = true; for (let i = 0; i < 180; i++) { R.cam.yaw = Math.atan2(to.x - P.x, to.z - P.z); R.step(1); if (P.alive) P.hp = Math.max(P.hp, 80); } K.KeyW = false; R.step(5);
+  if (!P.alive) throw new Error('the player is dead, not shut out');
   return +Math.hypot(P.x - to.x, P.z - to.z).toFixed(1); }`;
 const TOWNS = `() => { const R = realmstead, P = R.player;
   return R.cities.filter(c => c.K.wallH && c.t && c.t.fac && c.t.fac !== P.fac && c.gates.some(g => !g.ring)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, 3).map(c => {
@@ -157,7 +158,7 @@ const AFF = `(i, hp) => { const R = realmstead, P = R.player, c = R.cities[i], f
     R.step(15); P.hp = 100; m = R.mobs.filter(civ).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; }
   if (!m) return { none: true };
   m.hp = m.maxHp = hp; P.x = m.x + 1.1; P.z = m.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = 0; R.cam.yaw = Math.atan2(m.x - P.x, m.z - P.z); P.face = R.cam.yaw;
-  R.attackMob(m); const dead = !!m.dead; R.step(30); P.hp = Math.max(P.hp, 60);
+  R.attackMob(m); const dead = !!m.dead; for (let i = 0; i < 30; i++) { R.step(1); if (P.alive) P.hp = Math.max(P.hp, 80); }   // (kept in health: at war six of its soldiers can cut you down in that second, and a dead player walks nowhere)
   const roused = R.mobs.filter(o => !o.dead && o.fac === fac && (o.kind === 'soldier' || o.kind === 'king') && o.enemy === P).length;
   return { gr: +gr.toFixed(1), kind: m.kind, dead, war: !!(P.fac && R.atWar(P.fac, fac)), roused, at: [Math.round(m.x), Math.round(m.z)] }; }`;
 const CHASERS = `(fac) => realmstead.mobs.filter(o => !o.dead && o.fac === fac && (o.kind === 'soldier' || o.kind === 'king') && o.enemy === realmstead.player).length`;

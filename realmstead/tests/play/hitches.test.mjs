@@ -108,10 +108,10 @@ test('the round map is drawn a few rows a frame, as time allows, and comes out a
 test('the map and the grass over a city try only the footprints near each point, with the same answers', { timeout: 300000 }, async () => {
   const r = await page.evaluate(() => {
     const R = realmstead, M = R.minimap, P = R.player, x0 = P.x, z0 = P.z;
-    // the rules as they were, trying every footprint in the town
+    // the rules as they were, trying every footprint in the town (but those high over a gateway, marked `over`: the street runs on under them)
     const ref = (x, z) => { const t = R.cityOf(x, z, 12); if (!t) return null;
       if (t.foot && t.foot.some(w => !w.door && R.colHit(w, x, z, 0.01))) return '#a0563c';
-      const L = R.cityColsAt(x, z); if (L) for (const w of L) if (R.colHit(w, x, z, 0.01)) return w.house ? '#a0563c' : '#8f8a80';
+      const L = R.cityColsAt(x, z); if (L) for (const w of L) if (!w.over && R.colHit(w, x, z, 0.01)) return w.house ? '#a0563c' : '#8f8a80';
       if (t.castle && Math.abs(x - t.x) < t.castle + 1 && Math.abs(z - t.z) < t.castle + 1) return '#8f8a80';
       const pv = R.paveOne(t, x, z); if (pv) return pv === 2 ? '#b3a996' : '#9a9285';
       return null; };
@@ -119,7 +119,7 @@ test('the map and the grass over a city try only the footprints near each point,
       if (R.paveOne(t, x, z)) return true;
       if (t.K.wallH && Math.abs(Math.hypot(x - t.x, z - t.z) - t.R) < 1.6) return true;
       if (t.castle && Math.abs(x - t.x) < t.castle + 1.5 && Math.abs(z - t.z) < t.castle + 1.5) return true;
-      const L = R.cityColsAt(x, z); if (L) for (const w of L) if (R.colHit(w, x, z, 0.3)) return true;
+      const L = R.cityColsAt(x, z); if (L) for (const w of L) if (!w.over && R.colHit(w, x, z, 0.3)) return true;
       return !!(t.foot && t.foot.some(w => R.colHit(w, x, z, 0.3))); };
     const towns = ['empire', 'city', 'town'].map(k => R.cities.find(c => c.kind === k)).filter(Boolean);
     let n = 0, homes = 0, bad = [];

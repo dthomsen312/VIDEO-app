@@ -241,7 +241,9 @@ test('a guard cut down by your troops opens the fight in your name, and your dea
     __E("troopsOf")(P.fac).army = 4;
     // (four against a fire's guards now and then all fall before one of them is cut down: another four come, twice at most)
     const troops = [], four = () => { for (let k = 0; k < 4; k++) troops.push(__E('spawnUnit')('soldier', P.fac, g.x + Math.sin(k) * 1.5, g.z + Math.cos(k) * 1.5, 'guard', { troop: true, myTroop: true, lord: MY, traffic: true })); }; four(); let waves = 1;
-    let steps = 0; for (; steps < 1500 && t.guard >= full; steps++) { P.hp = 100; if (waves < 3 && troops.every(m => m.dead)) { waves++; four(); } R.step(1, 1 / 30); }
+    // (only the fire's own guards fight in it: once in about fifteen runs a band of the realm's marching soldiers stood beside the fire and cut all twelve down)
+    const passers = () => { for (const m of R.mobs.slice()) if (m.kind === 'soldier' && !m.dead && m.fac !== P.fac && !m.guardOf && Math.hypot(m.x - t.x, m.z - t.z) < 60) __E('killMob')(m, false); };
+    let steps = 0; for (; steps < 1500 && t.guard >= full; steps++) { P.hp = 100; if (steps % 15 === 0) passers(); if (waves < 3 && troops.every(m => m.dead)) { waves++; four(); } R.step(1, 1 / 30); }
     const A = __E('ASL').get(t.id);
     const out = { steps, full, cut: t.guard, by: A ? [...A.by.keys()] : null, me: MY, lost: A ? A.lostT : 0 };
     for (const m of troops) if (!m.dead) __E('killMob')(m, false);

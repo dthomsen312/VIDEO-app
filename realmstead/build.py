@@ -159,6 +159,7 @@ exec(rd('edits154.py'))   # everyone a real figure, near and far
 exec(rd('edits155.py'))   # crowns, helms, weapons and tools made to measure
 exec(rd('edits156.py'))   # your own hands and what they hold, seen through your own eyes
 exec(rd('edits157.py'))   # windows you see through, both ways; the light in others' rooms; who sees you through a window
+exec(rd('edits158.py'))   # nothing lies level with anything else, or shares its corner: homes, shops, halls, stalls, town walls (walls.js) and the great wall round a realm, with arched gateways
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: exec(rd(f))
