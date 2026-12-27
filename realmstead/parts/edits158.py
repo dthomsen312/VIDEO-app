@@ -184,3 +184,32 @@ upto("if(!P){ if(!PORTC.mat) PORTC.mat=toonMat({color:0x3a3a40});","scene.add(gr
 upto("P.g=g; const wh=c.K.wallH, lo=Math.max(wh-2.2,4.2),","m.position.set(0,y0+0.35+m.userData.h*(lo-0.6)/2,-0.3); } }","P.g=g; const AC=gateArch(c.K.wallH), y=(1-g.drop)*(AC-0.62); P.grp.visible=true; P.grp.geometry=portGeo(portRows(AC,y)); P.grp.rotation.y=a.ry; P.grp.position.set(a.x-Math.sin(a.ry)*0.312+Math.cos(a.ry)*0.012,a.y+y,a.z-Math.cos(a.ry)*0.312-Math.sin(a.ry)*0.012); }")
 r("c.arches.push({x:gx,z:gz,y:groundAt(gx,gz),ry:face,w:7.2});","c.arches.push({x:gx,z:gz,y:groundAt(gx,gz),ry:face,w:7.2}); gateEdge(c,col,gx,gz,face,TOP);")
 r("c.arches.push({x:cx,z:cz,y:groundAt(cx,cz),ry,w:7.2});","c.arches.push({x:cx,z:cz,y:groundAt(cx,cz),ry,w:7.2}); gateEdge(c,col,cx,cz,ry,TOP);")
+
+# 13. the great wall round a realm (parts/walls.js, last part): its stretches stood 30 cm in one another, each in its own shade, its battlement
+# on the town's side ("the bricks are on the wrong side"), trees and rocks grew through it, and stretches ran on into its gateways. Now each ends
+# where the next begins, all of one stone, the battlement is outside and keeps you on the walk, a gateway stands between two pillars and is as
+# wide as it looks, the wall ends in a pillar wherever it ends, and what grew in its way is cleared
+r("(big?tall:segs).push(w); add(w); if(big) ring.set(i,w);","(big?tall:segs).push(w); add(w); if(big){ w.tall=true; ring.set(i,w); }")
+r("add({x,z,rot:-a-Math.PI/2,hx:segLen/2,hz:0.5,animal:true,br:4}); if(OF)","add({x,z,rot:-a-Math.PI/2,hx:segLen/2,hz:0.5,animal:true,br:4,tall:big}); if(OF)")
+r("if(big) add({x,z,rot:-ga-Math.PI/2,hx:gapHalf*rg,hz:0.5,animal:true,br:4});","if(big) add({x,z,rot:-ga-Math.PI/2,hx:gapHalf*rg,hz:0.5,animal:true,br:4,tall:true});")
+r("const pa=ga+s*gapHalf*1.05, px=","const pa=ga+s*gapHalf*(big?1.2:1.05), px=")
+r("const p={x:px,z:pz,y:groundAt(px,pz),post:true,rot:-pa,fac:t.fac,big,pr:big?0.85:0.55}; posts.push(p); add(p);","""if(big){ const p={x:px,z:pz,rot:0,hx:PILLAR,hz:PILLAR,br:3.2,fac:t.fac,top:groundAt(px,pz)+TALL_WALL}; for(let k=0;k<5;k++){ const w=ring.get((gi+s*k+n)%n); if(!w||(w.x-x)*(px-x)+(w.z-z)*(pz-z)<0) continue; if(Math.hypot(w.x-px,w.z-pz)<w.hx+2.4){ tallTrim(w,{x,z},p); p.top=Math.max(p.top,w.hi); } break; }
+          if(s<0) tallSide=p; else tallGate(tallSide,p,ga,t.fac,pillars,arcs,flags,add); continue; }
+        const p={x:px,z:pz,y:groundAt(px,pz),post:true,rot:-pa,fac:t.fac,big,pr:0.55}; posts.push(p); add(p);""")
+r("if(s===1) flags.push({x:px+Math.cos(ga)*0.5,z:pz+Math.sin(ga)*0.5,y:p.y+(big?4.2:2.7),rot:-ga-Math.PI/2,fac:t.fac});\n      }\n    }\n","if(s===1) flags.push({x:px+Math.cos(ga)*0.5,z:pz+Math.sin(ga)*0.5,y:p.y+2.7,rot:-ga-Math.PI/2,fac:t.fac});\n      }\n    }\n    if(big) yield* tallFinish(ring,n,t,pillars,add);\n")
+r("const segs=[], tall=[], posts=[], flags=[], steps=[], rails=[], stones=[];","const segs=[], tall=[], posts=[], pillars=[], arcs=[], flags=[], steps=[], rails=[], stones=[];")
+r("yield* shadeW(yield* mk(tallWallGeo,wallMat,tall,w=>{ dummy.position.set(w.x,w.y,w.z); dummy.rotation.set(0,w.rot,0); dummy.scale.set(w.sx,Math.max(0.6,(w.hi-w.y)/TALL_WALL),1); }),tall);",
+"""yield* tint(yield* mk(tallGeo(),tallMat,tall,w=>{ dummy.position.set(w.x+Math.cos(w.rot)*w.dx,w.hi-TALL_WALL,w.z-Math.sin(w.rot)*w.dx); dummy.rotation.set(0,w.rot,0); dummy.scale.set(w.dl,1,1); }),tall,w=>tmpC.setRGB(0.95+(w.v-0.88)*0.4,w.k0,w.k1));
+  yield* mk(pillarGeo(),postMat,pillars,p=>{ dummy.position.set(p.x,p.top-TALL_WALL,p.z); dummy.rotation.set(0,p.rot,0); dummy.scale.set(1,1,1); });
+  yield* mk(tallArch(),postMat,arcs,p=>{ dummy.position.set(p.x,p.y,p.z); dummy.rotation.set(0,p.rot,0); dummy.scale.set(p.sx,1,1); });""")
+r("const k=p.big?1.5:1; dummy.scale.set(k,k*(p.big?1.25:1),k); });","dummy.scale.set(1,1,1); });")
+cut("const tallWallGeo=merge([","// a plain lit box with its own (white) colour","")
+r("top=s.y0+(s.y1-s.y0)*(k+1)/n; stepList.push({x:s.x+lx*c,z:s.z-lx*sn,rot:s.rot,w:2*s.hx/n+0.02,top,","top=s.y0+(s.y1-s.y0)*(k+1)/n-0.01; stepList.push({x:s.x+lx*c,z:s.z-lx*sn,rot:s.rot,w:2*s.hx/n,top,")
+r("wallDebug={tall,steps,","const clears=[]; { const L=[]; for(const W of wallGrid.values()) for(const w of W) if(w.tall) L.push(w); yield; clears.push(...yield* tallClears(L)); }\n  wallDebug={tall,clears,steps,")
+r("  for(const m of wallMeshes) scene.add(m);   // (edits91) the new walls go in as the old come out","  for(const o of wallDebug&&wallDebug.clears||[]) if(!o.cleared) objOff(o);\n  for(const m of wallMeshes) scene.add(m);   // (edits91) the new walls go in as the old come out")
+r("  c.objs=objs;\n","  for(const o of objs) if(!o.cleared&&inTall(o.x,o.z,objWide(o))){ o.alive=false; o.cleared=true; }\n  c.objs=objs;\n")
+# the rail of its stairs is one rail lying along the stair (it was a row of short level ones, each on its own post)
+r("railList.push({x:q.x,z:q.z,rot:q.rot,y:q.y+0.95,sx:q.len,sy:0.1,sz:0.1}); }","if(q.st&&q.st!==rst){ const s=rst=q.st, c=Math.cos(s.rot), n=Math.sin(s.rot), d=s.y1-s.y0; railList.push({x:s.x+0.82*n,z:s.z+0.82*c,rot:s.rot,tilt:Math.atan2(d,2*s.hx),y:(s.y0+s.y1)/2+0.95,sx:Math.hypot(d,2*s.hx)+0.1,sy:0.1,sz:0.09}); } }")
+r("const railList=[]; for(const q of rails){","let rst=null; const railList=[]; for(const q of rails){")
+r("dummy.position.set(q.x,q.y,q.z); dummy.rotation.set(0,q.rot,0); dummy.scale.set(q.sx,q.sy,q.sz); });\n  yield* tint(rm,","dummy.position.set(q.x,q.y,q.z); dummy.rotation.set(0,q.rot,q.tilt||0); dummy.scale.set(q.sx,q.sy,q.sz); });\n  yield* tint(rm,")
+r("tint(rm,railList,(q,i)=>tmpC.set(i%2?'#7a5a3e':'#6b4f37'));","tint(rm,railList,q=>tmpC.set(q.tilt!==undefined?'#7a5a3e':'#6b4f37'));")

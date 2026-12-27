@@ -109,17 +109,21 @@ function* wallPartsGen(c,put,fc,at,pause){
 }
 // ---- a gateway: a round arch between its two towers, the walk running on over it behind the same breastwork ----
 const gateArch=T=>clamp(T-1.75,3.7,5.3);   // how high the arch stands (and the gate that falls in it)
-const WGATES=new Map();
-function wallGate(T){
-  const key=Math.round(T*100); let G=WGATES.get(key); if(G) return G; const h=gateArch(T), hw=2.62, ri=Math.min(2.0,h-2.0), sp=h-ri, D=1.05, X=GATE_X, Yt=T-0.32, n=16, W=wallShape(), V=wallShape();
+// a round arch, half as wide as hw, springing at sp and rising ri, in a wall 2*D through up to Yt: into W the wall's two faces over it and its
+// underside, into V its stones, standing 6 cm out from the wall, every other one a longer one
+function wallArch(W,V,hw,sp,ri,D,Yt,n){
   const at=(i,k)=>{ const a=Math.PI*i/n; return [-(hw+k)*Math.cos(a),sp+(ri+k)*Math.sin(a)]; }, inw=(i,k)=>{ const a=Math.PI*i/n, x=Math.cos(a)/hw, y=-Math.sin(a)/ri, l=Math.hypot(x,y); return [x/l,y/l]; };
   for(let i=0;i<n;i++){ const p=at(i,0), q=at(i+1,0), a=inw(i), b=inw(i+1);
     W.face([[p[0],p[1],D],[q[0],q[1],D],[q[0],Yt,D],[p[0],Yt,D]],[0,0,1]); W.face([[q[0],q[1],-D],[p[0],p[1],-D],[p[0],Yt,-D],[q[0],Yt,-D]],[0,0,-1]);
     W.face([[p[0],p[1],D],[p[0],p[1],-D],[q[0],q[1],-D],[q[0],q[1],D]],[[a[0],a[1],0],[a[0],a[1],0],[b[0],b[1],0],[b[0],b[1],0]]);
-    // the stones of the arch, standing out a little from the wall, every other one a longer one
     const k=i%2?0.36:0.46, P1=at(i,k), Q1=at(i+1,k), e=D+0.06, o=Math.hypot(Q1[0]-P1[0],Q1[1]-P1[1])||1, on=[-(Q1[1]-P1[1])/o,(Q1[0]-P1[0])/o];
     for(const s of [1,-1]){ const F=[[p[0],p[1],s*e],[q[0],q[1],s*e],[Q1[0],Q1[1],s*e],[P1[0],P1[1],s*e]]; V.face(s>0?F:F.reverse(),[0,0,s]); const O=[[P1[0],P1[1],s*e],[Q1[0],Q1[1],s*e],[Q1[0],Q1[1],s*D],[P1[0],P1[1],s*D]]; V.face(s>0?O:O.reverse(),[on[0],on[1],0]);
       const U=[[p[0],p[1],s*e],[p[0],p[1],s*D],[q[0],q[1],s*D],[q[0],q[1],s*e]]; V.face(s>0?U:U.reverse(),[[a[0],a[1],0],[a[0],a[1],0],[b[0],b[1],0],[b[0],b[1],0]].slice()); } }
+}
+const WGATES=new Map();
+function wallGate(T){
+  const key=Math.round(T*100); let G=WGATES.get(key); if(G) return G; const h=gateArch(T), hw=2.62, ri=Math.min(2.0,h-2.0), sp=h-ri, D=1.05, X=GATE_X, Yt=T-0.32, n=16, W=wallShape(), V=wallShape();
+  wallArch(W,V,hw,sp,ri,D,Yt,n);
   for(const s of [-1,1]){ const x0=s>0?hw:-X, x1=s>0?X:-hw; W.face([[x0,-3,D],[x1,-3,D],[x1,Yt,D],[x0,Yt,D]],[0,0,1]); W.face([[x1,-3,-D],[x0,-3,-D],[x0,Yt,-D],[x1,Yt,-D]],[0,0,-1]); const J=[[s*hw,-3,-D],[s*hw,-3,D],[s*hw,sp,D],[s*hw,sp,-D]]; W.face(s>0?J:J.reverse(),[-s,0,0]); }
   const a=[-X,0], b=[X,0]; W.run([[D,Yt],[D+0.1,Yt],[D+0.1,T-0.13],[D,T-0.05],[D,T+1.0],[D+0.04,T+1.0],[D+0.04,T+1.07],[D,T+1.1],[0.42,T+1.1],[0.38,T+1.07],[0.38,T+1.0],[0.42,T+1.0],[0.42,T],[-D,T],[-D,Yt]],a,b);
   for(const s of [-1,1]){ W.end(-D,0.42,T-0.12,T,s>0?b:a,s); W.end(0.42,D,T-0.12,T+1.1,s>0?b:a,s); }
@@ -140,3 +144,58 @@ function portGeo(m){ let g=PORTGEO[m]; if(g) return g; const h=m*0.62+0.16, W=wa
 function wallParts(c,put,fc,at){ for(const _ of wallPartsGen(c,put,fc,at)){} }
 // over a gateway: what keeps you on the walk (marked as a fitting: worked out from code, it is no part of a town's plan)
 function gateEdge(c,col,x,z,ry,TOP){ const sx=Math.sin(ry), sz=Math.cos(ry); col({x:x+sx*0.74,z:z+sz*0.74,rot:ry,hx:2.9,hz:0.32,lo:TOP-0.1,hi:TOP+1.1,city:c,br:3,fx:1}); col({x:x-sx*0.96,z:z-sz*0.96,rot:ry,hx:2.9,hz:0.12,lo:TOP-0.1,hi:TOP+0.95,city:c,br:3,fx:1}); }
+
+// ================= the great wall round a realm =================
+// Every stretch is drawn as one of many of a single shape. Each ends where the next begins, at the corner between them: its two ends are
+// cut by two slopes that its colour carries (green and blue; red is its shade), so nothing overlaps and nothing gapes. Its outside is -z.
+const tallMat=(()=>{ const m=toonMat({vertexColors:true}), f=m.onBeforeCompile; m.userData.cut=true;
+  m.onBeforeCompile=sh=>{ f(sh); sh.vertexShader=sh.vertexShader.replace('#include <color_vertex>','vColor=color*instanceColor.x;').replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=transformed.z*(position.x>0.0?instanceColor.z:instanceColor.y);'); };
+  m.customProgramCacheKey=()=>'tallWall'; return m; })();
+let TALLG=null, PILLG=null;
+const flatGeo=g=>{ const q=g.toNonIndexed(); q.userData.clay=q; return q; };
+// the wall with its walk and the breastwork on its outer edge, a course standing out under them, one merlon with a ridge to throw the rain off
+function tallGeo(){ if(TALLG) return TALLG; const W=wallShape(), B=wallShape(), T=TALL_WALL, a=[-1.25,0], b=[1.25,0], t=T+0.85, y1=t+0.52, y2=t+0.68, x=0.58;
+  W.run([[0.75,-5.5],[0.75,T],[-0.36,T],[-0.36,t],[-0.75,t],[-0.75,-5.5]],a,b); for(const e of [0,1]){ W.end(-0.75,0.75,-5.5,T,e?b:a,e?1:-1); W.end(-0.75,-0.36,T,t,e?b:a,e?1:-1); }
+  W.box(-x,x,t,y1,-0.73,-0.38,'tb'); W.face([[-x,y1,-0.38],[x,y1,-0.38],[x,y2,-0.555],[-x,y2,-0.555]],[0,0.738,0.675]); W.face([[x,y1,-0.73],[-x,y1,-0.73],[-x,y2,-0.555],[x,y2,-0.555]],[0,0.738,-0.675]); W.face([[x,y1,-0.38],[x,y1,-0.73],[x,y2,-0.555]],[1,0,0]); W.face([[-x,y1,-0.73],[-x,y1,-0.38],[-x,y2,-0.555]],[-1,0,0]);
+  B.run([[-0.75,T-0.2],[-0.84,T-0.28],[-0.84,T-0.5],[-0.75,T-0.5]],a,b); for(const e of [0,1]) B.end(-0.84,-0.75,T-0.5,T-0.24,e?b:a,e?1:-1);
+  return TALLG=merge([{g:flatGeo(W.geo('tw')),c:WTONE.stone,surf:1},{g:flatGeo(B.geo('tb')),c:WTONE.band,surf:1}]); }
+// the pillar at either side of a gateway and at every end of the wall, its cap over the merlons
+// the arch between the two pillars of a gateway, from the ground at its middle: 3.5 m high, a course and three merlons over it
+let ARCHG=null;
+function tallArch(){ if(ARCHG) return ARCHG; const W=wallShape(), V=wallShape(), D=0.62, Y=4.7, X=PILLAR+0.96; wallArch(W,V,X,2.0,1.5,D,Y,14);
+  V.box(-X,X,Y,Y+0.24,-D-0.08,D+0.08,'rl'); for(const x of [-1.2,0,1.2]) W.box(x-0.32,x+0.32,Y+0.24,Y+0.8,-D,-D+0.36,'b');
+  return ARCHG=merge([{g:flatGeo(W.geo('aw')),c:WTONE.tower,surf:1},{g:flatGeo(V.geo('av')),c:WTONE.rail,surf:1}]); }
+const PILLAR=0.92;
+function pillarGeo(){ if(PILLG) return PILLG; const W=wallShape(), C=wallShape(), T=TALL_WALL, p=PILLAR, q=p+0.14, y=T+1.75, o=p-0.02, top=y+1.35;
+  W.box(-p,p,-5.5,y,-p,p,'tb'); for(const [r0,y0,r1,y1] of [[p,T-0.68,p+0.1,T-0.56],[p+0.1,T-0.56,p+0.1,T-0.28],[p+0.1,T-0.28,p,T-0.16]]) for(const [ox,oz] of [[0,1],[1,0],[0,-1],[-1,0]]){ const a=(r,y,e)=>[ox*r+oz*e*r,y,oz*r-ox*e*r], l=Math.hypot(y1-y0,r1-r0); W.face([a(r0,y0,-1),a(r0,y0,1),a(r1,y1,1),a(r1,y1,-1)],[ox*(y1-y0)/l,(r0-r1)/l,oz*(y1-y0)/l]); } C.box(-q,q,y,y+0.3,-q,q,'');
+  for(const [ax,az,bx,bz,n] of [[-o,o,o,o,[0,0.68,0.73]],[o,o,o,-o,[0.73,0.68,0]],[o,-o,-o,-o,[0,0.68,-0.73]],[-o,-o,-o,o,[-0.73,0.68,0]]]) C.face([[ax,y+0.3,az],[bx,y+0.3,bz],[0,top,0]],n);
+  return PILLG=merge([{g:flatGeo(W.geo('pw')),c:WTONE.tower,surf:1},{g:flatGeo(C.geo('pc')),c:WTONE.rail,surf:1}]); }
+// where stretch w meets its neighbour q, in w's own frame: [which end (1, -1), how far along, the slope of the cut]
+function tallMeet(w,q){ const c=Math.cos(w.rot), s=Math.sin(w.rot), c2=Math.cos(q.rot), s2=Math.sin(q.rot), dx=q.x-w.x, dz=q.z-w.z, sd=dx*c-dz*s>0?1:-1, k=s+s2, l=c+c2, b=k*s+l*c; if(b<0.3) return null;
+  const m=(k*c-l*s)/b, D=s*c2-c*s2; let u=Math.abs(D)>0.02?-(dx*s2+dz*c2)/D:1e9, v=0;   // (where their two lines cross; for two in one line the middle between their ends)
+  if(Math.abs(u-sd*w.hx)>0.8){ const jx=(dx+c*sd*w.hx-c2*sd*q.hx)/2, jz=(dz-s*sd*w.hx+s2*sd*q.hx)/2; u=jx*c-jz*s; v=jx*s+jz*c; }
+  return [sd,u-m*v,m]; }
+// the first one beside a gateway ends in the middle of its pillar, what is drawn and what stops you, and the pillar p stands on that wall's own
+// line (where the wall bends round a road, a little off the ring): cutAt, the end that is there
+function tallTrim(w,g,p){ const c=Math.cos(w.rot), s=Math.sin(w.rot), u=(p.x-w.x)*c-(p.z-w.z)*s, sd=(g.x-w.x)*c-(g.z-w.z)*s>u?1:-1, far=-sd*w.hx, L=sd*(u-far); if(L<0.05) return;
+  p.x=w.x+c*u; p.z=w.z-s*u; const m=(u+far)/2; w.x+=c*m; w.z-=s*m; w.hx=L/2; w.cutAt=sd; }
+// a gateway's two pillars a and b, the arch between them and a flag on each, all on the line from one to the other
+let tallSide=null; const GATE_L=5.52;
+function tallGate(a,b,ga,fac,pillars,arcs,flags,add){ const dx=b.x-a.x, dz=b.z-a.z, L=Math.hypot(dx,dz), rot=Math.atan2(-dz,dx), x=(a.x+b.x)/2, z=(a.z+b.z)/2, k=dz*Math.cos(ga)-dx*Math.sin(ga)<0?-1:1, ox=k*dz/L, oz=-k*dx/L;
+  for(const p of [a,b]){ p.rot=rot; pillars.push(p); add(p); flags.push({x:p.x+ox*(PILLAR+0.06),z:p.z+oz*(PILLAR+0.06),y:p.top+1.25,rot:Math.atan2(-ox,-oz),fac}); }
+  arcs.push({x,z,rot,y:groundAt(x,z),sx:L/GATE_L}); }
+function* tallFinish(ring,n,t,posts,add){
+  for(const [i,w] of ring){ if((i&31)===31) yield; let e0=-w.hx, e1=w.hx, m0=0, m1=0; const free=[true,true];
+    for(const j of [(i+n-1)%n,(i+1)%n]){ const q=ring.get(j); if(!q||q===w) continue; const M=tallMeet(w,q); if(!M||w.cutAt===M[0]||q.cutAt===-M[0]) continue; if(M[0]>0){ e1=M[1]; m1=M[2]; free[1]=false; } else { e0=M[1]; m0=M[2]; free[0]=false; } }
+    const L=Math.max(0.02,(e1-e0)/2.5), c=Math.cos(w.rot), s=Math.sin(w.rot); w.dl=L; w.dx=(e0+e1)/2; w.k0=m0/L; w.k1=m1/L;
+    // where the wall ends at a road or a shore, it ends in a pillar; the breastwork stops you where it stands
+    for(const e of [0,1]) if(free[e]&&w.cutAt!==(e?1:-1)){ const u=e?e1-0.45:e0+0.45, p={x:w.x+c*u,z:w.z-s*u,rot:w.rot,hx:PILLAR,hz:PILLAR,br:3.2,fac:t.fac,top:w.hi}; posts.push(p); add(p); }
+    add({x:w.x-s*0.555,z:w.z-c*0.555,rot:w.rot,hx:w.hx,hz:0.2,lo:w.hi-0.3,hi:w.hi+0.85,br:w.hx+1}); } }
+// does something of width r standing at (x,z) stand in a great wall, or in the way through one?
+const tallHits=(w,x,z,r)=>{ const c=Math.cos(w.rot), s=Math.sin(w.rot), dx=x-w.x, dz=z-w.z, u=Math.max(0,Math.abs(dx*c-dz*s)-w.hx), v=Math.max(0,Math.abs(dx*s+dz*c)-0.85); return u*u+v*v<r*r; };
+function inTall(x,z,r){ const i=Math.floor(x/WG)+5000, j=Math.floor(z/WG)+5000; for(let a=-1;a<2;a++) for(let b=-1;b<2;b++){ const L=wallGrid.get((i+a)*10007+j+b); if(L) for(const w of L) if(w.tall&&tallHits(w,x,z,r)) return true; } return false; }
+const objWide=o=>Math.max(0.3,(OBJ[o.t].col||0)*o.s*1.1)+(isWoody(o.t)?0.35:0.05);
+const objOff=o=>{ if(o.faded) unfade(o); o.alive=false; o.cleared=true; writeObj(o); };
+// the trees and rocks that stand where a wall is to go, on land already made (land made later leaves them out: genObjs)
+function* tallClears(L){ const out=[]; let q=0; for(const w of L){ if((++q&15)===0) yield; const r=w.hx+3, cx0=Math.floor((w.x-r)/CHUNK), cx1=Math.floor((w.x+r)/CHUNK), cz0=Math.floor((w.z-r)/CHUNK), cz1=Math.floor((w.z+r)/CHUNK);
+  for(let cz=cz0;cz<=cz1;cz++) for(let cx=cx0;cx<=cx1;cx++){ const c=chunks.get(ck(cx,cz)); if(c&&c.objs) for(const o of c.objs) if(!o.cleared&&Math.abs(o.x-w.x)<r+2&&Math.abs(o.z-w.z)<r+2&&tallHits(w,o.x,o.z,objWide(o))) out.push(o); } } return out; }

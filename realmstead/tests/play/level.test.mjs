@@ -41,6 +41,7 @@ before(async () => {
     // the walled towns, and all the parts of a town's wall in the town's own frame
     LV.towns = () => R.cities.filter(c => c.K && c.K.wallH && c.segs.length);
     LV.name = c => c.kind + ' at ' + Math.round(c.x) + ',' + Math.round(c.z) + (c.grid ? ' square' : '');
+    LV.corner = (c, x, z) => !!c.gS && Math.abs(x - c.x) > c.gS - 1.05 && Math.abs(z - c.z) > c.gS - 1.05;   // where two walls of a square town cross
     LV.wall = c => { const L = []; E('wallParts')(c, LV.put(L), '#aa3333', (x, y, z, ry) => E('TRS')(x - c.x, y, z - c.z, ry || 0, 1, 1, 1)); return L; };
   });
 });
@@ -82,8 +83,10 @@ test('a town\'s wall has no hole, from either side, and stands where it stops yo
     const bad = []; let n = 0;
     for (const c of __LV.towns()) { const see = __LV.rays(__LV.wall(c));
       for (const s of c.segs) { if (s.broken) continue; const T = s.top - s.y, l = (s.len - 0.15) / 2, X = [Math.cos(s.ry), -Math.sin(s.ry)], Z = [Math.sin(s.ry), Math.cos(s.ry)], at = (x, y, z) => [s.x - c.x + X[0] * x + Z[0] * z, s.y + y, s.z - c.z + X[1] * x + Z[1] * z];
-        for (const x of [-l, -l + 0.03, -l * 0.5, 0.01, l * 0.5, l - 0.03, l]) for (const [z, y, face] of [[1, 1.2, 0.9], [1, T * 0.6, 0.9], [1, T + 0.6, 0.9], [-1, 1.2, 0.9], [-1, T * 0.6, 0.9]]) {
+        for (const x of [-l, -l + 0.03, -l * 0.5, 0.01, l * 0.5, l - 0.03, l]) if (!__LV.corner(c, s.x + X[0] * x, s.z + X[1] * x)) for (const [z, y, face] of [[1, 1.2, 0.9], [1, T * 0.6, 0.9], [1, T + 0.6, 0.9], [-1, 1.2, 0.9], [-1, T * 0.6, 0.9]]) {
           n++; const q = see(at(x, y, z * 4), at(x, y, 0)), d = q ? 4 * (1 - q.t) : 0; if (d < face - 0.04 && bad.length < 12) bad.push([__LV.name(c), 'x ' + x.toFixed(2) + ' of ' + l.toFixed(2), 'at ' + y.toFixed(1) + ' m', (z > 0 ? 'outside' : 'inside') + ': stone ' + d.toFixed(2) + ' m from the middle, not ' + face].join(', ')); } }
+      // the corners of a square town, looked at from all round the outside
+      if (c.gS) for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const s = c.segs.find(s => Math.hypot(s.x - c.x - i * c.gS, s.z - c.z - j * c.gS) < 0.6); if (!s || s.broken) continue; for (let k = 0; k < 9; k++) for (const y of [1.2, (s.top - s.y) * 0.6, s.top - s.y + 0.6]) { n++; const a = Math.atan2(j, i) + (k - 4) * 0.34, p = [i * c.gS, s.y + y, j * c.gS], q = see([p[0] + Math.cos(a) * 7, p[1], p[2] + Math.sin(a) * 7], p); if (!q && bad.length < 12) bad.push(__LV.name(c) + ', corner ' + i + ' ' + j + ': nothing stands there, ' + y.toFixed(1) + ' m up, seen from ' + (a * 57.3).toFixed(0) + ' degrees'); } }
       // the towers: round, and there from the outside
       for (const t of c.wtowers) { const T = t.top !== undefined ? t.top - t.y : t.h, a = Math.atan2(t.z - c.z, t.x - c.x); for (const da of [-0.7, -0.25, 0, 0.25, 0.7]) for (const y of [1.2, T - 1, T + (t.top !== undefined ? 1.6 : 0.4)]) { n++; const u = Math.cos(a + da), v = Math.sin(a + da), p = [t.x - c.x, t.y + y, t.z - c.z], q = see([p[0] + u * 6, p[1], p[2] + v * 6], p), d = q ? 6 * (1 - q.t) : 0; if (d < t.r - 0.12 && bad.length < 12) bad.push(__LV.name(c) + ', a tower ' + t.r + ' m round: stone at ' + d.toFixed(2) + ' m, ' + y.toFixed(1) + ' m up'); } } }
     return { n, bad };
@@ -95,7 +98,7 @@ test('the walk along a town\'s wall is drawn where your feet are, through every 
   const r = await page.evaluate(() => {
     const bad = []; let n = 0;
     for (const c of __LV.towns()) { const see = __LV.rays(__LV.wall(c)), look = (x, y, z, what) => { n++; const q = see([x - c.x, y + 1.9, z - c.z], [x - c.x, y - 1, z - c.z]), h = q ? q.p[1] - y : -9; if (Math.abs(h) > 0.03 && bad.length < 12) bad.push(__LV.name(c) + ', ' + what + ': the stone under you is ' + h.toFixed(2) + ' m from your feet'); };
-      for (const s of c.segs) if (!s.broken) for (const x of [-1, 0, 1]) look(s.x + Math.cos(s.ry) * x - Math.sin(s.ry) * 0.15, s.top, s.z - Math.sin(s.ry) * x - Math.cos(s.ry) * 0.15, 'a stretch');
+      for (const s of c.segs) if (!s.broken) for (const x of [-1, 0, 1]) if (!__LV.corner(c, s.x + Math.cos(s.ry) * x, s.z - Math.sin(s.ry) * x)) look(s.x + Math.cos(s.ry) * x - Math.sin(s.ry) * 0.15, s.top, s.z - Math.sin(s.ry) * x - Math.cos(s.ry) * 0.15, 'a stretch');
       c.arches.forEach((a, i) => { const T = c.wtowers.filter(t => t.r > 2.2).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0].top; for (let u = -5; u <= 5; u += 0.5) look(a.x + Math.cos(a.ry) * u - Math.sin(a.ry) * 0.15, T, a.z - Math.sin(a.ry) * u - Math.cos(a.ry) * 0.15, 'gate ' + i + ', ' + u + ' m along'); }); }
     return { n, bad };
   });
@@ -107,13 +110,15 @@ test('you walk over a gate on the wall, held by its breastwork and its rail, and
     const R = realmstead, out = [];
     for (const c of __LV.towns().sort((a, b) => a.R - b.R).filter((c, i, L) => i < 2 || i === L.length - 1)) { const a = c.arches[0], T = c.wtowers.filter(t => t.r > 2.2).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0].top, at = (u, v) => [a.x + Math.cos(a.ry) * u + Math.sin(a.ry) * v, a.z - Math.sin(a.ry) * u + Math.cos(a.ry) * v], go = (u, v, y, pts, s) => { const p = at(u, v); return __LV.walk([p[0], y, p[1]], pts.map(q => at(q[0], q[1])), s); };
       R.player.y = T; go(0, 40, R.groundAt(...at(0, 40)) + 0.1, [], 1); R.step(30, 1 / 30);
-      const w = { town: __LV.name(c), top: +T.toFixed(2) }; w.over = go(-5, -0.15, T + 0.02, [[0, -0.15], [5, -0.15]], 5); w.out = go(0, -0.15, T + 0.02, [[0, 6]], 2); w.in = go(0, -0.15, T + 0.02, [[0, -6]], 2); const g = R.groundAt(...at(0, 7)); w.under = go(0, 7, g + 0.05, [[0, 0], [0, -7]], 6); w.side = go(1.6, 7, g + 0.05, [[1.6, 0], [1.6, -7]], 6); out.push(w); }
+      const w = { town: __LV.name(c), top: +T.toFixed(2) }; w.over = go(-5, -0.15, T + 0.02, [[0, -0.15], [5, -0.15]], 5); // (pushing at the edge you stop with your body against the stone that is drawn there, not in it)
+      const see = __LV.rays(__LV.wall(c)), stone = v => { const P = R.player, p = [P.x - c.x, P.y + 0.6, P.z - c.z], q = see(p, [p[0] + Math.sin(a.ry) * v, p[1], p[2] + Math.cos(a.ry) * v]); return q ? +(Math.abs(v) * q.t).toFixed(2) : 9; };
+      w.out = go(0, -0.15, T + 0.02, [[0, 6]], 2); w.out.stone = stone(2); w.in = go(0, -0.15, T + 0.02, [[0, -6]], 2); w.in.stone = stone(-2); const g = R.groundAt(...at(0, 7)); w.under = go(0, 7, g + 0.05, [[0, 0], [0, -7]], 6); w.side = go(1.6, 7, g + 0.05, [[1.6, 0], [1.6, -7]], 6); out.push(w); }
     return out;
   });
   assert.ok(r.length >= 2);
   for (const w of r) {
     assert.ok(w.over.got === 2 && w.over.lo > w.top - 0.15 && w.over.hi < w.top + 0.3, w.town + ': along the wall over the gate: ' + JSON.stringify(w.over) + ', the walk at ' + w.top);
-    for (const k of ['out', 'in']) assert.ok(w[k].got === 0 && w[k].lo > w.top - 0.15, w.town + ': pushing ' + k + 'ward over the gate you fall from the wall: ' + JSON.stringify(w[k]) + ', the walk at ' + w.top);
+    for (const k of ['out', 'in']) assert.ok(w[k].got === 0 && w[k].lo > w.top - 0.15 && w[k].stone > 0.36 && w[k].stone < 0.55, w.town + ': pushing ' + k + 'ward over the gate you stop against its stone, on the walk: ' + JSON.stringify(w[k]) + ', the walk at ' + w.top);
     for (const k of ['under', 'side']) assert.ok(w[k].got === 2, w.town + ': through the gateway (' + k + '): ' + JSON.stringify(w[k]));
   }
 });

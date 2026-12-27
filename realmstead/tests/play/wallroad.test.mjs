@@ -156,13 +156,16 @@ test('the wall is one built line: neighbouring stretches meet, and a stretch mov
     const colHit = __E('colHit'), out = { joints: 0, open: [], steep: [], moved: 0, out: 0, deepest: 0, crossings: 0, unbarred: [] };
     const WG = __E('WG'), G = __E('wallGrid'), barAt = (x, z) => { const i0 = Math.floor(x / WG), j0 = Math.floor(z / WG);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = G.get((i0 + a + 5000) * 10007 + (j0 + b + 5000)); if (L) for (const w of L) if (w.animal && colHit(w, x, z, 0.3)) return true; } return false; };
+    // (a gateway's pillar stands in that stretch's place: nothing is open there, edits158)
+    const pillar = (g, a) => { for (let d = 3.2; d >= -13; d -= 0.5) { const px = g.C.x + Math.cos(a) * (g.r + d), pz = g.C.z + Math.sin(a) * (g.r + d), i0 = Math.floor(px / WG), j0 = Math.floor(pz / WG);
+      for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const w of G.get((i0 + u + 5000) * 10007 + (j0 + v + 5000)) || []) if (w.top !== undefined && w.fac === g.C.fac && !w.wall && colHit(w, px, pz, 0.05)) return true; } return false; };
     for (const t of __tall()) { const g = __ring(t), { n, S, r } = g;
       for (let i = 0; i < n; i++) { const A = S[i], B = S[(i + 1) % n]; if (!A.w) continue;
         if (r - A.rad > 0.5) { out.moved++; out.deepest = Math.max(out.deepest, +(r - A.rad).toFixed(2)); }
         if (A.rad - r > 0.4) out.out++;
         // an open stretch (a crossing) beside one moved: a bar against animals at the joint between them, from the ring to
         // the moved stretch's line (the band the move left is closed to animals)
-        for (const [O, W] of [[S[(i + n - 1) % n], -1], [B, 1]]) { if (O.w || !O.want || Math.abs(r - A.rad) < 0.6) continue; out.crossings++;
+        for (const [O, W] of [[S[(i + n - 1) % n], -1], [B, 1]]) { if (O.w || !O.want || Math.abs(r - A.rad) < 0.6 || pillar(g, O.a)) continue; out.crossings++;
           const aj = A.a + W * g.da / 2, mid = (r + A.rad) / 2, px = g.C.x + Math.cos(aj) * mid, pz = g.C.z + Math.sin(aj) * mid;
           if (!barAt(px, pz) && out.unbarred.length < 6) out.unbarred.push([t.id, i, W, +(r - A.rad).toFixed(2)]); }
         if (!B.w || A.w === B.w) continue;
