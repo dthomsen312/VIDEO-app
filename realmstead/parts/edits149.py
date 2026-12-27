@@ -118,3 +118,24 @@ r("+esc(p.done[g.id]||!(g.id==='town'||g.id==='outgrow')||(on&&c.g===g)?val(g.t)
 r("color:#1a1203;font:800 16px var(--display);animation:beat 1.1s ease-in-out infinite alternate}","color:#1a1203;font:800 16px var(--display);position:relative}#giftbtn::after{content:'';position:absolute;inset:-2px;border-radius:999px;pointer-events:none;box-shadow:0 0 0 7px rgba(255,205,80,.28);animation:beat 1.1s ease-in-out infinite alternate}")
 r("@keyframes beat{from{box-shadow:0 0 0 0 rgba(255,205,80,.1)}to{box-shadow:0 0 0 7px rgba(255,205,80,.28)}}","@keyframes beat{from{opacity:.05}to{opacity:1}}")
 r(".fd,#giftbtn,.bar.low,",".fd,#giftbtn::after,.bar.low,")
+# ---- a pouch dropped on a face too steep to stand on (or on a ledge of one) lay out of reach for good, with all you carried: it rolls down
+# as you would have slid, to ground you can walk away over; to the water's edge under a sea cliff (you can swim there)
+r("function pouchSpot(){","""// ground one can walk (or swim) away over from here: 40 m of it, or a good field's worth. If not, the lowest place off its rim
+function pouchShut(x0,z0){
+  const seen=new Set([0]), q=[[0,0]], h0=groundAt(x0,z0); let low=null, lo=h0-0.2;
+  for(let n=0;n<q.length;n++){ const [i,j]=q[n]; if(i*i+j*j>711||q.length>700) return null;
+    for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){ const a=i+u, b=j+v, k=a*1000+b; if(seen.has(k)) continue; seen.add(k);
+      const x=x0+a*1.5, z=z0+b*1.5, g=groundAt(x,z); if(g<0.2||slopeAt(x,z)<=MAX_WALK*0.95) q.push([a,b]); else if(g<lo){ lo=g; low={x,z}; } } }
+  return low||{x:x0,z:z0,pit:1}; }
+function pouchFoot(x,z){
+  const ok=(x,z)=>groundAt(x,z)<0.2||slopeAt(x,z)<=MAX_WALK*0.92; let s=null;
+  for(let k=0;k<10;k++){
+    for(let i=0;i<500&&!ok(x,z);i++){ const e=0.6, gx=groundAt(x+e,z)-groundAt(x-e,z), gz=groundAt(x,z+e)-groundAt(x,z-e), L=Math.hypot(gx,gz)||1, nx=x-gx/L*0.6, nz=z-gz/L*0.6, g=groundAt(nx,nz); if(g<0.25||g>=groundAt(x,z)) break; x=nx; z=nz; }
+    s=pouchShut(x,z); if(!s||s.pit) break; x=s.x; z=s.z; }
+  // the bottom of a hole with steep sides: the nearest open ground round it
+  if(s) for(let d=4,n=0;d<130&&n<24;d+=4) for(let a=0;a<6.28;a+=Math.min(1,6/d)){ const X=x+Math.cos(a)*d, Z=z+Math.sin(a)*d; if(groundAt(X,Z)<0.3||!ok(X,Z)) continue; n++; if(!pouchShut(X,Z)) return {x:X,z:Z}; }
+  return {x,z}; }
+function pouchSpot(){""")
+r("  const fy=player.grounded?y:mobFloor(x,y,z); return {x,z,y:fy,f:onLand(x,z,fy)?0:1};","  const fy=player.grounded?y:mobFloor(x,y,z); if(Math.abs(fy-groundAt(x,z))<0.06){ const w=pouchFoot(x,z), far=Math.hypot(w.x-x,w.z-z)>5; return {x:w.x,z:w.z,y:groundAt(w.x,w.z),f:onLand(w.x,w.z,groundAt(w.x,w.z))?0:1,far}; }\n  return {x,z,y:fy,f:1};")
+r("  } else PCH.line='Your pouch lies where you fell.';","  } else PCH.line=S.far?'Your pouch rolled down the slope.':'Your pouch lies where you fell.';")
+r("window.realmstead={","window.realmstead={pouchFoot,")

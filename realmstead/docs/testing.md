@@ -57,6 +57,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   sent with no archers has none, and one sent with 8 brings its 8 home to your host as archers; your army of 30 on the
   march when the game is saved is home in your host when it is loaded, its 10 archers as archers, a friend's host saved
   with their marching men and archers, and the world loaded has none of the armies of the one before; about a minute),
+  `nowait.test.mjs` (the way up never waits, 17 tests: what comes by itself is passed over and paid when it comes; one pair of hands in each
+  workplace first; a horse by hire, a first chest in the open, a sword's iron and anvil; the chapters from the second fire on, their goals,
+  goods, arrows and rewards; a mine where rock is within a walk; nothing on screen that moves without end is painted again),
   `climb.test.mjs` (your place in the world, 7 tests: points from each way of life and their caps; the seven steps, told once; the chip
   and the page; people greet by your step, bend no further than they should, stand where they stood and straighten; soldiers and kings;
   a shop's margin), `shops.test.mjs` (shops of your own, 12 tests: every trade has a counter with its own place and worth; a stall bought
@@ -198,5 +201,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   of the host's people walked along a line, on a friend's screen).
 - Server alone: `cd server && npm test` (`perf.test.mjs`: a frame report is logged, a long one, one that is not a report or a GET refused).
 - The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
+- The climb, with a clock (not pass or fail): `node tests/climb/run.mjs http://127.0.0.1:8125/ 4242 60` plays 60 minutes from nothing, doing what the
+  path asks, in about 6 real ones, and prints when each reward came and the longest waits. `tests/climb/bot.js` has a way to do each goal (`DO`): a new
+  goal needs one, or the run ends there. In December 2026: about 50 rewards in the first 40 to 60 minutes; no wait over 5 minutes before the City Center.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.
 - The older `tests/*.txt` checks (Python, `/home/claude/...` paths) were used for world version 23.

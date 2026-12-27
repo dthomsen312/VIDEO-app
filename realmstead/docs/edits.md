@@ -1578,5 +1578,23 @@ of the code you are about to touch; add one for each new edits file.
   gathered like the rest of the ground, it had all but gone). Your own figure takes 0.55, for 0.45.
   Leaves in the wind need no such thing: at a real 60 frames a second a crown 9 m off keeps 0.99 of its edges. The wind runs on the real
   clock (`performance.now`), so where a frame takes two seconds to draw, as in a test's pictures, leaves leap and look smeared.
-  The cloth of a realm's wagon flag made a shader the first time one came by: `warmKinds` makes it behind the loading card. All 22 bots and
-  57 test files were replayed with drawing on, draw calls left out and every shader logged; it was the only one still made in play.
+  The cloth of a realm's wagon flag made a shader the first time one came by: `warmKinds` makes it behind the loading card. 16 of the 22 bots
+  and 57 test files were replayed with drawing on, draw calls left out and every shader logged; it was the only one still made in play (the page
+  ran out of memory before tour, safety, folk, death, save and perf).
+- `edits149.py` is the way up never waiting (26 December: "a lot of social mobility and upward mobility for the player to navigate ... even
+  if you're starting at the bottom with nothing"). `tests/climb/run.mjs` plays the path from nothing with a clock on every reward, and each
+  thing here is a place where it stood still. A goal may have `wait()`: while it is true (a dawn, a subject your scholars are at, settlers on
+  their way) `curGoal()` passes over it, and it is marked and paid the moment it comes. Marking and paying are for the current goal only
+  (`pathTick`), so goals met early are paid one after another as they come up.
+  From the second fire on there are three chapters: Plenty (works, homes, a first sale, learning, people and their contentment), Riches (five
+  shops, one made the finest, the workshops, then the City Center) and The great game (a rival outgrown, a war room, steel, an army of 30).
+  What earns comes before what costs. `workGoal` is a goal for a building, `craftGoal` one whose subject comes first (`firstLack`): its key is K
+  and its name "Learn X" until you know it; `tt` is its name in the list of chapters. Goals have `when` too: a mine, a clay pit and a kiln are
+  asked for only where your land has rock or red clay (`landHas`, looked for every 3 s). `tally('sold',n)` counts what you sell.
+  In a realm a player rules every workplace has one pair of hands before any has two (`assignJobs`); other realms are as they were. A
+  player's mine wants rock within 80 m and digs the iron and coal within 80 m (`madeNear`, `oreAt`; land already made only); other realms' mines as before.
+  `homeFire()` is now the nearest of your greatest fires (what is built or raised at home), `myNearFire()` the nearest of any.
+  A pouch dropped on a face too steep to stand on, or a ledge of one, lay out of reach for good: 14 of 14 tried on the hills of world 4242.
+  `pouchFoot(x,z)` rolls it down as you would have slid, to ground one can walk or swim away over (`pouchShut`: 40 m of it or 700 cells).
+  The glow of "Choose a gift" is a fading one, not a growing shadow (that is painted again every frame): what moves on screen without end
+  may only be faded, moved or filtered.

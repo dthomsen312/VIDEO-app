@@ -43,5 +43,5 @@ r(" float now=1.0-smoothstep(0.5,0.9,am), was="," vec2 zx=shP.xz-wp.xz; float zt
 r("mix(clamp(k+mv*0.004,k,0.35)*mix(0.12,1.0,near),mix(0.75,0.45,own),mo)","mix(mix(clamp(k+mv*0.004,k,0.35)*mix(0.12,1.0,near),0.6,sh),mix(0.75,0.55,own),mo)")
 r("U.still.value=POST.still; }","U.still.value=POST.still; const p=player, s=sun.position, g=sun.target.position; if(p) U.shP.value.set(p.x,p.y,p.z,p.riding?1.3:0.45); else U.shP.value.y=-1e4; U.shD.value.set(s.x-g.x,s.y-g.y,s.z-g.z).normalize(); }")
 # ---- the first realm's wagon to come by made a shader in play (its flag's cloth, seen from both sides): made behind the card like the rest.
-# (All 22 bots and 57 test files replayed with every shader logged: it was the only one left)
+# (16 of the 22 bots and 57 test files replayed with every shader logged: it was the only one left)
 r("mesh(pool23); mesh(toonMat({map:tex}));","mesh(pool23); mesh(toonMat({map:tex})); mesh(toonMat({side:THREE.DoubleSide}));")

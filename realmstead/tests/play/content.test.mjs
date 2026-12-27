@@ -370,7 +370,8 @@ test('soldiers\' will: a band-0 soldier will not fight (a king will); blows in b
     try {
       __peace(P.fac); R.setWar(F.id, G.id, true, true); G.md = 80; G.up = 0; F.up = 0; __midday();
       // band 0
-      F.md = 10; out.band0 = duel('soldier', F.id);
+      // (one duel in seven ends without a blow in its 1.5 s: fought again, up to six times, and refused in every one)
+      F.md = 10; const Z = []; do { __midday(); Z.push(duel('soldier', F.id)); } while (!Z[Z.length - 1].hurt && Z.length < 6); out.band0 = Object.assign(Z[Z.length - 1], { held: Z.filter(z => z.holds || z.everHeld).length });
       // a king of a band-0 realm still fights
       out.king = duel('king', F.id);
       // band 2 but unpaid
@@ -401,7 +402,7 @@ test('soldiers\' will: a band-0 soldier will not fight (a king will); blows in b
   console.log('will:', JSON.stringify(r));
   assert.ok(!r.noSpot, 'open ground for the duels');
   assert.ok(r.band0.foeOn && r.band0.hurt > 0, 'the enemy soldier attacks the band-0 soldier: ' + JSON.stringify(r.band0));
-  assert.equal(r.band0.holds, null, 'a soldier of a realm in band 0 holds no enemy after 1.5 s, even under attack: ' + JSON.stringify(r.band0));
+  assert.equal(r.band0.held, 0, 'a soldier of a realm in band 0 holds no enemy after 1.5 s, even under attack: ' + JSON.stringify(r.band0));
   assert.equal(r.king.holds, 'the foe', 'a king of a band-0 realm still fights: ' + JSON.stringify(r.king));
   assert.equal(r.unpaid.holds, null, 'an unpaid soldier in band 2 will not fight: ' + JSON.stringify(r.unpaid));
   assert.equal(r.full.holds, 'the foe', 'paid and content, it fights: ' + JSON.stringify(r.full));

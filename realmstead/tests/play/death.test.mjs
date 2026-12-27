@@ -247,6 +247,28 @@ test('a bite, then lost to the deep: no beast killed you, so the food stays in t
   assert.ok(Math.hypot(r.made[0].x - r.at.x, r.made[0].z - r.at.z) < 6, 'where you last stood');
 });
 
+// (a bot fell to its death with all a City Center costs on it, and stood four metres under its own pouch: it lay on a face nobody can climb)
+test('fallen on a face too steep to stand on, your pouch rolls to its foot as you would have slid, where you can walk to it', { timeout: 120000 }, async () => {
+  const r = await page.evaluate(`(() => {
+    const R = realmstead, P = R.player, __pouchFoot = R.pouchFoot; if (!P.alive) R.respawn();
+    const S = R.spawn, at = [], out = [];
+    for (let i = 0; i < 60000 && at.length < 14; i++) { const a = i * 2.399963, d = 60 + Math.sqrt(i / 60000) * 2300, x = S.x + Math.cos(a) * d, z = S.z + Math.sin(a) * d, g = R.groundAt(x, z);
+      if (g < 6 || R.slopeAt(x, z) < 1.35 || R.cityOf(x, z, 30) || at.some(q => Math.hypot(q.x - x, q.z - z) < 90)) continue; at.push({ x, z, g }); }
+    // ground you can walk (or swim) away over: 40 m of it from there, or a good field's worth, no step of it too steep to climb
+    const free = (x, z) => { const seen = new Set(['0,0']), q = [[0, 0]]; while (q.length) { const [i, j] = q.shift(); if (Math.hypot(i, j) * 1.5 > 40 || seen.size > 700) return true;
+      for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (i + u) + ',' + (j + v); if (seen.has(k)) continue; const X = x + (i + u) * 1.5, Z = z + (j + v) * 1.5; if (R.slopeAt(X, Z) > 0.98 && R.groundAt(X, Z) > 0.2) continue; seen.add(k); q.push([i + u, j + v]); } } return false; };
+    for (const q of at) { P.x = q.x; P.z = q.z; P.y = q.g; P.vy = 0; P.grounded = true; const kit = (${KIT})(), n0 = (R.pouches || []).length; R.die('You fell to your death.');
+      const p = (R.pouches || [])[n0]; if (!p) { out.push({ none: true }); R.respawn(); continue; }
+      const shore = [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => R.groundAt(p.x + u, p.z + v) < 0.3), t0 = performance.now(); if (__pouchFoot) __pouchFoot(q.x, q.z);
+      out.push({ ms: +(performance.now() - t0).toFixed(1), shore, slope: +R.slopeAt(p.x, p.z).toFixed(2), free: free(p.x, p.z), down: +(q.g - p.y).toFixed(1), far: Math.round(Math.hypot(p.x - q.x, p.z - q.z)), sits: Math.abs(p.y - R.groundAt(p.x, p.z)) < 0.1, wood: p.goods.wood === kit.goods.wood });
+      R.pouches.splice(R.pouches.indexOf(p), 1); R.respawn(); }
+    return { n: at.length, out }; })()`);
+  console.log(JSON.stringify(r));
+  assert.ok(r.n >= 10, 'steep faces to fall on: ' + r.n);
+  const bad = r.out.filter(o => o.none || (o.slope > 1 && !o.shore) || !o.free); assert.equal(bad.length, 0, bad.length + ' of ' + r.n + ' pouches out of reach: ' + JSON.stringify(bad));
+  for (const o of r.out) { assert.ok(o.sits && o.wood, 'on the ground, with all of it in it'); assert.ok(o.down > -0.5, 'downhill: ' + JSON.stringify(o)); assert.ok(o.far < 160, 'not far: ' + JSON.stringify(o)); assert.ok(o.ms < 120, 'found in a moment: ' + o.ms + ' ms'); }
+});
+
 test('killed by bandits: they carry your pouch to their camp; Take is refused while the band stands over it, and once they are beaten it is yours', { timeout: 240000 }, async () => {
   const j = await page.evaluate(() => { const R = realmstead, P = R.player; if (!P.alive) R.respawn();
     for (const c of R.cities) { const j = R.jobsFor(c).find(j => j.kind === 'bandits'); if (j) { R.takeJob(c, j); return { id: j.id, to: j.to, n: j.n }; } } return null; });

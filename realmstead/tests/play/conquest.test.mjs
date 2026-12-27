@@ -239,8 +239,9 @@ test('a guard cut down by your troops opens the fight in your name, and your dea
     const g = __guards(t)[0]; if (!g) return { noGuard: true };
     // four of your troops beside the guard (your realm keeps four, so none is sent away or added)
     __E("troopsOf")(P.fac).army = 4;
-    const troops = []; for (let k = 0; k < 4; k++) troops.push(__E('spawnUnit')('soldier', P.fac, g.x + Math.sin(k) * 1.5, g.z + Math.cos(k) * 1.5, 'guard', { troop: true, myTroop: true, lord: MY, traffic: true }));
-    let steps = 0; for (; steps < 1500 && t.guard >= full; steps++) { P.hp = 100; R.step(1, 1 / 30); }
+    // (four against a fire's guards now and then all fall before one of them is cut down: another four come, twice at most)
+    const troops = [], four = () => { for (let k = 0; k < 4; k++) troops.push(__E('spawnUnit')('soldier', P.fac, g.x + Math.sin(k) * 1.5, g.z + Math.cos(k) * 1.5, 'guard', { troop: true, myTroop: true, lord: MY, traffic: true })); }; four(); let waves = 1;
+    let steps = 0; for (; steps < 1500 && t.guard >= full; steps++) { P.hp = 100; if (waves < 3 && troops.every(m => m.dead)) { waves++; four(); } R.step(1, 1 / 30); }
     const A = __E('ASL').get(t.id);
     const out = { steps, full, cut: t.guard, by: A ? [...A.by.keys()] : null, me: MY, lost: A ? A.lostT : 0 };
     for (const m of troops) if (!m.dead) __E('killMob')(m, false);
