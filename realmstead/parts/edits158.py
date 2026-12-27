@@ -149,3 +149,38 @@ r("put(B,box,x,yf-0.075,zf+0.005,0,sw+0.002,0.13,0.014,col);","put(B,box,x,yf-0.
 r("put(B,CGEO.cyl,x,yf-0.14,zf+0.002,0,sw*0.48,0.012,0.05,col,0,Math.PI/2); } }","put(B,CGEO.cyl,x,yf-0.14,zf+0.006+(i%2)*0.006,0,sw*0.48,0.005,0.05,col,0,Math.PI/2); } }")
 r("put(B,box,0,0.36,0.57,0,1.96,0.09,0.03,ac);","put(B,box,0,0.36,0.57,0,1.98,0.09,0.034,ac);")
 r("put(B,box,-0.62+i*0.62,1.24,0.5,0,0.48,0.05,0.035,shade(cl[(i*2+1)%4],0.8)); }","put(B,box,-0.62+i*0.62,1.24,0.5,0,0.494,0.05,0.044,shade(cl[(i*2+1)%4],0.8)); }")
+
+# 11. what stands outside the houses. A river gate's and a bridge's arches end where the deck begins (they ran 5 cm up into its face) and
+# meet each other edge to edge, so do the steps down to the water; a grille's cross bars are laid over its uprights
+r("ah=top-0.55-ab, T=0.7;","ah=top-0.6-ab, T=0.7;")
+r("aw=2*W/n, ab=-0.3, ah=top-0.55-ab;","aw=2*W/n, ab=-0.3, ah=top-0.6-ab;")
+r("put(B,arch,x,Y(ab),z-sz*T/2,0,aw+0.01,ah,T,S1);","put(B,arch,x,Y(ab),z-sz*T/2,0,aw,ah,T,S1);")
+r("put(B,arch,-W+aw*(i+0.5),Y(ab),0,0,aw+0.01,ah,2*F,S1);","put(B,arch,-W+aw*(i+0.5),Y(ab),0,0,aw,ah,2*F,S1);")
+r("put(B,box,x,Y(ab+ah*f),z-sz*0.3,0,aw*0.84,0.07,0.07,IRON); }","put(B,box,x,Y(ab+ah*f),z-sz*0.3,0,aw*0.84,0.06,0.094,IRON); }")
+r("put(B,box,xk,Y((bed+yk)/2),zw+ps*0.85,0,run+0.01,yk-bed,1.7,S2); } }","put(B,box,xk,Y((bed+yk)/2),zw+ps*0.85,0,run,yk-bed,1.7,S2); } }")
+# a stable's posts go up into its roof; the dark behind a woodpile's logs stays under their tops; a banner's hem hangs below its cloth
+r("for(const x of [-L/2,L/2]) for(const z of [-Dp/2,Dp/2]) put(B,box,x,1.5,z,0,0.24,2.8,0.24,OS.dark); break; }","for(const x of [-L/2,L/2]) for(const z of [-Dp/2,Dp/2]) put(B,box,x,1.525,z,0,0.24,2.85,0.24,OS.dark); break; }")
+r("put(B,box,0,0.45,0,0,L-0.06,0.74,0.44,'#4a3826');","put(B,box,0,0.44,0,0,L-0.06,0.72,0.44,'#4a3826');")
+r("put(B,box,xm,bot+0.03,zm,ry,0.026,0.06,L+0.006,OS.gold);","put(B,box,xm,bot-0.03,zm,ry,0.026,0.06,L+0.006,OS.gold);")
+# the weed line at a quay stands a little proud of the stone it grows on and stops short of the corner
+r("put(B,box,0,Y(0.2),zw+ps*(stw-0.015),0,L,0.7,0.04,WL);","put(B,box,0,Y(0.2),zw+ps*(stw-0.015),0,L-0.02,0.7,0.04,WL);")
+# a gravestone's cross leans as one piece; a garden bed's boards meet at the corners; a cart's sides run past its floor; a stone dragon's
+# wings cross one before the other
+r("put(B,box,0,0.78,0,0,0.6,0.12,0.12,sc,0,lr); }","put(B,box,0,0.78,0.23*Math.sin(lr),0,0.6,0.12,0.1,sc,0,lr); }")
+r("for(const x of [-3.03,3.03]) put(B,box,x,0.12,0,0,0.07,0.24,1.40,'#6b4f37');","for(const x of [-3.03,3.03]) put(B,box,x,0.12,0,0,0.07,0.24,1.39,'#6b4f37');")
+r("for(const z of [-0.6,0.6]) put(B,box,0,0.95,z,0,2.2,0.35,0.06,OS.wood); put(B,box,-1.1,0.95,0,0,0.06,0.35,1.2,OS.wood);","for(const z of [-0.6,0.6]) put(B,box,0,0.95,z,0,2.23,0.35,0.06,OS.wood); put(B,box,-1.1,0.94,0,0,0.06,0.33,1.2,OS.wood);")
+r("vane(s*0.3,T+0.95,s*1.5,T+2.1,0.1,1.0);","vane(s*0.3,T+0.95,s*1.5,T+2.1,0.1+s*0.005,1.0);")
+
+# 12. a town's walls: parts/walls.js in place of the blocks (2500 m2 of tower floors lay level with the walk, 1300 m2 of wall ends stood one in
+# another, each in its own shade). A shape made for one place is known by its measures (hk), so a town made again keeps the squares that are
+# as they were; the walls of a great capital are worked out a few milliseconds a frame like the rest of it (they were one step)
+cut("function wallParts(c,put,fc,at){","const meshJobs=new Set();",rd('walls.js')+"\n")
+r("num(p.g.id); for(let i=0;i<15;i++)","num(p.g.userData.hk||p.g.id); for(let i=0;i<15;i++)")
+r("tile=-1; wallParts(c,put,fc,at); if(pause()){ yield; t0=performance.now(); }","tile=-1; yield* wallPartsGen(c,put,fc,at,pause); if(pause()){ yield; t0=performance.now(); }")
+# the gate that falls before an enemy is the same grating as the one that hangs in the arch, one shape (it was nine sparse bars), as high as
+# the arch, and 12 mm off the hanging one so the two never lie level; the walk over a gateway has its breastwork and rail to keep you on it (it
+# had no edge)
+upto("if(!P){ if(!PORTC.mat) PORTC.mat=toonMat({color:0x3a3a40});","scene.add(grp); P={grp,g:null}; PORTC.pool.push(P); }","if(!P){ if(!PORTC.mat) PORTC.mat=toonMat({color:0x3a3a40}); const m=new THREE.Mesh(CGEO.box,PORTC.mat); m.castShadow=true; scene.add(m); P={grp:m,g:null}; PORTC.pool.push(P); }")
+upto("P.g=g; const wh=c.K.wallH, lo=Math.max(wh-2.2,4.2),","m.position.set(0,y0+0.35+m.userData.h*(lo-0.6)/2,-0.3); } }","P.g=g; const AC=gateArch(c.K.wallH), y=(1-g.drop)*(AC-0.62); P.grp.visible=true; P.grp.geometry=portGeo(portRows(AC,y)); P.grp.rotation.y=a.ry; P.grp.position.set(a.x-Math.sin(a.ry)*0.312+Math.cos(a.ry)*0.012,a.y+y,a.z-Math.cos(a.ry)*0.312-Math.sin(a.ry)*0.012); }")
+r("c.arches.push({x:gx,z:gz,y:groundAt(gx,gz),ry:face,w:7.2});","c.arches.push({x:gx,z:gz,y:groundAt(gx,gz),ry:face,w:7.2}); gateEdge(c,col,gx,gz,face,TOP);")
+r("c.arches.push({x:cx,z:cz,y:groundAt(cx,cz),ry,w:7.2});","c.arches.push({x:cx,z:cz,y:groundAt(cx,cz),ry,w:7.2}); gateEdge(c,col,cx,cz,ry,TOP);")
