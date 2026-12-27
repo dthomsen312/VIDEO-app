@@ -21,7 +21,7 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
 - `river24.js` river towns: where a town may stand astride a river, its channel, quays, bridge and water gates.
 - `hill25.js` hillside villages: where a village may stand on a slope, its ground, and the level pads cut for its homes.
-- `caves23.js` caves. `theft.js` home chests, witnesses, guards. `beast.js` animals. `pouch.js` the pouch you drop when you die.
+- `caves23.js` caves. `dry.js` where water is: under the sea's level only where the land was made low or a way leads from there. `theft.js` home chests, witnesses, guards. `beast.js` animals. `pouch.js` the pouch you drop when you die.
 - `climb.js` your place in the world: points, seven steps, how people greet you. `shops.js` shops you buy, stock and grow.
 - `furn.js` a home's furniture: what stands where, how it is drawn, the hearth, someone asleep. `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
   `flow.js` the rivers' current round the camera, for the water's ripples. `ground.glsl` what the ground looks like, near and far, `leaf.glsl` leaves,
@@ -71,7 +71,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
   - towns, houses, walls, gates: houses, furniture, nearby, realm, gates, grow, start, route, wallroad; walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
-  - digging and what grows on the ground: dig, death, teach, land, river, hill, grass, ground; online dig.
+  - digging, water and what grows on the ground: dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
     sharp, glthin, peoplegear, surfaces, photos, air, landlook, sky, furniture, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md).
   - teaching, menus, the path: teach, ladder, nowait, solo, stations; `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.

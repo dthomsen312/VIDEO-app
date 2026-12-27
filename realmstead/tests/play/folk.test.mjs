@@ -256,8 +256,10 @@ test('a child in town is as small up close as from afar', { timeout: 300000 }, a
     const L = [...R.cities].sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z));
     for (const c of L.slice(0, 6)) {
       // (a town's folk come out as you come near it)
-      for (let i = 0; i < 20; i++) { P.x = c.x + c.R * 0.4; P.z = c.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vy = 0; __pump(1, 16.7); }
-      const kid = (c.folk || []).find(m => m.job === 'child' && !m.dead && !m.hidden); if (!kid) continue;
+      // (made a few a frame since edits96, and only once the town's own tick comes round: 20 frames were too few most times)
+      let kid = null;
+      for (let i = 0; i < 150 && !kid; i++) { P.x = c.x + c.R * 0.4; P.z = c.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vy = 0; __pump(1, 16.7); kid = (c.folk || []).find(m => m.job === 'child' && !m.dead && !m.hidden); }
+      if (!kid) continue;
       const out = { city: c.name };
       for (let i = 0; i < 60; i++) { P.x = kid.x + 5; P.z = kid.z + 5; P.y = R.groundAt(P.x, P.z) + 0.1; P.vy = 0; if (i === 55) window.__noDraw = false; __pump(1, 16.7); if (i === 57) window.__noDraw = true; if (i % 10 === 9) await new Promise(r => setTimeout(r, 0)); }
       if (!kid.ppl) return { city: c.name, noModel: true, d: Math.hypot(kid.x - R.camera.position.x, kid.z - R.camera.position.z) };

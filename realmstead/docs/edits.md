@@ -1636,3 +1636,12 @@ of the code you are about to touch; add one for each new edits file.
   parts drawn in (`bedRig`), hat, apron and load off (bones of their own now). Children have no bed yet.
   Corners: the shade painted indoors and the one the picture works out lay on top of each other; `uShade` shares it out. The picture's own (`fxAO`) reads
   each depth at the middle of its dot and evens out along the surface, so walls seen at a slant have no stripes.
+- `edits153.py` (**water only where water is**; `dry.js`; the owner, 27 December: "when I'm digging down, I don't see water at water level if I'm on land"). The
+  water's level is one plane under the whole world; what decides is `DRY.wet`, the points of the ground's grid (`k3`) in dug or hollow ground that water has run to:
+  it starts where the land as made lies under the level (`natWet`) and spreads through every open point beside it (`wetOn`, the 14 neighbours of the ground's own
+  tetrahedra). Each page works it out from the ground alone: `wetDug(points)` after a stroke (carve, `applyDigs`), `wetCols(columns)` after levelling, `wetAll()` when a
+  world is loaded and when its roads are laid. A point filled in may shut water off, so all of it is gone over again (`wetJob`, 0.4 ms a frame).
+  `waterHere(x,y,z)` is asked wherever low land used to mean water: you (`waterBed`, `swimming`, the floor), `bodyFloor` for people and beasts, `moveMob`'s refusals, sounds
+  (`lowWet`), a pouch. Not drawn: `DRY.tex`, 256 x 256 columns round the camera, 0 at a dry hollow open at the level (`dryFill`, in slices), read by the water's own
+  shader and by the plain sheet used with the effects off (`tDry`, `uDry`). `dryFace` marks dug faces with no water by (`grow` under 0): no wet darkening.
+  `lostDeep`: the great caves go down past 50 m; under 30 m everyone died, "lost to the deep".

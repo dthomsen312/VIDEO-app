@@ -140,7 +140,8 @@ test('people treat you by it: a Stranger goes ungreeted and is moved along by a 
     const meet = async (kind, pts, at) => { __noon(); __pts(pts); __E('myStep(1)'); let m = one(kind);
       if (!m && kind === 'soldier') { const n = R.spawnUnit('soldier', c.t.fac, P.x + 3, P.z + 3, 'patrol'); await __run(90); m = n && n.ppl ? n : one(kind); }
       if (!m) return { nobody: true };
-      for (const o of mobs()) { o.greetD = o === m ? -1 : day(); o.greet = null; } document.querySelectorAll('.say23').forEach(e => { e.remove(); }); __E('SAY23.length=0'); const G = __get('GREET'); if (G) { G.t = 0; G.say = -1e9; }
+      for (const o of mobs()) { o.greetD = o === m ? -1 : day(); o.greet = null; } document.querySelectorAll('.say23').forEach(e => { e.remove(); }); __E('SAY23.length=0'); const G = __get('GREET'); if (G) { G.t = 0; G.say = -1e9; G.eye = -1e9; }   // (a guard who spoke while the Stranger was met would keep this one silent)
+     
       // three metres before them, on ground they can see you over
       let best = null; const why = []; for (let a = 0; a < 6.28; a += 0.3) { const x = m.x + Math.sin(a) * 3, z = m.z + Math.cos(a) * 3; why.push([+(R.groundAt(x, z) - (m.y || 0)).toFixed(2), !!__E('wallBetween')(m.x, m.y + 1.5, m.z, x, m.y + 1.2, z)]); if (Math.abs(R.groundAt(x, z) - (m.y || 0)) > 0.5 || __E('wallBetween')(m.x, m.y + 1.5, m.z, x, m.y + 1.2, z)) continue; best = { x, z, a }; break; }
       if (!best) return { nospot: true, why: why.slice(0, 4) }; __put(best.x, best.z); m.face = m.faceS = best.a; if (m.rig) m.rig.g.rotation.y = best.a; m.path = null; m.waitT = 30;
