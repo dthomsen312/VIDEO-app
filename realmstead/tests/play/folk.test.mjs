@@ -58,6 +58,8 @@ const FIG = `async (o) => {
   let m; try { m = R.spawnUnit(o.kind, fid, X, Z, 'idle', o.extra || {}); } finally { Math.random = r0; }
   // (facing the camera, whatever they would rather look at: a soldier turning his back between two looks is another width)
   const FC = Math.atan2(C.x - X, C.z - Z); Object.defineProperty(m, 'face', { get: () => FC, set() {}, configurable: true });
+  // (nor taking a step: a ruler setting off in one of the four looks was drawn half walking, the sword at his side)
+  Object.defineProperty(m, 'moving', { get: () => false, set() {}, configurable: true });
   const K = R.CROWD, NEAR = K.near, PX = K.px;
   let away = false;
   // (no one else near them or the camera: they are put back before each frame, but think within it, and a beast in sight
@@ -120,8 +122,10 @@ const FIG = `async (o) => {
     const span = y => { const r = y - y0; if (r < 0 || r >= bh) return 0; const w = Math.round(0.35 / mpp); let a = -1, b = -1;
       for (let x = Math.max(0, cx - w); x <= Math.min(bw - 1, cx + w); x++) if (m1[r * bw + x]) { if (a < 0) a = x; b = x; } return a < 0 ? 0 : (b - a + 1) * mpp; };
     const spans = []; for (let y = at(0.74); y <= at(0.82); y++) spans.push(span(y)); spans.sort((p, q) => p - q);
-    // (the head's width: from its one side to its other, buns and helm and all, within 0.2 m of its middle)
-    const across = (y, r0) => { const r = y - y0; if (r < 0 || r >= bh) return 0; const w = Math.round(r0 / mpp); let a = -1, b = -1; for (let x = Math.max(0, cx - w); x <= Math.min(bw - 1, cx + w); x++) if (m1[r * bw + x]) { if (a < 0) a = x; b = x; } return a < 0 ? 0 : (b - a + 1) * mpp; };
+    // (the head's width: from its middle out to either side, buns and helm and all, over gaps of up to 3 cm, within 0.2 m:
+    // a spear's shaft stands 0.2 m off a soldier's head, and was now in it and now not)
+    const across = (y, r0) => { const r = y - y0; if (r < 0 || r >= bh) return 0; const w = Math.round(r0 / mpp), gap = Math.max(2, Math.round(0.03 / mpp));
+      const out = s => { let e = 0, miss = 0; for (let k = 0; k <= w && miss <= gap; k++) { const x = cx + s * k; if (x >= 0 && x < bw && m1[r * bw + x]) { e = k; miss = 0; } else miss++; } return e; }; return m1[r * bw + cx] || out(1) || out(-1) ? (out(1) + out(-1) + 1) * mpp : 0; };
     const hw = []; for (let y = at(0.9); y <= at(0.97); y++) hw.push(across(y, 0.2)); hw.sort((p, q) => p - q); const shape = { headW: +hw[hw.length >> 1].toFixed(3), shoulderW: +spans[spans.length >> 1].toFixed(3) };
     out[tier] = { got, px, tall: +tall.toFixed(2), head: band(0.88, 1), body: band(0.5, 0.75), legs: band(0.25, 0.45), shape };
   }
