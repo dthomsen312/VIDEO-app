@@ -78,6 +78,9 @@ r("    if(player.tools.pickaxe){ const pg=","    armTools(player.tools,R);\n    
 r("    for(const k in a.tools) a.tools[k].visible=k===a.tool&&!a.swim;\n","    for(const k in a.tools) a.tools[k].visible=k===a.tool&&!a.swim; armTools(a.tools,R);\n")
 # made behind the loading card
 r("    try{ crowdInit(); }catch(e){ CROWD.on=false; console.error(e); } CROWD.warm=true;\n","    try{ crowdInit(); }catch(e){ CROWD.on=false; console.error(e); } CROWD.warm=true; armWarm();\n")
+# (the stand-in carries the plain shapes: someone seldom drawn that way cost each army's first soldier 8 ms, its fine sword and shield laid into the figure)
+r("let pm=p.m?p.m.clone():new THREE.Matrix4(), g=p.g, c=p.c||null;","let pm=p.m?p.m.clone():new THREE.Matrix4(), g=p.g.userData.low?p.g.userData.low():p.g, c=p.c||null;")
+r("g=pplShieldGeo(p.c0||p.c); c=null; shieldL=true;","g=pplShieldGeo(p.c0||p.c,true); c=null; shieldL=true;")
 # (under a hood the hair is tucked away, as under a helm)
 r("    helm:key==='soldier_m'&&o.helm?(o.helm===true?'plain':o.helm):null,crown:!!o.crown,","    helm:key==='soldier_m'&&o.helm?(o.helm===true?'plain':o.helm):null,hood:!!o.hood,crown:!!o.crown,")
 r("x.color.copy(L.hairT); x.visible=!L.helm; }","x.color.copy(L.hairT); x.visible=!L.helm&&!L.hood; }")

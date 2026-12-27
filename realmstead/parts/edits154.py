@@ -57,3 +57,17 @@ r("g=merge(P); PPL_HELM.set(key,g); return g; }","g=merge(P); PPL_HELM.set(key,g
 
 # 6. (for the checks: the crowd, and whether it draws)
 r("window.realmstead={pouchFoot,","window.realmstead={CROWD,pouchFoot,")
+# 7. The jointed figure that stands in for someone (asleep in bed, or on a graphics card that cannot draw the crowd) gets its shape when it is
+# first to be drawn, not when the person is made: a town's folk and an army are made in a fraction of the time, and most never need one
+r("function makeRig(o){\n",r"""// a stand-in without its shape yet: its bones as they stand, what it is made of kept (`later`), at most two a frame made whole (`rigWhole`)
+const RIG_NONE=new THREE.BufferGeometry(); RIG_NONE.setAttribute('position',new THREE.BufferAttribute(new Float32Array(0),3)); RIG_NONE.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1); const RIGW={n:0,made:0};
+function rigLater(B){ const mesh=new THREE.SkinnedMesh(RIG_NONE,rigMat), slots={}; for(const p of B.parts) if(p.slot) slots[p.slot]=[]; mesh.castShadow=mesh.receiveShadow=true; mesh.add(B.list[0]); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(B.list)); return {mesh,slots}; }
+function rigWhole(R){ const B=R.later; if(!B) return; R.later=null; RIGW.made++; const T=new SkinB(); T.bones=B.bones; T.parts=B.parts; T.list=B.list.map(()=>new THREE.Bone()); const q=T.buildP(); R.mesh.geometry=q.mesh.geometry; R.slots=q.slots; }   // (other bones for the making: its own may be posed by now)
+function makeRig(o,later){
+""")
+r("  const {mesh,slots}=B.buildP(), g=new THREE.Group(); g.add(mesh);","  const {mesh,slots}=later?rigLater(B):B.buildP(), g=new THREE.Group(); g.add(mesh);")
+r("  return {g,mesh,slots,far,look:o,inner:b.root,legL:b.legL,","  return {g,mesh,slots,later:later?B:null,far,look:o,inner:b.root,legL:b.legL,")
+r("R=makeRig(pplClay(o,L)); R.pl=L;","R=makeRig(pplClay(o,L),CROWD.ok&&CROWD.on); R.pl=L;")
+r("  const a=R.mesh.geometry.attributes.color, C=new THREE.Color(c);","  if(R.later){ for(const p of R.later.parts) if(p.slot===slot) p.c=c; return; }\n  const a=R.mesh.geometry.attributes.color, C=new THREE.Color(c);")
+r("      if(R.vc===3) crowdAdd(m,dt);\n","      if(R.vc===3) crowdAdd(m,dt); else if(R.later&&R.g.visible&&!m.ppl&&(!cwOn||RIGW.n++<2)) rigWhole(R);\n")
+r("vculFrame(); const cwOn=crowdBegin();","vculFrame(); const cwOn=crowdBegin(); RIGW.n=0;")
