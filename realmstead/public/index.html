@@ -831,7 +831,8 @@ void claySurface(inout vec3 col){
   vec3 N=normalize(vClayN), dx=dFdx(vClayP), dy=dFdy(vClayP), gv=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))), g=gv*mat3(viewMatrix); if(dot(g,N)<0.0) g=-g;
   float L,sc,keep=0.3,bump=1.0; vec3 T,B; vec2 uv; vec4 gr;
   if(abs(g.y)>0.8&&vSurf<3.5){ T=vec3(clayFrame.z,0.0,-clayFrame.w); B=vec3(-clayFrame.w,0.0,-clayFrame.z); vec3 q=vClayP-vec3(clayFrame.x,0.0,clayFrame.y); uv=vec2(dot(q,T),dot(q,B)); gr=vec4(dot(dx,T),dot(dx,B),dot(dy,T),dot(dy,B)); }
-  else { float an=floor(atan(g.z,g.x)/0.0490874+0.5)*0.0490874; T=vec3(-sin(an),0.0,cos(an)); B=cross(g,T); if(B.y<0.0) B=-B; if(dot(cross(T,B),N)<0.0) T=-T; B=normalize(B); float by=max(B.y,0.2); uv=vec2(dot(vClayP.xz,T.xz),vClayP.y/by); gr=vec4(dot(dx.xz,T.xz),dx.y/by,dot(dy.xz,T.xz),dy.y/by); }
+  else { float an=floor(atan(g.z,g.x)/0.0490874+0.5)*0.0490874; T=vec3(-sin(an),0.0,cos(an)); B=cross(g,T); if(B.y<0.0) B=-B; if(dot(cross(T,B),N)<0.0) T=-T; B=normalize(B); float by=max(B.y,0.2); uv=vec2(dot(vClayP.xz,T.xz),vClayP.y/by); gr=vec4(dot(dx.xz,T.xz),dx.y/by,dot(dy.xz,T.xz),dy.y/by);
+    if(vCut.x>0.0&&vSurf>3.5){ float k=floor((vSurf-(vSurf>4.5?5.0:4.0))*32768.0+0.5), ev=mod(k,8.0), eu=mod(floor(k/8.0+0.001),8.0), sd=floor(k/64.0+0.001); uv=vec2(vCut.x*255.0-1.0,vCut.y*127.0+127.0)/256.0*vec2(exp2(eu-2.0),exp2(ev-2.0)); gr=vec4(dFdx(uv),dFdy(uv)); uv+=floor(vec2(h21(vec2(sd,3.0)),h21(vec2(sd,8.0)))*9.0)/(vSurf>4.5?0.5:0.45); } }
   sRough=0.9; float px=max(length(gr.xy),length(gr.zw)); bool lime=false, tile=false;   // (px: the metres a pixel covers here)
   if(vSurf<1.5){ if(clayIndoor>0.5){ L=8.0; sc=0.62; keep=0.35; } else if(clayWall.x+clayWall.y>0.004){ if(vSurf>1.2){ L=8.0; sc=0.44; keep=0.45; } else { L=9.0; sc=0.55; keep=0.35; } } else { L=8.0; sc=0.5; keep=0.45; } sRough=0.86; bump=1.0; }
   else if(vSurf<2.5){ L=12.0; sc=0.85; keep=0.35; bump=0.9; if(abs(g.y)<0.8&&vSurf<2.15){ uv=uv.yx*vec2(1.0,-1.0); gr=gr.yxwz*vec4(1.0,-1.0,1.0,-1.0); vec3 t=T; T=B; B=-t; } sRough=0.78; }
@@ -908,6 +909,7 @@ function woodLay(g,a,turned){
   return g.userData[key]={f,u,v}; }
 // one part's points: their numbers go to TIMB.s, .u and .v. (p0 is the shape as it was made, g the one its points are read from)
 function woodPart(p0,g,m,sf){
+  if(p0.userData.wd){ const D=p0.userData.wd, W=TIMB, n=D.s.length; if(W.s.length<n){ W.s=new Float32Array(n*2); W.u=new Uint8Array(n*2); W.v=new Uint8Array(n*2); } W.s.set(D.s); W.u.set(D.u); W.v.set(D.v); return true; }
   const W=TIMB, n=g.attributes.position.count, e=m?m.elements:null, z=W.z, log=sf===2.25; if(!p0.boundingBox) p0.computeBoundingBox(); const bb=p0.boundingBox;
   z[0]=(bb.max.x-bb.min.x)*(e?Math.hypot(e[0],e[1],e[2]):1); z[1]=(bb.max.y-bb.min.y)*(e?Math.hypot(e[4],e[5],e[6]):1); z[2]=(bb.max.z-bb.min.z)*(e?Math.hypot(e[8],e[9],e[10]):1);
   const cyl=p0.type==='CylinderGeometry'||p0.type==='ConeGeometry'||p0.type==='LatheGeometry'; let a=z[0]>=z[1]&&z[0]>=z[2]?0:z[1]>=z[2]?1:2;
@@ -2658,7 +2660,7 @@ function merge(parts){
   const pos=[], nor=[], col=[], hid=[], srf=[], cu=[], cv=[]; let anyHid=false;
   const nm=new THREE.Matrix3(), V=new THREE.Vector3(), I=new THREE.Matrix4();
   for(const p of parts){
-    const g=clayGeo(p.g), P=g.attributes.position, N=g.attributes.normal, c=new THREE.Color(p.c), m=p.m||I, sf=p.surf!==undefined?p.surf:p.g.userData.log?2.25:surfOf(p.g,c), wd=isWood(sf)&&woodPart(p.g,g,p.m,sf);
+    const g=clayGeo(p.g), P=g.attributes.position, N=g.attributes.normal, c=new THREE.Color(p.c), m=p.m||I, sf=p.surf!==undefined?p.surf:p.g.userData.log?2.25:surfOf(p.g,c), wd=(p.g.userData.wd||isWood(sf))&&woodPart(p.g,g,p.m,sf);
     nm.getNormalMatrix(m);
     for(let i=0;i<P.count;i++){
       V.fromBufferAttribute(P,i).applyMatrix4(m); pos.push(V.x,V.y,V.z);
@@ -2679,7 +2681,7 @@ function* mergeGen(parts){ let tY=performance.now();
   const pos=[], nor=[], col=[], hid=[], srf=[], cu=[], cv=[]; let anyHid=false;
   const nm=new THREE.Matrix3(), V=new THREE.Vector3(), I=new THREE.Matrix4();
   for(const p of parts){
-    const g=clayGeo(p.g), P=g.attributes.position, N=g.attributes.normal, c=new THREE.Color(p.c), m=p.m||I, sf=p.surf!==undefined?p.surf:p.g.userData.log?2.25:surfOf(p.g,c), wd=isWood(sf)&&woodPart(p.g,g,p.m,sf);
+    const g=clayGeo(p.g), P=g.attributes.position, N=g.attributes.normal, c=new THREE.Color(p.c), m=p.m||I, sf=p.surf!==undefined?p.surf:p.g.userData.log?2.25:surfOf(p.g,c), wd=(p.g.userData.wd||isWood(sf))&&woodPart(p.g,g,p.m,sf);
     nm.getNormalMatrix(m);
     for(let i=0;i<P.count;i++){
       V.fromBufferAttribute(P,i).applyMatrix4(m); pos.push(V.x,V.y,V.z);
@@ -2741,7 +2743,7 @@ function cutShader(sh){
   sh.uniforms.uCut=SEE.cut; sh.uniforms.uCutY=SEE.cutY; sh.uniforms.uHouse=SEE.house; sh.uniforms.uHouseH=SEE.houseH; sh.uniforms.uWing=SEE.wing; sh.uniforms.uShared=SEE.shared; sh.uniforms.uInner=SEE.inner; sh.uniforms.uCutN=SEE.cutN; sh.uniforms.uCutNY=SEE.cutNY; sh.uniforms.uFloorY=SEE.floorY; sh.uniforms.uBaseY=SEE.baseY; sh.uniforms.uFill=SEE.fill; sh.uniforms.uShade=SEE.shade;
   sh.vertexShader='varying float vHid;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHid=hid;');
   sh.fragmentShader='varying float vHid;\nuniform float uCut;\nuniform float uCutY;\nuniform vec4 uHouse;\nuniform vec2 uHouseH;\nuniform vec4 uWing;\nuniform float uShared;\nuniform float uInner;\nuniform vec3 uCutN;\nuniform vec3 uCutNY;\nuniform float uFloorY;\nuniform float uBaseY;\nuniform vec3 uFill;\nuniform float uShade;\nvec3 cutIn=vec3(0.0);\nfloat cutMine=0.0;\n'+sh.fragmentShader
-    .replace('void main() {','void main() {\nif(uCut>0.5){ float hsId=vHid<-0.5?-vHid:floor(vHid+0.001), code=floor(vWall.w*6.375+0.5), kerb=step(5.5,code)*100.0;\n if(hsId>0.5){ seeOwn=1.0; vec3 dn=abs(vec3(hsId)-uCutN); if((dn.x<0.5&&vClayP.y+kerb>uCutNY.x)||(dn.y<0.5&&vClayP.y+kerb>uCutNY.y)||(dn.z<0.5&&vClayP.y+kerb>uCutNY.z)) discard; }\n if(abs(hsId-uCut)<0.5){ cutMine=1.0; clayFrame=uHouse; vec2 dl=vClayP.xz-uHouse.xy, hl=vec2(dl.x*uHouse.z-dl.y*uHouse.w,dl.x*uHouse.w+dl.y*uHouse.z), he=abs(hl)-uHouseH, wl=hl-uWing.xy, we=abs(wl)-uWing.zw;\n vec2 dd=uSeeA.xz-uSeeB.xz; dd/=max(length(dd),0.001); float dx=dot(vec2(uHouse.z,-uHouse.w),dd), dz=dot(vec2(uHouse.w,uHouse.z),dd);\n bool wing=uWing.z>0.0&&hl.x>uHouseH.x+0.005&&we.x<0.3&&we.y<0.3;\n if(max(he.x,he.y)<-0.27){ clayIndoor=1.0; cutIn=vec3(1.0,-0.28-he.x,-0.28-he.y); }\n else if(!wing&&max(he.x,he.y)<0.05){ vec2 nl=vec2(vClayN.x*uHouse.z-vClayN.z*uHouse.w,vClayN.x*uHouse.w+vClayN.z*uHouse.z); if(dot(nl,hl)<0.0) clayIndoor=1.0; }\n else if(wing&&we.y<-0.27&&we.x<-0.27*step(0.0,wl.x)){ clayIndoor=1.0; cutIn=vec3(1.0,wl.x>0.0?-0.28-we.x:-we.x,-0.28-we.y); }\n if(vWall.z>0.5||(code>0.5&&code<5.5)){ float low=uInner;\n if(code<4.5){\n if(wing){ float lx=step(0.2,dx), lzs=step(0.2,sign(wl.y)*dz);\n if(vClayP.y>uBaseY+2.33) low=max(lx,max(step(0.2,dz),step(0.2,-dz)));\n else if(wl.x<0.3-uWing.z&&we.y<-0.3) low=uShared>-0.5?uShared:lx;\n else if(wl.x>0.0&&max(we.x,we.y)<0.3&&min(we.x,we.y)>-0.283) low=lx*lzs; else if(wl.x>0.0&&we.x>we.y) low=lx; else low=lzs; }\n else { vec2 sg=code>3.5?vec2(0.0,-1.0):code>2.5?vec2(0.0,1.0):code>1.5?vec2(-1.0,0.0):code>0.5?vec2(1.0,0.0):sign(hl);\n float lowX=step(0.2,sg.x*dx), lowZ=step(0.2,sg.y*dz);\n if(code>0.5) low=lowX+lowZ; else if(uShared>-0.5&&uWing.z>0.0&&hl.x>0.0&&he.x>-0.283&&he.x<0.02&&abs(wl.y)<uWing.w&&vClayP.y<uBaseY+3.0) low=uShared; else if(max(he.x,he.y)<0.3&&min(he.x,he.y)>-0.283) low=lowX*lowZ; else low=he.x>he.y?lowX:lowZ; } }\n if(low>0.5&&vClayP.y>uCutY-(code>0.5&&code<4.5?0.3:0.0)) discard; } } }\nif(vRm.z>0.0){ if(vSurf>5.5&&vSurf<7.5){ float wk=smoothstep(uWinNear.x,uWinNear.y,distance(vClayP,cameraPosition)); if(wk<0.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))>=wk) discard; }\n if(uRoomOn>0.5&&cutMine<0.5){ vec2 re=abs(vRm.xy)-vRm.zw; float r1=max(re.x,re.y); if(r1<-0.1&&vRl.x>-0.05&&vRl.x<vRl.y){ rmO=1.0-smoothstep(-0.24,-0.1,r1); clayIndoor=max(clayIndoor,step(0.5,rmO)); cutIn=vec3(rmO,-0.28-re.x,-0.28-re.y); rmF=vRl.z*roomFall(vRn,normalize(vClayN)); } } }')
+    .replace('void main() {','void main() {\nif(uCut>0.5){ float hsId=vHid<-0.5?-vHid:floor(vHid+0.001), code=floor(vWall.w*6.375+0.5), kerb=step(5.5,code)*100.0;\n if(hsId>0.5){ seeOwn=1.0; vec3 dn=abs(vec3(hsId)-uCutN); if((dn.x<0.5&&vClayP.y+kerb>uCutNY.x)||(dn.y<0.5&&vClayP.y+kerb>uCutNY.y)||(dn.z<0.5&&vClayP.y+kerb>uCutNY.z)) discard; }\n if(abs(hsId-uCut)<0.5){ cutMine=1.0; clayFrame=uHouse; vec2 dl=vClayP.xz-uHouse.xy, hl=vec2(dl.x*uHouse.z-dl.y*uHouse.w,dl.x*uHouse.w+dl.y*uHouse.z), he=abs(hl)-uHouseH, wl=hl-uWing.xy, we=abs(wl)-uWing.zw;\n vec2 dd=uSeeA.xz-uSeeB.xz; dd/=max(length(dd),0.001); float dx=dot(vec2(uHouse.z,-uHouse.w),dd), dz=dot(vec2(uHouse.w,uHouse.z),dd);\n bool wing=uWing.z>0.0&&hl.x>uHouseH.x+0.005&&we.x<0.3&&we.y<0.3;\n if(max(he.x,he.y)<-0.27){ clayIndoor=1.0; cutIn=vec3(1.0,-0.28-he.x,-0.28-he.y); }\n else if(!wing&&max(he.x,he.y)<0.05){ vec2 nl=vec2(vClayN.x*uHouse.z-vClayN.z*uHouse.w,vClayN.x*uHouse.w+vClayN.z*uHouse.z); if(dot(nl,hl)<0.0) clayIndoor=1.0; }\n else if(wing&&we.y<-0.27&&we.x<-0.27*step(0.0,wl.x)){ clayIndoor=1.0; cutIn=vec3(1.0,wl.x>0.0?-0.28-we.x:-we.x,-0.28-we.y); }\n if(vWall.z>0.5||(code>0.5&&code<5.5)){ float low=uInner;\n if(code<4.5){\n if(wing){ float lx=step(0.2,dx), lzs=step(0.2,sign(wl.y)*dz);\n if(vClayP.y>uBaseY+2.33) low=max(lx,max(step(0.2,dz),step(0.2,-dz)));\n else if(wl.x<0.3-uWing.z&&we.y<-0.3) low=uShared>-0.5?uShared:lx;\n else if(wl.x>0.0&&max(we.x,we.y)<0.3&&min(we.x,we.y)>-0.283) low=lx*lzs; else if(wl.x>0.0&&we.x>we.y) low=lx; else low=lzs; }\n else { vec2 sg=code>3.5?vec2(0.0,-1.0):code>2.5?vec2(0.0,1.0):code>1.5?vec2(-1.0,0.0):code>0.5?vec2(1.0,0.0):sign(hl);\n float lowX=step(0.2,sg.x*dx), lowZ=step(0.2,sg.y*dz);\n if(code>0.5) low=lowX+lowZ; else if(uShared>-0.5&&uWing.z>0.0&&hl.x>0.0&&he.x>-0.283&&he.x<0.02&&abs(wl.y)<uWing.w&&vClayP.y<uBaseY+3.0) low=uShared; else if(max(he.x,he.y)<0.3&&min(he.x,he.y)>-0.283) low=lowX*lowZ; else low=he.x>he.y?lowX:lowZ; } }\n if(low>0.5&&vClayP.y>uCutY-(code>0.5&&code<4.5?0.3:0.0)) discard; } } }\nif(vRm.z>0.0){ if(vSurf>5.5&&vSurf<7.5&&vRl.x<vRl.y){ float wk=smoothstep(uWinNear.x,uWinNear.y,distance(vClayP,cameraPosition)); if(wk<0.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))>=wk) discard; }\n if(uRoomOn>0.5&&cutMine<0.5){ vec2 re=abs(vRm.xy)-vRm.zw; float r1=max(re.x,re.y); if(r1<-0.1&&vRl.x>-0.05&&vRl.x<vRl.y){ rmO=1.0-smoothstep(-0.24,-0.1,r1); clayIndoor=max(clayIndoor,step(0.5,rmO)); cutIn=vec3(rmO,-0.28-re.x,-0.28-re.y); rmF=vRl.z*roomFall(vRn,normalize(vClayN)); } } }')
     .replace('#include <lights_fragment_end>','irradiance*=mix(1.0,(vClayN.y>0.75?0.8:0.62)*(rmO>0.0?0.6:1.0),cutIn.x); irradiance=mix(irradiance,vec3(dot(irradiance,vec3(0.3,0.55,0.15))),0.55*cutIn.x);\nif(vClayN.y<-0.7&&cutIn.x>0.5){ irradiance=vec3(dot(irradiance,vec3(0.3,0.55,0.15)))*vec3(0.80,0.78,0.80); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(0.3,0.55,0.15))),diffuseColor.rgb,0.7)*0.66; material.diffuseColor=diffuseColor.rgb; }\n#include <lights_fragment_end>')   // (v162: floors keep four fifths: the boards upstairs had gone nearly black)   // (v161, the critic: "inside is as bright as the cobbles outside") under a roof the open sky lights a room far less: about three fifths of its fill indoors
     .replace('clayWeather(diffuseColor.rgb);','clayWeather(diffuseColor.rgb);\nif(cutIn.x>0.5){ vec3 an=abs(normalize(vClayN)); float fy=rmO>0.0?vRl.x-roomFloor(vRl.x):vClayP.y-uFloorY;\n if(an.y<0.5){ diffuseColor.rgb*=mix(vec3(1.0),vec3(0.78,0.79,0.84),uShade*(1.0-smoothstep(0.0,0.8,fy))*step(-0.05,fy)); diffuseColor.rgb*=1.0-0.1*uShade*smoothstep(2.3,2.85,fy)*(1.0-step(3.2,fy)); if(min(cutIn.y,cutIn.z)<0.03){ float cr=1.0-min(max(cutIn.y,cutIn.z)/0.85,1.0); diffuseColor.rgb*=1.0-0.18*uShade*cr*cr; } }\n else if(vClayN.y>0.0&&abs(fy)<0.06) diffuseColor.rgb*=1.0-0.18*uShade*(1.0-smoothstep(0.0,0.5,min(cutIn.y,cutIn.z))); }')   // (v137, the critic\'s "single biggest lever", three reads running: where two things meet indoors goes darker: a wall\'s foot about a quarter, cooler, over half a metre; an inside corner up to 30% over 0.45 m; the top of a wall under its cap 12%; the floor along a wall about a fifth)
     .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight+=diffuseColor.rgb*(rmO>0.0?uFill*0.2+uLampC*rmF:uFill)*cutIn.x;\n if(vSurf>7.5&&vSurf<8.5){ outgoingLight=diffuseColor.rgb*1.45; } else if(vSurf>5.5&&vSurf<8.5){ if(vRm.z>0.0){ vec3 wv=normalize(cameraPosition-vClayP), wn=normalize(vClayN), rim=uSkyT;\n#ifdef USE_FOG\n rim=fogColor;\n#endif\n wn*=dot(wn,wv)<0.0?-1.0:1.0; float wf=0.07+0.88*pow(1.0-max(dot(wn,wv),0.0),5.0); outgoingLight=mix(vec3(0.045,0.040,0.034)*(1.0-0.9*uNight)+uLampC*0.25*vRl.z,winSky(reflect(-wv,wn),rim),wf); }\n else if(cutMine>0.5&&dot(vClayN.xz,uHouse.xy-vClayP.xz)>0.0){ vec3 skyC=vec3(0.78,0.86,0.95)*(1.0-0.88*uNight);\n#ifdef USE_FOG\n skyC=fogColor;\n#endif\n float fy=vClayP.y-uFloorY, hzY=1.28+0.05*sin((vClayP.x+vClayP.z)*2.3)+0.03*sin((vClayP.x-vClayP.z)*5.7), hz=smoothstep(hzY-0.025,hzY+0.025,fy); vec3 land=mix(skyC,vec3(0.4,0.5,0.3)*(1.0-0.86*uNight),0.52)*mix(0.74,0.96,smoothstep(hzY-0.4,hzY-0.03,fy)); outgoingLight=mix(land,skyC*mix(1.0,1.3,smoothstep(hzY,hzY+0.55,fy)),hz); }\n else { outgoingLight+=vec3(0.36,0.42,0.5)*(1.0-uNight)*0.55; outgoingLight+=vec3(1.0,0.66,0.32)*1.25*smoothstep(0.25,0.75,uNight)*(1.0-step(6.5,vSurf)); } }\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );');   // (v138, the critic: "every window is black" at night) window glass: by day it holds a little of the sky; after dusk every lit window (6) glows a warm lamp colour, the others (7) stay dark
@@ -2764,7 +2766,7 @@ const ROOMT={w:512,h:64,tex:null}; ROOMT.tex=new THREE.DataTexture(new Float32Ar
 function winLit(h,L){ return hash2(Math.round(h.x*7),Math.round(h.z*7)+(L||0)*977,761)<(L?0.45:0.62); }
 const homeEaves=h=>h.fl>=4?11.4:h.fl===3?8.6:h.fl===2?5.8:3.0, homeJet=h=>h.fl>=2&&h.style==='jetty'?0.25:0;
 // what the shaders are told of a home: middle and turn; half sizes, foot, eaves; its hearth, the floors lit, how far the upper ones stand out
-function roomRow(h,a,i){ let lit=0; for(let L=0;L<h.fl;L++) if(winLit(h,L)) lit+=1<<L; a[i]=h.x; a[i+1]=h.z; a[i+2]=Math.cos(h.ry); a[i+3]=Math.sin(h.ry); a[i+4]=h.w/2; a[i+5]=h.d/2; a[i+6]=h.y; a[i+7]=homeEaves(h); a[i+8]=hearthX(h); a[i+9]=lit; a[i+10]=homeJet(h); a[i+11]=0; }
+function roomRow(h,a,i){ let lit=0; for(let L=0;L<Math.min(4,h.fl+1);L++) if(winLit(h,L)) lit+=1<<L; a[i]=h.x; a[i+1]=h.z; a[i+2]=Math.cos(h.ry); a[i+3]=Math.sin(h.ry); a[i+4]=h.w/2; a[i+5]=h.d/2; a[i+6]=h.y; a[i+7]=homeEaves(h); a[i+8]=hearthX(h); a[i+9]=lit; a[i+10]=homeJet(h); a[i+11]=0; }
 function roomsPut(c){ const a=ROOMT.tex.image.data; for(const h of c.houses) if(h.kind==='house'&&h.hid) roomRow(h,a,(h.hid%8192)*16); ROOMT.tex.needsUpdate=true; }
 // the light of a room's lamp on a point of it: from the hearth on the ground floor, from a lamp hung in the middle on the floors above.
 // R: the point over the home's foot and its floor's height; the way to the lamp in the world, and which floor (for its light)
@@ -2830,9 +2832,9 @@ function winsInit(){ if(WINS.mesh) return; const g=new THREE.InstancedBufferGeom
   const m=WINS.mesh=new THREE.InstancedMesh(g,WIN_MAT,WINS.cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count=0; m.frustumCulled=false; m.castShadow=m.receiveShadow=false; m.renderOrder=3; scene.add(m); }
 // every window of a home (its door and a shop's open front left out): how it stands in the home's own frame. f: which way out (0 front, 1 back, 2 left, 3 right)
 function winAll(h){ if(h._wa) return h._wa; const W=homeWins(h), L=h._wa=[], add=(l,f,at,s)=>{ if(l) for(const o of l) if(!o.door&&!o.shop) L.push({f,L:s,x:f<2?o.c:at,z:f<2?at:o.c,y:(o.b+o.t)/2,w:o.w,h:o.t-o.b}); }, a=(q,W2,D2,s)=>{ add(q[0],0,D2-HT/2,s); add(q[1],1,-D2+HT/2,s); add(q[2],2,-W2+HT/2,s); add(q[3],3,W2-HT/2,s); };
-  a([W.front,W.back,W.left,W.right],h.w/2,h.d/2,0); const j=homeJet(h); for(let s=1;s<4;s++) if(W.up[s]) a(W.up[s],h.w/2+j,h.d/2+j,s); return L; }
+  a([W.front,W.back,W.left,W.right],h.w/2,h.d/2,0); const j=homeJet(h); for(let s=1;s<4;s++) if(W.up[s]) a(W.up[s],h.w/2+j,h.d/2+j,s); for(const o of dormersOf(h)) L.push({f:0,L:h.fl-1,loft:1,x:o.x,z:o.z+0.65,y:o.y+0.5,w:0.52,h:0.54}); return L; }
 // is a pane of your own home away with its wall, or its floor (lowered or folded so the camera sees you), or one of a home lowered whole before it?
-function winGone(h,o,own){ const C=SEE.cutN.value; if(h!==own) return h.hid===C.x||h.hid===C.y||h.hid===C.z; const T=o.L?h.hid+[0,0,0.12,0.2][o.L]:0, U=hidU.value; if(T>0.5&&((T>U-0.01&&T<U+0.4)||Math.abs(T-roofU.value)<0.02)) return true;
+function winGone(h,o,own){ const C=SEE.cutN.value; if(h!==own) return h.hid===C.x||h.hid===C.y||h.hid===C.z; const T=o.loft?h.hid+0.25:o.L?h.hid+[0,0,0.12,0.2][o.L]:0, U=hidU.value; if(T>0.5&&((T>U-0.01&&T<U+0.4)||Math.abs(T-roofU.value)<0.02)) return true;
   if(!(SEE.cutY.value<1e5)||SEE.cut.value!==h.hid) return false; const A=SEE.a.value, B=SEE.b.value, x=A.x-B.x, z=A.z-B.z, l=Math.hypot(x,z)||1, cs=Math.cos(h.ry), sn=Math.sin(h.ry), dx=(x*cs-z*sn)/l, dz=(x*sn+z*cs)/l; return (o.f===0?dz:o.f===1?-dz:o.f===2?-dx:dx)>0.2; }
 // the homes near the camera, nearest first (the light of their rooms on what is in them), and every pane near enough to be glass, the farthest drawn first
 const WINL={N:[],P:[],pool:[],v:[]}, winFar=(a,b)=>b.d-a.d, winNear=(a,b)=>a[0]-b[0];
@@ -4072,12 +4074,13 @@ function townTrees(c){
   const a=c.decor||[], b=c.outsk||[], n=a.length+b.length*10000; let T=TOWNT.get(c); if(T&&T.a===c.decor&&T.b===c.outsk&&T.m===n&&T.key===SB.key) return T;
   const L=[], h=groundAt(c.x,c.z), rg=GEN>=5?biomeAt(c.x,c.z,h,moistAt(c.x,c.z),0):0, kd=rg===B_DESERT?PALM:rg===B_TAIGA||rg===B_TUNDRA||rg===B_ICE||h>=38?PINE:TREE;
   // (each as broad as there is room for, its crown clear of the walls: w is half its breadth)
+  const roomy=(x,z,w)=>{ let m=w; for(const h of c.houses||[]){ if(h.kind!=='house'||Math.abs(h.x-x)+Math.abs(h.z-z)>22) continue; const F=h.fl===1?roofFull(h):null, j=homeJet(h), cs=Math.cos(h.ry), sn=Math.sin(h.ry), dx=x-h.x, dz=z-h.z, lx=dx*cs-dz*sn, lz=dx*sn+dz*cs, W=h.w/2+j, D=h.d/2+j, ex=Math.max(lx-W-(F?F.r:0),-W-(F?F.l:0)-lx,0), ez=Math.max(lz-D-(F?F.f:0),-D-(F?F.b:0)-lz,0); m=Math.min(m,Math.max(w*0.6,Math.hypot(ex,ez)*0.95)); } return m; };
   const add=(x,z,w,ys,fr)=>{ const i=Math.round(x*5), j=Math.round(z*5), q=hash2(i,j,77), t=fr?TREE:kd, hue=(hash2(i,j,97)*4)|0, vr=(hash2(i,j,79)*2.99)|0, o={t,x,z,y:groundAt(x,z),s:1,ys,rot:hash2(i,j,78)*6.283,hue,v:0.9+q*0.16,var:fr?1:hue===1&&vr===2?0:vr,pink:!fr&&rg===B_BLOSSOM,hj:hash2(i,j,87)-0.5,sj:hash2(i,j,88)-0.5,lj:hash2(i,j,89)-0.5}, g=GEO[meshKey(o)]; if(!g.boundingBox) g.computeBoundingBox();
-    const b=g.boundingBox; o.s=w*(0.94+q*0.12)*(t===PALM?1.2:1)/(Math.max(b.max.x,-b.min.x,b.max.z,-b.min.z)*Math.sqrt(ys)); L.push(o); };
+    const b=g.boundingBox; o.s=roomy(x,z,w*(0.94+q*0.12)*(t===PALM?1.2:1))/(Math.max(b.max.x,-b.min.x,b.max.z,-b.min.z)*Math.sqrt(ys)); L.push(o); };
   for(const d of a) if(d.k==='tree') add(d.x,d.z,1.5,1.42,false);
   for(const o of b) if(o.t==='tree') add(o.x,o.z,1.15*(o.s||1),1.05,true);
   // the kitchen gardens' beds: rows of greens, of leeks, of corn, and the leaves the pumpkins lie among
-  for(const o of b) if(o.t==='bed'){ const k=o.k||0, y=groundAt(o.x,o.z)+0.24, cs=Math.cos(o.ry||0), sn=Math.sin(o.ry||0), q=mulberry((Math.round(o.x*11)^Math.round(o.z*23)^0x51b)>>>0), row=(key,m,z,s,dy,col)=>{ for(let i=0;i<m;i++){ if(q()<0.07) continue; const lx=-2.75+5.5*(i+0.5)/m+(q()-0.5)*0.14, lz=z+(q()-0.5)*0.08, e=s*(0.8+q()*0.4); L.push({key,x:o.x+lx*cs+lz*sn,y:y+dy,z:o.z-lx*sn+lz*cs,rot:q()*6.283,s:e,col,v:0.86+q()*0.24}); } };
+  for(const o of b) if(o.t==='bed'&&!bedOff(o)){ const k=o.k||0, y=groundAt(o.x,o.z)+0.24, cs=Math.cos(o.ry||0), sn=Math.sin(o.ry||0), q=mulberry((Math.round(o.x*11)^Math.round(o.z*23)^0x51b)>>>0), row=(key,m,z,s,dy,col)=>{ for(let i=0;i<m;i++){ if(q()<0.07) continue; const lx=-2.75+5.5*(i+0.5)/m+(q()-0.5)*0.14, lz=z+(q()-0.5)*0.08, e=s*(0.8+q()*0.4); L.push({key,x:o.x+lx*cs+lz*sn,y:y+dy,z:o.z-lx*sn+lz*cs,rot:q()*6.283,s:e,col,v:0.86+q()*0.24}); } };
     if(k===3) for(const z of [-0.42,0,0.42]) row('wheat',11,z,0.72,0,'#d3b25e');
     else if(k===2) for(const z of [-0.4,0,0.4]) row('fiber',10,z,0.52,-0.02,'#8aa35a');
     else if(k===1) for(const z of [-0.36,0.36]) row('fern',6,z,0.62,-0.06,'#7f9a52');
@@ -6425,6 +6428,7 @@ const prismGeo=(open,ends=true)=>{
   if(!ends){ const W=2*NS+1, U=W*(NZ+1); for(const j of [0,NZ]) for(let i=0;i<2*NS;i++){ const b0=pos.length/3, T0=(j*W+i)*3, T1=T0+3, B0=(U+j*W+i)*3, B1=B0+3;
     pos.push(pos[T0],pos[T0+1],pos[T0+2],pos[B0],pos[B0+1],pos[B0+2],pos[T1],pos[T1+1],pos[T1+2],pos[B1],pos[B1+1],pos[B1+2]);
     if(j) idx.push(b0,b0+1,b0+2,b0+2,b0+1,b0+3); else idx.push(b0,b0+2,b0+1,b0+2,b0+3,b0+1); } }
+  { const W=2*NS+1, U=W*(NZ+1); for(const i of [0,2*NS]) for(let j=0;j<NZ;j++){ const b0=pos.length/3, T0=(j*W+i)*3, T1=T0+W*3, B0=T0+U*3, B1=T1+U*3; for(const q of [T0,B0,T1,B1]) pos.push(pos[q],pos[q+1],pos[q+2]); if(i) idx.push(b0,b0+2,b0+1,b0+2,b0+3,b0+1); else idx.push(b0,b0+1,b0+2,b0+2,b0+1,b0+3); } }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); g.userData.roof=true; return g; };
 const PRISM=prismGeo(false), PRISMO=prismGeo(true), PRISMN=prismGeo(false,false);
 // (the art pass: walls and castle) every round tower roof is a spire with a soft flare at the eaves and a finial on top
@@ -7557,7 +7561,7 @@ function homeWins(h){
   const W=(c,b,tp,ww)=>({c,w:ww,b,t:tp}), G=c=>W(c,1.12,2.0,0.88), U=(c,y)=>W(c,y+0.9,y+1.6,0.62), front=[];
   if(D) front.push({c:D.dx,w:D.dw,b:-0.1,t:D.dh,door:true});
   if(h.shop) front.push({c:shopX(h),w:1.7,b:0.95,t:2.15,shop:true}); else { const k=homeCraft(h), m=k&&!k.y&&k.k==='loom'?k:null;   // (a loom in the corner reaches past a window there: the window makes way)
-    for(const s of [-1,1]){ const x=s*(m&&m.s===s?Math.min(w*0.3,Math.abs(m.x)-0.57):w*0.3); if(!D||Math.abs(x-D.dx)>1.25) front.push(G(x)); } }
+    for(const s of [-1,1]){ const x=s*(m&&m.s===s?Math.min(w*0.3,Math.abs(m.x)-0.57):w*0.3); if(!D||Math.abs(x-D.dx)>1.25){ const e=x<(D?D.dx:0)?-1:1, y=D?e*Math.max(e*x,e*D.dx+1.5):x; if(y===x||Math.abs(y)<w/2-0.86) front.push(G(y)); } } }
   const back=two||h.bench?[]:[G(0.15)], side=RW&&!two?[G(-d/2+1.7),G(d*0.2)]:[G(d*0.12)], oL=[], oR=[], C=homeCraft(h);
   if(RW){ oR.push([cupZ(h),0.72]); if(!two){ oL.push([RW.z,0.2]); oR.push([RW.z,0.2]); } }
   if(!(RW&&!two)) oR.push([d*0.12+1.0,0.5]);
@@ -7843,7 +7847,7 @@ const SIGNS=(()=>{ const side={rx:QT,ry:QT}, two=(z,a,b)=>[[0,-z,a],[0,z,b===und
   chandler:['tapers',1.7,{},[[0,0,0.021]]],cooper:['bucket',0.8,{},[[0,0,0.009]]],cobbler:['boots',1.5,{},[[-0.109,-0.171,0.004],[0.109,-0.171,0.004]]],fishmonger:['fish',1.65,side,two(0.12,0.085,0.045)],pieshop:['pie',1.55,side,two(0.09,0.05),1],
   barber:['pole',1],jeweller:['goblet',1.6,{},two(0.114,0.004)],miller:['sack',0.68,{},[[0,0,0.068]]],stable:['shoe',2.7,{rx:-QT,ry:QT},two(0.12,0.026)]}; })();
 // how high the underside of a one-storey house's eave is, t metres out from its front wall (its roof: homeParts, prismGeo)
-const eaveUnder=(h,t)=>{ const u=Math.min(1,(h.d/2+t)/(0.575*(h.d+0.66))); return HOUSE_G-0.13+Math.min(h.d*0.55+0.4,4.6)*(Math.pow(1-u,1.32)-0.075*Math.pow(u,6)-0.04); };
+const eaveUnder=(h,t)=>HOUSE_G+Math.min(h.d*0.55+0.4,4.6)*roofProf((h.d/2+t)/((h.d+0.8)*0.575))*0.945-(isThatchC(roofColor(h,'#aa3333'))?ROOF_T.straw:ROOF_T.foot);
 function signOn(S,h){
   const [k,s0,m,K,twin]=SIGNS[h.shop]||SIGNS.tavern, x=(shopX(h)+h.doorX+0.08)/2, fz=h.d/2, z=fz+0.47, out=h.style==='timber'?0.066:0.022, y=Math.min(2.46,eaveUnder(h,0.84)-0.075), iron='#2e2e32', made=!FSZ[k], top=y-0.0175-0.055;
   const H0=k==='gown'?1.2*s0:made?0.445:furnTip(Object.assign({},m,{s:FSZ[k].map(v=>v*s0)})).h, f=Math.min(1,(top-1.86)/H0), s=s0*f, H=H0*f;   // (no lower than one can walk under)
@@ -8176,6 +8180,177 @@ function houseWalls(h,main){
 }
 // a home: walls with real windows (open, framed, with a cross bar and shutters folded back), a hearth, a table,
 // a bed and a chest, sometimes a workbench; two-storey homes have a stair to a bedroom upstairs
+// ================= roofs (edits160) =================
+// A roof was two thin curved sheets, one a little under the other and both open at the eaves: from the street they read as paper blades, and
+// you could look in between them. Now it is one thing with a thickness, made to its house's measures: tiles closed all round, on boards, with
+// the rafters' feet under the eaves, a board up each verge and a course of tiles along the ridge; or one thick rounded coat of straw with a
+// cap along its top. Its curve is the one it had. Where a neighbour stands close, eaves or verges are cut short (roofTrims), so that no roof
+// passes into another roof or wall. A lean-to (a workshop's roof, the hood over a door) is made the same way.
+const roofProf=u=>u>=1?-0.075:Math.pow(1-u,1.32)-0.075*Math.pow(u,6);   // height along the slope: u 0 at the ridge, 1 at the eave's lip
+// a ridge roof over walls w by d, rh high: how high its tiles stand over any place (from the walls' top), its ridge dipping toward the middle
+function ridgeRoof(w,d,rh,t){ const S=t.S||(d+0.8)*0.575, L=t.L||w+0.7; return {w,d,rh,S,L,f:t.f,b:t.b,l:t.l,r:t.r,Y:(x,z)=>{ const y=rh*roofProf(Math.abs(z)/S); return y>0?y*(1-0.055*(1-Math.min(1,(2*x/L)*(2*x/L)))):y; }}; }
+const ROOF_T={tile:0.07,board:0.115,verge:0.26,foot:0.2,straw:0.315};   // down from the top: the tiles' underside, the boards', the verge boards', the rafters' feet; the straw's
+// how far a home's roof reaches past its walls when nothing stands close
+const roofFull=h=>{ const j=homeJet(h)*2, d=h.d+j, w=h.w+j; return {f:0.075*d+0.46,b:0.075*d+0.46,l:0.538*(w+0.7)-w/2,r:h.wing&&h.fl===1?0.2:0.538*(w+0.7)-w/2,wo:0.45,wf:0.25,wb:0.2}; };
+const trimOf=(o,full)=>{ let t=TRIM.get(o); if(!t){ const c=cityOf(o.x,o.z,8); if(c&&(c.houses.includes(o)||(c.outsk||[]).includes(o))){ const G=roofTrims(c,null); while(!G.next().done){} } t=TRIM.get(o)||full(o); } return t; };
+function roofOf(h){ const t=trimOf(h,roofFull); const j=homeJet(h)*2, w=h.w+j, d=h.d+j, rh=h.fl===1?Math.min(d*0.55+0.4,4.6):d*0.55+0.4, R=ridgeRoof(w,d,rh,t); R.t=t; return R; }
+// the small windows in the front slope of a taller home's roof: where each one's little house stands, and the foot of its gable
+function dormersOf(h){ if(h._dm) return h._dm; const L=h._dm=[], hv=hash2(Math.round(h.x*3),Math.round(h.z*3),901); if(GEN<9||h.fl<2||h.hall||hv<=0.45) return L;
+  const j=homeJet(h)*2, ow=h.w+j, od=h.d+j, y=homeEaves(h)+(od*0.55+0.4)*0.32, z=od/4+0.25; for(const x of ow>6.5?[-ow*0.24,ow*0.24]:[hv>0.7?-ow*0.18:ow*0.18]) L.push({x,y,z}); return L; }
+// such a window, x, y its middle, z the face of its wall
+function loftWin(B,put,x,y,z,bc,lit,hid){ const fb=CGEO.fbox, at=(dx,dy,dz,sx,sy,sz)=>put(B,fb,x+dx,y+dy,z+dz,0,sx,sy,sz,bc,hid); PSURF=lit?6:7; PANE=true; put(B,fb,x,y,z+0.02,0,0.62,0.64,0.03,lit?'#3c4452':'#2c3038',hid); PANE=false; PSURF=undefined;
+  for(const s of [-1,1]) at(s*0.345,0,0.035,0.09,0.64,0.11); at(0,0.365,0.04,0.84,0.09,0.12); at(0,-0.365,0.065,0.88,0.09,0.17); at(0,0,0.03,0.04,0.64,0.05); }
+// the plane of a lean-to over a workshop wing: from the house's wall down to its outer eave, x from the house's middle
+const WING_TOP=2.9, WING_LOW=2.4, wingY=(W,x)=>WING_TOP-(WING_TOP-WING_LOW)*(x-W.x0)/(W.x1+0.5-W.x0);
+
+// ---- the shell: rows of points joined into faces, each face's timber lying where it was cut ----
+const roofShell=()=>{ const P=[], N=[], I=[], W=[]; let k=0;
+  const add=(p,n,w)=>{ P.push(p[0],p[1],p[2]); N.push(n[0],n[1],n[2]); if(w) W.push(w[0],w[1],w[2]); return k++; };
+  const nq=(a,b,c)=>{ const ux=c[0]-a[0],uy=c[1]-a[1],uz=c[2]-a[2],vx=b[0]-a[0],vy=b[1]-a[1],vz=b[2]-a[2]; let x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx; const l=Math.hypot(x,y,z); return l<1e-9?null:[x/l,y/l,z/l,l]; };
+  const S={add,I,nq,
+    // a flat piece with four corners, a b along its grain, c d the other edge: seen from outside a is left of b and c lies under a
+    quad(a,b,c,d,g){ const n=nq(a,b,c)||nq(b,d,c); if(!n) return; const u=g?1+Math.round(Math.min(254,g[1])):0, v=g?1+Math.round(Math.min(254,g[2])):0, q=g?[[g[0],1,1],[g[0],u,1],[g[0],1,v],[g[0],u,v]]:[]; const i=add(a,n,q[0]); add(b,n,q[1]); add(c,n,q[2]); add(d,n,q[3]); I.push(i,i+2,i+1,i+1,i+2,i+3); },
+    // two rows of points, the upper seen running to the right over the lower; the light runs smoothly along them. g(m): the timber of point m, above and below
+    strip(A,B,g,na,nb){ const n=A.length, F=[]; for(let m=0;m+1<n;m++) F.push(nq(A[m],A[m+1],B[m])||nq(A[m+1],B[m+1],B[m])); if(!F.some(Boolean)) return; const at=m=>{ const p=F[m-1], q=F[m], s=[0,0,0]; for(const f of [p,q]) if(f){ s[0]+=f[0]; s[1]+=f[1]; s[2]+=f[2]; } const l=Math.hypot(s[0],s[1],s[2]); return l<1e-6?[0,1,0]:[s[0]/l,s[1]/l,s[2]/l]; };
+      const i=k; for(let m=0;m<n;m++){ const q=at(m), w=g?g(m):null; add(A[m],na?na[m]:q,w&&w[0]); add(B[m],nb?nb[m]:q,w&&w[1]); } for(let m=0;m+1<n;m++) if(F[m]) I.push(i+m*2,i+m*2+1,i+m*2+2,i+m*2+2,i+m*2+1,i+m*2+3); },
+    // a stick of timber from p to q, square to its way: w wide (level), h high; the faces named in o left out (t top, a its start, z its end)
+    stick(p,q,w,h,sd,o){ o=o||''; const L=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]), d=[(q[0]-p[0])/L,(q[1]-p[1])/L,(q[2]-p[2])/L], hl=Math.hypot(d[0],d[2])||1, s=hl<1e-3?[1,0,0]:[-d[2]/hl,0,d[0]/hl], u=[d[1]*s[2]-d[2]*s[1],d[2]*s[0]-d[0]*s[2],d[0]*s[1]-d[1]*s[0]], c=u[1]<0?-1:1;
+      const at=(e,a,b)=>[0,1,2].map(i=>(e?q:p)[i]+s[i]*a*w/2+u[i]*c*b*h/2), gh=grain(1,L,h,sd), gw=grain(1,L,w,sd+9), ge=()=>grain(3,h,w,sd);
+      const Q=(a,b,cc,dd,g)=>{ const n=nq(a,b,cc); const m=[0,1,2].map(i=>(a[i]+b[i]+cc[i]+dd[i])/4-(p[i]+q[i])/2); if(n&&n[0]*m[0]+n[1]*m[1]+n[2]*m[2]<0) S.quad(b,a,dd,cc,g); else S.quad(a,b,cc,dd,g); };
+      Q(at(0,1,1),at(1,1,1),at(0,1,-1),at(1,1,-1),gh); Q(at(0,-1,1),at(1,-1,1),at(0,-1,-1),at(1,-1,-1),gh); Q(at(0,-1,-1),at(1,-1,-1),at(0,1,-1),at(1,1,-1),gw); if(!/t/.test(o)) Q(at(0,-1,1),at(1,-1,1),at(0,1,1),at(1,1,1),gw);
+      if(!/z/.test(o)) Q(at(1,-1,1),at(1,1,1),at(1,-1,-1),at(1,1,-1),ge()); if(!/a/.test(o)) Q(at(0,-1,1),at(0,1,1),at(0,-1,-1),at(0,1,-1),ge()); },
+    geo(key,near){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); g.setIndex(I); const U=g.userData; U.clayI=g; U.hk=strHash(key)%1e6+1e6; U.shell=true; if(near) U.near=true;
+      if(W.length){ const n=k, w={s:new Float32Array(n),u:new Uint8Array(n),v:new Uint8Array(n)}; for(let i=0;i<n;i++){ w.s[i]=W[i*3]; w.u[i]=W[i*3+1]; w.v[i]=W[i*3+2]; } U.wd=w; } return g; } };
+  return S; };
+// timber's numbers (see woodPart): kind 0 boards side by side (wide: how many), 1 one piece, 3 a sawn end; what its two bytes come to at its far edges
+function grain(kind,len,wide,sd){ const fit=(v,s)=>{ let k=0; while(k<7&&s*0.992<v){ s*=2; k++; } return k; }; if(kind===3) return [2+(3*4096+2*512+3*64+(sd&63))/32768,150,150];
+  const l=Math.min(len,31.7), a=fit(l,0.25), b=fit(wide,kind?0.25:1); return [2+(kind*4096+a*512+b*64+(sd&63))/32768,l/(0.25*2**a)*256,wide/((kind?0.25:1)*2**b)*256]; }
+
+// where a covering's picture lies: metres along the ridge and up from the eaves (each side its own way up), and on round its edges. As one lies on
+// a roof whose slope and ridge bend, courses taken from the place in the world broke at every face
+function roofLay(Y,X,Z,base,sd){ const fit=(v,s)=>{ let k=0; while(k<7&&s*0.992<v){ s*=2; k++; } return k; }, z0=Z[0], z1=Z[Z.length-1], N=40, arc=[0,0], T=[[],[]]; [z0,z1].forEach((e,q)=>{ let l=0; T[q].push(0); for(let i=1;i<=N;i++){ const a=e*(i-1)/N, b=e*i/N; l+=Math.hypot(b-a,Y(0,b)-Y(0,a)); T[q].push(l); } arc[q]=l; });
+  const Lu=X[X.length-1]-X[0]+0.9, Lv=Math.max(...arc)+0.45, eu=fit(Lu,0.25), ev=fit(Lv,0.25), su=0.25*2**eu, sv=0.25*2**ev, sf=base+((sd&63)*64+eu*8+ev)/32768, by=v=>1+Math.round(clamp(v*256,0,254));
+  return (x,z,du,dv,back)=>{ const q=z<0||(z===0&&back)?0:1, e=q?z1:z0, t=e?Math.min(N,z/e*N):0, i=Math.min(N-1,Math.floor(t)), l=T[q][i]+(T[q][i+1]-T[q][i])*(t-i); return [sf,by((x-X[0]+0.45+(du||0))/su),by((arc[q]-l+0.4-(dv||0))/sv)]; }; }
+// a covering whose top is Y(x,z), bent along the lines X and Z (both ends its edges, each side of a ridge by itself): the top, from `in0` in from the edge; then rings round
+// its four sides, each [in from the edge, down from the top] for the eaves (E) and for the verges (V); the last goes in to the rectangle IN
+function roofCover(S,o){ const {Y,X,Z,E,V}=o, x0=X[0], x1=X[X.length-1], z0=Z[0], z1=Z[Z.length-1], cx=(v,d)=>clamp(v,x0+d,x1-d), cz=(v,d)=>clamp(v,z0+d,z1-d), up=(x,z)=>{ const e=0.012, s=z<0||(z===0&&o.side<0)?-1:1, a=Math.abs(z), y=v=>Y(x,s*v), k=(y(a+e)-y(Math.max(0,a-e)))/(e+Math.min(a,e))*s, q=(Y(x+e,z)-Y(x-e,z))/(2*e), l=Math.hypot(q,1,k); return [-q/l,1/l,-k/l]; };
+  if(o.top!==false){ const d=E[0][0], parts=o.ridge?[Z.filter(z=>z<=1e-9),Z.filter(z=>z>=-1e-9)]:[Z];
+    parts.forEach((L,pi)=>{ o.side=parts.length===2&&pi===0?-1:1; for(let j=0;j+1<L.length;j++){ const A=X.map(x=>{ const a=cx(x,d), b=cz(L[j],d); return [a,Y(a,b),b]; }), B=X.map(x=>{ const a=cx(x,d), b=cz(L[j+1],d); return [a,Y(a,b),b]; }); S.strip(A,B,o.lay?m=>[o.lay(A[m][0],A[m][2],0,0,o.side<0),o.lay(B[m][0],B[m][2],0,0,o.side<0)]:null,A.map(p=>up(p[0],p[2])),B.map(p=>up(p[0],p[2]))); } }); o.side=0; }
+  const XR=X.slice().reverse(), ZR=Z.slice().reverse(), n=E.length, IN=o.in;
+  const row=(q,k)=>{ const ev=!(q&1), r=(ev?E:V)[k], d=r[0], h=r[1], last=IN&&k===n-1, fx=v=>last?clamp(v,IN[0],IN[1]):cx(v,d), fz=v=>last?clamp(v,IN[2],IN[3]):cz(v,d), p=(x,z)=>{ const a=fx(x), b=fz(z); return [a,Y(a,b)-h,b]; }; return q===0?X.map(x=>p(x,z1)):q===1?ZR.map(z=>p(x1,z)):q===2?XR.map(x=>p(x,z0)):Z.map(z=>p(x0,z)); };
+  const SD=[0,1,2,3].map(q=>{ const L=[]; for(let k=0;k<n;k++) L.push(row(q,k)); return L; });
+  // (a rounded edge: each ring's light lies between the face over it and the one under it)
+  const NR=o.soft?SD.map(L=>{ const F=[]; for(let k=0;k+1<n;k++) F.push(L[k].map((p,m)=>{ const a=L[k], b=L[k+1], i=Math.min(m,a.length-2); return S.nq(a[i],a[i+1],b[i])||S.nq(a[i+1],b[i+1],b[i])||[0,-1,0]; })); return L.map((R,k)=>R.map((p,m)=>{ if(k===0) return up(p[0],p[2]); const a=F[k-1][m], b=F[Math.min(k,n-2)][m], s=[a[0]+b[0],a[1]+b[1],a[2]+b[2]], l=Math.hypot(...s)||1; return [s[0]/l,s[1]/l,s[2]/l]; })); }):null;
+  const run=[E,V].map(R=>{ let l=0; return R.map((r,k)=>{ if(k) l+=Math.hypot(r[0]-R[k-1][0],r[1]-R[k-1][1]); return l; }); }), lay=(q,k)=>m=>[k,k+1].map(j=>{ const p=SD[q][j][m], r=run[q&1][j]; return q&1?o.lay(q===1?X[X.length-1]:X[0],p[2],q===1?r:-r,0):o.lay(p[0],q===0?z1:z0,0,r); });
+  for(let q=0;q<4;q++) for(let k=0;k+1<n;k++){ if(o.skip&&o.skip(q,k)) continue; S.strip(SD[q][k],SD[q][k+1],o.wood?o.wood(q,k,SD[q][k],SD[q][k+1]):o.lay?lay(q,k):null,NR&&NR[q][k],NR&&NR[q][k+1]); }
+  // (where an eave and a verge hang down differently their corner is closed)
+  for(let q=0;q<4;q++) for(let k=0;k+1<n;k++){ const A=SD[q][k], B=SD[(q+1)%4][k], C=SD[q][k+1], D=SD[(q+1)%4][k+1]; if(o.skip&&(o.skip(q,k)||o.skip((q+1)%4,k))) continue; const a=A[A.length-1], c=C[C.length-1]; if(Math.abs(a[1]-B[0][1])+Math.abs(c[1]-D[0][1])>1e-6) S.quad(a,B[0],c,D[0],o.wood?grain(1,0.2,0.06,7):null); } }
+const roofBoards=(sd,step)=>(q,k,A,B)=>{ // boards run level along the eaves; under a verge they come out from the wall
+  let L=0; const at=A.map((p,m)=>{ if(m) L+=Math.hypot(p[0]-A[m-1][0],p[1]-A[m-1][1],p[2]-A[m-1][2]); return L; }), w=Math.max(...A.map((p,m)=>Math.hypot(p[0]-B[m][0],p[1]-B[m][1],p[2]-B[m][2]))), by=v=>1+Math.round(clamp(v,0,254));
+  if(w<=0.34||!(q&1)){ const g=w>0.34?grain(0,L,Math.max(1,Math.round(w/step)),sd+q):grain(1,L,w,sd+q*7+k); return m=>[[g[0],by(at[m]/L*g[1]),1],[g[0],by(at[m]/L*g[1]),by(g[2])]]; }
+  const g=grain(0,w,Math.max(1,Math.round(L/step)),sd+q); return m=>[[g[0],by(g[1]),by(at[m]/L*g[2])],[g[0],1,by(at[m]/L*g[2])]]; };
+
+// ---- a ridge roof's pieces: {skin, wood, feet, cap}. k (1) thins its tiles, boards and verge boards, for a dormer ----
+const ROOFS=new Map();
+function roofPieces(R,straw,k){ k=k||1; const key=[R.w,R.d,R.rh,R.f,R.b,R.l,R.r,k].map(v=>Math.round(v*100)).join()+(straw?'s':''); let g=ROOFS.get(key); if(g) return g; if(ROOFS.size>160) ROOFS.clear(); g={}; ROOFS.set(key,g);
+  const T=ROOF_T, x0=-R.w/2-R.l, x1=R.w/2+R.r, z0=-R.d/2-R.b, z1=R.d/2+R.f, X=[], Z=[], nx=k<1?2:6, nz=k<1?4:7, sd=Math.round(R.w*37+R.d*11)&63, wi=k<1?0.02:0.1; for(let i=0;i<=nx;i++) X.push(x0+(x1-x0)*i/nx); for(let i=-nz;i<=nz;i++) Z.push(i<0?-z0*i/nz:z1*i/nz);
+  const IN=[-R.w/2+wi,R.w/2-wi,-R.d/2+wi,R.d/2-wi];
+  if(straw){ const s=T.straw*k, E=[[0.13*k,0],[0.05*k,0.03*k],[0.008,0.09*k],[0,0.155*k],[0.035*k,0.235*k],[0.11*k,0.29*k],[0.23*k,s],[0.23*k,s]]; const a=roofShell(); roofCover(a,{Y:R.Y,X,Z,E,V:E,in:IN,ridge:true,soft:true,lay:roofLay(R.Y,X,Z,5,sd)}); g.skin=a.geo('straw'+key);
+    // a cap of straw laid over the ridge and cut to points along both its edges
+    if(k===1){ const c=roofShell(), n=Math.max(8,Math.round((x1-x0-0.12)/0.27)), xs=[]; for(let i=0;i<=n;i++) xs.push(x0+0.06+(x1-x0-0.12)*i/n); const up=0.065, lo=i=>i%2?0.62:0.44, P=(x,z,h)=>[x,R.Y(x,z)+h,z];
+      for(const s of [1,-1]){ const L=s>0?xs:xs.slice().reverse(), J=i=>s>0?i:n-i, r0=L.map(x=>[x,R.Y(x,0.05)+up+0.035,0]), r1=L.map(x=>P(x,s*0.16,up)), r2=L.map((x,i)=>P(x,s*lo(J(i)),up)), r3=L.map((x,i)=>P(x,s*(lo(J(i))+0.012),-0.02)); c.strip(r0,r1); c.strip(r1,r2); c.strip(r2,r3);
+        // its two ends
+        const e=(x,m)=>{ const q=[[x,R.Y(x,0.05)+up+0.035,0],P(x,s*0.16,up),P(x,s*lo(m),up)], b=[[x,R.Y(x,0.05)-0.12,0],P(x,s*0.16,-0.05),P(x,s*lo(m),-0.05)], o=(x>0)===(s>0); for(let i=0;i<2;i++) o?c.quad(q[i+1],q[i],b[i+1],b[i]):c.quad(q[i],q[i+1],b[i],b[i+1]); }; e(xs[0],0); e(xs[n],n); }
+      g.cap=c.geo('strawcap'+key); }
+    return g; }
+  { const a=roofShell(), t=T.tile*k, E=[[0,0],[0.024*k,t],[0.1*k,t]]; roofCover(a,{Y:R.Y,X,Z,E,V:E,ridge:true,lay:roofLay(R.Y,X,Z,4,sd)}); g.skin=a.geo('tile'+key); }
+  // the boards under the tiles, with a deeper board up each verge
+  { const a=roofShell(), b=T.board*k, v=T.verge*k, i0=0.055*k, i1=0.1*k; roofCover(a,{Y:R.Y,X,Z,E:[[i0,0.03*k],[i0,b],[i1,b],[i1,b],[i1,b]],V:[[i0,0.03*k],[i0,v],[i1,v],[i1,b],[i1,b]],in:IN,ridge:true,top:false,wood:roofBoards(sd,0.21)}); g.wood=a.geo('board'+key); }
+  if(k>0.6){
+    // the rafters' feet
+    const a=roofShell(), n=Math.max(4,Math.round((x1-x0-0.5)/0.62)); for(const [s,e] of [[1,z1],[-1,-z0]]){ if(e-R.d/2<0.3) continue; for(let i=0;i<=n;i++){ const x=x0+0.25+(x1-x0-0.5)*i/n; if(Math.abs(x)>R.w/2-0.14) continue; const y=z=>R.Y(x,s*z)-T.board*k-0.035, za=R.d/2-0.08, zb=e-0.13; a.stick([x,y(za),s*za],[x,y(zb),s*zb],0.075,0.09,(sd+i*5)&63,'ta'); } }
+    g.feet=a.geo('feet'+key,true);
+    // ridge tiles, each lapped over the next
+    const c=roofShell(), m=Math.max(6,Math.round((x1-x0)/0.46)), q=[[-0.17,0.014],[-0.075,0.036],[0,0.056],[0.075,0.036],[0.17,0.014]], pt=(x,j,h)=>[x,(j===2?R.Y(x,0.03):R.Y(x,q[j][0]))+q[j][1]+h,q[j][0]];
+    for(let i=0;i<m;i++){ const a0=x0+0.004+(x1-x0-0.008)*i/m, a1=x0+0.004+(x1-x0-0.008)*(i+1)/m, up=i<m/2?0.022:0, dn=i<m/2?0:0.022; const L=[0,1,2,3,4].map(j=>pt(a0,j,up)), M=[0,1,2,3,4].map(j=>pt(a1,j,dn)); c.strip(M,L);   // (the laps face the ends)
+      const face=(U,s)=>{ const D=U.map((p,j)=>[p[0],p[1]-(i===0||i===m-1?0.1:0.045),p[2]]); s>0?c.strip(U.slice().reverse(),D.slice().reverse()):c.strip(U,D); }; if(up||i===0) face(L,-1); if(dn||i===m-1) face(M,1);
+      // its two lower edges
+      for(const j of [0,4]){ const A=j?[L[4],M[4]]:[M[0],L[0]], D=A.map(p=>[p[0],p[1]-0.045,p[2]*0.97]); c.strip(A,D); } }
+    g.cap=c.geo('cap'+key); }
+  return g; }
+// a lean-to: w along the wall (x), from the wall at z 0 out to z `out`, its top from y0 there falling k a metre; the ends may reach e0 and e1 past w
+function pentPieces(w,out,k,e0,e1,o){ o=o||{}; const th=o.k||1, key=['pent',w,out,k,e0,e1,th,o.feet||0,o.wall||0].map(v=>typeof v==='number'?Math.round(v*100):v).join(); let g=ROOFS.get(key); if(g) return g; g={}; ROOFS.set(key,g);
+  const T=ROOF_T, x0=-w/2-e0, x1=w/2+e1, Y=(x,z)=>-k*z, X=[x0,(x0+x1)/2,x1], t=T.tile*th, b=T.board*th, v=(T.board+0.055)*th, i0=0.045*th, i1=0.085*th, back=(q,j)=>q===2;
+  { const a=roofShell(), E=[[0,0],[0.024,t],[0.09,t]]; roofCover(a,{Y,X,Z:[-0.06,out/2,out],E,V:E,skip:back}); g.skin=a.geo('t'+key); }
+  { const a=roofShell(); roofCover(a,{Y,X,Z:[-0.06,out/2,out],E:[[i0,0.03],[i0,b],[i1,b],[i1,b],[i1,b]],V:[[i0,0.03],[i0,v],[i1,v],[i1,b],[i1,b]],in:[x0+i1,x1-i1,-0.06,-0.059],top:false,wood:roofBoards(Math.round(w*31)&63,0.2),skip:back}); g.wood=a.geo('b'+key); }
+  if(o.feet){ const a=roofShell(), n=Math.max(2,Math.round((x1-x0-0.4)/0.62)); for(let i=0;i<=n;i++){ const x=x0+0.2+(x1-x0-0.4)*i/n; a.stick([x,Y(0,o.feet)-b-0.04,o.feet],[x,Y(0,out-0.12)-b-0.04,out-0.12],0.075,0.09,(i*7+3)&63,'ta'); } g.feet=a.geo('f'+key,true); }
+  return g; }
+// set out a roof made of such pieces: its frame B, where, its turn, the tiles' (or straw's) colour, the timber's, its tag
+function putRoof(B,put,G,x,y,z,ry,straw,rc,wood,hid){ const p0=PSURF; PSURF=straw?5:4; put(B,G.skin,x,y,z,ry,1,1,1,rc,hid); if(G.cap) put(B,G.cap,x,y,z,ry,1,1,1,shade(rc,straw?0.84:0.86),hid); PSURF=2; if(G.wood) put(B,G.wood,x,y,z,ry,1,1,1,wood,hid); if(G.feet&&G.feet.index.count) put(B,G.feet,x,y,z,ry,1,1,1,wood,hid); PSURF=p0; }
+
+// ---- where a neighbour stands close ----
+// Each thing is boxes in its own frame: a body (its walls, never moved) or a roof that reaches past them on each side by so much. Places
+// where two would share room are gathered on a grid; then the longer reach gives way, five centimetres at a time, until none is left.
+const TRIM=new WeakMap(), TRIM_MIN=0.1;
+const SHED={w:3,d:2.4,y:2.3,rh:1.05}, shedFull=()=>({f:0.36,b:0.36,l:0.3,r:0.3});
+function* roofTrims(c,pause){
+  const L=[], add=(o,x,z,ry,y,t,boxes)=>{ const r=Math.max(...boxes.map(b=>Math.hypot(Math.max(Math.abs(b.x0),Math.abs(b.x1))+0.8,Math.max(Math.abs(b.z0),Math.abs(b.z1))+1.3))); L.push({o,x,z,c:Math.cos(ry),s:Math.sin(ry),y,t,boxes,r}); };
+  // (x0..z1 the walls' lines; k: which reach goes with each of the four sides, x0 x1 z0 z1; lo, hi: its underside and top at a place)
+  for(const h of c.houses){ if(h.kind==='house'){ const t=roofFull(h), j=homeJet(h)*2, w=h.w+j, d=h.d+j, y0=homeEaves(h), R=ridgeRoof(w,d,h.fl===1?Math.min(d*0.55+0.4,4.6):d*0.55+0.4,t), B=[{x0:-h.w/2,x1:h.w/2,z0:-h.d/2,z1:h.d/2,lo:()=>-3,hi:(x,z)=>y0+R.Y(x,z)+0.1}]; if(j) B.push({x0:-w/2,x1:w/2,z0:-d/2,z1:d/2,lo:()=>2.9,hi:(x,z)=>y0+R.Y(x,z)+0.1});
+      B.push({x0:-w/2,x1:w/2,z0:-d/2,z1:d/2,k:['l','r','b','f'],lo:(x,z)=>y0+R.Y(x,z)-0.3,hi:(x,z)=>y0+R.Y(x,z)+0.04});
+      if(h.wing){ const W=wingOf(h), Y=(x)=>wingY(W,x); B.push({x0:W.x0,x1:W.x1,z0:W.z0,z1:W.z1,lo:()=>-3,hi:Y}); B.push({x0:W.x0,x1:W.x1,z0:W.z0,z1:W.z1,k:[null,'wo','wb','wf'],lo:x=>Y(x)-0.22,hi:x=>Y(x)+0.03}); }
+      add(h,h.x,h.z,h.ry,h.y,t,B); }
+    else if(h.kind==='cathedral') add(h,h.x,h.z,h.ry,h.y,{ap:2.4},[{x0:-h.w/2-1,x1:h.w/2+1,z0:-h.d/2,z1:h.d/2,lo:()=>-3,hi:()=>24},{x0:-3.2,x1:3.2,z0:-h.d/2,z1:0,k:[null,null,'ap',null],lo:()=>-3,hi:()=>14}]); }
+  for(const o of c.outsk||[]) if(o.t==='shed') add(o,o.x,o.z,o.ry,groundAt(o.x,o.z),shedFull(),[{x0:-1.6,x1:1.6,z0:-1.3,z1:1.3,lo:()=>-1,hi:()=>2.4},{x0:-1.5,x1:1.5,z0:-1.2,z1:1.2,k:['l','r','b','f'],lo:(x,z)=>2.3+shedY(x,z)-0.2,hi:(x,z)=>2.3+shedY(x,z)+0.03}]);
+  if(pause&&pause()) yield;
+  const G=new Map(); L.forEach((a,i)=>{ const k=Math.floor(a.x/28)*4099+Math.floor(a.z/28); let l=G.get(k); if(!l) G.set(k,l=[]); l.push(i); });
+  const M=0.07, reach=(b,t,i)=>b.k&&b.k[i]?t[b.k[i]]:0, near=(a,b)=>{ // the places the two share, each with how far past its walls it lies on each side
+    const C=[]; for(const p of a.boxes) for(const q of b.boxes){ if(!p.k&&!q.k) continue; const px0=p.x0-reach(p,a.t,0)-M, px1=p.x1+reach(p,a.t,1)+M, pz0=p.z0-reach(p,a.t,2)-M, pz1=p.z1+reach(p,a.t,3)+M, qx0=q.x0-reach(q,b.t,0)-M, qx1=q.x1+reach(q,b.t,1)+M, qz0=q.z0-reach(q,b.t,2)-M, qz1=q.z1+reach(q,b.t,3)+M;
+      // q's corners in a's frame
+      let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9; for(const [x,z] of [[qx0,qz0],[qx1,qz0],[qx0,qz1],[qx1,qz1]]){ const X=b.x+x*b.c+z*b.s-a.x, Z=b.z-x*b.s+z*b.c-a.z, u=X*a.c-Z*a.s, v=X*a.s+Z*a.c; if(u<u0) u0=u; if(u>u1) u1=u; if(v<v0) v0=v; if(v>v1) v1=v; }
+      u0=Math.max(u0,px0); u1=Math.min(u1,px1); v0=Math.max(v0,pz0); v1=Math.min(v1,pz1); if(u1<=u0||v1<=v0) continue;
+      const nu=Math.ceil((u1-u0)/0.12), nv=Math.ceil((v1-v0)/0.12); for(let i=0;i<=nu;i++) for(let j=0;j<=nv;j++){ const u=u0+(u1-u0)*i/nu, v=v0+(v1-v0)*j/nv, X=a.x+u*a.c+v*a.s-b.x, Z=a.z-u*a.s+v*a.c-b.z, x=X*b.c-Z*b.s, z=X*b.s+Z*b.c; if(x<qx0||x>qx1||z<qz0||z>qz1) continue;
+        const a0=a.y+p.lo(u,v), a1=a.y+p.hi(u,v), b0=b.y+q.lo(x,z), b1=b.y+q.hi(x,z); if(a0>b1+0.05||b0>a1+0.05) continue; C.push([p.k?[p.x0-u,u-p.x1,p.z0-v,v-p.z1]:null,p.k,q.k?[q.x0-x,x-q.x1,q.z0-z,z-q.z1]:null,q.k]); } }
+    return C; };
+  let n=0; for(let i=0;i<L.length;i++){ const a=L[i], ci=Math.floor(a.x/28), cj=Math.floor(a.z/28); for(let u=-1;u<2;u++) for(let v=-1;v<2;v++) for(const k of G.get((ci+u)*4099+cj+v)||[]){ if(k<=i) continue; const b=L[k]; if(Math.hypot(a.x-b.x,a.z-b.z)>a.r+b.r) continue;
+      let C=near(a,b); const live=(d,ks,t)=>{ if(!d) return true; for(let e=0;e<4;e++) if(d[e]>(ks[e]?t[ks[e]]:0)+M) return false; return true; };
+      for(let g=0;g<160&&C.length;g++){ C=C.filter(q=>live(q[0],q[1],a.t)&&live(q[2],q[3],b.t)); if(!C.length) break; const W=new Map(); for(const q of C) for(const [d,ks,o] of [[q[0],q[1],a],[q[2],q[3],b]]) if(d) for(let e=0;e<4;e++) if(d[e]>0&&ks[e]&&o.t[ks[e]]>(ks[e]==='ap'?0:TRIM_MIN)){ const w=W.get(o)||W.set(o,{}).get(o); w[ks[e]]=(w[ks[e]]||0)+1; }
+        let best=null, top=0; for(const w of W.values()) for(const e in w) if(w[e]>top) top=w[e]; for(const [o,w] of W) for(const e in w) if(w[e]>=top*0.6&&(!best||o.t[e]>best.o.t[best.e])) best={o,e}; if(!best) break; best.o.t[best.e]=Math.max(best.e==='ap'?0:TRIM_MIN,best.o.t[best.e]-0.05); }
+      if(pause&&(++n&7)===0&&pause()) yield; } }
+  for(const a of L) TRIM.set(a.o,a.t);
+}
+const shedY=(x,z)=>SHED.rh*roofProf(Math.abs(z)/((SHED.d+0.8)*0.575));
+// a bed laid through a shed is not planted
+const BEDX=new WeakMap(), bedOff=o=>{ let v=BEDX.get(o); if(v===undefined){ v=false; const c=cityOf(o.x,o.z,8), cs=Math.cos(o.ry), sn=Math.sin(o.ry); for(const s of (c&&c.outsk)||[]){ if(v||s.t!=='shed'||Math.hypot(o.x-s.x,o.z-s.z)>5.2) continue; const cc=Math.cos(s.ry), ss=Math.sin(s.ry);
+    for(let i=-6;i<=6&&!v;i++) for(let j=-1;j<=1;j++){ const lx=i*0.51, lz=j*0.76, X=o.x+lx*cs+lz*sn-s.x, Z=o.z-lx*sn+lz*cs-s.z; if(Math.abs(X*cc-Z*ss)<1.65&&Math.abs(X*ss+Z*cc)<1.35){ v=true; break; } } } BEDX.set(o,v); } return v; };
+
+// the house whose wall a thing leans on (its back is toward the wall)
+const houseBy=o=>{ const c=cityOf(o.x,o.z,8), X=o.x-Math.sin(o.ry)*0.6, Z=o.z-Math.cos(o.ry)*0.6; return (c&&c.houses.find(h=>{ const dx=X-h.x, dz=Z-h.z; if(Math.abs(dx)+Math.abs(dz)>14) return false; const cs=Math.cos(h.ry), sn=Math.sin(h.ry); return Math.abs(dx*cs-dz*sn)<h.w/2&&Math.abs(dx*sn+dz*cs)<h.d/2; }))||null; };
+
+// what leans on a house: [{t, x, z}] in the house's own frame
+const LEAN=new WeakMap(), leansOn=h=>{ const c=cityOf(h.x,h.z,8), O=c&&c.outsk||[]; if(!O.length) return []; let L=LEAN.get(c); if(!L||L.n!==O.length){ L={n:O.length,m:new Map()}; LEAN.set(c,L);
+    for(const o of O) if(o.hx&&/^(wbutt|woodpile|barrels|dbench)$/.test(o.t)){ const g=houseBy(o); if(!g) continue; const cs=Math.cos(g.ry), sn=Math.sin(g.ry), dx=o.x-g.x, dz=o.z-g.z, l=L.m.get(g)||[]; l.push({t:o.t,x:dx*cs-dz*sn,z:dx*sn+dz*cs}); L.m.set(g,l); } }
+  return L.m.get(h)||[]; };
+
+// ---- timbers and small things of one shape ----
+const BITS=new Map(), bitOf=(key,make,near)=>{ let g=BITS.get(key); if(!g){ const S=roofShell(); make(S); BITS.set(key,g=S.geo(key,near)); } return g; };
+// what a door's hood rests on: from the head of each doorpost a rafter out under the boards, and a brace up to it (x from the door's middle, z from the wall)
+const hoodArms=dw=>bitOf('hood'+dw,S=>{ for(const s of [-1,1]){ const x=s*(dw/2+0.1), y=z=>2.965-0.46*z-0.092-0.052; S.stick([x,y(0.24),0.24],[x,y(0.9),0.9],0.1,0.1,s+9,'ta'); S.stick([x,1.98,0.27],[x,y(0.72)-0.03,0.72],0.09,0.09,s+3,'az'); } });
+// a door standing open, its hinges on the left post, z0 the wall's inner face: planks on ledges, strap hinges, a ring to pull it by
+function openDoor(B,put,D,z0){ const box=CGEO.box, lx=D.dx-D.dw/2+0.08, a=0.35, sa=Math.sin(a), ca=Math.cos(a), L=D.dw*0.84, H=D.dh, p0=PSURF, on=(u,v,y,sx,sy,sz,c)=>put(B,box,lx+v*ca-u*sa,y,z0-v*sa-u*ca,a,sx,sy,sz,c), Y=H>3?[0.5,H*0.5,H-0.6]:[0.42,H-0.5];   // (u along the leaf from its hinges, v out of its face)
+  PSURF=2.1; on(L/2,0,H/2,0.06,H-0.1,L,'#6a4c34'); PSURF=2.3; for(const y of Y) on(L/2,0.045,y,0.045,0.15,L-0.14,'#523a28'); PSURF=0.3; for(const y of Y) on(L*0.36,-0.036,y,0.014,0.06,L*0.66,'#35322f'); on(L-0.14,-0.038,1.12,0.016,0.13,0.07,'#35322f'); on(L-0.14,-0.05,1.06,0.02,0.02,0.09,'#4a4641'); PSURF=p0; }
+// flowers in a window's box: leaves in a heap, some hanging over its front, and two lots of blossoms over them
+function boxFlowers(L,n){ const key='flowers'+Math.round(L*100)+'.'+n; let g=BITS.get(key); if(g) return g; const q=mulberry(971+n*77), A=roofShell(), B=[roofShell(),roofShell()];
+  const leaf=(S,x,y,z,a,e,l,w)=>{ const c=Math.cos(a), s=Math.sin(a), ce=Math.cos(e), se=Math.sin(e), o=[x,y,z], t=[x+s*ce*l,y+se*l,z+c*ce*l], m=[x+s*ce*l*0.45,y+se*l*0.45+0.012,z+c*ce*l*0.45], p=[m[0]+c*w,m[1],m[2]-s*w], r=[m[0]-c*w,m[1],m[2]+s*w], N=(u)=>{ const v=[s*0.35+u*c*0.4,0.8,c*0.35-u*s*0.4], k=Math.hypot(...v); return v.map(i=>i/k); };
+    const i=S.add(o,N(0)); S.add(p,N(1)); S.add(t,N(0)); S.add(r,N(-1)); S.I.push(i,i+1,i+2,i,i+2,i+3,i,i+2,i+1,i,i+3,i+2); };
+  for(let i=0;i<46;i++){ const x=(i/45-0.5)*L*0.96+(q()-0.5)*0.05, z=(q()-0.5)*0.1, over=i%4===0; leaf(A,x,over?0.03:0.02+q()*0.07,over?0.06:z,over?(q()-0.5)*1.2:q()*6.283,over?-0.5-q()*0.5:0.25+q()*0.8,0.08+q()*0.05,0.026+q()*0.014); }
+  const at=[]; for(let i=0;i<34&&at.length<20;i++){ const S=B[i%2], x=((i*0.618)%1-0.5)*L*0.94, over=i%5===2, y=over?0.015+q()*0.02:0.09+q()*0.08, z=over?0.12+q()*0.03:(q()-0.4)*0.13, r=0.022+q()*0.014; if(at.some(p=>Math.hypot(p[0]-x,p[1]-y,p[2]-z)<p[3]+r+0.004)) continue; at.push([x,y,z,r]); const k=S.add([x,y+r*0.8,z],[0,1,0]); const f=[[1,0],[0,1],[-1,0],[0,-1]].map(([a,b])=>S.add([x+a*r,y,z+b*r],[a*0.9,0.43,b*0.9])), b=S.add([x,y-r*0.7,z],[0,-1,0]); for(let m=0;m<4;m++){ const u=f[m], v=f[(m+1)%4]; S.I.push(k,v,u,b,u,v); } }
+  g={leaf:A.geo('leaf'+key,true),a:B[0].geo('a'+key,true),b:B[1].geo('b'+key,true)}; BITS.set(key,g); return g; }
+// the round end of a great church: half of an oval drum, w to either side and reach out from the wall (at z 0, going back), h high, with a base, a cornice and half a cone over it
+const apseGeo=(w,out,h,rh)=>{ const key=['apse',w,out,h,rh].map(v=>typeof v==='number'?Math.round(v*100):v).join(); let g=BITS.get(key); if(g) return g; const D=wallShape(), C=wallShape(), n=20, a0=Math.PI, a1=Math.PI*2, k=1/w;
+  D.turn([[1+0.12*k,-3],[1+0.12*k,0.7],[1,0.84],[1,h-0.62]],a0,a1,n); C.turn([[1,h-0.62],[1+0.09*k,h-0.5],[1+0.09*k,h-0.3],[1+0.2*k,h-0.12],[1+0.2*k,h]],a0,a1,n);
+  const R=wallShape(); R.turn([[1+0.17*k,h-0.03],[1+0.3*k,h-0.06],[1+0.33*k,h+0.02],[0.52,h+rh*0.47],[0,h+rh]],a0,a1,n); g={wall:D.geo('w'+key),band:C.geo('c'+key),roof:R.geo('r'+key)}; BITS.set(key,g); return g; };
+
 function homeParts(h,B,put,fc){
   const box=CGEO.box, w=h.w, d=h.d, t=HT, H=h.hid, D=houseDoor(h), g=HOUSE_G, two=h.fl>=2, three=h.fl>=3, four=h.fl===4, g2=5.8, g3=8.6, H3=H+0.12, H4=H+0.2;
   // (v164) what stands on a floor is noted as it is made (a chest, a bed, a cupboard, the hearth; a table's or a
@@ -8188,6 +8363,7 @@ function homeParts(h,B,put,fc){
       return put0(B,G,lx,ly,lz,lry,sx,sy,sz,col,hid,rx); }; }
   // (v116) a cottage's wattle walls are limewashed: pale and warm under the straw, with the dark posts showing (before,
   // tan walls under tan thatch ran together, and being neither pale nor grey they were painted with no surface at all)
+  const hv=hash2(Math.round(h.x*3),Math.round(h.z*3),901), LN=leansOn(h), hoodOn=two&&!!D&&!h.shop&&!h.hall&&!(GEN>=9&&hv<0.32&&h.style!=='jetty'&&Math.abs(D.dx)<1.2+(D.dw+1.1)/2);
   const wc=homeWall(h), bc=h.beamC, sc=h.shutC||'#5a7a4a', HR=two?H+0.25:H, rc0=roofColor(h,fc), rc=homeRoof(h,rc0);
   // a wall along x (at z) or along z (at x), with openings cut in it
   const wall=(alongX,at,from,to,y0,y1,holes,hid)=>{
@@ -8198,18 +8374,20 @@ function homeParts(h,B,put,fc){
   };
   // the frame, cross bar, sill and shutters of a window
   const win=(alongX,at,out,o,hid)=>{
+    const wl=alongX?(hid?ow:w)/2:(hid?od:d)/2, dp=alongX&&out>0&&!hid&&D&&!o.shop?D:null, room=[-1,1].map(s=>Math.min(wl-0.23-s*o.c,dp&&s*(D.dx-o.c)>0?s*(D.dx-o.c)-D.dw/2-0.215:9)-o.w/2);   // how much wall there is to its left and right
+    const rail=(y,n,over,sy,sn,c)=>{ const a=o.c-o.w/2-Math.min(over,room[0]), b=o.c+o.w/2+Math.min(over,room[1]); Q((a+b)/2,y,n,b-a,sy,sn,c); };
     const mid=(o.b+o.t)/2, hh=o.t-o.b, Q=(u,y,n,su,sy,sn,c)=>alongX?put(B,box,u,y,at+n,0,su,sy,sn,c,hid):put(B,box,at+n,y,u,0,sn,sy,su,c,hid);
     // (the art pass) chunky frames standing proud of the wall, a deep sill, a little hood over the top, thick shutters
-    Q(o.c,o.b-0.06,0,o.w+0.244,0.13,t+0.14,bc); Q(o.c,o.t+0.06,0,o.w+0.244,0.13,t+0.14,bc); Q(o.c,o.t+0.17,out*(t/2+0.08),o.w+0.44,0.09,0.2,bc);
+    Q(o.c,o.b-0.06,0,o.w+0.244,0.13,t+0.14,bc); Q(o.c,o.t+0.06,0,o.w+0.244,0.13,t+0.14,bc); rail(o.t+0.17,out*(t/2+0.08),0.22,0.09,0.2,bc);
     for(const s of [-1,1]) Q(o.c+s*(o.w/2+0.045),mid,0,0.13,hh+0.2,t+0.116,bc);
     Q(o.c,mid,0,0.07,hh,0.07,bc); Q(o.c,mid,0,o.w,0.06,0.054,bc);
     // (v138) the glass: about half the windows of a town are lit after dusk. It is drawn at any distance (a lit window
     // is what you see of a town at night) and goes with its wall when the wall is lowered for the view indoors
     { const lit=winLit(h,mid<3?0:mid<5.8?1:mid<8.6?2:3); PSURF=lit?6:7; PANE=true; Q(o.c,mid,0,o.w+0.14,hh+0.14,0.03,lit?'#3c4452':'#2c3038'); PANE=false; PSURF=undefined; }
-    Q(o.c,o.b-0.12,out*(t/2+0.1),o.w+0.4,0.1,0.26,bc);
+    { const by=!hid&&!alongX&&LN.some(q=>q.t==='wbutt'&&q.x*out>0&&Math.abs(q.z-o.c)<o.w/2+0.56); rail(o.b-0.12,out*(t/2+(by?0.02:0.1)),0.2,0.1,by?0.12:0.26,bc); }   // (a shallow sill where a water butt stands under it)
     // (v161, the critic: "the windows look like stickers") a sill inside too, a ledge under the frame; it goes with its wall
     { const pk0=PK; PK=alongX?(out>0?3:4):(out>0?1:2); Q(o.c,o.b-0.1465,-out*(t/2+0.06),o.w+0.34,0.057,0.13,bc); PK=pk0; }
-    PSURF=2.1; for(const s of [-1,1]) Q(o.c+s*(o.w/2+0.27),mid,out*(t/2+0.05),0.38,hh+0.08,0.07,sc); PSURF=undefined;
+    PSURF=2.1; for(const s of [-1,1]){ const sw=Math.min(0.38,room[s<0?0:1]-0.09); if(sw>0.15) Q(o.c+s*(o.w/2+0.08+sw/2),mid,out*(t/2+0.05),sw,hh+0.08,0.07,sc); } PSURF=undefined;
   };
   // ground floor
   const RW=h.rooms?roomWall(h):null, WN=homeWins(h), front=WN.front, back=WN.back, sideL=WN.left, sideR=WN.right;
@@ -8217,7 +8395,7 @@ function homeParts(h,B,put,fc){
   wall(true,-d/2+t/2,-w/2,w/2,0,g,back,0); for(const o of back) win(true,-d/2+t/2,-1,o,0);
   for(const sx of [-1,1]){ const x=sx*(w/2-t/2), L=sx<0?sideL:sideR; wall(false,x,-d/2+t,d/2-t,0,g,L,0); for(const o of L) win(false,x,sx,o,0); }
   // (v161, the critic: the open door "reads as a stray stick" seen from inside along its edge) it stands open a little past square
-  if(D){ PK=3; put(B,box,D.dx-D.dw/2+0.08-D.dw*0.42*Math.sin(0.35),D.dh/2,d/2-t-D.dw*0.42*Math.cos(0.35),0.35,0.08,D.dh-0.1,D.dw*0.84,'#4a3524'); PK=0; put(B,box,D.dx,D.dh+0.1,d/2+0.05,0,D.dw+0.3,0.2,0.1,'#4a3a2c',HR); }
+  if(D){ PK=3; openDoor(B,put,D,d/2-t); PK=0; put(B,box,D.dx,D.dh+0.1,d/2+0.05,0,D.dw+0.3,0.2,0.1,'#4a3a2c',HR); }
   h._lampX=null;
   // (edits27) a lantern on the wall by the door of about a third of the homes, past the door hood, not over a window's middle
   if(D&&!h.shop&&hash2(Math.round(h.x*3),Math.round(h.z*3),779)<0.38){ const s0=hash2(Math.round(h.x*3),Math.round(h.z*3),780)<0.5?-1:1;
@@ -8329,54 +8507,46 @@ function homeParts(h,B,put,fc){
     const C=homeCraft(h); if(C) craftParts(h,B,put,C.y>8?H4:C.y>5?H3:C.y>1?H:0);
   }
   if(h.style==='timber'||(two&&h.style==='jetty')){
-    for(const [sx,sz] of [[1,1],[1,-1],[-1,1],[-1,-1]]){ put(B,box,sx*w/2,(g-0.012)/2,sz*d/2,0,0.24,g-0.012,0.24,bc); if(three){ put(B,box,sx*ow/2,(g+g2)/2,sz*od/2,0,0.24,g2-g,0.24,bc,H); put(B,box,sx*ow/2,(g2+g3)/2,sz*od/2,0,0.24,g3-g2,0.24,bc,H3); if(four) put(B,box,sx*ow/2,(g3+wh)/2,sz*od/2,0,0.24,wh-g3,0.24,bc,H4); } else if(two) put(B,box,sx*ow/2,(g+wh)/2,sz*od/2,0,0.24,wh-g,0.24,bc,H); }
     put(B,box,0,g-0.12,d/2+0.02,0,w,0.2,0.09,bc);
   }
   // (world version 9) every home a little different: half-timbering, dormers, balconies, window boxes
-  const hv=hash2(Math.round(h.x*3),Math.round(h.z*3),901), fb=CGEO.fbox, hoodOn=!h.shop&&!(GEN>=9&&two&&hv<0.32&&h.style!=='jetty'&&D&&Math.abs(D.dx)<1.2+(D.dw+1.1)/2);
+  const fb=CGEO.fbox;
   if(GEN>=9&&(h.style==='timber'||h.style==='jetty')&&!h.hall){
     // studs and a rail across the plaster of the front and back, left out where a door or window opens
     const open=(arr,x,y)=>arr.some(o=>Math.abs(x-o.c)<o.w/2+(o.door||o.shop?0.12:0.5)&&y>o.b-0.1&&y<o.t+0.1);   // (v128: clear of the shutters too)
     for(const [z,arr] of [[d/2+0.035,front],[-d/2-0.035,back]]){
       for(let x=-w/2+0.55;x<w/2-0.3;x+=0.95){ if(!open(arr,x,1.2)&&!open(arr,x,0.3)) put(B,fb,x,g/2,z,0,0.13,g-0.1,0.05,bc); }
-      { let u=-w/2+0.05; for(const o of arr.filter(o=>o.door||o.shop).sort((p,q)=>p.c-q.c).concat({c:w/2+0.85,w:1.6,end:1})){ const e=o.end?w/2-0.05:o.c-o.w/2-0.19; if(e-u>0.1) put(B,fb,(u+e)/2,1.05,z,0,e-u,0.12,0.09,bc); u=o.c+o.w/2+0.19; } }
+      { let u=-w/2+0.2; for(const o of arr.filter(o=>o.door||o.shop).sort((p,q)=>p.c-q.c).concat({c:w/2+0.85,w:1.6,end:1})){ const e=o.end?w/2-0.2:o.c-o.w/2-0.19; if(e-u>0.1) put(B,fb,(u+e)/2,1.05,z,0,e-u,0.12,0.09,bc); u=o.c+o.w/2+0.19; } }
     }
   }
-  if(GEN>=9&&h.flowers&&!h.shop) for(const o of front) if(!o.door&&!o.shop){ put(B,box,o.c,o.b-0.12,d/2+0.2,0,o.w+0.1,0.16,0.22,'#6b4f37'); put(B,box,o.c,o.b+0.01,d/2+0.2,0,o.w,0.12,0.16,h.flowerC); }
+  if(GEN>=9&&h.flowers&&!h.shop) for(const o of front) if(!o.door&&!o.shop){ put(B,box,o.c,o.b-0.12,d/2+0.2,0,o.w+0.1,0.16,0.22,'#6b4f37'); put(B,box,o.c,o.b-0.04,d/2+0.2,0,o.w+0.03,0.024,0.17,'#3b2c20'); const F=boxFlowers(o.w,Math.floor(hash2(Math.round(h.x*3),Math.round((h.z+o.c)*3),51)*4)); PSURF=0; put(B,F.leaf,o.c,o.b-0.035,d/2+0.2,0,1,1,1,'#5d7f3c'); put(B,F.a,o.c,o.b-0.035,d/2+0.2,0,1,1,1,h.flowerC); put(B,F.b,o.c,o.b-0.035,d/2+0.2,0,1,1,1,'#'+_rcA.set(h.flowerC).lerp(_rcB.set('#fff1dc'),0.45).getHexString()); PSURF=undefined; }
   // a balcony on some two-storey homes, railed, before an upper window
   if(GEN>=9&&two&&hv<0.32&&h.style!=='jetty'){ const bz=od/2+0.5; put(B,box,0,g+0.02,bz,0,2.4,0.14,1.0,bc,H); for(let x=-1.1;x<=1.11;x+=0.37) put(B,fb,x,g+0.5,bz+0.45,0,0.06,0.9,0.06,bc,H); put(B,fb,0,g+0.95,bz+0.45,0,2.4,0.08,0.08,bc,H); for(const sx of [-1,1]) put(B,fb,sx*1.15,g+0.5,bz,0,0.06,0.9,0.95,bc,H); for(const sx of [-0.8,0.8]) put(B,fb,sx,g-0.45,bz+0.35,0,0.1,0.9,0.1,bc,H); }
   const rh=h.fl===1?Math.min(od*0.55+0.4,4.6):od*0.55+0.4;
-  PSURF=isThatchC(rc0)?5:undefined; put(B,CGEO.prismN,0,wh,0,Math.PI/2,od+0.8,rh,ow+0.7,rc,HR); PSURF=undefined;   // (v141: an aged thatch stays thatch, whatever its colour now says)   // (v116) roofed in thatch, tile or slate, not in the realm's colour: see roofColor
-  // (v121, the critic: roofs end in "a knife edge") a darker layer under the eaves gives the roof its thickness, and
-  // a ridge roll follows the sag along the top
-  PSURF=isThatchC(rc0)?5:undefined; put(B,CGEO.prismN,0,wh-0.13,0,Math.PI/2,od+0.66,rh,ow+0.6,shade(rc,0.68),HR); PSURF=undefined;
-  // (edits16, the owner: "they feel like shapes put into the form of a house") each end of the roof was closed by a
-  // triangle of the roof itself, roof-coloured and standing 0.35 m out from the wall beneath: a roof set on a box. The
-  // gable is the wall carried up, in its plane and colour, to the roof's underside, with a tie beam along its foot
-  { const zg=(ow/2)/(ow+0.6), sg=1-0.055*(1-Math.min(1,(zg/0.5)*(zg/0.5))), G=gableGeo(od/2,od+0.66,rh,0.15,sg), pc=h.style==='stone'?'#b3aa9a':bc;
-    for(const s of [-1,1]){ put(B,G,s*(ow/2-t/2),wh,0,Math.PI/2,1,1,t,wc,HR); put(B,box,s*(ow/2-t/2+0.03),wh+0.07,0,0,t+0.12,0.2,od+0.1,pc,HR); } }
-  // (v128, the critic: "the eave is paper-thin") straw ends at the eaves in a thick rounded roll, a little darker and greyer
-  if(isThatchC(rc0)){ PSURF=5; for(const s of [-1,1]) put(B,CGEO.cyl,0,wh+0.01,s*((od+0.8)/2-0.11),Math.PI/2,0.34,ow+0.56,0.34,shade(rc,0.84),HR,Math.PI/2); PSURF=undefined; }
-  { const L=(ow+0.7)*1.076, n=5; for(let i=0;i<n;i++){ const u=(i+0.5)/n-0.5, zz=u*1.076, sg=1-0.055*(1-Math.min(1,(zz/0.5)*(zz/0.5))); put(B,box,u*L,wh+rh*sg+0.02,0,0,L/n+0.03,0.13,i%2?0.34:0.32,shade(rc,0.8),HR); } }
+  // (edits160) made to the house's measures (roofs.js); each end is the wall carried up, in its plane and colour, into the roof, with a tie beam along its foot, and over the front and the back the wall fills the space up to the boards
+  const RF=roofOf(h), straw=isThatchC(rc0), oak='#'+_rcA.set(bc).lerp(_rcB.set('#7a5c3e'),0.45).getHexString();
+  putRoof(B,put,roofPieces(RF,straw),0,wh,0,0,straw,rc,oak,HR);
+  { const zg=ow/2/(ow+0.7), sg=1-0.055*(1-Math.min(1,(zg/0.5)*(zg/0.5))), G=gableGeo(od/2,od+0.8,rh,0.055,sg), pc=h.style==='stone'?'#b3aa9a':bc, he=RF.Y(0,od/2)-(straw?0.2:0.08);
+    for(const s of [-1,1]){ put(B,G,s*(ow/2-t/2),wh,0,Math.PI/2,1,1,t,wc,HR); put(B,box,s*(ow/2-t/2+0.03),wh+0.07,0,0,t+0.12,0.2,od+0.12,pc,HR); put(B,box,0,wh+he/2,s*(od/2-t/2),0,ow-2*t,he,t,wc,HR); } }
   // ---- (the art pass, 13 Nov: buildings) a storybook house: stout corner posts set cornerwise, a stone plinth at the
   // foot of the walls, a hood with its own little roof over the door on two brackets, and a crooked chimney with
   // pots over the hearth. Looks only: no wall, door or collider is moved ----
-  if(!h.hall){
-    const stone=h.style==='stone', pc=stone?'#b3aa9a':bc, ps=stone?0.36:0.3;
+  {
+    const stone=h.style==='stone', pc=stone?'#b3aa9a':bc, ps=stone?0.36:0.28, pp=(stone?0.05:0.08)-ps/2; PSURF=stone?1.3:undefined;   // (dressed blocks at the corners of a rubble wall)
     // (v124: the corner posts fold away with the upper floor while you are inside. Where the walls are cut away to show the room, the top of a post used to be left hanging in the air)
-    for(const sx of [-1,1]) for(const sz of [-1,1]){ put(B,box,sx*(w/2-0.03),g/2,sz*(d/2-0.03),Math.PI/4,ps,g,ps,pc,H);
+    for(const sx of [-1,1]) for(const sz of [-1,1]){ put(B,box,sx*(w/2+pp),g/2-0.015,sz*(d/2+pp),0,ps,g-0.03,ps,pc,H);
       // (v126: one length to a storey, each folding away with its own. A single post ran from the first floor to the eaves of a tall house and stood up alone, a thin shaft out of the top of the picture, when the floors above were folded away)
-      if(wh>g+0.1) for(const [a,b,tag] of four?[[g,g2,H],[g2,g3,H3],[g3,wh,H4]]:three?[[g,g2,H],[g2,wh,H3]]:[[g,wh,H]]) put(B,box,sx*(ow/2-0.03),(a+b)/2,sz*(od/2-0.03),Math.PI/4,ps*0.9,b-a-0.03,ps*0.9,pc,tag); }
+      if(wh>g+0.1) for(const [a,b,tag] of four?[[g,g2,H],[g2,g3,H3],[g3,wh,H4]]:three?[[g,g2,H],[g2,wh,H3]]:[[g,wh,H]]) put(B,box,sx*(ow/2+pp),(a+b)/2,sz*(od/2+pp),0,ps,b-a-0.03,ps,pc,tag); } PSURF=undefined;
     // the plinth: a course of stone standing a little proud of the walls (left open at the doorway)
     // (v126: it always stays, as the kerb the cut-away leaves where a wall is lowered)
-    { const py=0.24, ph=0.5, po=0.09, c1='#857c6e'; PK=6; put(B,box,0,py,-d/2-po/2,0,w+2*po,ph,t+po,c1,0);
-      if(!h.wing&&!h.ostair) for(const sx of [-1,1]) put(B,box,sx*(w/2+po/2),py,0,0,t+po,ph,d+2*po,c1,0);
-      if(D){ const a=-w/2-po, b=D.dx-D.dw/2-0.12, c2=D.dx+D.dw/2+0.12, e=w/2+po; if(b-a>0.3) put(B,box,(a+b)/2,py,d/2+po/2,0,b-a,ph,t+po,c1,0); if(e-c2>0.3) put(B,box,(c2+e)/2,py,d/2+po/2,0,e-c2,ph,t+po,c1,0); } PK=0; }
+    { const py=0.24, ph=0.5, po=0.09, c1='#857c6e'; PK=6; const pt=t+po-0.03, pm=po-pt/2; put(B,box,0,py,-d/2-pm,0,w+2*po,ph,pt,c1,0);
+      if(!h.wing&&!h.ostair) for(const sx of [-1,1]) put(B,box,sx*(w/2+pm),py,0,0,pt,ph,d-2*(pt-po),c1,0);
+      if(D){ const a=-w/2-po, b=D.dx-D.dw/2-0.12, c2=D.dx+D.dw/2+0.12, e=w/2+po; if(b-a>0.3) put(B,box,(a+b)/2,py,d/2+pm,0,b-a,ph,pt,c1,0); if(e-c2>0.3) put(B,box,(c2+e)/2,py,d/2+pm,0,e-c2,ph,pt,c1,0); } PK=0; }
     // (v128, the critic four times: cottage walls are "blank planes", "a timber frame is missing") the oak frame of a
     // timber-framed cottage shows through its limewash: a sill beam on the plinth, a wall plate under the eaves (it goes
     // with the roof while you are inside, as the corner posts do), studs about every metre and a half, left out where
     // a door or window opens, and a brace in each end bay that has no opening. Five centimetres proud, a mid oak brown
-    if((h.style==='plain'||h.style==='timber')&&!h.hall){
+    if(h.style==='plain'||h.style==='timber'){
       const fcol='#'+_rcA.set(bc).lerp(_rcB.set('#6b5038'),0.35).getHexString(), ys=0.57, yp=g-0.1, s0=0.65, s1=g-0.19, sm=(s0+s1)/2, sl=s1-s0, cz=0.29;
       const busy=(arr,a,b)=>arr.some(o=>b>o.c-o.w/2-(o.door?0.42:0.5)&&a<o.c+o.w/2+(o.door?0.42:0.5));
       const run=(alongX,f,a,b,arr,studs,sill,plate)=>{
@@ -8395,30 +8565,30 @@ function homeParts(h,B,put,fc){
       for(const sx of [-1,1]) if(!(sx>0&&h.wing)&&!(sx<0&&h.ostair)) run(false,sx*(w/2+0.025),-d/2,d/2,sx<0?sideL:sideR,true,[[-d/2+cz,d/2-cz]],fs);
     }
     // the door: stout posts either side, a thick lintel, a hood with its own little roof on two brackets
-    if(D){ const z=d/2+0.06; for(const s of [-1,1]){ put(B,box,D.dx+s*(D.dw/2+0.094),D.dh/2,z,0,0.212,D.dh+0.1,t+0.2,bc,0); if(hoodOn) put(B,box,D.dx+s*(D.dw/2+0.34),D.dh+0.02,d/2+0.3,0,0.12,0.46,0.46,bc,HR); }
-      put(B,box,D.dx,D.dh+0.16,z,0,D.dw+0.5,0.22,t+0.24,bc,HR); PSURF=isThatchC(rc0)?5:undefined; if(hoodOn) put(B,CGEO.prismO,D.dx,D.dh+(two?0.27:0.34),d/2+0.36,Math.PI/2,1.2,0.52,D.dw+1.1,rc,HR); PSURF=undefined; }   // (v124) folded away with the roof while you are inside: it used to stay, floating, when the wall under it was cut away
+    if(D){ const z=d/2+0.06; for(const s of [-1,1]){ put(B,box,D.dx+s*(D.dw/2+0.094),D.dh/2,z,0,0.212,D.dh+0.1,t+0.2,bc,0); }
+      put(B,box,D.dx,D.dh+0.16,z,0,D.dw+0.5,0.22,t+0.24,bc,HR); if(hoodOn){ const hw=D.dw+0.9; putRoof(B,put,pentPieces(hw,0.98,0.46,0,0,{k:0.8}),D.dx,2.965,d/2,0,false,straw?'#69534a':rc,oak,HR); PSURF=2; put(B,hoodArms(D.dw),D.dx,0,d/2,0,1,1,1,bc,HR); PSURF=undefined; } }   // (v124) folded away with the roof while you are inside: it used to stay, floating, when the wall under it was cut away
     // the chimney over the hearth: (v128, the critic: "two offset red boxes", painted as planks because its red read as
     // timber) one stack of brick or stone courses with the faintest lean, a band of projecting brick near the top, a
     // cap and two pots
     // (v180, the critic: "the chimneys are the loudest colour on screen") brick a third less red, the top quarter
     // blackened with soot, the pots fired darker
-    { const cx=hearthX(h), cz=-od/2+0.75, c1=stone?'#8f867a':'#9a5a46', y0=wh+0.02, top=wh+rh*(h.chim?1.06:0.8),   /* (v163: it began 0.2 m below the ceiling and hung into the room, seen in first person) */ H1=top-y0, lean=0.025*(hv<0.5?1:-1), dz=H1/2*Math.sin(lean);
+    if(!h.hall){ const cx=hearthX(h), cz=-od/2+0.75, c1=stone?'#8f867a':'#9a5a46', y0=wh+0.02, top=wh+rh*(h.chim?1.06:0.8),   /* (v163: it began 0.2 m below the ceiling and hung into the room, seen in first person) */ H1=top-y0, lean=0.025*(hv<0.5?1:-1), dz=H1/2*Math.sin(lean);
       PSURF=stone?1:4; { const hs=Math.min(1,H1*0.26), cl=Math.cos(lean), sl=Math.sin(lean), piece=(a,b,c)=>{ const m=(a+b)/2-H1/2; put(B,box,cx,y0+H1/2+m*cl,cz+m*sl,0,0.74,b-a,0.64,c,HR,lean); };
         piece(0,H1-hs,c1); for(let k=0;k<3;k++) piece(H1-hs+hs*k/3,H1-hs+hs*(k+1)/3,'#'+_rcA.set(c1).lerp(_rcB.set('#3d302a'),[0.4,0.72,0.92][k]).getHexString()); }
       put(B,box,cx,top-0.24,cz+dz*0.9,0,0.84,0.12,0.74,shade(c1,0.6),HR); PSURF=undefined;
       put(B,box,cx,top+0.07,cz+dz,0,0.86,0.14,0.76,'#5a534b',HR); for(const s of [-1,1]) put(B,box,cx+s*0.17,top+0.3,cz+dz,Math.PI/4,0.17,0.34,0.17,'#8e5c48',HR); h._chim=[cx,top+0.47,cz+dz]; }
   }
   // dormer windows on the front slope of a two-storey roof
-  if(GEN>=9&&two&&!h.hall&&hv>0.45){ const nD=ow>6.5?2:1; for(let k=0;k<nD;k++){ const x=nD===1?(hv>0.7?-ow*0.18:ow*0.18):(k?ow*0.24:-ow*0.24), zf=od/4+0.25, y=wh+rh*0.32; put(B,box,x,y+0.45,zf,0,1.2,1.1,1.2,wc,HR); put(B,fb,x,y+0.5,zf+0.62,0,0.6,0.62,0.04,'#2c3a52',HR); put(B,fb,x,y+0.5,zf+0.63,0,0.7,0.06,0.05,bc,HR); PSURF=isThatchC(rc0)?5:undefined; put(B,CGEO.prismN,x,y+1.0,zf,0,1.45,0.7,1.5,rc,HR); PSURF=undefined; for(const e of [-1,1]) put(B,gableGeo(0.6,1.45,0.7,0.012,0.98),x,y+1.0,zf+e*0.54,0,1,1,0.12,wc,HR); } }
+  { for(const {x,y,z:zf} of dormersOf(h)){ put(B,box,x,y+0.45,zf,0,1.2,1.1,1.2,wc,HR); loftWin(B,put,x,y+0.5,zf+0.6,bc,winLit(h,Math.min(3,h.fl)),HR); putRoof(B,put,roofPieces(ridgeRoof(1.2,1.2,0.7,{f:0.2,b:0.2,l:0.04,r:0.16,S:0.834,L:1.5}),straw,0.5),x,y+1.0,zf,-Math.PI/2,straw,rc,oak,HR); for(const e of [-1,1]) put(B,gableGeo(0.6,1.45,0.7,0.012,0.98),x,y+1.0,zf+e*0.54,0,1,1,0.12,wc,HR); } }
   // a barracks: bunks down both walls, a rack of spears, a long table
   if(h.hall){ put(B,box,0,1.2,-d/2+0.35,0,w*0.4,2.2,0.25,'#5a4434'); for(let k=0;k<6;k++){ put(B,box,-w*0.17+k*w*0.068,1.3,-d/2+0.5,0,0.05,2,0.05,'#6b4f37'); put(B,box,-w*0.17+k*w*0.068,2.35,-d/2+0.5,0,0.08,0.3,0.08,'#c0c4ca'); } }
   // gable ends close the roof's triangle at each side
   // (world version 9) the workshop wing: walls with a doorway, a lean-to roof (lifts away when you step in), a
   // workbench with its tools, a woodpile and a barrel
   if(h.wing){
-    const Wg=wingOf(h), HW=H+0.45, ww=Wg.x1-Wg.x0, wd=Wg.z1-Wg.z0, cx=(Wg.x0+Wg.x1)/2, cz=(Wg.z0+Wg.z1)/2, wl=2.4, hi=2.95;
+    const Wg=wingOf(h), HW=H+0.45, ww=Wg.x1-Wg.x0, wd=Wg.z1-Wg.z0, cx=(Wg.x0+Wg.x1)/2, cz=(Wg.z0+Wg.z1)/2, tr=RF.t;
     put(B,box,cx+0.02,-0.47,cz,0,ww+0.04,1.06,wd,'#8f8a80');
-    const under=x=>wl+(hi-wl)*(Wg.x1+0.5-x)/(ww+0.5), yb=under(Wg.x1)+0.04, yt=under(Wg.x0)+0.04;   // the roof's underside; the walls' tops lie 4 cm up inside it
+    const under=x=>wingY(Wg,x)-ROOF_T.board, yb=under(Wg.x1)+0.03, yt=under(Wg.x0)+0.03;   // the roof's underside; the walls' tops lie 3 cm up inside it
     for(const zz of [Wg.z0+t/2,Wg.z1-t/2]) put(B,CGEO.wedge,cx,yb,zz,0,ww,yt-yb,t,wc);
     put(B,box,cx,yb/2,Wg.z0+t/2,0,ww,yb,t,wc);
     { const ox=Wg.x1-t/2, wz=0.31, b0=1.25, b1=1.85, a=Wg.z0+t, b=Wg.z1-t; put(B,box,ox,yb/2,(a+cz-wz)/2,0,t,yb,cz-wz-a,wc); put(B,box,ox,yb/2,(cz+wz+b)/2,0,t,yb,b-cz-wz,wc); put(B,box,ox,b0/2,cz,0,t,b0,wz*2,wc); put(B,box,ox,(b1+yb)/2,cz,0,t,yb-b1,wz*2,wc);
@@ -8429,7 +8599,7 @@ function homeParts(h,B,put,fc){
     put(B,box,(Wg.dx0+Wg.dx1)/2,2.14,Wg.z1+0.02,0,Wg.dx1-Wg.dx0+0.24,0.16,t+0.06,bc);
     for(const z of [Wg.z0,Wg.z1]) put(B,box,Wg.x1,(yb-0.05)/2,z,0,0.2,yb-0.05,0.2,bc);
     // the lean-to roof, high against the house and low over the outer wall
-    const sl=Math.hypot(ww+0.5,hi-wl); put(B,box,(Wg.x0+Wg.x1+0.5)/2,(hi+wl)/2+0.06,cz,Math.PI/2,wd+0.5,0.12,sl,rc,HW,Math.atan2(hi-wl,ww+0.5));
+    putRoof(B,put,pentPieces(wd,ww+tr.wo,(WING_TOP-WING_LOW)/(ww+0.5),tr.wf,tr.wb,{feet:ww-0.05}),Wg.x0,WING_TOP,cz,Math.PI/2,false,straw?'#69534a':rc,oak,HW);
     // inside: the workbench, a woodpile, a barrel and a sawhorse
     // (v126: its furniture is marked as such, PK 7, so the cut-away leaves it whole; the tool board is left to go with the wall it hangs on)
     const x=cx, z=Wg.z0+0.6; PK=7; put(B,box,x,0.86,z,0,1.5,0.1,0.7,'#9a7448'); for(const [a,b] of [[0.66,0.28],[-0.66,0.28],[0.66,-0.28],[-0.66,-0.28]]) put(B,box,x+a,0.42,z+b,0,0.1,0.84,0.1,'#6b4f37');
@@ -8445,10 +8615,11 @@ function homeParts(h,B,put,fc){
   if(h.banner){ const bx=[-(w/2-0.12),w/2-0.12].find(x=>!(h.shop&&x<0)&&(h._lampX==null||Math.abs(x-h._lampX)>0.45)&&front.every(o=>Math.abs(x-o.c)>o.w/2+(o.door?0.25:0.52)));   // a window's shutters reach 0.46 m past it
     if(bx!==undefined){ const ir='#2e2e32', z0=d/2, hb=two?H:0; h._ban={x:bx};
       // (above head height: the eaves' lowest layer is 2.87 m up, 0.33 m out; one walks under the cloth)
-      put(B,box,bx,2.75,z0+0.47,0,0.035,0.035,0.94,ir,hb); put(B,box,bx,2.54,z0+0.25,0,0.022,0.03,0.64,ir,hb,-0.7); put(B,box,bx,2.75,z0+0.02,0,0.08,0.16,0.04,ir,hb);
-      // the cloth in four strips folding to and fro, the outer two longer (a notched hem), gold at the hem, a gold lozenge
-      for(let i=0;i<4;i++){ const zc=z0+0.275+i*0.17, bot=i%3?2.02:1.94, ox=i%2?0.012:-0.012; put(B,box,bx+ox,(2.72+bot)/2,zc,0,0.03,2.72-bot,0.172,shade(fc,[0.84,0.98,0.88,1.02][i]),hb); put(B,box,bx+ox,bot+0.018-(i%2)*0.006,zc,0,0.044,0.052,0.188,'#c9a23a',hb); }
-      for(const s of [-1,1]) put(B,box,bx+s*0.03,2.36,z0+0.53,0,0.02,0.17,0.17,'#d4af37',hb,Math.PI/4); } }
+      const by=two?2.75:Math.min(2.7,eaveUnder(h,0.66)-0.04), bl=two?0.94:0.68, bn=two?4:3, bz=two?0.275:0.185; h._ban.y=by; h._ban.out=bl;
+      put(B,box,bx,by,z0+bl/2,0,0.035,0.035,bl,ir,hb); put(B,box,bx,two?2.54:by-0.17,z0+(two?0.25:0.19),0,0.022,0.03,two?0.64:0.48,ir,hb,-0.7); put(B,box,bx,by,z0+0.02,0,0.08,0.16,0.04,ir,hb);
+      // the cloth in strips folding to and fro, the outer two longer (a notched hem), gold at the hem, a gold lozenge
+      for(let i=0;i<bn;i++){ const zc=z0+bz+i*0.17, bot=i%(bn-1)?2.02:1.94, ox=i%2?0.012:-0.012, tp=by-0.03; put(B,box,bx+ox,(tp+bot)/2,zc,0,0.03,tp-bot,0.172,shade(fc,[0.84,0.98,0.88,1.02][i]),hb); put(B,box,bx+ox,bot+0.018-(i%2)*0.006,zc,0,0.044,0.052,0.188,'#c9a23a',hb); }
+      for(const s of [-1,1]) put(B,box,bx+s*0.03,two?2.36:2.3,z0+(two?0.53:0.355),0,0.02,0.17,0.17,'#d4af37',hb,Math.PI/4); } }
   if(h.flowers&&GEN<9){ const fx=front.find(o=>!o.door&&!o.shop); if(fx){ put(B,box,fx.c,1.0,d/2+0.2,0,0.72,0.16,0.22,'#6b4f37'); put(B,box,fx.c,1.13,d/2+0.2,0,0.62,0.12,0.16,h.flowerC); } }
   if(h.shop) shopParts(h,B,put,fc);
 }
@@ -8541,7 +8712,9 @@ function cathedralParts(h,B,put,fc){
   // the east end: a wall, and an apse beyond it round the altar
   put(B,box,0,g/2,-d/2+t/2,0,w,g,t,stone);
   put(B,fb,0,6,-d/2+0.32,0,2.2,6.8,0.08,glass[0]); put(B,fb,-2.6,5.5,-d/2+0.32,0,1.2,5,0.08,glass[1]); put(B,fb,2.6,5.5,-d/2+0.32,0,1.2,5,0.08,glass[3]);
-  put(B,CGEO.cyl,0,g*0.45,-d/2-0.6,0,3.2,g*0.9,1.8,stone2,H); put(B,CGEO.cone,0,g*0.9+1.6,-d/2-0.6,0,3.0,3.2,1.7,'#4f545c',H);
+  { const ap=trimOf(h,()=>({ap:2.4})).ap, aw=3.2, ah=g*0.9; if(ap>0.35){ const G=apseGeo(aw,ap,ah,3.1); put(B,G.wall,0,0,-d/2,0,aw,1,ap,stone2,H); put(B,G.band,0,0,-d/2,0,aw,1,ap,stone,H); PSURF=4; put(B,G.roof,0,0,-d/2,0,aw,1,ap,'#4f545c',H); PSURF=undefined;
+    for(const a of [-0.95,0,0.95]){ const nx=Math.sin(a)/aw, nz=-Math.cos(a)/ap, l=Math.hypot(nx,nz), ry=Math.atan2(nx/l,nz/l), at=(o,y,sx,sy,sz,c)=>put(B,fb,Math.sin(a)*aw+nx/l*o,y,-d/2-Math.cos(a)*ap+nz/l*o,ry,sx,sy,sz,c,H);
+      at(0,5.6,1.16,6.1,0.12,stone); PANE=true; at(0.02,5.6,0.8,5.7,0.12,glass[a?3:0]); PANE=false; at(0.035,5.6,0.07,5.7,0.13,stone); for(const y of [4.0,5.8,7.4]) at(0.028,y,0.84,0.06,0.13,stone); at(0.06,2.5,1.3,0.12,0.22,stone); } } }
   // the west front: the great door, the rose window above, and two towers with spires
   const L=D.dx-D.dw/2+w/2, R=w/2-D.dx-D.dw/2;
   put(B,box,-w/2+L/2,g/2,d/2-t/2,0,L,g,t,stone); put(B,box,w/2-R/2,g/2,d/2-t/2,0,R,g,t,stone);
@@ -8623,7 +8796,7 @@ function guildParts(h,B,put,fc){
   for(const sx of [-1,1]){ const x=sx*(w/2-t/2); put(B,box,x,g/2,0,0,t,g,d-2*t,wc); for(let z=-d/2+1.6;z<d/2-1;z+=2.2) guildSideWin(B,put,sx,z,w,bc); }
   const L=D.dx-D.dw/2+w/2, R=w/2-D.dx-D.dw/2;
   put(B,box,-w/2+L/2,g/2,d/2-t/2,0,L,g,t,wc); put(B,box,w/2-R/2,g/2,d/2-t/2,0,R,g,t,wc); put(B,box,0,(D.dh+g)/2,d/2-t/2,0,D.dw,g-D.dh,t,wc);
-  put(B,box,D.dx-D.dw/2+0.08-D.dw*0.42*Math.sin(0.35),D.dh/2,d/2-t-D.dw*0.42*Math.cos(0.35),0.35,0.08,D.dh-0.1,D.dw*0.84,'#4a3524');
+  openDoor(B,put,D,d/2-t);
   // the timber frame on the front
   for(const x of [-w/2+0.15,-w/4,w/4,w/2-0.15]) put(B,fb,x,g/2,d/2+0.03,0,0.22,g,0.08,bc);
   put(B,fb,0,g-0.1,d/2+0.04,0,w+0.03,0.22,0.1,bc); put(B,fb,0,2.0*1.8,d/2+0.04,0,w+0.03,0.18,0.1,bc);
@@ -8681,7 +8854,7 @@ function smithyForge(h,B,put,w,d,g,H){ const box=CGEO.box, fx=-w/2+1.1, fz=-d/2+
   for(let k=0;k<4;k++){ const x=0.25+k*0.3; put(B,box,x,1.62,bz+0.04,0,0.03,0.48,0.03,k%2?fe:'#8a6744'); put(B,box,x,k%2?1.36:1.85,bz+0.05,0,k%2?0.06:0.13,0.07,0.05,fe); } }
 function houseParts(h,B,put,fc){
   const box=CGEO.box, w=h.w, d=h.d, t=HT, H=h.hid, D=houseDoor(h);
-  put(B,box,0,GEN>=8?-1.45:-1.2,0,0,w+0.35,2.9,d+0.35,'#8a857b');   // (v126: its top now lies under the floor, see FLOOR_TOP)
+  put(B,box,0,GEN>=8?-1.45:-1.2,0,0,w+0.2,2.9,d+0.2,'#8a857b');   // (v126: its top now lies under the floor, see FLOOR_TOP)
   // (v118 laid low patches of trodden earth round the footing; v124: the critic saw them twice as "evenly spaced salmon
   // polygons", so the earth is now painted into the ground itself: see colorChunk, APRON_C)
   // (v126: the floor you see and stand on, in the stone the footing showed before; it reaches a finger past the walls, so a building lowered whole by the cut-away leaves a clean slab, and outside it shows as a low course at the foot of the wall)
@@ -8699,7 +8872,7 @@ function houseParts(h,B,put,fc){
     if(L>0.05) put(B,box,-w/2+L/2,g/2,d/2-t/2,0,L,g,t,wc);
     if(R>0.05) put(B,box,w/2-R/2,g/2,d/2-t/2,0,R,g,t,wc);
     put(B,box,D.dx,(D.dh+g)/2,d/2-t/2,0,D.dw,g-D.dh,t,wc);
-    PK=3; put(B,box,D.dx-D.dw/2+0.08-D.dw*0.42*Math.sin(0.35),D.dh/2,d/2-t-D.dw*0.42*Math.cos(0.35),0.35,0.08,D.dh-0.1,D.dw*0.84,'#4a3524'); PK=0;
+    PK=3; openDoor(B,put,D,d/2-t); PK=0;
     put(B,box,D.dx,D.dh+0.1,d/2+0.05,0,D.dw+0.3,0.2,0.1,'#4a3a2c');
   }
   // the ceiling and all above it can lift away
@@ -9033,7 +9206,7 @@ function* mergeIdxGen(parts,pause){
   for(let pi=0;pi<parts.length;pi++){
     if(pause&&(pi&15)===15&&pause()) yield;
     const p=parts[pi], g=src[pi], A=g.attributes.position.array, B=g.attributes.normal.array, n=g.attributes.position.count, e=p.m.elements;
-    C.set(p.c); nm.getNormalMatrix(p.m); const N=nm.elements, sf=p.surf!==undefined?p.surf:p.g.userData.log?2.25:surfOf(p.g,C), wd=isWood(sf)&&woodPart(p.g,g,p.m,sf), WS=TIMB.s, WU=TIMB.u, WV=TIMB.v, r=Math.round(C.r*255), gr=Math.round(C.g*255), b=Math.round(C.b*255), hd=p.hid||0;
+    C.set(p.c); nm.getNormalMatrix(p.m); const N=nm.elements, sf=p.surf!==undefined?p.surf:p.g.userData.log?2.25:surfOf(p.g,C), wd=(p.g.userData.wd||isWood(sf))&&woodPart(p.g,g,p.m,sf), WS=TIMB.s, WU=TIMB.u, WV=TIMB.v, r=Math.round(C.r*255), gr=Math.round(C.g*255), b=Math.round(C.b*255), hd=p.hid||0;
     const e0=e[0],e1=e[1],e2=e[2],e4=e[4],e5=e[5],e6=e[6],e8=e[8],e9=e[9],e10=e[10],e12=e[12],e13=e[13],e14=e[14], n0=N[0],n1=N[1],n2=N[2],n3=N[3],n4=N[4],n5=N[5],n6=N[6],n7=N[7],n8=N[8];
     let top=-1e9;
     for(let i=0,j=0,o=v*3,q=v*4;i<n;i++,j+=3,o+=3,q+=4){
@@ -9042,7 +9215,7 @@ function* mergeIdxGen(parts,pause){
       nor[q]=Math.round(nx*l); nor[q+1]=Math.round(ny*l); nor[q+2]=Math.round(nz*l); col[q]=r; col[q+1]=gr; col[q+2]=b; if(wd){ srf[v+i]=WS[i]; col[q+3]=WU[i]; nor[q+3]=WV[i]-128; } else srf[v+i]=sf; if(hid) hid[v+i]=hd; }
     if(p.by!==undefined&&!p.det&&p.k!==8){
       // a part that rises past the eaves (a gable end, a chimney) has no eaves over it
-      const ev=top<=p.ty+0.25;
+      const ev=top<=p.ty+0.55;   // (the wall goes on up to the roof's boards: 0.55)
       for(let i=0;i<n;i++){ const y=pos[(v+i)*3+1]; wal[(v+i)*4]=Math.round(255*(1-clamp((y-p.by)/16,0,1))); wal[(v+i)*4+1]=ev?Math.round(255*(1-clamp((p.ty-y)/16,0,1))):0; } }
     // (the third byte: the shell of a home, whatever is not wholly inside its walls and is not marked otherwise; the fourth: what a marked part is fixed to, see PK. A first try also took thin things inside the walls for fabric: it cut stairs in half)
     { const kk=p.k||0; if(kk>=1&&kk<=6){ for(let i=0;i<n;i++) wal[(v+i)*4+3]=kk*40; } else if(kk!==7&&kk!==8&&p.by!==undefined&&(!p.det||p.inw)){ for(let i=0;i<n;i++) wal[(v+i)*4+2]=255; } }
@@ -9136,12 +9309,14 @@ function outskirtParts(o,B,put,fc){
     case 'fence': { const L=o.L; for(const x of [-L/2,L/2]) put(B,box,x,0.5,0,0,0.13,1.0,0.13,OS.dark); put(B,box,0,0.42,0,0,L,0.08,0.06,OS.wood); put(B,box,0,0.82,0,0,L,0.08,0.06,OS.wood); break; }
     case 'gwall': { const L=o.L; put(B,box,0,0.45,0,0,L,0.9,0.42,'#9a958b'); put(B,box,0,0.95,0,0,L+0.03,0.1,0.52,'#8a857b'); break; }
     // (edits145) earth heaped in rows between boards; what grows in it is the forest's (townTrees)
-    case 'bed': { for(const z of [-0.73,0.73]) put(B,box,0,0.12,z,0,6.12,0.24,0.07,'#6b4f37'); for(const x of [-3.03,3.03]) put(B,box,x,0.12,0,0,0.07,0.24,1.39,'#6b4f37');
+    case 'bed': { if(bedOff(o)) break; for(const z of [-0.73,0.73]) put(B,box,0,0.12,z,0,6.12,0.24,0.07,'#6b4f37'); for(const x of [-3.03,3.03]) put(B,box,x,0.12,0,0,0.07,0.24,1.39,'#6b4f37');
       PSURF=0; const e=mulberry((Math.round(o.x*7)^Math.round(o.z*5))>>>0); put(B,box,0,0.09,0,0,6.0,0.18,1.42,'#3b2c20'); for(const z of k>1?[-0.42,0,0.42]:[-0.35,0.35]) for(let i=0;i<9;i++) put(B,ball,-2.72+i*0.68+(e()-0.5)*0.1,0.16,z+(e()-0.5)*0.05,e()*6,0.47,0.09+e()*0.03,k>1?0.19:0.27,shade('#4a3828',0.86+e()*0.3));
       if(k===1) for(let q=0;q<6;q++){ const x=-2.5+q+(e()-0.5)*0.3, z=(q%2)*0.4-0.2, s=0.15+e()*0.07; put(B,GOURD,x,0.2+s*0.62,z,e()*6,s,s,s,shade('#c06a22',0.85+e()*0.3)); put(B,CGEO.cyl8,x,0.2+s*1.36,z,0,0.014,0.07,0.014,'#66683a',0.3); }
       PSURF=undefined; break; }
-    case 'shed': put(B,box,0,0.1,0,0,3.2,0.2,2.6,'#857c6e'); put(B,box,0,1.2,0,0,3,2.2,2.4,'#8a6a4a'); put(B,CGEO.prism,0,2.3,0,Math.PI/2,2.9,1.0,3.5,'#6a5040'); put(B,box,0,1.0,1.21,0,0.9,1.8,0.06,OS.dark);
-      for(const x of [-1.5,1.5]) put(B,box,x,1.2,1.2,0,0.16,2.2,0.16,OS.dark); break;
+    case 'shed': { const R=ridgeRoof(SHED.w,SHED.d,SHED.rh,trimOf(o,shedFull)), W=SHED.w/2, D=SHED.d/2, y=SHED.y, G=gableGeo(D,SHED.d+0.8,SHED.rh,0.055,1); put(B,box,0,0.1,0,0,3.2,0.2,2.6,'#857c6e');
+      PSURF=2.1; put(B,box,0,(0.19+y+0.17)/2,0,0,SHED.w-0.07,y-0.02,SHED.d-0.07,'#8a6a4a'); for(const s of [-1,1]) put(B,G,s*(W-0.09),y,0,Math.PI/2,1,1,0.1,'#80623f'); PSURF=2; for(const sx of [-1,1]) for(const sz of [-1,1]) put(B,box,sx*(W-0.05),(0.19+y+0.1)/2,sz*(D-0.05),0,0.15,y-0.09,0.15,OS.dark); for(const s of [-1,1]) put(B,box,s*(W-0.05),y+0.05,0,0,0.13,0.14,SHED.d-0.2,OS.dark);
+      PSURF=2.1; put(B,box,0,1.12,D-0.01,0,0.9,1.82,0.05,'#5f4630'); PSURF=2; for(const s of [-1,1]) put(B,box,s*0.51,1.16,D,0,0.12,1.94,0.09,OS.dark); put(B,box,0,2.1,D,0,1.2,0.12,0.11,OS.dark); for(const v of [0.55,1.65]) put(B,box,0,v,D+0.022,0,0.84,0.11,0.03,'#523c29'); PSURF=0.3; put(B,box,0.32,1.12,D+0.025,0,0.05,0.13,0.03,'#35322f'); PSURF=undefined;
+      putRoof(B,put,roofPieces(R,false),0,y,0,0,false,'#6f5844',OS.dark); break; }
     case 'scarecrow': put(B,cyl,0,1.1,0,0,0.05,2.2,0.05,OS.dark); put(B,box,0,1.75,0,0,1.6,0.07,0.07,OS.dark); put(B,box,0,1.45,0,0,0.6,0.7,0.26,'#9a5040'); put(B,ball,0,2.2,0,0,0.2,0.22,0.2,'#d9c49a'); put(B,cone,0,2.45,0,0,0.3,0.3,0.3,'#5a4434');
       for(const s of [-1,1]) put(B,box,s*0.85,1.66,0,0,0.12,0.24,0.12,OS.straw); break;
     case 'tilt': { const L=o.L; put(B,box,-L/4,0.7,0,0,L/2,0.9,0.12,fc); put(B,box,L/4,0.7,0,0,L/2,0.9,0.12,OS.linen); put(B,box,0,1.2,0,0,L+0.1,0.1,0.2,OS.dark); for(const x of [-L/2,L/2]) put(B,box,x,0.65,0,0,0.16,1.3,0.16,OS.dark); break; }
@@ -9173,7 +9348,7 @@ function outskirtParts(o,B,put,fc){
     case 'cart': { put(B,box,0,0.75,0,0,2.2,0.12,1.2,OS.wood); for(const z of [-0.6,0.6]) put(B,box,0,0.95,z,0,2.23,0.35,0.06,OS.wood); put(B,box,-1.1,0.94,0,0,0.06,0.33,1.2,OS.wood);
       for(const z of [-0.68,0.68]) put(B,cyl,0.2,0.45,z,0,0.45,0.08,0.45,OS.dark,0,Math.PI/2); rod(1.1,0.75,-0.3,2.5,0.3,-0.18,0.07,OS.wood); rod(1.1,0.75,0.3,2.5,0.3,0.18,0.07,OS.wood); put(B,ball,0.1,1.05,0,0,0.6,0.32,0.42,OS.sack); break; }
     case 'hay': put(B,cyl,0,0.6,0,0,0.6,1.3,0.6,OS.straw,0,Math.PI/2); put(B,cyl,0,0.6,0,0,0.61,0.06,0.61,'#b89a4a',0,Math.PI/2); break;
-    case 'lych': for(const x of [-1.2,1.2]) put(B,box,x,1.1,0,0,0.22,2.2,0.22,OS.dark); put(B,box,0,2.25,0,0,2.8,0.18,0.5,OS.dark); put(B,CGEO.prismO,0,2.32,0,Math.PI/2,1.7,0.95,3.3,'#6f6c69'); break;
+    case 'lych': for(const x of [-1.2,1.2]) put(B,box,x,1.1,0,0,0.22,2.2,0.22,OS.dark); put(B,box,0,2.25,0,0,2.8,0.18,0.5,OS.dark); putRoof(B,put,roofPieces(ridgeRoof(2.62,0.5,0.8,{f:0.45,b:0.45,l:0.18,r:0.18}),false,0.7),0,2.34,0,0,false,'#6f6c69',OS.dark); break;
     case 'stone': { const lr=((k%5)-2)*0.05, sc='#a8a296';
       if(k%4===3){ put(B,box,0,0.55,0,0,0.12,1.1,0.12,sc,0,lr); put(B,box,0,0.78,0.23*Math.sin(lr),0,0.6,0.12,0.1,sc,0,lr); } else { put(B,box,0,0.38,0,0,0.6,0.76,0.14,sc,0,lr); put(B,ball,0,0.76,0,0,0.3,0.15,0.07,sc); }
       put(B,box,0,0.03,0.55,0,0.7,0.06,1.2,'#6f7a52'); break; }
@@ -9185,18 +9360,21 @@ function outskirtParts(o,B,put,fc){
     case 'maypole': { put(B,cyl,0,3.5,0,0,0.1,7,0.1,OS.linen); put(B,cyl,0,6.75,0,0,0.5,0.14,0.5,'#5a8a3a'); put(B,ball,0,7.12,0,0,0.16,0.16,0.16,OS.gold);
       const rc=[fc,'#e0b13a','#e9b9c9','#5a8ac0']; for(let q=0;q<8;q++){ const a=q*Math.PI/4; rod(Math.cos(a)*3.1,0.9,Math.sin(a)*3.1,Math.cos(a)*0.12,6.7,Math.sin(a)*0.12,0.05,rc[q%4]); put(B,box,Math.cos(a)*3.1,0.45,Math.sin(a)*3.1,0,0.09,0.9,0.09,OS.dark); } break; }
     // (edits27) things by a home's walls: x along the wall, z out from it
-    case 'woodpile': { const L=o.hx*2, n=Math.max(4,Math.floor(L/0.17)), sp=L/n, q=mulberry(((o.x*73)^(o.z*91)^0x3b)>>>0), LC=['#b08a5c','#9f7a50','#c29c6a'];
+    case 'woodpile': { B=M4().multiplyMatrices(B,TRS(0,0,0.1,0,1,1,1)); const L=o.hx*2, n=Math.max(4,Math.floor(L/0.17)), sp=L/n, q=mulberry(((o.x*73)^(o.z*91)^0x3b)>>>0), LC=['#b08a5c','#9f7a50','#c29c6a'];
       put(B,box,0,0.04,0,0,L+0.06,0.08,0.56,'#5a4434'); put(B,box,0,0.44,0,0,L-0.06,0.72,0.44,'#4a3826');   // the rails it stands on; the dark of the stack behind its ends
       for(let r=0;r<5;r++) for(let i=0;i<n-(r%2);i++){ const rr=0.071+q()*0.016; put(B,CGEO.log,-L/2+sp*(i+0.5+(r%2)*0.5),0.155+r*0.15,(q()-0.5)*0.04,0,rr,0.5+q()*0.06,rr,LC[Math.floor(q()*3)],0,Math.PI/2); }
       break; }
-    case 'wbutt': { const e=o.e||2.6;
-      put(B,box,0,0.07,0,0,0.64,0.14,0.64,'#8f8a80'); put(B,CGEO.barrel,0,0.14,0,0.3,0.66,0.82,0.66,'#8a6440');
+    case 'wbutt': { const e=o.e||2.6; B=M4().multiplyMatrices(B,TRS(0,0,0.08,0,1,1,1));
+      put(B,box,0,0.07,0,0,0.64,0.14,0.64,'#8f8a80'); put(B,CGEO.barrel,0,0.14,0,0.3,0.66,0.785,0.66,'#8a6440');
       for(const y of [0.3,0.72]) put(B,CGEO.cyl8,0,0.14+y,0,0,0.322,0.035,0.322,'#3a3530');
-      put(B,box,0,(1.06+e)/2,-0.31,0,0.08,e-1.06,0.08,'#4d4842'); put(B,box,0,1.0,-0.2,0,0.07,0.07,0.26,'#4d4842',0,0.5); break; }
-    case 'barrels': { const q=mulberry(((o.x*53)^(o.z*67)^0x51)>>>0);
+      // its pipe: up the wall to a head under the wall's plate, which takes the rain from the eaves; round the edge of an upper floor that stands out
+      const h=houseBy(o), pc='#4d4842', st='#35322f', top=e-0.2, yj=h&&homeJet(h)?h.y+HOUSE_G-groundAt(o.x,o.z):0, out=yj?0.25:0, up=(a,b,z)=>{ put(B,box,0,(a+b)/2,z,0,0.08,b-a,0.08,pc); for(const y of b-a>1.6?[a+0.45,b-0.4]:[(a+b)/2]) put(B,box,0,y,z,0,0.11,0.035,0.088,st); };
+      put(B,box,0,1.0,-0.2,0,0.07,0.07,0.26,pc,0,0.5); if(yj){ up(1.06,yj-0.46,-0.31); up(yj-0.12,top,-0.31+out); rod(0,yj-0.48,-0.31,0,yj-0.1,-0.31+out,0.078,pc); } else up(1.06,top,-0.31);
+      put(B,box,0,top-0.02,-0.3+out,0,0.24,0.17,0.18,pc); put(B,box,0,top+0.075,-0.3+out,0,0.28,0.03,0.22,'#3f3b36'); break; }
+    case 'barrels': { B=M4().multiplyMatrices(B,TRS(0,0,0.06,0,1,1,1)); const q=mulberry(((o.x*53)^(o.z*67)^0x51)>>>0);
       for(const [x,z,s] of [[0.12,0.04,1],[-0.48,-0.02,0.9],[0.63,-0.07,0.72]]){ put(B,CGEO.barrel,x,0,z,q()*6,0.6*s,0.82*s,0.6*s,['#8a6440','#7d5a3a','#946c46'][Math.floor(q()*3)]); for(const y of [0.22,0.6]) put(B,CGEO.cyl8,x,y*0.82*s,z,0,0.292*s,0.034,0.292*s,'#3a3530'); }
       break; }
-    case 'dbench': { const L=o.hx*2; put(B,box,0,0.44,0.02,0,L,0.07,0.36,'#7a5a3e'); for(const x of [-L/2+0.14,L/2-0.14]) put(B,box,x,0.205,0.02,0,0.06,0.41,0.32,'#6b4f37'); put(B,box,0,0.12,0.02,0,L-0.28,0.05,0.05,'#6b4f37'); break; }
+    case 'dbench': { B=M4().multiplyMatrices(B,TRS(0,0,0.07,0,1,1,1)); const L=o.hx*2; put(B,box,0,0.44,0.02,0,L,0.07,0.36,'#7a5a3e'); for(const x of [-L/2+0.14,L/2-0.14]) put(B,box,x,0.205,0.02,0,0.06,0.41,0.32,'#6b4f37'); put(B,box,0,0.12,0.02,0,L-0.28,0.05,0.05,'#6b4f37'); break; }
     case 'bench': put(B,box,0,0.42,0,0,1.8,0.08,0.4,'#7a5a3e'); for(const x of [-0.75,0.75]) put(B,box,x,0.2,0,0,0.08,0.4,0.34,'#6b4f37'); break;
     case 'stable': { const L=14, Dp=5; put(B,box,0,0.12,0,0,L+0.2,0.24,Dp+0.2,'#857c6e'); put(B,box,0,1.5,0,0,L,2.8,Dp,'#8a6a4a'); put(B,CGEO.prism,0,2.9,0,Math.PI/2,Dp+0.8,1.8,L+0.6,'#6f6c69');
       for(let q=0;q<5;q++){ const x=-L/2+1.4+q*2.8; put(B,box,x,0.75,Dp/2+0.03,0,1.3,1.1,0.06,'#6b4f37'); put(B,box,x,1.8,Dp/2+0.02,0,1.3,0.95,0.04,'#2a2420'); put(B,box,x,2.4,Dp/2+0.05,0,1.5,0.14,0.08,OS.dark); }
@@ -9348,6 +9526,7 @@ function lampParts(B,put,glow){ const box=CGEO.box, I='#33302b', S='#7a756c', X=
 function* cityMeshGen(c,slice){
   roomsPut(c);
   let t0=0; const pause=()=>slice&&performance.now()-MJOB.t0>MJOB.ms;
+  yield* roofTrims(c,pause); if(pause()){ yield; t0=performance.now(); }
   const fac=c.t&&c.t.fac||null, fc=fac&&facById[fac]?facById[fac].color:'#6a6560';
   const P=[], at=(x,y,z,ry)=>TRS(x,y,z,ry,1,1,1);
   // each part goes to the tile of the thing it belongs to (a house, a stretch of wall), so a whole home stays together
@@ -9394,7 +9573,7 @@ function* cityMeshGen(c,slice){
   // across and under 3.2 m long)
   const thin=p=>{ const b=p.g.boundingBox, e=p.m.elements, a=[(b.max.x-b.min.x)*Math.hypot(e[0],e[1],e[2]),(b.max.y-b.min.y)*Math.hypot(e[4],e[5],e[6]),(b.max.z-b.min.z)*Math.hypot(e[8],e[9],e[10])].sort((x,y)=>y-x); return a[1]<0.32&&a[0]<3.2; };
   const groups=new Map(); let gq=0; for(const p of P){ if((++gq&511)===0&&pause()){ yield; t0=performance.now(); } let key;
-    if(p.det===2) key='m'+p.t; else if(!p.pn&&(p.det||dims(p)<0.75||thin(p))) key='s'+p.t; else { const ti=Math.floor(p.t/1000), tj=p.t-ti*1000; key='b'+(Math.floor((ti-50)/2)*1000+Math.floor((tj-50)/2)); }
+    if(p.det===2) key='m'+p.t; else if(!p.pn&&(p.det||p.g.userData.near||dims(p)<0.75||thin(p))) key='s'+p.t; else { const ti=Math.floor(p.t/1000), tj=p.t-ti*1000; key='b'+(Math.floor((ti-50)/2)*1000+Math.floor((tj-50)/2)); }
     let L=groups.get(key); if(!L){ L=[]; groups.set(key,L); } L.push(p); }
   yield* townSquares(c,groups,glow,slice,pause);
   c.smoke=smokeLit(SMc); SMOKE.dirty=true;
@@ -12262,7 +12441,7 @@ function baseReset(seed){ WAR.known=null; WAR.near=false;
   for(const m of wallMeshes) scene.remove(m); wallMeshes=[]; wallGrid=new Map(); gates=[]; wallsFor=-1; wallJob=null; stairOK.clear(); if(signGroup){ scene.remove(signGroup); signGroup=null; } signFor=-1; signJob=null; lastTown=null; if(bobber){ bobber.visible=false; if(bobber.line) bobber.line.visible=false; } OLD_BIAS=false; GEN=window.__gen||26; fieldGen();
   edits.clear(); editCols.clear(); featCols.clear(); regGen.clear(); regReady.clear(); psCache.clear(); features=[]; NOFEAT=[]; blocks.clear(); blocksDirty=true; roadH.clear(); claimCache.v=-1;
   clearCities(); caves23Clear();
-  shopsReset(null); colony=newColony(); skills=newSkills(); terra.clear(); paths.clear(); flowCache.clear(); foam.length=0; dryReset();
+  shopsReset(null); colony=newColony(); skills=newSkills(); terra.clear(); paths.clear(); flowCache.clear(); dryReset();
   bridgesClear(); roads=[]; trails.clear(); roadQueue=[]; relayJob=null; mtnLay=null; crownFac=null; discReset(); BIGMAP.roadKey=''; caravanQueue=[]; routeCache.clear(); peaks=[]; roadJoinRounds=0; roadSpurs=false; roadsSmoothed=false; smoothJob=null; smoothFull=true; smoothZ=null; roadJoinTried=new Set(); FAR=[]; GREAT=null; UNION=null;
   for(const n of [...INNS,...DOCKS]) if(n.mesh) scene.remove(n.mesh); INNS=[]; DOCKS=[]; innJob=null; innGrid=new Map(); if(player&&player.boat){ player.boat=null; } if(boatMesh) boatMesh.visible=false; JOBRT.clear();
   time=0.1; timeSpeed=1; SB.key='';
@@ -20599,20 +20778,6 @@ wGeo.setAttribute('position',new THREE.BufferAttribute(wPos,3));
 const flakeTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=32; const g=c.getContext('2d'), q=g.createRadialGradient(16,16,1,16,16,15); q.addColorStop(0,'rgba(255,255,255,1)'); q.addColorStop(0.45,'rgba(255,255,255,.85)'); q.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=q; g.fillRect(0,0,32,32); return new THREE.CanvasTexture(c); })();
 const wMat=new THREE.PointsMaterial({size:0.12,color:0xc9d6e0,map:flakeTex,transparent:true,opacity:0.7,depthWrite:false});
 const wPts=new THREE.Points(wGeo,wMat); wPts.frustumCulled=false; scene.add(wPts);
-// foam drifting on river currents shows which way the water runs
-const FOAM_N=260, foamPos=new Float32Array(FOAM_N*3), foamGeo=new THREE.BufferGeometry();
-foamGeo.setAttribute('position',new THREE.BufferAttribute(foamPos,3));
-const foamPts=new THREE.Points(foamGeo,new THREE.PointsMaterial({color:0xeef8fb,size:0.32,transparent:true,opacity:0.75,depthWrite:false}));
-foamPts.frustumCulled=false; scene.add(foamPts);
-const foam=[];
-function updateFoam(dt){
-  if(!player) return;
-  const fx=running?player.x:spawnPt.x, fz=running?player.z:spawnPt.z;
-  if(!frozen()) for(let k=0;k<12&&foam.length<FOAM_N;k++){ const a=Math.random()*6.283, d=Math.sqrt(Math.random())*48, x=fx+Math.cos(a)*d, z=fz+Math.sin(a)*d; const f=riverFlow(x,z); if(f&&groundAt(x,z)<-0.4) foam.push({x,z,f,life:rand(2,5)}); }
-  for(let i=foam.length-1;i>=0;i--){ const p=foam[i]; p.life-=dt; const f=riverFlow(p.x,p.z)||p.f; p.x+=f.dx*f.speed*dt; p.z+=f.dz*f.speed*dt; if(p.life<=0||groundAt(p.x,p.z)>-0.1||frozen()) foam.splice(i,1); }
-  for(let i=0;i<FOAM_N;i++){ const p=foam[i]; if(p){ foamPos[i*3]=p.x; foamPos[i*3+1]=0.06; foamPos[i*3+2]=p.z; } else foamPos[i*3+1]=-9999; }
-  foamGeo.attributes.position.needsUpdate=true;
-}
 function updateWeather(dt){
   if(time>=weather.until&&!net.guest()){
     const chance=[0.4,0.18,0.45,0.55][SB.s];
@@ -21636,7 +21801,6 @@ function render(dt){ rtMark(); introTick(dt);
   updateProjectiles(running&&!paused?dt:0);
   renderBlocks();
   updateInteriors();
-  updateFoam(dt);
   for(const s of structs) if(s.wheel) s.wheel.rotation.x-=dt*(s.current||2)*0.5;
   updateParts(dt); hitTick(dt); snowTick(); meadowTick(dt); moteTick(dt); smokeTick(dt);
   updateWeather(running&&!paused?dt:0); rtMark('effects');
@@ -23372,7 +23536,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:159,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:160,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -24399,7 +24563,7 @@ window.realmstead={CROWD,pouchFoot,townsAll,get SHOPS(){ return SHOPS; },SHOPM,S
 if(/[?&]prof\b/.test(location.search)){
   const PR={}; window.realmsteadProf={get:()=>{ const o=[]; for(const k in PR) o.push([k,+(PR[k].t/PR[k].n||0).toFixed(3),PR[k].n,+PR[k].t.toFixed(1)]); return o.sort((a,b)=>b[3]-a[3]); },reset:()=>{ for(const k in PR) delete PR[k]; }};
   const W=(n,f)=>function(){ const t0=performance.now(); try{ return f.apply(this,arguments); } finally { const p=PR[n]||(PR[n]={t:0,n:0}); p.t+=performance.now()-t0; p.n++; } };
-  mobFloor=W('mobFloor',mobFloor); renderBlocks=W('renderBlocks',renderBlocks); renderFrame=W('renderFrame',renderFrame); streamChunks=W('streamChunks',streamChunks); cullChunks=W('cullChunks',cullChunks); updateFade=W('updateFade',updateFade); updateInteriors=W('updateInteriors',updateInteriors); rebuildWalls=W('rebuildWalls',rebuildWalls); citizenAI=W('citizenAI',citizenAI); cityTick=W('cityTick',cityTick); animRig=W('animRig',animRig); animAnimal=W('animAnimal',animAnimal); updateBirds=W('updateBirds',updateBirds); pushOut=W('pushOut',pushOut); moveMob=W('moveMob',moveMob); soldierAI=W('soldierAI',soldierAI); villagerAI=W('villagerAI',villagerAI); animalAI=W('animalAI',animalAI); garrisonTick=W('garrisonTick',garrisonTick); armyTick=W('armyTick',armyTick); followTick=W('followTick',followTick); updateProjectiles=W('updateProjectiles',updateProjectiles); siegeTick=W('siegeTick',siegeTick); econTick=W('econTick',econTick); powerTick=W('powerTick',powerTick); jobsTick=W('jobsTick',jobsTick); colonyTick=W('colonyTick',colonyTick); processRoads=W('processRoads',processRoads); processCaravans=W('processCaravans',processCaravans); trafficTick=W('trafficTick',trafficTick); caravanAI=W('caravanAI',caravanAI); respawnTick=W('respawnTick',respawnTick); updateHUD=W('updateHUD',updateHUD); stepMap=W('stepMap',stepMap); drawMap=W('drawMap',drawMap); updateParts=W('updateParts',updateParts); updateFoam=W('updateFoam',updateFoam); updateWeather=W('updateWeather',updateWeather); updatePlayer=W('updatePlayer',updatePlayer); rigLOD=W('rigLOD',rigLOD); updateAnimals=W('updateAnimals',updateAnimals); mpRender=W('mpRender',mpRender); update=W('update',update); render=W('render',render);
+  mobFloor=W('mobFloor',mobFloor); renderBlocks=W('renderBlocks',renderBlocks); renderFrame=W('renderFrame',renderFrame); streamChunks=W('streamChunks',streamChunks); cullChunks=W('cullChunks',cullChunks); updateFade=W('updateFade',updateFade); updateInteriors=W('updateInteriors',updateInteriors); rebuildWalls=W('rebuildWalls',rebuildWalls); citizenAI=W('citizenAI',citizenAI); cityTick=W('cityTick',cityTick); animRig=W('animRig',animRig); animAnimal=W('animAnimal',animAnimal); updateBirds=W('updateBirds',updateBirds); pushOut=W('pushOut',pushOut); moveMob=W('moveMob',moveMob); soldierAI=W('soldierAI',soldierAI); villagerAI=W('villagerAI',villagerAI); animalAI=W('animalAI',animalAI); garrisonTick=W('garrisonTick',garrisonTick); armyTick=W('armyTick',armyTick); followTick=W('followTick',followTick); updateProjectiles=W('updateProjectiles',updateProjectiles); siegeTick=W('siegeTick',siegeTick); econTick=W('econTick',econTick); powerTick=W('powerTick',powerTick); jobsTick=W('jobsTick',jobsTick); colonyTick=W('colonyTick',colonyTick); processRoads=W('processRoads',processRoads); processCaravans=W('processCaravans',processCaravans); trafficTick=W('trafficTick',trafficTick); caravanAI=W('caravanAI',caravanAI); respawnTick=W('respawnTick',respawnTick); updateHUD=W('updateHUD',updateHUD); stepMap=W('stepMap',stepMap); drawMap=W('drawMap',drawMap); updateParts=W('updateParts',updateParts); updateWeather=W('updateWeather',updateWeather); updatePlayer=W('updatePlayer',updatePlayer); rigLOD=W('rigLOD',rigLOD); updateAnimals=W('updateAnimals',updateAnimals); mpRender=W('mpRender',mpRender); update=W('update',update); render=W('render',render);
 }
 requestAnimationFrame(frame);
 })();

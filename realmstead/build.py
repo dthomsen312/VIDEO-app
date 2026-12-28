@@ -161,6 +161,7 @@ exec(rd('edits156.py'))   # your own hands and what they hold, seen through your
 exec(rd('edits157.py'))   # windows you see through, both ways; the light in others' rooms; who sees you through a window
 exec(rd('edits158.py'))   # nothing lies level with anything else, or shares its corner: homes, shops, halls, stalls, town walls (walls.js) and the great wall round a realm, with arched gateways
 exec(rd('edits159.py'))   # what shops, stalls and workshops hold: real bread, fish, cloth, tools, and a carved sign over each shop
+exec(rd('edits160.py'))   # nothing cuts through: closed roofs with eaves, one post a corner, real roof windows, things by walls clear of them
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: exec(rd(f))
