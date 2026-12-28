@@ -202,6 +202,10 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `windows.test.mjs` (a ball in a home seen from the street and one in the street seen from the room; leads, a little sky, more aslant; what a room holds drawn when the line passes the window
   and only then; dimmer than the street by day, lit rooms warm and brighter than dark ones at night, whatever home you were in last; someone in the street sees you through the window
   and not through the wall; hearth and larder reached from inside alone). Both look at drawn pictures, a few minutes each, fine two at a time.
+- What shops sell: `goods.test.mjs` (with `furnhelp.mjs`, shared with the furniture test: a piece's corners where the game draws it, whether it cuts into a box or another piece; no ball stands for a loaf, a fish or a sack;
+  every trade shows what one can tell it by, dyed where it is cloth; each piece lies on the board or another, or hangs from its cord by its own top, none floats, cuts or hangs over the edge; each shop's sign, the trade's own
+  thing, under the eave and clear of roof, awning, door and wall, high enough to walk under; a workshop's things clear of its keeper; lit by the day in the street and by the room inside; drawn at 26 m, not at 70;
+  gathered in under 1.2 ms), a minute, side by side with others.
 - Nothing lies level: `level.test.mjs` (with `levelfind.mjs`, the finder: every kind of house, stall, well, lamp, thing outside a town and town wall has no two faces in one plane to be seen; a wall has no hole from either side
   and stands where it stops you; the walk is drawn where your feet are; over a gate you stop against its stone; from a workshop wing's door to its bench) and `greatwall.test.mjs` (the wall round a realm: every joint closed at both
   faces, the battlement outside and holding you, no tree or rock in it on land old or new, gateways as wide as they look, a pillar at every end).

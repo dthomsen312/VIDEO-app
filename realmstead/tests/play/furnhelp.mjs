@@ -1,0 +1,38 @@
+// What the furniture and goods tests look at a home's pieces with (evaluated on the page as `__F`): every home, every part of a house as a
+// box, a piece's corners where the game draws it, whether a piece reaches into a box and whether two pieces cut into each other.
+export const HELP = `(() => {
+  const R = realmstead, E = __E, T = THREE;
+  const F = window.__F = {};
+  F.homes = () => { const L = []; for (const c of R.cities) for (const h of c.houses || []) if (h.kind === 'house') L.push(h); return L; };
+  F.name = h => (h.hall ? 'hall' : h.shop || 'home') + ' fl' + h.fl + (h.rooms ? ' rooms' : '') + (h.bench ? ' bench' : '') + ' ' + h.w.toFixed(2) + 'x' + h.d.toFixed(2) + ' door ' + (h.doorX || 0).toFixed(2) + ' at ' + Math.round(h.x) + ',' + Math.round(h.z);
+  // every part of the house itself (walls, frames, stairs, hearth, workbench, craft, shelves, a shop's own things) as a box in the house's frame
+  F.parts = h => { const L = [], C = E('CGEO'), round = new Set([C.cyl, C.cyl8, C.post8, C.ball, C.pot, E('SHOP_BALL')]), skip = new Set([C.prism, C.prismO, C.prismN, C.cone, C.cone4]);
+    const put = (B, g, x, y, z, ry, sx, sy, sz, col, hid, rx) => { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, k = round.has(g) ? 0.92 : 1;
+      if (!skip.has(g)) L.push({ x, y, z, ry: ry || 0, rx: rx || 0, a: [b.min.x * sx * k, b.min.y * sy, b.min.z * sz * k], b: [b.max.x * sx * k, b.max.y * sy, b.max.z * sz * k], col, pk: E('PK'), glass: E('PSURF') >= 5.5 && E('PSURF') < 7.5, unit: g === C.box || g === C.fbox }); return {}; };
+    E('homeParts')(h, null, put, '#aa3333'); return L; };
+  // a piece's corners in the house's frame (one that is turned over: by the game's own reckoning of where it is drawn)
+  const shp = new Map(), put3 = (p, S) => { const n = S.p.length, o = new Float32Array(n), cs = Math.cos(p.ry), sn = Math.sin(p.ry), kx = p.s[0] / S.sz[0], ky = p.s[1] / S.sz[1], kz = p.s[2] / S.sz[2], a = p.open || 0, hg = S.hinge, ca = Math.cos(a), sa = Math.sin(a);
+    if (p.rx || p.rz) { const m = E('furnM')({ x: 0, y: 0, z: 0, ry: 0 }, Object.assign({}, p, { _m: null, _o: undefined })); for (let i = 0; i < n; i += 3) for (let k = 0; k < 3; k++) o[i + k] = m[k] * S.p[i] + m[4 + k] * S.p[i + 1] + m[8 + k] * S.p[i + 2] + m[12 + k]; return o; }
+    for (let i = 0; i < n; i += 3) { let X = S.p[i] * kx, Y = S.p[i + 1] * ky, Z = S.p[i + 2] * kz; if (hg) { const dy = Y - hg[0] * ky, dz = Z - hg[1] * kz; Y = hg[0] * ky + dy * ca - dz * sa; Z = hg[1] * kz + dy * sa + dz * ca; } o[i] = p.x + X * cs + Z * sn; o[i + 1] = p.y + Y; o[i + 2] = p.z - X * sn + Z * cs; } return o; };
+  F.shape = p => { const S = E('furnShape')(p.k), key = [p.k, p.x, p.y, p.z, p.ry, p.s, p.open || 0, p.rx || 0, p.rz || 0].join(); let q = shp.get(key); if (!q) { const v = put3(p, S), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < v.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[i + k]); hi[k] = Math.max(hi[k], v[i + k]); } q = { v, ix: S.ix, lo, hi }; if (shp.size > 600) shp.clear(); shp.set(key, q); } return q; };
+  // does any triangle of shape q reach into the box P (in its own frame), shrunk by e?
+  F.cuts = (q, P, e) => { const cy = Math.cos(P.ry), sy = Math.sin(P.ry), cx = Math.cos(P.rx), sx = Math.sin(P.rx), c = [0, 1, 2].map(k => (P.a[k] + P.b[k]) / 2), H = [0, 1, 2].map(k => (P.b[k] - P.a[k]) / 2 - e); if (H.some(v => v <= 0)) return false;
+    const n = q.v.length / 3, t = new Float32Array(q.v.length); for (let i = 0; i < n; i++) { const X = q.v[i * 3] - P.x, Y = q.v[i * 3 + 1] - P.y, Z = q.v[i * 3 + 2] - P.z, x1 = X * cy - Z * sy, z1 = X * sy + Z * cy; t[i * 3] = x1 - c[0]; t[i * 3 + 1] = Y * cx + z1 * sx - c[1]; t[i * 3 + 2] = -Y * sx + z1 * cx - c[2]; }
+    for (let i = 0; i < q.ix.length; i += 3) if (triBox(t, q.ix[i] * 3, q.ix[i + 1] * 3, q.ix[i + 2] * 3, H)) return true; return false; };
+  function triBox(t, a, b, c, H) {
+    for (let k = 0; k < 3; k++) { const p = t[a + k], q = t[b + k], r = t[c + k]; if (Math.min(p, q, r) > H[k] || Math.max(p, q, r) < -H[k]) return false; }
+    const E3 = [[t[b] - t[a], t[b + 1] - t[a + 1], t[b + 2] - t[a + 2]], [t[c] - t[b], t[c + 1] - t[b + 1], t[c + 2] - t[b + 2]], [t[a] - t[c], t[a + 1] - t[c + 1], t[a + 2] - t[c + 2]]];
+    const ax = (x, y, z) => { const p = x * t[a] + y * t[a + 1] + z * t[a + 2], q = x * t[b] + y * t[b + 1] + z * t[b + 2], r = x * t[c] + y * t[c + 1] + z * t[c + 2], R = H[0] * Math.abs(x) + H[1] * Math.abs(y) + H[2] * Math.abs(z); return Math.min(p, q, r) > R || Math.max(p, q, r) < -R; };
+    for (const e of E3) if (ax(0, -e[2], e[1]) || ax(e[2], 0, -e[0]) || ax(-e[1], e[0], 0)) return false;
+    const u = E3[0], v = E3[1]; return !ax(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); }
+  // do two shapes' surfaces cross (an edge of one through a face of the other, reaching deep metres or more to either side)?
+  F.cross = (p, q, deep = 0.004) => { const lo = [0, 1, 2].map(k => Math.max(p.lo[k], q.lo[k])), hi = [0, 1, 2].map(k => Math.min(p.hi[k], q.hi[k])); if (lo.some((v, k) => hi[k] - v < 0.003)) return null;
+    const pick = s => { const o = []; for (let i = 0; i < s.ix.length; i += 3) { const a = s.ix[i] * 3, b = s.ix[i + 1] * 3, c = s.ix[i + 2] * 3; let ok = true; for (let k = 0; k < 3 && ok; k++) { const x = s.v[a + k], y = s.v[b + k], z = s.v[c + k]; if (Math.min(x, y, z) > hi[k] || Math.max(x, y, z) < lo[k]) ok = false; } if (ok) o.push([a, b, c]); } return o; };
+    const A = pick(p), B = pick(q);
+    const seg = (s, i, j, t, f) => { const v = t.v, a = f[0], b = f[1], c = f[2], e1 = [v[b] - v[a], v[b + 1] - v[a + 1], v[b + 2] - v[a + 2]], e2 = [v[c] - v[a], v[c + 1] - v[a + 1], v[c + 2] - v[a + 2]], n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-9) return null;
+      const d0 = ((s.v[i] - v[a]) * n[0] + (s.v[i + 1] - v[a + 1]) * n[1] + (s.v[i + 2] - v[a + 2]) * n[2]) / l, d1 = ((s.v[j] - v[a]) * n[0] + (s.v[j + 1] - v[a + 1]) * n[1] + (s.v[j + 2] - v[a + 2]) * n[2]) / l; if (d0 * d1 >= 0 || Math.min(Math.abs(d0), Math.abs(d1)) < deep) return null;
+      const u = d0 / (d0 - d1), x = [0, 1, 2].map(k => s.v[i + k] + (s.v[j + k] - s.v[i + k]) * u), w = [0, 1, 2].map(k => x[k] - v[a + k]), dot = (m, o) => m[0] * o[0] + m[1] * o[1] + m[2] * o[2], d00 = dot(e1, e1), d01 = dot(e1, e2), d11 = dot(e2, e2), d20 = dot(w, e1), d21 = dot(w, e2), D = d00 * d11 - d01 * d01, b1 = (d11 * d20 - d01 * d21) / D, b2 = (d00 * d21 - d01 * d20) / D; return b1 > 0.001 && b2 > 0.001 && b1 + b2 < 0.999 ? x : null; };
+    for (const [s, S, t, U] of [[p, A, q, B], [q, B, p, A]]) for (const f of S) for (const [i, j] of [[f[0], f[1]], [f[1], f[2]], [f[2], f[0]]]) for (const g of U) { const x = seg(s, i, j, t, g); if (x) return x.map(v => +v.toFixed(3)); }
+    return null; };
+  F.FY = L => [E('FLOOR_TOP')(), 3.0, 5.8, 8.6][L];
+})()`;

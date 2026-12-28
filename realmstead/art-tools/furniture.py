@@ -57,12 +57,12 @@ ITEMS=dict(
  long=dict(obj='3DBread011',long=0.44,t=240,s=(256,256),reach=(0.05,0.12)),
  pears=dict(m='food_pears_asian_01',t=420,s=(256,256),reach=(0.06,0.14)),
  hammer=dict(m='cross_pein_hammer',t=170,s=(128,256),bare=True),
- saw=dict(m='handsaw_wood',t=230,s=(256,128),bare=True),
+ saw=dict(m='handsaw_wood',t=230,s=(256,128),bare=True,flat=True,sharp=True),
  board=dict(m='wooden_cutting_board',t=140,s=(256,128)),
- fpot=dict(m='planter_pot_clay',t=300,turned=16,s=(256,128)),
+ fpot=dict(m='planter_pot_clay',t=300,turned=16,rings=7,ray=True,reach=(0.075,0.15),s=(256,128)),
  sack=dict(made='sack',s=(256,256),kind=1,low=True,reach=(0.05,0.12)),
- bolt=dict(made='bolt',s=(256,256),low=True,bare=True,reach=(0.03,0.08)),
- fold=dict(made='fold',s=(256,128),low=True,reach=(0.05,0.12)),
+ bolt=dict(made='bolt',s=(256,256),kind=1,low=True,bare=True,reach=(0.03,0.08)),
+ fold=dict(made='fold',s=(256,128),kind=1,low=True,reach=(0.05,0.12)),
  fish=dict(made='fish',s=(256,128),low=True,bare=True,reach=(0.03,0.08)),
  ham=dict(made='ham',s=(128,256),low=True,bare=True,reach=(0.05,0.12)),
  links=dict(made='links',s=(128,128),low=True,bare=True,reach=(0.03,0.08)),
@@ -72,10 +72,10 @@ ITEMS=dict(
  shoe=dict(made='shoe',s=(128,128),low=True,bare=True,reach=(0.05,0.12)),
  anvil=dict(made='anvil',s=(256,256),low=True,reach=(0.04,0.10)),
  tapers=dict(made='tapers',s=(128,256),low=True,bare=True,reach=(0.03,0.08)),
- cabbage=dict(made='cabbage',s=(256,128),low=True,reach=(0.06,0.14)),
+ cabbage=dict(made='cabbage',s=(256,128),low=True,reach=(0.11,0.24)),
 )
 TONE=dict(gbed=(1.5,1.6,1.6),press=(1.35,1.45,1.5),drawers=(1.4,1.6,1.7),round=(1.35,1.7,1.7),chair=(1.6,1.6,1.6),rocker=(1.35,1.6,1.7),wheel=(1.35,1.4,1.4),books=(1.2,1.2,1.2),settle=(1.15,1.4,1.35),
- table=(1.0,1.02,1.45),desk=(0.88,0.98,1.15),bowl=(0.85,1.0,1.3))
+ table=(1.0,1.02,1.45),desk=(0.88,0.98,1.15),bowl=(0.85,1.0,1.3),loaf=(1.25,1.0,0.7),long=(1.8,1.32,0.82),pears=(1.3,1.25,0.95))
 # stains as wide as a hand made a table top look painted: (how much of what is wider than `s` texels is evened out, how far its colour goes to a plain oak's)
 CALM=dict(table=(0.78,0.6,15))
 S=bpy.context.scene
@@ -98,10 +98,19 @@ def slim(o,t):
     if n>t:
         m=o.modifiers.new('d','DECIMATE'); m.ratio=t/n; m.use_collapse_triangulate=True; bpy.ops.object.modifier_apply(modifier=m.name)
     return o
-def turned(hi,P,seg,cup,cut=1.0,rings=None):   # a shape turned on a lathe: the model's widest place at each height, a barrel's head let in below its rim, a cup hollow
+def turned(hi,P,seg,cup,cut=1.0,rings=None,ray=False):   # a shape turned on a lathe: the model's widest place at each height, a barrel's head let in below its rim, a cup hollow
     c=(P.min(0)+P.max(0))/2; z0,z1=P[:,2].min(),P[:,2].min()+cut*(P[:,2].max()-P[:,2].min()); H=z1-z0; rad=np.hypot(P[:,0]-c[0],P[:,1]-c[1]); R=rad.max(); q=[]; lv=np.linspace(0,1,rings or (15 if cup else 11))
     for t in lv:
-        m=np.abs(P[:,2]-(z0+t*H))<H*0.035; q.append((float(np.percentile(rad[m],99)) if m.any() else 0.02*R,float(z0+t*H)))
+        m=np.abs(P[:,2]-(z0+t*H))<H*0.035; q.append((float(np.percentile(rad[m],99)) if m.any() else math.nan,float(z0+t*H)))
+    if ray:   # its outside, felt for from sixteen sides at each height (a scan has corners on its inner side too)
+        q=[]
+        for t in lv:
+            z=z0+min(0.985,max(0.015,t))*H; got=[]
+            for i in range(16):
+                a=i*math.pi/8; ok,at,_,_=hi.ray_cast(Vector((c[0]+3*R*math.cos(a),c[1]+3*R*math.sin(a),z)),Vector((-math.cos(a),-math.sin(a),0)))
+                if ok: got.append(math.hypot(at.x-c[0],at.y-c[1]))
+            q.append((float(np.median(got)),float(z0+t*H)))
+    got=[(z,a) for a,z in q if a==a]; q=[(float(np.interp(z,[g[0] for g in got],[g[1] for g in got])),z) for a,z in q]   # (a height with no corner of the model's lies on the line between its neighbours)
     hit,at,_,_=hi.ray_cast(Vector((c[0]+0.05*R,c[1],z1+H)),Vector((0,0,-1))); k=float(at.z) if hit else z0+0.9*H; top=q[-1][0]; prof=[(0.0,z0)]+q+[(top*0.93,z1)]
     if cup: prof+=[(max(0.1*R,a-0.07*R),z) for a,z in q[::-1] if z>k+0.03*H and z<z1-0.02*H]+[(0.0,k)]
     else: prof+=[(top*0.925,k),(0.0,k)]
@@ -385,15 +394,15 @@ def goods(k,fine):
         D=[]; q=np.random.default_rng(5)
         for i in range(15): el=[1.45,1.15,1.05,0.95,0.75,0.65,0.6,0.5,0.35,0.3,0.25,0.15,0.05,0.0,-0.05][i]; az=i*2.4; D.append((np.array((math.cos(el)*math.cos(az),math.cos(el)*math.sin(az),math.sin(el))),0.86-0.0*i,q.random()))
         def at(t,a):
-            th=t*math.pi; d=np.array((math.sin(th)*math.cos(a),math.sin(th)*math.sin(a),-math.cos(th))); best=0.074; c=(0.20,0.30,0.075)
+            th=t*math.pi; d=np.array((math.sin(th)*math.cos(a),math.sin(th)*math.sin(a),-math.cos(th))); best=0.074 if fine else 0.0895; c=(0.32,0.44,0.15)
             for i,(e,wd,s) in enumerate(D):
                 u=np.cross((0,0,1.0),e); u/=max(1e-6,np.linalg.norm(u)); up=np.cross(e,u); p=float(d@e); X=float(d@u); Y=float(d@up)
                 if p<0.1: continue
                 ed=math.hypot(X,Y)/(wd*(1+0.07*math.sin(math.atan2(Y,X)*9+i)))
                 if ed>1: continue
-                r=0.076+0.0011*i+0.0095*ed**7+0.0022*math.exp(-(X/0.045)**2)
+                r=0.076+0.0011*i+0.0095*ed**7+0.0022*math.exp(-(X/0.045)**2) if fine else 0.0895   # (the slim one smooth: its leaves are in the picture)
                 if r>best:
-                    rib=math.exp(-(X/0.035)**2); v=abs(math.sin((abs(X)*1.0+(Y+0.9)*0.75)*17)); ve=max(0,1-v*7)*(1-ed)*0.7; best=r; g=(0.10+0.012*i*0,0.23+0.035*s,0.040) if i>6 else (0.24+0.03*s,0.36,0.10); c=mixc(g,(0.55,0.62,0.33),min(1,max(rib,ve))); c=mixc(c,(0.05,0.10,0.02),0.5*sm(0.86,0.99,ed))
+                    rib=math.exp(-(X/0.035)**2); v=abs(math.sin((abs(X)*1.0+(Y+0.9)*0.75)*17)); ve=max(0,1-v*7)*(1-ed)*0.7; best=r; g=(0.30+0.03*s,0.44+0.03*s,0.145) if i>6 else (0.47+0.04*s,0.58,0.23); c=mixc(g,(0.70,0.76,0.48),0.75*min(1,max(rib,ve*0.8))); c=mixc(c,(0.13,0.21,0.06),0.5*sm(0.88,0.995,ed))
             p=d*best; return (float(p[0]),float(p[1]),float(max(0,p[2]*0.90+0.060))),c,0.06
         return [rings(F(190,8),F(220,12),at)]
     raise Exception(k)
@@ -443,11 +452,18 @@ def one(name,I):
     lo=hi.copy(); lo.data=hi.data.copy(); bpy.context.scene.collection.objects.link(lo); lo.name='lo'; lo.data.materials.clear()
     while lo.data.uv_layers: lo.data.uv_layers.remove(lo.data.uv_layers[0])
     if I.get('turned') or I.get('tub') or I.get('low'):
-        v,f=slimmed(I['made']) if I.get('low') else turned(hi,P,I['turned'],name in('goblet','bowl'),I.get('cut',1.0),I.get('rings')) if I.get('turned') else tub(P); bpy.data.objects.remove(lo); d=bpy.data.meshes.new('lo'); d.from_pydata(v,[],f); d.update(); lo=bpy.data.objects.new('lo',d); bpy.context.scene.collection.objects.link(lo); only(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+        v,f=slimmed(I['made']) if I.get('low') else turned(hi,P,I['turned'],name in('goblet','bowl','fpot'),I.get('cut',1.0),I.get('rings'),I.get('ray')) if I.get('turned') else tub(P); bpy.data.objects.remove(lo); d=bpy.data.meshes.new('lo'); d.from_pydata(v,[],f); d.update(); lo=bpy.data.objects.new('lo',d); bpy.context.scene.collection.objects.link(lo); only(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
     elif I.get('flat'):
         only(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=2e-5); bpy.ops.mesh.dissolve_limited(angle_limit=math.radians(1.5)); bpy.ops.object.mode_set(mode='OBJECT'); print(name,'flat',tris(lo)); slim(lo,I['t'])
     else: slim(lo,I['t'])
-    only(lo); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(24 if I.get('flat') else 42)); lo.data.uv_layers.new(name='uv')
+    if I.get('sharp'):   # (a blade: its two sides truly flat and each face with its own slope: slivers of no width would pull their neighbours' slopes round)
+        mid=float((mn[0]+mx[0])/2)
+        only(hi); bpy.ops.mesh.customdata_custom_splitnormals_clear(); bpy.ops.object.shade_flat()   # (the model's own slopes run in a fan over its flat blade)
+        for v in lo.data.vertices:
+            if abs(v.co.x-mid)<0.004: v.co.x=mid+math.copysign(0.0012,v.co.x-mid)
+    only(lo)
+    if I.get('sharp'): bpy.ops.mesh.customdata_custom_splitnormals_clear()   # (a scan carries its own slopes, and they outlive every reshaping)
+    bpy.ops.object.shade_flat() if I.get('sharp') else bpy.ops.object.shade_smooth_by_angle(angle=math.radians(24 if I.get('flat') else 42)); lo.data.uv_layers.new(name='uv')
     w,h=I['s']; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60),island_margin=3.0/min(w,h),area_weight=0.0,correct_aspect=False,scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin_method='FRACTION',margin=3.0/min(w,h),rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
     bm=bpy.data.materials.new('bake'); bm.use_nodes=True; lo.data.materials.append(bm); node=bm.node_tree.nodes.new('ShaderNodeTexImage'); bm.node_tree.nodes.active=node
     far=I.get('reach') or ((0.03,0.07) if I.get('turned') or I.get('tub') else (0.012,0.03))
@@ -508,11 +524,12 @@ def main():
             if not WAS or k not in was: continue
             a,b,w,h=wt[k]; x,y,_,_=at[k]; q=was[k]; used=max(used,y+h); C[y:y+h,x:x+w]=wc[b:b+h,a:a+w]; N2[y//2:(y+h)//2,x//2:(x+w)//2]=wn[b//2:(b+h)//2,a//2:(a+w)//2]; rec=np.frombuffer(wb,dtype=[('p','<u2',3),('k','<u2'),('n','i1',4),('u','<u2',2)],count=q['n'],offset=q['o']).copy(); u=rec['u'].astype(np.float64)/65535; u[:,1]*=json.load(open(os.path.join(WAS,'furn.json')))['full']/H; u[:,0]+=(x-a)/W; u[:,1]+=(y-b)/H; rec['u']=np.round(np.clip(u,0,1)*65535).astype(np.uint16)
             while len(B)%4: B.append(0)
+            if 'made' in I and I.get('kind')==1: rec['k'][:]=1   # (all of it cloth: the game dyes it)
             o=len(B); B+=rec.tobytes(); o2=len(B); B+=wb[q['i']:q['i']+q['c']*2]; J[k]=dict(q,o=o,i=o2); continue
         r=painted(k,I) if 'paint' in I else one(k,I); x,y,w,h=at[k]; ao=np.clip(r['ao'],0,1)[...,None]; ao=0.42+0.58*ao**1.1
         C[y:y+h,x:x+w]=(srgb(r['col']*ao)*255+0.5).astype(np.uint8); n=r['nor']; N[y:y+h,x:x+w,0]=np.clip(n[...,0]*255+0.5,0,255); N[y:y+h,x:x+w,1]=np.clip(n[...,1]*255+0.5,0,255); N[y:y+h,x:x+w,2]=np.clip(r['met']*255,0,255); used=max(used,y+h)
         V,ix=r['shape']; mn=V[:,:3].min(0); mx=V[:,:3].max(0); sz=np.maximum(mx-mn,1e-4); q=np.round((V[:,:3]-mn)/sz*65535).astype(np.uint16); nn=V[:,3:6]/np.maximum(np.linalg.norm(V[:,3:6],axis=1,keepdims=True),1e-6); uv=np.stack([(x+V[:,6]*w)/W,(y+V[:,7]*h)/H],1)
-        rec=np.zeros(len(V),dtype=[('p','<u2',3),('k','<u2'),('n','i1',4),('u','<u2',2)]); rec['p']=q; rec['k']=V[:,8].astype(np.uint16); rec['n'][:,:3]=np.round(nn*127).astype(np.int8); rec['u']=np.round(np.clip(uv,0,1)*65535).astype(np.uint16)
+        rec=np.zeros(len(V),dtype=[('p','<u2',3),('k','<u2'),('n','i1',4),('u','<u2',2)]); rec['p']=q; rec['k']=1 if 'made' in I and I.get('kind')==1 else V[:,8].astype(np.uint16); rec['n'][:,:3]=np.round(nn*127).astype(np.int8); rec['u']=np.round(np.clip(uv,0,1)*65535).astype(np.uint16)
         while len(B)%4: B.append(0)
         o=len(B); B+=rec.tobytes(); o2=len(B); B+=ix.astype('<u2').tobytes(); J[k]=dict(o=o,n=len(V),i=o2,c=len(ix),mn=[round(float(v),4) for v in mn],sz=[round(float(v),4) for v in sz])
         print(k,len(ix)//3,'tris',len(V),'corners; size',J[k]['sz'],flush=True)

@@ -23,7 +23,7 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `hill25.js` hillside villages: where a village may stand on a slope, its ground, and the level pads cut for its homes.
 - `walls.js` a town's walls, towers and gates and the great wall round a realm. `caves23.js` caves. `dry.js` where water is: under the sea's level only where the land was made low or a way leads from there. `theft.js` home chests, witnesses, guards. `beast.js` animals. `pouch.js` the pouch you drop when you die.
 - `climb.js` your place in the world: points, seven steps, how people greet you. `shops.js` shops you buy, stock and grow.
-- `furn.js` a home's furniture: what stands where, how it is drawn, the hearth, someone asleep. `crowd.js` everyone past the nearest twelve as real figures, a body in one draw. `arms.js` crowns, helms, shields, weapons, tools and how soldiers hold them (`necks.js`: collars). `hands.js` your own hands in first person. `windows.js` glass you see through, the light in others' rooms, who sees you through a window. `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
+- `furn.js` a home's furniture: what stands where, how it is drawn, the hearth, someone asleep. `goods.js` what shops and stalls set out, their signs and workshops. `crowd.js` everyone past the nearest twelve as real figures, a body in one draw. `arms.js` crowns, helms, shields, weapons, tools and how soldiers hold them (`necks.js`: collars). `hands.js` your own hands in first person. `windows.js` glass you see through, the light in others' rooms, who sees you through a window. `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
   `flow.js` the rivers' current round the camera, for the water's ripples. `ground.glsl` what the ground looks like, near and far, `leaf.glsl` leaves,
   `farland.js` the land past the loaded squares, out to the horizon. `surface.glsl` what walls, tiles, brick and timber look like
   close to, `wood.js`, `wood.glsl` timber laid by the piece, `fire.js` flames and sparks, `bits.js` the chips, sparks and dust a blow throws up. `clouds.glsl`, `clouds.js` the clouds,
@@ -69,7 +69,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - economy, workers, settlers, building: newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
     timespeed, pasture, bakery, content, shops, nowait; online pasture, content, shops.
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
-  - towns, houses, walls, gates: houses, furniture, windows, level (no two faces in one plane), nearby, realm, gates, grow, start, route, wallroad; greatwall, walljob and wallcull for the walls; online towns.
+  - towns, houses, walls, gates: houses, furniture, goods, windows, level (no two faces in one plane), nearby, realm, gates, grow, start, route, wallroad; greatwall, walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging, water and what grows on the ground: dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
   - people and what they carry: figures, arms, hands, folk, crowd, unseen, peoplegear, peoplelod, peopleshadow, instances, guards; appear, townfolk and peoplegeo alone.

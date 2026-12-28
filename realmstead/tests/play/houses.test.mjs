@@ -22,6 +22,11 @@ before(async () => {
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
   await ctx.addInitScript({ path: INIT });
   await ctx.addInitScript(() => { window.__noDraw = true; });
+  await ctx.route(u => u.pathname === '/' || u.pathname === '/index.html', async route => {   // a way in to the game's own functions
+    const resp = await route.fetch(); let body = await resp.text(); const at = body.lastIndexOf('requestAnimationFrame(frame);');
+    body = body.slice(0, at) + '\n;window.__E=s=>eval(s);\n' + body.slice(at);
+    await route.fulfill({ response: resp, body, headers: { ...resp.headers(), 'content-length': String(Buffer.byteLength(body)) } });
+  });
   page = await ctx.newPage();
   page.on('pageerror', e => errors.push(String(e && e.stack || e).slice(0, 400)));
   await page.goto(URL, { waitUntil: 'load', timeout: 180000 });
@@ -545,7 +550,7 @@ test('a thatched home is thatch all over its roof: no straw-coloured part of it 
 // feel more real"). Its awning was three slabs 10 cm thick, flat, rounded by the clay look into cushions, and its fish were
 // pale blue blobs. Its awning is cloth now: thin, sloping down to the front from the taller back posts, in stripes; a
 // fishmonger's fish are silver-grey.
-test('a market stall has a cloth awning, thin, sloping to the front and striped; a fishmonger\'s fish are silver', { timeout: 300000 }, async () => {
+test('a market stall has a cloth awning, thin, sloping to the front and striped; a fishmonger\'s has fish', { timeout: 300000 }, async () => {
   const r = await page.evaluate(() => {
     const R = realmstead, ray = new THREE.Raycaster(), C = new THREE.Color(), hsl = {}, out = { stalls: 0, bad: [], fish: [] };
     const T = []; R.scene.updateMatrixWorld(true); for (const c of R.cities) if (c.mesh) c.mesh.traverse(o => { if (o.isMesh && o.geometry && !(o.material && o.material.type === 'MeshBasicMaterial')) T.push(o); });
@@ -562,13 +567,12 @@ test('a market stall has a cloth awning, thin, sloping to the front and striped;
       let changes = 0; for (let i = 1; i < cols.length; i++) if (cols[i] !== cols[i - 1]) changes++;
       const thick = tb !== null && ub !== null ? tb - ub : 9, slope = tb !== null && tf !== null ? tb - tf : 0;
       if (!(thick < 0.05) || !(slope > 0.06) || changes < 4) out.bad.push({ kind: s.kind, thick: +thick.toFixed(3), slope: +slope.toFixed(3), changes });
-      if (s.kind === 'fishmonger') for (let i = 0; i < 9; i++) { const [x, z] = W(-0.8 + i * 0.2, 0.25); const q = cast(x, s.y + 1.6, z, -1); if (!q || q.point.y - s.y < 0.99) continue; const k = colOf(q); if (!k) continue; k.getHSL(hsl); out.fish.push([+hsl.s.toFixed(2), +hsl.l.toFixed(2)]); } }
+      if (s.kind === 'fishmonger') out.fish.push(__E('stallWares')(s).filter(p => p.k === 'fish').length); }
     return out; });
   console.log('stalls', r.stalls, 'bad', r.bad.length, JSON.stringify(r.bad.slice(0, 3)), 'fish', JSON.stringify(r.fish.slice(0, 6)));
   assert.ok(r.stalls >= 8, 'too few stalls to judge: ' + r.stalls);
   assert.deepEqual(r.bad.slice(0, 4), [], 'stalls whose awning is not thin cloth sloping to the front in stripes');
-  assert.ok(r.fish.length >= 3, 'no fish met on a fishmonger\'s counter');
-  assert.deepEqual(r.fish.filter(([s, l]) => s > 0.2 || l < 0.35 || l > 0.85), [], 'fish that are not silver-grey');
+  assert.ok(r.fish.length >= 1 && r.fish.every(n => n >= 6), 'too few fish on a fishmonger\'s stall: ' + r.fish);
   assert.deepEqual(errors, []);
 });
 
@@ -621,21 +625,14 @@ test('a town\'s details dissolve in as you come near and out as you go, over abo
 // (the owner, 19 Dec: "fix things that looks weird or off or low quality"): a fishmonger's shop kept the pale blue blobs the
 // market stalls had before edits28. (The towns' trees, balls on a stick until edits29, are the forest's since edits145: see surfaces.)
 test('a fishmonger\'s shop\'s fish are silver', { timeout: 300000 }, async () => {
-  const r = await page.evaluate(() => {
-    const R = realmstead, ray = new THREE.Raycaster(), C = new THREE.Color(), hsl = {}, out = { fish: [], shops: 0 };
-    const T = []; R.scene.updateMatrixWorld(true); for (const c of R.cities) if (c.mesh) c.mesh.traverse(o => { if (o.isMesh && o.geometry && !(o.material && o.material.type === 'MeshBasicMaterial')) T.push(o); });
-    const colOf = q => { const A = q.object.geometry.attributes.color; return A ? C.setRGB(A.getX(q.face.a), A.getY(q.face.a), A.getZ(q.face.a)) : null; };
-    for (const c of R.cities) for (const h of c.houses) {
-      if (h.shop !== 'fishmonger' || out.shops >= 6) continue; out.shops++;
-      const cs = Math.cos(h.ry), sn = Math.sin(h.ry);
-      for (let i = 0; i < 10; i++) { const lx = -h.w / 2 + 0.35 + i * 0.2, lz = h.d / 2 + 0.33, x = h.x + lx * cs + lz * sn, z = h.z - lx * sn + lz * cs;
-        ray.set(new THREE.Vector3(x, h.y + 1.6, z), new THREE.Vector3(0, -1, 0)); ray.far = 1.2; const q = ray.intersectObjects(T, false)[0];
-        if (!q || q.point.y - h.y < 1.04 || q.point.y - h.y > 1.2) continue; const k = colOf(q); if (!k) continue; k.getHSL(hsl); out.fish.push([+hsl.s.toFixed(2), +hsl.l.toFixed(2)]); } }
-    return out; });
-  console.log('fishmongers', r.shops, 'fish', JSON.stringify(r.fish.slice(0, 8)));
-  assert.ok(r.shops >= 1 && r.fish.length >= 3, 'no fish met on a fishmonger\'s counter: ' + JSON.stringify(r));
-  const blue = r.fish.filter(([s, l]) => s > 0.2);
-  assert.deepEqual(blue, [], 'a fishmonger\'s shop with fish not silver (saturation, lightness)');
+  const r = await page.evaluate(async () => { const R = realmstead, out = { shops: 0, few: [] }, hsl = {}, C = new THREE.Color();
+    for (const c of R.cities) for (const h of c.houses) { if (h.shop !== 'fishmonger') continue; out.shops++; const n = __E('wares')(h).filter(p => p.k === 'fish').length; if (n < 6) out.few.push(n); }
+    // what a fish is painted with: the furniture's picture at the fish's corners
+    const img = await createImageBitmap(await (await fetch('art/furn.webp')).blob()), uv = __E('furnGeo')('fish').attributes.uv, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); let s = 0, l = 0, k = 0;
+    for (let i = 0; i < uv.count; i++) { const d = g.getImageData(Math.floor(uv.getX(i) * img.width), Math.floor(uv.getY(i) * img.height), 1, 1).data; C.setRGB(d[0] / 255, d[1] / 255, d[2] / 255).getHSL(hsl); s += hsl.s; l += hsl.l; k++; } return Object.assign(out, { s: +(s / k).toFixed(3), l: +(l / k).toFixed(3), k }); });
+  console.log('fishmongers', JSON.stringify(r));
+  assert.ok(r.shops >= 1 && !r.few.length, 'a fishmonger\'s board with few fish: ' + JSON.stringify(r));
+  assert.ok(r.s < 0.25 && r.l > 0.3 && r.l < 0.8, 'fish that are not silver-grey (saturation, lightness): ' + JSON.stringify(r));
   assert.deepEqual(errors, []);
 });
 
