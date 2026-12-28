@@ -235,6 +235,10 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   of the host's people walked along a line, on a friend's screen).
 - Server alone: `cd server && npm test` (`perf.test.mjs`: a frame report is logged, a long one, one that is not a report or a GET refused).
 - The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
+- What you build: `built.test.mjs` (the campfire, fuel store, hut, farm, pasture, lumber camp, three kinds of mine, market and bakery, each put up on open land: none is a bare drum, ball, cone or block; logs have bark and sawn ends; a hut is
+  a home like a town's, its room seen through its glass, its hearth, bed, chest and bench in reach; nothing in one building cuts through anything else (`cutfind.mjs`, `furnhelp.mjs`); one walks in at each door and to each station, and the
+  workers' places are clear and outside; on a slope posts and stones stand in the ground, no floor is under it and each door can be stepped into; the field has ridge, furrow and green balks; goods lie on the stalls and in the bakery; each takes
+  at most 9 ms, 12,000 triangles and 7 pieces and gives its shapes back; a saved world brings the same buildings back). The buildings still built the old way stay in `grounded.test.mjs`.
 - Round a town: `yard.test.mjs` (every thing that stands round a town: none is a bare drum, ball, cone or block; two lengths of fence, churchyard wall or barrier share one post; a cart stands on its wheels and shafts and you
   see between its spokes; hay, stones, walls and statues stand in their ground all round; what stops you is where you see it; a bench is 0.46 m high; a statue is a figure on its foot, and a town drawn before the figures' art
   came is drawn again; the mill's sails turn clear of its tower and of your head; low things near you cast shadows and far ones none; fruit hangs in its own tree's crown; a maypole and a chest tomb, which no town of this world

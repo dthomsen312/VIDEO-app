@@ -43,7 +43,7 @@ const yGore=(n,m,odd)=>i=>(Math.floor(i*m/n)%2===1)===odd;
 
 const YD={
   // ---- hay: a cock of it round a pole, its loose straws, the fork left in it ----
-  hay:k=>yLoft('hay'+k,()=>[[0.72,-0.3],[0.8,0.0],[0.84,0.14],[0.81,0.36],[0.74,0.6],[0.62,0.84],[0.47,1.06],[0.31,1.25],[0.17,1.38],[0.06,1.44]].map(([r,y],j)=>yRing(20,r,r,y,(i,t)=>1+0.05*Math.sin(2*t+k*2.1+y)+0.045*Math.sin(5*t+k*1.7+y*3.1)+0.1*(hash2(i+7,j+3,k+331)-0.5))),{cap:2}),
+  hay:k=>yLoft('hay'+k,()=>[[0.72,-0.45],[0.8,0.0],[0.84,0.14],[0.81,0.36],[0.74,0.6],[0.62,0.84],[0.47,1.06],[0.31,1.25],[0.17,1.38],[0.06,1.44]].map(([r,y],j)=>yRing(20,r,r,y,(i,t)=>1+0.05*Math.sin(2*t+k*2.1+y)+0.045*Math.sin(5*t+k*1.7+y*3.1)+0.1*(hash2(i+7,j+3,k+331)-0.5))),{cap:2}),
   straws:k=>yg('straws'+k,()=>{ const W=wallShape(), h=(i,j)=>hash2(i+1,j+1,k+411); for(let i=0;i<34;i++){ const t=h(i,1)*6.283, y=0.06+1.2*Math.pow(h(i,2),1.3), r=y<0.4?0.8:0.8-(y-0.4)*0.72, l=0.08+h(i,3)*0.1, a=t+(h(i,4)-0.5)*1.7, up=(h(i,5)-0.62)*0.9, p=[Math.cos(t)*r*0.93,y,Math.sin(t)*r*0.93], d=[Math.cos(a)*Math.cos(up),Math.sin(up),Math.sin(a)*Math.cos(up)], q=p.map((v,c)=>v+d[c]*l), w=[-Math.sin(a)*0.006,0.003,Math.cos(a)*0.006], n=[Math.cos(t)*0.75,0.66,Math.sin(t)*0.75], A=[p.map((v,c)=>v-w[c]),p.map((v,c)=>v+w[c]),q]; W.face(A,n); W.face(A.slice().reverse(),n); } const g=W.geo('straws'+k); g.userData.near=true; return g; }),
   fork:()=>yWood('fork',S=>{ yRod(S,[[0,0,0],[0.004,0.5,0.006],[0,1.18,0]],[0.017,0.0175,0.0155],7,11,{no:'z'}); for(const s of [-1,1]) yRod(S,[[0,1.15,0],[s*0.055,1.3,0.01],[s*0.075,1.46,0.035],[s*0.066,1.62,0.085]],[0.0135,0.0115,0.0095,0.003],6,12+s,{no:'a'}); },true),
   // ---- a farm cart's body: its axle at the middle, its shafts forward (z); its wheels; what it carries ----

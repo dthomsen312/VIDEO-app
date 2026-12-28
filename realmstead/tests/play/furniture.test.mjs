@@ -54,26 +54,13 @@ test('the pieces came, each the size the code works with, and every home is furn
 });
 
 test('no piece cuts into the house: its walls, floors, ceilings, stairs, hearth, window frames, workbench or craft', { timeout: 900000 }, async () => {
-  const out = await page.evaluate(() => { const F = __F, out = []; let n = 0;
-    for (const h of F.homes()) { const L = __E('homeFurn')(h), P = F.parts(h); for (const p of L) { const q = F.shape(p); n++;
-      if (q.lo[1] < F.FY(p.L) - 0.0005) out.push({ what: p.k + ' in the floor', by: +(F.FY(p.L) - q.lo[1]).toFixed(3), h: F.name(h) });
-      for (const b of P) { if (p.cord && b.b[0] - b.a[0] < 0.02 && b.b[2] - b.a[2] < 0.02) continue;   /* (the cord it hangs by) */ const r = Math.hypot(Math.max(-b.a[0], b.b[0]), Math.max(-b.a[1], b.b[1]), Math.max(-b.a[2], b.b[2])); if (q.lo[0] > b.x + r || q.hi[0] < b.x - r || q.lo[1] > b.y + r || q.hi[1] < b.y - r || q.lo[2] > b.z + r || q.hi[2] < b.z - r) continue;
-        if (F.cuts(q, b, p.pile ? 0.012 : 0.003)) out.push({ what: p.k + ' L' + p.L + ' + ' + [b.b[0] - b.a[0], b.b[1] - b.a[1], b.b[2] - b.a[2]].map(v => v.toFixed(2)).join('x') + ' ' + b.col, at: [p.x, p.y, p.z].map(v => +v.toFixed(2)), part: [b.x, b.y, b.z].map(v => +v.toFixed(2)), h: F.name(h) }); } } }
-    return { n, out }; });
+  const out = await page.evaluate(() => { const F = __F, out = []; let n = 0; for (const h of F.homes()) { n += __E('homeFurn')(h).length; out.push(...F.intoHouse(h)); } return { n, out }; });
   assert.ok(out.n > 3000, 'pieces looked at: ' + out.n);
   assert.equal(out.out.length, 0, 'pieces cutting into their house (' + out.n + ' looked at) ' + count(out.out, 'what') + '\n   ' + say(out.out));
 });
 
 test('no two pieces cut into each other; a lid stands open or shut clear of everything', { timeout: 900000 }, async () => {
-  const out = await page.evaluate(() => { const F = __F, out = [], seen = new Map(); let n = 0;
-    for (const h of F.homes()) { const L = __E('homeFurn')(h).slice(); for (const p of L.slice()) if (p.k === 'lid') L.push(Object.assign({}, p, { open: __E('LID_OPEN'), alt: p }));
-      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.L !== b.L || a.alt === b || b.alt === a) continue;
-        const ra = Math.hypot(...a.s), rb = Math.hypot(...b.s); if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > ra + rb) continue;
-        const key = [a.k, a.s, a.ry - b.ry, a.open || 0, b.open || 0, b.k, b.s, a.rx, a.rz, b.rx, b.rz, ...(() => { const cs = Math.cos(a.ry), sn = Math.sin(a.ry), dx = b.x - a.x, dz = b.z - a.z; return [dx * cs - dz * sn, b.y - a.y, dx * sn + dz * cs].map(v => v.toFixed(3)); })()].join('|');
-        const up = p => Object.assign({}, p, { y: p.y + 0.004 });   // what stands on another touches it, and may sink 4 mm into a rug's pile
-        let r = seen.get(key); if (r === undefined) { r = F.cross(F.shape(a.y > b.y + 0.001 ? up(a) : a), F.shape(b.y > a.y + 0.001 ? up(b) : b), a.pile || b.pile ? 0.016 : 0.004); seen.set(key, r); n++; }
-        if (r) out.push({ what: a.k + (a.alt ? ' (open)' : '') + ' + ' + b.k + (b.alt ? ' (open)' : ''), at: r, h: F.name(h) }); } }
-    return { n, out }; });
+  const out = await page.evaluate(() => { const F = __F, out = [], seen = new Map(); for (const h of F.homes()) out.push(...F.intoEach(h, seen)); return { n: seen.size, out }; });
   assert.ok(out.n > 200, 'pairs looked at: ' + out.n);
   assert.equal(out.out.length, 0, 'pieces cutting into each other ' + count(out.out, 'what') + '\n   ' + say(out.out));
 });

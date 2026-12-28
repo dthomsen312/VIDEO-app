@@ -155,14 +155,11 @@ test('a great fire\'s dais and the grand beacon\'s plaza reach the ground on a h
   assert.deepEqual(errors, []);
 });
 
-test('a campfire you build on a hillside rests its stones on the ground', { timeout: 120000 }, async () => {
-  for (const [lo, hi] of [[0.2, 0.3], [0.35, 0.5], [0.55, 0.75]]) rests(await place('campfire', lo, hi), 'a campfire you build');
-  assert.deepEqual(errors, []);
-});
-
+// (the campfire you build, the hut, the fuel store, the lumber camp, the mines, the farm, the pasture, the market and the bakery are built of
+// the towns' own parts and read by built.test.mjs: their stones and posts on a slope, their floors, the steps to their doors)
 test('buildings you place on a hillside stand on the ground: nothing of them in the air', { timeout: 300000 }, async () => {
   const bad = [];
-  for (const type of ['hut', 'woodstore', 'gaswell', 'windmill', 'roost', 'lumber', 'mine', 'cavemine', 'claypit', 'farm', 'icecut', 'kiln', 'sawmill', 'watermill', 'forge', 'mint', 'market', 'school', 'yard', 'healer', 'barracks']) {
+  for (const type of ['gaswell', 'windmill', 'roost', 'claypit', 'icecut', 'kiln', 'sawmill', 'watermill', 'forge', 'mint', 'school', 'yard', 'healer', 'barracks']) {
     const r = await page.evaluate(t => window.__place(t, 0.2, 0.32, null, false, true), type);
     assert.ok(r && !r.none && r.parts > 0, type + ': placed and read: ' + JSON.stringify(r));
     if (r.floating) bad.push(type + ' (slope ' + r.slope + '): ' + JSON.stringify(r.fl));
