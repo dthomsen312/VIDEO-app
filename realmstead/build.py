@@ -163,6 +163,7 @@ exec(rd('edits158.py'))   # nothing lies level with anything else, or shares its
 exec(rd('edits159.py'))   # what shops, stalls and workshops hold: real bread, fish, cloth, tools, and a carved sign over each shop
 exec(rd('edits160.py'))   # nothing cuts through: closed roofs with eaves, one post a corner, real roof windows, things by walls clear of them
 exec(rd('edits161.py'))   # the great wall's meetings; what stands round a town (yard.js): hay, carts, fences, tents, seats, targets, statues, a mill that turns
+exec(rd('edits162.py'))   # what you build yourself is as real as the towns (build.js), first group: campfire, fuel store, hut, farm, lumber camp, mines, pasture, market, bakery
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: exec(rd(f))

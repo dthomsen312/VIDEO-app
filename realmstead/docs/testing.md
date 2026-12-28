@@ -235,7 +235,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   of the host's people walked along a line, on a friend's screen).
 - Server alone: `cd server && npm test` (`perf.test.mjs`: a frame report is logged, a long one, one that is not a report or a GET refused).
 - The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
-- What you build: `built.test.mjs` (the campfire, fuel store, hut, farm, pasture, lumber camp, three kinds of mine, market and bakery, each put up on open land: none is a bare drum, ball, cone or block; logs have bark and sawn ends; a hut is
+- What you build (both files put their buildings on level open land with `builthelp.mjs`, which also holds the checks they share: plain shapes, cuts, a slope, the cost): `built.test.mjs` (the campfire, fuel store, hut, farm, pasture, lumber camp, three kinds of mine, market and bakery, each put up on open land: none is a bare drum, ball, cone or block; logs have bark and sawn ends; a hut is
   a home like a town's, its room seen through its glass, its hearth, bed, chest and bench in reach; nothing in one building cuts through anything else (`cutfind.mjs`, `furnhelp.mjs`); one walks in at each door and to each station, and the
   workers' places are clear and outside; on a slope posts and stones stand in the ground, no floor is under it and each door can be stepped into; the field has ridge, furrow and green balks; goods lie on the stalls and in the bakery; each takes
   at most 9 ms, 12,000 triangles and 7 pieces and gives its shapes back; a saved world brings the same buildings back). The buildings still built the old way stay in `grounded.test.mjs`.
