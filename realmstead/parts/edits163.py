@@ -33,3 +33,26 @@ r("[w/2-0.9,0.9,0.33,0.33,undefined,0.6,1]);","[w/2-0.9,0.9,0.33,0.33,undefined,
 
 # ---- 5: coals on a smith's hearth, wherever one stands: black lumps with the glow between them ----
 cut("for(const [a,b,r] of [[-0.2,-0.05,0.24],[0.16,0.08,0.2],[0.05,-0.14,0.17]]) S.bit('heap',x+a,F+0.75,z+b,","S.bit('hood',x,F+1.45,z,","coals(S.bit,x-0.02,F+0.775,z,0.4,0.22,22); ")
+
+# ---- 6: what you build stands clear of the trees' crowns, not only of their trunks (a chapel had a tree's leaves through its roof): a clearing made for a
+# building keeps off whatever would reach in over it; a world saved before finds its buildings' clearings again when it is loaded, so nothing new is saved
+r("let clearZones=[];\nfunction inClear(x,z){ for(const c of clearZones){ const dx=x-c.x,dz=z-c.z; if(dx*dx+dz*dz<c.r*c.r) return true; } return false; }",
+"""let clearZones=[];
+const CROWN_MAX=5.5, crownR=(t,s)=>isWoody(t)&&TALL[t]?Math.min(CROWN_MAX,TALL[t][1]*s*0.8):0;
+function inClear(x,z,w=0){ for(const c of clearZones){ const dx=x-c.x,dz=z-c.z,r=c.w?c.r+w:c.r; if(dx*dx+dz*dz<r*r) return true; } return false; }""")
+r("  if(inClear(x,z)||thClear(x,z)","  if(inClear(x,z,crownR(t,s))||thClear(x,z)")
+r("""function clearArea(x,z,r){
+  clearZones.push({x:r2(x),z:r2(z),r});
+  const R=r+1,""","""function clearArea(x,z,r,w){
+  clearZones.push(w?{x:r2(x),z:r2(z),r,w:1}:{x:r2(x),z:r2(z),r});
+  const R=r+(w?CROWN_MAX:1),""")
+r("    for(const o of c.objs) if(o.alive&&Math.hypot(o.x-x,o.z-z)<r){ if(o.faded) unfade(o);","    for(const o of c.objs) if(o.alive&&Math.hypot(o.x-x,o.z-z)<(w?r+crownR(o.t,o.s):r)){ if(o.faded) unfade(o);")
+r("clearArea(x,z,type==='cave'?3:BSIZE[type]?footR(type)*0.85:1.2);","clearArea(x,z,type==='cave'?3:BSIZE[type]?footR(type)*0.85:1.2,!!BSIZE[type]&&type!=='cave');")
+r("clearArea(h.x,h.z,5); } }   // (edits135)","clearArea(h.x,h.z,5,true); } }   // (edits135)")
+r("""  for(const c of CITIES){
+    const t=towers.find(t=>Math.hypot(t.x-c.x,t.z-c.z)<1); c.t=t||null;""","""  { const M=new Set(); for(const s of structs) if(BSIZE[s.type]&&s.type!=='cave'){ M.add(r2(s.x)+','+r2(s.z)); if(s.type==='pasture'){ const h=penHouseAt(s); M.add(r2(h.x)+','+r2(h.z)); } } for(const c of clearZones) if(M.has(c.x+','+c.z)) c.w=1; }   // (edits163)
+  for(const c of CITIES){
+    const t=towers.find(t=>Math.hypot(t.x-c.x,t.z-c.z)<1); c.t=t||null;""")
+
+# ---- 7: a chapel's windows seen from outside: by day dark glass between dark leads with a breath of their colours; at night they glow
+r("if(vSurf>8.5){ vec2 gq=vClayP.xy+vClayP.zy;","if(vSurf>9.5){ vec2 gq=vClayP.xy+vClayP.zy; outgoingLight=mix(outgoingLight*0.3,diffuseColor.rgb*(0.75+0.5*vnz(gq*3.3)),uNight); } else if(vSurf>8.5){ vec2 gq=vClayP.xy+vClayP.zy;")

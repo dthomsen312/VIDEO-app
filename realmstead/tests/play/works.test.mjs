@@ -117,4 +117,20 @@ test('a town\'s smithy and chapel are made the same way: no bare drum, ball or c
   for (const k of ['smithy', 'chapel']) { assert.ok(r[k] && r[k].n > 20, k + ' found ' + J(r[k])); assert.deepEqual(r[k].bad, {}, k); }
 });
 
+test('in a wood, no crown reaches into what you build, now or when you come back', { timeout: 200000 }, async () => {
+  const r = await page.evaluate(() => { const E = __E, R = realmstead, B = __B, TALL = E('TALL'), woody = E('isWoody'), C = E('CHUNK'), out = [], n = {}, h0 = B.s[B.LIST[0][0]], cx = Math.floor(h0.x / C), cz = Math.floor(h0.z / C), W = [];
+    for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) { const x = (cx + i + 0.5) * C, z = (cz + j + 0.5) * C; if (R.groundAt(x, z) < 1.5 || R.slopeAt(x, z) > 0.3 || E('cityOf')(x, z, 60) || Math.hypot(x - h0.x, z - h0.z) < 130) continue; const L = E('chunkAt')(cx + i, cz + j).objs.filter(o => o.alive && woody(o.t) && TALL[o.t] && Math.hypot(o.x - x, o.z - z) < 9); W.push({ x, z, n: L.length }); }
+    W.sort((a, b) => b.n - a.n);
+    // (a giant's crown stands far above a roof)
+    const near = s => { const L = [], z = E('BSIZE')[s.type]; let trees = 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of E('chunkAt')(Math.floor(s.x / C) + i, Math.floor(s.z / C) + j).objs) { if (!o.alive || !woody(o.t) || !TALL[o.t]) continue; trees++; if (o.giant) continue; const dx = o.x - s.x, dz = o.z - s.z, c = Math.cos(s.ry), q = Math.sin(s.ry), u = Math.abs(dx * c - dz * q) - z[0] / 2, v = Math.abs(dx * q + dz * c) - z[1] / 2, gap = Math.hypot(Math.max(u, 0), Math.max(v, 0)) - TALL[o.t][1] * o.s * 0.7; if (gap < 0) L.push(s.type + ': ' + E('OBJ')[o.t].name + ' ' + (-gap).toFixed(1) + ' m in'); } return { L, trees }; };
+    ['chapel', 'hut', 'library'].forEach((k, i) => { const w = W[i * 2], { s } = B.make(k, w.x, w.z, { face: 0.5 }), a = near(s); n[k] = [w.n, a.trees]; out.push(...a.L);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) E('chunkAt')(Math.floor(s.x / C) + i, Math.floor(s.z / C) + j).objs = null;
+      out.push(...near(s).L.map(l => l + ' (made again)')); });
+    return { out, n }; });
+  console.log(JSON.stringify(r.n)); assert.ok(Object.values(r.n).every(v => v[0] > 4), 'in a wood'); assert.deepEqual(r.out, []);
+});
+test('a chapel\'s windows are coloured glass from outside too, dark by day', { timeout: 60000 }, async () => {
+  const r = await page.evaluate(() => { const L = __B.cap.chapel, G = __E('GLASS'), at = L.filter(p => p.pn && G.includes(p.c)); const out = at.filter(p => p.surf > 9.5), pale = L.filter(p => p.pn && p.surf > 6.5 && p.surf < 7.5).length; return { out: new Set(out.map(p => p.c)).size, pale }; });
+  assert.deepEqual(r, { out: 4, pale: 0 });
+});
 test('nothing went wrong meanwhile', () => { assert.deepEqual(errors, []); });
