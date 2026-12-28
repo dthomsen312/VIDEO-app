@@ -87,8 +87,11 @@ test('away from a river there is no wheel and each works at half speed; beside o
     const f = spot('forge');
     const forge = f.none ? null : __E('buildFor')(__E('MY_ID'), P.fac, { type: 'forge', x: f.x, z: f.z, face: f.face });
     if (forge) { Object.assign(inv, { iron: 4, coal: 4, steel: 0 }); run(forge, 2); out.forge = { wheel: !!forge.wheel, iron: inv.iron, coal: inv.coal, steel: inv.steel }; }
-    // a sawmill built beside a river (its current known as it is built) keeps its wheel and its speed
-    const wet = __E('buildFor')(__E('MY_ID'), P.fac, { type: 'sawmill', x: p.x + 40, z: p.z + 40, face: 0, current: 2 });
+    // a sawmill built beside a river (its current known as it is built) keeps its wheel and its speed: the wheel stands in the water, so
+    // the place is a real bank, facing its river as you would set it there
+    const g = __E('groundAt'), near = __E('waterNear'); let bank = null;
+    for (let r = 20; r < 1500 && !bank; r += 10) for (let k = 0; k < 48 && !bank; k++) { const x = Math.round(p.x + Math.cos(k / 48 * 6.2832) * r), z = Math.round(p.z + Math.sin(k / 48 * 6.2832) * r), y = g(x, z); if (y < 0.7 || y > 4 || __E('slopeAt')(x, z) > 0.4 || __E('cityOf')(x, z, 12)) continue; const w = near(x, z); if (w) bank = { x, z, face: Math.atan2(w.x - x, w.z - z), current: 2 }; }   // (a river of the middling speed)
+    out.bank = bank; const wet = __E('buildFor')(__E('MY_ID'), P.fac, Object.assign({ type: 'sawmill' }, bank));
     Object.assign(inv, { wood: 20, planks: 0 }); run(wet, 1);
     out.wet = { current: wet.current, wheel: !!wet.wheel, wood: inv.wood, planks: inv.planks };
     for (const s of [dry, forge, wet]) if (s) __E('removeStruct')(s);
@@ -102,6 +105,7 @@ test('away from a river there is no wheel and each works at half speed; beside o
   assert.ok(r.forge, 'a dry forge built');
   assert.equal(r.forge.wheel, false, 'no water wheel on a dry forge');
   assert.deepEqual([r.forge.iron, r.forge.coal, r.forge.steel], [2, 2, 1], 'a dry forge: half a steel for an iron and a coal');
+  assert.ok(r.bank, 'a river bank to build on');
   assert.equal(r.wet.wheel, true, 'a sawmill beside a river has its wheel');
   assert.deepEqual([r.wet.wood, r.wet.planks], [18, 2], 'and works as before');
   assert.deepEqual(errors, []);
