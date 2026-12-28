@@ -668,8 +668,8 @@ test('a home\'s banner hangs from a bracket by a front corner, out at right angl
       if (!h.banner || out.homes >= 60) continue; out.homes++;
       if (!h._ban) continue; out.hung++;
       const bx = h._ban.x, shut = new THREE.Color(h.shutC || '#5a7a4a').getHexString(), why = [];
-      // the cloth, met from just under its bracket by rays down from 0.25 to 0.8 m out from the wall
-      let cloth = 0; for (const lz of [0.25, 0.4, 0.55, 0.7, 0.8]) { const q = cast(h, bx, 2.73, h.d / 2 + lz, 'down', 0.3); if (q && q.distance < 0.03) cloth++; }
+      // the cloth, met from just under its bracket by rays down from near the wall to near the bracket's end (a low house's is shorter, and hangs under its eaves)
+      let cloth = 0; for (const u of [0.27, 0.43, 0.58, 0.74, 0.85]) { const q = cast(h, bx, h._ban.y - 0.02, h.d / 2 + u * h._ban.out, 'down', 0.3); if (q && q.distance < 0.03) cloth++; }
       if (cloth < 4) why.push('cloth ' + cloth);
       // above head height: no cloth met by rays along the wall's face 1.85 m up, from 0.2 to 0.85 m out
       for (const lz of [0.25, 0.5, 0.8]) { const q = cast(h, bx, 1.85, h.d / 2 + lz, 'down', 0.02); const q2 = (() => { const cs = Math.cos(h.ry), sn = Math.sin(h.ry), o = new THREE.Vector3(h.x + (bx - 0.4) * cs + (h.d / 2 + lz) * sn, h.y + 1.85, h.z - (bx - 0.4) * sn + (h.d / 2 + lz) * cs); ray.set(o, new THREE.Vector3(cs, 0, -sn)); ray.far = 0.8; return ray.intersectObjects(T, false)[0]; })();

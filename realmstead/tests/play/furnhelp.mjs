@@ -5,10 +5,10 @@ export const HELP = `(() => {
   const F = window.__F = {};
   F.homes = () => { const L = []; for (const c of R.cities) for (const h of c.houses || []) if (h.kind === 'house') L.push(h); return L; };
   F.name = h => (h.hall ? 'hall' : h.shop || 'home') + ' fl' + h.fl + (h.rooms ? ' rooms' : '') + (h.bench ? ' bench' : '') + ' ' + h.w.toFixed(2) + 'x' + h.d.toFixed(2) + ' door ' + (h.doorX || 0).toFixed(2) + ' at ' + Math.round(h.x) + ',' + Math.round(h.z);
-  // every part of the house itself (walls, frames, stairs, hearth, workbench, craft, shelves, a shop's own things) as a box in the house's frame
+  // every part of the house itself (walls, frames, stairs, hearth, workbench, craft, shelves, a shop's own things; not its roofs, see roofs.js) as a box in the house's frame
   F.parts = h => { const L = [], C = E('CGEO'), round = new Set([C.cyl, C.cyl8, C.post8, C.ball, C.pot, E('SHOP_BALL')]), skip = new Set([C.prism, C.prismO, C.prismN, C.cone, C.cone4]);
     const put = (B, g, x, y, z, ry, sx, sy, sz, col, hid, rx) => { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, k = round.has(g) ? 0.92 : 1;
-      if (!skip.has(g)) L.push({ x, y, z, ry: ry || 0, rx: rx || 0, a: [b.min.x * sx * k, b.min.y * sy, b.min.z * sz * k], b: [b.max.x * sx * k, b.max.y * sy, b.max.z * sz * k], col, pk: E('PK'), glass: E('PSURF') >= 5.5 && E('PSURF') < 7.5, unit: g === C.box || g === C.fbox }); return {}; };
+      if (!skip.has(g) && !g.userData.shell) L.push({ x, y, z, ry: ry || 0, rx: rx || 0, a: [b.min.x * sx * k, b.min.y * sy, b.min.z * sz * k], b: [b.max.x * sx * k, b.max.y * sy, b.max.z * sz * k], col, pk: E('PK'), glass: E('PSURF') >= 5.5 && E('PSURF') < 7.5, unit: g === C.box || g === C.fbox }); return {}; };
     E('homeParts')(h, null, put, '#aa3333'); return L; };
   // a piece's corners in the house's frame (one that is turned over: by the game's own reckoning of where it is drawn)
   const shp = new Map(), put3 = (p, S) => { const n = S.p.length, o = new Float32Array(n), cs = Math.cos(p.ry), sn = Math.sin(p.ry), kx = p.s[0] / S.sz[0], ky = p.s[1] / S.sz[1], kz = p.s[2] / S.sz[2], a = p.open || 0, hg = S.hinge, ca = Math.cos(a), sa = Math.sin(a);
