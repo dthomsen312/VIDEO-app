@@ -33,6 +33,12 @@ r("  roomsPut(c);\n  let t0=0; const pause=()=>slice&&performance.now()-MJOB.t0>
 r("else if(!p.pn&&(p.det||dims(p)<0.75||thin(p))) key='s'+p.t;","else if(!p.pn&&(p.det||p.g.userData.near||dims(p)<0.75||thin(p))) key='s'+p.t;")
 # a dormer's roof
 r("PSURF=isThatchC(rc0)?5:undefined; put(B,CGEO.prismN,x,y+1.0,zf,0,1.45,0.7,1.5,rc,HR); PSURF=undefined; for(const e of [-1,1]) put(B,gableGeo(0.6,1.45,0.7,0.012,0.98),","putRoof(B,put,roofPieces(ridgeRoof(1.2,1.2,0.7,{f:0.2,b:0.2,l:0.04,r:0.16,S:0.834,L:1.5}),straw,0.5),x,y+1.0,zf,-Math.PI/2,straw,rc,oak,HR); for(const e of [-1,1]) put(B,gableGeo(0.6,1.45,0.7,0.012,0.98),")
+# and its window: glass and a frame like the rest of the house has, where a flat blue board stood
+r("if(GEN>=9&&two&&!h.hall&&hv>0.45){ const nD=ow>6.5?2:1; for(let k=0;k<nD;k++){ const x=nD===1?(hv>0.7?-ow*0.18:ow*0.18):(k?ow*0.24:-ow*0.24), zf=od/4+0.25, y=wh+rh*0.32; put(B,box,x,y+0.45,zf,0,1.2,1.1,1.2,wc,HR); put(B,fb,x,y+0.5,zf+0.62,0,0.6,0.62,0.04,'#2c3a52',HR); put(B,fb,x,y+0.5,zf+0.63,0,0.7,0.06,0.05,bc,HR);","{ for(const {x,y,z:zf} of dormersOf(h)){ put(B,box,x,y+0.45,zf,0,1.2,1.1,1.2,wc,HR); loftWin(B,put,x,y+0.5,zf+0.6,bc,winLit(h,Math.min(3,h.fl)),HR);")
+r("for(let s=1;s<4;s++) if(W.up[s]) a(W.up[s],h.w/2+j,h.d/2+j,s); return L; }\n// is a pane of your own","for(let s=1;s<4;s++) if(W.up[s]) a(W.up[s],h.w/2+j,h.d/2+j,s); for(const o of dormersOf(h)) L.push({f:0,L:h.fl-1,loft:1,x:o.x,z:o.z+0.65,y:o.y+0.5,w:0.52,h:0.54}); return L; }\n// is a pane of your own")
+r("const T=o.L?h.hid+[0,0,0.12,0.2][o.L]:0, U=hidU.value;","const T=o.loft?h.hid+0.25:o.L?h.hid+[0,0,0.12,0.2][o.L]:0, U=hidU.value;")
+r("let lit=0; for(let L=0;L<h.fl;L++) if(winLit(h,L)) lit+=1<<L;","let lit=0; for(let L=0;L<Math.min(4,h.fl+1);L++) if(winLit(h,L)) lit+=1<<L;")   # (the loft too)
+r("if(vSurf>5.5&&vSurf<7.5){ float wk=","if(vSurf>5.5&&vSurf<7.5&&vRl.x<vRl.y){ float wk=")   # (over the eaves there is no room to be seen: the loft stays dark behind the leaded glass)
 # the underside of an eave over the street (signs hang clear of it): boards and rafters' feet
 r("const eaveUnder=(h,t)=>{ const u=Math.min(1,(h.d/2+t)/(0.575*(h.d+0.66))); return HOUSE_G-0.13+Math.min(h.d*0.55+0.4,4.6)*(Math.pow(1-u,1.32)-0.075*Math.pow(u,6)-0.04); };",
   "const eaveUnder=(h,t)=>HOUSE_G+Math.min(h.d*0.55+0.4,4.6)*roofProf((h.d/2+t)/((h.d+0.8)*0.575))*0.945-(isThatchC(roofColor(h,'#aa3333'))?ROOF_T.straw:ROOF_T.foot);")
@@ -49,6 +55,10 @@ r("put(B,box,0,py,-d/2-po/2,0,w+2*po,ph,t+po,c1,0);","const pt=t+po-0.03, pm=po-
 r("put(B,box,sx*(w/2+po/2),py,0,0,t+po,ph,d+2*po,c1,0);","put(B,box,sx*(w/2+pm),py,0,0,pt,ph,d-2*(pt-po),c1,0);")
 r("put(B,box,(a+b)/2,py,d/2+po/2,0,b-a,ph,t+po,c1,0); if(e-c2>0.3) put(B,box,(c2+e)/2,py,d/2+po/2,0,e-c2,ph,t+po,c1,0); } PK=0; }","put(B,box,(a+b)/2,py,d/2+pm,0,b-a,ph,pt,c1,0); if(e-c2>0.3) put(B,box,(c2+e)/2,py,d/2+pm,0,e-c2,ph,pt,c1,0); } PK=0; }")
 r("put(B,box,0,GEN>=8?-1.45:-1.2,0,0,w+0.35,2.9,d+0.35,'#8a857b');","put(B,box,0,GEN>=8?-1.45:-1.2,0,0,w+0.2,2.9,d+0.2,'#8a857b');")   # (its footing too, which shows on a slope)
+# a barracks is a house too: posts, plinth, frame and door posts (it has its own chimney further on)
+r("  if(!h.hall){\n    const stone=h.style==='stone'","  {\n    const stone=h.style==='stone'")
+r("    if((h.style==='plain'||h.style==='timber')&&!h.hall){\n","    if(h.style==='plain'||h.style==='timber'){\n")
+r("    { const cx=hearthX(h), cz=-od/2+0.75, c1=stone?","    if(!h.hall){ const cx=hearthX(h), cz=-od/2+0.75, c1=stone?")
 # the hood: on taller houses only (a low one's eaves cover its door), a lean-to on two braces under the floor above
 r("  const hv=hash2(Math.round(h.x*3),Math.round(h.z*3),901), fb=CGEO.fbox, hoodOn=!h.shop&&!(GEN>=9&&two&&hv<0.32&&h.style!=='jetty'&&D&&Math.abs(D.dx)<1.2+(D.dw+1.1)/2);","  const fb=CGEO.fbox;")
 r("  const wc=homeWall(h), bc=h.beamC, sc=h.shutC||'#5a7a4a',","  const hv=hash2(Math.round(h.x*3),Math.round(h.z*3),901), LN=leansOn(h), hoodOn=two&&!!D&&!h.shop&&!h.hall&&!(GEN>=9&&hv<0.32&&h.style!=='jetty'&&Math.abs(D.dx)<1.2+(D.dw+1.1)/2);\n  const wc=homeWall(h), bc=h.beamC, sc=h.shutC||'#5a7a4a',")
@@ -106,6 +116,9 @@ cut("    case 'shed': put(B,box,0,0.1,0,0,3.2,0.2,2.6,'#857c6e');","    case 'sc
 """)
 
 r("put(B,CGEO.prismO,0,2.32,0,Math.PI/2,1.7,0.95,3.3,'#6f6c69');","putRoof(B,put,roofPieces(ridgeRoof(2.62,0.5,0.8,{f:0.45,b:0.45,l:0.18,r:0.18}),false,0.7),0,2.34,0,0,false,'#6f6c69',OS.dark);")   # (a churchyard gate's little roof)
+# a town's trees are as broad as there is room for: their crowns stay out of the eaves of a low house and off the walls
+r("  const add=(x,z,w,ys,fr)=>{ const i=Math.round(x*5)","  const roomy=(x,z,w)=>{ let m=w; for(const h of c.houses||[]){ if(h.kind!=='house'||Math.abs(h.x-x)+Math.abs(h.z-z)>22) continue; const F=h.fl===1?roofFull(h):null, j=homeJet(h), cs=Math.cos(h.ry), sn=Math.sin(h.ry), dx=x-h.x, dz=z-h.z, lx=dx*cs-dz*sn, lz=dx*sn+dz*cs, W=h.w/2+j, D=h.d/2+j, ex=Math.max(lx-W-(F?F.r:0),-W-(F?F.l:0)-lx,0), ez=Math.max(lz-D-(F?F.f:0),-D-(F?F.b:0)-lz,0); m=Math.min(m,Math.max(w*0.6,Math.hypot(ex,ez)*0.95)); } return m; };\n  const add=(x,z,w,ys,fr)=>{ const i=Math.round(x*5)")
+r("o.s=w*(0.94+q*0.12)*(t===PALM?1.2:1)/(Math.max(","o.s=roomy(x,z,w*(0.94+q*0.12)*(t===PALM?1.2:1))/(Math.max(")
 # ---- 6: what grows in the window boxes (it was a bar of colour) ----
 r("put(B,box,o.c,o.b+0.01,d/2+0.2,0,o.w,0.12,0.16,h.flowerC); }\n  // a balcony","put(B,box,o.c,o.b-0.04,d/2+0.2,0,o.w+0.03,0.024,0.17,'#3b2c20'); const F=boxFlowers(o.w,Math.floor(hash2(Math.round(h.x*3),Math.round((h.z+o.c)*3),51)*4)); PSURF=0; put(B,F.leaf,o.c,o.b-0.035,d/2+0.2,0,1,1,1,'#5d7f3c'); put(B,F.a,o.c,o.b-0.035,d/2+0.2,0,1,1,1,h.flowerC); put(B,F.b,o.c,o.b-0.035,d/2+0.2,0,1,1,1,'#'+_rcA.set(h.flowerC).lerp(_rcB.set('#fff1dc'),0.45).getHexString()); PSURF=undefined; }\n  // a balcony")
 

@@ -12,6 +12,12 @@ const ROOF_T={tile:0.07,board:0.115,verge:0.26,foot:0.2,straw:0.315};   // down 
 const roofFull=h=>{ const j=homeJet(h)*2, d=h.d+j, w=h.w+j; return {f:0.075*d+0.46,b:0.075*d+0.46,l:0.538*(w+0.7)-w/2,r:h.wing&&h.fl===1?0.2:0.538*(w+0.7)-w/2,wo:0.45,wf:0.25,wb:0.2}; };
 const trimOf=(o,full)=>{ let t=TRIM.get(o); if(!t){ const c=cityOf(o.x,o.z,8); if(c&&(c.houses.includes(o)||(c.outsk||[]).includes(o))){ const G=roofTrims(c,null); while(!G.next().done){} } t=TRIM.get(o)||full(o); } return t; };
 function roofOf(h){ const t=trimOf(h,roofFull); const j=homeJet(h)*2, w=h.w+j, d=h.d+j, rh=h.fl===1?Math.min(d*0.55+0.4,4.6):d*0.55+0.4, R=ridgeRoof(w,d,rh,t); R.t=t; return R; }
+// the small windows in the front slope of a taller home's roof: where each one's little house stands, and the foot of its gable
+function dormersOf(h){ if(h._dm) return h._dm; const L=h._dm=[], hv=hash2(Math.round(h.x*3),Math.round(h.z*3),901); if(GEN<9||h.fl<2||h.hall||hv<=0.45) return L;
+  const j=homeJet(h)*2, ow=h.w+j, od=h.d+j, y=homeEaves(h)+(od*0.55+0.4)*0.32, z=od/4+0.25; for(const x of ow>6.5?[-ow*0.24,ow*0.24]:[hv>0.7?-ow*0.18:ow*0.18]) L.push({x,y,z}); return L; }
+// such a window, x, y its middle, z the face of its wall
+function loftWin(B,put,x,y,z,bc,lit,hid){ const fb=CGEO.fbox, at=(dx,dy,dz,sx,sy,sz)=>put(B,fb,x+dx,y+dy,z+dz,0,sx,sy,sz,bc,hid); PSURF=lit?6:7; PANE=true; put(B,fb,x,y,z+0.02,0,0.62,0.64,0.03,lit?'#3c4452':'#2c3038',hid); PANE=false; PSURF=undefined;
+  for(const s of [-1,1]) at(s*0.345,0,0.035,0.09,0.64,0.11); at(0,0.365,0.04,0.84,0.09,0.12); at(0,-0.365,0.065,0.88,0.09,0.17); at(0,0,0.03,0.04,0.64,0.05); }
 // the plane of a lean-to over a workshop wing: from the house's wall down to its outer eave, x from the house's middle
 const WING_TOP=2.9, WING_LOW=2.4, wingY=(W,x)=>WING_TOP-(WING_TOP-WING_LOW)*(x-W.x0)/(W.x1+0.5-W.x0);
 

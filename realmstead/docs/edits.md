@@ -1699,3 +1699,11 @@ of the code you are about to touch; add one for each new edits file.
   `furnTipped`). Pieces in the street are gathered by `goodsTick` (near and large ones first, with those that cast shadows; `p.fr` how far off each is drawn, squared) and are lit by the day, the clouds' shadows and the sky's
   colour: `out:1` puts 2 on each channel of their colour (`furnTint`), which `furnShader` reads as `fOut`. A shop's sign is the trade's own thing, carved large, on an iron arm (`SIGNS`, `signOn`): the old board of coloured
   blocks hung so high that the eave went through it; `eaveUnder` tells how high the eave's underside is, and a sign shrinks to leave 1.86 m to walk under. What dyes: a shape's corners marked 1 in `furn.bin` (`kind=1`).
+- **edits160** (nothing cuts through) and `parts/roofs.js`; the owner, 27 December: "I want to make sure that these things don't clip anymore … nothing really clips". A check looks at every pair of things in every town
+  (`tests/play/cutfind.mjs`); on the page before, 649 pairs passed through each other and every home's roof had a hole you could see through from the street. A roof was two open sheets; it is one thick closed shape now
+  (`roofCover`, `roofPieces`, `putRoof`): tiles or straw, boards and rafters' feet under the eaves, verge boards, lapped ridge tiles or a straw cap. How far its eaves reach is worked out for a whole town at once
+  (`roofTrims`, `trimOf`): an eave is cut short where a neighbour's roof, jetty or wing is near. `roofOf(h)` tells its measures, `roofOf(h).Y(x,z)` how high it is over the walls. A covering carries its own metres to the
+  surface shader (`roofLay`, `userData.wd`), so its rows run unbroken over every bend. `pentPieces` a lean-to (wings, door hoods), `hoodArms`, `openDoor`, `loftWin`/`dormersOf` the windows in a roof, `boxFlowers`,
+  `apseGeo` the cathedral's round end (outside the wall). One post a corner; no hood over a low house's door; windows, shutters and banners keep clear of doors, corners and eaves; the stone course at a wall's foot is 9 cm
+  proud, and what leans on a wall (`houseBy`, `leansOn`) is drawn clear of it with its bump where it was. A butt's pipe ends in a rain head and bends round a jetty. A town's trees fit their room (`roomy`). River foam's bare
+  squares are gone.

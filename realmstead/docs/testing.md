@@ -206,6 +206,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   every trade shows what one can tell it by, dyed where it is cloth; each piece lies on the board or another, or hangs from its cord by its own top, none floats, cuts or hangs over the edge; each shop's sign, the trade's own
   thing, under the eave and clear of roof, awning, door and wall, high enough to walk under; a workshop's things clear of its keeper; lit by the day in the street and by the room inside; drawn at 26 m, not at 70;
   gathered in under 1.2 ms), a minute, side by side with others.
+- Nothing cuts through: `cuts.test.mjs` (with `cutfind.mjs`: every part of every house, yard piece, lamp, stall and wall as triangles in the world, and which pairs of things pass through each other): a planted cut and
+  hole are found; no hole in a roof from forty places round it; how far roofs reach; hoods, corner posts, shutters and banners; no two things in the world cross but where they are joined (fences, quays, garden walls); a tree's
+  crown stays out of walls and roofs; what leans on a wall stands over its bump; no points without a picture. What is meant to join (a chimney in its roof, a dormer) is judged by eye.
 - Nothing lies level: `level.test.mjs` (with `levelfind.mjs`, the finder: every kind of house, stall, well, lamp, thing outside a town and town wall has no two faces in one plane to be seen; a wall has no hole from either side
   and stands where it stops you; the walk is drawn where your feet are; over a gate you stop against its stone; from a workshop wing's door to its bench) and `greatwall.test.mjs` (the wall round a realm: every joint closed at both
   faces, the battlement outside and holding you, no tree or rock in it on land old or new, gateways as wide as they look, a pillar at every end).

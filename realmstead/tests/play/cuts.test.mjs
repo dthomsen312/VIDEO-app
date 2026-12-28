@@ -92,7 +92,7 @@ test('a corner has one post, square with the walls; shutters, sills and flower b
   const r = await page.evaluate(() => {
     const CW = __CW, posts = [], shut = [], ban = []; let nb = 0; for (const h of CW.homes()) { const D = __E('houseDoor')(h), o = CW.house(h), W = h.w / 2, Z = h.d / 2, F = __E('homeWins')(h).front;
       const B = o.parts.map(p => { let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.V.length; i += 3) { const q = CW.loc(h, p.V[i], p.V[i + 2]), v = [q[0], p.V[i + 1] - h.y, q[1]]; for (let k = 0; k < 3; k++) { if (v[k] < a[k]) a[k] = v[k]; if (v[k] > b[k]) b[k] = v[k]; } } return { p, a, b, c: a.map((v, k) => (v + b[k]) / 2), s: a.map((v, k) => b[k] - v) }; });
-      if (!h.hall) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const L = B.filter(q => q.a[1] < 1 && q.s[1] > 1.8 && q.s[0] < 0.75 && q.s[2] < 0.75 && Math.hypot(q.c[0] - sx * W, q.c[2] - sz * Z) < 0.24); if (L.length !== 1 && !(h.wing && sx > 0) && !(h.ostair && sx < 0)) posts.push(CW.name(o) + ' corner ' + sx + ',' + sz + ': ' + L.length + ' posts'); }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const L = B.filter(q => q.a[1] < 1 && q.s[1] > 1.8 && q.s[0] < 0.75 && q.s[2] < 0.75 && Math.hypot(q.c[0] - sx * W, q.c[2] - sz * Z) < 0.24); if (L.length !== 1 && !(h.wing && sx > 0) && !(h.ostair && sx < 0)) posts.push(CW.name(o) + ' corner ' + sx + ',' + sz + ': ' + L.length + ' posts'); }
       if (D && !h.hall) { const J = B.filter(q => Math.abs(Math.abs(q.c[0] - D.dx) - D.dw / 2 - 0.094) < 0.02 && q.s[1] > D.dh - 0.1 && q.s[0] < 0.3 && q.b[2] > Z + 0.1); for (const q of B) { if (q.b[2] < Z + 0.03 || q.c[1] < 0.8 || q.c[1] > 2.4 || q.s[1] > 1.9 || J.includes(q) || !F.some(w => !w.door && !w.shop && Math.abs(q.c[0] - w.c) < w.w / 2 + 0.32 && q.s[0] < w.w + 0.6)) continue; for (const j of J) if (CW.parts(q.p, j.p)) { shut.push(CW.name(o) + ': ' + q.p.c + ' ' + q.s.map(v => v.toFixed(2))); break; } } }
       if (h._ban) { nb++; const e = CW.eaves(h), cl = B.filter(q => Math.abs(q.c[0] - h._ban.x) < 0.2 && q.b[2] > Z + 0.05 && q.a[1] > 1.6 && q.b[1] < 3.2 && q.s[0] < 0.2), rf = B.filter(q => q.s[0] > h.w && q.b[1] > e - 0.6); for (const q of cl) if (rf.some(t => CW.parts(q.p, t.p))) { ban.push(CW.name(o) + ': ' + q.p.c); break; } } }
     return { posts, shut: [...new Set(shut)], ban, nb }; });
@@ -106,6 +106,16 @@ test('no two things in the world pass through each other, but where they are joi
     for (const w of L) { const k = [w.A.k === 'out' ? w.A.n : w.A.k, w.B.k === 'out' ? w.B.n : w.B.k].sort().join('|'); if (joined.has(k) || k === 'wall|wgate') { n++; continue; } kinds[k] = (kinds[k] || 0) + 1; bad.push([w.r.len, CW.say(w)]); }
     return { n, kinds, bad: bad.sort((a, b) => b[0] - a[0]).map(b => b[1]) }; });
   assert.equal(r.bad.length, 0, JSON.stringify(r.kinds) + ' (' + r.n + ' joints left out) ' + some(r.bad, 20));
+});
+
+test('a tree\'s crown stands clear of walls and roofs', { timeout: 120000 }, async () => {
+  const r = await page.evaluate(() => { const E = __E, G = E('GEO'), M = new THREE.Matrix4(), v = new THREE.Vector3(), bad = []; let n = 0;
+    for (const c of realmstead.cities) { if (!c.houses) continue; const T = E('townTrees')(c); for (let i = 0; i < T.n; i++) { const k = T.K[i], g = G[k[0]]; if (!g || !k[1]) continue; n++; M.fromArray(T.M, i * 16); const p = g.attributes.position, tx = T.M[i * 16 + 12], tz = T.M[i * 16 + 14];
+      for (const h of c.houses) { if (h.kind !== 'house' || Math.hypot(h.x - tx, h.z - tz) > (h.w + h.d) / 2 + 5) continue; const cs = Math.cos(h.ry), sn = Math.sin(h.ry), W = h.w / 2 + E('homeJet')(h), D = h.d / 2 + E('homeJet')(h), top = E('homeEaves')(h), F = E('roofOf')(h); let q = 0;
+        for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j).applyMatrix4(M); const dx = v.x - h.x, dz = v.z - h.z, x = dx * cs - dz * sn, z = dx * sn + dz * cs, y = v.y - h.y - top; if (Math.abs(x) < W && Math.abs(z) < D && y < 0) q++; else if (x > -W - F.l && x < W + F.r && z > -D - F.b && z < D + F.f) { const s = F.Y(x, z); if (y < s && y > (Math.abs(x) < W && Math.abs(z) < D ? 0 : s - 0.12)) q++; } }
+        if (q) bad.push(k[0] + ' (' + tx.toFixed(1) + ',' + tz.toFixed(1) + ') in the house at (' + h.x.toFixed(1) + ',' + h.z.toFixed(1) + '): ' + q + ' of ' + p.count + ' points'); } } }
+    return { n, bad }; });
+  assert.ok(r.n > 200, r.n + ' trees'); assert.equal(r.bad.length, 0, 'of ' + r.n + ' trees ' + some(r.bad));
 });
 
 test('what stands by a wall still stands where it stops you', async () => {
