@@ -1,6 +1,6 @@
 // Soldiers who appear as someone comes near, made a few a frame (the owner, 20 December: "It's literally unplayable because it's
 // so choppy and so laggy ... It needs to play smooth as possible"). An army marching within 170 m of a player is made in sight
-// (`armyMaterialize`: up to 30 soldiers), a city's garrison as one comes within its reach and 130 m (`garrisonTick`: up to 22 at a
+// (`armyMaterialize`: up to 30 soldiers), a city's garrison as one comes within its reach and 130 m (`garrisonTick`: up to 48 at a
 // walled city), a fire's guards within 110 m (up to 8), and each soldier is a whole jointed figure (`spawnUnit`, `pplRig`,
 // `makeRig`): all of them were made in the one frame the army or the city came near.
 // Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then
@@ -108,17 +108,15 @@ test('a walled city\'s garrison is made a few a frame as you come near, each at 
     return { name: R.townName(c), R: c.R, posts: c.guardPosts.length, towers: c.wtowers.length, garr: c.garr ? c.garr.length : 0 }; });
   assert.ok(c0, 'a walled city of another realm');
   assert.equal(c0.garr, 0, 'no garrison while no one is near');
-  const r = await page.evaluate(`(${FRAMES})(400, () => window.__city.garr && window.__city.garr.length >= 22)`);
-  const out = await page.evaluate(() => { const c = window.__city, G = c.garr || [];
-    const posts = []; for (const gp of c.guardPosts) posts.push([gp.x, gp.z]);
-    for (const w of c.wtowers) { const L = Math.hypot(w.x - c.x, w.z - c.z) || 1, k = Math.min(0.9, w.r * 0.45); posts.push([w.x + (w.x - c.x) / L * k, w.z + (w.z - c.z) / L * k]); }
-    if (c.court) for (let i = 0; i < 4; i++) posts.push([c.court.x + (i - 1.5) * 2.2, c.court.z + 2.5]);
-    const off = G.map((m, i) => i < posts.length ? Math.hypot(m.post.x - posts[i][0], m.post.z - posts[i][1]) : 0);
-    return { garr: G.length, off: off.length ? Math.max(...off) : -1, archers: G.filter(m => m.archer).length, towerPosts: Math.max(0, Math.min(G.length, c.guardPosts.length + c.wtowers.length) - c.guardPosts.length) }; });
+  const r = await page.evaluate(`(${FRAMES})(400, () => window.__city.garr && window.__city.garr.length >= __E('garrShow')(40))`);
+  const out = await page.evaluate(() => { const c = window.__city, G = c.garr || [], want = __E('garrShow')(40);
+    // (edits166: posts on gates, towers, in the court and the streets, by turns round the town; more men out the more it keeps)
+    const posts = __E('garrPosts')(c), off = G.map(m => posts[m.gi] ? Math.hypot(m.post.x - posts[m.gi].x, m.post.z - posts[m.gi].z) : 99);
+    return { garr: G.length, want, off: off.length ? Math.max(...off) : -1, twice: G.length - new Set(G.map(m => m.gi)).size, archers: G.filter(m => m.archer).length, towerPosts: G.filter(m => posts[m.gi] && posts[m.gi].perch !== undefined).length }; });
   const st = stats(r.per);
   console.log(JSON.stringify({ ...c0, ...st, ...out, frames: r.frames }));
-  assert.equal(out.garr, 22, 'the whole garrison of 22 made');
-  assert.ok(out.off >= 0 && out.off < 0.01, 'each at its post, in the order made at once: ' + out.off);
+  assert.ok(out.want > 22 && out.garr === out.want, 'the whole garrison made: ' + out.garr + ' of ' + out.want);
+  assert.ok(out.off >= 0 && out.off < 0.01 && out.twice === 0, 'each at a post of their own: ' + out.off + ', shared ' + out.twice);
   assert.equal(out.archers, out.towerPosts, 'an archer on each wall tower\'s post');
   assert.ok(st.last - st.first <= 40, 'the whole garrison made within 40 frames of its first: ' + JSON.stringify(st));
   assert.ok(st.slowest[0] < 4, 'no frame spends 4 ms making soldiers: ' + JSON.stringify(st.slowest));
