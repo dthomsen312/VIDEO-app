@@ -55,25 +55,30 @@ r("  else if(vSurf<4.5){\n    // (edits145) a stack of brick","  else if(vSurf<3
 r("  else c=tinted(a,L,col*col,keep)*(0.8+0.4*mac);\n","""  else if(vSurf>3.5&&vSurf<3.9){ // (cloth: its threads, and where sun and rain have been at it)
     c=mix(col*col,tinted(a,16.0,col*col,0.0),0.55)*(0.9+0.2*mac)*(0.95+0.1*vnz(uv*vec2(5.0,0.8)+3.0)); }
   else if(vSurf>1.44&&vSurf<1.5){ // (one stone: darker where the wet runs, and lichen on it in rounds)
-    c=tinted(a,10.0,col*col,keep)*(0.74+0.32*mac+0.2*vnz(uv*3.3+2.0)); float li=smoothstep(0.60,0.66,vnz(uv*7.0+70.0)*0.62+vnz(uv*19.0+3.0)*0.2+vnz(uv*1.6+9.0)*0.24), ru=smoothstep(0.5,0.85,vnz(vec2(uv.x*9.0,uv.y*0.7+5.0)));
-    c*=1.0-0.22*ru; c=mix(c,mix(vec3(0.30,0.29,0.21),vec3(0.36,0.27,0.10),step(0.62,vnz(uv*2.0+40.0))),li*0.55*(1.0-smoothstep(0.02,0.08,px))); }
+    // (by the place itself, not by the side a face looks to: a carved thing has no sides) and what rain never washes is dark
+    vec3 wq=vClayP; c=mix(col*col,tinted(a,10.0,col*col,keep),0.45)*(0.86+0.14*mac+0.12*vnz(wq.xz*3.1+wq.y*1.7+2.0))*(1.0-0.1*smoothstep(0.45,0.9,vnz(vec2((wq.x+wq.z*0.7)*8.0,wq.y*0.6+5.0))))*mix(0.74,1.0,smoothstep(-0.8,0.2,g.y));
+    float li=smoothstep(0.64,0.74,vnz(wq.xz*6.0+vec2(wq.y*3.7,-wq.y*2.9)+70.0)*0.7+vnz(wq.xz*17.0+wq.y*11.0)*0.3); c=mix(c,vec3(0.24,0.23,0.16),li*0.3*(1.0-smoothstep(0.02,0.08,px))); }
   else c=tinted(a,L,col*col,keep)*(0.8+0.4*mac);
 """)
 
 # ---- 3: the things themselves (yard.js) ----
 r("function outskirtParts(o,B,put,fc){\n",rd('yard.js')+"function outskirtParts(o,B,put,fc){\n  if(yardParts(o,B,put,fc)) return;\n")
 
-# ---- 4: the mill's sails turn; statues are cut again once the people's and animals' art is there; a yew is a tree of the forest's, dark and broad;
-#         fruit hangs in its own tree however small the walls keep it ----
+# ---- 4: the mill's sails turn; statues are cut again once the people's and animals' art is there; a yew is a tree of the forest's, dark and broad ----
 r("function cityDetailTick(dt){\n","function cityDetailTick(dt){\n  millsTick(dt); statuesTick(dt);\n")
-cut("  // (each as broad as there is room for, its crown clear of the walls: w is half its breadth)\n","  const add=(x,z,w,ys,fr)=>{","  const roomy=(x,z,w)=>crownRoom(c,x,z,w);\n")
-r("function townTrees(c){\n","""// how broad a tree in a town may be at (x, z), half its breadth: as broad as w where there is room for it, its crown clear of the walls
-function crownRoom(c,x,z,w){ let m=w; for(const h of c.houses||[]){ if(h.kind!=='house'||Math.abs(h.x-x)+Math.abs(h.z-z)>22) continue; const F=h.fl===1?roofFull(h):null, j=homeJet(h), cs=Math.cos(h.ry), sn=Math.sin(h.ry), dx=x-h.x, dz=z-h.z, lx=dx*cs-dz*sn, lz=dx*sn+dz*cs, W=h.w/2+j, D=h.d/2+j, ex=Math.max(lx-W-(F?F.r:0),-W-(F?F.l:0)-lx,0), ez=Math.max(lz-D-(F?F.f:0),-D-(F?F.b:0)-lz,0); m=Math.min(m,Math.max(w*0.6,Math.hypot(ex,ez)*0.95)); } return m; }
-function townTrees(c){
-""")
+r("function townTrees(c){\n","const YEW_C=new THREE.Color(0.42,0.56,0.5);\nfunction townTrees(c){\n")
 r("  const add=(x,z,w,ys,fr)=>{ const i=Math.round(x*5)","  const add=(x,z,w,ys,fr,yew)=>{ const i=Math.round(x*5)")
 r("lj:hash2(i,j,89)-0.5}, g=GEO[meshKey(o)]; if(!g.boundingBox) g.computeBoundingBox();\n","lj:hash2(i,j,89)-0.5}, g=GEO[meshKey(o)]; if(yew) o.yew=1; if(!g.boundingBox) g.computeBoundingBox();\n")
 r("  for(const o of b) if(o.t==='tree') add(o.x,o.z,1.15*(o.s||1),1.05,true);\n","  for(const o of b) if(o.t==='tree') add(o.x,o.z,1.15*(o.s||1),1.05,true); else if(o.t==='yew') add(o.x,o.z,2.0,0.92,true,true);\n")
-r("else tmpC.copy(CROWN_C[o.t]); C[i*3]=tmpC.r; C[i*3+1]=tmpC.g; C[i*3+2]=tmpC.b; K.push([meshKey(o),trunkKey(o)]); });\n  T={a:c.decor","else tmpC.copy(CROWN_C[o.t]); if(o.yew) tmpC.multiply(YEW_C); C[i*3]=tmpC.r; C[i*3+1]=tmpC.g; C[i*3+2]=tmpC.b; K.push([meshKey(o),trunkKey(o)]); });\n  T={a:c.decor")
-r("function crownRoom(c,x,z,w){","const YEW_C=new THREE.Color(0.42,0.56,0.5);\nfunction crownRoom(c,x,z,w){")
-r("      const e=0.483*s*(0.94+hash2(Math.round(o.x*5),Math.round(o.z*5),77)*0.12);\n","      const w0=1.15*s*(0.94+hash2(Math.round(o.x*5),Math.round(o.z*5),77)*0.12), tc=cityOf(o.x,o.z,40), e=0.42*(tc?crownRoom(tc,o.x,o.z,w0):w0);\n")
+r("else tmpC.copy(CROWN_C[o.t]); C[i*3]=tmpC.r; C[i*3+1]=tmpC.g; C[i*3+2]=tmpC.b; K.push([meshKey(o),trunkKey(o)]); });\n  T={a:c.decor","else tmpC.copy(CROWN_C[o.t]); if(o.yew) tmpC.multiply(YEW_C); C[i*3]=tmpC.r; C[i*3+1]=tmpC.g; C[i*3+2]=tmpC.b; K.push([meshKey(o),trunkKey(o)]); });\n  T={at:new Map(L.flatMap((o,i)=>o.key?[]:[[o.x+','+o.z,i]])),a:c.decor")
+
+# ---- 5: fruit hangs from the leaves of its own tree, whatever size the walls keep it (it was set round a crown of one size and hung in the air) ----
+cut("    case 'tree': { const s=o.s||1, fr=","    case 'fence': {","    case 'tree': fruitOn(o,put,['#b8392b','#e0b13a','#7a3a6a'][o.f||0]); break;\n")
+
+# ---- 6: the low things have squares of their own (60 m, seen to 130 m), and those near you cast shadows: they stood on the grass as if pasted there ----
+r("if(OUTSK_LOW.has(o.t)) for(let q=n1;q<P.length;q++) P[q].det=2;","if(OUTSK_LOW.has(o.t)) for(let q=n1;q<P.length;q++) P[q].det=3;")
+r("const OUTSK_LOW=new Set(['fence',","const OUTSK_LOW=new Set(['woodpile','fence',")
+r("    if(p.det===2) key='m'+p.t; else if(","    if(p.det===3&&!p.g.userData.near){ const ti=Math.floor(p.t/1000), tj=p.t-ti*1000; key='y'+((ti-((ti-50)&1))*1000+tj-((tj-50)&1)); } else if(p.det===2) key='m'+p.t; else if(")
+r("    if(key[0]==='s'||key[0]==='m'){ m.castShadow=false; const t=+key.slice(1),","    if(key[0]==='s'||key[0]==='m'||key[0]==='y'){ const yd=key[0]==='y', hf=yd?1:0.5; m.userData.sh=yd; m.castShadow=false; const t=+key.slice(1),")
+r("m.userData.dr=key[0]==='m'?115:58; m.userData.cx=c.x+(ti-50+0.5)*TS; m.userData.cz=c.z+(tj-50+0.5)*TS;","m.userData.dr=yd?130:key[0]==='m'?115:58; m.userData.cx=c.x+(ti-50+hf)*TS; m.userData.cz=c.z+(tj-50+hf)*TS;")
+r("d=far?1e9:Math.hypot(m.userData.cx-cx,m.userData.cz-cz);\n","d=far?1e9:Math.hypot(m.userData.cx-cx,m.userData.cz-cz); if(m.userData.sh){ const on=d<95; if(m.castShadow!==on) m.castShadow=on; }\n")

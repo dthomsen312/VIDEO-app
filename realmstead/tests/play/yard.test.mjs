@@ -31,6 +31,7 @@ before(async () => {
   await waitReady(page);
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, SEED);
   for (let i = 0; i < 240; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden && __E('ART').ready))) break; await sleep(250); }
+  for (let i = 0; i < 240; i++) { if (await page.evaluate(() => { __pump(1); return !!(__E('CROWD').ok && __E('BEASTS').ready); })) break; await sleep(250); }   // (the statues are cut from the people and the animals)
   await page.evaluate(CUTS);
   await page.evaluate(() => {
     const R = realmstead, Y = window.__Y = {}; R.INTRO.on = false;
@@ -83,9 +84,9 @@ test('a cart stands on its wheels and its shafts, and you see through its wheels
 
 test('hay, stones and pillars stand in their ground all round, on a slope too', { timeout: 200000 }, async () => {
   const r = await page.evaluate(() => {
-    const out = { n: 0, bad: [] }; for (const t of ['hay', 'stone', 'tomb', 'gwall', 'fence', 'mill']) for (const { o, d } of __Y.all(t)) { out.n++; const M = new Array(8).fill(9); let cx = o.x, cz = o.z;
-      if (t === 'fence') { let lo = 9; __Y.pts(d, (x, y, z) => { lo = Math.min(lo, y - realmstead.groundAt(x, z)); }); if (lo > 0.02 && d.parts.some(p => p.bx[4] - p.bx[1] > 0.9)) out.bad.push([t, Math.round(o.x), Math.round(o.z), +lo.toFixed(2)]); continue; }
-      __Y.pts(d, (x, y, z) => { const k = Math.floor((Math.atan2(z - cz, x - cx) / 6.2832 + 1) * 8) % 8; if (Math.hypot(x - cx, z - cz) > 0.05) M[k] = Math.min(M[k], y - realmstead.groundAt(x, z)); }); const w = Math.max(...M.filter(v => v < 9)); if (w > 0.03 && out.bad.length < 10) out.bad.push([t, Math.round(o.x), Math.round(o.z), +w.toFixed(2)]); }
+    const out = { n: 0, bad: [] }; for (const t of ['hay', 'stone', 'gwall', 'fence', 'mill', 'statue', 'stable', 'lych', 'quintain', 'dummy', 'butt', 'rack', 'tent', 'stand']) for (const { o, d } of __Y.all(t)) { out.n++; let low = 1e9, w = -9;
+      __Y.pts(d, (x, y, z) => { if (y < low) low = y; }); if (['quintain', 'dummy', 'rack', 'fence', 'butt', 'tent', 'lych'].includes(t)) { w = 9; __Y.pts(d, (x, y, z) => { w = Math.min(w, y - realmstead.groundAt(x, z)); }); if (t === 'fence' && !d.parts.some(p => p.bx[4] - p.bx[1] > 0.9)) continue; }   // (these stand on feet: the lowest of them)
+      else __Y.pts(d, (x, y, z) => { if (y < low + 0.05) w = Math.max(w, y - realmstead.groundAt(x, z)); }); if (w > 0.03 && out.bad.length < 10) out.bad.push([t, Math.round(o.x), Math.round(o.z), +w.toFixed(2)]); }
     return out;
   });
   assert.ok(r.n > 60, 'looked at ' + r.n);
@@ -97,8 +98,8 @@ test('what stops you round a town is where you see it', { timeout: 200000 }, asy
     const R = realmstead, colHit = __E('colHit'), out = { n: 0, bad: {} };
     for (const c of R.cities) for (const o of c.outsk || []) { if (!['hay', 'cart', 'trough', 'butt', 'dummy', 'stone', 'tomb', 'tent', 'mill', 'stable', 'gwall', 'fence', 'yew', 'statue', 'scarecrow', 'stand', 'maypole', 'rack', 'quintain'].includes(o.t)) continue; const g = __Y.g(o), C = c.cols.filter(w => Math.hypot(w.x - o.x, w.z - o.z) < (w.r || Math.hypot(w.hx || 0, w.hz || 0)) + 8), d = __CW.out(o); if (!C.length) continue; out.n++; let far = 0;
       // the farthest it stands out of its bump between your knee and your chest (a cart's shafts and what hangs over you left out)
-      __Y.pts(d, (x, y, z) => { const h = y - g; if (h < 0.35 || h > 1.3) return; if (o.t === 'cart') { const cs = Math.cos(o.ry), sn = Math.sin(o.ry), lx = (x - o.x) * cs - (z - o.z) * sn; if (lx > 1.2) return; } let k = 0; while (k < 1.2 && !C.some(w => colHit(w, x, z, k))) k += 0.05; if (k > far) far = k; });
-      if (far > 0.4) out.bad[o.t] = Math.max(out.bad[o.t] || 0, +far.toFixed(2)); }
+      __Y.pts(d, (x, y, z, p) => { const h = y - g; if (h < 0.35 || h > 1.3) return; if (o.t === 'cart') { const cs = Math.cos(o.ry), sn = Math.sin(o.ry), lx = (x - o.x) * cs - (z - o.z) * sn; if (lx > 1.2) return; } let k = 0; while (k < 1.2 && !C.some(w => colHit(w, x, z, k))) k += 0.05; if (k > far) { far = k; at = d.parts.indexOf(p) + ' at ' + h.toFixed(2); } });
+      if (far > 0.4 && !(out.bad[o.t] && out.bad[o.t][0] >= far)) out.bad[o.t] = [+far.toFixed(2), 'part ' + at]; }
     return out;
   });
   assert.ok(r.n > 100, 'looked at ' + r.n);
@@ -108,6 +109,55 @@ test('what stops you round a town is where you see it', { timeout: 200000 }, asy
 test('a bench is as high as you sit', { timeout: 200000 }, async () => {
   const r = await page.evaluate(() => { const L = __Y.all('bench'), out = { n: L.length, tops: new Set() }; for (const { o, d } of L) { const top = Math.max(...d.parts.map(p => p.bx[4])); out.tops.add(+(top - __Y.g(o)).toFixed(2)); } return { n: out.n, tops: [...out.tops] }; });
   assert.ok(r.n > 10, 'benches ' + r.n); assert.deepEqual(r.tops, [0.46], 'the height of their seats');
+});
+
+test('a statue is a figure cut in stone, on its foot; a town drawn before the figures came is drawn again', { timeout: 200000 }, async () => {
+  const r = await page.evaluate(() => {
+    const L = __Y.all('statue'), out = { n: L.length, kinds: {}, bad: [] };
+    for (let k = 0; k < 8; k++) { const o = L[0].o, d = __CW.out({ ...o, k }), g = __Y.g(o), top = Math.max(...d.parts.map(p => p.bx[4])) - g, fig = d.parts.map(p => p.g.attributes.position.count).sort((a, b) => b - a)[0]; let foot = 9; for (const p of d.parts) if (p.g.attributes.position.count === fig) foot = p.bx[1] - g;
+      out.kinds[k] = [fig, +top.toFixed(2), +foot.toFixed(2)]; if (k !== 5 && (fig < 900 || top < 3 || top > 6.6 || Math.abs(foot - 1.95) > 0.06)) out.bad.push(k); }
+    // the art not there yet: blocks, and the town is down to be drawn again
+    const C = __E('CROWD'), W = __E('YWAIT'), was = C.ok, c = L[0].c; W.clear(); C.ok = false; const old = __CW.out({ ...L[0].o, k: 0 }).parts.length; out.wait = W.has(c); C.ok = was; out.old = old;
+    __townsAll(); const J = __E('meshJobs'); J.delete(c); __E('(()=>{ ywT=0; })()'); __E('statuesTick')(0.1); out.again = J.has(c) || !!c._mjob; out.left = W.size; __E('townStop')(c); __E('townNow')(c);
+    return out;
+  });
+  assert.deepEqual(r.bad, [], 'statues that are no figure (corners, top, feet): ' + J(r.kinds));
+  assert.ok(r.wait && r.old > 5 && r.again && r.left === 0, 'before the art has come ' + J([r.wait, r.old, r.again, r.left]));
+});
+
+test("the mill's sails turn, clear of its tower and of your head", { timeout: 200000 }, async () => {
+  const r = await page.evaluate(() => {
+    __townsAll(); __pump(3); __E('(()=>{ MILL.t=0; })()'); __pump(2); const M = __E('MILL'), L = __Y.all('mill'), out = { mills: L.length, on: M.on.size };
+    if (!M.on.size) return out; const [o, G] = [...M.on][0], m = G.userData.sails, a = m.rotation.z; __pump(60, 16.7); out.turned = Math.abs(m.rotation.z - a); G.updateMatrixWorld(true);
+    const P = m.geometry.attributes.position, v = new THREE.Vector3(); let low = 9, gap = 9; const cap = [[2.03, 7.05], [2.03, 7.27], [1.94, 7.56], [1.7, 8.02], [1.32, 8.55], [0.86, 9.05], [0.4, 9.42], [0.02, 9.6]]; for (let q = 0; q < 8; q++) { m.rotation.z = q * 0.19635; G.updateMatrixWorld(true); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); low = Math.min(low, v.y - realmstead.groundAt(v.x, v.z)); const y = v.y - __Y.g(o), r = Math.hypot(v.x - o.x, v.z - o.z); if (y < 7.05) gap = Math.min(gap, r - (y < 3 ? 2.09 - 0.0682 * (y - 0.8) : 1.94 - 0.0718 * (y - 3))); else if (Math.hypot(P.getX(i), P.getY(i)) > 0.6) { let R = 0; for (let j = 0; j + 1 < cap.length; j++) if (y >= cap[j][1] && y < cap[j + 1][1]) R = Math.max(cap[j][0], cap[j + 1][0]); gap = Math.min(gap, r - R); } } } out.low = +low.toFixed(2); out.gap = +gap.toFixed(2);
+    return out;
+  });
+  assert.ok(r.mills > 0 && r.on === r.mills, 'mills with sails ' + J(r)); assert.ok(r.turned > 0.2, 'turned in a second ' + J(r)); assert.ok(r.low > 1.5, 'lowest reach over the ground ' + J(r)); assert.ok(r.gap > 0.08, 'clear of the tower and its cap ' + J(r));
+});
+
+test('low things near you cast a shadow; far off they cast none', { timeout: 200000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, { o, c } = __Y.all('cart')[0]; const out = {}, go = d => { P.x = o.x + d; P.z = o.z + 1.5; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vy = P.vz = 0; Object.assign(P, { peakY: P.y, lpx: undefined }); Object.assign(R.cam, { dist: 6, pitch: 0.3 }); __pump(60, 16.7); };
+    const mesh = () => { let best = null, bd = 1e9; const cx = o.cx === undefined ? o.x : o.cx, cz = o.cz === undefined ? o.z : o.cz; for (const m of c.mesh.children) if (m.userData.key[0] === 'y') { const d = Math.hypot(m.userData.cx - cx, m.userData.cz - cz); if (d < bd) { bd = d; best = m; } } return best; };
+    go(2); __townsAll(); const m = mesh(); out.has = !!m; if (!m) return out; __pump(60, 16.7); const now = mesh(); out.near = [now.visible, now.castShadow]; go(100); out.far = [mesh().castShadow]; return out;
+  });
+  assert.ok(r.has, 'low things have squares of their own'); assert.deepEqual(r.near, [true, true], 'near'); assert.deepEqual(r.far, [false], 'a hundred metres off');
+});
+
+test("fruit hangs in its own tree's crown", { timeout: 200000 }, async () => {
+  const r = await page.evaluate(() => {
+    const out = { trees: 0, fruit: 0, off: 0, bad: [] }, v = new THREE.Vector3(), M = new THREE.Matrix4(), GEO = __E('GEO');
+    for (const c of realmstead.cities) { const L = (c.outsk || []).filter(o => o.t === 'tree'); if (!L.length) continue; const T = __E('townTrees')(c);
+      for (const o of L) { let i = -1; for (let j = 0; j < T.n; j++) if (T.K[j][1] && Math.hypot(T.M[j * 16 + 12] - o.x, T.M[j * 16 + 14] - o.z) < 0.02) i = j; if (i < 0) continue; out.trees++; M.fromArray(T.M, i * 16); const A = GEO[T.K[i][0]].attributes.position, C = []; for (let k = 0; k < A.count; k++) { v.fromBufferAttribute(A, k).applyMatrix4(M); C.push([v.x - o.x, v.y, v.z - o.z]); }
+        for (const p of __CW.out(o).parts) { const b = p.bx, x = (b[0] + b[3]) / 2 - o.x, y = (b[1] + b[4]) / 2, z = (b[2] + b[5]) / 2 - o.z, r = Math.hypot(x, z); out.fruit++; let R = 0; for (const q of C) if (Math.abs(q[1] - y) < 0.3) { const l = Math.hypot(q[0], q[2]); if ((q[0] * x + q[2] * z) > 0.8 * l * r && l > R) R = l; } if (r > R + 0.07) { out.off++; if (out.bad.length < 6) out.bad.push([Math.round(o.x), Math.round(o.z), +r.toFixed(2), +R.toFixed(2)]); } } } }
+    return out;
+  });
+  assert.ok(r.trees > 40 && r.fruit > 200, 'fruit trees ' + J(r)); assert.ok(r.off < r.fruit * 0.02, 'fruit outside its crown (tree, how far out, the crown there) ' + J(r));
+});
+
+test('things no town of this world has are whole too: a maypole, a chest tomb', { timeout: 200000 }, async () => {
+  const r = await page.evaluate(() => { const { o } = __Y.all('stone')[0], g = __Y.g(o), out = {}; for (const [t, x] of [['maypole', {}], ['tomb', { hx: 1.2, hz: 0.6 }]]) { const d = __CW.out({ t, x: o.x, z: o.z, ry: 0.3, k: 0, cx: o.cx, cz: o.cz, ...x }), b = d.parts.reduce((m, p) => [0, 1, 2].map(i => Math.min(m[i], p.bx[i])).concat([3, 4, 5].map(i => Math.max(m[i], p.bx[i]))), [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); const G = __E('CGEO'); out[t] = { parts: d.parts.length, low: +(b[1] - g).toFixed(2), top: +(b[4] - g).toFixed(2), wide: +Math.max(b[3] - b[0], b[5] - b[2]).toFixed(2), plain: d.parts.filter(p => p.g === G.box || p.g === G.cyl || p.g === G.cyl8 || p.g === G.cone).length }; } return out; });
+  assert.ok(r.maypole.parts > 5 && r.maypole.low < 0 && r.maypole.top > 6.9 && r.maypole.top < 7.6 && r.maypole.plain === 0, 'maypole ' + J(r.maypole)); assert.ok(r.tomb.parts > 1 && r.tomb.low < 0 && r.tomb.top > 0.7 && r.tomb.top < 1.4 && r.tomb.plain === 0, 'tomb ' + J(r.tomb));
 });
 
 test('no page errors', () => { assert.deepEqual(errors, []); });
