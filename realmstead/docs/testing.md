@@ -215,6 +215,10 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Towers and walls you can climb: `towers.test.mjs` (looks from the walk, the towers' rooms, their decks and the ground: nothing is seen through from behind; a ladder in every tower and, beside each wall tower with no stair near, one
   from the ground; you climb from the ground to a tower's top, walk round it and climb down again, and do not fall by the hatch or the rail's gap; nothing stands in a tower's room; the inner course and the rail run on into
   the towers; no peaks on walls or castles, a flag over every tower, cloths outside the walls only; a stretch broken in a siege lets you and a soldier through; a corner's bastion is part of the walk).
+- Rivers through towns: `quays.test.mjs` (the land drawn under a town's wall is the river's bed and more than 40% of looks along the river come through; iron bars across every arch at four heights, no gap wider than 0.34 m; the quays reach the bridge
+  under the wall, which lies along the wall, and you walk it from bank to bank; steps end on a landing, dry, no bare rock in their cut, you step off it into the water and climb out onto it again; a chain along the whole edge, each end at a post;
+  chains hold a walker and a soldier, a running jump clears them; nothing seen from behind at the gates, stairs and bridges; no white line where the water meets stone, the stone wet just over it). About 6 minutes. `river.test.mjs` swims at every
+  landing and at the steps' stone.
 - The picture (each reads drawn frames; the walking one takes some eight minutes, at most two such at once): `node --test
   --test-concurrency=1 tests/play/sharp.test.mjs` (a still view drawn at a quarter of the pixels nearer the whole picture, and with
   more of its edges, than the browser's stretching of it; a villager and you walking over grass whole, not see-through, and with no

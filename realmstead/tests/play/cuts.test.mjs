@@ -102,7 +102,7 @@ test('a corner has one post, square with the walls; shutters, sills and flower b
 
 test('no two things in the world pass through each other, but where they are joined', { timeout: 300000 }, async () => {
   const r = await page.evaluate(() => {
-    const CW = __CW, joined = new Set(['quay|quay', 'bridge|quay', 'fence|fence', 'gwall|gwall', 'tilt|tilt']), L = CW.world(), bad = [], kinds = {}; let n = 0;
+    const CW = __CW, joined = new Set(['quay|quay', 'bridge|quay', 'quay|wgate', 'fence|fence', 'gwall|gwall', 'tilt|tilt']), L = CW.world(), bad = [], kinds = {}; let n = 0;
     for (const w of L) { const k = [w.A.k === 'out' ? w.A.n : w.A.k, w.B.k === 'out' ? w.B.n : w.B.k].sort().join('|'); if (joined.has(k) || k === 'wall|wgate') { n++; continue; } kinds[k] = (kinds[k] || 0) + 1; bad.push([w.r.len, CW.say(w)]); }
     return { n, kinds, bad: bad.sort((a, b) => b[0] - a[0]).map(b => b[1]) }; });
   assert.equal(r.bad.length, 0, JSON.stringify(r.kinds) + ' (' + r.n + ' joints left out) ' + some(r.bad, 20));

@@ -234,32 +234,29 @@ test('a player walks across a river town\'s bridge, middle or edge, without drop
 
 test('a swimmer climbs out of the river by the stairs in the quay', { timeout: 600000 }, async () => {
   const r = await page.evaluate(() => {
-    const R = realmstead, P = R.player, c = R.cities.find(c => c.rv24), out = [];
-    for (const q of c.ramps.filter(q => q.qs)) {
-      const up = Math.sign(q.y1 - q.y0), cs = Math.cos(q.rot), sn = Math.sin(q.rot), lx = -up * (q.hx - 0.7);
-      P.x = q.x + lx * cs; P.z = q.z - lx * sn; P.y = -0.2; P.vx = P.vz = P.vy = 0; P.hp = 100; P.food = 100;
-      const yaw = Math.atan2(up * cs, -up * sn); R.step(2, 1 / 30); R.keys.KeyW = true;
-      for (let i = 0; i < 150 && P.y < c.h - 0.2; i++) { R.cam.yaw = yaw; R.step(1, 1 / 30); }
-      for (let i = 0; i < 15; i++) { R.cam.yaw = yaw; R.step(1, 1 / 30); }
-      R.keys.KeyW = false; R.step(10, 1 / 30);
-      out.push(+(P.y - c.h).toFixed(2));
+    const R = realmstead, P = R.player, c = R.cities.find(c => c.rv24), out = [], Q = c.ramps.filter(q => q.qs);
+    const to = (x, z, n, done) => { for (let i = 0; i < n && !(done ? done() : Math.hypot(x - P.x, z - P.z) < 0.4); i++) { R.cam.yaw = Math.atan2(x - P.x, z - P.z); R.step(1, 1 / 30); } };
+    for (const q of Q.filter(q => q.land)) {   // (each ends on a landing over the water: swum at from the river, then its steps, to the quay)
+      const f = Q.filter(o => !o.land).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0], cs = Math.cos(q.rot), sn = Math.sin(q.rot), w = q.ws * (q.hz + 3), up = Math.sign(f.y1 - f.y0), h = f.hx + 1.2;
+      P.x = q.x + w * sn; P.z = q.z + w * cs; P.y = -1.05; P.vx = P.vz = P.vy = 0; P.hp = 100; P.food = 100; R.step(2, 1 / 30); R.keys.KeyW = true;
+      to(q.x, q.z, 150); const on = P.y; to(f.x + up * h * cs, f.z - up * h * sn, 200); R.keys.KeyW = false; R.step(10, 1 / 30);
+      out.push({ on: +on.toFixed(2), end: +(P.y - c.h).toFixed(2) });
     }
     return out;
   });
   assert.ok(r.length >= 2, 'only ' + r.length + ' river stairs to try');
-  r.forEach((dy, i) => assert.ok(dy > -0.3, `stair ${i}: the swimmer ended ${dy} m below the quay`));
+  r.forEach((q, i) => { assert.ok(q.on > 0 && q.on < 0.6, `stair ${i}: a swimmer making for the landing stood ${q.on} m over the water`); assert.ok(q.end > -0.3, `stair ${i}: the swimmer ended ${q.end} m below the quay`); });
   assert.deepEqual(errors, []);
 });
 
 
-// (the owner, 18 Dec: "the steps in the rivers don't work") a swimmer meets a river stair from the open water: they
-// cannot swim into its stone, and where its steps go down under the water they can get onto it and climb out
-const stairSide = (c, v, q) => { const PP = (x, z) => (x - c.x) * v.nx + (z - c.z) * v.nz - v.p0, sn = Math.sin(q.rot), cs = Math.cos(q.rot); return Math.abs(PP(q.x + sn, q.z + cs)) < Math.abs(PP(q.x, q.z)) ? 1 : -1; };
-test('a swimmer cannot swim into a river stair\'s stone, and climbs out where its steps go under the water', { timeout: 600000 }, async () => {
-  const r = await page.evaluate(src => {
-    const stairSide = eval(src), R = realmstead, P = R.player, c = R.cities.find(c => c.rv24), v = c.rv24, out = [], climb = [];
+// (the owner, 18 Dec: "the steps in the rivers don't work") a swimmer meets a river stair from the open water: they cannot swim into
+// its stone, neither the steps' nor the landing's
+test('a swimmer cannot swim into a river stair\'s stone', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, c = R.cities.find(c => c.rv24), out = [];
     for (const q of c.ramps.filter(q => q.qs)) {
-      const cs = Math.cos(q.rot), sn = Math.sin(q.rot), ws = stairSide(c, v, q), up = Math.sign(q.y1 - q.y0);
+      const cs = Math.cos(q.rot), sn = Math.sin(q.rot), ws = q.ws;
       const hAt = X => q.y0 + (q.y1 - q.y0) * (X + q.hx) / (2 * q.hx), put = (lx, lz) => { P.x = q.x + lx * cs + lz * sn; P.z = q.z - lx * sn + lz * cs; };
       const inStone = () => { const dx = P.x - q.x, dz = P.z - q.z, X = dx * cs - dz * sn, Z = dx * sn + dz * cs; return Math.abs(X) < q.hx - 0.05 && Math.abs(Z) < q.hz - 0.05 && P.y < hAt(X) - 0.3; };
       // straight at it, opposite five points along it
@@ -267,22 +264,13 @@ test('a swimmer cannot swim into a river stair\'s stone, and climbs out where it
         put(f * q.hx, ws * (q.hz + 4)); P.y = -1.05; P.vx = P.vz = P.vy = 0; P.hp = 100; P.food = 100; P.warm = 100;
         const yaw = Math.atan2(-ws * sn, -ws * cs); R.step(2, 1 / 30); R.keys.KeyW = true; let n = 0;
         for (let i = 0; i < 120; i++) { R.cam.yaw = yaw; R.step(1, 1 / 30); if (inStone()) n++; }
-        R.keys.KeyW = false; out.push(n);
+        R.keys.KeyW = false; out.push([q.land ? 'landing' : 'steps', f, n]);
       }
-      // to its low end, then up it: a swimmer who makes for the lowest steps walks out at the top
-      const lowX = -up * q.hx;
-      put(lowX + up * 1.1, ws * (q.hz + 3)); P.y = -1.05; P.vx = P.vz = P.vy = 0; R.step(2, 1 / 30);
-      const yawIn = Math.atan2(-ws * sn, -ws * cs), yawUp = Math.atan2(up * cs, -up * sn); R.keys.KeyW = true;
-      for (let i = 0; i < 60; i++) { R.cam.yaw = yawIn; R.step(1, 1 / 30); }
-      for (let i = 0; i < 240 && P.y < c.h - 0.2; i++) { R.cam.yaw = yawUp; R.step(1, 1 / 30); }
-      for (let i = 0; i < 20; i++) { R.cam.yaw = yawUp; R.step(1, 1 / 30); }
-      R.keys.KeyW = false; R.step(10, 1 / 30); climb.push(+(P.y - c.h).toFixed(2));
     }
-    return { out, climb };
-  }, stairSide.toString());
-  assert.ok(r.climb.length >= 2, 'only ' + r.climb.length + ' river stairs to try');
-  r.out.forEach((n, i) => assert.equal(n, 0, `stair ${Math.floor(i / 5)}, approach ${i % 5}: the swimmer was inside the stair's stone for ${n} frames`));
-  r.climb.forEach((dy, i) => assert.ok(dy > -0.3, `stair ${i}: a swimmer making for its lowest steps ended ${dy} m below the quay`));
+    return out;
+  });
+  assert.ok(r.length >= 20, 'only ' + r.length + ' ways at river stairs tried');
+  for (const [k, f, n] of r) assert.equal(n, 0, `${k}, at ${f} along: the swimmer was inside the stone for ${n} frames`);
   assert.deepEqual(errors, []);
 });
 

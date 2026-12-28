@@ -19,7 +19,7 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 
 ## What is where (parts/)
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
-- `river24.js` river towns: where a town may stand astride a river, its channel, quays, bridge and water gates.
+- `river24.js` river towns: where a town may stand astride a river, its channel, and the plan of its quays, bridge and water gates. `river2.js` their stonework, grates, landings, posts and chains, and the fitting of them to the town.
 - `hill25.js` hillside villages: where a village may stand on a slope, its ground, and the level pads cut for its homes.
 - `walls.js` a town's walls and gates and the great wall round a realm. `towers.js` its towers: rooms, ladders, decks, flags and cloths, and climbing them. `caves23.js` caves. `dry.js` where water is: under the sea's level only where the land was made low or a way leads from there. `theft.js` home chests, witnesses, guards. `beast.js` animals. `pouch.js` the pouch you drop when you die.
 - `climb.js` your place in the world: points, seven steps, how people greet you. `shops.js` shops you buy, stock and grow.
@@ -70,7 +70,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - economy, workers, settlers, building: built, works, grounded, newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
     timespeed, pasture, bakery, content, shops, nowait; online pasture, content, shops.
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
-  - towns, houses, walls, gates: houses, furniture, goods, windows, yard, cuts (no two things through each other), level (no two faces in one plane), nearby, realm, gates, grow, start, route, wallroad; towers (ladders, decks, flags), greatwall, walljob and wallcull for the walls; online towns.
+  - towns, houses, walls, gates: houses, furniture, goods, windows, yard, cuts (no two things through each other), level (no two faces in one plane), nearby, realm, gates, grow, start, route, wallroad; towers (ladders, decks, flags), quays and river (a river's stonework, about 8 minutes the two), greatwall, walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging, water and what grows on the ground: dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
   - people and what they carry: figures, arms, hands, folk, crowd, unseen, peoplegear, peoplelod, peopleshadow, instances, guards; appear, townfolk and peoplegeo alone.

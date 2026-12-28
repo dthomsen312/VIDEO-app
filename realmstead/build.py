@@ -166,6 +166,7 @@ exec(rd('edits161.py'))   # the great wall's meetings; what stands round a town 
 exec(rd('edits162.py'))   # what you build yourself is as real as the towns (build.js), first group: campfire, fuel store, hut, farm, lumber camp, mines, pasture, market, bakery
 exec(rd('edits163.py'))   # what you build, second group (build2.js): shops, school, healer, mint, mills, workshops, windmill, statue; the towns' smithies and chapels made the same way
 exec(rd('edits164.py'))   # towers and walls you can climb (towers.js): rooms and decks, ladders from the ground to the top, flags and cloths instead of peaks
+exec(rd('edits165.py'))   # rivers through towns (river2.js): iron grates under the walls, a bridge along them, landings at the steps, posts and chains; no white rim on the water, wet stone
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: exec(rd(f))

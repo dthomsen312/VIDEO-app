@@ -43,12 +43,12 @@ function wallJoins(c){
 const GATE_X=3.15;   // half the length of a gatehouse, from the middle of one tower's side to the other's
 // a stretch: the wall with its breastwork and merlons, the course under the walk, the rail
 function wallStretch(s,T){
-  const [a,b]=s.ends, free=e=>!s.by[e]||s.by[e].broken, cut=[free(0),free(1)], rl=e=>free(e)||!s.by[e].par, gk=G=>G?G.map(p=>p.map(v=>Math.round(v*1000)).join('_')).join('/'):'', k=[T,a[0],a[1],b[0],b[1]].map(v=>Math.round(v*1000)).join()+cut;
+  const [a,b]=s.ends, free=e=>!s.by[e]||s.by[e].broken, cut=[free(0),free(1)], rl=e=>free(e)||!s.by[e].par, gk=G=>G?G.map(p=>p.map(v=>Math.round(v*1000)).join('_')).join('/'):'', ft=s.ft===undefined?-3:s.ft, k=[T,a[0],a[1],b[0],b[1],ft].map(v=>Math.round(v*1000)).join()+cut;   // (ft: how far under its foot it goes; a stretch over the river stands on the bridge there)
   const W=wallShape(), l=(b[0]-a[0])/2, mid=(a[0]+b[0])/2, K=s.gb?wallKeep(a,b,s.gb,0.66):null;
-  if(!K) W.run([[0.9,-3],[0.9,T-0.32],[1.0,T-0.32],[1.0,T-0.13],[0.9,T-0.05],[0.9,T+1.0],[0.94,T+1.0],[0.94,T+1.07],[0.9,T+1.1],[0.42,T+1.1],[0.38,T+1.07],[0.38,T+1.0],[0.42,T+1.0],[0.42,T],[-0.9,T],[-0.9,-3]],a,b);
-  else { W.run([[0.9,-3],[0.9,T-0.32],[1.0,T-0.32],[1.0,T-0.13],[0.9,T-0.05],[0.9,T],[-0.9,T],[-0.9,-3]],a,b);
+  if(!K) W.run([[0.9,ft],[0.9,T-0.32],[1.0,T-0.32],[1.0,T-0.13],[0.9,T-0.05],[0.9,T+1.0],[0.94,T+1.0],[0.94,T+1.07],[0.9,T+1.1],[0.42,T+1.1],[0.38,T+1.07],[0.38,T+1.0],[0.42,T+1.0],[0.42,T],[-0.9,T],[-0.9,ft]],a,b);
+  else { W.run([[0.9,ft],[0.9,T-0.32],[1.0,T-0.32],[1.0,T-0.13],[0.9,T-0.05],[0.9,T],[-0.9,T],[-0.9,ft]],a,b);
     for(const [p,q,u,v] of K){ W.run([[0.9,T],[0.9,T+1.0],[0.94,T+1.0],[0.94,T+1.07],[0.9,T+1.1],[0.42,T+1.1],[0.38,T+1.07],[0.38,T+1.0],[0.42,T+1.0],[0.42,T]],p,q); if(u||(p===a&&cut[0])) W.end(0.42,0.9,T,T+1.1,p,-1); if(v||(q===b&&cut[1])) W.end(0.42,0.9,T,T+1.1,q,1); } }
-  for(const e of [0,1]) if(cut[e]){ const E=e?b:a, q=e?1:-1; W.end(-0.9,0.9,-3,T,E,q); if(!K) W.end(0.42,0.9,T,T+1.1,E,q); W.end(0.9,1.0,T-0.32,T-0.1,E,q); }
+  for(const e of [0,1]) if(cut[e]){ const E=e?b:a, q=e?1:-1; W.end(-0.9,0.9,ft,T,E,q); if(!K) W.end(0.42,0.9,T,T+1.1,E,q); W.end(0.9,1.0,T-0.32,T-0.1,E,q); }
   // the merlons, each with a ridge along its top that throws the rain off (one near either end; at a corner only on the side that is kept)
   for(const q of [-1,1]){ if(s.cn===q||l<1) continue; const x=(s.cn?mid:q*Math.max(0.6,l-0.72)+mid), x0=x-0.45, x1=x+0.45, y0=T+1.1, y1=T+1.72, y2=T+1.9; if(K&&!K.some(p=>p[0][0]+p[0][1]*0.66<=x0-0.03&&p[1][0]+p[1][1]*0.66>=x1+0.03)) continue;
     W.box(x0,x1,y0,y1,0.44,0.88,'tb'); W.face([[x0,y1,0.88],[x1,y1,0.88],[x1,y2,0.66],[x0,y2,0.66]],[0,0.774,0.633]); W.face([[x1,y1,0.44],[x0,y1,0.44],[x0,y2,0.66],[x1,y2,0.66]],[0,0.774,-0.633]); W.face([[x1,y1,0.88],[x1,y1,0.44],[x1,y2,0.66]],[1,0,0]); W.face([[x0,y1,0.44],[x0,y1,0.88],[x0,y2,0.66]],[-1,0,0]); }

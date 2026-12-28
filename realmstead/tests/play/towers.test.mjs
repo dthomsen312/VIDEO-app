@@ -81,8 +81,9 @@ test('every tower has a ladder from its walk to its top; beside those with no st
     for (const c of __T.towns()) { const L = c.lads || [], A = c.wtowers.filter(t => t.top !== undefined && !t.corner), bad = [];
       const up = L.filter(l => l.k === 'tower'), gr = L.filter(l => l.k === 'wall');
       for (const t of A) if (!up.some(l => l.t === t)) bad.push('no ladder in the tower at ' + Math.round(t.x) + ',' + Math.round(t.z));
-      for (const l of gr) { const [x, y, z] = l.a, y0 = g(x, z), at = Math.round(x) + ',' + Math.round(z); if (Math.abs(y - y0) > 0.06) bad.push('its foot ' + (y - y0).toFixed(2) + ' off the ground at ' + at); if (y0 < 0.3) bad.push('its foot in the water at ' + at);
-        const near = __E('colsNear')(x, z).filter(w => !w.lad && !w.gate && __E('colHit')(w, x, z, 0.5)); if (near.length) bad.push('something stands at its foot at ' + at); if (Math.abs(l.b[1] - c.wallY - c.K.wallH) > 0.01) bad.push('its head is not at the walk'); }
+      for (const l of gr) { const [x, y, z] = l.a, floor = w => w.walk && w.house && w.hi !== undefined && Math.abs(w.hi - g(x, z)) < 0.2 && __E('colHit')(w, x, z, 0.5), y0 = Math.max(g(x, z), ...__E('colsNear')(x, z).filter(floor).map(w => w.hi)), at =   // (the ground, or a quay level with it)
+          Math.round(x) + ',' + Math.round(z); if (Math.abs(y - y0) > 0.06) bad.push('its foot ' + (y - y0).toFixed(2) + ' off the ground at ' + at); if (y0 < 0.3) bad.push('its foot in the water at ' + at);
+        const near = __E('colsNear')(x, z).filter(w => !w.lad && !w.gate && !floor(w) && __E('colHit')(w, x, z, 0.5)); if (near.length) bad.push('something stands at its foot at ' + at); if (Math.abs(l.b[1] - c.wallY - c.K.wallH) > 0.01) bad.push('its head is not at the walk'); }
       const wt = A.filter(t => t.r < 2.2); out.push({ town: __T.name(c), towers: A.length, wall: wt.length, up: up.length, ground: gr.length, bad }); } return out; });
   console.log(JSON.stringify(r));
   for (const t of r) { assert.deepEqual(t.bad, [], t.town); assert.equal(t.up, t.towers, t.town); }

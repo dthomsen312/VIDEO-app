@@ -90,8 +90,8 @@ const staffKnob=()=>yLoft('twknob',()=>[[0.012,4.28],[0.05,4.32],[0.062,4.37],[0
 const staffAt=t=>{ const q=t.r-0.24, s=Math.sin(t.ry||0), c=Math.cos(t.ry||0), x=q*0.8, z=q*0.6; return [t.x+x*c+z*s,(t.top!==undefined?t.top+(t.corner?0:TWR.D):t.y+t.h),t.z-x*s+z*c]; };
 // a tower as it stands in its town: `B` its foot, T the walk over it
 function towerParts(c,t,put,fc,B,T){ const PS=PSURF, shut=!t.corner&&t.top===undefined, D=t.corner||shut?0:TWR.D,   // (shut: a corner's bastion that no walk leads to, solid to its top)
-    [dc,dk]=bannerDev(fc), q=t.r-0.24;
-  PSURF=1; put(B,towerDrum(),0,(T-3.03)/2,0,0,t.r,T+2.97,t.r,WTONE.tower); put(B,t.corner?bastionShape():shut?towerCap(t.r):towerShape(t.r),0,T,0,0,1,1,1,WTONE.tower);
+    [dc,dk]=bannerDev(fc), q=t.r-0.24, ft=t.ft===undefined?-3:t.ft;   // (ft: over the river it stands on the bridge that carries the wall)
+  PSURF=1; put(B,towerDrum(),0,(T-0.03+ft)/2,0,0,t.r,T-0.03-ft,t.r,WTONE.tower); put(B,t.corner?bastionShape():shut?towerCap(t.r):towerShape(t.r),0,T,0,0,1,1,1,WTONE.tower);
   PSURF=PS; if(!t.corner&&!shut) put(B,towerLadG(t.r),0,T+0.012,0,0,1,1,1,'#7a6146');
   put(B,flagStaff(),q*0.8,T+D,q*0.6,0,1,1,1,'#6d5a45'); PSURF=0.3; put(B,staffKnob(),q*0.8,T+D,q*0.6,0,1,1,1,YC.gold);
   PSURF=PS; put(B,bannerRod(1.2),0,T-0.45,t.r+0.2,0,1,1,1,'#4f4031'); PSURF=CLOTH_S; const l=Math.min(3.4,T-1.6); for(const d of [0,1]) put(B,wallBanner(1.2,Math.round(l*5)/5,dk,d),0,T-0.45,t.r+0.2,0,1,1,1,d?dc:fc); PSURF=PS; }
@@ -121,11 +121,13 @@ function* towersFit(c,col){
   // from the ground to the walk, on the stretch beside each tower that has no stair near: where the foot of a ladder is free
   const stairs=c.ramps.filter(r=>!r.flat), inBox=(o,rot,hx,hz,x,z)=>{ const q=Math.cos(rot), n=Math.sin(rot), dx=x-o.x, dz=z-o.z; return Math.abs(dx*q-dz*n)<hx&&Math.abs(dx*n+dz*q)<hz; };
   const onWay=(x,z)=>{ for(const p of c.nodes){ if(Math.abs(p.x-x)+Math.abs(p.z-z)>9) continue; for(const [j] of p.adj){ const o=c.nodes[j], dx=o.x-p.x, dz=o.z-p.z, k=clamp(((x-p.x)*dx+(z-p.z)*dz)/(dx*dx+dz*dz||1),0,1); if(Math.hypot(p.x+dx*k-x,p.z+dz*k-z)<1.1) return true; } } return false; };
+  // (a quay, or the bridge that carries the wall over a river, is as good to stand a ladder on as the ground it lies level with: how high it is, or 0)
+  const onStone=(x,z,y)=>{ let h=0; for(const w of colsNear(x,z)) if(colHit(w,x,z,0.5)){ if(!w.walk||!w.house||w.hi===undefined||Math.abs(w.hi-y)>0.2) return 0; h=Math.max(h,w.hi); } return h; };
   for(const t of c.wtowers){ if(t.corner||t.r>2.2||t.top===undefined) continue;
     const S=segsBy(t.x,t.z).filter(s=>s.par&&!s.ld&&!s.gb).map(s=>[Math.hypot(s.x-t.x,s.z-t.z),s]).concat(segsBy(t.x,t.z).filter(s=>s.par&&!s.ld&&s.gb&&Math.hypot(s.x-t.x,s.z-t.z)>2.3).map(s=>[Math.hypot(s.x-t.x,s.z-t.z),s])).filter(p=>p[0]<7).sort((p,q)=>p[0]-q[0]);
-    for(const [,s] of S){ let h=TOP-s.y, p=null, y=0; for(let i=0;i<3;i++){ p=wor(s,0,WLAD.z-WLAD.k*h-WLAD.back); y=groundAt(p[0],p[1]); h=TOP-y; }
+    for(const [,s] of S){ let h=TOP-s.y, p=null, y=0; for(let i=0;i<3;i++){ p=wor(s,0,WLAD.z-WLAD.k*h-WLAD.back); y=groundAt(p[0],p[1]); if(colsHit(p[0],p[1],0.5)) y=onStone(p[0],p[1],y)||y; h=TOP-y; }
       if(y<0.3||h<2.2||h>c.K.wallH+2.5) continue; const zf=WLAD.z-WLAD.k*h, at=d=>wor(s,0,zf-WLAD.back-d); let ok=true;
-      for(const d of [0,0.85,1.7]){ const q=at(d); if(colsHit(q[0],q[1],0.5)||Math.abs(groundAt(q[0],q[1])-y)>0.45||stairs.some(r=>inBox(r,r.rot,r.hx+0.7,r.hz+0.9,q[0],q[1]))||c.houses.some(h=>inBox(h,h.ry,h.w/2+0.5,h.d/2+0.5,q[0],q[1]))){ ok=false; break; } }
+      for(const d of [0,0.85,1.7]){ const q=at(d); if((colsHit(q[0],q[1],0.5)&&!onStone(q[0],q[1],y))||Math.abs(groundAt(q[0],q[1])-y)>0.45||stairs.some(r=>inBox(r,r.rot,r.hx+0.7,r.hz+0.9,q[0],q[1]))||c.houses.some(h=>inBox(h,h.ry,h.w/2+0.5,h.d/2+0.5,q[0],q[1]))){ ok=false; break; } }
       if(!ok||onWay(...at(0))||onWay(...at(-0.46))) continue;
       const a=at(0), b=wor(s,0,WLAD.z-WLAD.back+0.06), e=wor(s,0,-0.15), pf=wor(s,0,zf+0.02), gp=wor(s,0,-0.83); s.ld=1; L.push({k:'wall',t,s,h,ln:Math.atan(WLAD.k),a:[a[0],y,a[1]],b:[b[0],TOP,b[1]],e:[e[0],TOP,e[1]],f:[Math.sin(s.ry),Math.cos(s.ry)]});
       cut(s,'gr',-WLAD.half,WLAD.half); col({x:pf[0],z:pf[1],rot:s.ry,hx:0.32,hz:0.05,hi:y+2.2,city:c,of:s,lad:1,fx:1}); col({x:gp[0],z:gp[1],rot:s.ry,hx:WLAD.half,hz:0.1,lo:TOP-0.5,hi:TOP+0.95,city:c,of:s,lad:1,mob:1,over:1,fx:1}); break; }
