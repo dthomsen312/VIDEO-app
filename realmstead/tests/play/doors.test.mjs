@@ -69,7 +69,7 @@ test('every doorway of every town has its door, hung where it can swing', async 
   const r = await page.evaluate(() => {
     const E = __E, D = __D, miss = [], no = [], n = {};
     for (const h of D.houses()) { const L = E('doorsOf')(h), k = f => L.filter(d => d.k === f).length;
-      const want = { front: E('houseDoor')(h) ? 1 : 0, room: h.kind === 'house' && h.rooms ? 1 : 0, side: h.ostair ? 1 : 0, wing: h.wing ? 1 : 0 };
+      const want = { front: E('houseDoor')(h) ? 1 : 0, room: h.shop === 'tavern' && h.fl === 2 ? __E('tavPlan')(h).rooms.length : h.kind === 'house' && h.rooms ? 1 : 0, side: h.ostair ? 1 : 0, wing: h.wing ? 1 : 0 };
       for (const q in want) if (k(q) !== want[q]) miss.push(q + ' ' + k(q) + ' for ' + want[q] + ' in ' + h.kind + ' ' + (h.shop || '') + ' at ' + Math.round(h.x) + ',' + Math.round(h.z));
       for (const d of L) { n[d.k] = (n[d.k] || 0) + 1; if (d.no) no.push(D.name(d)); } }
     return { n, miss: miss.slice(0, 5), nm: miss.length, no: no.slice(0, 8), nn: no.length };

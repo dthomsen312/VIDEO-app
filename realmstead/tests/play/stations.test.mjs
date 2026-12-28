@@ -235,7 +235,7 @@ test('a town\'s benches and the bench by a home\'s door can be sat on, facing th
       const off = Math.hypot(s.x - o.x, s.z - o.z), fd = Math.sin(s.face) * wx + Math.cos(s.face) * wz;
       if (off > 0.3) rec.why = 'sat ' + off.toFixed(2) + ' m from the bench';
       else if (fd < 0.7) rec.why = 'facing the wrong way: ' + fd.toFixed(2);
-      else if (Math.abs(s.y + 0.4 - g) > 0.25) rec.why = 'sat at ' + (s.y + 0.4).toFixed(2) + ' over ground ' + g.toFixed(2);
+      else if (Math.abs(s.y - g) > 0.25) rec.why = 'feet at ' + s.y.toFixed(2) + ' over ground ' + g.toFixed(2);
       const up = R.getActionsX().find(a => /Stand up/.test(a.label)); if (up) up.run(); else P.sit = null;
       if (rec.why) out.bad.push(rec); else if (o.t === 'bench') out.sq++; else out.door++;
     }

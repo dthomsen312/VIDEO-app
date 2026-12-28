@@ -109,6 +109,19 @@ test('in your eyes you look up further than the camera behind you can; behind yo
   assert.deepEqual(errors, []);
 });
 
+test('in your eyes whoever stands close before you is as solid as anybody; behind you, one who comes between you and the camera makes way', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => { const E = __E, R = realmstead, P = R.player, F = Object.keys(R.factions).find(f => f !== P.fac && !R.atWar(P.fac, f)), out = {};
+    const m = R.spawnUnit('villager', F, P.x + 3, P.z, 'idle'); R.cam.pitch = 0.32; R.cam.yaw = 1.2; const x0 = P.x, z0 = P.z;
+    // where they stand: n metres along the way you look, from the lens; drawn frames until they wear their figure and nothing changes
+    const at = (n, k) => { for (let i = 0; i < k; i++) { const C = E('camera').position; Object.assign(P, { x: x0, z: z0, vx: 0, vz: 0, hp: 100 }); m.x = C.x + Math.sin(R.cam.yaw) * n; m.z = C.z + Math.cos(R.cam.yaw) * n; m.y = R.groundAt(m.x, m.z); m.moving = false; m.vx = m.vz = 0; m.face = m.faceS = R.cam.yaw + Math.PI; __pump(1); } const f = m.ppl; return { figure: !!f, solid: !!f && f.g.visible && f.mesh.visible && f.mesh.material.every(x => !x.transparent && x.opacity === 1), k: m.nearK === undefined ? 1 : +m.nearK.toFixed(2), lens: +Math.hypot(m.x - E('camera').position.x, m.z - E('camera').position.z).toFixed(2) }; };
+    R.cam.dist = 6; R.cam.pitch = 0.02; at(1.1, 40); out.behind = at(1.1, 4); R.cam.pitch = 0.32;
+    document.getElementById('fp-toggle').click(); at(1.6, 40); for (const n of [1.6, 1.2, 0.9]) out['eyes ' + n] = at(n, 6);
+    document.getElementById('fp-toggle').click(); __pump(30); m.dead = true; R.scene.remove(m.rig.g); __pump(4); return out; });
+  console.log(JSON.stringify(r)); assert.ok(r.behind.figure && r.behind.k < 0.9, 'behind you, before the lens they fade: ' + JSON.stringify(r.behind));
+  for (const n of ['1.6', '1.2', '0.9']) assert.ok(r['eyes ' + n].solid, 'in your eyes, ' + n + ' m off: ' + JSON.stringify(r['eyes ' + n]));
+  assert.deepEqual(errors, []);
+});
+
 test('"always", chosen on a visit, holds on the next', { timeout: 240000 }, async () => {
   await page.evaluate(() => localStorage.setItem('realmstead.fp', 'always'));
   await start();

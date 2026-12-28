@@ -168,7 +168,7 @@ test('a world of version 24 loads exactly as it was', { timeout: 900000 }, async
     // (18 Dec: a river town's bridge became a bridge, the river running on under it: the two arch faces that kept a
     // swimmer out became its piers and ends, marked under. Counted as the two they were; nothing saved moved)
     out.cities = R.cities.map(c => [c.kind, c.houses.length, c.gates.length, c.cols.length - c.cols.filter(w => w.under || w.fx).length + (c.rv24 ? 2 : 0), c.nodes.length, c.outsk.length]);
-    h = 0; for (const c of R.cities) for (const q of c.houses) { add(q.x); add(q.z); add(q.ry); add(q.w); add(q.fl); } out.houses = h;
+    h = 0; for (const c of R.cities) for (const q of c.houses) { add(q.x); add(q.z); add(q.ry); add(q.w); add(q.shop === 'tavern' ? 1 : q.fl); } out.houses = h;   // (a tavern has since been given its upper floor: edits169)
     h = 0; for (const c of R.cities) for (const q of c.gates) { add(q.x); add(q.z); } out.gates = h;
     out.roads = [R.roads.length, R.roads.reduce((s, r) => s + r.pts.length, 0)];
     const G = []; for (let i = 0; i < 9000; i++) { const x = R.spawn.x + Math.cos(i * 2.4) * (i * .17), z = R.spawn.z + Math.sin(i * 2.4) * (i * .17); G.push(Math.round(R.groundAt(x, z) * 100) / 100); }

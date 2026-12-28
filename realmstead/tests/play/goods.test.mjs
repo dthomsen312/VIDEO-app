@@ -85,7 +85,7 @@ test('every trade shows real goods one can tell it by, in shops and on stalls', 
 
 test('each lies on the board or on another, or hangs from its cord: none floats, hangs over the edge or cuts into anything', { timeout: 900000 }, async () => {
   const r = await page.evaluate(() => { const G = __G, F = __F, E = __E, bad = []; let n = 0, pairs = 0;
-    for (const o of [...G.each(G.shops(), 'shop', 3), ...G.each(G.stalls(), 'kind', 2)]) { const shop = !!o.shop, cx = shop ? E('shopX')(o) : 0, z0 = shop ? o.d / 2 : -0.1, X = shop ? 0.9 : 1.07, Z = shop ? 0.66 : 0.7, L = G.list(o).map(p => Object.assign({}, F.shape(p), { p }));
+    for (const o of [...G.each(G.shops().filter(h => !(h.shop === 'tavern' && h.fl === 2)), 'shop', 3), ...G.each(G.stalls(), 'kind', 2)]) { const shop = !!o.shop,   /* (a tavern of two floors has no board on the street: tavern.test.mjs) */ cx = shop ? E('shopX')(o) : 0, z0 = shop ? o.d / 2 : -0.1, X = shop ? 0.9 : 1.07, Z = shop ? 0.66 : 0.7, L = G.list(o).map(p => Object.assign({}, F.shape(p), { p }));
       const B = G.parts(put => shop ? E('shopParts')(o, G.I(), put, '#aa3333') : E('stallParts')(o, G.I(), put)).filter(q => q.b.max.z > z0 - 0.6), P = B.map(q => { const b = q.b, v = new Float32Array([b.min.x, b.max.y, b.min.z, b.max.x, b.max.y, b.min.z, b.max.x, b.max.y, b.max.z, b.min.x, b.max.y, b.max.z]); return { v, ix: [0, 1, 2, 0, 2, 3], lo: [b.min.x, b.min.y, b.min.z], hi: [b.max.x, b.max.y, b.max.z], col: q.col }; });
       const frame = [cx - X - 0.012, cx + X + 0.012, z0 - 0.002, z0 + Z + 0.03], C = E('CGEO');
       for (let i = 0; i < L.length; i++) { const a = L[i], p = a.p; if (p.sign) continue; const at = [p.x - cx, p.y, p.z - z0].map(v => +v.toFixed(2)), tell = q => bad.push(Object.assign({ o: G.name(o), k: p.k, at }, q)); n++;
@@ -121,7 +121,7 @@ test("over each shop hangs its trade's own thing from an iron arm: under the eav
 
 test("a workshop's things stand clear of the place where its keeper works, and in one's way", { timeout: 300000 }, async () => {
   const r = await page.evaluate(() => { const G = __G, E = __E, bad = [], n = {};
-    for (const h of G.shops()) { const cx = E('shopX')(h), fz = h.d / 2, inZone = p => p.x > -h.w / 2 && p.x < cx + 1.45 && p.z > fz - 2.8 && p.z < fz && p.L === 0, L = E('homeFurn')(h).filter(inZone); (n[h.shop] = n[h.shop] || []).push(L.length);
+    for (const h of G.shops()) { if (h.shop === 'tavern' && h.fl === 2) continue; const cx = E('shopX')(h), fz = h.d / 2, inZone = p => p.x > -h.w / 2 && p.x < cx + 1.45 && p.z > fz - 2.8 && p.z < fz && p.L === 0, L = E('homeFurn')(h).filter(inZone); (n[h.shop] = n[h.shop] || []).push(L.length);
       const W = E('houseWalls')(h).slice(3); for (const b of W) if (b[0] + b[2] > cx - 0.5 && b[0] - b[2] < cx + 0.5 && b[1] + b[3] > fz - 0.95 && b[1] - b[3] < fz - 0.3) bad.push({ o: G.name(h), bump: b.slice(0, 6).map(v => v === undefined ? v : +v.toFixed(2)) });
       const P = G.parts(put => E('shopParts')(h, G.I(), put, '#aa3333')); for (const q of P) if (q.b.max.x > cx - 0.5 && q.b.min.x < cx + 0.5 && q.b.max.z > fz - 0.95 && q.b.min.z < fz - 0.3 && q.b.max.z < fz - 0.02 && q.b.min.y < 1.9) bad.push({ o: G.name(h), part: q.col });
       for (const p of L) if (!p.sm && !p.flat && p.shelf === undefined && !p.cord && p.k !== 'lid' && p.y < 0.3 && p.s[1] > 0.4 && p.top === undefined && !W.some(b => Math.abs(p.x - b[0]) < b[2] && Math.abs(p.z - b[1]) < b[3])) bad.push({ o: G.name(h), passes: p.k }); }

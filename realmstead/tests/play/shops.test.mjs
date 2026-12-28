@@ -62,9 +62,9 @@ test('every trade in every town has a counter to buy, each its own place, worth 
   const r = await ev(() => {
     if (!__get('shopList')) return { none: true };
     const L = __shops(), W = __E('shopWorth'), T = __E('shopTake'), out = { n: L.length, keys: new Set(L.map(s => s.k)).size, kinds: [...new Set(L.map(s => s.kind))].sort(), stalls: L.filter(s => s.stall).length };
-    // the counter you stand at belongs to the shop, and so does a tavern's second one
+    // the counter you stand at belongs to the shop, and so does a tavern's bar
     out.st = L.slice(0, 400).filter(s => !__E('cityStations')(s.c).some(q => q.kind === 'shop' && q.sk === s.k)).length;
-    const tav = L.find(s => s.kind === 'tavern'); out.tav = tav ? __E('cityStations')(tav.c).filter(q => q.sk === tav.k).length : -1;
+    const tav = L.find(s => s.kind === 'tavern'); out.tav = tav ? __E('cityStations')(tav.c).filter(q => q.sk === tav.k && q.kind === 'shop').length : -1;
     out.back = L.filter(s => (__E('shopBy')(s.k) || {}).k !== s.k).length;
     out.by = {}; for (const s of L) { const q = (s.stall ? 'stall' : s.kind) + '/' + s.c.kind; out.by[q] = W(s); }
     const v = L.find(s => s.stall && s.c.kind === 'village') || L.find(s => s.stall); out.v = [W(v), v.c.kind, T(v, 1), T(v, 2), T(v, 3)];
@@ -74,7 +74,7 @@ test('every trade in every town has a counter to buy, each its own place, worth 
   assert.ok(!r.none, 'shopList(town): the shops of a town');
   assert.ok(r.n > 60 && r.stalls > 20, r.n + ' shops, ' + r.stalls + ' of them stalls'); assert.equal(r.keys, r.n, 'each its own place');
   assert.ok(!r.kinds.includes('library') && !r.kinds.includes('school'), 'not for sale: ' + r.kinds); assert.ok(r.kinds.includes('tavern') && r.kinds.length >= 12, r.kinds.join());
-  assert.deepEqual([r.st, r.tav, r.back], [0, 2, 0], 'counters that know their shop; a tavern’s two; every shop found again by its place');
+  assert.deepEqual([r.st, r.tav, r.back], [0, 1, 0], 'counters that know their shop; a tavern’s bar; every shop found again by its place');
   const F = { village: 1, town: 1.25, city: 1.6, grand: 1.9, empire: 2.2 }, base = { stall: 25, tavern: 220, jeweller: 160, baker: 55, smith: 70 };
   for (const q in r.by) { const [k, c] = q.split('/'); if (base[k]) assert.equal(r.by[q], Math.round(base[k] * F[c]), q); }
   near(r.v[2], 3.2 * Math.pow(r.v[0], 0.6), 0.01, 'a day’s takings'); near(r.v[3] / r.v[2], 1.8, 0.01, 'the second size'); near(r.v[4] / r.v[2], 3, 0.01, 'the third');

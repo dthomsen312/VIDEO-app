@@ -27,9 +27,9 @@ async function open(url, { uid, name, path = '/' }) {   // a player's page with 
   });
   return openPlayer(browser, url, { context: ctx, path });
 }
-// the door K on a page; a player stood n metres out of it (behind it: less than nothing), looking at it
+// the door K on a page; a player stood n metres out of it (behind it: less than nothing), looking at it (the opening's flight, which turns the view, is over)
 const DOOR = `window.__door=k=>{ const [x,z]=k; for(const h of realmstead.cities.flatMap(c=>c.houses)) if(Math.abs(h.x-x)+Math.abs(h.z-z)<30) for(const d of __E('doorsOf')(h)) if(d.k==='front'&&Math.hypot(d.wx-x,d.wz-z)<0.4) return d; return null; };
-  window.__at=(k,n,u=0)=>{ const d=__door(k), P=realmstead.player, x=d.wx+u*d.cs+n*d.sn, z=d.wz-u*d.sn+n*d.cs, y=n<0?d.wy+0.14:Math.max(realmstead.floorAt(x,d.wy+1,z),d.wy-1); Object.assign(P,{x,z,y,vx:0,vy:0,vz:0,peakY:y,lpx:undefined,grounded:true,hp:100}); realmstead.cam.yaw=Math.atan2(d.wx-x,d.wz-z); realmstead.cam.pitch=0.1; };`;
+  window.__at=(k,n,u=0)=>{ realmstead.INTRO.on=false; const d=__door(k), P=realmstead.player, x=d.wx+u*d.cs+n*d.sn, z=d.wz-u*d.sn+n*d.cs, y=n<0?d.wy+0.14:Math.max(realmstead.floorAt(x,d.wy+1,z),d.wy-1); Object.assign(P,{x,z,y,vx:0,vy:0,vz:0,peakY:y,lpx:undefined,grounded:true,hp:100}); realmstead.cam.yaw=Math.atan2(d.wx-x,d.wz-z); realmstead.cam.pitch=0.1; };`;
 const share = p => ev(p, k => +__door(k).a.toFixed(2), K);
 
 before(async () => {

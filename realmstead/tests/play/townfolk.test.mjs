@@ -49,7 +49,7 @@ const SETUP = `() => { const R = realmstead, P = R.player;
   const C = R.cities.filter(c => c.t && c.t.fac && !R.factions.find(f => f.id === c.t.fac).fallen && c.houses.some(h => h.kind === 'house') && c.nodes.length).sort((a, b) => b.K.folk - a.K.folk);
   const c = C[0]; if (!c) return null;
   P.x = c.x + c.R + 400; P.z = c.z; P.y = R.groundAt(P.x, P.z) + 0.2; __pump(100, 16.7);
-  window.__town = c; return { name: R.townName(c), folk: c.K.folk, guards: Math.min(4, c.guardPosts.length), R: c.R, spawned: !!c.spawned, have: c.folk.filter(m => !m.dead).length }; }`;
+  window.__town = c; return { name: R.townName(c), folk: c.K.folk, guards: Math.min(4, c.guardPosts.length), keeper: c.houses.some(h => h.shop === 'tavern' && h.fl === 2) ? 1 : 0, R: c.R, spawned: !!c.spawned, have: c.folk.filter(m => !m.dead).length }; }`;
 const NEAR = `() => { const R = realmstead, P = R.player, c = window.__town; window.__cz.made = [];
   P.x = c.x + c.R + 80; P.z = c.z; P.y = R.groundAt(P.x, P.z) + 0.2; R.setTime(0.25); }`;   // noon: (0.25*24+6)%24 = 12h
 
@@ -58,10 +58,10 @@ test('a town\'s folk are made a few a frame as you come near, the same trades an
   assert.ok(c0, 'a town with folk');
   assert.equal(c0.have, 0, 'no folk while you are far');
   await page.evaluate(`(${NEAR})()`);
-  const want = c0.folk + c0.guards;
+  const want = c0.folk + c0.guards + c0.keeper;   // (and the one behind the tavern's bar, last of all: edits169)
   const r = await page.evaluate(`(${FRAMES})(400, () => window.__cz.made.filter(s => s.c === window.__town).length >= ${want} && !window.__town.folkQ)`);
   const out = await page.evaluate(() => { const c = window.__town, mine = window.__cz.made.filter(s => s.c === c), J = __E('folkJobs')(c), homes = c.houses.filter(h => h.kind === 'house');
-    const n = c.K.folk, jobsOk = mine.every((s, i) => i < n ? s.job === J[i % J.length] : s.job === 'guard'), homesOk = mine.every((s, i) => i < n ? s.home === homes[(i * 5) % homes.length] : s.home === null);
+    const n = c.K.folk, K = c.houses.some(h => h.shop === 'tavern' && h.fl === 2) ? mine.length - 1 : -1, jobsOk = mine.every((s, i) => i < n ? s.job === J[i % J.length] : s.job === (i === K ? 'keeper' : 'guard')), homesOk = mine.every((s, i) => i < n ? s.home === homes[(i * 5) % homes.length] : s.home === null);
     return { made: mine.length, live: c.folk.filter(m => !m.dead).length, jobsOk, homesOk, jobs: mine.slice(0, 6).map(s => s.job) }; });
   const st = stats(r.per);
   console.log(JSON.stringify({ ...c0, ...st, ...out, frames: r.frames }));
