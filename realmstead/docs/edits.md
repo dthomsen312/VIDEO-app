@@ -1735,3 +1735,9 @@ of the code you are about to touch; add one for each new edits file.
   dark by day and glows at night. `clipTo` cuts a flat piece by a convex outline. A smith's coals are lumps with the glow between them (`coals`). Buildings keep the forest's crowns off, not only its trunks (`crownR`, clearings with `w`), in
   worlds saved before too. Roofs you stand under (sheds, the towns' stables and churchyard gates) have boards or straw, rafters and a ridge board from below (`open:true` in `ridgeRoof`, `roofUnder`, `roofRafters` in roofs.js). Worn earth
   round a workshop is cut to the land's own faces (`trod`).
+- **edits164** (towers and walls you can climb) and `parts/towers.js`: a wall's tower has a room at the walk's level with a doorway either way, arrow loops, a stone floor and ceiling and a deck above (`towerShape`), a ladder up through a
+  hatch with its trapdoor (`towerLadG`), and beside each wall tower that has no stair near a ladder from the ground through a gap in the rail (`wallLadG`). `towersFit(c,col)` runs last in a town's layout and fills `c.lads` (each ladder's
+  line), the gaps in a stretch's breastwork and rail (`s.gb`, `s.gr`), where cloths hang (`s.cl`); its new colliders are fittings (`fx`), so old worlds count the same. `towerHold` is the room, the deck, its breastwork and the hatch for whoever is in
+  a tower; `rungFind`, `rungStep`, `rungPin` are the climbing (one press takes you along one ladder; from above you go down at the hatch's open side). A square town's corner bastions stand level with the walk, joined to it by an arm
+  of wall. No peaks on walls or castles any more: battlemented heads (`towerCap`), a staff with the realm's flag on each tower (`towerFlags`, one instanced mesh within 420 m) and cloths with the realm's device outside the walls
+  (`wallBanner`, `bannerDev`). A stretch broken in a siege lets people through (its rail and breastwork know their stretch, `of`).

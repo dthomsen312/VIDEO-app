@@ -212,6 +212,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Nothing lies level: `level.test.mjs` (with `levelfind.mjs`, the finder: every kind of house, stall, well, lamp, thing outside a town and town wall has no two faces in one plane to be seen; a wall has no hole from either side
   and stands where it stops you; the walk is drawn where your feet are; over a gate you stop against its stone; from a workshop wing's door to its bench) and `greatwall.test.mjs` (the wall round a realm: every joint closed at both
   faces, the battlement outside and holding you, no tree or rock in it on land old or new, gateways as wide as they look, a pillar at every end).
+- Towers and walls you can climb: `towers.test.mjs` (looks from the walk, the towers' rooms, their decks and the ground: nothing is seen through from behind; a ladder in every tower and, beside each wall tower with no stair near, one
+  from the ground; you climb from the ground to a tower's top, walk round it and climb down again, and do not fall by the hatch or the rail's gap; nothing stands in a tower's room; the inner course and the rail run on into
+  the towers; no peaks on walls or castles, a flag over every tower, cloths outside the walls only; a stretch broken in a siege lets you and a soldier through; a corner's bastion is part of the walk).
 - The picture (each reads drawn frames; the walking one takes some eight minutes, at most two such at once): `node --test
   --test-concurrency=1 tests/play/sharp.test.mjs` (a still view drawn at a quarter of the pixels nearer the whole picture, and with
   more of its edges, than the browser's stretching of it; a villager and you walking over grass whole, not see-through, and with no

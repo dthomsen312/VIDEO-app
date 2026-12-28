@@ -89,9 +89,10 @@ const staffKnob=()=>yLoft('twknob',()=>[[0.012,4.28],[0.05,4.32],[0.062,4.37],[0
 // where a tower's flag stands on its top: by the breastwork, clear of the archer
 const staffAt=t=>{ const q=t.r-0.24, s=Math.sin(t.ry||0), c=Math.cos(t.ry||0), x=q*0.8, z=q*0.6; return [t.x+x*c+z*s,(t.top!==undefined?t.top+(t.corner?0:TWR.D):t.y+t.h),t.z-x*s+z*c]; };
 // a tower as it stands in its town: `B` its foot, T the walk over it
-function towerParts(c,t,put,fc,B,T){ const PS=PSURF, D=t.corner?0:TWR.D, [dc,dk]=bannerDev(fc), q=t.r-0.24;
-  PSURF=1; put(B,towerDrum(),0,(T-3.03)/2,0,0,t.r,T+2.97,t.r,WTONE.tower); put(B,t.corner?bastionShape():towerShape(t.r),0,T,0,0,1,1,1,WTONE.tower);
-  PSURF=PS; if(!t.corner) put(B,towerLadG(t.r),0,T+0.012,0,0,1,1,1,'#7a6146');
+function towerParts(c,t,put,fc,B,T){ const PS=PSURF, shut=!t.corner&&t.top===undefined, D=t.corner||shut?0:TWR.D,   // (shut: a corner's bastion that no walk leads to, solid to its top)
+    [dc,dk]=bannerDev(fc), q=t.r-0.24;
+  PSURF=1; put(B,towerDrum(),0,(T-3.03)/2,0,0,t.r,T+2.97,t.r,WTONE.tower); put(B,t.corner?bastionShape():shut?towerCap(t.r):towerShape(t.r),0,T,0,0,1,1,1,WTONE.tower);
+  PSURF=PS; if(!t.corner&&!shut) put(B,towerLadG(t.r),0,T+0.012,0,0,1,1,1,'#7a6146');
   put(B,flagStaff(),q*0.8,T+D,q*0.6,0,1,1,1,'#6d5a45'); PSURF=0.3; put(B,staffKnob(),q*0.8,T+D,q*0.6,0,1,1,1,YC.gold);
   PSURF=PS; put(B,bannerRod(1.2),0,T-0.45,t.r+0.2,0,1,1,1,'#4f4031'); PSURF=CLOTH_S; const l=Math.min(3.4,T-1.6); for(const d of [0,1]) put(B,wallBanner(1.2,Math.round(l*5)/5,dk,d),0,T-0.45,t.r+0.2,0,1,1,1,d?dc:fc); PSURF=PS; }
 
