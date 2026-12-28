@@ -25,10 +25,12 @@ const brokenStone=k=>yg('broken'+k,()=>{ const F=stoneSides(k+20), n=F.length, o
   return lumpGeo(P,N,I,'broken'+k); });
 const lumpGeo=(P,N,I,key)=>{ const G=new THREE.BufferGeometry(); G.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); G.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); G.setIndex(I); G.userData.clayI=G; G.userData.hk=strHash(key); return G; };
 
+// (how far along their length the long things of a yard rest on the ground)
+const YLIE={bench:0.75,rack:0.9,trough:0.85};
 function builtKit(s,g,ry){
   const P=[], cols=[], st=[], ramps=[], mini={houses:[],stalls:[],outsk:[]}, glow=[], soil={P:[],C:[],I:[]}, F=facById[s.fac], fc=F?F.color:'#7a3b30', q=mulberry((Math.round(s.x*31)^Math.round(s.z*17)^0x51d)>>>0);
   const W=(x,z)=>rotL(s.x,s.z,ry,x,z), gy=(x,z)=>{ const p=W(x,z); return groundAt(p[0],p[1])-s.y; };
-  let H=null, HM=null, HY=0, th=0, sd=Math.floor(q()*64), shells=new Map();
+  s.ry=ry; s.bare=null; s.sash=s.helve=s.beat=null; let H=null, HM=null, HY=0, th=0, sd=Math.floor(q()*64), shells=new Map();
   // a part, as a town takes it (cityMeshGen): which home it is of and which wall of it, what is small or inside
   const put=(B,G,x,y,z,r,sx,sy,sz,c,hid,rx)=>{
     const m=TRS(x,y,z,r,sx,sy,sz,rx); if(B) m.premultiply(B); if(!G.boundingBox) G.computeBoundingBox(); const b=G.boundingBox, e=m.elements, X=b.max.x-b.min.x, Y=b.max.y-b.min.y, Z=b.max.z-b.min.z;
@@ -55,7 +57,7 @@ function builtKit(s,g,ry){
     P(sf,G,c,x,y,z,r,rx,sx,sy,sz){ as(sf,()=>put(null,G,x||0,y||0,z||0,r||0,sx===undefined?1:sx,sy===undefined?(sx===undefined?1:sx):sy,sz===undefined?(sx===undefined?1:sx):sz,c,0,rx||0)); },
     stone(x,y,z,a,b,c,col,k,broken){ K.P(STONE_S,(broken?brokenStone:fieldStone)(k===undefined?Math.floor(q()*6):k%6),col||shade(['#77716a','#6a6660','#7f7668','#65625e'][Math.floor(q()*4)],0.88+q()*0.2),x,y,z,q()*6.28,0,a,b,c); },
     // a thing of the towns' yards: a fence's hay, a cart, a trough
-    yard(t,x,z,r,o){ const p=W(x,z), S=o&&o.S||1; K.thing(); yardParts(Object.assign({t,x:p[0],z:p[1],ry:ry+(r||0),k:0},o),TRS(x,o&&o.y!==undefined?o.y:gy(x,z),z,r||0,S,S,S),put,fc); },
+    yard(t,x,z,r,o){ const p=W(x,z), S=o&&o.S||1, l=(YLIE[t]||0)*S, c=Math.cos(r||0), n=Math.sin(r||0); let y=o&&o.y!==undefined?o.y:t==='dummy'?K.low(x,z,0.4)+0.02:gy(x,z), a=0; if(l&&!(o&&o.y!==undefined)){ const u=gy(x-c*l,z+n*l), v=gy(x+c*l,z-n*l); y=(u+v)/2-Math.max(0,gy(x,z)-Math.min(gy(x+n*0.36,z+c*0.36),gy(x-n*0.36,z-c*0.36)))*0.8-0.015; a=clamp(Math.atan2(v-u,2*l),-0.35,0.35); } K.thing(); yardParts(Object.assign({t,x:p[0],z:p[1],ry:ry+(r||0),k:0},o),TRS(x,y,z,r||0,1,1,1).multiply(new THREE.Matrix4().makeRotationZ(a)).scale(new THREE.Vector3(S,S,S)),put,fc); },
     // a tool as people carry it, lying along z before it is turned
     arm(key,make,x,y,z,r,rx,k){ const M=TRS(x,y,z,r,k||1,k||1,k||1,rx); for(const [G,c,sf] of yArms(key,make)) as(sf,()=>put(M,G,0,0,0,0,1,1,1,c)); },
     // split rails between posts, along a line of places; on[i] false leaves the i-th stretch open
@@ -64,6 +66,8 @@ function builtKit(s,g,ry){
     // a bump, its foot and top over the building's own ground; a place to work or rest
     col(x,z,hx,hz,r,lo,hi,own){ const p=W(x,z); cols.push({x:p[0],z:p[1],rot:ry+(r||0),hx,hz,br:Math.hypot(hx,hz)+1.2,house:true,own,lo:lo===undefined?undefined:s.y+lo,hi:hi===undefined?undefined:s.y+hi}); },
     station(kind,x,z,y,o){ const p=W(x,z); st.push(Object.assign({kind,x:p[0],z:p[1],y:s.y+(y||0),s},o)); },
+    // no grass grows here
+    bare(x,z,hx,hz){ const p=W(x,z); (s.bare||(s.bare=[])).push([p[0],p[1],hx,hz,ry]); },
     stall(x,z,kind){ const p=W(x,z), y=K.high(x,z,0.9), o={x:p[0],y:s.y+y,z:p[1],ry,kind,fc,foot:y-K.low(x,z,1.15)+0.3}; mini.stalls.push(o); K.thing(); stallParts(o,TRS(x,y,z,0,1,1,1),put); K.col(x,z+0.25,1.1,0.4); },
     // things of the homes' kind standing out in the open (crates, barrels, sacks), each on its own ground: [kind, across, along, turn, size, more]
     goods(x,z,r,list){ const p=W(x,z), a=ry+(r||0), c=Math.cos(a), n=Math.sin(a), L=[], o={t:'sacks',x:p[0],z:p[1],ry:a}, y0=groundAt(p[0],p[1]); o._gf={x:p[0],y:y0,z:p[1],ry:a}; o._go={L}; for(const [k,lx,lz,t,S,m] of list){ const e=furnAdd(L,k,0,lx,lz,t||0,S||1,Object.assign({out:1,c:k==='sack'?HEMP:undefined},m)); e.y=groundAt(p[0]+lx*c+lz*n,p[1]-lx*n+lz*c)-y0-0.015+(m&&m.up||0); e.fr=2704; } mini.outsk.push(o); },
@@ -93,17 +97,17 @@ function builtKit(s,g,ry){
     // a home like the towns' homes at (x,z), turned r: its floor over the highest ground under it, steps up to its door where that stands high
     house(x,z,r,o){ flush(); const p=W(x,z), hr=ry+(r||0), c=Math.cos(hr), n=Math.sin(hr), i=mini.houses.length, ids=s._hid||(s._hid=[]), D2=k=>hash2(Math.round(p[0]*3),Math.round(p[1]*3),k), at=(a,b)=>groundAt(p[0]+a*c+b*n,p[1]-a*n+b*c);
       const h=Object.assign({x:p[0],z:p[1],ry:hr,kind:'house',style:'plain',fl:1,doorX:0,chim:1,banner:false,flowers:false,bench:false,wallC:['#a8916a','#a08a62','#b49c74'][Math.floor(D2(21)*3)],roofC:['#c4a45a','#bfa060','#b8955a'][Math.floor(D2(22)*3)],beamC:['#4a3a2c','#5a4434'][Math.floor(D2(23)*2)],shutC:['#3a5a7a','#8a6a3a','#6b4f37','#7a3a2a','#5a7a4a'][Math.floor(D2(24)*5)],hid:ids[i]||(ids[i]=++houseSeq),own:s,_craft:null},o), w=h.w, d=h.d;
-      let hi=-1e9; for(let a=-w/2+0.2;a<=w/2-0.19;a+=0.4) for(let b=-d/2+0.2;b<=d/2-0.19;b+=0.4) hi=Math.max(hi,at(a,b)); const D=houseDoor(h), FT=FLOOR_TOP();
-      h.y=Math.min(Math.max(at(0,0),hi-FT+0.03),at(D.dx,d/2+0.4)+1.6); mini.houses.push(h); if(h.fit) FITS[h.fit](h);
+      let hi=-1e9; for(let a=-w/2+0.2;a<=w/2-0.19;a+=0.4) for(let b=-d/2+0.2;b<=d/2-0.19;b+=0.4) hi=Math.max(hi,at(a,b)); const D=houseDoor(h)||{dx:0,dw:h.w-1,dh:2.6}, FT=FLOOR_TOP(), hs=Math.min(2.2,Math.max(0.92,D.dw/2+0.22));
+      h.y=Math.min(Math.max(at(0,0),hi-FT+0.03),at(D.dx,d/2+0.4)+2.4); mini.houses.push(h); if(h.fit) FITS[h.fit](h);
       const dy=h.y-s.y; K.thing(); H=h; HY=dy; HM=TRS(x,dy,z,r||0,1,1,1); h._chim=null; HGLOW=glow; houseParts(h,HM,put,fc); HGLOW=null; H=null;
       for(const b of houseWalls(h)){ const u=rotL(h.x,h.z,hr,b[0],b[1]); cols.push({x:u[0],z:u[1],rot:hr,hx:b[2],hz:b[3],br:Math.hypot(b[2],b[3])+1.2,house:true,own:h,lo:b[4]===undefined?undefined:h.y+b[4],hi:b[5]===undefined?undefined:h.y+b[5]}); }
       ramps.push({x:h.x,z:h.z,rot:hr,hx:w/2-HT+0.05,hz:d/2+0.05,y0:h.y+FT,y1:h.y+FT});
       if(h._chim){ const u=h._chim, v=rotL(h.x,h.z,hr,u[0],u[2]); s.plume={x:v[0],y:h.y+u[1],z:v[1],s:((s.id||1)*0.618)%1,h}; }
       // the steps: a landing at the door, then down by a hand's breadth at a time until the ground is met
-      if(Math.min(at(D.dx-0.8,d/2+0.3),at(D.dx+0.8,d/2+0.3),at(D.dx,d/2+0.35)-0.1)<h.y-0.04){ const S=wallShape(), T2=wallShape(), top=dy+FT-0.012, x0=D.dx-0.92, x1=D.dx+0.92; let a=d/2+0.115, j=0; const step=(y,b)=>{ const f=Math.min(at(x0,a),at(x1,a),at(x0,b),at(x1,b))-s.y-0.3; S.box(x0,x1,Math.min(f,y-0.4),y-0.06,a,b,'k'); T2.box(x0-0.03,x1+0.03,y-0.06,y,a,b+0.03,'k'); const m=rotL(x,z,r||0,D.dx,(a+b)/2); if(y-(at(D.dx,b)-s.y)>0.62) K.col(m[0],m[1],0.9,(b-a)/2,r||0,undefined,y-0.5); a=b; };
-        step(top,a+0.55); const a0=a; while(j<12){ j++; const y=top-j*0.19; if(y<at(D.dx,a+0.15)-s.y+0.05) break; step(y,a+0.29); }
+      if(Math.min(at(D.dx-hs+0.12,d/2+0.3),at(D.dx+hs-0.12,d/2+0.3),at(D.dx,d/2+0.35)-0.1)<h.y-0.04){ const S=wallShape(), T2=wallShape(), top=dy+FT-0.012, x0=D.dx-hs, x1=D.dx+hs; let a=d/2+0.115, j=0; const step=(y,b)=>{ const f=Math.min(at(x0,a),at(x1,a),at(x0,b),at(x1,b))-s.y-0.3; S.box(x0,x1,Math.min(f,y-0.4),y-0.06,a,b,'k'); T2.box(x0-0.03,x1+0.03,y-0.06,y,a,b+0.03,'k'); const m=rotL(x,z,r||0,D.dx,(a+b)/2); if(y-(at(D.dx,b)-s.y)>0.62) K.col(m[0],m[1],hs-0.02,(b-a)/2,r||0,undefined,y-0.5); a=b; };
+        step(top,a+0.55); const a0=a; while(j<13){ j++; const y=top-j*0.19; if(y<at(D.dx,a+0.15)-s.y+0.05) break; step(y,a+0.29); }
         const M=TRS(x,0,z,r||0,1,1,1); as(RUBBLE_S,()=>put(M,S.geo('steps'),0,0,0,0,1,1,1,'#8a857b')); as(STONE_S,()=>put(M,T2.geo('treads'),0,0,0,0,1,1,1,'#97917f'));
-        const flat=(b0,b1,y0,y1)=>{ const u=rotL(h.x,h.z,hr,D.dx,(b0+b1)/2); ramps.push({x:u[0],z:u[1],rot:hr-Math.PI/2,hx:(b1-b0)/2,hz:0.92,y0:s.y+y0,y1:s.y+y1}); }; flat(d/2-0.05,a0,top,top); if(a>a0) flat(a0,a,top,top-(j-1)*0.19); }
+        const flat=(b0,b1,y0,y1)=>{ const u=rotL(h.x,h.z,hr,D.dx,(b0+b1)/2); ramps.push({x:u[0],z:u[1],rot:hr-Math.PI/2,hx:(b1-b0)/2,hz:hs,y0:s.y+y0,y1:s.y+y1}); }; flat(d/2-0.05,a0,top,top); if(a>a0) flat(a0,a,top,top-(j-1)*0.19); }
       return h; },
     // where a thing in a home stands, in the building's own frame; the places by its hearth, bed, bench and chest
     inHouse(h,kind,x,z,o){ const p=rotL(h.x,h.z,h.ry,x,z); st.push(Object.assign({kind,x:p[0],z:p[1],y:h.y,in:h,s},o)); },
