@@ -1707,3 +1707,14 @@ of the code you are about to touch; add one for each new edits file.
   `apseGeo` the cathedral's round end (outside the wall). One post a corner; no hood over a low house's door; windows, shutters and banners keep clear of doors, corners and eaves; the stone course at a wall's foot is 9 cm
   proud, and what leans on a wall (`houseBy`, `leansOn`) is drawn clear of it with its bump where it was. A butt's pipe ends in a rain head and bends round a jetty. A town's trees fit their room (`roomy`). River foam's bare
   squares are gone.
+- **edits161** (the great wall's meetings, and what stands round a town) and `parts/yard.js`; the owner, 27 December: "a lot of these things look very fake and plastic". *Great wall:* where the circles of two walled fires cross, both
+  walls end at one pillar on the crossing (`wallMeets`, `wallUpTo`; `tallFinish` takes an end to it), and a gate stands only where the ring is whole and straight for eleven stretches (`wallGates`: else it moves along the
+  ring, or is not made; one on a road is the road's own opening). Before, 474 of 2,304 arrangements of two fires had a wall ending in a gateway or two pillars in one. Three walls all but at one
+  point share one pier, as broad as both places need (`post`, `beside`, `pier`), and a bar against animals runs from the crossing point to a wall's end that has moved in off a road (`wallToMeet`). The walled fires' rings are
+  laid first (`wallOrder`), so a small fire's border stones and gate posts keep out of their walls and gateways (`byTall`: a third of random worlds had some in them). *Round a town:* hay, carts, troughs, fences, churchyards,
+  the lists, the drill yard, tents, seats, the mill, stables, statues and yews were bare cylinders, balls and boxes. `yardParts(o,B,put,fc)` draws each kind (`o.t`) from shapes made once (`YD`, cached by `yg`): lofts and
+  cloth from `armLoft` (`yLoft`, `ySheet`, `ySkin`), timbers from `roofShell` (`yWood`, `yRod`, `yIron`), walls from `wallShape` (`yWall`); `yWeld` joins their points for a town's mesh. Places, bumps, fields and the number of
+  pieces are as they were (saved worlds). Two lengths of a run share a post (`yJoins`). Statues are the game's own people and animals held in one moment of their motions, gowned, cloaked and cut in stone (`yPosed`, `yMan`,
+  `yBeast`, `yStatueOf`); a town drawn before their art has come keeps the old blocks and is drawn again (`YWAIT`, `statuesTick`). The mill's sails are a mesh of their own and turn (`millSails`, `millsTick`). A yew is one of the
+  forest's trees (`townTrees`), fruit hangs from the leaves of its own tree (`fruitOn`, `crownTips`). Low things are in squares of their own (key `y`, 60 m, seen to 130 m) and cast shadows within 95 m of you (`userData.sh`).
+  New surfaces: 1.4 a wall of field stones wherever it stands, 1.47 one stone without a joint, 3.7 woven cloth. `roofShell().stick` drew nothing for an exactly upright timber: mended.

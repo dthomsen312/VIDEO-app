@@ -22,27 +22,39 @@ function wallGates(t,r,n,live,runLen,OF,A){ const road=new Int8Array(n).fill(-1)
   for(const ga of A){ const g=at(Math.round(ga/6.283*n)); if(onR(g)) continue; let to=ok(g)?g:-1, a=ga; for(let k=1;k<=far&&to<0;k++) for(const s of [1,-1]){ const i=at(g+s*k); if(to<0&&ok(i)){ to=i; a=i/n*6.283; } }
     if(to>=0&&!K.some(q=>Math.min(at(q.i-to),at(to-q.i))<2*WALL_GATE+1)) K.push({i:to,a}); }
   return K.map(q=>q.a); }
+// where a wall that ends at such a point has moved in off a road: a bar against animals from the point to the wall's end (the other ring's bars, or its wall, come to the point)
+function wallToMeet(t,r,n,ring,X,add){ const k=X.a/6.283*n, e=0.55/r*n/6.283, i=((X.inn>0?Math.floor(k+e):Math.ceil(k-e))%n+n)%n, w=ring.get(i); if(!w) return; const c=Math.cos(w.rot), s=Math.sin(w.rot), E=[-1,1].map(q=>[w.x+c*q*w.hx,w.z-s*q*w.hx]).sort((a,b)=>Math.hypot(a[0]-X.x,a[1]-X.z)-Math.hypot(b[0]-X.x,b[1]-X.z))[0], dx=X.x-E[0], dz=X.z-E[1], d=Math.hypot(dx,dz); if(d<0.9) return;
+  add({x:E[0]+dx/2,z:E[1]+dz/2,rot:Math.atan2(-dz,dx),hx:d/2+0.3,hz:0.5,animal:true,br:d/2+1.5}); }
+// the fires' rings in the order they are laid: the walled ones first, so that a small fire's border stones and the two posts of its gate can keep out of
+// their walls and gateways (byTall)
+function wallOrder(){ const L=claimCircles().filter(c=>c.t); return L.filter(c=>c.t.tier>=3).concat(L.filter(c=>c.t.tier<3)); }
+function byTall(x,z,r){ if(inTall(x,z,r)) return true; const i=Math.floor(x/WG)+5000, j=Math.floor(z/WG)+5000; for(let a=-1;a<2;a++) for(let b=-1;b<2;b++) for(const w of wallGrid.get((i+a)*10007+j+b)||[]) if(w.top!==undefined&&Math.hypot(w.x-x,w.z-z)<w.hx*1.25+r) return true; return false; }
 function* wallsGen(){ const _t0=performance.now();""")
+r("  for(const t of claimCircles()){\n    const big=","  for(const t of wallOrder()){\n    const big=")
+r("else if(i%4===0&&slopeAt(x,z)<0.9) stones.push(","else if(i%4===0&&slopeAt(x,z)<0.9&&!byTall(x,z,0.45)) stones.push(")
+r("      if(onRoad(x,z,2.5)) continue;\n      gates.push({x,z,a:ga,","      if(onRoad(x,z,2.5)) continue;\n      if(!big&&[-1,0,1].some(s=>byTall(t.x+Math.cos(ga+s*gapHalf*1.05)*rg,t.z+Math.sin(ga+s*gapHalf*1.05)*rg,s?0.65:1.9))) continue;\n      gates.push({x,z,a:ga,")
 r("    const live=new Uint8Array(n), runLen=new Uint16Array(n); let liveN=0;","    const live=new Uint8Array(n), runLen=new Uint16Array(n), meets=big?wallMeets(t,r):null; let liveN=0;")
 r("""live[i]=(edge(t,a)||edge(t,a-da*0.5)||edge(t,a+da*0.5))&&groundAt(t.x+Math.cos(a)*r,t.z+Math.sin(a)*r)>=0.3?1:0; liveN+=live[i]; }""","""live[i]=(edge(t,a)||edge(t,a-da*0.5)||edge(t,a+da*0.5))&&groundAt(t.x+Math.cos(a)*r,t.z+Math.sin(a)*r)>=0.3?1:0; }
     if(big) for(const X of meets) wallUpTo(t,r,n,live,X); for(let i=0;i<n;i++) liveN+=live[i];""")
 r("let OF=null; if(big) OF=yield* wallOffGen(t,r,n,live,runLen); const off=OF&&OF.off;","let OF=null; if(big) OF=yield* wallOffGen(t,r,n,live,runLen); const off=OF&&OF.off;\n    if(big){ yield; const K=wallGates(t,r,n,live,runLen,OF,gateA); gateA.length=0; gateA.push(...K); }")
 r("if(!edge(t,ga)||runLen[((Math.round(ga/6.283*n)%n)+n)%n]<(big?7:3)) continue;","if(!big&&!edge(t,ga)||runLen[((Math.round(ga/6.283*n)%n)+n)%n]<(big?7:3)) continue;")
-r("if(big) yield* tallFinish(ring,n,t,pillars,add);","if(big) yield* tallFinish(ring,n,t,pillars,add,meets);")
+r("if(big) yield* tallFinish(ring,n,t,pillars,add);","if(big){ yield* tallFinish(ring,n,t,pillars,add,meets); for(const X of meets) wallToMeet(t,r,n,ring,X,add); }")
 # (a free end near a meeting point is drawn, and stops you, up to that point; the first of the two walls sets the pillar, the second only raises it.
 # So too where two walls end side by side, at a third holding or a road: one pillar, as broad as both need. One stretch alone between two openings
 # is a pier: a pillar in its middle)
 cut("function* tallFinish(ring,n,t,posts,add){","// does something of width r standing at (x,z)","""function* tallFinish(ring,n,t,posts,add,meets){
   for(const [i,w] of ring){ if((i&31)===31) yield; let e0=-w.hx, e1=w.hx, m0=0, m1=0; const free=[w.cutAt!==-1,w.cutAt!==1], c=Math.cos(w.rot), s=Math.sin(w.rot);
     for(const j of [(i+n-1)%n,(i+1)%n]){ const q=ring.get(j); if(!q||q===w) continue; const M=tallMeet(w,q); if(!M||w.cutAt===M[0]||q.cutAt===-M[0]) continue; if(M[0]>0){ e1=M[1]; m1=M[2]; free[1]=false; } else { e0=M[1]; m0=M[2]; free[0]=false; } }
-    const post=(x,z)=>{ const p={x,z,rot:w.rot,hx:PILLAR,hz:PILLAR,br:3.2,fac:t.fac,top:w.hi}; posts.push(p); add(p); };
+    // a pillar at a place; one that stands within two metres already (three walls all but at one point) grows into a pier over both places
+    const beside=(x,z)=>posts.find(p=>Math.hypot(p.x-x,p.z-z)<2.1), pier=(q,x,z)=>{ const D=Math.hypot(x-q.x,z-q.z); q.x+=(x-q.x)/2; q.z+=(z-q.z)/2; q.hx=q.hz=Math.max(q.hx,PILLAR+D/2); q.top=Math.max(q.top,w.hi); };
+    const post=(x,z)=>{ const q=beside(x,z); if(q){ pier(q,x,z); return; } const p={x,z,rot:w.rot,hx:PILLAR,hz:PILLAR,br:3.2,fac:t.fac,top:w.hi}; posts.push(p); add(p); };
     // end e taken to X, where pillar q stands or one is set
     const to=(e,X,q)=>{ const u=(X.x-w.x)*c-(X.z-w.z)*s, v=(X.x-w.x)*s+(X.z-w.z)*c, far=e?w.hx:-w.hx, g=(u-far)/2; if(Math.abs(v)>1.7||(e?u<far-2.2:u>far+2.2)||Math.abs(u-far)>2.7) return; free[e]=false;
       if(q&&Math.abs(v)>0.3){ q.x-=s*v/2; q.z-=c*v/2; q.hx=q.hz=Math.max(q.hx,0.78+Math.abs(v)/2); } w.x+=c*g; w.z-=s*g; w.hx=Math.max(0.05,w.hx+(e?g:-g)); if(e){ e1=u-g; e0-=g; } else { e0=u-g; e1-=g; } if(q) q.top=Math.max(q.top,w.hi); else post(X.x,X.z); };
     const at=e=>{ const u=e?w.hx-0.45:0.45-w.hx; return [w.x+c*u,w.z-s*u]; };
-    for(const e of [0,1]) if(free[e]){ const [x,z]=at(e), X=meets.find(X=>!X.road&&(X.inn>0?1:0)===e&&Math.hypot(X.x-x,X.z-z)<3.1); if(X) to(e,X,posts.find(p=>Math.hypot(p.x-X.x,p.z-X.z)<0.4)); }
+    for(const e of [0,1]) if(free[e]){ const [x,z]=at(e), X=meets.find(X=>!X.road&&(X.inn>0?1:0)===e&&Math.hypot(X.x-x,X.z-z)<3.1); if(X){ const q=beside(X.x,X.z); if(q&&Math.hypot(q.x-X.x,q.z-X.z)>1.2) pier(q,X.x,X.z); to(e,q||X,q); } }
     if(free[0]&&free[1]&&e1-e0<3){ const u=(e0+e1)/2; w.x+=c*u; w.z-=s*u; w.hx=PILLAR; e0=-0.03; e1=0.03; free[0]=free[1]=false; post(w.x,w.z); }
-    for(const e of [0,1]) if(free[e]){ const [x,z]=at(e), q=posts.find(p=>Math.hypot(p.x-x,p.z-z)<2.1); if(q) to(e,q,q); if(free[e]) post(x,z); }
+    for(const e of [0,1]) if(free[e]){ const [x,z]=at(e), q=beside(x,z); if(q) to(e,q,q); if(free[e]) post(x,z); }
     const L=Math.max(0.02,(e1-e0)/2.5); w.dl=L; w.dx=(e0+e1)/2; w.k0=m0/L; w.k1=m1/L;
     // the breastwork stops you where it stands
     add({x:w.x-s*0.555,z:w.z-c*0.555,rot:w.rot,hx:w.hx,hz:0.2,lo:w.hi-0.3,hi:w.hi+0.85,br:w.hx+1}); } }

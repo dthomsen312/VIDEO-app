@@ -3,7 +3,7 @@
 // now one whole shape of straw, cloth, riven timber or field stone, made once (yg) and set wherever such a thing stands (yardParts); its place and
 // its bump are as they were. Timber is built with roofShell (roofs.js), stone and cloth with wallShape (walls.js) and armLoft (arms.js).
 const YG=new Map(), yg=(key,make)=>{ let g=YG.get(key); if(!g) YG.set(key,g=make()); return g; };
-const YC={hay:'#c3a052',hay2:'#b3954f',straw:'#d9bd74',oak:'#7c6a55',old:'#8b7c69',dark:'#574536',elm:'#86694a',iron:'#3d3935',stone:'#958f83',cap:'#87817a',linen:'#ddd2bc',rope:'#8d7a5a',gold:'#c9a24a',water:'#1d3a3c',hemp:'#b0966a',paint:'#ded6c6',shingle:'#6f5844',marble:'#b5aea1',bronze:'#7d6138',plate:'#6b665f'};
+const YC={hay:'#c3a052',hay2:'#b3954f',straw:'#d9bd74',oak:'#7c6a55',old:'#8b7c69',dark:'#574536',elm:'#86694a',iron:'#3d3935',stone:'#958f83',cap:'#87817a',linen:'#ddd2bc',rope:'#8d7a5a',gold:'#c9a24a',water:'#1d3a3c',hemp:'#b0966a',paint:'#ded6c6',shingle:'#6f5844',marble:'#968f82',bronze:'#7d6138',plate:'#6b665f'};
 // a cloth's surface, a wall of field stone, and one stone without a joint (surface.glsl)
 const CLOTH_S=3.7, RUBBLE_S=1.4, STONE_S=1.47;
 // points that say the same thing made one, so a lofted shape costs what an indexed one does; and its marks for a town's mesh

@@ -32,10 +32,10 @@ const HELP = `(() => {
   // on its line (the radial line at its angle, from 13 m in to 1.5 m out), if any
   window.__ring = t => {
     const C = __E('claimCircles')().find(c => c.t === t); if (!C || __E('circleTier')(C) < 3) return null;
-    const edge = __E('wallEdge'), hash2 = __E('hash2'), colHit = __E('colHit'), gnd = R.groundAt;
+    const edge = __E('wallEdge'), colHit = __E('colHit'), gnd = R.groundAt;
     const r = C.r - 1.1, n = Math.max(12, Math.ceil(Math.PI * 2 * r / 2.2)), da = 6.2832 / n;
-    const ng = 2 + Math.floor(Math.min(t.tier, 8) / 2), g0 = hash2(Math.round(C.x), Math.round(C.z), 61) * 6.283, gapHalf = 2.3 / r, gateA = [];
-    for (let i = 0; i < ng; i++) gateA.push(g0 + i * 6.283 / ng);
+    // (its gateways where the walls' own list has them: one that would stand on a bend or by a road's crossing has moved along the ring, edits161)
+    const gapHalf = 2.3 / r, gateA = R.wallsState().gates.filter(g => g.tower === t && !g.road).map(g => g.a);
     const live = new Uint8Array(n), runLen = new Uint16Array(n); let liveN = 0;
     for (let i = 0; i < n; i++) { const a = i / n * 6.283; live[i] = (edge(C, a) || edge(C, a - da * 0.5) || edge(C, a + da * 0.5)) && gnd(C.x + Math.cos(a) * r, C.z + Math.sin(a) * r) >= 0.3 ? 1 : 0; liveN += live[i]; }
     if (liveN === n) runLen.fill(n);
@@ -51,7 +51,7 @@ const HELP = `(() => {
       for (let d = 3.2; d >= -13 && !w; d -= 0.5) { const px = C.x + Math.cos(a) * (r + d), pz = C.z + Math.sin(a) * (r + d);
         for (const q of __wallsAt(px, pz)) { const qr = Math.hypot(q.x - C.x, q.z - C.z);
           if (q.fac === t.fac && qr <= r + 3.2 && qr >= r - 11 && Math.abs(Math.sin(q.rot - rot0)) < 0.64 && colHit(q, px, pz, 0.05)) { w = q; rad = qr; break; } } }
-      S.push({ i, a, want: !!want, w, rad });
+      S.push({ i, a, want: !!want, w, rad, short: !!live[i] && runLen[i] < 9 });
     }
     return { C, r, n, da, S };
   };
@@ -66,6 +66,30 @@ const HELP = `(() => {
     return { r: +g.r.toFixed(1), n, want, walled, open, longest, share: want ? +(walled / want).toFixed(3) : 1 };
   };
   window.__tall = () => R.towers.filter(t => t.fac && t.r > 0 && __ring(t));
+  // can an animal walk from (xa,za) to (xb,zb) within D m of (x0,z0)? (tried on a 0.3 m net against everything that stops one; of
+  // each end's places the first that is free is taken; null when none is; shut(x,z): what else counts as closed)
+  window.__way = (A, B, x0, z0, D, shut) => { const WG = __E('WG'), G = __E('wallGrid'), colHit = __E('colHit'), K = 0.3, N = Math.ceil(D / K), W = 2 * N + 1, st = new Uint8Array(W * W);
+    const hit = (x, z) => { const i0 = Math.floor(x / WG), j0 = Math.floor(z / WG); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of G.get((i0 + a + 5000) * 10007 + (j0 + b + 5000)) || []) if (!w.over && colHit(w, x, z, 0.3)) return true; return shut(x, z); };
+    const a = A.find(p => !hit(p[0], p[1])), b = B.find(p => !hit(p[0], p[1])); if (!a || !b) return null;
+    const at = (x, z) => (Math.round((z - z0) / K) + N) * W + Math.round((x - x0) / K) + N, goal = at(b[0], b[1]), Q = [at(a[0], a[1])]; st[Q[0]] = 1;
+    while (Q.length) { const k = Q.pop(), i = k % W - N, j = Math.floor(k / W) - N; if (Math.abs(k % W - goal % W) <= 1 && Math.abs(Math.floor(k / W) - Math.floor(goal / W)) <= 1) return true;
+      for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + p, v = j + q; if (u * u + v * v > N * N) continue; const c = (v + N) * W + u + N; if (st[c]) continue; st[c] = 1; if (!hit(x0 + u * K, z0 + v * K)) Q.push(c); } }
+    return false; };
+  // the roads' crossings of every great wall beside a stretch moved in off the road, where no bar stands at the joint between the two: how many, and
+  // those an animal gets in by there from nobody's land (where another ring takes over, its bars or its wall may close the way as well; the wall's other end, 15 m off
+  // or more, is no matter of the crossing's, nor is a leftover of a ring's edge under 15 m, where claims meet: that is not walled at all)
+  window.__openings = () => { const colHit = __E('colHit'), own = __E('ownerAt'), WG = __E('WG'), G = __E('wallGrid'), out = { crossings: 0, looked: 0, open: [] };
+    const cell = (x, z, f) => { const i0 = Math.floor(x / WG), j0 = Math.floor(z / WG); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of G.get((i0 + a + 5000) * 10007 + (j0 + b + 5000)) || []) if (f(w)) return true; return false; };
+    // (a gateway's pillar stands in that stretch's place: nothing is open there, edits158)
+    const pillar = (g, a) => { for (let d = 3.2; d >= -13; d -= 0.5) { const x = g.C.x + Math.cos(a) * (g.r + d), z = g.C.z + Math.sin(a) * (g.r + d); if (cell(x, z, w => w.top !== undefined && w.fac === g.C.fac && !w.wall && colHit(w, x, z, 0.05))) return true; } return false; };
+    // (and a stretch that bends in more steeply than 40 degrees is wall as well)
+    const steep = (g, a, rad) => { for (let d = -3; d <= 3; d += 0.5) { const x = g.C.x + Math.cos(a) * (rad + d), z = g.C.z + Math.sin(a) * (rad + d); if (cell(x, z, w => w.wall && w.fac === g.C.fac && colHit(w, x, z, 0.05))) return true; } return false; };
+    const rings = __tall().map(__ring), shut = (x, z) => rings.some(g => { const dx = x - g.C.x, dz = z - g.C.z; return Math.abs(Math.hypot(dx, dz) - g.r) < 0.4 && g.S[((Math.round(Math.atan2(dz, dx) / 6.283 * g.n) % g.n) + g.n) % g.n].short; });
+    for (const g of rings) { const t = g.C.t, { n, S, r, C } = g; for (let i = 0; i < n; i++) { const A = S[i]; if (!A.w) continue;
+      for (const [O, W] of [[S[(i + n - 1) % n], -1], [S[(i + 1) % n], 1]]) { if (O.w || !O.want || Math.abs(r - A.rad) < 0.6 || !R.onRoad(C.x + Math.cos(O.a) * r, C.z + Math.sin(O.a) * r, 2.5) || pillar(g, O.a) || steep(g, O.a, A.rad)) continue; out.crossings++;
+        const aj = A.a + W * g.da / 2, mid = (r + A.rad) / 2, x = C.x + Math.cos(aj) * mid, z = C.z + Math.sin(aj) * mid; if (cell(x, z, w => w.animal && colHit(w, x, z, 0.3))) continue; out.looked++;
+        const P = (a, L) => L.map(q => [C.x + Math.cos(a) * q, C.z + Math.sin(a) * q]); if (__way(P(O.a, [r + 5, r + 4, r + 6.5, r + 8]).filter(p => !own(p[0], p[1])), P(A.a, [A.rad - 5, A.rad - 4, A.rad - 6.5]), x, z, Math.abs(r - A.rad) / 2 + 7.5, shut)) out.open.push([t.id, i, W, +(r - A.rad).toFixed(2), Math.round(x), Math.round(z)]); } } }
+    return out; };
 })()`;
 
 before(async () => {
@@ -153,21 +177,11 @@ test('no wall stands on a road: every road is clear of every wall where it passe
 
 test('the wall is one built line: neighbouring stretches meet, and a stretch moved in bends in gently', { timeout: 300000 }, async () => {
   const r = await ev(() => {
-    const colHit = __E('colHit'), out = { joints: 0, open: [], steep: [], moved: 0, out: 0, deepest: 0, crossings: 0, unbarred: [] };
-    const WG = __E('WG'), G = __E('wallGrid'), barAt = (x, z) => { const i0 = Math.floor(x / WG), j0 = Math.floor(z / WG);
-      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = G.get((i0 + a + 5000) * 10007 + (j0 + b + 5000)); if (L) for (const w of L) if (w.animal && colHit(w, x, z, 0.3)) return true; } return false; };
-    // (a gateway's pillar stands in that stretch's place: nothing is open there, edits158)
-    const pillar = (g, a) => { for (let d = 3.2; d >= -13; d -= 0.5) { const px = g.C.x + Math.cos(a) * (g.r + d), pz = g.C.z + Math.sin(a) * (g.r + d), i0 = Math.floor(px / WG), j0 = Math.floor(pz / WG);
-      for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const w of G.get((i0 + u + 5000) * 10007 + (j0 + v + 5000)) || []) if (w.top !== undefined && w.fac === g.C.fac && !w.wall && colHit(w, px, pz, 0.05)) return true; } return false; };
+    const colHit = __E('colHit'), out = { joints: 0, open: [], steep: [], moved: 0, out: 0, deepest: 0 };
     for (const t of __tall()) { const g = __ring(t), { n, S, r } = g;
       for (let i = 0; i < n; i++) { const A = S[i], B = S[(i + 1) % n]; if (!A.w) continue;
         if (r - A.rad > 0.5) { out.moved++; out.deepest = Math.max(out.deepest, +(r - A.rad).toFixed(2)); }
         if (A.rad - r > 0.4) out.out++;
-        // an open stretch (a crossing) beside one moved: a bar against animals at the joint between them, from the ring to
-        // the moved stretch's line (the band the move left is closed to animals)
-        for (const [O, W] of [[S[(i + n - 1) % n], -1], [B, 1]]) { if (O.w || !O.want || Math.abs(r - A.rad) < 0.6 || pillar(g, O.a)) continue; out.crossings++;
-          const aj = A.a + W * g.da / 2, mid = (r + A.rad) / 2, px = g.C.x + Math.cos(aj) * mid, pz = g.C.z + Math.sin(aj) * mid;
-          if (!barAt(px, pz) && out.unbarred.length < 6) out.unbarred.push([t.id, i, W, +(r - A.rad).toFixed(2)]); }
         if (!B.w || A.w === B.w) continue;
         out.joints++;
         // the line from one stretch's middle to the next stays within the wall all the way
@@ -176,13 +190,15 @@ test('the wall is one built line: neighbouring stretches meet, and a stretch mov
         // (the bend's own 0.8 m a stretch, and up to half a metre more where something stands in a stretch's place)
         if (Math.abs(A.rad - B.rad) > 1.4 && out.steep.length < 6) out.steep.push([t.id, i, +A.rad.toFixed(2), +B.rad.toFixed(2)]);
       } }
+    // an open stretch (a crossing) beside one moved: no way in for an animal across the band the move left
+    const o = __openings(); out.crossings = o.crossings; out.ways = o.open;
     return out;
   });
   assert.ok(r.joints > 1000, 'the joints of the world\'s tall walls ' + J(r));
   assert.deepEqual(r.open, [], 'every two neighbouring stretches meet ' + J(r));
   assert.deepEqual(r.steep, [], 'no stretch is more than 1.4 m in or out from the next ' + J(r));
   assert.ok(r.moved > 0 && r.deepest <= 10.5, 'stretches moved in off roads, by 10.5 m at most ' + J(r));
-  assert.deepEqual(r.unbarred, [], 'beside a crossing, the band a moved stretch left is barred to animals ' + J(r));
+  assert.deepEqual(r.ways, [], 'beside a crossing, the band a moved stretch left is barred to animals ' + J(r));
 });
 
 // (edits161) wherever a walled fire stands by a road: its gateways stand on straight wall, as wide as any other, and one pillar in one place
@@ -201,6 +217,33 @@ test('a wall that bends round a road has whole gateways, and one pillar where it
   assert.ok(r.places > 40 && r.bent > 25 && r.gates > 60, 'walls looked at by roads ' + J({ ...r, narrow: 0, twice: 0 }));
   assert.deepEqual(r.narrow, [], 'gateways that are not whole (place, pillars, metres between them) ' + J(r));
   assert.deepEqual(r.twice, [], 'two pillars in one place (place, metres apart) ' + J(r));
+});
+
+// (edits161) the realms light small fires where chance has it, so no two worlds are alike: many worlds' worth of them, set as the realms set them
+test('wherever the realms light their fires: one pillar in one place, nothing of a small fire in a great wall, no way in for an animal beside a road', { timeout: 500000 }, async () => {
+  const out = { sets: 0, gates: 0, pillars: 0, posts: 0, stones: 0, crossings: 0, looked: 0, twice: [], inWall: [], ways: [] };
+  for (let at = 0; at < 200; at += 20) {
+    const r = await ev(at => {
+      const R = realmstead, E = __E, TI = E('TIERS'), rnd = E('mulberry')(at * 7919 + 17), inTall = E('inTall'), n0 = E('pillarGeo')().attributes.position.count, n1 = E('postGeo').attributes.position.count, out = { sets: 0, gates: 0, pillars: 0, posts: 0, stones: 0, crossings: 0, looked: 0, twice: [], inWall: [], ways: [] }, r1 = v => Math.round(v * 10) / 10;
+      const mine = t => t.fac && t.fac !== R.player.fac && t.r > 0, L = R.towers.filter(t => mine(t) && !t.city), was = L.map(t => [t.x, t.z, t.r, t.tier]);
+      for (let q = 0; q < 20; q++) {
+        const done = R.towers.filter(t => t.r > 0 && !L.includes(t));
+        for (const t of L) { const own = done.filter(o => o.fac === t.fac); for (let k = 0; own.length && k < 60; k++) { const o = own[Math.floor(rnd() * own.length)], a = rnd() * 6.283, d = TI[o.tier].radius + 8 + rnd() * 8, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d; if (!E('isLand')(x, z) || done.some(p => Math.hypot(p.x - x, p.z - z) < 16) || E('cityOf')(x, z, 22)) continue; t.x = x; t.z = z; t.tier = rnd() < 0.55 ? 3 : Math.floor(rnd() * 3); t.r = TI[t.tier].radius; break; } done.push(t); }
+        E('(()=>{ claimVersion++; })()'); R.rebuildWalls(); out.sets++; out.gates += R.wallsState().gates.length;
+        const P = [], S = []; for (const m of R.wallsState().meshes) { const k = m.geometry.attributes.position.count === n0 ? P : m.geometry.attributes.position.count === n1 || m.name === 'claim-stones' ? S : null, M = m.userData.wc && m.userData.wc.M0; if (k && M) for (let j = 0; j < M.length; j += 16) k.push([M[j + 12], M[j + 14], m.name ? 0.3 : 0.45, m.name ? 'stone' : 'post']); }
+        for (let a = 0; a < P.length; a++) for (let b = 0; b < a; b++) { const D = Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]); if (D < 1.7) out.twice.push([at + q, r1(P[a][0]), r1(P[a][1]), +D.toFixed(2)]); }
+        for (const p of S) { out[p[3] === 'post' ? 'posts' : 'stones']++; if (inTall(p[0], p[1], p[2]) || P.some(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < 1.1 + p[2])) out.inWall.push([at + q, p[3], r1(p[0]), r1(p[1])]); }
+        const o = __openings(); out.crossings += o.crossings; out.looked += o.looked; for (const w of o.open) out.ways.push([at + q, ...w]); out.pillars += P.length;
+      }
+      L.forEach((t, i) => { [t.x, t.z, t.r, t.tier] = was[i]; }); E('(()=>{ claimVersion++; })()'); R.rebuildWalls(); return out;
+    }, at);
+    for (const k in out) if (Array.isArray(out[k])) out[k].push(...r[k]); else out[k] += r[k];
+  }
+  const n = { ...out, twice: out.twice.length, inWall: out.inWall.length, ways: out.ways.length }; console.log(J(n));
+  assert.ok(out.sets === 200 && out.pillars > 4000 && out.posts > 1000 && out.stones > 4000 && out.crossings > 500, 'arrangements looked at ' + J(n));
+  assert.deepEqual(out.twice.slice(0, 6), [], out.twice.length + ' pairs of pillars in one place (set, place, metres apart)');
+  assert.deepEqual(out.inWall.slice(0, 6), [], out.inWall.length + ' gate posts or border stones of small fires in a great wall or its gateway (set, place)');
+  assert.deepEqual(out.ways.slice(0, 6), [], out.ways.length + ' ways in for an animal beside a road (set, fire, stretch, side, metres moved in, place)');
 });
 
 test('no page errors', () => {

@@ -235,6 +235,12 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   of the host's people walked along a line, on a friend's screen).
 - Server alone: `cd server && npm test` (`perf.test.mjs`: a frame report is logged, a long one, one that is not a report or a GET refused).
 - The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
+- Round a town: `yard.test.mjs` (every thing that stands round a town: none is a bare drum, ball, cone or block; two lengths of fence, churchyard wall or barrier share one post; a cart stands on its wheels and shafts and you
+  see between its spokes; hay, stones, walls and statues stand in their ground all round; what stops you is where you see it; a bench is 0.46 m high; a statue is a figure on its foot, and a town drawn before the figures' art
+  came is drawn again; the mill's sails turn clear of its tower and of your head; low things near you cast shadows and far ones none; fruit hangs in its own tree's crown; a maypole and a chest tomb, which no town of this world
+  has, are whole too). The great wall's meetings: the last checks of `greatwall.test.mjs` (192 arrangements of two walled fires: their walls end at one pillar, none in a gateway) and of `wallroad.test.mjs` (60 places on the
+  world's roads: whole gateways, one pillar at an end; then 200 random worlds' worth of small fires, set as the realms set them: one pillar in one place,
+  nothing of a small fire in a great wall, no way in for an animal beside a road. No two runs are alike, so a rare fault may show only now and then).
 - The climb, with a clock (not pass or fail): `node tests/climb/run.mjs http://127.0.0.1:8125/ 4242 60` plays 60 minutes from nothing, doing what the
   path asks, in about 6 real ones, and prints when each reward came and the longest waits. `tests/climb/bot.js` has a way to do each goal (`DO`): a new
   goal needs one, or the run ends there. In December 2026: about 50 rewards in the first 40 to 60 minutes; no wait over 5 minutes before the City Center.
