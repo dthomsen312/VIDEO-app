@@ -2891,7 +2891,7 @@ function winsTick(dt){ const W=WINS, P=camera.position; W.t-=dt||0; SEE.fill.val
 // ---- looking in ----
 // a home's openings (windows, the door, a shop's front) turned toward a point, the point in the home's own frame
 function winEyes(h,P){ const cs=Math.cos(h.ry), sn=Math.sin(h.ry), dx=P.x-h.x, dz=P.z-h.z, E={h,x:dx*cs-dz*sn,y:P.y-h.y,z:dx*sn+dz*cs,L:[]}, W=homeWins(h);
-  const add=(l,ax,at,out,s)=>{ if(l&&((ax?E.z:E.x)-at)*out>0.02) for(const o of l) E.L.push({ax,at,c:o.c,w:o.w/2,b:o.b,t:o.t,s,o}); }, a=(q,W2,D2,s)=>{ add(q[0],true,D2-HT/2,1,s); add(q[1],true,-D2+HT/2,-1,s); add(q[2],false,-W2+HT/2,-1,s); add(q[3],false,W2-HT/2,1,s); };
+  const add=(l,ax,at,out,s)=>{ if(l&&((ax?E.z:E.x)-at)*out>0.02) for(const o of l) if(!(o.door&&doorShut(h))) E.L.push({ax,at,c:o.c,w:o.w/2,b:o.b,t:o.t,s,o}); }, a=(q,W2,D2,s)=>{ add(q[0],true,D2-HT/2,1,s); add(q[1],true,-D2+HT/2,-1,s); add(q[2],false,-W2+HT/2,-1,s); add(q[3],false,W2-HT/2,1,s); };
   a([W.front,W.back,W.left,W.right],h.w/2,h.d/2,0); const j=homeJet(h); for(let s=1;s<4;s++) if(W.up[s]) a(W.up[s],h.w/2+j,h.d/2+j,s); return E; }
 // does something r wide and 2·hy tall about (x,y,z) of the home's frame, on floor s, show through one of them?
 function winSeen(E,x,y,z,r,hy,s){ for(const q of E.L){ if(q.s!==s) continue; const n=q.ax?E.z:E.x, t=(q.at-n)/(((q.ax?z:x)-n)||1e-6); if(!(t>0&&t<1)) continue; const u=(q.ax?E.x:E.z)+((q.ax?x:z)-(q.ax?E.x:E.z))*t, v=E.y+(y-E.y)*t; if(Math.abs(u-q.c)<q.w+r*t+0.08&&v>q.b-hy*t-0.08&&v<q.t+hy*t+0.08) return true; } return false; }
@@ -2900,14 +2900,14 @@ function winSeen(E,x,y,z,r,hy,s){ for(const q of E.L){ if(q.s!==s) continue; con
 function winThrough(h,x0,y0,z0,x1,y1,z1,px,pz){ const cs=Math.cos(h.ry), sn=Math.sin(h.ry), X=(x,z)=>(x-h.x)*cs-(z-h.z)*sn, Z=(x,z)=>(x-h.x)*sn+(z-h.z)*cs, j=homeJet(h), W=homeWins(h), lx=X(px,pz), lz=Z(px,pz), a=X(x0,z0), b=Z(x0,z0), c=X(x1,z1), d=Z(x1,z1);
   for(let s=0;s<4;s++){ const q=s?W.up[s]:[W.front,W.back,W.left,W.right]; if(!q) continue; const W2=h.w/2+(s?j:0), D2=h.d/2+(s?j:0);
     for(let f=0;f<4;f++){ const ax=f<2, at=(f===0?D2:f===1?-D2:f===2?-W2:W2)*1, m=at-Math.sign(at)*HT/2; if(Math.abs((ax?lz:lx)-m)>HT/2+0.2) continue; const n0=ax?b:a, n1=ax?d:c, t=(m-n0)/((n1-n0)||1e-6); if(!(t>=0&&t<=1)) continue; const u=ax?a+(c-a)*t:b+(d-b)*t, y=y0+(y1-y0)*t-h.y;
-      for(const o of q[f]||[]) if(Math.abs(u-o.c)<o.w/2-0.03&&y>o.b+0.02&&y<o.t-0.02) return true; } }
+      for(const o of q[f]||[]) if(Math.abs(u-o.c)<o.w/2-0.03&&y>o.b+0.02&&y<o.t-0.02&&!(o.door&&doorShut(h))) return true; } }
   return false; }
 const homeUnder=(x,z,g)=>{ const c=CITIES.length?cityOf(x,z,2):null; if(c) for(const h of c.houses) if(h.kind==='house'&&Math.abs(h.x-x)+Math.abs(h.z-z)<(h.w+h.d)*0.75+1&&insideBox(x,z,h.x,h.z,h.ry,h.w/2+g,h.d/2+g)) return h; for(const h of builtHomes(x,z,2)) if(insideBox(x,z,h.x,h.z,h.ry,h.w/2+g,h.d/2+g)) return h; return null; };
 // is this spot in this home, its workshop wing counted
 const inHome=(h,x,z)=>{ if(insideBox(x,z,h.x,h.z,h.ry,h.w/2-0.1,h.d/2-0.1)) return true; if(!h.wing) return false; const W=wingOf(h), q=rotL(h.x,h.z,h.ry,(W.x0+W.x1)/2,(W.z0+W.z1)/2); return insideBox(x,z,q[0],q[1],h.ry,(W.x1-W.x0)/2-0.1,(W.z1-W.z0)/2-0.1); };
 // no wall between two points: as wallBetween, but a home's walls let a line by at its windows and its open door
 function sightClear(x0,y0,z0,x1,y1,z1){ const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/0.3); for(let i=1;i<n;i++){ const t=i/n, x=x0+(x1-x0)*t, z=z0+(z1-z0)*t, y=y0+(y1-y0)*t, L=cityColsAt(x,z)||builtColsAt(x,z); if(!L) continue; let h;
-    for(const w of L) if((w.lo===undefined||y>w.lo)&&(w.hi===undefined||y<w.hi)&&!(w.gate&&w.open)&&colHit(w,x,z,0.02)){ if(h===undefined) h=homeUnder(x,z,0.3); if(!h||!winThrough(h,x0,y0,z0,x1,y1,z1,x,z)) return false; } } return true; }
+    for(const w of L) if((w.lo===undefined||y>w.lo)&&(w.hi===undefined||y<w.hi)&&!(w.gate&&w.open)&&colHit(w,x,z,0.02)){ if(h===undefined) h=homeUnder(x,z,0.3); if(!h||!winThrough(h,x0,y0,z0,x1,y1,z1,x,z)) return false; } } return !doorBar(x0,y0,z0,x1,y1,z1); }
 const cityMat=toonMat({vertexColors:true}); cityMat.zo=1; cityMat.onBeforeCompile=sh=>{ clayShader(sh); hideShader(sh); seeShader(sh); wallShader(sh); cutShader(sh); winShader(sh); }; cityMat.customProgramCacheKey=()=>'cityHideSeeWallCutWin';
 // (edits29) a town's detail on its way in or out: the town's material with a fade, a fine dither (interleaved gradient noise)
 // leaving out the share of its pixels not yet in
@@ -8427,9 +8427,6 @@ const LEAN=new WeakMap(), leansOn=h=>{ const c=cityOf(h.x,h.z,8), O=c&&c.outsk||
 const BITS=new Map(), bitOf=(key,make,near)=>{ let g=BITS.get(key); if(!g){ const S=roofShell(); make(S); BITS.set(key,g=S.geo(key,near)); } return g; };
 // what a door's hood rests on: from the head of each doorpost a rafter out under the boards, and a brace up to it (x from the door's middle, z from the wall)
 const hoodArms=dw=>bitOf('hood'+dw,S=>{ for(const s of [-1,1]){ const x=s*(dw/2+0.1), y=z=>2.965-0.46*z-0.092-0.052; S.stick([x,y(0.24),0.24],[x,y(0.9),0.9],0.1,0.1,s+9,'ta'); S.stick([x,1.98,0.27],[x,y(0.72)-0.03,0.72],0.09,0.09,s+3,'az'); } });
-// a door standing open, its hinges on the left post, z0 the wall's inner face: planks on ledges, strap hinges, a ring to pull it by
-function openDoor(B,put,D,z0){ const box=CGEO.box, lx=D.dx-D.dw/2+0.08, a=0.35, sa=Math.sin(a), ca=Math.cos(a), L=D.dw*0.84, H=D.dh, p0=PSURF, on=(u,v,y,sx,sy,sz,c)=>put(B,box,lx+v*ca-u*sa,y,z0-v*sa-u*ca,a,sx,sy,sz,c), Y=H>3?[0.5,H*0.5,H-0.6]:[0.42,H-0.5];   // (u along the leaf from its hinges, v out of its face)
-  PSURF=2.1; on(L/2,0,H/2,0.06,H-0.1,L,'#6a4c34'); PSURF=2.3; for(const y of Y) on(L/2,0.045,y,0.045,0.15,L-0.14,'#523a28'); PSURF=0.3; for(const y of Y) on(L*0.36,-0.036,y,0.014,0.06,L*0.66,'#35322f'); on(L-0.14,-0.038,1.12,0.016,0.13,0.07,'#35322f'); on(L-0.14,-0.05,1.06,0.02,0.02,0.09,'#4a4641'); PSURF=p0; }
 // flowers in a window's box: leaves in a heap, some hanging over its front, and two lots of blossoms over them
 function boxFlowers(L,n){ const key='flowers'+Math.round(L*100)+'.'+n; let g=BITS.get(key); if(g) return g; const q=mulberry(971+n*77), A=roofShell(), B=[roofShell(),roofShell()];
   const leaf=(S,x,y,z,a,e,l,w)=>{ const c=Math.cos(a), s=Math.sin(a), ce=Math.cos(e), se=Math.sin(e), o=[x,y,z], t=[x+s*ce*l,y+se*l,z+c*ce*l], m=[x+s*ce*l*0.45,y+se*l*0.45+0.012,z+c*ce*l*0.45], p=[m[0]+c*w,m[1],m[2]-s*w], r=[m[0]-c*w,m[1],m[2]+s*w], N=(u)=>{ const v=[s*0.35+u*c*0.4,0.8,c*0.35-u*s*0.4], k=Math.hypot(...v); return v.map(i=>i/k); };
@@ -8486,7 +8483,8 @@ function homeParts(h,B,put,fc){
   wall(true,-d/2+t/2,-w/2,w/2,0,g,back,0); for(const o of back) win(true,-d/2+t/2,-1,o,0);
   for(const sx of [-1,1]){ const x=sx*(w/2-t/2), L=sx<0?sideL:sideR; wall(false,x,-d/2+t,d/2-t,0,g,L,0); for(const o of L) win(false,x,sx,o,0); }
   // (v161, the critic: the open door "reads as a stray stick" seen from inside along its edge) it stands open a little past square
-  if(D){ PK=3; openDoor(B,put,D,d/2-t); PK=0; put(B,box,D.dx,D.dh+0.1,d/2+0.05,0,D.dw+0.3,0.2,0.1,'#4a3a2c',HR); }
+  if(D) put(B,box,D.dx,D.dh+0.1,d/2+0.05,0,D.dw+0.3,0.2,0.1,'#4a3a2c',HR);
+  doorFrames(h,B,put);
   h._lampX=null;
   // (edits27) a lantern on the wall by the door of about a third of the homes, past the door hood, not over a window's middle
   if(D&&!h.shop&&hash2(Math.round(h.x*3),Math.round(h.z*3),779)<0.38){ const s0=hash2(Math.round(h.x*3),Math.round(h.z*3),780)<0.5?-1:1;
@@ -8698,7 +8696,7 @@ function homeParts(h,B,put,fc){
     for(let i=0;i<3;i++) for(let j=0;j<3-i;j++) put(B,CGEO.log,Wg.x1-t-0.175-j*0.245-i*0.1225,0.176+i*0.21,wingPile(Wg)+((i*3+j)%3-1)*0.03,0,0.12,1.0,0.12,'#6b5038',0,Math.PI/2);
     put(B,CGEO.cyl,Wg.x0+0.45,0.4,Wg.z1-0.9,0,0.27,0.8,0.27,'#8a6040');
     // (v126) a stone course at the foot of the wing's walls, as the house has: it is the kerb left when they are lowered
-    PK=6; { const c1='#857c6e'; put(B,box,cx,0.16,Wg.z0+t/2,0,ww+0.1,0.3,t+0.1,c1); put(B,box,Wg.x1-t/2,0.16,cz,0,t+0.1,0.3,wd-0.1-2*t,c1); for(const [a,b] of [[Wg.x0,Wg.dx0],[Wg.dx1,Wg.x1]]) put(B,box,(a+b)/2,0.16,Wg.z1-t/2,0,b-a+0.05,0.3,t+0.1,c1); }
+    PK=6; { const c1='#857c6e'; put(B,box,cx,0.16,Wg.z0+t/2,0,ww+0.1,0.3,t+0.1,c1); put(B,box,Wg.x1-t/2,0.16,cz,0,t+0.1,0.3,wd-0.1-2*t,c1); for(const [a,b] of [[Wg.x0,Wg.dx0],[Wg.dx1,Wg.x1]]) put(B,box,(a+b)/2,0.16,Wg.z1-t/2,0,b-a+0.02,0.3,t+0.1,c1); }
     PK=0;
   }
   if(h.chim&&h.hall) put(B,box,hearthX(h),wh+0.36+rh*0.5,-d/2+0.5,0,0.7,rh+0.68,0.6,'#7d786f',HR);
@@ -8811,7 +8809,7 @@ function cathedralParts(h,B,put,fc){
   put(B,box,-w/2+L/2,g/2,d/2-t/2,0,L,g,t,stone); put(B,box,w/2-R/2,g/2,d/2-t/2,0,R,g,t,stone);
   put(B,box,0,(D.dh+g)/2,d/2-t/2,0,D.dw,g-D.dh,t,stone);
   { const aw=D.dw/0.86, ah=2.05, ys=D.dh-ah;   // (edits26) the doorway arched, a hood round it, shafts at its jambs
-    put(B,CGEO.arch,D.dx,ys,d/2-t/2,0,aw,ah,t+0.05,stone2); put(B,CGEO.arch,D.dx,ys-0.1,d/2+0.06,0,aw+0.9,ah+0.55,0.12,stone2);
+    put(B,CGEO.arch,D.dx,ys,d/2-t/2,0,aw,ah,t+0.05,stone2); put(B,CGEO.arch,D.dx,ys-0.1,d/2+0.06,0,aw+0.9,ah+0.55,0.12,stone2); doorFrames(h,B,put);
     for(const sx of [-1,1]) for(let k=0;k<2;k++){ const x=D.dx+sx*(D.dw/2+0.16+k*0.3), z=d/2+0.14-k*0.04;
       put(B,CGEO.cyl8,x,(ys-0.05)/2,z,0,0.13,ys-0.05,0.13,stone2); put(B,box,x,ys-0.1-k*0.012,z,0,0.38,0.2,0.38,stone); put(B,box,x,0.12-k*0.012,z,0,0.38,0.24,0.38,stone); } }
   put(B,CGEO.cyl,0,D.dh+3.4,d/2+0.02,0,2.05,0.12,2.05,stone2,undefined,Math.PI/2); put(B,CGEO.cyl,0,D.dh+3.4,d/2+0.05,0,1.7,0.22,1.7,'#232a36',undefined,Math.PI/2);
@@ -8887,7 +8885,7 @@ function guildParts(h,B,put,fc){
   for(const sx of [-1,1]){ const x=sx*(w/2-t/2); put(B,box,x,g/2,0,0,t,g,d-2*t,wc); for(let z=-d/2+1.6;z<d/2-1;z+=2.2) guildSideWin(B,put,sx,z,w,bc); }
   const L=D.dx-D.dw/2+w/2, R=w/2-D.dx-D.dw/2;
   put(B,box,-w/2+L/2,g/2,d/2-t/2,0,L,g,t,wc); put(B,box,w/2-R/2,g/2,d/2-t/2,0,R,g,t,wc); put(B,box,0,(D.dh+g)/2,d/2-t/2,0,D.dw,g-D.dh,t,wc);
-  openDoor(B,put,D,d/2-t);
+  doorFrames(h,B,put);
   // the timber frame on the front
   for(const x of [-w/2+0.15,-w/4,w/4,w/2-0.15]) put(B,fb,x,g/2,d/2+0.03,0,0.22,g,0.08,bc);
   put(B,fb,0,g-0.1,d/2+0.04,0,w+0.03,0.22,0.1,bc); put(B,fb,0,2.0*1.8,d/2+0.04,0,w+0.03,0.18,0.1,bc);
@@ -8941,7 +8939,7 @@ function houseParts(h,B,put,fc){
     if(L>0.05) put(B,box,-w/2+L/2,g/2,d/2-t/2,0,L,g,t,wc);
     if(R>0.05) put(B,box,w/2-R/2,g/2,d/2-t/2,0,R,g,t,wc);
     put(B,box,D.dx,(D.dh+g)/2,d/2-t/2,0,D.dw,g-D.dh,t,wc);
-    PK=3; openDoor(B,put,D,d/2-t); PK=0;
+    doorFrames(h,B,put);
     put(B,box,D.dx,D.dh+0.1,d/2+0.05,0,D.dw+0.3,0.2,0.1,'#4a3a2c');
   }
   // the ceiling and all above it can lift away
@@ -10341,11 +10339,6 @@ const paneIn=(o,e=-0.012)=>{ const A=archPts({c:0,a:o.a,b:o.b,s:o.s,t:o.t},e,6);
 const stained=(key,o,k,f=-1)=>yWall('st'+key+k+(f>0?'o':''),W=>{ const C=paneIn(o), nx=3, w=o.a*2/nx, m=Math.round((o.t-o.b)/0.21), h=(o.t-o.b)/m, e=0.0055, put=L=>{ const q=clipTo(L,C); if(q.length>2){ const F=q.map(p=>[p[0],p[1],0]); W.face(f>0?F:F.reverse(),[0,0,f]); } };
   for(let j=0;j<m;j++) for(let i=0;i<nx;i++){ const x0=-o.a+i*w, y0=o.b+j*h, xm=x0+w/2, ym=y0+h/2, X=[x0+e,x0+w-e], Y=[y0+e,y0+h-e], mid=i===1; const dia=[[xm,Y[0]+0.01],[X[1]-0.01,ym],[xm,Y[1]-0.01],[X[0]+0.01,ym]], cd=(j+(mid?0:2))%4, cf=(j*3+i+1)%4===cd?(cd+1)%4:(j*3+i+1)%4; if(cd===k) put(dia); if(cf===k) for(const T of [[[X[0],Y[0]],[xm-e,Y[0]],[X[0],ym-e]],[[xm+e,Y[0]],[X[1],Y[0]],[X[1],ym-e]],[[X[1],ym+e],[X[1],Y[1]],[xm+e,Y[1]]],[[xm-e,Y[1]],[X[0],Y[1]],[X[0],ym+e]]]) put(T); } });
 const paneBack=(key,o,z,f)=>yWall('pb'+key+f,W=>{ const C=paneIn(o,0.006).map(p=>[p[0],p[1],z]); W.face(f>0?C:C.reverse(),[0,0,f]); });
-// a leaf of the door, cut to the arch it hangs in: planks, two ledges, straps; u from its hinges
-const leafShape=(o,m)=>yWood('chapelleaf'+m,S=>{ const A=archPts(o,-0.03,8).l, top=u=>{ const x=-o.a+u; for(let i=0;i+1<A.length;i++) if(x<=A[i+1][0]) return A[i][1]+(A[i+1][1]-A[i][1])*clamp((x-A[i][0])/Math.max(1e-6,A[i+1][0]-A[i][0]),0,1); return A[A.length-1][1]; }, n=5, w=(o.a-0.05)/n; for(let i=0;i<n;i++){ const a=0.03+i*w, b=a+w-0.006, ya=top(a), yb=top(b), g=grain(1,yb,w,i*7+2), q=(x,y,z)=>[x*m,y,z], Q=(a,b,c,d,g)=>m>0?S.quad(a,b,c,d,g):S.quad(b,a,d,c,g); for(const e of [-1,1]){ const z=e*0.028; e<0?Q(q(b,o.b+0.03,z),q(b,yb,z),q(a,o.b+0.03,z),q(a,ya,z),g):Q(q(a,o.b+0.03,z),q(a,ya,z),q(b,o.b+0.03,z),q(b,yb,z),g); } Q(q(a,ya,-0.028),q(b,yb,-0.028),q(a,ya,0.028),q(b,yb,0.028),grain(3,0.05,w,i)); if(i===n-1) Q(q(b,o.b+0.03,0.028),q(b,yb,0.028),q(b,o.b+0.03,-0.028),q(b,yb,-0.028),grain(1,yb,0.05,40)); if(!i) Q(q(a,o.b+0.03,-0.028),q(a,ya,-0.028),q(a,o.b+0.03,0.028),q(a,ya,0.028),grain(1,ya,0.05,41));
-    if(i<n-1) for(const e of [-1,1]){ const z=e*0.016, c=b-0.004, d=b+0.01, yc=top(c)-0.004, k=grain(1,yc,0.02,60); e<0?Q(q(d,o.b+0.03,z),q(d,yc,z),q(c,o.b+0.03,z),q(c,yc,z),k):Q(q(c,o.b+0.03,z),q(c,yc,z),q(d,o.b+0.03,z),q(d,yc,z),k); } }
-  for(const y of [0.42,1.55]) S.stick([m*0.06,y,-0.047],[m*(o.a-0.06),y,-0.047],0.035,0.15,50+y*4|0); });
-const leafIron=(o,m)=>yIron('chapelleafiron'+m,S=>{ for(const y of [0.42,1.55]) S.stick([0,y,0.033],[m*o.a*0.8,y,0.033],0.009,0.055,1); yRod(S,[[m*(o.a-0.16),1.08,0.035],[m*(o.a-0.16),0.98,0.05],[m*(o.a-0.1),0.95,0.05],[m*(o.a-0.1),1.08,0.035]],[0.008,0.009,0.009,0.008],6,1); });
 const pewG=()=>yWood('pew',S=>{ for(const e of [-1,1]){ S.stick([e*0.86,-0.02,0.02],[e*0.86,0.9,0.05],0.06,0.44,5+e); S.stick([e*0.86,0.9,0.05],[e*0.86,1.0,0.055],0.09,0.12,9+e,'a'); } S.stick([-0.83,0.435,-0.01],[0.83,0.435,-0.01],0.38,0.04,14); S.stick([-0.83,0.71,0.215],[0.83,0.71,0.215],0.028,0.3,17,'az'); S.stick([-0.85,0.875,0.21],[0.85,0.875,0.21],0.07,0.045,20,'az'); S.stick([-0.83,0.33,-0.13],[0.83,0.33,-0.13],0.03,0.16,23,'az'); });
 const crossG=()=>yIron('altarcross',S=>{ S.stick([0,0.03,0],[0,0.62,0],0.035,0.03,1); S.stick([-0.17,0.43,0],[0.17,0.43,0],0.03,0.035,1); S.stick([-0.1,0.015,0],[0.1,0.015,0],0.14,0.03,1); for(const [x,y] of [[0,0.63],[0.18,0.43],[-0.18,0.43]]) S.stick([x-0.024,y,0],[x+0.024,y,0],0.036,0.05,1); });
 const clothG=()=>ySheet('altarcloth',()=>[[0.43,-0.06],[0.43,0.0],[0.4,0.012],[0.0,0.013],[-0.4,0.012],[-0.44,-0.02],[-0.45,-0.3],[-0.455,-0.52]].map(([z,y],j)=>yFill(-0.62,0.62,14,(x,i)=>[x,y,z+(j>5?0.012*Math.sin(i*1.6)*(j-5):0)])));
@@ -10366,8 +10359,7 @@ function chapelParts(h,B,put,fc){ const box=CGEO.box, w=h.w, d=h.d, t=HT, H=h.hi
   // dressed corners, the foot of the walls, buttresses between the openings
   for(const sx of [-1,1]) for(const zs of [1,-1]){ on(1.3,box,st,sx*(u+0.05),(g-0.2)/2,zs*(v-0.225),0,0.1,g-0.2,0.65); on(1.3,box,st,sx*(u-0.275),(g-0.2)/2,zs*(v+0.05),0,0.55,g-0.2,0.1); }
   for(const sx of [-1,1]) on(1.3,box,st,sx*(u+0.03),0.225,0,0,0.06,0.45,d+0.12); on(1.3,box,st,0,0.225,-(v+0.03),0,w+0.12,0.45,0.06); { const a=0.95+0.17, l=u+0.06-a; for(const e of [-1,1]) on(1.3,box,st,e*(a+l/2),0.225,v+0.03,0,l,0.45,0.06); } for(const e of [-1,1]) for(const zs of [1,-1]) on(1.3,buttG(),st,e*(N.x-0.46+1.12)/2,0,zs*v,zs>0?0:Math.PI);
-  // the doors stand open
-  { const D=chapelDoor, a=0.3; PK=3; for(const m of [1,-1]){ const x=-m*(D.a-0.03), z=v-t-0.03, r=m*(Math.PI/2+a); on(2,leafShape(D,m),'#6a4f38',x,0,z,r); on(0.3,leafIron(D,m),'#3a3733',x,0,z,r); } PK=0; }
+  doorFrames(h,B,put);
   // the roof, its gables, the walls carried up into it; a boarded ceiling on tie beams with braces down to the walls
   { const RF=ridgeRoof(w,d,3.1,{f:0.32,b:0.32,l:0.28,r:0.28}), G=gableGeo(d/2,d+0.8,3.1,0.055,1-0.055*(1-Math.pow(w/(w+0.7),2))), he=RF.Y(0,v)-0.08; putRoof(B,put,roofPieces(RF,false),0,g,0,0,false,'#5b5f68','#4a3a2c',H); for(const s of [-1,1]){ on(1.3,G,rb,s*(u-t/2),g,0,Math.PI/2,1,1,t,H); on(1.3,box,rb,0,g+he/2,s*(v-t/2),0,w-2*t,he,t,H); } }
   put(B,box,0,g-0.06,0,0,w-0.1,0.12,d-0.1,'#6b4f37',H); for(const x of [-w*0.42,-w*0.15,w*0.15,w*0.42]){ on(2.3,CGEO.fbox,'#5a4434',x,g-0.25,0,Math.PI/2,d-2*t+0.1,0.26,0.2,H); for(const e of [-1,1]) on(2.3,CGEO.fbox,'#5a4434',x,g-0.735,e*(v-t-0.345),0,0.13,0.14,1.02,H,e*0.8); }
@@ -11269,9 +11261,9 @@ function homeSpot(h,kind,sc){
 function poseAt(m,kind){
   if(kind==='sleep'&&m.job==='child') return false; const sp=homeSpot(m.home,kind,kind==='sleep'&&m.rig?m.rig.g.scale.y:m.job==='child'?0.64:1); if(!sp) return false;
   if(m.city.folk.some(o=>o!==m&&!o.dead&&o.home===m.home&&o.pose===kind)) return false;
-  if(kind==='sleep'){ m.home.abed=m; FURN.dirty=true; if(m.ppl) pplTake(m.ppl); } m.pose=kind; m.poseH=m.home; m.x=sp.x; m.z=sp.z; m.lift=sp.y; m.face=m.faceS=sp.face; m.moving=false; m.path=null; return true;
+  doorHome(m.home); if(kind==='sleep'){ m.home.abed=m; FURN.dirty=true; if(m.ppl) pplTake(m.ppl); } m.pose=kind; m.poseH=m.home; m.x=sp.x; m.z=sp.z; m.lift=sp.y; m.face=m.faceS=sp.face; m.moving=false; m.path=null; return true;
 }
-function unpose(m){ if(m.pose==='sleep') FURN.dirty=true; m.pose=null; delete m.lift; const h=m.poseH||m.home; m.poseH=null; m.seat=undefined; if(h){ m.x=h.door.x; m.z=h.door.z; } }
+function unpose(m){ if(m.pose==='sleep') FURN.dirty=true; m.pose=null; delete m.lift; const h=m.poseH||m.home; m.poseH=null; m.seat=undefined; if(h){ m.x=h.door.x; m.z=h.door.z; doorHome(h); } }
 // an evening at the tavern: six seats along the long table's two benches, each facing across it
 function tavernOf(c){ if(c._tavH===undefined||(c._tavH&&!c.houses.includes(c._tavH))) c._tavH=c.houses.find(h=>h.shop==='tavern')||null; return c._tavH; }
 function tavernSeat(m){
@@ -11280,7 +11272,7 @@ function tavernSeat(m){
   const cs=Math.cos(h.ry), sn=Math.sin(h.ry), tx=tavX(h);
   for(let i=0;i<6;i++){ if(taken.has(i)) continue;
     const side=i<3?-1:1, lz=TAV_Z+((i%3)-1)*0.7, lx=tx+side*TAV_S;
-    m.pose='sit'; m.poseH=h; m.seat=i; m.x=h.x+lx*cs+lz*sn; m.z=h.z-lx*sn+lz*cs; m.lift=h.y+TAV_TOP()-0.86; m.face=m.faceS=h.ry-side*Math.PI/2; m.moving=false; m.path=null; return true; }
+    doorHome(h); m.pose='sit'; m.poseH=h; m.seat=i; m.x=h.x+lx*cs+lz*sn; m.z=h.z-lx*sn+lz*cs; m.lift=h.y+TAV_TOP()-0.86; m.face=m.faceS=h.ry-side*Math.PI/2; m.moving=false; m.path=null; return true; }
   return false;
 }
 function citizenAI(m,dt){
@@ -13387,7 +13379,7 @@ function homeGoods(stn){
   L.coins=rich===2?R(26,64):rich===1?R(12,30):R(4,13); L[pick(rich===2?['silver','steel','gold','silver']:rich===1?['iron','planks','coal','bricks']:['fiber','grain','wood','bread'])]=rich===2?R(1,3):R(2,6); if(r()<0.35+rich*0.2) L[pick(['bread','cooked','iron','silver'].slice(0,2+rich))]=R(1,2+rich); return L; }
 const goodsText=L=>Object.keys(L).map(k=>resIc(k)+L[k]).join(' '), goodsWorth=L=>Object.keys(L).reduce((s,k)=>s+L[k]*(WORTH23[k]||2),0);
 // can they see you? near enough, looking your way, and no wall between
-function wallBetween(x0,y0,z0,x1,y1,z1){ const d=Math.hypot(x1-x0,z1-z0), n=Math.ceil(d/0.3); for(let i=1;i<n;i++){ const t=i/n, x=x0+(x1-x0)*t, z=z0+(z1-z0)*t, y=y0+(y1-y0)*t, L=cityColsAt(x,z)||builtColsAt(x,z); if(L) for(const w of L) if((w.lo===undefined||y>w.lo)&&(w.hi===undefined||y<w.hi)&&!(w.gate&&w.open)&&colHit(w,x,z,0.02)) return true; } return false; }
+function wallBetween(x0,y0,z0,x1,y1,z1){ const d=Math.hypot(x1-x0,z1-z0), n=Math.ceil(d/0.3); for(let i=1;i<n;i++){ const t=i/n, x=x0+(x1-x0)*t, z=z0+(z1-z0)*t, y=y0+(y1-y0)*t, L=cityColsAt(x,z)||builtColsAt(x,z); if(L) for(const w of L) if((w.lo===undefined||y>w.lo)&&(w.hi===undefined||y<w.hi)&&!(w.gate&&w.open)&&colHit(w,x,z,0.02)) return true; } return doorBar(x0,y0,z0,x1,y1,z1); }
 function sees23(m){
   if(m.dead||!m.fac||m.fac==='outlaws'||m.myTroop||m.troop||m.captive||m.jailed||m.yielded||m.pose==='sleep'||(m.hidden&&!m.pose)||!(m.kind==='citizen'||m.kind==='villager'||m.kind==='soldier'||m.kind==='king')) return false;
   const guard=m.kind==='soldier'||m.kind==='king', my=(m.pose?m.lift+0.9:m.y)+1.5, dx=player.x-m.x, dz=player.z-m.z, d=Math.hypot(dx,dz), far=(guard?19:13)*(nightAmount()>0.5&&!player.inHouse?0.6:1);
@@ -13919,6 +13911,7 @@ function pushOut(e,withObjs){
   }
   // city walls, towers, houses, stalls and wells
   if(CITIES.length){ const L=cityColsAt(e.x,e.z); if(L) for(const w of L) collideW(e,w); }
+  if(e===player&&DOORS.by.length) doorHold(e);
   if(innGrid.size){ const L=innGrid.get((Math.floor(e.x/WG)+5000)*10007+(Math.floor(e.z/WG)+5000)); if(L) for(const w of L) collideW(e,w); }
   // stairs, ramps, upper floors and wall walks lift whoever stands on them
   if(ey!==undefined){ if(rampGrid.size) rampAt(e,ey); if(CITIES.length) houseFloors(e,ey); if(LADS.length){ const h=ladderAt(e,ey); if(h>e.standTop) e.standTop=h; } }
@@ -14750,7 +14743,7 @@ function sndTick(dt){
     const c=CITIES.length?cityOf(player.x,player.z,6):null, sq=c&&c.square;
     if(sq&&night<0.4&&!player.indoors&&Math.hypot(sq.x-player.x,sq.z-player.z)<sq.r+16&&t>(SND.nextMarket||0)){ SND.nextMarket=t+1.6+Math.random()*4; const k=Math.random(), v=0.55;
       if(k<0.35) sfx('coin',0.25*v); else if(k<0.65) sfx('wood',0.4*v); else sfx('call',v); }
-    { const din=player.indoors&&!player.inTwr; if(din!==SND.wasIn){ if(SND.wasIn!==undefined&&!player.inKeep) sfx('creak',0.7); SND.wasIn=din; } }   // (a tower's doorway has no door)
+    { const din=player.indoors&&!player.inTwr; if(din!==SND.wasIn){ if(SND.wasIn!==undefined&&!player.inKeep&&!DOORS.by.length) sfx('creak',0.7); SND.wasIn=din; } }   // (a tower's doorway has no door)
     if(!!player.riding!==!!SND.wasRiding){ if(player.riding&&!player.riding.flying) sfx('whinny',0.8); SND.wasRiding=!!player.riding; }
     if(horse&&hd<22&&t>(SND.nextWhinny||0)){ SND.nextWhinny=t+18+Math.random()*30; sfxAt('whinny',horse.x,horse.z,0.7); }
     if(wolf&&night>0.55&&!c&&t>(SND.nextHowl||0)){ SND.nextHowl=t+22+Math.random()*40; const d=Math.hypot(wolf.x-player.x,wolf.z-player.z); if(d<140) sfx('howl',0.85*(1-d/160)); } }
@@ -18406,6 +18399,182 @@ function riverOpen(X0,Z0,X1,Z1){ let L=null, S=null; for(const c of CITIES){ if(
   H.cell=(i,j)=>{ for(const c of S){ const v=c.rv24, dx=(i+0.5)*CELL-c.x, dz=(j+0.5)*CELL-c.z, p=dx*v.nx+dz*v.nz-v.p0, e=(Math.abs(v.nx)+Math.abs(v.nz))*CELL/2, q=Math.abs(p); if(q<v.W-e||q>v.W+RIV2.rec+e) continue; const t=dx*v.ux+dz*v.uz, a=v.F+4.2, b=a+(r2(c.h+0.06)-ST24)/0.6; if(Math.abs(t)>a-e&&Math.abs(t)<b+e&&(c.kind!=='village'||p*t>0)) return v.bed; } return 1e9; };
   return H; }
 
+// ---- doors that open and close (edits168) ----
+// (the owner, 28 Dec: "The player should be able to close and open all doors in the game. Or any door in the game that they are next to.")
+// A door's leaf is no part of the town's mesh: it is drawn by itself, at whatever angle it stands. The house has its frame: a stop the leaf shuts against, and a
+// sill. A door's own frame: u along the doorway, n out of the wall it is in, 0,0 the middle of the opening on the wall's middle line. A leaf's shape: x from its
+// hinges, y up, z from the face on the side it swings to. All of it is worked out again from the house; nothing is saved.
+const DTH=0.055, DOORL=new WeakMap(), DOORG={};
+const DOORS={near:[],by:[],im:{},drawn:0,of:null,t:0,x:0,z:0,px:0,pz:0,n:0,M:[],mn:0,mv:new WeakMap(),ft:0,fi:0,st:0,cx:1e9,cz:1e9,key:'',NL:[],move:false,R:0.36};
+// the doorways of a building, in its own frame: where each stands (r: which way its n looks), its storey L and that storey's height y (0.13 under its boards), how
+// wide and high it is, half of what a leaf may fill (c), the floor under the leaf (f), the leaf's foot and head (v0, v1), which ways it may swing (S) and how far (cap)
+function doorWays(h){ const L=[], t=HT, d=h.d, D=houseDoor(h), k=h.kind, G=HOUSE_G-0.13; if(!D) return L;
+  if(k==='guild') L.push({k:'front',L:0,x:D.dx,z:d/2-t/2,r:0,y:0,w:D.dw,c:D.dw/2-0.008,hh:D.dh,t,f:0.13,v0:0.158,v1:D.dh-0.008,pair:1,S:[-1],cap:1.62,pk:0});
+  else if(k==='chapel') L.push({k:'front',L:0,x:D.dx,z:d/2-t/2,r:0,y:0,w:chapelDoor.a*2,c:chapelDoor.a+0.07,hh:chapelDoor.t,arch:chapelDoor.s,t,f:0.13,v0:0.172,v1:chapelDoor.t+0.06,n0:-t/2-0.004-DTH,pair:1,S:[-1],cap:1.62,pk:3});
+  else if(k==='cathedral') L.push({k:'front',L:0,x:D.dx,z:d/2-0.3,r:0,y:0,w:D.dw,c:D.dw/2+0.07,hh:4.749,arch:3.15,t:0.6,f:0.13,v0:0.172,v1:4.8,n0:-0.329-DTH,pair:1,S:[-1],cap:1.62,pk:3});
+  if(k!=='house') return L;
+  L.push({k:'front',L:0,x:D.dx,z:d/2-t/2,r:0,y:0,w:D.dw,c:D.dw/2-0.008,hh:D.dh,t,f:0.13,v0:0.158,v1:D.dh-0.008,S:[-1],cap:1.75,pk:3});
+  if(h.rooms){ const R=roomWall(h), two=h.fl>=2, hh=two?2.266:2.186; L.push({k:'room',L:two?1:0,x:R.dx,z:R.z,r:0,y:two?G:0,w:two?1.05:1.1,c:two?0.507:0.532,hh,t,f:0.13,v0:0.158,v1:hh-0.008,S:[-1,1],cap:1.7,pk:5}); }
+  if(h.ostair) L.push({k:'side',L:1,x:-(h.w/2+homeJet(h)-t/2),z:ostairOf(h).dz,r:-Math.PI/2,y:G,w:0.9,c:0.43,hh:2.23,t,f:0.24,v0:0.252,v1:2.222,S:[-1],cap:1.75,pk:2,beam:1});
+  if(h.wing){ const W=wingOf(h); L.push({k:'wing',L:0,x:(W.dx0+W.dx1)/2,z:W.z1-t/2,r:0,y:0,w:W.dx1-W.dx0,c:(W.dx1-W.dx0)/2-0.018,hh:2.06,t,f:0.06,v0:0.086,v1:2.05,S:[1],cap:1.62,pk:0}); }
+  return L; }
+// what stands where a leaf might swing, [x, z, half-width, half-depth, turn] in the house's frame: walls, furniture on that floor, stairs
+function doorBlocks(h,W,HW){ const y0=W.y+W.v0, y1=W.y+W.v1, O=[], cr=Math.cos(W.r), sr=Math.sin(W.r), R=W.c*2.3+0.25, off=(x,z,a,b)=>{ const u=Math.abs(x-W.x)-R, v=Math.abs(z-W.z)-R; return u>a||v>b; };
+  for(const b of HW||houseWalls(h)){ if(off(b[0],b[1],b[2],b[3])||(b[5]!==undefined&&b[5]<=y0+0.01)||(b[4]!==undefined&&b[4]>=y1)) continue; const n=(b[0]-W.x)*sr+(b[1]-W.z)*cr, hn=Math.abs(b[2]*sr)+Math.abs(b[3]*cr); if(Math.abs(n)<0.05&&hn<W.t/2+0.03) continue; O.push([b[0],b[1],b[2]+0.002,b[3]+0.002,0]); }
+  if(h.kind==='house'){ for(const p of homeFurn(h)){ if(p.L!==W.L||off(p.x,p.z,1.2,1.2)||p.y>=y1||p.y+p.s[1]<=y0+0.004) continue; const m=p.rx||p.rz?Math.max(p.s[0],p.s[1],p.s[2])/2:0; O.push([p.x,p.z,(m||p.s[0]/2)+0.012,(m||p.s[2]/2)+0.012,p.ry||0]); }
+    const st=(S,m)=>O.push([(S.x0+S.x1)/2,(S.zt+S.zb)/2,(S.x1-S.x0)/2+0.11,(S.zb-S.zt)/2+m,0]); if(h.fl>=2&&W.L===0&&W.k!=='wing') st(stairOf(h),0.03); if(h.fl>=2&&W.L===1){ const S=stairOf(h); O.push([S.x1+0.03,S.zt+0.04,0.07,0.07,0]); } if(h.fl>=3&&W.L===1) st(stairOf2(h),0.03); }
+  return O; }
+// does a leaf (its middle, the way it lies, half its length and thickness) touch one of them?
+const doorHits=(x,z,ux,uz,a,b,o)=>{ const c=Math.cos(o[4]), s=Math.sin(o[4]), dx=x-o[0], dz=z-o[1], kx=Math.abs(ux*c-uz*s), kz=Math.abs(ux*s+uz*c); return Math.abs(dx*c-dz*s)<=o[2]+a*kx+b*kz&&Math.abs(dx*s+dz*c)<=o[3]+a*kz+b*kx&&Math.abs(dx*ux+dz*uz)<=a+o[2]*kx+o[3]*kz&&Math.abs(dz*ux-dx*uz)<=b+o[2]*kz+o[3]*kx; };
+// how a doorway's leaf hangs: one leaf, its hinges on the side where it opens widest and lies by a wall; two half leaves where one cannot swing clear
+function doorFit(h,W,HW){ const O=doorBlocks(h,W,HW), cr=Math.cos(W.r), sr=Math.sin(W.r), len=W.c*2, half=W.c-0.003, S=h.kind==='house'&&h.fl>=2?(W.L===0?stairOf(h):h.fl>=3&&W.L===1?{x0:stairOf2(h).x0,x1:stairOf2(h).x1,zb:stairOf2(h).zt-0.9,up:1}:null):null;
+  const lies=(g,s,m,l)=>{ const u0=g*W.c, n0=W.n0===undefined?s*W.t/2:W.n0, c=Math.cos(m), q=Math.sin(m), xu=-g*c, xn=s*q, tu=-g*q, tn=-s*c, X=xu*cr+xn*sr, Z=-xu*sr+xn*cr, at=(a,b)=>{ const u=u0+xu*a+tu*b, n=n0+xn*a+tn*b; return [W.x+u*cr+n*sr,W.z-u*sr+n*cr]; }, p=at(l/2,DTH/2), r=at((l+0.055)/2,(DTH+0.012)/2); return {X,Z,p,r,l}; };
+  const clear=(g,s,m,l)=>{ for(let a=0.1;;a=Math.min(m,a+0.11)){ const q=lies(g,s,a,l); for(const o of O) if(doorHits(q.p[0],q.p[1],q.X,q.Z,q.l/2,DTH/2,o)||doorHits(q.r[0],q.r[1],q.X,q.Z,(q.l-0.055)/2,(DTH+0.08)/2,o)) return false; if(a>=m) break; }
+    // (open, it stands across no stair's foot)
+    if(S){ const q=lies(g,s,m,l), f=[(S.x0+S.x1)/2,S.zb+0.45,(S.x1-S.x0)/2-0.02,0.45,0]; if(doorHits(q.p[0],q.p[1],q.X,q.Z,q.l/2,DTH/2,f)) return false; } return true; };
+  const A=[1.75,1.7,1.62,1.57,1.52,1.48,1.44].filter(m=>m<=W.cap+1e-6), lean=W.k==='side'?-1:Math.sign(W.x)||(hash2(Math.round(h.x*3),Math.round(h.z*3),1207)<0.5?-1:1); let best=null;
+  if(!W.pair) for(const s of W.S) for(const g of [lean,-lean]) for(const m of A) if(clear(g,s,m,len)){ const v=m+(g===lean?0.12:0)+(s===W.S[0]?0.1:0); if(!best||v>best.v) best={g,s,max:m,v,pair:false}; break; }
+  if(best) return best;
+  for(const s of W.S) for(const m of A) if(clear(-1,s,m,half)&&clear(1,s,m,half)) return {g:0,s,max:m,pair:true};
+  return {g:0,s:W.S[0],max:W.pair?1.44:0,pair:true}; }
+// the hours a door stands open, by itself (the end past 24: into the night); null: it is kept shut
+function doorHours(d){ const h=d.h, v=hash2(Math.round(d.wx*3),Math.round(d.wz*3),1201+d.L), j=(v-0.5)*0.8, s=h.shop; if(d.k==='side') return null; if(d.k==='room') return v<0.4?[0,24]:v<0.8?[6.5+j,21.5+j]:null; if(d.k==='wing') return v<0.33?[8+j,18+j]:null;
+  if(h.kind!=='house') return [7+j,19.5+j]; if(h.own) return [6.5,20]; if(h.hall) return [6,20]; if(s==='tavern') return [7,25.5]; if(s) return [7+j,19.5+j]; return v<0.25?[8+j*4,18.5+j*4]:null; }
+function doorRest(d,t){ const H=d.hrs, o=t===undefined?hourNow():(t*24+6)%24; return H&&((o>=H[0]&&o<H[1])||o<H[1]-24)?1:0; }
+// the doors of a building
+function doorsOf(h){ let L=DOORL.get(h); const sig=(h.wing?1:0)+(h.ostair?2:0)+(h.rooms?4:0)+(h.fl||0)*8; if(L&&L.sig===sig) return L; L=[]; L.sig=sig; DOORL.set(h,L); const ch=Math.cos(h.ry), sh=Math.sin(h.ry);
+  const HW=houseWalls(h); for(const W of doorWays(h)){ const F=doorFit(h,W,HW), r=h.ry+W.r, v=hash2(Math.round((h.x+W.x)*3),Math.round((h.z+W.z)*3),1203), n0=W.n0===undefined?F.s*W.t/2:W.n0;
+    const d={k:W.k,h,L:W.L,W,w:W.w,hh:W.hh,t:W.t,th:DTH,arch:W.arch||0,s:F.s,g:F.g,max:F.max,no:!F.max,n0,nm:n0-F.s*DTH/2,wx:h.x+W.x*ch+W.z*sh,wy:h.y+W.y,wz:h.z-W.x*sh+W.z*ch,cs:Math.cos(r),sn:Math.sin(r),leaf:F.pair?[{g:-1},{g:1}]:[{g:F.g}],len:F.pair?W.c-0.003:W.c*2,a:0,to:0,man:0,lean:0,need:0,auto:0,back:0,near:0,seen:-1e9,ask:-9,as:null,sa:-1,sg:[0,0,0,0,0,0,0,0],rr:0,hrs:null,col:null,id:0,o:{f:W.k==='side'?2:0,L:W.L}};
+    d.rr=(d.len+1.6)**2; d.hrs=doorHours(d); d.a=d.to=doorRest(d); d.id=Math.round(d.wx*8)*131+Math.round(d.wz*8)*17+d.L;
+    // oak, each its own shade; some painted as the shutters are
+    const oak=['#7a5a3f','#6b4d35','#846548','#725339','#5f4631'][Math.floor(v*4.99)], paint=h.shutC&&d.k!=='room'&&h.kind==='house'&&hash2(Math.round(h.x*3),Math.round(h.z*3),1205)<0.4; const c=_rcA.set(paint?h.shutC:oak); if(paint) c.lerp(_rcB.set('#4a4036'),0.18); else if(d.k==='room') c.lerp(_rcB.set('#a58560'),0.3); d.col=[c.r,c.g,c.b]; L.push(d); }
+  return L; }
+// how far leaf i has swung when its door is open by a share a: of two, the one without the strip over their joint goes first
+const doorAng=(d,i,a)=>d.leaf.length<2?a*d.max:i?d.max*Math.max(0,(a-0.06)/0.94):d.max*Math.min(1,a/0.94);
+// where a leaf stands when a door is open by a share a of its swing. A leaf hung on the other side is the same one turned half round in its own plane (a pointed one has a twin)
+function doorM(d,i,a,M){ const g=d.leaf[i].g, s=d.s, W=d.W, q=doorShape(d,i).userData, m=doorAng(d,i,a), c=Math.cos(m), k=Math.sin(m), xu=-g*c, xn=s*k, up=d.arch?1:s*g, zz=up*s*g, zu=-g*k*zz, zn=-s*c*zz, sx=d.len/q.L, sy=d.arch?1:(W.v1-W.v0)/q.H, C=d.cs, S=d.sn, u=g*W.c, n=d.n0, y=d.wy+(up>0?W.v0:W.v1), e=(M||(M=new THREE.Matrix4())).elements;
+  e[0]=(xu*C+xn*S)*sx; e[1]=0; e[2]=(-xu*S+xn*C)*sx; e[3]=0; e[4]=0; e[5]=up*sy; e[6]=0; e[7]=0; e[8]=zu*C+zn*S; e[9]=0; e[10]=-zu*S+zn*C; e[11]=0; e[12]=d.wx+u*C+n*S; e[13]=y; e[14]=d.wz-u*S+n*C; e[15]=1; return M; }
+// each leaf as a line on the floor, along its middle, from its hinges to its edge: [x, z, x, z] a leaf
+function doorLine(d){ if(d.sa===d.a) return d.sg; d.sa=d.a; const G=d.sg, s=d.s; for(let i=0;i<d.leaf.length;i++){ const m=doorAng(d,i,d.a), c=Math.cos(m), k=Math.sin(m), g=d.leaf[i].g, u=g*d.W.c-g*k*DTH/2, n=d.n0-s*c*DTH/2, u1=u-g*c*d.len, n1=n+s*k*d.len, j=i*4; G[j]=d.wx+u*d.cs+n*d.sn; G[j+1]=d.wz-u*d.sn+n*d.cs; G[j+2]=d.wx+u1*d.cs+n1*d.sn; G[j+3]=d.wz-u1*d.sn+n1*d.cs; } return G; }
+// how far a point is from a door's leaves as they would stand at a share a of the swing
+function doorFar(d,x,z,a){ const s=d.s, X=x-d.wx, Z=z-d.wz, pu=X*d.cs-Z*d.sn, pn=X*d.sn+Z*d.cs; let r=1e9; for(let i=0;i<d.leaf.length;i++){ const m=doorAng(d,i,a), c=Math.cos(m), k=Math.sin(m), g=d.leaf[i].g, u=pu-(g*d.W.c-g*k*DTH/2), n=pn-(d.n0-s*c*DTH/2), xu=-g*c, xn=s*k, t=clamp(u*xu+n*xn,0,d.len); r=Math.min(r,Math.hypot(u-xu*t,n-xn*t)); } return r; }
+
+// ---- the leaves ----
+// upright planks with bevelled joints, ledges and braces on the side they swing to, iron straps, nails and a handle. Alike from the top and from below but for the
+// pointed ones. top: how high it is at x; from x0 on nothing stands proud of its outer face (the stop, or the wall, is there)
+function doorMake(k,L,H,n,o){ const top=o.top||(()=>H), x0=o.x0||0.052, th=DTH, E=[0]; { const w=[]; let a=0; for(let i=0;i<n;i++){ const v=1+0.16*Math.sin(i*2.4+n); w.push(v); a+=v; } for(let i=0;i<n;i++) E.push(E[i]+w[i]/a*L); E[n]=L; }
+  const Y=o.Y||[0.27,H/2,H-0.27], yh=o.yh||H/2, b=0.005, bd=0.0085, arch=!!o.top, xh=L-(L<0.8?0.1:0.13);
+  const wood=yPlain(yWood('dlw'+k,S=>{ for(let i=0;i<n;i++){ const a=E[i], c=E[i+1], a1=i?a+b:a, c1=i<n-1?c-b:c, g=grain(1,Math.max(top(a),top(c)),c-a,i*11+3), e=grain(3,c-a,th,i*7+5); S.quad([a1,0,th],[a1,top(a1),th],[c1,0,th],[c1,top(c1),th],g); S.quad([c1,0,0],[c1,top(c1),0],[a1,0,0],[a1,top(a1),0],g);
+      S.quad([a,top(a),0],[c,top(c),0],[a,top(a),th],[c,top(c),th],e); S.quad([a,0,th],[c,0,th],[a,0,0],[c,0,0],e); }
+    S.quad([0,0,0],[0,top(0),0],[0,0,th],[0,top(0),th],grain(1,top(0),th,61)); S.quad([L,0,th],[L,top(L),th],[L,0,0],[L,top(L),0],grain(1,top(L),th,63));
+    Y.forEach((y,i)=>S.stick([0.06,y,-0.015],[L-0.045,y,-0.015],0.03,0.14,31+i*5));
+    if(o.strip){ const [y0,y1]=o.strip===true?[0.02,H-0.02]:o.strip; S.stick([L-0.002,y0,th+0.0095],[L-0.002,y1,th+0.0095],0.052,0.013,47); } }));
+  const dark=yPlain(yWood('dld'+k,S=>{ for(let i=0;i+1<n;i++){ const c=E[i+1], g=grain(1,top(c),0.02,i*5+2), q=(x0,z0,x1,z1)=>S.quad([x0,0,z0],[x0,top(x0),z0],[x1,0,z1],[x1,top(x1),z1],g); q(c-b,th,c,th-bd); q(c,th-bd,c+b,th); q(c,bd,c-b,0); q(c+b,0,c,bd); }
+    // (braces, a little less proud than the ledges they run between: up from the hinges; on a leaf that may hang either way up both run to the middle ledge)
+    for(let j=0;j+1<Y.length;j++) if(Y[j+1]-Y[j]>0.6&&L>0.8){ const u=arch||!j, p=[0.14,u?Y[j]+0.075:Y[j+1]-0.075,-0.0125], q=[L-0.16,u?Y[j+1]-0.075:Y[j]+0.075,-0.0125]; S.stick(p,q,0.025,0.105,71+j*3,'az'); } }));
+  const iron=yPlain(yIron('dli'+k,S=>{ // a flat piece of iron, its outline P (seen from outside, round to the left), from z0 out to z1
+    const flat=(P,z0,z1)=>{ for(let i=1;i+1<P.length;i+=2){ const q=P[Math.min(i+2,P.length-1)]; S.quad([P[0][0],P[0][1],z1],[q[0],q[1],z1],[P[i][0],P[i][1],z1],[P[i+1][0],P[i+1][1],z1]); } for(let i=0;i<P.length;i++){ const p=P[i], q=P[(i+1)%P.length]; S.quad([p[0],p[1],z0],[p[0],p[1],z1],[q[0],q[1],z0],[q[0],q[1],z1]); } };
+    const nail=(x,y,z,f)=>{ const r=0.0115, c=[x,y,z+f*0.008], P=[[x-r,y,z],[x,y-r,z],[x+r,y,z],[x,y+r,z]]; for(let i=0;i<4;i++){ const p=P[i], q=P[(i+1)%4], a=f>0?p:q, e=f>0?q:p, m=S.nq(c,c,c)||[0,0,0]; const u=[e[0]-a[0],e[1]-a[1],0], v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]], N=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]], l=Math.hypot(N[0],N[1],N[2])||1, w=N.map(t=>t/l), j=S.add(a,w); S.add(e,w); S.add(c,w); S.I.push(j,j+1,j+2); } };
+    // the straps: narrowing bars that end in a spear between two leaves
+    const xs=Math.min(L-0.2,L*0.74); (arch?Y:[Y[0],Y[Y.length-1]]).forEach((y,m)=>{ flat([[x0,y-0.03],[xs,y-0.018],[xs,y+0.018],[x0,y+0.03]],th,th+0.006); flat([[xs-0.02,y],[xs+0.045,y-0.03],[xs+0.12,y],[xs+0.045,y+0.03]],th,th+0.0075); for(const e of [-1,1]){ const P=[[xs-0.035,y+e*0.01],[xs+0.012,y+e*0.03],[xs+0.03,y+e*0.066],[xs-0.02,y+e*0.044]]; flat(e>0?P:P.reverse(),th,th+0.005); } for(let i=0;i<n;i++){ const x=(E[i]+E[i+1])/2; if(x>x0+0.02&&x<xs-0.03) nail(x,y,th+0.006,1); } });
+    // nails through the boards into the ledge between
+    if(!arch) for(let i=0;i<n;i++) for(const e of [-1,1]){ const x=(E[i]+E[i+1])/2+e*0.025; if(Math.abs(x-xh)>0.075&&x>x0+0.015) nail(x,H/2+e*0.035,th,1); }
+    // a plate and a grip on either face
+    for(const f of [1,-1]){ const z=f>0?th:arch?0:-0.03, P=[[xh-0.026,yh-0.12],[xh,yh-0.15],[xh+0.026,yh-0.12],[xh+0.026,yh+0.12],[xh,yh+0.15],[xh-0.026,yh+0.12]]; if(f>0) flat(P,z,z+0.004); if(f>0||!arch) yRod(S,[[xh,yh-0.088,z],[xh,yh-0.08,z+f*0.036],[xh,yh,z+f*0.044],[xh,yh+0.08,z+f*0.036],[xh,yh+0.088,z]],[0.0085,0.0085,0.0105,0.0085,0.0085],6,1,{no:'az'}); else yRod(S,[[xh,yh-0.088,z],[xh,yh-0.08,z-0.036],[xh,yh+0.08,z-0.036],[xh,yh+0.088,z]],0.009,6,1,{no:'az'}); } }));
+  const g=merge([{g:wood,c:'#ffffff',surf:2},{g:dark,c:'#7d7871',surf:2},{g:iron,c:'#474139',surf:0.3}]); g.userData={L,H,k}; return g; }
+// the same leaf for the other side of a pointed doorway: its faces change places
+function doorTwin(g){ const q=g.clone(); q.userData=Object.assign({},g.userData); for(const n in q.attributes){ const A=q.attributes[n], s=A.itemSize, a=A.array; if(n==='position'||n==='normal') for(let i=2;i<a.length;i+=3) a[i]*=-1; for(let i=0;i<a.length;i+=s*3) for(let j=0;j<s;j++){ const v=a[i+s+j]; a[i+s+j]=a[i+s*2+j]; a[i+s*2+j]=v; } } return q; }
+// a leaf seen from afar: its planks flat, its two straps
+function doorPlain(){ const g0=doorG('f').userData, L=g0.L, H=g0.H, n=7, th=DTH, E=[0]; { const w=[]; let a=0; for(let i=0;i<n;i++){ const v=1+0.16*Math.sin(i*2.4+n); w.push(v); a+=v; } for(let i=0;i<n;i++) E.push(E[i]+w[i]/a*L); E[n]=L; }
+  const wood=yPlain(yWood('dlfar',S=>{ for(let i=0;i<n;i++){ const a=E[i], c=E[i+1], g=grain(1,H,c-a,i*11+3); S.quad([a,0,th],[a,H,th],[c,0,th],[c,H,th],g); S.quad([c,0,0],[c,H,0],[a,0,0],[a,H,0],g); } S.quad([0,0,0],[0,H,0],[0,0,th],[0,H,th],grain(1,H,th,61)); S.quad([L,0,th],[L,H,th],[L,0,0],[L,H,0],grain(1,H,th,63)); S.quad([0,H,0],[L,H,0],[0,H,th],[L,H,th],grain(1,L,th,64)); })), iron=yPlain(yIron('dlfari',S=>{ for(const y of [0.27,H-0.27]) S.quad([0.055,y-0.032,th+0.012],[L*0.8,y-0.022,th+0.012],[0.055,y+0.032,th+0.012],[L*0.8,y+0.022,th+0.012]); })); { const I=iron.attributes.normal.array; if(I[2]<0){ for(let i=2;i<I.length;i+=3) I[i]*=-1; const p=iron.attributes.position.array; for(let i=0;i<p.length;i+=9) for(let j=0;j<3;j++){ const v=p[i+3+j]; p[i+3+j]=p[i+6+j]; p[i+6+j]=v; } } }
+  const g=merge([{g:wood,c:'#f4f2ee',surf:2},{g:iron,c:'#474139',surf:0.3}]); g.userData={L,H,k:'far'}; return g; }
+// how high a pointed leaf is at x from its hinges: the outline of the opening, a hand's breadth out
+function doorTop(P,c,v0){ return x=>{ const u=x-c; for(let i=0;i+1<P.length;i++) if(u<=P[i+1][0]){ const a=P[i], b=P[i+1]; return a[1]+(b[1]-a[1])*clamp((u-a[0])/Math.max(1e-6,b[0]-a[0]),0,1)-v0; } return P[P.length-1][1]-v0; }; }
+function doorG(k){ let g=DOORG[k]; if(g) return g;
+  if(k==='f') g=doorMake('f',1.384,2.334,7,{}); else if(k==='r') g=doorMake('r',1.05,2.02,5,{}); else if(k==='q0'||k==='q1') g=doorMake(k,0.529,2.02,3,{strip:k==='q1'}); else if(k==='h0'||k==='h1') g=doorMake(k,1.089,3.234,6,{Y:[0.32,1.617,2.914],strip:k==='h1'}); else if(k==='far') g=doorPlain();
+  else if(k[0]==='c'){ const o=chapelDoor, c=o.a+0.07, v=0.172, P=archPts({c:0,a:o.a,b:o.b,s:o.s,t:o.t},0.07,12).l; g=doorMake(k,c-0.003,P[P.length-1][1]-v,6,{top:doorTop(P,c,v),x0:0.09,Y:[0.36,1.5],yh:1.0,strip:k==='c1'&&[0.02,o.t-v-0.06]}); }
+  else { const p=1.6, v=0.172, P=[]; for(let i=0;i<=16;i++){ const t=i/16, X=-p*(1-t*t), Y=3.15+2.05*(1.2*t-0.42*t*t), a=2*p*t, b=2.05*(1.2-0.84*t), l=Math.hypot(a,b); P.push([X-b/l*0.07,Y+a/l*0.07]); } P.push([0,P[16][1]+0.004]); g=doorMake(k,p+0.067,P[17][1]-v,7,{top:doorTop(P,p+0.07,v),x0:0.09,Y:[0.42,1.62,2.76],yh:1.0,strip:k==='k1'&&[0.02,4.749-v-0.06]}); }
+  if(k==='c1'||k==='k1') g=doorTwin(g); return DOORG[k]=g; }
+const doorKey=(d,i)=>d.arch?(d.h.kind==='chapel'?'c':'k')+i:d.h.kind==='guild'?'h'+i:d.leaf.length>1?'q'+i:d.k==='front'?'f':'r', doorShape=(d,i)=>doorG(doorKey(d,i));
+// the frame in the wall: stops on both sides and overhead that the leaf shuts against, and an oak sill with a low stop of its own
+function doorFrames(h,B,put){ const box=CGEO.box, bc=h.kind==='house'?h.beamC||'#5a4434':'#4a3a2c'; for(const d of doorsOf(h)){ const W=d.W, cr=Math.cos(W.r), sr=Math.sin(W.r), hid=W.L?h.hid:0, s=d.s, pk0=PK, ps0=PSURF; if(d.no) continue; PK=W.pk;
+    const at=(sf,u0,u1,v0,v1,n0,n1,c)=>{ const u=(u0+u1)/2, n=(n0+n1)/2; PSURF=sf; put(B,box,W.x+u*cr+n*sr,W.y+(v0+v1)/2,W.z-u*sr+n*cr,W.r,Math.abs(u1-u0),v1-v0,Math.abs(n1-n0),c,hid); }, w=W.w/2, sill=shade(bc,1.18);
+    if(d.arch){ at(2.3,-w-0.01,w+0.01,0.09,0.19,-W.t/2+0.012,-W.t/2+0.07,sill); PK=pk0; PSURF=ps0; continue; }
+    const a=s*(W.t/2-DTH-0.004), b=a-s*0.052; for(const e of [-1,1]) at(2.1,e*(w-0.05),e*(w+0.02),W.beam?0.2:W.f-0.02,W.hh+0.02,a,b,bc); at(2.3,-w+0.0495,w-0.0495,W.v1-0.017,W.hh+0.018,a+s*-0.0015,b-s*0.0015,bc); if(W.k==='front'||W.beam) at(2.3,-w-0.01,w+0.01,W.hh-0.016,W.hh+0.015,b,-s*(W.t/2-0.009),bc);   // (its underside boarded)
+    if(!W.beam) at(2.3,-w-0.01,w+0.01,W.f-0.05,W.f+0.018,s*(W.t/2-0.006),-s*(W.t/2-0.012),sill); at(2.3,-w+0.0495,w-0.0495,W.f-0.03,W.v0+0.017,a-s*0.0015,b-s*0.0015,sill); PK=pk0; PSURF=ps0; } }
+
+// ---- drawn: near ones whole, far ones plain, a few draws for all ----
+let doorMat=null;
+function doorsMat(){ if(doorMat) return doorMat; doorMat=toonMat({vertexColors:true}); doorMat.onBeforeCompile=sh=>{ clayShader(sh); seeShader(sh); roomShader(sh); metalShader(sh);
+    // each face of a leaf stands in the light of the side it looks to: asked a foot out of it, for a shut one is within the walls. And only its wood is painted, not its iron
+    sh.vertexShader=sh.vertexShader.replace('vRoom=roomsAt(vClayP,','vRoom=roomsAt(vClayP+0.3*normalize(vClayN+vec3(0.0,1e-5,0.0)),').replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif(surf<1.9) vColor.xyz=color.xyz;\n#endif');
+    sh.fragmentShader=sh.fragmentShader.replace('vec2 dl=vClayP.xz-uHouse.xy, hl','vec2 dl=vClayP.xz+normalize(vClayN).xz*0.3-uHouse.xy, hl'); };
+  doorMat.customProgramCacheKey=()=>'doorLeaf'; return doorMat; }
+const DOORCAP={f:28,r:28,q0:24,q1:24,h0:4,h1:4,c0:4,c1:4,k0:4,k1:4,far:460};
+function doorIm(k){ let m=DOORS.im[k]; if(m) return m; const n=DOORCAP[k]; m=DOORS.im[k]=new THREE.InstancedMesh(doorG(k),doorsMat(),n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3).fill(1),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.count=0; m.visible=false; m.frustumCulled=false; m.castShadow=k!=='far'&&k!=='r'; m.receiveShadow=true; scene.add(m); return m; }
+// is a door away with its wall, or its floor, so that the camera sees you (see winGone)? A room's goes with the wall between the rooms
+function doorGone(d,own){ const h=d.h; if(!h.hid) return false; if(h!==own||d.k==='front'||d.k==='side'||(d.k==='wing'&&player.inWing)) return winGone(h,d.o,own); if(d.L&&hidU.value>0&&h.hid>hidU.value-0.01&&h.hid<hidU.value+0.4) return true; return d.k==='room'&&SEE.inner.value>0.5&&SEE.cutY.value<1e5&&SEE.cut.value===h.hid&&(player.y>h.y+HOUSE_G-0.6)===(d.L>0); }
+const _dm=new THREE.Matrix4();
+function doorPut(k,d,i,n){ const m=doorIm(k); if(n>=DOORCAP[k]) return n; doorM(d,i,d.a,_dm); m.instanceMatrix.array.set(_dm.elements,n*16); m.instanceColor.array.set(d.col,n*3); return n+1; }
+function doorsDraw(dt){ const X=DOORS, C=camera.position, own=running&&player&&!BM.open?player.inHouse:null; X.st-=dt||0;
+  const key=own?own.hid*8+(SEE.cutY.value<1e5?Math.round(Math.atan2(C.x-player.x,C.z-player.z)*8):0)+hidU.value*0.1+roofU.value*0.01+SEE.inner.value*0.3+SEE.cutN.value.x*0.001:0, all=X.st<=0||key!==X.key||X.dof!==CITIES||(C.x-X.cx)**2+(C.z-X.cz)**2>4; if(!all&&!X.move) return;
+  if(all){ X.st=0.5; X.key=key; X.dof=CITIES; X.cx=C.x; X.cz=C.z; const N=X.NL; N.length=0; let f=0, r2=18*18, R2=250*250; const H=h=>{ const L=DOORL.get(h); if(!L) return; for(const d of L){ const dx=d.wx-C.x, dz=d.wz-C.z, q=dx*dx+dz*dz; if(q>R2||d.no) continue; if(q<r2){ N.push(d); continue; } if(d.k==='room') continue; if(!d.near) d.a=d.to=doorRest(d); if(d.arch){ N.push(d); continue; } if(!doorGone(d,own)) for(let i=0;i<d.leaf.length;i++) f=doorPut('far',d,i,f); } };
+    for(const c of CITIES) if(c.mesh&&(c.x-C.x)**2+(c.z-C.z)**2<(c.R+250)**2) for(const h of c.houses) H(h); for(const h of builtHomes(C.x,C.z,120)) H(h);
+    const m=doorIm('far'); m.count=X.far=f; m.visible=f>0; imSend(m.instanceMatrix,f); imSend(m.instanceColor,f); }
+  const cnt={}; for(const d of X.NL){ if(!d.near&&d.a===d.to) d.a=d.to=doorRest(d); if(doorGone(d,own)) continue; for(let i=0;i<d.leaf.length;i++){ const k=doorKey(d,i); cnt[k]=doorPut(k,d,i,cnt[k]||0); } }
+  let n=X.far||0; for(const k in X.im) if(k!=='far'){ const m=X.im[k], c=cnt[k]||0; m.count=c; m.visible=c>0; n+=c; imSend(m.instanceMatrix,c); imSend(m.instanceColor,c); } X.drawn=n; X.move=false; }
+
+// ---- near you: opening, closing, and whoever goes through ----
+// the doors about you, looked for again a few times a second; one you have been away from stands as it does of itself
+function doorsNear(){ const X=DOORS, P=player, N=X.near, k=++X.n, t0=performance.now(); X.t=0.25; X.x=P.x; X.z=P.z; N.length=0; const H=h=>{ if(Math.abs(h.x-P.x)+Math.abs(h.z-P.z)>62) return; if(!DOORL.has(h)&&performance.now()-t0>0.4&&Math.abs(h.x-P.x)+Math.abs(h.z-P.z)>17){ X.t=0; return; } for(const d of doorsOf(h)){ if(d.no||(d.wx-P.x)**2+(d.wz-P.z)**2>42*42) continue; if(d.near!==k-1){ if(simT-d.seen>8){ d.man=d.auto=d.lean=0; d.as=null; d.a=d.to=doorRest(d); } } d.near=k; d.seen=simT; if(!d.man&&!d.auto) d.to=doorRest(d); N.push(d); } };
+  const c=CITIES.length?cityOf(P.x,P.z,44):null, O=X.last||[]; if(c) for(const h of c.houses) H(h); for(const h of builtHomes(P.x,P.z,30)) H(h); for(const d of O) if(d.near!==k) d.near=0; X.last=N.slice(); }
+// set a door open (1) or shut (0) by hand: it stays so while you are about; friends hear of it
+function doorSet(d,to,quiet){ if(d.to===to&&!d.auto) return; d.to=to; d.auto=d.lean=0; d.man=simT||1; d.as=null; if(!quiet) d.ask=simT; sfxAt('creak',d.wx,d.wz,0.55); if(net.active&&!quiet) net.ev({t:'door',k:[Math.round(d.wx*4),Math.round(d.wz*4),d.L],o:to}); }
+// a friend's word of a door
+function doorWord(m){ const k=m&&m.k; if(!Array.isArray(k)||!k.every(Number.isFinite)) return; const x=k[0]/4, z=k[1]/4, L=k[2], hit=d=>d.L===L&&!d.no&&Math.abs(d.wx-x)<0.3&&Math.abs(d.wz-z)<0.3; let d=DOORS.near.find(hit); if(d){ doorSet(d,m.o?1:0,true); return; }
+  const c=CITIES.length?cityOf(x,z,10):null, T=c?c.houses:[]; for(const h of T.concat(builtHomes(x,z,2))) if(Math.abs(h.x-x)+Math.abs(h.z-z)<24&&(d=(DOORL.get(h)||[]).find(hit))){ d.a=d.to=m.o?1:0; d.man=d.seen=simT; return; } }
+// someone goes in or out: it stands open for them, then falls to again
+function doorPass(d,t){ if(d.to>0.5&&!d.auto){ return; } if(!d.auto){ d.back=d.to; d.auto=1; if(d.a<0.5) sfxAt('creak',d.wx,d.wz,0.3); } d.to=1; d.need=Math.max(d.need,simT+(t||0.6)); }
+function doorHome(h){ const L=h&&DOORL.get(h); if(L&&L[0]&&L[0].near&&L[0].k==='front') doorPass(L[0],0.9); }
+// who walks near, and which way, looked at every eighth frame; and an eighth of the doors a frame asked whether someone's way leads through them
+const doorFolk=m=>m.kind==='citizen'||m.kind==='soldier'||m.kind==='villager'||m.kind==='king'||m.kind===undefined;
+function doorsFolk(dt){ const X=DOORS, P=player, M=X.M; X.ft+=dt; X.fi=(X.fi+1)&7;
+  if(!X.fi){ const T=Math.max(X.ft,1e-3); X.ft=0; let n=0; const add=m=>{ const dx=m.x-P.x, dz=m.z-P.z; if(dx*dx+dz*dz>46*46||m.dead||m.hidden||m.pose||!doorFolk(m)) return; let q=X.mv.get(m); if(!q) X.mv.set(m,q={x:m.x,z:m.z,y:0,vx:0,vz:0,k:-9}); const s=simT-q.k<T+0.3?1/T:0; q.vx=(m.x-q.x)*s; q.vz=(m.z-q.z)*s; if(q.vx*q.vx+q.vz*q.vz>225) q.vx=q.vz=0; q.x=m.x; q.z=m.z; q.y=m.y||0; q.k=simT; M[n++]=q; };
+    for(const m of mobs) add(m); for(const a of net.avatars) if(a.alive!==false) add(a); X.mn=n; }
+  for(let i=X.fi;i<X.near.length;i+=8){ const d=X.near[i]; for(let j=0;j<X.mn;j++){ const q=M[j], dx=q.x-d.wx, dz=q.z-d.wz; if(dx>3.6||dx<-3.6||dz>3.6||dz<-3.6||Math.abs(q.y-d.wy)>1.5) continue; const u=dx*d.cs-dz*d.sn, n=dx*d.sn+dz*d.cs, w=d.w/2+0.12, vn=q.vx*d.sn+q.vz*d.cs, vu=q.vx*d.cs-q.vz*d.sn;
+      if((Math.abs(n)<0.6&&Math.abs(u)<w)||(n*vn<0&&Math.abs(vn)>0.3&&-n/vn<1.0&&Math.abs(u-vu*n/vn)<w)){ doorPass(d); break; } } } }
+// a place nearby where a leaf on its way goes by you: straight back rather than aside, so that you may walk on; null where it goes by you as you stand
+function doorAside(d){ const P=player, e={x:0,z:0,r:P.r||0.42,y:P.y,y0:P.y}, to=d.to, up=to>d.a, ok=(x,z)=>{ for(let a=d.a;;a=up?Math.min(to,a+0.07):Math.max(to,a-0.07)){ if(doorFar(d,x,z,a)<0.38) return false; if(a===to) return true; } }; if(ok(P.x,P.z)) return null; const s0=Math.sign((P.x-d.wx)*d.sn+(P.z-d.wz)*d.cs-d.nm)||1; let best=null, bc=1e9;
+  for(let r=0.12;r<2.3&&r<bc;r+=0.12) for(let i=0;i<16;i++){ const t=i*0.3927, x=P.x+Math.cos(t)*r, z=P.z+Math.sin(t)*r, dx=x-d.wx, dz=z-d.wz, n=dx*d.sn+dz*d.cs-d.nm, c=r+1.6*Math.max(0,Math.abs(dx*d.cs-dz*d.sn)-0.2); if(c>=bc||n*s0<0.3||!ok(x,z)) continue; e.x=x; e.z=z; pushOut(e,true); if(Math.hypot(e.x-x,e.z-z)<0.04&&!wallBetween(P.x,P.y+0.6,P.z,x,P.y+0.6,z)){ best={x,z,t:0}; bc=c; } } return best||{no:true,t:0}; }
+// one door's leaf goes on toward where it is to stand. It never comes nearer to you than an arm: opening toward you it has you step back out of its way first (your own
+// steps wait), closing it waits for you; one that stands ajar gives way when you push against it
+function doorSwing(d,dt,by){ const P=player, X=DOORS, up=d.to>d.a, v=(0.9+2.6*Math.sin(Math.PI*clamp(d.a,0.05,0.95)))*dt, a0=d.a; let b=up?Math.min(d.to,d.a+v):Math.max(d.to,d.a-v);
+  if(by){ let r=doorFar(d,P.x,P.z,d.a);
+    // (whoever opens it; shutting it, only you yourself, and not from between its posts)
+    if(!d.as&&!P.sit&&(up?d.a<0.75:simT-d.ask<1.2&&Math.abs((P.x-d.wx)*d.sn+(P.z-d.wz)*d.cs)>0.55)){ const w=doorAside(d); if(w) d.as=w; }
+    if(d.as&&!d.as.no){ const A=d.as; A.t+=dt; if((up&&d.a>=0.75)||A.t>1.3||(X.px-A.x)**2+(X.pz-A.z)**2<1e-4) d.as=null; else { let x=X.px, z=X.pz; const dx=A.x-x, dz=A.z-z, l=Math.hypot(dx,dz), k=Math.min(1,4.6*dt/Math.max(l,1e-6)); P.x=x+dx*k; P.z=z+dz*k; P.vx=P.vz=0; P.lpx=P.x; P.lpz=P.z; pushOut(P,true); r=doorFar(d,P.x,P.z,d.a); } } else if(d.as&&up&&d.a>=0.75) d.as=null;
+    const q=doorFar(d,P.x,P.z,b); if(q<X.R&&q<r-1e-6){ b=d.a; // (it waits; and gives way as you push)
+      if(r<X.R-0.012){ const e=Math.min(1,d.a+5*dt), f=Math.max(0,d.a-5*dt), re=doorFar(d,P.x,P.z,e), rf=doorFar(d,P.x,P.z,f); if(re>r&&re>=rf) b=e; else if(rf>r) b=f; } }
+    else if(up&&r<X.R-0.012) b=Math.min(1,d.a+Math.max(v,5*dt)); }
+  if(b!==a0){ d.a=b; X.move=true; if(b===d.to){ d.as=null; if(!b) sfxAt('thud',d.wx,d.wz,0.32); if(!b||!a0) FURN.dirty=true; } else if(!a0) FURN.dirty=true; } }
+function doorsTick(dt){ const X=DOORS, P=player; if(!running||!P) return; if(X.of!==CITIES){ X.of=CITIES; for(const d of X.near) d.near=0; X.near.length=X.by.length=0; X.last=null; X.t=0; } X.t-=dt; if(X.t<=0||Math.abs(P.x-X.x)+Math.abs(P.z-X.z)>3) doorsNear();
+  const N=X.near, B=X.by; B.length=0; if(N.length){ doorsFolk(dt); const on=P.alive&&!BM.open&&!P.boat;
+    for(const d of N){ if(d.auto&&simT>d.need){ d.auto=0; d.to=d.back; } const dx=P.x-d.wx, dz=P.z-d.wz, by=on&&dx*dx+dz*dz<d.rr&&Math.abs(P.y-d.wy-0.13)<1.4; if(by){ B.push(d);
+        // leaning on it opens it
+        if(d.to<0.5&&!d.as&&d.a<0.6){ const u=dx*d.cs-dz*d.sn, n=dx*d.sn+dz*d.cs-d.nm, vn=(P.vx||0)*d.sn+(P.vz||0)*d.cs; if(Math.abs(u)<d.w/2-0.04&&Math.abs(n)<X.R+0.1&&-vn*Math.sign(n)>1.5) d.lean+=dt; else d.lean=Math.max(0,d.lean-2*dt); if(d.lean>0.2) doorSet(d,1); } }
+      if(d.a!==d.to) doorSwing(d,dt,by); else if(d.as) d.as=null; } }
+  X.px=P.x; X.pz=P.z; }
+// a leaf holds you: shut or wide open like a wall; ajar it yields, but never lets you into it
+function doorHold(e){ const X=DOORS; for(const d of X.by){ if(d.no||Math.abs(e.y-d.wy-0.13)>1.4) continue; const G=doorLine(d), R=d.a<0.03||d.a>0.97?X.R:X.R-0.1; for(let i=0;i<d.leaf.length;i++){ const j=i*4, ax=G[j], az=G[j+1], bx=G[j+2]-ax, bz=G[j+3]-az, t=clamp(((e.x-ax)*bx+(e.z-az)*bz)/(bx*bx+bz*bz),0,1), dx=e.x-ax-bx*t, dz=e.z-az-bz*t, l=Math.hypot(dx,dz); if(l>=R) continue; if(l>1e-4){ e.x+=dx/l*(R-l); e.z+=dz/l*(R-l); } else { e.x+=d.sn*R; e.z+=d.cs*R; } } } }
+// does a leaf stand between two points?
+function doorBar(x0,y0,z0,x1,y1,z1){ for(const d of DOORS.near){ const r=d.len+0.8, X=d.wx, Z=d.wz; if((x0<X-r&&x1<X-r)||(x0>X+r&&x1>X+r)||(z0<Z-r&&z1<Z-r)||(z0>Z+r&&z1>Z+r)) continue; const G=doorLine(d), dx=x1-x0, dz=z1-z0; for(let i=0;i<d.leaf.length;i++){ const j=i*4, ax=G[j], az=G[j+1], ex=G[j+2]-ax, ez=G[j+3]-az, D=dx*ez-dz*ex; if(Math.abs(D)<1e-9) continue; const t=((ax-x0)*ez-(az-z0)*ex)/D, q=((ax-x0)*dz-(az-z0)*dx)/D; if(t>0&&t<1&&q>=0&&q<=1){ const y=y0+(y1-y0)*t-d.wy; if(y>d.W.v0&&y<d.W.v1) return true; } } } return false; }
+// a shut door stops the camera's boom as the wall round it does (your own home's walls make way for it, and its doors too)
+function doorCam(x,y,z,own){ for(const d of DOORS.near){ const dx=x-d.wx, dz=z-d.wz; if(dx>1.9||dx<-1.9||dz>1.9||dz<-1.9||d.h===own||y>d.wy+d.W.v1||y<d.wy) continue; if(doorFar(d,x,z,d.a)<0.2) return true; } return false; }
+const doorShut=h=>{ const L=DOORL.get(h); return !!L&&!!L[0]&&L[0].k==='front'&&L[0].a<0.02; };
+// the door you may open or close now: on your floor, within reach, before you
+function doorAt(){ const P=player, fx=Math.sin(cam.yaw), fz=Math.cos(cam.yaw); let best=null, bv=1e9; for(const d of DOORS.by){ if(Math.abs(P.y-d.wy-0.13)>1.2) continue; const dx=d.wx-P.x, dz=d.wz-P.z, l=Math.hypot(dx,dz), G=doorLine(d); let v=1e9; if(l<0.55) v=l*0.5; else if(l<1.95&&(dx*fx+dz*fz)/l>0.45) v=l; for(let i=0;i<d.leaf.length;i++){ const j=i*4, mx=(G[j]+G[j+2])/2-P.x, mz=(G[j+1]+G[j+3])/2-P.z, m=Math.hypot(mx,mz); if(m<1.5&&(mx*fx+mz*fz)/Math.max(m,0.01)>0.6) v=Math.min(v,m+0.3); } if(v<bv){ bv=v; best=d; } } return best; }
+function doorActs(acts){ const d=doorAt(); if(!d) return; const open=d.to>0.5; acts.push({key:acts.some(a=>a.key==='E')?'O':'E',label:open?'🚪 Close':'🚪 Open',ok:true,door:d,run:()=>doorSet(d,open?0:1)}); }
+
 // ---- the chains: one drawing of those near you, link by link, and one of the rest, plainer; the lists are made again as you go ----
 const CHAINS={near:null,far:null,t:-9,of:null,x:1e9,z:1e9,cap:[26,150],R:[13,60]};
 function chainG(far){ const SAG=0.2, L=1.78, P=[], N=[], at=u=>[u*L,-4*SAG*u*(1-u)], tri=(a,b,c)=>{ const p=[a,b,c].map(q=>q[0]), n=[0,1,2].map(k=>a[1][k]+b[1][k]+c[1][k]), u=[0,1,2].map(k=>p[1][k]-p[0][k]), v=[0,1,2].map(k=>p[2][k]-p[0][k]); const d=(u[1]*v[2]-u[2]*v[1])*n[0]+(u[2]*v[0]-u[0]*v[2])*n[1]+(u[0]*v[1]-u[1]*v[0])*n[2]; for(const q of d<0?[a,c,b]:[a,b,c]){ P.push(q[0][0]/L,q[0][1],q[0][2]); const h=Math.hypot(q[1][0]*L,q[1][1],q[1][2]); N.push(q[1][0]*L/h,q[1][1]/h,q[1][2]/h); } };
@@ -20445,6 +20614,7 @@ function getActions(){
   if(o&&!player.fac&&!net.active&&!isFounded(facById[o])&&!hostileToPlayer(o)) acts.push({key:'P',label:(facById[o].away?'Return to '+facById[o].name:'Join '+facById[o].name),ok:true,run:()=>pledge()});
   // (v135) sworn to a realm you do not rule: the way out is always on the list, with its price
   else if(player.fac&&!playerRules()&&!net.active&&facById[player.fac]) acts.push({key:'P',label:(LEAVE_ARM>performance.now()?'Press P again to leave ':'Leave ')+facById[player.fac].name+' · lose half your standing',ok:true,run:()=>pledge()});
+  if(!player.sit&&!player.riding) doorActs(acts);
   if(sawSt) sawActs(acts,sawSt);
   // honest work for pay at a farm, mine or mill that isn't yours
   if(!acts.some(a=>a.key==='E')){ const w=structs.find(s=>WORK_IDS.has(s.type)&&s.fac!==player.fac&&Math.hypot(s.x-player.x,s.z-player.z)<6); if(w) acts.push(shiftAt(w)); }
@@ -20901,6 +21071,7 @@ const GUIDE=[
   <tr><td><kbd>1–5</kbd></td><td>Hands, hatchet, pickaxe, sword, shovel · <kbd>Q</kbd> shovel mode</td></tr>
   <tr><td><kbd>B</kbd> / <kbd>C</kbd></td><td>Build wheel / craft</td></tr>
   <tr><td><kbd>E U G X P</kbd></td><td>The actions shown at the bottom of the screen</td></tr>
+  <tr><td><kbd>O</kbd></td><td>Open or close the door before you</td></tr>
   <tr><td><kbd>V</kbd> (hold)</td><td>Order wheel: move the mouse to charge, flank, shield wall, hold, fall back or follow, then let go</td></tr>
   <tr><td><kbd>Z</kbd></td><td>Choose who obeys: whole host, infantry or archers</td></tr>
   <tr><td><kbd>J</kbd></td><td>The court: your noble houses, council, taxes and your people's mood (or, serving a kingdom, how to rise)</td></tr>
@@ -20979,6 +21150,7 @@ window.addEventListener('keydown',e=>{
   if(c.startsWith('Digit')){ const n=+c.slice(5); if(n>=1&&n<=5){ player.sel=n-1; player.build=null; buildHotbar(); } }
   if(c==='KeyQ'&&!e.repeat){ player.dig=DIG_MODES[(DIG_MODES.indexOf(player.dig)+1)%DIG_MODES.length]; if(curTool()!=='shovel'&&inv.shovel){ player.sel=4; player.build=null; buildHotbar(); } floatText('Shovel: '+DIG_NAME[player.dig]); }
   if(c==='KeyF') eat();
+  if(c==='KeyO'&&!e.repeat){ const a=getActions().find(a=>a.door); if(a) a.run(); }
   if(c==='KeyV'&&!e.repeat) owOpen();
   if(c==='KeyZ'&&!e.repeat) cycleSquad();
   if(c==='KeyT'&&net.active){ note('Time is shared by everyone in this world.','#d8ae57'); }
@@ -22716,7 +22888,7 @@ function update(dt){
   if(MP.pupQ.size) pupMake();   // (edits95)
   if(APPEAR.folk.size) folkStep();   // (edits96)
   armyEngFrame(dt);
-  moraleTick(dt); workTick(dt); travelTick(dt); farTick(dt); sndTick(dt); pouchTick(dt);
+  doorsTick(dt); moraleTick(dt); workTick(dt); travelTick(dt); farTick(dt); sndTick(dt); pouchTick(dt);
   respawnTimer-=dt; if(respawnTimer<=0){ respawnTimer=1; respawnTick(); }
   powerTimer-=dt; if(powerTimer<=0){ powerTimer=1; powerTick(1); if(guest) guestJobs(); else jobsTick(); }
   autosaveTimer-=dt; if(autosaveTimer<=0){ autosaveTimer=net.active?20:120; if(net.active) saveMine(); else if(player.alive) saveGame('auto'); }
@@ -22869,7 +23041,7 @@ function render(dt){ rtMark(); introTick(dt);
     for(let k=1;k<=14;k++){
       const d=cam.dist*k/14, hd=d*Math.cos(pitchV);
       const px=target.x-Math.sin(cam.yaw)*hd, pz=target.z-Math.cos(cam.yaw)*hd, py=target.y+d*Math.sin(pitchV);
-      if(camHit(px,py,pz)||(!seeIn&&camWall(px,py,pz))||(own&&camWall(px,py,pz,own))){ dist=Math.max(1.2,cam.dist*(k-1)/14); break; }
+      if(camHit(px,py,pz)||(!seeIn&&camWall(px,py,pz))||(own&&camWall(px,py,pz,own))||(running&&doorCam(px,py,pz,own))){ dist=Math.max(1.2,cam.dist*(k-1)/14); break; }
       if(wide&&!softSet&&k>=4){ const w=1.2*k/14; if(camWall(px+sx*w,py,pz+sz*w,own)||camWall(px-sx*w,py,pz-sz*w,own)||camWall(px,py+0.8,pz,own)){ soft=cam.dist*(k-1)/14; softSet=true; } }
     }
     soft=Math.min(dist,Math.max(soft,Math.min(2.6,dist)));
@@ -22928,7 +23100,7 @@ function render(dt){ rtMark(); introTick(dt);
       cutRings(gone); }
     // (v163) seen through your own eyes nothing is lowered: the home's number stays set for its indoor light, its glass and floors, but no wall goes and no stub is drawn
     if(h&&FPON){ SEE.cutY.value=1e6; SEE.cutN.value.set(-1,-1,-1); cutDress(null); cutRings([]); } }
-  furnTick(dt); winsTick(dt);
+  furnTick(dt); winsTick(dt); doorsDraw(dt);
   rtMark('camera');   // (v123) a clean cut, and a smaller one: the speckled rim showed as a dotted patch on any wall the lens passed close to
   const focusX=running?player.x:TV.fx, focusZ=running?player.z:TV.fz;
   TEXU.uWin.value=SB.w; farForest(focusX,focusZ,running?jobMs(1.2,0.3):3); streamChunks(focusX,focusZ,running?1:3); objWantStep(); rtMark('chunks');
@@ -23959,6 +24131,7 @@ function onWorldEv(d){
     if(c&&c.objs){ const o=c.objs[d.i]; if(o&&o.alive&&!o.cleared){ if(o.faded) unfade(o); o.alive=false; o.respawnAt=+d.at||time+1; respawnList.push(o); writeObj(o); burst(o.x,o.y+(isWoody(o.t)?2:0.6),o.z,isWoody(o.t)?'#8a6440':'#9a9994',5); } }
     else { const k=ck(d.cx,d.cz), ph=pendingHarvest.get(k)||{cx:d.cx,cz:d.cz,list:[]}; ph.list.push([d.i,+d.at||0]); pendingHarvest.set(k,ph); }
   } else if(d.t==='dig'&&Array.isArray(d.c)){ applyDigs(d.c); }
+  else if(d.t==='door') doorWord(d);
   else if(d.t==='blk'){ const addB=q=>{ if(!Array.isArray(q)) return; const [i,k,j,t,o,pc]=q; if([i,k,j].every(Number.isFinite)&&(t==='stone'||t==='wood')) setBlock(i,k,j,t,typeof o==='string'?o:null,Number.isFinite(pc)?pc:0); };   // (edits123)
     addB(d.a); if(Array.isArray(d.aa)) for(const q of d.aa.slice(0,256)) addB(q); if(Array.isArray(d.r)){ const [i,k,j]=d.r; if([i,k,j].every(Number.isFinite)) setBlock(i,k,j,null); } }
   else if(d.t==='terra'&&Array.isArray(d.c)){
@@ -24857,7 +25030,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:167,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:168,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -25201,7 +25374,7 @@ function warmKinds(){
   const tex=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1); tex.needsUpdate=true;
   const L=[], mesh=m=>{ const o=new THREE.Mesh(g,m); L.push(o); return o; }, inst=m=>{ const o=new THREE.InstancedMesh(g,m,1); L.push(o); return o; };
   mesh(cityMat).customDepthMaterial=cityDepthMat; mesh(detailMat(1)).customDepthMaterial=cityDepthMat;
-  inst(WIN_MAT); mesh(FARL.mat); mesh(wingMat); inst(wingMat); inst(rock23); inst(birdMat); inst(vcMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); inst(gearColMov()).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FOOT_MAT[0]); mesh(signPostMat); mesh(new THREE.MeshLambertMaterial({map:tex}));
+  inst(WIN_MAT); mesh(FARL.mat); mesh(wingMat); inst(wingMat); inst(rock23); inst(birdMat); inst(vcMat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); inst(doorsMat()).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); inst(gearColMov()).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FOOT_MAT[0]); mesh(signPostMat); mesh(new THREE.MeshLambertMaterial({map:tex}));
   mesh(ghostPool[0].mt); inst(capM23); inst(crysMat23[0]); mesh(pool23); mesh(toonMat({map:tex})); mesh(toonMat({side:THREE.DoubleSide}));   // (edits139) a War Room's map table
   if(FURN.mat){ inst(FURN.mat).instanceColor=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3); mesh(FURN.wild[0]); }   // a home's furniture, a chest in the wild
   { const sg=g.clone(); sg.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Array(12).fill(0),4)); sg.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4));
