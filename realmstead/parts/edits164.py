@@ -54,3 +54,4 @@ r("flags.push([sx*tw,wallH+3+3.4*CF,ZW,2.2,0.9]); }","flags.push([sx*tw,wallH+3,
 r("2*px+1.6,2.2,pz-K/2+0.9),c:roofC});","2*px+1.6,2.2,pz-K/2+0.9),c:'#5b5f68'});")   # (the porch: slates, as the chapel's roof)
 r("C(cx,hh+2.4+2.8+1.6,z1-0.9,1.25,3.2,roofC,CGEO.cone);","P.push({g:CGEO.cone4,m:TRS(cx,hh+2.4+2.8+0.45,z1-0.9,Math.PI/4,1.24,0.9,1.24),c:'#5b5f68'});")
 r("put(B,CGEO.cone4,0,y0+1.6,0,Math.PI/4,0.9,0.96,0.9,fc,H);","put(B,CGEO.cone4,0,y0+1.45,0,Math.PI/4,0.9,0.66,0.9,'#5d6268',H);")
+r("put(B,CGEO.ball,0,y0+2.14,0,0,0.08,0.08,0.08,'#c9a43a',H); put(B,fb,0,y0+2.4,0,0,0.025,0.44,0.025,'#33302b',H); }","put(B,CGEO.ball,0,y0+1.84,0,0,0.08,0.08,0.08,'#c9a43a',H); put(B,fb,0,y0+2.1,0,0,0.025,0.44,0.025,'#33302b',H); }")   # (its finial stands on it)

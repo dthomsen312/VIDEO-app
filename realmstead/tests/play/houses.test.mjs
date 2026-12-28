@@ -297,13 +297,18 @@ test('a market hall\'s ridge lantern is louvred under a roof with a finial, and 
           if (Math.abs(lx) < h.w / 2 - 0.5 && Math.abs(lz) < h.d / 2 - 0.5 && ly > 1.8 && ly < 3.6) { n++; sx += lx; sz += lz; ty = Math.max(ty, ly); } }
         if (n) lamp = { lx: +(sx / n).toFixed(2), lz: +(sz / n).toFixed(2), top: +ty.toFixed(2) }; }
       let hung = null; if (lamp) { const [ax, az] = W(lamp.lx, lamp.lz); const m = hit(new THREE.Vector3(ax, h.y + lamp.top + 0.3, az), new THREE.Vector3(0, 1, 0)); hung = m && +m.y.toFixed(2); }
-      out.push({ at: [Math.round(h.x), Math.round(h.z)], s, flips, top: top && +top.y.toFixed(2), lamp, hung });
+      // (edits164) the finial stands on the roof's point: neither over it in the air nor sunk in it (the hall's own parts, before they are gathered)
+      let tip = -1e9, ball = null, rod = null; { const K = __E('CGEO'), put = (B, g, x, y, z, ry, sx, sy, sz, col) => { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, lo = y + b.min.y * sy, hi = y + b.max.y * sy; if (Math.abs(x) < 0.01 && Math.abs(z) < 0.01 && y > y0) { if (g === K.cone4) tip = Math.max(tip, hi); else if (g === K.ball) ball = [lo, hi]; else if (sx < 0.05) rod = [lo, hi]; } return {}; };
+        __E('marketHallParts')(h, null, put, '#aa3333'); }
+      const fin = ball && rod ? [+(ball[0] - tip).toFixed(2), +(rod[0] - ball[1]).toFixed(2), +(rod[1] - tip).toFixed(2)] : null;
+      out.push({ at: [Math.round(h.x), Math.round(h.z)], s, flips, top: top && +top.y.toFixed(2), fin, lamp, hung });
     }
     return out; });
   console.log('# market halls', JSON.stringify(r).slice(0, 3000));
   assert.ok(r.length >= 1, 'a market hall to look at');
   assert.deepEqual(r.filter(o => o.flips < 3), [], 'market halls whose ridge lantern is not louvred, dark within between light slats');
-  assert.deepEqual(r.filter(o => !(o.top > 7.6 + 1.9)), [], 'market halls whose ridge lantern has no finial over its roof');
+  assert.deepEqual(r.filter(o => !(o.top > 7.6 + 1.5)), [], 'market halls whose ridge lantern has no roof');
+  assert.deepEqual(r.filter(o => !(o.fin && o.fin[0] < 0.005 && o.fin[0] > -0.1 && o.fin[1] < 0.005 && o.fin[2] > 0.3)), [], 'market halls whose ridge lantern has no finial standing on its roof (gap under the ball, gap under the rod, height over the roof)');
   assert.deepEqual(r.filter(o => !o.lamp || !(o.hung > 3.9 && o.hung < 4.4)), [], 'market halls with no lit lantern hung from a beam');
 });
 

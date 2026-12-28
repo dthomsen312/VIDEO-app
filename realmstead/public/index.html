@@ -8825,7 +8825,7 @@ function marketHallParts(h,B,put,fc){
     for(let k=0;k<4;k++){ const a=k*Math.PI/2; for(let j=0;j<3;j++) put(B,fb,Math.sin(a)*0.42,y0+0.36+j*0.22,Math.cos(a)*0.42,a,0.8,0.05,0.12,L,H,0.6); }
     PANE=false;
     put(B,box,0,y0+1.06,0,0,1.2,0.12,1.2,L,H); put(B,CGEO.cone4,0,y0+1.45,0,Math.PI/4,0.9,0.66,0.9,'#5d6268',H);
-    put(B,CGEO.ball,0,y0+2.14,0,0,0.08,0.08,0.08,'#c9a43a',H); put(B,fb,0,y0+2.4,0,0,0.025,0.44,0.025,'#33302b',H); }
+    put(B,CGEO.ball,0,y0+1.84,0,0,0.08,0.08,0.08,'#c9a43a',H); put(B,fb,0,y0+2.1,0,0,0.025,0.44,0.025,'#33302b',H); }
   // stalls with their goods
   const goods=['#d9b85a','#c8383a','#7d9a4a','#c08a4a','#e0802e','#9b7be0','#efe6d0'];
   hallStalls(h).forEach(([x,z],i)=>{ put(B,box,x,0.5,z,0,1.9,0.9,0.85,'#8a6744'); put(B,box,x,0.98,z,0,2.0,0.08,0.95,'#a07a4a');
