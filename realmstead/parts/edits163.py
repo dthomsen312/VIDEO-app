@@ -29,7 +29,7 @@ cut("  if(h.kind==='chapel'){\n    const tx=-w/2+1.4;","  if(h.kind==='smithy'){
 r("const g=h.kind==='chapel'?5:h.kind==='smithy'?2.9:3.0, wc=h.kind==='chapel'?'#d4cdbd':h.kind==='smithy'?'#8f8a80':h.wallC;","const g=2.9, wc='#8f8a80';")
 # (what stands in them is in your way: pews and font, bellows, barrel and chest; with the fittings' mark, for the saved worlds' checks)
 r("  if(h.kind==='chapel') out.push([0,-d/2+0.9,1.1,0.45]);","  if(h.kind==='chapel'){ const [x,z]=chapelFont(h); out.push([0,-d/2+0.9,1.1,0.45],[x,z,0.32,0.32,undefined,1.1,1]); for(let r=0;r<3;r++) for(const e of [-1,1]) out.push([e*1.64,-0.78+r*0.98,0.9,0.24,undefined,1.05,1]); }")
-r("[w/2-0.9,0.9,0.33,0.33,undefined,0.6,1]);","[w/2-0.9,0.9,0.33,0.33,undefined,0.6,1],[-w/2+2.45,-d/2+0.9,0.5,0.26,undefined,1.1,1],[w/2-HT-0.46,-d/2+HT+1.02,0.33,0.33,undefined,0.9,1],[-w/2+HT+0.4,0.72,0.27,0.42,undefined,0.65,1]);")
+r("[w/2-0.9,0.9,0.33,0.33,undefined,0.6,1]);","[w/2-0.9,0.9,0.33,0.33,undefined,0.6,1],[-w/2+2.45,-d/2+0.9,0.5,0.26,undefined,1.1,1],[-w/2+HT+0.4,0.72,0.27,0.42,undefined,0.65,1]), h.trip||out.push([w/2-HT-0.46,-d/2+HT+1.02,0.33,0.33,undefined,0.9,1]);")
 
 # ---- 5: coals on a smith's hearth, wherever one stands: black lumps with the glow between them ----
 cut("for(const [a,b,r] of [[-0.2,-0.05,0.24],[0.16,0.08,0.2],[0.05,-0.14,0.17]]) S.bit('heap',x+a,F+0.75,z+b,","S.bit('hood',x,F+1.45,z,","coals(S.bit,x-0.02,F+0.775,z,0.4,0.22,22); ")
