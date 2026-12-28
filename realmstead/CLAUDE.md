@@ -73,7 +73,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - towns, houses, walls, gates: houses, furniture, goods, windows, yard, cuts (no two things through each other), level (no two faces in one plane), nearby, realm, gates, grow, start, route, wallroad; towers (ladders, decks, flags), quays and river (a river's stonework, about 8 minutes the two), greatwall, walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging, water and what grows on the ground: dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
-  - people and what they carry: figures, arms, hands, folk, crowd, unseen, peoplegear, peoplelod, peopleshadow, instances, guards; appear, townfolk and peoplegeo alone.
+  - people and what they carry: helmets (soldiers' helms in their land's colour, what of a garrison shows), figures, arms, hands, folk, crowd, unseen, peoplegear, peoplelod, peopleshadow, instances, guards; appear, townfolk and peoplegeo alone.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
     sharp, glthin, peoplegear, surfaces, photos, air, landlook, sky, furniture, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md).
   - teaching, menus, the path: teach, ladder, nowait, solo, stations; `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
@@ -92,4 +92,4 @@ loading it keep their pictures). Build and test first.
 All free CC0: Quaternius (people, plants, animals, some surfaces), and photographs from Poly Haven and ambientCG (`art-tools/photos.py`: stone, lime,
 tiles, timber, bark, cloth) and its furniture (`art-tools/furniture.py`, `furniture_tex.py`), baked by the scripts in `art-tools/`.
 `art-tools/beasts.py` turns the models in `animals/` into `public/art/beasts.json`. `art-tools/crowd/` makes the people's plainer shapes and their picture
-(`crowd.json`, `crowd.webp`: `shapes.mjs`, then `bake.py`) and `parts/necks.js` (`necks.mjs`).
+(`crowd.json`, `crowd.webp`: `shapes.mjs`, then `bake.py`; `coat.py` the soldiers' clean coat) and `parts/necks.js` (`necks.mjs`).

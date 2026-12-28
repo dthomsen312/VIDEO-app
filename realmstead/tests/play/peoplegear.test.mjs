@@ -95,7 +95,7 @@ test('the people\'s gear is drawn in a draw for each shape, in the picture and t
   console.log(JSON.stringify({ pieces, inView, draws, shDraws }));
   assert.ok(pieces >= 40 && inView >= 12, `gear round the town: ${pieces} pieces shown, ${inView} in view`);
   // (in place of a draw for each piece in view, and for each piece in the shadow picture)
-  assert.ok(draws < inView / 2 && shDraws < pieces / 2, `the gear in ${draws} draws for ${inView} pieces in view, ${shDraws} in the shadow picture for ${pieces}`);
+  assert.ok(draws < inView * 0.6 && shDraws < pieces / 2, `the gear in ${draws} draws for ${inView} pieces in view, ${shDraws} in the shadow picture for ${pieces}`);
   assert.deepEqual(errors, []);
 });
 

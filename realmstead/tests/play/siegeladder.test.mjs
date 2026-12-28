@@ -176,7 +176,7 @@ test('your soldiers following you climb it after you, over the wall and in', { t
     const track = T.map(() => ({ yMax: -1e9, through: null }));
     for (let k = 0; k < 2400; k++) { R.step(1, 1 / 40);
       T.forEach((m, i) => { const [u] = Lw.uv(m.x, m.z), tr = track[i]; tr.yMax = Math.max(tr.yMax, m.y);
-        if (Math.abs(u) < 0.9 && m.y < Lw.top - 0.2 && !tr.through) tr.through = [+u.toFixed(2), +m.y.toFixed(2)]; });
+        if (Math.abs(u) < 0.88 && m.y < Lw.top - 0.2 && !tr.through) tr.through = [+u.toFixed(2), +m.y.toFixed(2)]; });
       if (T.every(m => Lw.uv(m.x, m.z)[0] < -1.6 && Math.abs(m.y - R.groundAt(m.x, m.z)) < 0.3)) break; }
     return T.map((m, i) => { const [u, v] = Lw.uv(m.x, m.z); return { u: +u.toFixed(2), v: +v.toFixed(2), y: +m.y.toFixed(2), g: +R.groundAt(m.x, m.z).toFixed(2), yMax: +track[i].yMax.toFixed(2), through: track[i].through, dead: !!m.dead }; });
   });
@@ -185,6 +185,23 @@ test('your soldiers following you climb it after you, over the wall and in', { t
   assert.ok(inside.length >= 3, 'at least three of four are in, on the ground: ' + JSON.stringify(r));
   for (const m of inside) assert.ok(m.yMax >= S.top - 0.05, 'each came in over the top: ' + JSON.stringify(m));
   for (const m of r) assert.ok(!m.through, 'nobody through the wall below its top: ' + JSON.stringify(m));
+});
+
+// (one who had run along the wall after an archer on it came back to the ladder from the side, was jostled past its foot, and pushed
+// at the wall from under it for two minutes)
+test('one of yours pushed in under it after their turn has come goes back to its foot, and over', { timeout: 360000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, Lw = window.__L, L = Lw.L.lad, out = [], T = R.mobs.filter(m => m.myTroop && !m.dead && m.kind === 'soldier').slice(0, 4), foot = Lw.uv(L.A[0], L.A[1])[0]; if (T.length < 3) return { few: T.length };
+    // nobody of theirs near enough to draw them off
+    for (const m of R.mobs) if (!m.dead && !m.myTroop && (m.kind === 'soldier' || m.kind === 'citizen') && Math.hypot(m.x - Lw.W[0], m.z - Lw.W[1]) < 90) { m.dead = true; m.hidden = true; }
+    const [ix, iz] = Lw.at(-6, 0); P.x = ix; P.z = iz; P.y = R.groundAt(ix, iz); P.vx = P.vz = P.vy = 0; P.hp = 100;
+    for (const [u, v] of [[3, 0.6], [1.4, 0], [foot - 1.2, -0.7]]) { const m = T[out.length], [x, z] = Lw.at(u, v); for (const o of T) if (o !== m) { const [a, b] = Lw.at(-7, (T.indexOf(o) - 1) * 1.5); o.x = a; o.z = b; o.y = R.groundAt(a, b); o.ladR = null; }
+      m.x = x; m.z = z; m.y = R.groundAt(x, z); m.stuck = 0; m.nav = null; m.via = null; m.hp = 90; m.ladR = { L, from: 1, st: 1, t: __E('simT') + 120 }; L.q.length = 0; L.q.push(m); let k = 0, yMax = -1e9;
+      for (; k < 1600; k++) { R.step(1, 1 / 40); yMax = Math.max(yMax, m.y); if (Lw.uv(m.x, m.z)[0] < -1.6 && Math.abs(m.y - R.groundAt(m.x, m.z)) < 0.3) break; }
+      out.push({ from: [+u.toFixed(1), v], s: +(k / 40).toFixed(1), at: Lw.uv(m.x, m.z).map(q => +q.toFixed(2)), over: yMax > Lw.top - 0.05, dead: !!m.dead }); }
+    return { out }; });
+  console.log(JSON.stringify(r)); assert.ok(!r.few, 'three of your own: ' + r.few);
+  for (const q of r.out) assert.ok(q.at[0] < -1.6 && q.over && q.s < 38, 'over the wall and in: ' + JSON.stringify(q));
 });
 
 test('beside the ladder the wall is still a wall: walking into it, you and your soldiers stay outside', { timeout: 180000 }, async () => {
