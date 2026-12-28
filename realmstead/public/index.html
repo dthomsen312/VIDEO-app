@@ -775,6 +775,9 @@ const TOON_GRAD=(()=>{ const v=[78,128,182,224], d=new Uint8Array(16); v.forEach
 const TMEAN=[[0.1258, 0.1614, 0.0298], [0.2507, 0.1511, 0.0833], [0.2955, 0.2516, 0.1175], [0.0812, 0.0756, 0.062], [0.2299, 0.1752, 0.1081], [0.7409, 0.8641, 0.9882], [0.1997, 0.1751, 0.1368], [0.3055, 0.2792, 0.233], [0.1865, 0.1468, 0.0992], [0.3689, 0.2933, 0.2012], [0.4072, 0.3651, 0.3504], [0.2765, 0.095, 0.0405], [0.4334, 0.172, 0.0507], [0.0928, 0.0832, 0.0692], [0.4482, 0.2994, 0.1464], [0.2184, 0.1826, 0.122], [0.5549, 0.5493, 0.5371]];
 const TEXU={tA:{value:null},tN:{value:null},tL:{value:null},tB:{value:null},tBn:{value:null},tW:{value:null},tC:{value:null},tC2:{value:null},tMean:{value:TMEAN.map(m=>new THREE.Vector3(m[0],m[1],m[2]))},
   uSunD:{value:new THREE.Vector3(0.4,0.7,0.3)},uSunC:{value:new THREE.Color(1,0.9,0.7)},uHaze:{value:new THREE.Vector4(40,0.0011,0.006,1)},uMist:{value:new THREE.Vector4(0,0.11,40,0)},uWin:{value:0},uFrame:{value:0}};
+{ const n=256, d=new Uint8Array(n*n); let a=0x1d872b41; const rnd=()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  for(let i=0;i<n*n;i++) d[i]=i&255; for(let i=n*n-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)), t=d[i]; d[i]=d[j]; d[j]=t; }   // (every value as often as the next)
+  const t=new THREE.DataTexture(d,n,n,THREE.RedFormat); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=t.minFilter=THREE.LinearFilter; t.needsUpdate=true; TEXU.tZ={value:t}; }
 const ART={n:0,need:13,ready:false,err:null};
 function texArr(d,w,h,n,o){ const t=new THREE.DataTexture2DArray(d,w,h,n); t.format=THREE.RGBAFormat; t.type=THREE.UnsignedByteType; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=w>1?THREE.LinearMipmapLinearFilter:THREE.LinearFilter; t.generateMipmaps=w>1; t.anisotropy=w>1?anisoK:1; t.needsUpdate=true; if(w>1) t.onUpdate=()=>{ t.image.data=null; }; return t; }
 { const one=(n,f)=>{ const d=new Uint8Array(n*4); for(let i=0;i<n;i++) d.set(f(i),i*4); return texArr(d,1,1,n); };
@@ -809,11 +812,17 @@ const LIGHT_CHUNK=THREE.ShaderChunk.lights_phong_pars_fragment.replace(/float do
   'if(sTrans>0.0){ float bk=pow(saturate(dot(geometry.viewDir,-normalize(directLight.direction+geometry.normal*0.3))),4.0)*0.5+saturate(-nl)*0.22; reflectedLight.directDiffuse+=directLight.color*material.diffuseColor*vec3(1.25,1.12,0.42)*bk*sTrans*sAO; }',
   'vec3 hv=normalize(directLight.direction+geometry.viewDir); float nh=saturate(dot(geometry.normal,hv)), lh=saturate(dot(directLight.direction,hv)), a1=sRough*sRough, a2=a1*a1, dn=nh*nh*(a2-1.0)+1.0;',
   'reflectedLight.directSpecular+=irradiance*(sSpec+(1.0-sSpec)*(1.0-sRough)*(1.0-sRough)*pow(1.0-lh,5.0))*a2/(dn*dn*max(0.3,lh*lh)*(a1*4.0+2.0));'].join('\n'));
+{ const C=THREE.ShaderChunk, R='RE_Direct( directLight, geometry, material, reflectedLight );', E=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  C.lights_fragment_begin='#ifdef CLAY\n#define LIT(v) ((v)||sTrans>0.0)\n#else\n#define LIT(v) (v)\n#endif\n'+C.lights_fragment_begin
+    .replace(new RegExp('getPointDirectLightIrradiance\\([\\s\\S]*?'+E(R)),t=>'if( pointLight.color.r+pointLight.color.g+pointLight.color.b>0.0&&(pointLight.distance<=0.0||dot(pointLight.position-geometry.position,pointLight.position-geometry.position)<pointLight.distance*pointLight.distance) ){\n'+t+' }')
+    .replace(new RegExp('(getDirectionalDirectLightIrradiance\\([^;]*;)([\\s\\S]*?'+E(R)+')'),(t,a,b)=>a+'\nif( LIT(dot(geometry.normal,directLight.direction)>0.0) ){'+b+' }')
+    .replace('irradiance += getLightProbeIrradiance( lightProbe, geometry );',''); }
 const SURF_PARS=`
 precision highp sampler2DArray;
 uniform sampler2DArray tA; uniform sampler2DArray tN; uniform vec3 tMean[17]; uniform vec3 uSunD; uniform vec3 uSunC,uSkyT,uSkyL; uniform vec4 uHaze,uMist; uniform float uWin;
 float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-float vnz(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1.0,0.0)),f.x),mix(h21(i+vec2(0.0,1.0)),h21(i+vec2(1.0,1.0)),f.x),f.y); }
+uniform highp sampler2D tZ;
+float vnz(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); return textureLod(tZ,fract(i*0.00390625)+(f+0.5)*0.00390625,0.0).r; }
 float clayGroove=0.0; vec4 clayFrame=vec4(0.0,0.0,1.0,0.0); float clayIndoor=0.0; vec2 clayWall=vec2(0.0);
 float sOn=0.0, sAO=1.0, sRough=0.9, sSpec=0.035, sTrans=0.0; vec3 sWN=vec3(0.0,1.0,0.0);
 const vec3 LUM=vec3(0.28,0.62,0.10);
@@ -893,9 +902,10 @@ void claySurface(inout vec3 col){
 // what weather does to a house wall: damp and splashed dirt at its foot, shade under the eaves, a few thin runs of rain
 void clayWeather(inout vec3 col){
   if(clayWall.x+clayWall.y<0.004||vSurf>3.5) return; vec3 a=abs(normalize(vClayN)); if(a.y>0.8) return;
-  float hgt=(1.0-clayWall.x)*16.0, eave=(1.0-clayWall.y)*16.0, u=a.x>a.z?vClayP.z:vClayP.x, pl=step(2.5,vSurf), rag=vnz(vec2(u*1.3,7.0))*0.55+vnz(vec2(u*4.3,3.0))*0.3+vnz(vec2(u*15.0,vClayP.y*9.0))*0.15, y1=vClayP.y, sp=vnz(vec2(u*0.8+y1*0.6,y1*0.8-u*0.6)*8.0)*0.6+vnz(vec2(u*0.6-y1*0.8,y1*0.6+u*0.8)*21.0)*0.4;
-  col*=1.0-uWall.x*0.55*(1.0-smoothstep(0.0,2.4,hgt)); float dk=1.0-smoothstep(0.0,0.22+0.62*rag,hgt+(sp-0.5)*0.3); col=mix(col,col*vec3(0.62,0.58,0.47),uWall.y*(0.7+0.2*pl)*dk*(0.75+0.5*sp)); sAO*=1.0-uWall.z*1.3*(1.0-smoothstep(0.0,0.7,eave));
-  float q=u+0.03*sin(vClayP.y*3.1+u*7.0), run=smoothstep(0.70,0.92,vnz(vec2(q*17.0,11.0))*0.7+vnz(vec2(u*1.3,2.0))*0.3)*smoothstep(0.35,0.7,vnz(vec2(u*0.8,29.0))); col=mix(col,col*vec3(0.80,0.78,0.73),uWall.w*0.55*pl*run*(1.0-smoothstep(0.05,0.35+1.5*vnz(vec2(q*17.0,5.0)),eave)));
+  float hgt=(1.0-clayWall.x)*16.0, eave=(1.0-clayWall.y)*16.0, u=a.x>a.z?vClayP.z:vClayP.x, pl=step(2.5,vSurf), y1=vClayP.y; col*=1.0-uWall.x*0.55*(1.0-smoothstep(0.0,2.4,hgt)); sAO*=1.0-uWall.z*1.3*(1.0-smoothstep(0.0,0.7,eave));
+  if(hgt<1.0){ float rag=vnz(vec2(u*1.3,7.0))*0.55+vnz(vec2(u*4.3,3.0))*0.3+vnz(vec2(u*15.0,vClayP.y*9.0))*0.15, sp=vnz(vec2(u*0.8+y1*0.6,y1*0.8-u*0.6)*8.0)*0.6+vnz(vec2(u*0.6-y1*0.8,y1*0.6+u*0.8)*21.0)*0.4,
+    dk=1.0-smoothstep(0.0,0.22+0.62*rag,hgt+(sp-0.5)*0.3); col=mix(col,col*vec3(0.62,0.58,0.47),uWall.y*(0.7+0.2*pl)*dk*(0.75+0.5*sp)); }
+  if(pl>0.5&&eave<1.86){ float q=u+0.03*sin(vClayP.y*3.1+u*7.0), run=smoothstep(0.70,0.92,vnz(vec2(q*17.0,11.0))*0.7+vnz(vec2(u*1.3,2.0))*0.3)*smoothstep(0.35,0.7,vnz(vec2(u*0.8,29.0))); col=mix(col,col*vec3(0.80,0.78,0.73),uWall.w*0.55*pl*run*(1.0-smoothstep(0.05,0.35+1.5*vnz(vec2(q*17.0,5.0)),eave))); }
 }
 `;
 // ---- timber, as it was sawn (edits150). Each point of a wooden part carries where it lies on the board, the beam or the log the part
@@ -984,17 +994,19 @@ const HAZE_GLSL=`{
 #endif
  gl_FragColor.rgb=sqrt(max(gl_FragColor.rgb,0.0)); }`;
 const PAINTU={gf:{value:new THREE.Vector4(1,1,1,0)},snow:{value:new THREE.Vector4(0,0,0,0)},cloud:{value:new THREE.Vector4(0,0,0,0)},wall:{value:new THREE.Vector4(0.18,0.8,0.28,0.9)},night:{value:0}};
-function surfUniforms(sh){ Object.assign(sh.uniforms,{uCloud:PAINTU.cloud,uWall:PAINTU.wall,uNight:PAINTU.night,uSnow:PAINTU.snow,tA:TEXU.tA,tN:TEXU.tN,tMean:TEXU.tMean,uSunD:TEXU.uSunD,uSunC:TEXU.uSunC,uHaze:TEXU.uHaze,uMist:TEXU.uMist,uSkyT:skyU.top,uSkyL:skyU.sunLin,uWin:TEXU.uWin}); }
+function surfUniforms(sh){ Object.assign(sh.uniforms,{uCloud:PAINTU.cloud,uWall:PAINTU.wall,uNight:PAINTU.night,uSnow:PAINTU.snow,tZ:TEXU.tZ,tA:TEXU.tA,tN:TEXU.tN,tMean:TEXU.tMean,uSunD:TEXU.uSunD,uSunC:TEXU.uSunC,uHaze:TEXU.uHaze,uMist:TEXU.uMist,uSkyT:skyU.top,uSkyL:skyU.sunLin,uWin:TEXU.uWin}); }
+const CLAY_SURF='if(vSurf<0.5){ float pv=vnz(vClayP.xz*1.7+vClayP.y*2.1)*0.6+vnz(vClayP.zy*5.3+3.0)*0.4-0.5; diffuseColor.rgb*=1.0+0.1*pv; }\nif(vCut.x>0.0&&vSurf>1.9&&vSurf<2.5) woodSurface(diffuseColor.rgb); else claySurface(diffuseColor.rgb);\nclayWeather(diffuseColor.rgb);';
+const VNZ_GLSL=SURF_PARS.slice(SURF_PARS.indexOf('uniform highp sampler2D tZ;'),SURF_PARS.indexOf('float clayGroove'));
 function clayShader(sh){
   sh.vertexShader='attribute float surf;\nattribute float cutU;\nattribute float cutV;\nvarying vec2 vCut;\nvarying float vSurf;\nvarying vec3 vClayP;\nvarying vec3 vClayN;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n{ vec4 cp=vec4(transformed,1.0); vec3 cn=objectNormal;\n#ifdef USE_INSTANCING\ncp=instanceMatrix*cp; cn=mat3(instanceMatrix)*cn;\n#endif\nvClayP=(modelMatrix*cp).xyz; vClayN=mat3(modelMatrix)*cn; vSurf=surf; vCut=vec2(cutU,cutV); }');
   surfUniforms(sh);
-  sh.fragmentShader='varying vec2 vCut;\nvarying float vSurf;\nvarying vec3 vClayP;\nvarying vec3 vClayN;\nuniform vec4 uCloud;\nuniform vec4 uWall;\nuniform float uNight;\nuniform vec4 uSnow;\n'+sh.fragmentShader
+  sh.fragmentShader='#define CLAY\nvarying vec2 vCut;\nvarying float vSurf;\nvarying vec3 vClayP;\nvarying vec3 vClayN;\nuniform vec4 uCloud;\nuniform vec4 uWall;\nuniform float uNight;\nuniform vec4 uSnow;\n'+sh.fragmentShader
     .replace('#include <lights_phong_pars_fragment>',SURF_PARS.replace('precision highp','varying vec3 vViewPosition;\nprecision highp')+WOOD_GLSL+LIGHT_CHUNK.replace('varying vec3 vViewPosition;',''))
-    .replace('#include <color_fragment>','#include <color_fragment>\nif(vSurf<0.5){ float pv=vnz(vClayP.xz*1.7+vClayP.y*2.1)*0.6+vnz(vClayP.zy*5.3+3.0)*0.4-0.5; diffuseColor.rgb*=1.0+0.1*pv; }\nif(vCut.x>0.0&&vSurf>1.9&&vSurf<2.5) woodSurface(diffuseColor.rgb); else claySurface(diffuseColor.rgb);\nclayWeather(diffuseColor.rgb);')
+    .replace('#include <color_fragment>','#include <color_fragment>\n'+CLAY_SURF)
     .replace('#include <specularmap_fragment>','#include <specularmap_fragment>\ndiffuseColor.rgb*=diffuseColor.rgb;')
     .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nif(sOn>0.5) normal=normalize((viewMatrix*vec4(sWN,0.0)).xyz);')
     .replace('#include <lights_fragment_end>','irradiance*=sAO;\n#include <lights_fragment_end>')
-    .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','{ vec2 cq=vClayP.xz*0.011+uCloud.xy; float cs=smoothstep(0.44,0.7,vnz(cq)*0.62+vnz(cq*2.4+5.0)*0.38); outgoingLight-=reflectedLight.directDiffuse*min(1.0,uCloud.z*2.2)*cs*(1.0-clayIndoor); }\n if(vSurf>9.5){ vec2 gq=vClayP.xy+vClayP.zy; outgoingLight=mix(outgoingLight*0.3,diffuseColor.rgb*(0.75+0.5*vnz(gq*3.3)),uNight); } else if(vSurf>8.5){ vec2 gq=vClayP.xy+vClayP.zy; outgoingLight=mix(outgoingLight,diffuseColor.rgb*(1.5+0.9*vnz(gq*3.3)+0.3*vnz(gq*11.0+7.0)),1.0-0.85*uNight); } else if(vSurf>7.5) outgoingLight=diffuseColor.rgb*1.8;\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );')
+    .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','if(uCloud.z>0.0&&clayIndoor<1.0){ vec2 cq=vClayP.xz*0.011+uCloud.xy; float cs=smoothstep(0.44,0.7,vnz(cq)*0.62+vnz(cq*2.4+5.0)*0.38); outgoingLight-=reflectedLight.directDiffuse*min(1.0,uCloud.z*2.2)*cs*(1.0-clayIndoor); }\n if(vSurf>9.5){ vec2 gq=vClayP.xy+vClayP.zy; outgoingLight=mix(outgoingLight*0.3,diffuseColor.rgb*(0.75+0.5*vnz(gq*3.3)),uNight); } else if(vSurf>8.5){ vec2 gq=vClayP.xy+vClayP.zy; outgoingLight=mix(outgoingLight,diffuseColor.rgb*(1.5+0.9*vnz(gq*3.3)+0.3*vnz(gq*11.0+7.0)),1.0-0.85*uNight); } else if(vSurf>7.5) outgoingLight=diffuseColor.rgb*1.8;\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );')
     .replace('#include <tonemapping_fragment>',HAZE_GLSL).replace('#include <encodings_fragment>','').replace('#include <fog_fragment>','');
 }
 // the land: grass, forest floor, earth, sand, snow and bare rock, each from its own picture, meeting where the taller
@@ -2187,13 +2199,13 @@ function fxPass(m,to){ postQuad.material=m; renderer.setRenderTarget(to); render
 const RFA={dl:1,dusk:0};
 function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   if(window.__noDraw) return;
-  pplLodTick(); wallCull();
-  water.visible=!POST.on; if(!POST.on){ renderer.setRenderTarget(null); renderer.render(scene,camera); return; }
+  pplLodTick(); wallCull(); clkBegin();
+  water.visible=!POST.on; if(!POST.on){ renderer.setRenderTarget(null); renderer.render(scene,camera); if(CLK.f) clkTo(null); return; }
   postTargets(); const N=POST.n=(POST.n||0)+1, taa=POST.gather, PM=camera.projectionMatrix.elements, e8=PM[8], e9=PM[9]; TEXU.uFrame.value=N%64;
   camera.updateMatrixWorld(); _vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); if(_prevCam.distanceTo(camera.position)>12) POST.reset=true; _prevCam.copy(camera.position);
   if(taa){ const j=HALT[N%32]; fxTAA.uniforms.jit.value.set(j[0]-0.5,j[1]-0.5); PM[8]+=(j[0]-0.5)*2/POST.W; PM[9]+=(j[1]-0.5)*2/POST.H; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
   PU.value.set(PM[0],PM[5],camera.near,camera.far);
-  renderer.setRenderTarget(POST.rt); renderer.render(scene,camera); POST.dc=renderer.info.render.calls; POST.tri=renderer.info.render.triangles;
+  renderer.setRenderTarget(POST.rt); renderer.render(scene,camera); if(CLK.f) clkTo('af'); POST.dc=renderer.info.render.calls; POST.tri=renderer.info.render.triangles;
   let src=POST.rt;
   if(WATR.on){ fxCopy.uniforms.t.value=POST.rt.texture; fxPass(fxCopy,POST.w); const ac=renderer.autoClear; renderer.autoClear=false; const U=WATR.U; U.tS.value=POST.rt.texture; U.tD.value=POST.rt.depthTexture; U.res.value.set(POST.W,POST.H); U.VP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); U.ssr.value=QUAL.lvl>=2?0:1; renderer.setRenderTarget(POST.w); renderer.render(WATR.scene,camera); renderer.autoClear=ac; src=POST.w; }
   const ao=taa&&QUAL.lvl<3; SEE.shade.value=ao?0.33:1; if(ao){ fxAO.uniforms.tD.value=POST.rt.depthTexture; fxAO.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxAO.uniforms.full.value.set(POST.rt.width,POST.rt.height); fxAO.uniforms.fr.value=N%64; fxPass(fxAO,POST.ao0); fxAOB.uniforms.t.value=POST.ao0.texture; fxAOB.uniforms.tD.value=POST.rt.depthTexture; fxAOB.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxPass(fxAOB,POST.ao); }
@@ -2207,9 +2219,9 @@ function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   _sunP.copy(sunDirV).multiplyScalar(400).add(camera.position).project(camera); const onS=_sunP.z<1&&Math.abs(_sunP.x)<1.4&&Math.abs(_sunP.y)<1.4; U.sunPos.value.set(_sunP.x*0.5+0.5,_sunP.y*0.5+0.5); const rk=onS?L.rays*(1+dusk*0.5)*smooth(-0.05,0.2,sunElev())*(1-weather.amt)*(1-smooth(1,1.4,Math.max(Math.abs(_sunP.x),Math.abs(_sunP.y)))):0;
   airPass(col,bl,dl,rk);
   U.ao.value=POST.ao.texture; U.aoK.value=ao?LOOK.ao:0; U.shp.value=taa?0:0.2;
-  if(!taa){ fxPass(postFinal,null); return; }
+  if(!taa){ fxPass(postFinal,null); if(CLK.f) clkTo(null); return; }
   fxPass(postFinal,POST.ldr); { const T=fxTAA.uniforms; T.t.value=POST.ldr.texture; T.h.value=POST.h0.texture; T.tD.value=POST.rt.depthTexture; T.res.value.set(POST.W,POST.H); T.outR.value.set(POST.gW,POST.gH); POST.reset=false; fxPass(fxTAA,POST.h1); const q=POST.h0; POST.h0=POST.h1; POST.h1=q; }
-  fxShow.uniforms.t.value=POST.h0.texture; fxShow.uniforms.px.value.set(1/POST.gW,1/POST.gH); fxShow.uniforms.fr.value=N%32; fxPass(fxShow,null);
+  fxShow.uniforms.t.value=POST.h0.texture; fxShow.uniforms.px.value.set(1/POST.gW,1/POST.gH); fxShow.uniforms.fr.value=N%32; fxPass(fxShow,null); if(CLK.f) clkTo(null);
 }
 function setFx(on){ POST.on=on; resize(); try{ localStorage.setItem('realmstead.fx',on?'on':'off'); }catch(e){} }
 // (v124) the drawing size follows the window AND the screen's pixel ratio as they are now: the ratio used to be read
@@ -2310,7 +2322,7 @@ function cloudTick(dt){ const C=CLD; C.did=0;
 skyU.tN=CLD.U.tN;
 const sky=new THREE.Mesh(new THREE.SphereGeometry(600,32,16),new THREE.ShaderMaterial({
   uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
-  vertexShader:'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  vertexShader:'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position.z=gl_Position.w; }',
   // gradient sky, sun glow, moon disc, and wispy high clouds drifting on the wind
   fragmentShader:(renderer.capabilities.isWebGL2?'#define DEEP\nprecision highp sampler3D;\nuniform sampler3D tN;\n':'')+`uniform vec3 top,hor,sunCol,sunDir,moonDir,cloudCol,sunLin,uCL; uniform float moonAmt,uTime,cloudAmt,uCk; uniform sampler2D tC,tC2; varying vec3 vP;
 #define CMV 0.7
@@ -2333,13 +2345,13 @@ void main(){ vec3 d=normalize(vP); float h=max(d.y,0.0); vec3 c=mix(hor,top,(sqr
   c=mix(c,cc,cov); cov=1.0-(1.0-cov)*(1.0-f); }
  c+=(sunLin*disc+mo)*(1.0-cov*0.96); gl_FragColor=vec4(sqrt(max(c,0.0)),1.0); }`
 }));
-sky.renderOrder=-10; sky.frustumCulled=false; sky.material.depthTest=false; scene.add(sky);
+sky.material.zo=9; sky.frustumCulled=false; scene.add(sky);
 const starGeo=new THREE.BufferGeometry(), starPos=[];
 for(let i=0;i<900;i++){ const u=Math.random()*2-1, a=Math.random()*Math.PI*2, y=Math.abs(u)*0.95+0.05, r=Math.sqrt(1-y*y); starPos.push(Math.cos(a)*r*560,y*560,Math.sin(a)*r*560); }
 starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPos,3));
 const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false});
 starMat.onBeforeCompile=sh=>{ for(const k of ['tC','tC2','uCk','uTime']) sh.uniforms[k]=skyU[k];
-  sh.vertexShader='uniform sampler2D tC,tC2; uniform float uCk,uTime; varying float vHid;\n#define CMV 0.7\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n{ vec3 d=normalize(position); vec2 uv=vec2(atan(d.z,d.x)*0.15915494+uTime*0.00035,pow(max(d.y,0.0),CMV)); vHid=mix(texture2D(tC,uv).a,texture2D(tC2,uv).a,uCk); }');
+  sh.vertexShader='uniform sampler2D tC,tC2; uniform float uCk,uTime; varying float vHid;\n#define CMV 0.7\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n{ vec3 d=normalize(position); vec2 uv=vec2(atan(d.z,d.x)*0.15915494+uTime*0.00035,pow(max(d.y,0.0),CMV)); vHid=mix(texture2D(tC,uv).a,texture2D(tC2,uv).a,uCk); }').replace('#include <project_vertex>','#include <project_vertex>\ngl_Position.z=gl_Position.w;');
   sh.fragmentShader='varying float vHid;\n'+sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','gl_FragColor = vec4( outgoingLight, diffuseColor.a*(1.0-smoothstep(0.0,0.9,vHid)) );'); };
 const stars=new THREE.Points(starGeo,starMat); stars.frustumCulled=false; stars.renderOrder=-9; scene.add(stars);
 // low-poly clouds drift overhead; their shadows sweep across the land
@@ -2454,7 +2466,7 @@ const DIRT_GLSL=`
   }
   float vg=smoothstep(0.32,0.62,tr+(vnz(dp*0.85+31.0)-0.5)*0.5);
   diffuseColor.rgb=mix(diffuseColor.rgb*vec3(0.74,0.96,0.6),diffuseColor.rgb,vg);`;
-const terrainMat=toonMat({vertexColors:true});
+const terrainMat=toonMat({vertexColors:true}); terrainMat.zo=5;
 // the ground has a grain of its own: soft blotches a stride across and a fine speckle underfoot (fading with distance)
 const landShader=sh=>{ clayShader(sh); sh.uniforms.uGF=PAINTU.gf; sh.vertexShader='attribute float pave;\nattribute float grow;\nvarying float vPave;\nvarying float vGrow;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvPave=pave; vGrow=grow;'); sh.fragmentShader=sh.fragmentShader.replace('void main() {',LAND_GLSL+'\nvoid main() {').replace('claySurface(diffuseColor.rgb);','landSurface(diffuseColor.rgb);').replace('if(vSurf<0.5){','if(false){'); };
 terrainMat.onBeforeCompile=landShader;
@@ -2485,7 +2497,7 @@ const PAINT_GLSL=`if(vSurf<0.27){ vec2 pu=vCut; float pf=max(length(fwidth(pu)),
  // beaten by hand: shallow dents the width of a thumb
  { float h=(0.0011*vnz(pu*0.62+5.0)+0.00035*vnz(pu*1.9)-0.0002*chip)*(1.0-smoothstep(0.5,1.5,pf)); vec3 qx=dFdx(vClayP), qy=dFdy(vClayP), qn=normalize(vClayN), r1=cross(qy,qn), r2=cross(qn,qx); float dt=dot(qx,r1); sWN=normalize(abs(dt)*qn-sign(dt)*(dFdx(h)*r1+dFdy(h)*r2)); sOn=1.0; } }
 `;
-function metalShader(sh){ sh.fragmentShader='float mtPaint=0.0;\n'+sh.fragmentShader;  sh.fragmentShader=sh.fragmentShader.replace('if(vSurf<0.5){ float pv=','if(vSurf<0.2&&diffuseColor.a>0.5){ float pv=').replace('clayWeather(diffuseColor.rgb);','if(vSurf>0.2&&vSurf<0.45){ sRough=0.36; sSpec=1.0; '+PAINT_GLSL+'if(vSurf>0.35){ sRough=0.62; vec2 mu=vCut; float odd=mod(floor(mu.y),2.0), mr=length((fract(vec2(mu.x+0.5*odd,mu.y))-0.5)*vec2(1.0,1.15)); diffuseColor.rgb*=mix(0.93,mix(0.6,1.25,1.0-smoothstep(0.05,0.17,abs(mr-0.34))),1.0-smoothstep(0.2,0.55,max(fwidth(mu.x),fwidth(mu.y)))); } }\nclayWeather(diffuseColor.rgb);').replace('{ vec2 cq=vClayP.xz*0.011+uCloud.xy;',METAL_GLSL+'{ vec2 cq=vClayP.xz*0.011+uCloud.xy;'); }
+function metalShader(sh){ sh.fragmentShader='float mtPaint=0.0;\n'+sh.fragmentShader;  sh.fragmentShader=sh.fragmentShader.replace('if(vSurf<0.5){ float pv=','if(vSurf<0.2&&diffuseColor.a>0.5){ float pv=').replace('clayWeather(diffuseColor.rgb);','if(vSurf>0.2&&vSurf<0.45){ sRough=0.36; sSpec=1.0; '+PAINT_GLSL+'if(vSurf>0.35){ sRough=0.62; vec2 mu=vCut; float odd=mod(floor(mu.y),2.0), mr=length((fract(vec2(mu.x+0.5*odd,mu.y))-0.5)*vec2(1.0,1.15)); diffuseColor.rgb*=mix(0.93,mix(0.6,1.25,1.0-smoothstep(0.05,0.17,abs(mr-0.34))),1.0-smoothstep(0.2,0.55,max(fwidth(mu.x),fwidth(mu.y)))); } }\nclayWeather(diffuseColor.rgb);').replace('if(uCloud.z>0.0&&clayIndoor<1.0){ vec2 cq=vClayP.xz*0.011+uCloud.xy;',METAL_GLSL+'if(uCloud.z>0.0&&clayIndoor<1.0){ vec2 cq=vClayP.xz*0.011+uCloud.xy;'); }
 const vcMat=toonMat({vertexColors:true}); vcMat.onBeforeCompile=sh=>{ clayShader(sh); seeShader(sh); roomShader(sh); metalShader(sh); }; vcMat.customProgramCacheKey=()=>'vcMetal';
 // wind: foliage and grass sway in the vertex shader, phase-shifted by each plant's position
 const windU={time:{value:0},strength:{value:1},dir:{value:new THREE.Vector2(1,0)}};
@@ -2789,7 +2801,10 @@ function winLit(h,L){ return !h.cold&&hash2(Math.round(h.x*7),Math.round(h.z*7)+
 const homeEaves=h=>h.fl>=4?11.4:h.fl===3?8.6:h.fl===2?5.8:3.0, homeJet=h=>h.fl>=2&&h.style==='jetty'?0.25:0;
 // what the shaders are told of a home: middle and turn; half sizes, foot, eaves; its hearth, the floors lit, how far the upper ones stand out
 function roomRow(h,a,i){ let lit=0; for(let L=0;L<Math.min(4,h.fl+1);L++) if(winLit(h,L)) lit+=1<<L; a[i]=h.x; a[i+1]=h.z; a[i+2]=Math.cos(h.ry); a[i+3]=Math.sin(h.ry); a[i+4]=h.w/2; a[i+5]=h.d/2; a[i+6]=h.y; a[i+7]=homeEaves(h); a[i+8]=hearthX(h); a[i+9]=lit; a[i+10]=homeJet(h); a[i+11]=0; }
-function roomsPut(c){ const a=ROOMT.tex.image.data; for(const h of c.houses) if(h.kind==='house'&&h.hid) roomRow(h,a,(h.hid%8192)*16); ROOMT.tex.needsUpdate=true; }
+function roomsPut(c){ const a=ROOMT.tex.image.data; let y0=64, y1=-1; for(const h of c.houses) if(h.kind==='house'&&h.hid){ const i=h.hid%8192, y=i>>7; roomRow(h,a,i*16); if(y<y0) y0=y; if(y>y1) y1=y; } if(y1>=0) roomsSend(y0,y1); }
+function roomsSend(y0,y1){ const T=ROOMT.tex, p=renderer.properties.get(T), gl=renderer.getContext(), n=ROOMT.w*4; if(!p.__webglTexture||p.__version!==T.version){ T.needsUpdate=true; return; }   // (not there yet: all of it, behind the loading card)
+  renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D,p.__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false); gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,y0,ROOMT.w,y1-y0+1,gl.RGBA,gl.FLOAT,T.image.data.subarray(y0*n,(y1+1)*n)); }
 // the light of a room's lamp on a point of it: from the hearth on the ground floor, from a lamp hung in the middle on the floors above.
 // R: the point over the home's foot and its floor's height; the way to the lamp in the world, and which floor (for its light)
 const ROOM_GLSL=`
@@ -2893,12 +2908,12 @@ const inHome=(h,x,z)=>{ if(insideBox(x,z,h.x,h.z,h.ry,h.w/2-0.1,h.d/2-0.1)) retu
 // no wall between two points: as wallBetween, but a home's walls let a line by at its windows and its open door
 function sightClear(x0,y0,z0,x1,y1,z1){ const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/0.3); for(let i=1;i<n;i++){ const t=i/n, x=x0+(x1-x0)*t, z=z0+(z1-z0)*t, y=y0+(y1-y0)*t, L=cityColsAt(x,z)||builtColsAt(x,z); if(!L) continue; let h;
     for(const w of L) if((w.lo===undefined||y>w.lo)&&(w.hi===undefined||y<w.hi)&&!(w.gate&&w.open)&&colHit(w,x,z,0.02)){ if(h===undefined) h=homeUnder(x,z,0.3); if(!h||!winThrough(h,x0,y0,z0,x1,y1,z1,x,z)) return false; } } return true; }
-const cityMat=toonMat({vertexColors:true}); cityMat.onBeforeCompile=sh=>{ clayShader(sh); hideShader(sh); seeShader(sh); wallShader(sh); cutShader(sh); winShader(sh); }; cityMat.customProgramCacheKey=()=>'cityHideSeeWallCutWin';
+const cityMat=toonMat({vertexColors:true}); cityMat.zo=1; cityMat.onBeforeCompile=sh=>{ clayShader(sh); hideShader(sh); seeShader(sh); wallShader(sh); cutShader(sh); winShader(sh); }; cityMat.customProgramCacheKey=()=>'cityHideSeeWallCutWin';
 // (edits29) a town's detail on its way in or out: the town's material with a fade, a fine dither (interleaved gradient noise)
 // leaving out the share of its pixels not yet in
 const DETAIL_BUILD=function(sh){ clayShader(sh); hideShader(sh); seeShader(sh); wallShader(sh); cutShader(sh); winShader(sh); sh.uniforms.uFade=this.userData.uFade;
   sh.fragmentShader='uniform float uFade;\n'+sh.fragmentShader.replace('void main() {','void main() {\n  if(uFade<0.999){ float dn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))); if(dn>=uFade) discard; }'); };
-function detailMat(f){ const m=cityMat.clone(); m.onBeforeCompile=DETAIL_BUILD; m.customProgramCacheKey=()=>'cityHideSeeWallCutWinFade'; m.userData={uFade:{value:f}}; return m; }
+function detailMat(f){ const m=cityMat.clone(); m.zo=1; m.onBeforeCompile=DETAIL_BUILD; m.customProgramCacheKey=()=>'cityHideSeeWallCutWinFade'; m.userData={uFade:{value:f}}; return m; }
 const DFADE=new Set(); let DETAIL_WARM=false;
 // (v127, the critic: "every room is lit like a roofless yard, shadows fall from walls that are not drawn ... the cut-away never changes the light") in the shadow pass a building is always whole: the roof and floors folded away for the eye still keep the sun out, as lowered walls always did. (Until now the fold-away was copied into the shadow pass, so stepping indoors let the sun pour in)
 const cityDepthMat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
@@ -3811,7 +3826,7 @@ const FARL={mesh:null,cx:1e9,cz:1e9,job:null,R0:24,R1:3300,RINGS:112,SEG:336,MN:
 FARL.maskData=new Uint8Array(FARL.MN*FARL.MN*4);
 FARL.maskTex=new THREE.DataTexture(FARL.maskData,FARL.MN,FARL.MN,THREE.RGBAFormat); FARL.maskTex.magFilter=FARL.maskTex.minFilter=THREE.NearestFilter;
 FARL.U={mask:{value:FARL.maskTex},maskO:{value:new THREE.Vector2()},maskS:{value:FARL.MN*CHUNK},uWoodR:{value:13*CHUNK}};
-FARL.mat=toonMat({vertexColors:true});
+FARL.mat=toonMat({vertexColors:true}); FARL.mat.zo=6;
 FARL.mat.onBeforeCompile=sh=>{ landShader(sh); Object.assign(sh.uniforms,FARL.U);
   sh.vertexShader='attribute vec4 wood;\nattribute float over;\nuniform float uWoodR;\nvarying vec4 vWood;\nvarying float vOver;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWood=wood; vOver=over; transformed.y+='+FARL.WH.toFixed(1)+'*min(1.0,wood.a*1.6)*smoothstep(uWoodR*0.99,uWoodR*1.05,distance((modelMatrix*vec4(position,1.0)).xz,cameraPosition.xz));');
   sh.fragmentShader='#define FARLAND\nuniform float uWoodR;\nvarying vec4 vWood;\nvarying float vOver;\nuniform sampler2D mask; uniform vec2 maskO; uniform float maskS;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n{ vec2 mu=(vClayP.xz-maskO)/maskS; if(mu.x>0.0&&mu.y>0.0&&mu.x<1.0&&mu.y<1.0&&texture2D(mask,mu).r>0.5) discard; }'); };
@@ -4066,8 +4081,11 @@ const GLOD={};   // (edits71) the levels of detail of the plants made in code (f
       const s=fine?0.62+0.30*(0.5+0.5*k):0.80, w=fine?smooth(0.7,1,k)*0.55:0.10; C.setXYZ(i,lerp(0.42*s,0.66,w),lerp(0.50*s,0.64,w),lerp(0.32*s,0.48,w)); } return g; };
   GLOD.cactus=[GEO.cactus,cactL(22,16,[0,0.15,0.33,0.6,0.86,0.93,0.98,1],[0,0.33,0.7,0.9,0.97,1],new THREE.SphereGeometry(0.09,4,2)),cactL(8,8,[0,0.33,0.86,0.96,1],[0,0.6,0.92,1],null),cactL(8,4,[0,0.86,1],[0,0.9,1],null)]; GLOD.cactus.forEach((g,i)=>dye(g,i<2));
   const cap=(r,h)=>new THREE.LatheGeometry([[0.001,h],[r*0.45,h*0.9],[r*0.8,h*0.6],[r,h*0.15],[r*0.94,0],[r*0.4,h*0.12],[0.001,h*0.14]].map(p=>new THREE.Vector2(p[0],p[1])),16), stem=(r,h)=>new THREE.CylinderGeometry(r*0.8,r,h,10,2);
-  GEO.shroom=merge([{g:stem(0.055,0.3),m:T(0,0.15,0),c:'#e6dcc8',surf:0},{g:cap(0.2,0.16),m:RT(0.12,0,0.06,0,0.27,0),c:'#a83a24',surf:0},{g:stem(0.04,0.2),m:T(0.22,0.1,0.1),c:'#e6dcc8',surf:0},{g:cap(0.14,0.11),m:RT(-0.15,0,-0.1,0.22,0.18,0.1),c:'#8a5a30',surf:0},{g:stem(0.03,0.14),m:T(-0.12,0.07,0.16),c:'#e6dcc8',surf:0},{g:cap(0.09,0.08),m:T(-0.12,0.12,0.16),c:'#a8452c',surf:0}]); }
-const floraMat=makeFlora(false), floraDepth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});
+  GEO.shroom=merge([{g:stem(0.055,0.3),m:T(0,0.15,0),c:'#e6dcc8',surf:0},{g:cap(0.2,0.16),m:RT(0.12,0,0.06,0,0.27,0),c:'#a83a24',surf:0},{g:stem(0.04,0.2),m:T(0.22,0.1,0.1),c:'#e6dcc8',surf:0},{g:cap(0.14,0.11),m:RT(-0.15,0,-0.1,0.22,0.18,0.1),c:'#8a5a30',surf:0},{g:stem(0.03,0.14),m:T(-0.12,0.07,0.16),c:'#e6dcc8',surf:0},{g:cap(0.09,0.08),m:T(-0.12,0.12,0.16),c:'#a8452c',surf:0}]);
+  const shroomL=(n,H)=>{ const c=(r,h)=>new THREE.LatheGeometry(H.map(p=>new THREE.Vector2(p[0]*r,p[1]*h)),n), t=(r,h)=>new THREE.CylinderGeometry(r*0.8,r,h,Math.max(3,n-3),1,true); return merge([{g:t(0.055,0.3),m:T(0,0.15,0),c:'#e6dcc8',surf:0},{g:c(0.2,0.16),m:RT(0.12,0,0.06,0,0.27,0),c:'#a83a24',surf:0},{g:t(0.04,0.2),m:T(0.22,0.1,0.1),c:'#e6dcc8',surf:0},{g:c(0.14,0.11),m:RT(-0.15,0,-0.1,0.22,0.18,0.1),c:'#8a5a30',surf:0},{g:t(0.03,0.14),m:T(-0.12,0.07,0.16),c:'#e6dcc8',surf:0},{g:c(0.09,0.08),m:T(-0.12,0.12,0.16),c:'#a8452c',surf:0}]); };
+  { const a=shroomL(9,[[0.005,1],[0.5,0.88],[0.88,0.5],[1,0.12],[0.005,0.14]]), b=shroomL(6,[[0.005,1],[0.75,0.7],[1,0.1],[0.005,0.14]]); GLOD.shroom=[GEO.shroom,a,b,b]; }
+  { const b=sawn(bark(0.3,0.36,2.9,7,RT(0,0,Math.PI/2,0,0.3,0),10),7); FLORA.log=[GEO.log,GEO.log,b,b]; } }
+const floraMat=Object.assign(makeFlora(false),{zo:2}), floraDepth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});
 floraDepth.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,{uTime:windU.time,uWind:windU.strength,uWdir:windU.dir,tL:TEXU.tL}); sh.vertexShader=WIND_PARS+'attribute vec3 normal2;\n'.replace('attribute vec3 normal2;\n','')+sh.vertexShader.replace('#include <begin_vertex>',WIND_GLSL); sh.fragmentShader='precision highp sampler2DArray;\nvarying vec4 vFl;\nvarying vec2 vFu;\n'+LEAF_CUT+sh.fragmentShader.replace('void main() {','void main() {\n if(isLeaf()&&leafTex().a<0.45) discard;'); };
 floraDepth.customProgramCacheKey=()=>'floraDepth';
 const TRK={1:['trunk','trunkB','trunkC'],2:'trunkP',6:'trunkW',7:'trunkD',15:'palmT',16:'jungT',18:'willT',19:'acacT'}, ROCKS=['rock','rockB','rockC','rockD'];
@@ -4139,7 +4157,7 @@ function forestSync(){
   for(const c of chunks.values()){ if(!c.fl) continue; if(c.fl===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))){ const ka=flk(a)[3]; cnt[ka]=(cnt[ka]||0)+1; } if(b){ const kb=flk(b)[3]; cnt[kb]=(cnt[kb]||0)+1; } } continue; }
     for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], n=c.objCnt[k], G=FLORA[k]||GLOD[k], nl=G?G.length:1; if(!v||!v.visible) continue; const lv=c.lod&&c.lod[k]&&c.lod[k].length===n?c.lod[k]:((c.lod||(c.lod={}))[k]=new Int8Array(n));
       const LK=flk(k); for(let i=0;i<n;i++){ const o=i*16; if(M[o+5]===0&&M[o]===0&&M[o+2]===0){ lv[i]=-1; continue; } const dx=M[o+12]-cp.x, dz=M[o+14]-cp.z, dy=M[o+13]-cp.y, s=Math.max(0.6,M[o+5]), d=(dx*dx+dz*dz+dy*dy)/(s*s); const l=Math.min(nl-1,d<D0?0:d<D1?1:d<D2?2:3); lv[i]=l; const kk=LK[l]; cnt[kk]=(cnt[kk]||0)+1; } } }
-  const at=F.at||(F.at={}); for(const kk in cnt){ at[kk]=0; const n=cnt[kk]; let m=F.m[kk]; if(n&&(!m||m.instanceMatrix.count<n)){ if(m){ scene.remove(m); m.dispose(); } const k=kk.slice(0,-1), l=+kk.slice(-1), G=FLORA[k], H=G||GLOD[k], cap=Math.ceil(n*1.35/32)*32; m=F.m[kk]=new THREE.InstancedMesh(H?H[l]:GEO[k],G?floraMat:vcMat,cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.frustumCulled=false; m.castShadow=l<2&&k!=='shroom'&&k!=='fiber'&&k!=='wheat'; m.receiveShadow=true; if(G) m.customDepthMaterial=floraDepth; scene.add(m); } if(m){ m.count=n; m.visible=n>0; } }
+  const at=F.at||(F.at={}); for(const kk in cnt){ at[kk]=0; const n=cnt[kk]; let m=F.m[kk]; if(n&&(!m||m.instanceMatrix.count<n)){ if(m){ scene.remove(m); m.dispose(); } const k=kk.slice(0,-1), l=+kk.slice(-1), G=FLORA[k], H=G||GLOD[k], cap=Math.ceil(n*1.35/32)*32; m=F.m[kk]=new THREE.InstancedMesh(H?H[l]:GEO[k],G?floraMat:vcMat,cap); m.zo=2+l*0.1; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.frustumCulled=false; m.castShadow=l<2&&k!=='shroom'&&k!=='fiber'&&k!=='wheat'; m.receiveShadow=true; if(G) m.customDepthMaterial=floraDepth; scene.add(m); } if(m){ m.count=n; m.visible=n>0; } }
   const put=(kk,M,o,C,p)=>{ const m=F.m[kk], i=at[kk]++, A=m.instanceMatrix.array, B=m.instanceColor.array, a=i*16; for(let j=0;j<16;j++) A[a+j]=M[o+j]; B[i*3]=C[p]; B[i*3+1]=C[p+1]; B[i*3+2]=C[p+2]; };
   for(const c of chunks.values()){ if(!c.fl) continue; if(c.fl===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))) put(flk(a)[3],f.M,i*16,f.C,i*3); if(b) put(flk(b)[3],f.M,i*16,GREY3,0); } continue; }
     for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], C=c.objC[k], n=c.objCnt[k]; if(!v||!v.visible) continue; const lv=c.lod[k], LK=flk(k); for(let i=0;i<n;i++) if(lv[i]>=0) put(LK[lv[i]],M,i*16,C,i*3); } }
@@ -12174,9 +12192,19 @@ function gearBefore(){ const S=GEAR.sets; for(const e of S.values()){ e.n=0; e.p
     else if(++e.idle>1800){ scene.remove(I); I.dispose(); S.delete(key); } } }   // (a shape no one has carried for a while)
 // (the shadow picture is drawn after the picture's list is made: every shape with a piece that casts a shadow is drawn in it,
 // in view or not; a shadow from out of view can fall in it)
+{ const SM=renderer.shadowMap, RC=SM.render; SM.render=function(l,s,c){ if(!CLK.f||s!==scene||!SM.enabled||!SM.needsUpdate&&!SM.autoUpdate) return RC.call(this,l,s,c); clkTo('sh'); try{ return RC.call(this,l,s,c); } finally{ clkTo('ma'); } }; }
 { const SM=renderer.shadowMap, R3=SM.render; SM.render=function(l,s,c){ const L=GEAR.live; for(let i=0;i<L.length;i++) if(L[i].castShadow) L[i].visible=true; return R3.call(this,l,s,c); }; }
 function gearAfter(){ const H=GEAR.hid, L=GEAR.live; for(let i=0;i<H.length;i++) H[i].visible=true; H.length=0; for(let i=0;i<L.length;i++) L[i].visible=false; L.length=0; }
-scene.onBeforeRender=function(r,s,c){ if(GEAR.on&&c===camera) try{ gearBefore(); }catch(e){ GEAR.on=false; gearAfter(); console.error(e); } };   // (should it ever fail, the gear is drawn as before)
+const ORD={n:0,at:new THREE.Vector3(),v:new THREE.Vector3()};
+// a thing's turn and how near its nearest point can be, worked out once a picture (a town's square and a square of land are made round the world's middle, so
+// where they stand tells nothing: the ball about their shape does); `znOf`: told by whoever keeps the thing
+function ordOf(o,it){ o.zf=ORD.n; o.zr=o.zo||it.material.zo||0; const b=o.isInstancedMesh?null:it.geometry.boundingSphere, e=o.matrixWorld.elements;
+  if(o.znOf!==undefined) o.zn=o.znOf; else if(b) o.zn=ORD.v.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(ORD.at)-b.radius; else o.zn=Math.hypot(e[12]-ORD.at.x,e[13]-ORD.at.y,e[14]-ORD.at.z); }
+function ordSort(a,b){ if(a.groupOrder!==b.groupOrder) return a.groupOrder-b.groupOrder; if(a.renderOrder!==b.renderOrder) return a.renderOrder-b.renderOrder;
+  const p=a.object, q=b.object; if(p.zf!==ORD.n) ordOf(p,a); if(q.zf!==ORD.n) ordOf(q,b);
+  return p.zr-q.zr||a.material.id-b.material.id||p.zn-q.zn||a.id-b.id; }
+renderer.setOpaqueSort(ordSort);
+scene.onBeforeRender=function(r,s,c){ ORD.n++; ORD.at.setFromMatrixPosition(c.matrixWorld); if(GEAR.on&&c===camera) try{ gearBefore(); }catch(e){ GEAR.on=false; gearAfter(); console.error(e); } };   // (should it ever fail, the gear is drawn as before)
 { const RR=renderer.render; renderer.render=function(scn,cam){ try{ return RR.call(this,scn,cam); } finally{ if(GEAR.hid.length||GEAR.live.length) gearAfter(); } }; }
 function makeModelRig(key,o){ o=o||{}; if(!pplInit()) return null; const B=PEOPLE.bodies[key]; if(!B) return null;
   const bones=B.names.map((n,i)=>{ const b=new THREE.Bone(), r=B.rest[i]; b.name=n; b.position.set(r[0],r[1],r[2]); b.quaternion.set(r[3],r[4],r[5],r[6]); b.scale.set(r[7],r[8],r[9]); return b; });
@@ -23073,10 +23101,37 @@ function render(dt){ rtMark(); introTick(dt);
 // (edits141) own, pic: the last frame's own work and its drawing's share, ms; late: the share of all frames late; base: the level the
 // card was timed at (-1: not timed); nw, np: late frames the work explains, and the rest, since the last report
 const QUAL={own:0,pic:0,late:0,base:-1,nw:0,np:0,ta:0,picMax:8,over:3,mr:0,mrWas:0,tn:0,tm:0,ema:16,lvl:0,steps:[[1,2048],[0.85,2048],[0.7,2048],[0.55,1024],[0.47,1024],[0.4,1024],[0.33,512]],slow:0,easy:0,was:0,chk:0,fail:0,block:0,wait:12,upAt:-1e9,downAt:0,clock:0,jump:1,longN:0,kept:-1};
+// (edits167) CLK: the card's own clock. e: the browser's way to it; f: the picture being timed; live: timed and not read yet; m, s: the last
+// readings at this size, ms (the scene and all after it; the shadows, which are not drawn with every picture: shK the share that are); ms: a picture's time
+// by the middle one of the last five readings, avg: by all at this size, the newest counting most
+const CLK={on:false,e:undefined,n:0,seen:0,f:null,live:null,m:[],s:[],shK:0.5,ms:0,avg:0,sh:0,ma:0,af:0,cur:null};
+function clkOpen(){ const gl=renderer.getContext(); CLK.e=null; if(window.__noBench) return; try{ const e=gl.getExtension('EXT_disjoint_timer_query_webgl2'); if(e&&gl.getQuery(e.TIME_ELAPSED_EXT,e.QUERY_COUNTER_BITS_EXT)>0){ CLK.e=e; CLK.on=true; } }catch(e){} }
+// from here on the card works at k ('sh' the shadows, 'ma' the scene, 'af' what is laid over it; null: the picture is done)
+function clkTo(k){ const f=CLK.f, gl=renderer.getContext(), T=CLK.e.TIME_ELAPSED_EXT; if(CLK.cur){ gl.endQuery(T); CLK.cur=null; } if(!k){ CLK.f=null; CLK.live=f; return; } const q=gl.createQuery(); f.q.push([k,q]); gl.beginQuery(T,q); CLK.cur=k; }
+// (an odd number: shadows come with every second picture)
+function clkBegin(){ const C=CLK; if(C.e===undefined) clkOpen(); if(!C.on) return; C.shK+=((renderer.shadowMap.needsUpdate?1:0)-C.shK)*0.05; if(C.live) clkRead(); if(++C.n%21||C.live) return; C.f={q:[],lvl:QUAL.lvl,n:0}; clkTo('ma'); }
+// a picture's times are there some frames later; a time taken while the card's clock was out of step says nothing. None after 300 pictures: this card tells none
+function clkRead(){ const C=CLK, f=C.live, gl=renderer.getContext(); if(!gl.getQueryParameter(f.q[f.q.length-1][1],gl.QUERY_RESULT_AVAILABLE)){ if(++f.n>300){ C.on=false; C.live=null; C.ms=0; } return; }
+  C.live=null; const bad=gl.getParameter(C.e.GPU_DISJOINT_EXT), o={sh:0,ma:0,af:0}; let sh=false; for(const [k,q] of f.q){ if(!bad) o[k]+=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6; if(k==='sh') sh=true; gl.deleteQuery(q); }
+  if(!bad&&f.lvl===QUAL.lvl) clkTake(o.ma,o.af,sh?o.sh:undefined); }
+const clkMid=L=>{ const a=L.slice().sort((x,y)=>x-y); return a[a.length>>1]; };
+function clkTake(ma,af,sh){ const C=CLK; C.seen++; if(C.seen===6&&C.ma+C.af<0.02){ C.on=false; return; }   // (a clock that stands still)
+  const k=C.seen===1?1:0.2; C.ma+=(ma-C.ma)*k; C.af+=(af-C.af)*k; C.m.push(ma+af); if(C.m.length>5) C.m.shift(); if(sh!==undefined){ C.sh+=(sh-C.sh)*(C.sh?0.2:1); C.s.push(sh); if(C.s.length>5) C.s.shift(); }
+  if(C.m.length>=3){ C.ms=clkMid(C.m)+(C.s.length?clkMid(C.s):C.sh)*C.shK; C.avg=C.avg?C.avg+(ma+af+C.sh*C.shK-C.avg)*0.1:C.ms; } }
+// what a picture would take at size l, by what it takes at this one: a tenth of it is the same at any size
+const clkAt=l=>CLK.ms*(0.1+0.9*(QUAL.steps[l][0]/QUAL.steps[QUAL.lvl][0])**2);
+function qualClock(dt){ const Q=QUAL, N=Q.steps.length-1, G=CLK.ms; if(!G) return;   // (this size not read yet)
+  Q.slow=G>15?Q.slow+dt:G>13.5&&CLK.avg>13.5?Q.slow+dt/4:0; Q.easy=G<11.5?Q.easy+dt:0;   // (far over its time for a second, or a little over it on the whole for four)
+  const to=l=>{ Q.lvl=l; Q.slow=Q.easy=Q.chk=0; applyQuality(); };
+  if(Q.slow>=1&&Q.lvl<N){ if(Q.clock-Q.upAt<20) Q.wait=Math.min(300,Q.wait*2); let l=Q.lvl+1; while(l<N&&clkAt(l)>12) l++; Q.downAt=Q.clock; to(l); }   // (it had only just stepped up: that is tried less often)
+  else if(Q.lvl>0&&Q.easy>=(clkAt(Q.lvl-1)<10.5?2:Q.wait)){ Q.upAt=Q.clock; to(Q.lvl-1); }
+  else if(Q.wait>12&&Q.clock-Math.max(Q.upAt,Q.downAt)>120) Q.wait=12;
+  if(Q.kept!==Q.lvl&&Q.clock-Math.max(Q.upAt,Q.downAt)>30) qualKeep(); }
 let anisoK=6;
 function texSharp(n){ anisoK=n; const e=renderer.extensions.get('EXT_texture_filter_anisotropic'), gl=renderer.getContext(); if(!e) return;
   for(const k of ['tA','tN']){ const t=TEXU[k].value; if(!t||!t.image||t.image.width<2||t.anisotropy===n) continue; t.anisotropy=n; const h=renderer.properties.get(t).__webglTexture; if(h){ renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY,h); gl.texParameterf(gl.TEXTURE_2D_ARRAY,e.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(n,renderer.capabilities.getMaxAnisotropy())); } } }
 function applyQuality(){
+  CLK.m.length=CLK.s.length=0; CLK.ms=CLK.avg=0;   // (edits167) each size is timed for itself
   QUAL.mr=0;   // (edits66) each level counts its own missed frames
   const [k,sm]=QUAL.steps[QUAL.lvl];
   pixK=k; outK=[2,2,2,1.4,1.25,1.1,1][QUAL.lvl]||1; texSharp(QUAL.lvl<2?6:QUAL.lvl<3?4:2); resize();
@@ -23091,6 +23146,8 @@ function qualityTick(ms,own=0,pic=0){
   const long=ms>250; QUAL.longN=long?QUAL.longN+1:0;
   if(long&&QUAL.longN<6){ QUAL.slow=QUAL.easy=0; return; }
   const dt=Math.min(ms,1000)/1000, m=long?Math.min(ms,1000):Math.min(ms,100);
+  // (edits167) the card's own clock, where there is one, tells all the size needs to know (from the sixth second: the land round you stands by then)
+  if(CLK.on&&CLK.seen>5&&QUAL.clock>=6){ const V=1000/60, w=own-Math.max(0,pic-QUAL.picMax)+QUAL.over, miss=ms>22; QUAL.clock+=dt; QUAL.ema=lerp(QUAL.ema,m,0.05); QUAL.late+=((miss?1:0)-QUAL.late)/120; if(miss) w>V&&ms<=Math.ceil(w/V)*V+6?QUAL.nw++:QUAL.np++; qualClock(dt); return; }
   // (v124) nor do a world's first twelve seconds: roads and towns are still being built and every frame runs slow, whatever the drawing size
   if(QUAL.clock<12){ QUAL.clock+=dt; QUAL.ema=lerp(QUAL.ema,m,0.05); return; }
   QUAL.clock+=dt; if(QUAL.block>0) QUAL.block-=dt;
@@ -23125,7 +23182,7 @@ function qualityTick(ms,own=0,pic=0){
   // (edits46) a level held for half a minute is remembered for the next visit (and one that passed its trial at once)
   if(!QUAL.chk&&QUAL.kept!==QUAL.lvl&&QUAL.clock-Math.max(QUAL.upAt,QUAL.downAt)>30) qualKeep();
 }
-function qualKeep(){ QUAL.kept=QUAL.lvl; try{ localStorage.setItem('realmstead.qual2',QUAL.lvl+','+QUAL.base); }catch(e){} }   // (edits141) a new key: the old one held sizes sunk for late frames that were not the picture's
+function qualKeep(){ QUAL.kept=QUAL.lvl; try{ localStorage.setItem('realmstead.qual3',QUAL.lvl+','+QUAL.base); }catch(e){} }   // (edits141) a new key: the old one held sizes sunk for late frames that were not the picture's
 // (edits88) The drawing size a first visit starts at (the owner, 20 December: "It's literally unplayable because it's so
 // choppy and so laggy"; friends join by link, each of them on a first visit). The steps above began a first visit at full
 // size, left a world's first 12 s alone and then stepped down a step or two every six seconds or so: on a laptop whose
@@ -23154,10 +23211,10 @@ function qualBench(meas){ const t00=performance.now(); if(!meas){ meas=qualMeasu
   if(QUAL.lvl!==best){ QUAL.lvl=best; applyQuality(); } QUAL.base=best;
   QUAL.bench={t0,ms,lvl:best,cut,drain:+(t1-t00).toFixed(1),took:+(performance.now()-t1).toFixed(1)}; return best; }
 function qualStart(){ if(window.__noBench||QUAL.bench) return;
-  let v=null; try{ v=localStorage.getItem('realmstead.qual2'); }catch(e){} if(v!==null) return;
+  let v=null; try{ v=localStorage.getItem('realmstead.qual3'); }catch(e){} if(v!==null) return;
   try{ qualBench(); }catch(e){ console.error(e); } }
 
-try{ localStorage.removeItem('realmstead.qual'); const v=(localStorage.getItem('realmstead.qual2')||'').split(',').map(Number), n=QUAL.steps.length; if(v[1]>=0&&v[1]<n) QUAL.base=v[1]|0; if(v[0]>0&&v[0]<n){ QUAL.lvl=v[0]|0; QUAL.kept=QUAL.lvl; applyQuality(); } }catch(e){}
+try{ localStorage.removeItem('realmstead.qual'); const v=(localStorage.getItem('realmstead.qual3')||'').split(',').map(Number), n=QUAL.steps.length; if(v[1]>=0&&v[1]<n) QUAL.base=v[1]|0; if(v[0]>0&&v[0]<n){ QUAL.lvl=v[0]|0; QUAL.kept=QUAL.lvl; applyQuality(); } }catch(e){}
 let last=performance.now(), mapFrameN=0;
 function frame(now){ const _fm0=performance.now(); JOB.t0=_fm0; JOB.te=0; JOB.end=0;
   if(botHold){ last=now; requestAnimationFrame(frame); return; }
@@ -24655,26 +24712,36 @@ function titleView(dt){ titlePick(); TV.t+=Math.min(dt||0.016,0.05); cam.yaw=TV.
 // what you dig, build or lay a road over is bare), and the bending is done on the graphics chip.
 const MDW_BS=25, MDW_NB=6;
 // where cell (a,b) of the rolling square is kept: block by block, 25 by 25 cells each
-function mdwK(a,b){ return (((b/MDW_BS|0)*MDW_NB+(a/MDW_BS|0))*MDW_BS+b%MDW_BS)*MDW_BS+a%MDW_BS; }
+function mdwK(a,b){ return ((b/MDW_BS|0)*MDW_NB+(a/MDW_BS|0))*MDW_BS*MDW_BS+MDW_O[(b%MDW_BS)*MDW_BS+a%MDW_BS]; }
+// (a block's cells in the order they are drawn: MDW_O a cell's place in it, MDW_C the cell at a place. Each next one stands as far as can be from those before
+// it, on this block and its neighbours, so however few are drawn they stand evenly)
+const MDW_O=new Uint16Array(MDW_BS*MDW_BS), MDW_C=new Uint16Array(MDW_BS*MDW_BS);
+{ const n=MDW_BS, m=n*n, D=new Float32Array(m).fill(1e9), J=new Float32Array(m), g=mulberry(167); for(let i=0;i<m;i++) J[i]=g()*0.9;
+  for(let k=0,c=0;k<m;k++){ MDW_O[c]=k; MDW_C[k]=c; D[c]=-1; const cx=c%n, cy=c/n|0; let far=-1;
+    for(let i=0;i<m;i++){ if(D[i]<0) continue; let x=Math.abs(i%n-cx), y=Math.abs((i/n|0)-cy); if(x>n/2) x=n-x; if(y>n/2) y=n-y; const e=x*x+y*y; if(e<D[i]) D[i]=e; if(D[i]+J[i]>far){ far=D[i]+J[i]; c=i; } } } }
 const MDW=(()=>{ const N=150, S=0.5, n=N*N, R=N*S/2-1.2;
   const g=new THREE.InstancedBufferGeometry(), P=[], H=[], I=[], rnd=k=>{ const v=Math.sin(k*91.7+3.1)*43758.5; return v-Math.floor(v); };
-  const UV=[]; for(let b=0;b<4;b++){ const a=b*0.785+rnd(b)*0.5, ox=(rnd(b+9)-0.5)*0.9, oz=(rnd(b+17)-0.5)*0.9, w=0.95+0.25*rnd(b+31), h=1.0+0.35*rnd(b+41), dx=Math.cos(a)*w, dz=Math.sin(a)*w, lx=-Math.sin(a)*0.22, lz=Math.cos(a)*0.22, o=P.length/3, fl=rnd(b+3)>0.5?1:0; P.push(ox-dx,0,oz-dz, ox+dx,0,oz+dz, ox-dx+lx,h,oz-dz+lz, ox+dx+lx,h,oz+dz+lz); H.push(0,0,1,1); UV.push(fl,0.0,1-fl,0.0,fl,1,1-fl,1); I.push(o,o+1,o+2, o+2,o+1,o+3); }
+  const UV=[], Q=0.875; for(let b=0;b<4;b++){ const a=b*0.785+rnd(b)*0.5, ox=(rnd(b+9)-0.5)*0.9, oz=(rnd(b+17)-0.5)*0.9, w=0.95+0.25*rnd(b+31), h=1.0+0.35*rnd(b+41), dx=Math.cos(a)*w, dz=Math.sin(a)*w, lx=-Math.sin(a)*0.22, lz=Math.cos(a)*0.22, o=P.length/3, fl=rnd(b+3)>0.5?1:0; P.push(ox-dx,0,oz-dz, ox+dx,0,oz+dz, ox-dx+lx*Q,h*Q,oz-dz+lz*Q, ox+dx+lx*Q,h*Q,oz+dz+lz*Q); H.push(0,0,Q,Q); UV.push(fl,0.0,1-fl,0.0,fl,Q,1-fl,Q); I.push(o,o+1,o+2, o+2,o+1,o+3); }
   g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
   g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(P.map((v,i)=>i%3===1?1:0),3)); g.setAttribute('aH',new THREE.Float32BufferAttribute(H,1)); g.setIndex(I);
   const p4=new Float32Array(n*4), c4=new Float32Array(n*4);
   const U={uT:{value:0},uMe:{value:new THREE.Vector4(0,0,0,1)},uR:{value:R},uK:{value:1},uW:{value:1},uA:{value:1},uGF:PAINTU.gf,uCK:{value:new THREE.Vector4(1.8,1.8,2.6,0.35)}};
   const m=toonMat({side:THREE.DoubleSide});
   m.onBeforeCompile=s=>{ clayShader(s); Object.assign(s.uniforms,U);
-    s.vertexShader='attribute float aH; attribute vec4 aP,aC; uniform float uT,uR,uK,uW,uA; uniform vec4 uMe; varying float vH; varying vec3 vG; varying vec2 vMu; varying float vCrop;\n'+s.vertexShader
-      .replace('#include <begin_vertex>',['vec3 transformed=position; vH=aH; vG=aC.rgb; vMu=uv; vCrop=step(50.0,aC.w);',
-        'float fd=1.0-smoothstep(uR*0.62,uR,distance(aP.xz,uMe.xz)); float sz=aP.w*fd*uA*step(fract(aC.w*7.31),uK); float cr=cos(aC.w),sr=sin(aC.w);',
+    s.vertexShader='attribute float aH; attribute vec4 aP,aC; uniform float uT,uR,uW,uA; uniform vec4 uMe,uCK; varying float vH; varying vec3 vG; varying vec2 vMu,vDk;\n'+VNZ_GLSL+'\n'+DRY_GLSL+'\n'+s.vertexShader
+      .replace('#include <begin_vertex>',['vec3 transformed=position; vH=aH; vMu=uv; { float crp=step(50.0,aC.w), n1=vnz(aP.xz*0.045+3.0), n2=vnz(aP.xz*0.19+9.0); vec3 g2=aC.rgb*aC.rgb; float dk=dryK(g2)*(1.0-crp); g2=grassy(g2,dk);',
+        'vG=mix(mix(g2*vec3(1.08,0.96,0.66),g2*vec3(0.66,0.86,0.66),n2),g2*uCK.xyz,crp)*(0.74+0.34*n1+0.18*n2); vDk=vec2(max(crp,dk),mix(1.0,uCK.w,crp)); }',
+        'float fd=1.0-smoothstep(uR*0.62,uR,distance(aP.xz,uMe.xz)); float sz=aP.w*fd*uA; float cr=cos(aC.w),sr=sin(aC.w);',
         'transformed.xz=mat2(cr,-sr,sr,cr)*transformed.xz; transformed*=sz;',
-        'float gst=sin(dot(aP.xz,vec2(0.19,0.13))-uT*1.5)*0.6+sin(dot(aP.xz,vec2(-0.41,0.53))-uT*2.6)*0.28+sin(dot(aP.xz,vec2(1.9,1.3))-uT*4.3)*0.12; float bend=aH*aH*sz*uW;',
+        'float gst=sin(dot(aP.xz,vec2(0.19,0.13))-uT*1.5)*0.6+sin(dot(aP.xz,vec2(-0.41,0.53))-uT*2.6)*0.28+sin(dot(aP.xz,vec2(1.9,1.3))-uT*4.3)*0.12; float bend=aH*sz*uW;',
         'transformed.x+=(0.16+gst*0.42)*bend; transformed.z+=(0.07+gst*0.2)*bend; transformed.y-=abs(gst)*0.1*bend;',
         'vec2 aw=aP.xz-uMe.xz; float al=length(aw)+0.001, pr=(1.0-smoothstep(0.25,1.05,al))*uMe.w*step(abs(aP.y-uMe.y),1.4); transformed.xz+=aw/al*pr*0.34*aH; transformed.y*=1.0-0.62*pr;',
-        'transformed+=aP.xyz;'].join('\n'));
-    s.uniforms.tL=TEXU.tL; s.fragmentShader='precision highp sampler2DArray; uniform sampler2DArray tL; uniform vec4 uCK; varying float vH; varying vec3 vG; varying vec2 vMu; varying float vCrop;\n'+s.fragmentShader.replace('void main() {',DRY_GLSL+'\nvoid main() {').replace('#include <color_fragment>','#include <color_fragment>\n float n1=vnz(vClayP.xz*0.045+3.0), n2=vnz(vClayP.xz*0.19+9.0); float dk=dryK(vG*vG)*(1.0-vCrop); vec3 c2=grassy(vG*vG,dk), gt=mix(mix(c2*vec3(1.08,0.96,0.66),c2*vec3(0.66,0.86,0.66),n2),c2*uCK.xyz,vCrop)*(0.74+0.34*n1+0.18*n2); vec4 t=texture(tL,vec3(vMu.x,1.0-vMu.y,12.0)); vec2 ts=vMu*512.0, q1=dFdx(ts), q2=dFdy(ts); t.a*=1.0+0.3*max(0.0,0.5*log2(max(dot(q1,q1),dot(q2,q2))+1e-6)); if(t.a<0.42) discard; vec3 t2=t.rgb*t.rgb; t2*=mix(0.92,0.17,smoothstep(0.5,6.0,0.5*log2(max(dot(q1,q1),dot(q2,q2))+1e-6))); t2=mix(t2,vec3(dot(t2,vec3(0.2126,0.7152,0.0722))),max(vCrop,dk)); diffuseColor.rgb=sqrt(gt*t2*mix(2.1,4.4,vH)*mix(0.82,1.2,vnz(vClayP.xz*1.1))); sTrans=(0.30+0.35*vH)*mix(1.0,uCK.w,vCrop); sAO=mix(0.9,1.0,vH); sRough=0.85; sSpec=0.015; sWN=normalize(vec3(vClayN.x*0.35,1.0,vClayN.z*0.35)); sOn=1.0;'); };
-  m.customProgramCacheKey=()=>'meadow';
+        'transformed+=aP.xyz; vG*=mix(0.82,1.2,vnz(transformed.xz*1.1));'].join('\n'));
+    s.uniforms.tL=TEXU.tL; s.fragmentShader='precision highp sampler2DArray; uniform sampler2DArray tL; varying float vH; varying vec3 vG; varying vec2 vMu,vDk;\n'+s.fragmentShader.replace(CLAY_SURF,'').replace('#include <color_fragment>',['#include <color_fragment>',
+      'vec4 t=texture(tL,vec3(vMu.x,1.0-vMu.y,12.0)); vec2 ts=vMu*512.0, q1=dFdx(ts), q2=dFdy(ts); float lg=0.5*log2(max(dot(q1,q1),dot(q2,q2))+1e-6); t.a*=1.0+0.3*max(0.0,lg); if(t.a<0.42) discard;',
+      'vec3 t2=t.rgb*t.rgb*mix(0.92,0.17,smoothstep(0.5,6.0,lg)); t2=mix(t2,vec3(dot(t2,vec3(0.2126,0.7152,0.0722))),vDk.x); diffuseColor.rgb=sqrt(vG*t2*mix(2.1,4.4,vH));',
+      'sTrans=(0.30+0.35*vH)*vDk.y; sAO=mix(0.9,1.0,vH); sRough=0.85; sSpec=0.015; sWN=normalize(vec3(vClayN.x*0.35,1.0,vClayN.z*0.35)); sOn=1.0;'].join('\n')); };
+  m.customProgramCacheKey=()=>'meadow'; m.zo=2;
   const mesh=new THREE.Group(), blocks=[], BN=MDW_BS*MDW_BS;
   for(let B=0;B<MDW_NB*MDW_NB;B++){ const bg=new THREE.InstancedBufferGeometry(); bg.setIndex(g.index); for(const a of ['uv','position','normal','aH']) bg.setAttribute(a,g.attributes[a]);
     const bp=new THREE.InstancedBufferAttribute(p4.subarray(B*BN*4,(B+1)*BN*4),4), bc=new THREE.InstancedBufferAttribute(c4.subarray(B*BN*4,(B+1)*BN*4),4); bp.setUsage(THREE.DynamicDrawUsage); bc.setUsage(THREE.DynamicDrawUsage); bg.setAttribute('aP',bp); bg.setAttribute('aC',bc); bg.instanceCount=BN;
@@ -24705,13 +24772,14 @@ function mdwCell(i,j){ const M=MDW, N=M.N, a=((i%N)+N)%N, b=((j%N)+N)%N, k=mdwK(
   M.p4[o]=fx; M.p4[o+1]=fy; M.p4[o+2]=fz; M.p4[o+3]=fs; const B=(k/(MDW_BS*MDW_BS))|0, l=k-B*MDW_BS*MDW_BS; if(l<M.blo[B]) M.blo[B]=l; if(l>M.bhi[B]) M.bhi[B]=l; M.bd[B]=1; return true; }
 function meadowTick(dt){ const M=MDW, gk=running&&SB.w<0.6?(INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1):0, t=M.tint; PAINTU.gf.value.set(lerp(1,t[0],gk),lerp(1,t[1],gk),lerp(1,t[2],gk),t[3]*gk); M.mesh.visible=M.on&&running&&!!player&&SB.w<0.6&&!(player.under)&&!BM.open&&(player.y-groundAt(player.x,player.z)<45); if(!M.mesh.visible) return;
   const U=M.U; U.uT.value+=Math.min(dt||0,0.05)*(1+0.7*weather.amt); U.uW.value=1+0.6*weather.amt; U.uMe.value.set(player.x,player.y,player.z,player.alive&&player.grounded&&!player.riding?1:0); U.uK.value=QUAL.lvl>=5?0.25:QUAL.lvl>=4?0.33:QUAL.lvl>=2?0.45:QUAL.lvl===1?0.72:1; U.uA.value=INTRO.on?smooth(0.55,0.85,INTRO.t/INTRO.d):1;
+  const kn=Math.ceil(U.uK.value*MDW_BS*MDW_BS), more=kn>(M.kn||0); if(kn!==M.kn){ M.kn=kn; for(let B=0;B<M.blocks.length;B++){ M.blocks[B].mesh.geometry.instanceCount=kn; if(more){ M.blo[B]=0; M.bhi[B]=MDW_BS*MDW_BS-1; } } }
   if(M.key!==SB.key+SEED){ M.key=SB.key+SEED; M.at.fill(0x7fffffff); M.ptr=0; }
   const ci=Math.round(player.x/M.S), cj=Math.round(player.z/M.S); if(ci!==M.ci||cj!==M.cj){ M.ci=ci; M.cj=cj; M.ptr=0; }
-  const t0=performance.now(), N=M.N; let ch=false, q=0;
+  const t0=performance.now(), N=M.N; let ch=more, q=0;
   while(M.ptr<M.off.length){ const o=M.off[M.ptr++], i=ci+o[0], j=cj+o[1], k=mdwK(((i%N)+N)%N,((j%N)+N)%N)*2; if(M.at[k]===i&&M.at[k+1]===j) continue; if(mdwCell(i,j)) ch=true; if((++q&15)===0&&performance.now()-t0>(M.all?1e9:INTRO.on?5:2)) break; }
   if(M.redo&&M.redo.length){ let c=0; while(M.redo.length&&c<150){ const j=M.redo.pop(), i=M.redo.pop(), k=mdwK(((i%N)+N)%N,((j%N)+N)%N)*2; if(M.at[k]!==i||M.at[k+1]!==j) continue; c++; if(mdwCell(i,j)) ch=true; } }   // (edits122)
   if(M.ptr>=M.off.length) for(let r=0;r<40;r++){ M.roll=(M.roll+1)%M.n; const i=M.at[M.roll*2]; if(i!==0x7fffffff&&mdwCell(i,M.at[M.roll*2+1])) ch=true; }
-  if(ch) for(let B=0;B<M.blocks.length;B++){ if(M.bhi[B]<M.blo[B]) continue; const bl=M.blocks[B], a=M.blo[B]*4, b=(M.bhi[B]+1)*4;
+  if(ch) for(let B=0;B<M.blocks.length;B++){ if(M.bhi[B]<M.blo[B]) continue; const bl=M.blocks[B], a=M.blo[B]*4, b=(Math.min(M.bhi[B],M.kn-1)+1)*4; if(b<=a){ M.blo[B]=1e9; M.bhi[B]=-1; continue; }   // (none of them shown)
     for(const A of [bl.aP,bl.aC]){ const R=A.updateRange; if(R.count!==-1){ const e=Math.max(R.offset+R.count,b); R.offset=Math.min(R.offset,a); R.count=e-R.offset; } else { R.offset=a; R.count=b-a; } A.needsUpdate=true; }
     M.blo[B]=1e9; M.bhi[B]=-1; } }
 // a block of the thick grass shows while it has tufts and its box is in view within the reach the tufts fade out at; a block
@@ -24725,13 +24793,13 @@ function mdwBox(bl,c0,r0,len,lo,hi,sm,F,me,uR){ const M=MDW, N=M.N, S=M.S, nx=md
     // (the tufts fade out from 62% of the reach to all of it: the nearest root sets how big they can be here)
     const dx=Math.max(x0-me.x,0,me.x-x1), dz=Math.max(z0-me.z,0,me.z-z1), d=Math.sqrt(dx*dx+dz*dz); if(d>=uR) continue;
     const sz=sm*(1-smooth(uR*0.62,uR,d)), mg=3.1*sz+(d<1.1?0.35:0.05);
-    _mb.min.set(x0-mg,lo-0.1,z0-mg); _mb.max.set(x1+mg,hi+1.4*sz+0.1,z1+mg); if(F.intersectsBox(_mb)) return boxWithin(F,_mb)?2:1; }
+    _mb.min.set(x0-mg,lo-0.1,z0-mg); _mb.max.set(x1+mg,hi+1.4*sz+0.1,z1+mg); if(F.intersectsBox(_mb)){ bl.mesh.znOf=d; return boxWithin(F,_mb)?2:1; } }
   return 0; }
 function mdwCull(F){ const M=MDW; if(!M.mesh.visible) return; const BS=MDW_BS, me=M.U.uMe.value, uR=M.U.uR.value;
   for(let B=0;B<M.blocks.length;B++){ const bl=M.blocks[B];
     if(M.bd[B]){ M.bd[B]=0; const T=bl.sub||(bl.sub=new Float32Array(75)); for(let t=0;t<25;t++){ T[t*3]=1e9; T[t*3+1]=-1e9; T[t*3+2]=0; }
       let lo=1e9, hi=-1e9, sm=0;
-      for(let l=0;l<bl.n;l++){ const k=(bl.k0+l)*4, s=M.p4[k+3]; if(!(s>0)) continue; const y=M.p4[k+1], t=(((l/BS|0)/5|0)*5+((l%BS)/5|0))*3;
+      for(let l=0;l<bl.n;l++){ const k=(bl.k0+l)*4, s=M.p4[k+3]; if(!(s>0)) continue; const y=M.p4[k+1], c=MDW_C[l], t=(((c/BS|0)/5|0)*5+((c%BS)/5|0))*3;
         if(y<T[t]) T[t]=y; if(y>T[t+1]) T[t+1]=y; if(s>T[t+2]) T[t+2]=s; if(y<lo) lo=y; if(y>hi) hi=y; if(s>sm) sm=s; }
       bl.ylo=lo; bl.yhi=hi; bl.sm=sm; }
     let v=false;
@@ -24789,13 +24857,14 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:166,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:167,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
     cores:navigator.hardwareConcurrency||0,
     bl:QUAL.bench?QUAL.bench.lvl:-1,bt:QUAL.bench?Math.round(QUAL.bench.t0):0,min:q(iv,0),p10:q(iv,0.1),   // (edits88)
-    pic:q(pic,0.5),pic90:q(pic,0.9),nw:QUAL.nw,np:QUAL.np,base:QUAL.base,dc:POST.dc||0,tri:Math.round((POST.tri||0)/1000),seg};   // (edits141) the drawing's time; late frames the work explains, and the rest; what is drawn (tri in thousands); a frame's longest parts
+    pic:q(pic,0.5),pic90:q(pic,0.9),nw:QUAL.nw,np:QUAL.np,base:QUAL.base,dc:POST.dc||0,tri:Math.round((POST.tri||0)/1000),gp:CLK.on?[CLK.sh,CLK.ma,CLK.af,CLK.ms].map(v=>Math.round(v*10)/10):0,seg};   // (edits167: gp, the card's own time over the shadows, the scene and what is laid over it, and a picture's in all)
+    // (edits141) the drawing's time; late frames the work explains, and the rest; what is drawn (tri in thousands); a frame's longest parts
   QUAL.nw=QUAL.np=0;
   try{ fetch('/perf',{method:'POST',body:JSON.stringify(o),keepalive:true}).catch(()=>{}); }catch(e){}
 }
@@ -25802,7 +25871,7 @@ const BOTS=(()=>{
   }
   return {run,watch,stop:()=>{stopReq=true;},goTo,route,roadRoute,dropOff,T,get last(){return report;}};
 })();
-window.realmstead={CROWD,pouchFoot,townsAll,get SHOPS(){ return SHOPS; },SHOPM,SHOPR,shopList,shopBy,get FAR(){ return FAR; }, get LADS(){ return LADS; },FLOWM,get pouches(){ return colony?pouchList():[]; },POUCHRT,hurtPlayer,spawnAnimal,get floats(){ return floats.map(f=>f.t); },VCUL,vnormGen,renderFrame,rigMat,rigMov,vcMov,pplArrBuild,qualBench,qualityTick,GLT,glThin,get chunks(){ return chunks; },DECO,GLOD,get growQ(){ return growQ; },get growJob(){ return growJob; },get towerJobs(){ return towerJobs; },get signJob(){ return signJob; },signGen,CHW,farState:()=>{ const R=QUAL.lvl>=2?8:FARM.R, pcx=Math.floor(player.x/CHUNK), pcz=Math.floor(player.z/CHUNK); let pend=0, missing=0, far=0; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ if(x*x+z*z>R*R) continue; const c=chunks.get(ck(pcx+x,pcz+z)); if(c&&c.group) continue; if(!c||!c.farM){ missing++; continue; } far++; if(c.farM.pend) pend++; } return {R,pend,missing,far,q:FARM.q.length}; },PERF,applyQuality,spawnDragon,makeDragonRig,animDragon,DRAGON_FOLD,homeWall,surfOf,get bridges(){return BRIDGES;},waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,PPL_TONE,PPL_CLAY_H,PPL_FAR_H,PPL_POOL,SHP,PLOD,PPLA,GEAR,drawMap,sepPass,structPos,SPOS,pplLodTick,pplInit,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,hearthX,houseWalls,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
+window.realmstead={CLK,clkTake,CROWD,pouchFoot,townsAll,get SHOPS(){ return SHOPS; },SHOPM,SHOPR,shopList,shopBy,get FAR(){ return FAR; }, get LADS(){ return LADS; },FLOWM,get pouches(){ return colony?pouchList():[]; },POUCHRT,hurtPlayer,spawnAnimal,get floats(){ return floats.map(f=>f.t); },VCUL,vnormGen,renderFrame,rigMat,rigMov,vcMov,pplArrBuild,qualBench,qualityTick,GLT,glThin,get chunks(){ return chunks; },DECO,GLOD,get growQ(){ return growQ; },get growJob(){ return growJob; },get towerJobs(){ return towerJobs; },get signJob(){ return signJob; },signGen,CHW,farState:()=>{ const R=QUAL.lvl>=2?8:FARM.R, pcx=Math.floor(player.x/CHUNK), pcz=Math.floor(player.z/CHUNK); let pend=0, missing=0, far=0; for(let z=-R;z<=R;z++) for(let x=-R;x<=R;x++){ if(x*x+z*z>R*R) continue; const c=chunks.get(ck(pcx+x,pcz+z)); if(c&&c.group) continue; if(!c||!c.farM){ missing++; continue; } far++; if(c.farM.pend) pend++; } return {R,pend,missing,far,q:FARM.q.length}; },PERF,applyQuality,spawnDragon,makeDragonRig,animDragon,DRAGON_FOLD,homeWall,surfOf,get bridges(){return BRIDGES;},waterMix,waterKind,rawCont,fbm,roomForVillage,makeAvatar,PPL_TONE,PPL_CLAY_H,PPL_FAR_H,PPL_POOL,SHP,PLOD,PPLA,GEAR,drawMap,sepPass,structPos,SPOS,pplLodTick,pplInit,aggressionBy,WAR,warMood,armySpeed,armyEta,armyEngines,siegeWalls,armyWire,mirrorArmies,warBar,nudge,BM,get chunkN(){ return chunks.size; },walkMob:(m,gx,gz,dt)=>{ const d=moveMob(m,gx,gz,1.6,dt); m.y=mobY(m); return d; },deckAt,smoke:SMOKE,SHOP_NAME,TIERS,placementSpot,plates:()=>PLATES.on.filter(p=>p.sp&&p.sp.visible).map(p=>({a:p.a,b:p.b,x:p.x,y:p.y,z:p.z,o:p.sp.material.opacity,sp:p.sp})),die,respawn,stairOf,hearthX,houseWalls,HOUSE_G,tryPlace,keys,courtDo,courtState,addRoad,get mp(){ return {MP,net,get SEED(){return SEED;},get MY_ID(){return MY_ID;},get MY_REALM(){return MY_REALM;},get facById(){return facById;},joinShared,leaveShared,hostReq,saveWorld,loadWorld,electHost,troopsOf,recruit,stationTroops,marchOn,addStruct,atWar,serialize,foundRealm:()=>{ if(!player.fac) foundRealm(); },get lords(){ return MP.lords; },capitalOf,towerHeld,canStrike,strikePlayer,duelAsk,duelAccept,get pvpDuel(){ return pvpDuel; },avByUid}; },BEASTS,raiseArmy,armyJobs,armyPath,get roadH(){return roadH;},wallBetween,cityStations,getActionsX:getActions,beastDie,beastStep,byRoad23,buildTerrainFn:buildTerrain,caveDress23,homeGoods,stealFrom,watchers,HEAT,HOMEB,chestsNear,placedChests,world23,plan23,plots23,findHillSite25,hillFit25,hillAt25,maxGround25,river24Geo,findRiverSite24,onRiver24,rf24,RIV24,ring24,rawH,cityK,paveOne,slopeAt,get spawn(){return spawnPt;},get features(){return features;},get cities(){return CITIES;},newWorld,ensureReg,sField,floorAt,forestSync,farForest,farPlants,chunkAt,FARL,farLandStep,ART,TEXU,FOREST,WATR,FARM,QUAL,POST,TV,floraMat,terrainMat,vcMat,cityMat,FLORA,renderer,scene,camera,sun,hemi,pth,PT,CHAPTERS,GIFTS,curGoal,openChest,nearChest,chestsNear,renown,levelUp,tally,gift,takeGift,banner,feed,popNum,strike,dash,MDW,INTRO,setMark,goalOk,allyChance,sendGift,craftNow:id=>craft(CRAFT.find(c=>c.id===id)),sfx,sFilt,SND,sndTick,BLOBS,HB2,homeBlobs,gather,hitObj,HITS,innScan,fieldAt,discAt,discReveal,DISC,realmMood,townMood,realmPower,absorbStructs,commute,LOOK,HURTS,SLIPS,hurtFair,cityStations,playDice,diceLeft,get chronicle(){return chronicle;},chron,setWar,outlawFac,canYield,takeCaptive,jailCaptives,captives,spawnUnit,hurtMob,JR,get structById(){return structById;},mtnRoute,mtnRouteGen,get peaks(){return peaks;},smoothRoadsOld,get growJob(){return growJob;},growStep,cityLayout,astarGen,studyPlans,planArmies,get towers(){return towers;},diplomacyDay,proposeAlliance,renderRealm,get pacts(){ return pacts; },get embargo(){ return embargo; },jobsFor,takeJob,jobsState,primary,mountHorse,raceCourse,castLine,pullLine,fishSpot,get bobber(){ return bobber; },get claimWalls(){ return wallDebug; }, toggleWheel, rebuildWalls, wallsRedo:()=>{ wallsFor=-1; wallTimer=0; }, wallsState:()=>({v:claimVersion,wallsFor,job:wallJob,grid:wallGrid,ramps:rampGrid,gates,meshes:wallMeshes}), groundState:()=>({job:gJob,key:SB.key+'|'+claimVersion}),prof:PROF,growCity,townName,buildSignposts,damageGate,cityBreaches,wallFactor,get armies(){ return armies; },get signs(){ return signGroup; },bots:BOTS,spurStep23,terrainGen,colorGen,stepMap,minimap,cityMapColor,cityDecorBlocked,colHit,cityOf,aiSite,expand,facTowers,buildDecor,buildDecorGen,disposeDecor,flattenRoad,onRoad,get dJob(){ return dJob; },get objWant(){ return OBJWANT; },realmsGrow,foundTown,spiralPath,soldierAI,kingDay,capitalOf,moveMob,get cityGrid(){return cityGrid;},cityColsAt:(x,z)=>cityColsAt(x,z),ridgePath,drawBigMap,mapWant,stepTiles,roadComponents,smoothRoads,get roadsSmoothed(){return roadsSmoothed;}, get smoothJob(){return smoothJob;}, roadsDirty,hcacheClear:()=>hcache.clear(),get terraSize(){return terra.size;},issueOrder,squadGoal,squadIndex,clearSpot,get INNS(){return INNS;},get DOCKS(){return DOCKS;},navPath,navStep,pushOut,workSpot,PEOPLE,heightAt,groundAt,get player(){return player;},get mobs(){return mobs;},get factions(){return factions;},get towers(){return towers;},get structs(){return structs;},inv,cam,setTime:v=>{time=v;},get time(){return time;},give,objsNear,get rel(){return rel;},getActions,serialize,loadGame,saveGame,get saveCache(){return saveCache;},get store(){return store.kind;},get faded(){return [...faded].map(o=>[o.t,Math.round(Math.hypot(o.x-player.x,o.z-player.z)*10)/10]);},camera,
   get colony(){return colony;},get skills(){return skills;},riverFlow,regionAt,moistAt,slopeAt,placementSpot,tryPlace,myWorks,jobsTick,colonyTick,tradeOffers,doTrade,investStat,useShovel,get terraCount(){return terra.size;},spawnUnit,
   biomeAt, tempAt, get GEN(){return GEN;},
   get roads(){return roads;}, get roadQ(){return roadQueue.length;}, get roadQueue(){return roadQueue;}, get trailCount(){return trails.size;}, trailHas:(x,z)=>trails.has(gk(Math.round(x/CELL),Math.round(z/CELL))), processRoads, processCaravans, sendCaravan, astar,

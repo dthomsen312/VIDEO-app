@@ -96,7 +96,8 @@ test('once their land is made, villagers stand where they stood: clear of its wa
         (s.workers||[]).forEach((m,idx)=>{ if(!m||m.dead) return; const sp=workSpot(s,idx,m);
           // the spot as found with every square's trees and stones in mind (all of them are made by now)
           const a0=idx*2.1+0.8, r0=s.type==='farm'?2.2:3.4, e={x:0,z:0,r:m.r||0.42,y0:s.y||0,fac:m.fac};
-          const clear=(x,z)=>{ if(groundAt(x,z)<-0.8) return false; e.x=x; e.z=z; pushOut(e,true); return Math.hypot(e.x-x,e.z-z)<0.05; };
+          const clear=(x,z)=>{ if(groundAt(x,z)<-0.8||(s.mini&&s.mini.houses.some(h=>insideBox(x,z,h.x,h.z,h.ry,h.w/2+0.3,h.d/2+0.3)))) return false; e.x=x;   // (and not in the place's own house, edits162)
+            e.z=z; pushOut(e,true); return Math.hypot(e.x-x,e.z-z)<0.05; };
           let best=null; for(const da of [0,0.35,-0.35,0.7,-0.7]){ const a=a0+da; for(let r=r0;r<=r0+5;r+=0.25){ const x=s.x+Math.cos(a)*r, z=s.z+Math.sin(a)*r; if(clear(x,z)){ best={x,z}; break; } } if(best) break; }
           if(!best) best={x:s.x+Math.cos(a0)*r0,z:s.z+Math.sin(a0)*r0};
           n++; const d=Math.hypot(best.x-sp.x,best.z-sp.z); if(d<1e-6) same++; else far.push(+d.toFixed(2)); }); }
