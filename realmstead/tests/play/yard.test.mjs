@@ -7,6 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, waitReady, sleep } from '../online/harness.mjs';
 import { CUTS } from './cutfind.mjs';
+import { HELP } from './furnhelp.mjs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
@@ -32,7 +33,7 @@ before(async () => {
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, SEED);
   for (let i = 0; i < 240; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden && __E('ART').ready))) break; await sleep(250); }
   for (let i = 0; i < 240; i++) { if (await page.evaluate(() => { __pump(1); return !!(__E('CROWD').ok && __E('BEASTS').ready); })) break; await sleep(250); }   // (the statues are cut from the people and the animals)
-  await page.evaluate(CUTS);
+  await page.evaluate(HELP); await page.evaluate(CUTS);
   await page.evaluate(() => {
     const R = realmstead, Y = window.__Y = {}; R.INTRO.on = false;
     // every thing of a kind in the world, its parts where they stand
@@ -97,8 +98,8 @@ test('what stops you round a town is where you see it', { timeout: 200000 }, asy
   const r = await page.evaluate(() => {
     const R = realmstead, colHit = __E('colHit'), out = { n: 0, bad: {} };
     for (const c of R.cities) for (const o of c.outsk || []) { if (!['hay', 'cart', 'trough', 'butt', 'dummy', 'stone', 'tomb', 'tent', 'mill', 'stable', 'gwall', 'fence', 'yew', 'statue', 'scarecrow', 'stand', 'maypole', 'rack', 'quintain'].includes(o.t)) continue; const g = __Y.g(o), C = c.cols.filter(w => Math.hypot(w.x - o.x, w.z - o.z) < (w.r || Math.hypot(w.hx || 0, w.hz || 0)) + 8), d = __CW.out(o); if (!C.length) continue; out.n++; let far = 0;
-      // the farthest it stands out of its bump between your knee and your chest (a cart's shafts and what hangs over you left out)
-      __Y.pts(d, (x, y, z, p) => { const h = y - g; if (h < 0.35 || h > 1.3) return; if (o.t === 'cart') { const cs = Math.cos(o.ry), sn = Math.sin(o.ry), lx = (x - o.x) * cs - (z - o.z) * sn; if (lx > 1.2) return; } let k = 0; while (k < 1.2 && !C.some(w => colHit(w, x, z, k))) k += 0.05; if (k > far) { far = k; at = d.parts.indexOf(p) + ' at ' + h.toFixed(2); } });
+      // the farthest it stands out of its bump between your knee and your chest (a cart's shafts, a scarecrow's arms and what hangs over you left out)
+      __Y.pts(d, (x, y, z, p) => { const h = y - g; if (h < 0.35 || h > (o.t === 'scarecrow' ? 1.1 : 1.3)) return; if (o.t === 'cart') { const cs = Math.cos(o.ry), sn = Math.sin(o.ry), lx = (x - o.x) * cs - (z - o.z) * sn; if (lx > 1.2) return; } let k = 0; while (k < 1.2 && !C.some(w => colHit(w, x, z, k))) k += 0.05; if (k > far) { far = k; at = d.parts.indexOf(p) + ' at ' + h.toFixed(2); } });
       if (far > 0.4 && !(out.bad[o.t] && out.bad[o.t][0] >= far)) out.bad[o.t] = [+far.toFixed(2), 'part ' + at]; }
     return out;
   });
@@ -158,6 +159,18 @@ test("fruit hangs in its own tree's crown", { timeout: 200000 }, async () => {
 test('things no town of this world has are whole too: a maypole, a chest tomb', { timeout: 200000 }, async () => {
   const r = await page.evaluate(() => { const { o } = __Y.all('stone')[0], g = __Y.g(o), out = {}; for (const [t, x] of [['maypole', {}], ['tomb', { hx: 1.2, hz: 0.6 }]]) { const d = __CW.out({ t, x: o.x, z: o.z, ry: 0.3, k: 0, cx: o.cx, cz: o.cz, ...x }), b = d.parts.reduce((m, p) => [0, 1, 2].map(i => Math.min(m[i], p.bx[i])).concat([3, 4, 5].map(i => Math.max(m[i], p.bx[i]))), [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); const G = __E('CGEO'); out[t] = { parts: d.parts.length, low: +(b[1] - g).toFixed(2), top: +(b[4] - g).toFixed(2), wide: +Math.max(b[3] - b[0], b[5] - b[2]).toFixed(2), plain: d.parts.filter(p => p.g === G.box || p.g === G.cyl || p.g === G.cyl8 || p.g === G.cone).length }; } return out; });
   assert.ok(r.maypole.parts > 5 && r.maypole.low < 0 && r.maypole.top > 6.9 && r.maypole.top < 7.6 && r.maypole.plain === 0, 'maypole ' + J(r.maypole)); assert.ok(r.tomb.parts > 1 && r.tomb.low < 0 && r.tomb.top > 0.7 && r.tomb.top < 1.4 && r.tomb.plain === 0, 'tomb ' + J(r.tomb));
+});
+
+test('standing by any of it, or under its roof, you never look through the back of anything', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => { const E = __E, R = realmstead, F = __F, out = { bad: [], n: {} }, seen = {}, push = E('pushOut');
+    for (const c of R.cities) for (const q of c.outsk || []) { const k = q.t + (q.k ? ' ' + q.k : ''); if ((seen[k] = (seen[k] || 0) + 1) > 2 || ['tree', 'bed', 'quay', 'bridge'].includes(q.t)) continue;   // (nobody stands inside a quay)
+      const o = __CW.out(q), T = { v: [], c: [] }, eyes = [];
+      for (const p of o.parts) for (let i = 0; i < p.V.length; i += 9) { for (let j = 0; j < 9; j += 3) T.v.push(p.V[i + j] - q.x, p.V[i + j + 1], p.V[i + j + 2] - q.z); T.c.push(p.c); }
+      const hx = Math.max(q.x - o.bx[0], o.bx[3] - q.x) + 0.9, hz = Math.max(q.z - o.bx[2], o.bx[5] - q.z) + 0.9, sx = Math.max(0.9, hx / 6), sz = Math.max(0.9, hz / 6);
+      for (let a = -hx; a <= hx; a += sx) for (let b = -hz; b <= hz; b += sz) { const x = q.x + a, z = q.z + b, y = R.floorAt(x, R.groundAt(x, z) + 0.6, z), e = { x, z, r: 0.42, y0: y }; push(e, 2); if (Math.hypot(e.x - x, e.z - z) < 0.05) eyes.push([a, y + 1.66, b]); }
+      out.n[k] = eyes.length; const f = F.behind(T, eyes, 140); for (const m in f) if (f[m].n > 2) out.bad.push(k + ' at ' + q.x.toFixed(0) + ',' + q.z.toFixed(0) + ': ' + m + ', ' + f[m].n + ' looks, from ' + f[m].eye + ' at ' + f[m].at + ' turned ' + (q.ry || 0).toFixed(1)); }
+    return out; });
+  console.log(J(r.n)); assert.deepEqual(r.bad, []);
 });
 
 test('no page errors', () => { assert.deepEqual(errors, []); });

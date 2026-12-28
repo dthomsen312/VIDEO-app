@@ -34,7 +34,7 @@ const GOOD_MAKE={
   hoop(W){ W.turn([[1,-0.5],[1,0.5]],0,Math.PI*2,14); return W.geo('hoop'); },
   // two millstones, the lower and the runner that turns on it
   under(W){ W.turn([[0.41,0],[0.43,0.02],[0.43,0.28],[0.41,0.3],[0,0.31]],0,Math.PI*2,22); return W.geo('under'); },
-  runner(W){ W.turn([[0.35,0],[0.37,0.02],[0.37,0.12],[0.34,0.15],[0.12,0.13],[0.07,0.06],[0,0.06]],0,Math.PI*2,22); return W.geo('runner'); },
+  runner(W){ W.turn([[0,0],[0.35,0],[0.37,0.02],[0.37,0.12],[0.34,0.15],[0.12,0.13],[0.07,0.06],[0,0.06]],0,Math.PI*2,22); return W.geo('runner'); },
   // a length of cloth hung over a rail, 1 m long, 0.44 wide, in soft folds
   length(W){ const n=12, w=0.44, z=x=>0.016*Math.sin(x*31)+0.007*Math.sin(x*67+1), d=x=>(z(x+1e-3)-z(x-1e-3))/2e-3; for(let i=0;i<n;i++){ const a=-w/2+w*i/n, b=a+w/n, N=x=>{ const l=Math.hypot(1,d(x)); return [-d(x)/l,0,1/l]; }, M=v=>v.map(q=>-q), y=x=>-1+0.006*Math.sin(x*31);
       W.face([[a,y(a),z(a)+0.006],[b,y(b),z(b)+0.006],[b,0,z(b)*0.4+0.006],[a,0,z(a)*0.4+0.006]],[N(a),N(b),N(b),N(a)]); W.face([[b,y(b),z(b)-0.006],[a,y(a),z(a)-0.006],[a,0,z(a)*0.4-0.006],[b,0,z(b)*0.4-0.006]],[M(N(b)),M(N(a)),M(N(a)),M(N(b))]); W.face([[a,y(a),z(a)-0.006],[b,y(b),z(b)-0.006],[b,y(b),z(b)+0.006],[a,y(a),z(a)+0.006]],[0,-1,0]); } return W.geo('length'); },

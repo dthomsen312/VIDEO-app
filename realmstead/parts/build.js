@@ -92,8 +92,8 @@ function builtKit(s,g,ry){
     shed(x,z,w,d,h,o){ o=o||{}; const c=o.c||BWOOD.oak, k=o.t||0.18, xs=o.xs||[-w/2,w/2]; K.thing(); for(const a of xs) for(const e of [-1,1]) K.post(x+a,z+e*d/2,h-k/2,k,c);
       for(const e of [-1,1]){ K.beam([x-w/2-0.22,h,z+e*d/2],[x+w/2+0.22,h,z+e*d/2],k*0.9,k,c); for(const a of xs) for(const f of [-1,1]) if(Math.abs(a+f*0.5)<w/2) K.beam([x+a+f*k*0.45,h-0.62,z+e*d/2],[x+a+f*0.6,h-0.05,z+e*d/2],0.07,0.1,c,'az'); }
       for(const a of xs) K.beam([x+a,h+0.02,z-d/2+k*0.4],[x+a,h+0.02,z+d/2-k*0.4],k*0.75,k*0.8,c,'az');
-      const rh=o.rh||d*0.32, R=ridgeRoof(w+0.1,d+0.16,rh,{f:0.4,b:0.4,l:0.3,r:0.3}); as(undefined,()=>putRoof(null,put,roofPieces(R,!!o.straw),x,h+k/2-0.01,z,0,!!o.straw,o.rc||(o.straw?'#b3965a':YC.shingle),c));
-      for(const a of [xs[0],xs[xs.length-1]]) { K.beam([x+a,h+0.05,z],[x+a,h+k/2+R.Y(a,0)-0.14,z],0.11,0.11,c,'az'); } },
+      const rh=o.rh||d*0.32, R=ridgeRoof(w+0.1,d,rh,{f:0.48,b:0.48,l:0.3,r:0.3,open:true}), ry0=h+k/2-seatOf(R,!!o.straw,1); as(undefined,()=>putRoof(null,put,roofPieces(R,!!o.straw),x,ry0,z,0,!!o.straw,o.rc||(o.straw?'#b3965a':YC.shingle),c));
+      for(const a of [xs[0],xs[xs.length-1]]) { K.beam([x+a,h+0.05,z],[x+a,ry0+R.Y(a,0)-ridgeOf(!!o.straw,1)+0.01,z],0.11,0.11,c,'az'); } },
     // a home like the towns' homes at (x,z), turned r: its floor over the highest ground under it, steps up to its door where that stands high
     house(x,z,r,o){ flush(); const p=W(x,z), hr=ry+(r||0), c=Math.cos(hr), n=Math.sin(hr), i=mini.houses.length, ids=s._hid||(s._hid=[]), D2=k=>hash2(Math.round(p[0]*3),Math.round(p[1]*3),k), at=(a,b)=>groundAt(p[0]+a*c+b*n,p[1]-a*n+b*c);
       const h=Object.assign({x:p[0],z:p[1],ry:hr,kind:'house',style:'plain',fl:1,doorX:0,chim:1,banner:false,flowers:false,bench:false,wallC:['#a8916a','#a08a62','#b49c74'][Math.floor(D2(21)*3)],roofC:['#c4a45a','#bfa060','#b8955a'][Math.floor(D2(22)*3)],beamC:['#4a3a2c','#5a4434'][Math.floor(D2(23)*2)],shutC:['#3a5a7a','#8a6a3a','#6b4f37','#7a3a2a','#5a7a4a'][Math.floor(D2(24)*5)],hid:ids[i]||(ids[i]=++houseSeq),own:s,_craft:null},o), w=h.w, d=h.d;

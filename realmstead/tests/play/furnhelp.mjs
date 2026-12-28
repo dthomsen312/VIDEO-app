@@ -50,4 +50,17 @@ export const HELP = `(() => {
         const up = p => Object.assign({}, p, { y: p.y + 0.004 });   // what stands on another touches it, and may sink 4 mm into a rug's pile
         let r = seen.get(key); if (r === undefined) { r = F.cross(F.shape(a.y > b.y + 0.001 ? up(a) : a), F.shape(b.y > a.y + 0.001 ? up(b) : b), a.pile || b.pile ? 0.016 : 0.004); seen.set(key, r); }
         if (r) out.push({ what: a.k + (a.alt ? ' (open)' : '') + ' + ' + b.k + (b.alt ? ' (open)' : ''), at: r, h: F.name(h) }); } return out; };
+  // Looking about from the eyes: what shows its back? A face turned away from you is not drawn, so you would look through it. T: { v: the corners
+  // of its triangles, one after another, c: what each triangle is }. Gives, for each thing whose back is seen, how many looks met it, and one of them.
+  // (A patch laid on something hides nothing: what is drawn lies close behind it.)
+  F.behind = (T, eyes, n = 180) => { const V = T.v, N = V.length / 9, out = {};
+    for (const e of eyes) { const L = []; let inside = 0;
+      for (let i = 0; i < n; i++) { const dy = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - dy * dy), a = i * 2.399963, dx = r * Math.cos(a), dz = r * Math.sin(a); let best = 1e9, b = -1, front = 1e9, touch = false, wf = 1e9, wb = 1e9;
+        for (let t = 0, o = 0; t < N; t++, o += 9) { const ax = V[o], ay = V[o + 1], az = V[o + 2], ux = V[o + 3] - ax, uy = V[o + 4] - ay, uz = V[o + 5] - az, vx = V[o + 6] - ax, vy = V[o + 7] - ay, vz = V[o + 8] - az, px = dy * vz - dz * vy, py = dz * vx - dx * vz, pz = dx * vy - dy * vx, det = ux * px + uy * py + uz * pz;
+          if (det > -1e-10 && det < 1e-10) continue; const k = 1 / det, tx = e[0] - ax, ty = e[1] - ay, tz = e[2] - az, u = (tx * px + ty * py + tz * pz) * k; if (u < 0 || u > 1) continue; const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, v = (dx * qx + dy * qy + dz * qz) * k; if (v < 0 || u + v > 1) continue;
+          const w = (vx * qx + vy * qy + vz * qz) * k; if (w > 0) { if (det > 0) { if (w < wf) wf = w; } else if (w < wb) wb = w; } if (w < 0.12) { if (w > -0.02) touch = true; continue; } if (det > 0) { if (w < front) front = w; } else if (w < best) { best = w; b = t; } }
+        if (wb < wf && wb < 0.7) inside++; if (b >= 0 && !touch && best < front - 0.06) L.push([T.c[b], [e[0] + dx * best, e[1] + dy * best, e[2] + dz * best]]); }
+      if (inside > n * 0.5) continue;   // (an eye inside something)
+      for (const [c, p] of L) { const q = out[c] || (out[c] = { n: 0, eye: e.map(v => +v.toFixed(1)), at: p.map(v => +v.toFixed(2)) }); q.n++; } }
+    return out; };
 })()`;

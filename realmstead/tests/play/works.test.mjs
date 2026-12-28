@@ -99,6 +99,14 @@ test('on a slope each post stands in the ground, no floor is under the grass, an
   assert.ok(r.slopes.length && r.posts > 30, 'a slope, and posts on it ' + J([r.slopes, r.posts])); assert.deepEqual(r.air, [], 'posts in the air'); assert.deepEqual(r.under, [], 'floors under the ground'); assert.deepEqual(r.step, [], 'doors one cannot step into');
 });
 
+test('in it and under its roof you never look through the back of anything', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => __B.behind(Object.keys(__B.s))); console.log(J(r.n)); assert.deepEqual(r.out, []);
+});
+
+test('worn earth round a workshop lies on the land, in a clay pit\'s hollow too', { timeout: 100000 }, async () => {
+  const r = await page.evaluate(() => __B.soil(Object.keys(__B.s))); console.log(J(r)); assert.ok(Object.keys(r).length >= 7, 'with worn earth ' + J(r)); assert.deepEqual(Object.entries(r).filter(([, q]) => q.under > 0.03).map(([k, q]) => k + ' ' + q.under), []);
+});
+
 test('each is made in a few milliseconds, drawn in a few pieces, and gives its shapes back when it is taken down', { timeout: 200000 }, async () => {
   const r = await page.evaluate(() => __B.cost());
   console.log(J(r.cost)); assert.deepEqual([r.slow, r.heavy, r.calls], [[], [], []], 'ms, triangles, pieces drawn: ' + J(r.cost)); assert.deepEqual(r.kept, [], 'shapes left on the card');

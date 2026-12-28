@@ -6,7 +6,7 @@
 // passes into another roof or wall. A lean-to (a workshop's roof, the hood over a door) is made the same way.
 const roofProf=u=>u>=1?-0.075:Math.pow(1-u,1.32)-0.075*Math.pow(u,6);   // height along the slope: u 0 at the ridge, 1 at the eave's lip
 // a ridge roof over walls w by d, rh high: how high its tiles stand over any place (from the walls' top), its ridge dipping toward the middle
-function ridgeRoof(w,d,rh,t){ const S=t.S||(d+0.8)*0.575, L=t.L||w+0.7; return {w,d,rh,S,L,f:t.f,b:t.b,l:t.l,r:t.r,Y:(x,z)=>{ const y=rh*roofProf(Math.abs(z)/S); return y>0?y*(1-0.055*(1-Math.min(1,(2*x/L)*(2*x/L)))):y; }}; }
+function ridgeRoof(w,d,rh,t){ const S=t.S||(d+0.8)*0.575, L=t.L||w+0.7; return {w,d,rh,S,L,f:t.f,b:t.b,l:t.l,r:t.r,open:!!t.open,Y:(x,z)=>{ const y=rh*roofProf(Math.abs(z)/S); return y>0?y*(1-0.055*(1-Math.min(1,(2*x/L)*(2*x/L)))):y; }}; }
 const ROOF_T={tile:0.07,board:0.115,verge:0.26,foot:0.2,straw:0.315};   // down from the top: the tiles' underside, the boards', the verge boards', the rafters' feet; the straw's
 // how far a home's roof reaches past its walls when nothing stands close
 const roofFull=h=>{ const j=homeJet(h)*2, d=h.d+j, w=h.w+j; return {f:0.075*d+0.46,b:0.075*d+0.46,l:0.538*(w+0.7)-w/2,r:h.wing&&h.fl===1?0.2:0.538*(w+0.7)-w/2,wo:0.45,wf:0.25,wb:0.2}; };
@@ -68,12 +68,24 @@ const roofBoards=(sd,step)=>(q,k,A,B)=>{ // boards run level along the eaves; un
   if(w<=0.34||!(q&1)){ const g=w>0.34?grain(0,L,Math.max(1,Math.round(w/step)),sd+q):grain(1,L,w,sd+q*7+k); return m=>[[g[0],by(at[m]/L*g[1]),1],[g[0],by(at[m]/L*g[1]),by(g[2])]]; }
   const g=grain(0,w,Math.max(1,Math.round(L/step)),sd+q); return m=>[[g[0],by(g[1]),by(at[m]/L*g[2])],[g[0],1,by(at[m]/L*g[2])]]; };
 
+// An open roof (R.open: a shed's, a stable's, a churchyard gate's) is seen from below: its boards or its straw go on up to the ridge, and rafters
+// carry them, in pairs with a ridge board between. underOf: how deep under its top its underside lies; seatOf: how far it is let down so that its rafters
+// rest on the wall plates; ridgeOf: the ridge board's lower edge under the ridge
+const RAFT=0.1, underOf=(straw,k)=>(straw?ROOF_T.straw:ROOF_T.board)*k, ridgeOf=(straw,k)=>underOf(straw,k)+0.17*k,
+  seatOf=(R,straw,k)=>{ const z=R.d/2, m=(R.Y(0,z-0.1)-R.Y(0,z+0.1))/0.2; return R.Y(0,z)-underOf(straw,k)-RAFT*k*Math.hypot(1,m)+0.015; };
+// the underside from each eave (e in from its edge) up to the ridge, bent as the top is. tim(A,B,s): the timber or straw of the strip between two rows
+function roofUnder(a,R,u,e,X,Z,tim){ const x0=X[0], x1=X[X.length-1], xs=X.map(x=>clamp(x,x0+e,x1-e)), xr=xs.slice().reverse();
+  for(const s of [1,-1]){ const L=Z.filter(z=>z*s>=0).map(z=>Math.min(Math.abs(z),(s>0?Z[Z.length-1]:-Z[0])-e)).sort((p,q)=>p-q), row=z=>(s>0?xr:xs).map(x=>[x,R.Y(x,s*z)-u,s*z]); for(let j=0;j+1<L.length;j++) if(L[j+1]-L[j]>1e-6){ const A=row(L[j]), B=row(L[j+1]); a.strip(A,B,tim(A,B,s,j)); } } }
+function roofRafters(a,R,u,e,k,X,Z,sd){ const x0=X[0], x1=X[X.length-1], rf=RAFT*k, n=Math.max(2,Math.round((x1-x0-0.34*k)/(0.62*k)));
+  for(let i=0;i<=n;i++){ const x=x0+e+0.06*k+(x1-x0-2*e-0.12*k)*i/n; for(const s of [1,-1]){ const L=[0.02,R.d*0.27,(s>0?Z[Z.length-1]:-Z[0])-e-0.02]; for(let j=0;j<2;j++){ const p=L[j], q=L[j+1], h=u+rf/2*Math.hypot(1,(R.Y(x,s*p)-R.Y(x,s*q))/(q-p))-0.004; a.stick([x,R.Y(x,s*p)-h,s*p],[x,R.Y(x,s*q)-h,s*q],0.075*k,rf,(sd+i*5+j*2)&63,j?'ta':'taz'); } } }
+  const at=i=>{ const x=x0+e+0.02+(x1-x0-2*e-0.04)*i/4; return [x,R.Y(x,0)-u-0.085*k,0]; }; for(let i=0;i<4;i++) a.stick(at(i),at(i+1),0.05*k,0.17*k,(sd+31+i)&63,(i?'a':'')+(i<3?'z':'')); }
 // ---- a ridge roof's pieces: {skin, wood, feet, cap}. k (1) thins its tiles, boards and verge boards, for a dormer ----
 const ROOFS=new Map();
-function roofPieces(R,straw,k){ k=k||1; const key=[R.w,R.d,R.rh,R.f,R.b,R.l,R.r,k].map(v=>Math.round(v*100)).join()+(straw?'s':''); let g=ROOFS.get(key); if(g) return g; if(ROOFS.size>160) ROOFS.clear(); g={}; ROOFS.set(key,g);
+function roofPieces(R,straw,k){ k=k||1; const key=[R.w,R.d,R.rh,R.f,R.b,R.l,R.r,k].map(v=>Math.round(v*100)).join()+(straw?'s':'')+(R.open?'o':''); let g=ROOFS.get(key); if(g) return g; if(ROOFS.size>160) ROOFS.clear(); g={}; ROOFS.set(key,g);
   const T=ROOF_T, x0=-R.w/2-R.l, x1=R.w/2+R.r, z0=-R.d/2-R.b, z1=R.d/2+R.f, X=[], Z=[], nx=k<1?2:6, nz=k<1?4:7, sd=Math.round(R.w*37+R.d*11)&63, wi=k<1?0.02:0.1; for(let i=0;i<=nx;i++) X.push(x0+(x1-x0)*i/nx); for(let i=-nz;i<=nz;i++) Z.push(i<0?-z0*i/nz:z1*i/nz);
-  const IN=[-R.w/2+wi,R.w/2-wi,-R.d/2+wi,R.d/2-wi];
-  if(straw){ const s=T.straw*k, E=[[0.13*k,0],[0.05*k,0.03*k],[0.008,0.09*k],[0,0.155*k],[0.035*k,0.235*k],[0.11*k,0.29*k],[0.23*k,s],[0.23*k,s]]; const a=roofShell(); roofCover(a,{Y:R.Y,X,Z,E,V:E,in:IN,ridge:true,soft:true,lay:roofLay(R.Y,X,Z,5,sd)}); g.skin=a.geo('straw'+key);
+  const IN=R.open?null:[-R.w/2+wi,R.w/2-wi,-R.d/2+wi,R.d/2-wi];
+  if(straw){ const s=T.straw*k, E=[[0.13*k,0],[0.05*k,0.03*k],[0.008,0.09*k],[0,0.155*k],[0.035*k,0.235*k],[0.11*k,0.29*k],[0.23*k,s],[0.23*k,s]]; const a=roofShell(), lay=roofLay(R.Y,X,Z,5,sd); roofCover(a,{Y:R.Y,X,Z,E,V:E,in:IN,ridge:true,soft:true,lay}); if(R.open) roofUnder(a,R,s,0.23*k,X,Z,(A,B,q)=>m=>[lay(A[m][0],A[m][2],0,0,q<0),lay(B[m][0],B[m][2],0,0,q<0)]); g.skin=a.geo('straw'+key);
+    if(R.open){ const c=roofShell(); roofRafters(c,R,s,0.23*k,k,X,Z,sd); g.wood=c.geo('raft'+key); }
     // a cap of straw laid over the ridge and cut to points along both its edges
     if(k===1){ const c=roofShell(), n=Math.max(8,Math.round((x1-x0-0.12)/0.27)), xs=[]; for(let i=0;i<=n;i++) xs.push(x0+0.06+(x1-x0-0.12)*i/n); const up=0.065, lo=i=>i%2?0.62:0.44, P=(x,z,h)=>[x,R.Y(x,z)+h,z];
       for(const s of [1,-1]){ const L=s>0?xs:xs.slice().reverse(), J=i=>s>0?i:n-i, r0=L.map(x=>[x,R.Y(x,0.05)+up+0.035,0]), r1=L.map(x=>P(x,s*0.16,up)), r2=L.map((x,i)=>P(x,s*lo(J(i)),up)), r3=L.map((x,i)=>P(x,s*(lo(J(i))+0.012),-0.02)); c.strip(r0,r1); c.strip(r1,r2); c.strip(r2,r3);
@@ -83,11 +95,13 @@ function roofPieces(R,straw,k){ k=k||1; const key=[R.w,R.d,R.rh,R.f,R.b,R.l,R.r,
     return g; }
   { const a=roofShell(), t=T.tile*k, E=[[0,0],[0.024*k,t],[0.1*k,t]]; roofCover(a,{Y:R.Y,X,Z,E,V:E,ridge:true,lay:roofLay(R.Y,X,Z,4,sd)}); g.skin=a.geo('tile'+key); }
   // the boards under the tiles, with a deeper board up each verge
-  { const a=roofShell(), b=T.board*k, v=T.verge*k, i0=0.055*k, i1=0.1*k; roofCover(a,{Y:R.Y,X,Z,E:[[i0,0.03*k],[i0,b],[i1,b],[i1,b],[i1,b]],V:[[i0,0.03*k],[i0,v],[i1,v],[i1,b],[i1,b]],in:IN,ridge:true,top:false,wood:roofBoards(sd,0.21)}); g.wood=a.geo('board'+key); }
+  { const a=roofShell(), b=T.board*k, v=T.verge*k, i0=0.055*k, i1=0.1*k; roofCover(a,{Y:R.Y,X,Z,E:[[i0,0.03*k],[i0,b],[i1,b],[i1,b],[i1,b]],V:[[i0,0.03*k],[i0,v],[i1,v],[i1,b],[i1,b]],in:IN,ridge:true,top:false,wood:roofBoards(sd,0.21)});
+    if(R.open){ roofUnder(a,R,b,i1,X,Z,(A,B,q,j)=>{ const w=Math.abs(A[0][2]-B[0][2]), G=grain(0,x1-x0,Math.max(1,Math.round(w/(0.21*k))),sd+j*3+(q>0?0:7)), by=v=>1+Math.round(clamp(v,0,254)); return m=>[[G[0],by(m/(A.length-1)*G[1]),1],[G[0],by(m/(A.length-1)*G[1]),by(G[2])]]; }); roofRafters(a,R,b,i1,k,X,Z,sd); }
+    g.wood=a.geo('board'+key); }
   if(k>0.6){
     // the rafters' feet
-    const a=roofShell(), n=Math.max(4,Math.round((x1-x0-0.5)/0.62)); for(const [s,e] of [[1,z1],[-1,-z0]]){ if(e-R.d/2<0.3) continue; for(let i=0;i<=n;i++){ const x=x0+0.25+(x1-x0-0.5)*i/n; if(Math.abs(x)>R.w/2-0.14) continue; const y=z=>R.Y(x,s*z)-T.board*k-0.035, za=R.d/2-0.08, zb=e-0.13; a.stick([x,y(za),s*za],[x,y(zb),s*zb],0.075,0.09,(sd+i*5)&63,'ta'); } }
-    g.feet=a.geo('feet'+key,true);
+    if(!R.open){ const a=roofShell(), n=Math.max(4,Math.round((x1-x0-0.5)/0.62)); for(const [s,e] of [[1,z1],[-1,-z0]]){ if(e-R.d/2<0.3) continue; for(let i=0;i<=n;i++){ const x=x0+0.25+(x1-x0-0.5)*i/n; if(Math.abs(x)>R.w/2-0.14) continue; const y=z=>R.Y(x,s*z)-T.board*k-0.035, za=R.d/2-0.08, zb=e-0.13; a.stick([x,y(za),s*za],[x,y(zb),s*zb],0.075,0.09,(sd+i*5)&63,'ta'); } }
+    g.feet=a.geo('feet'+key,true); }
     // ridge tiles, each lapped over the next
     const c=roofShell(), m=Math.max(6,Math.round((x1-x0)/0.46)), q=[[-0.17,0.014],[-0.075,0.036],[0,0.056],[0.075,0.036],[0.17,0.014]], pt=(x,j,h)=>[x,(j===2?R.Y(x,0.03):R.Y(x,q[j][0]))+q[j][1]+h,q[j][0]];
     for(let i=0;i<m;i++){ const a0=x0+0.004+(x1-x0-0.008)*i/m, a1=x0+0.004+(x1-x0-0.008)*(i+1)/m, up=i<m/2?0.022:0, dn=i<m/2?0:0.022; const L=[0,1,2,3,4].map(j=>pt(a0,j,up)), M=[0,1,2,3,4].map(j=>pt(a1,j,dn)); c.strip(M,L);   // (the laps face the ends)
