@@ -35,9 +35,10 @@ const LOOK = `([eye, src, aimUp, halfW]) => { const R = realmstead, r = R.render
 // campfires' own too), from one eye
 const EACH = `([cx, cz, eye]) => { const R = realmstead, S = R.smoke, c = (${NEAREST})(R, cx, cz), keep = R.cities.map(t => t.smoke), out = [];
   const F = R.structs.filter(s => s.flames), fp = F.map(s => s.firePl); for (const s of F) s.firePl = { x: 1e7, y: 0, z: 1e7, s: 0, h: null, k: 1, g: 1, of: s.flames };
-  for (const s of keep[R.cities.indexOf(c)]) { for (const t of R.cities) if (t.smoke) t.smoke = []; c.smoke = [s]; S.dirty = true; __pump(1);
+  const W = R.structs.filter(s => s.plume), wp = W.map(s => s.plume); for (const s of W) s.plume = { ...s.plume, x: 1e7, z: 1e7 };   // (and the workshops' and huts', which smoke since edits162)
+  for (const s of keep[R.cities.indexOf(c)]) { for (const t of R.cities) if (t.smoke) t.smoke = []; c.smoke = [s]; S.dirty = true; __pump(1); S.U.uT.value = 100; S.U.uW.value.set(0.765, 0.644, 0); R.PAINTU.cloud.value.z = 0;   // (the wind and the plume's own shape held still, and no cloud's shade on the land behind: each run's was another)
     const r = (${LOOK})([eye, { x: s.x, y: s.y, z: s.z }, 8, 16]); r.drawn = S.n; out.push(r); }
-  R.cities.forEach((t, i) => t.smoke = keep[i]); F.forEach((s, i) => { s.firePl = fp[i]; }); S.dirty = true; __pump(1); return out; }`;
+  R.cities.forEach((t, i) => t.smoke = keep[i]); F.forEach((s, i) => { s.firePl = fp[i]; }); W.forEach((s, i) => { s.plume = wp[i]; }); S.dirty = true; __pump(1); return out; }`;
 
 before(async () => {
   browser = await launch();
@@ -102,17 +103,17 @@ test('the first village\'s smoke can be seen from 400 m off', { timeout: 120000 
       if (!open) continue; P.x = x; P.z = z; P.y = g + 0.1; return { eye: { x, y: ey, z }, src: { x: s.x, y: s.y, z: s.z } }; }
     return null; })()`);
   assert.ok(at, 'an open view of the village from 400 m');
-  await page.evaluate(() => __pump(20));
+  await page.evaluate(() => { const R = realmstead; R.setTime(Math.floor(R.time) + 0.3); const w = R.weather; w.kind = 'clear'; w.until = R.time + 1; w.amt = 0; __pump(20); });
   const r = await page.evaluate(`(${LOOK})([${JSON.stringify(at.eye)}, ${JSON.stringify(at.src)}, 8, 16])`);
   assert.ok(r.D > 380, 'a good way off: ' + r.D + ' m');
   assert.ok(r.n >= 25, 'its smoke shows: ' + JSON.stringify(r));
   assert.ok(r.hi > 10, 'standing well above the village: ' + JSON.stringify(r));
   // clearly: each of the village's plumes drawn alone, for how many of them stand in one line of sight from here is
-  // chance (which homes are lit, the wind), and two in line read twice as strong as one. Drawn at a quarter of its
-  // strength a plume changes its tenth pixel by 13 to 18; as it is, by 54 to 65 (one half hidden behind roofs, 25 to 30)
+  // chance (which homes are lit), and two in line read twice as strong as one. Drawn at a quarter of its strength a
+  // plume changes its tenth pixel by 31 to 45 in the morning sun; as it is, by 97 to 143, by what stands behind it
   const each = await page.evaluate(`(${EACH})([${SPAWN.x}, ${SPAWN.z}, ${JSON.stringify(at.eye)}])`);
   t.diagnostic('each plume alone ' + JSON.stringify(each.map(e => [e.k10, e.k20, e.n, e.drawn])));
   assert.ok(each.length >= 2 && each.every(e => e.drawn === 1), 'each plume drawn alone: ' + JSON.stringify(each));
-  assert.ok(Math.max(...each.map(e => e.k10)) >= 35, 'clearly, not as a faint smudge: ' + JSON.stringify(each));
+  assert.ok(Math.max(...each.map(e => e.k10)) >= 70, 'clearly, not as a faint smudge: ' + JSON.stringify(each));
   assert.deepEqual(errors, []);
 });

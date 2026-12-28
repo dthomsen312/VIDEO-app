@@ -228,7 +228,10 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `glthin.test.mjs` (the calls that repeat what a vertex array holds never reach the card, and the picture is the same to the pixel),
   `quality.test.mjs` (the drawing size against made-up frames: late ones that are the game's own work leave it be, late ones that are
   the card's bring it down, a trial that brings nothing is given back, and a replay of the owner's own frames keeps it at the timed
-  size), `startlevel.test.mjs` (the size timed behind the loading card, remembered), `perf.test.mjs` (the frame report's fields).
+  size; where the card tells its own time, made up there: as sharp as it can draw, one step down within seconds when a picture grows too heavy, ever fewer tries at a size that is too much),
+  `startlevel.test.mjs` (the size timed behind the loading card, remembered), `perf.test.mjs` (the frame report's fields), `dots.test.mjs` (what a dot costs: things painted in order and near to far with the picture the same, a picture under 0.875 of the
+  time three.js's own order takes, lamps and shadow only where they matter with the picture the same, the grain's picture, grass's clear dots let go first and only the tufts that show, evenly spread, the card's clock read apart for shadows, scene and
+  what is laid over; run its fourth alone).
 - Moving the clock (`realmstead.setTime`) rolls the weather again: a test that needs clear air sets `realmstead.weather`
   as well (`smoke.test.mjs`), for rain and snow rightly lay the smoke low and thicken the haze.
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).

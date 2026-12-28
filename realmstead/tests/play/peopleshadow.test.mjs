@@ -31,12 +31,16 @@ before(async () => {
     let best = null, bd = 1e9; for (const c of R.cities) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } }
     P.x = best.x + 6; P.z = best.z + 6; Object.assign(R.cam, { dist: 8, pitch: 0.32 }); __pump(240, 16.7);
     // (the simpler levels off, edits77: this pins the shadows' culling and their one draw a body; peoplelod.test.mjs pins the levels)
-    if (R.PLOD) R.PLOD.on = false; });
+    if (R.PLOD) R.PLOD.on = false;
+    // (edits167) nine of the town's people round the player, where one can stand, and kept there: how many happened to be near changed from run to run
+    window.__spots = []; for (let r = 3.5; r < 15 && __spots.length < 9; r += 1.7) for (let a = r; a < r + 6.2 && __spots.length < 9; a += 1.55) { const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r, y = R.groundAt(x, z), e = { x, z, y, r: 0.45, kind: 'citizen', standTop: -1e9 }; R.pushOut(e, true); if (Math.hypot(e.x - x, e.z - z) < 0.02 && Math.abs(y - P.y) < 1.2 && !__spots.some(q => Math.hypot(q[0] - x, q[1] - z) < 2)) __spots.push([x, z]); }
+    window.__folk = R.mobs.filter(m => m.kind === 'citizen' && !m.dead && m.job !== 'child').sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, __spots.length);
+    window.__stay = () => __folk.forEach((m, i) => { m.pose = null; delete m.lift; m.hidden = false; m.rig.g.visible = true; m.path = null; m.waitT = 1e6; m.threat = null; m.moving = false; [m.x, m.z] = __spots[i]; m.face = i * 0.8; }); });
 });
 after(async () => { if (browser) await browser.close(); });
 
 // a clear sky at the hour asked for, the camera turned to yaw, a few frames for the sun and the people to follow
-const SET = `(t,yaw)=>{ const R=realmstead; R.setTime(Math.floor(R.time)+t); const w=R.weather; w.kind='clear'; w.until=R.time+1; w.amt=0; R.cam.yaw=yaw; window.__noDraw=true; __pump(3,16.7); window.__noDraw=false; }`;
+const SET = `(t,yaw)=>{ const R=realmstead; R.setTime(Math.floor(R.time)+t); const w=R.weather; w.kind='clear'; w.until=R.time+1; w.amt=0; R.cam.yaw=yaw; window.__noDraw=true; for(let i=0;i<4;i++){ window.__stay(); __pump(1,16.7); } window.__stay(); window.__noDraw=false; }`;
 // one picture drawn as the game draws it (the shadow picture with it), counting each model's draws into the shadow
 // picture; for each model shown (lent to someone, drawn): whether its body is in the camera's view (its sphere, as three.js
 // culls it), its draws and triangles in the shadow picture, the runs of its parts shown (each a draw at the least), the
@@ -75,7 +79,7 @@ test('a person whose shadow cannot fall in view is left out of the shadow pictur
     tris += line.tris; body += line.body;
   }
   console.log(JSON.stringify({ shown, inView, out, cut, tris, body, share: +(tris / body).toFixed(2) }));
-  assert.ok(shown >= LOOKS.length * 4, 'people shown round the camera: ' + shown);   // (a figure of their own is lent within 18 m now, the crowd draws the rest: five to twelve a view, not always twelve)
+  assert.ok(shown >= LOOKS.length * 6, 'people shown round the camera: ' + shown);   // (a figure of their own is lent within 18 m now, the crowd draws the rest; nine stand within 15 m)
   // many of those out of view are left out (the rest throw their shadow into it), and the shadow picture's people are well
   // under what the bodies shown hold (every one of them, whole, before; where the townsfolk stand differs a little from run
   // to run: 55 to 60% left out, 57 to 68% of the triangles in two runs)

@@ -61,6 +61,8 @@ test('a villager walking over the grass is seen whole and leaves no trail, and s
   const page = await world(1, 640, 360);
   const r = await page.evaluate(async shots => {
     const R = realmstead, P = R.player, Q = R.QUAL, gl = R.renderer.getContext(), out = {}, pics = {};
+    // (edits167: no cloud's shade over the place: your shadow is faint in it, and where it lies is chance)
+    { const cloud = R.PAINTU.cloud.value; Object.defineProperty(cloud, 'z', { get: () => 0, set() {}, configurable: true }); }
     P.x = R.spawn.x; P.z = R.spawn.z; P.y = R.groundAt(P.x, P.z) + 0.1; R.setTime(Math.floor(R.time) + 0.45); R.weather.kind = 'clear'; R.weather.amt = 0; R.weather.until = R.time + 9; window.__pump(200, 16.7);
     const grab = () => { const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { W, H, px }; };
     const png = a => { const c = document.createElement('canvas'); c.width = a.W; c.height = a.H; const g = c.getContext('2d'), I = g.createImageData(a.W, a.H); for (let y = 0; y < a.H; y++) I.data.set(a.px.subarray((a.H - 1 - y) * a.W * 4, (a.H - y) * a.W * 4), y * a.W * 4); for (let i = 3; i < I.data.length; i += 4) I.data[i] = 255; g.putImageData(I, 0, 0); return c.toDataURL('image/png').split(',')[1]; };

@@ -63,7 +63,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/war.test.mjs`.
 - Timing-sensitive (they measure frames or job slices: run alone, with nothing else on the machine, no agents running):
   deadline, smooth, hitches, walljob, firstframes, beasts, appear, pupmake, townfolk, peoplegeo, startlevel, quality,
-  daily, walk, forestlay, mtnlay, roadlay, regions, garbage, townwork; partly landobjs, farland, folk and online motion.
+  daily, walk, forestlay, mtnlay, roadlay, regions, garbage, townwork, dots; partly landobjs, farland, folk and online motion.
 - Which to run for a change (then whatever else the change touches):
   - war, guards, troops, conquest, raids, sieges: war, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,
     fieldbattle, warroom, content; online troops, conquest, raiders, ladder, warroom, content.
@@ -75,7 +75,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - digging, water and what grows on the ground: dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
   - people and what they carry: helmets (soldiers' helms in their land's colour, what of a garrison shows), figures, arms, hands, folk, crowd, unseen, peoplegear, peoplelod, peopleshadow, instances, guards; appear, townfolk and peoplegeo alone.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
-    sharp, glthin, peoplegear, surfaces, photos, air, landlook, sky, furniture, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md).
+    sharp, glthin, peoplegear, surfaces, photos, air, landlook, sky, furniture, dots, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md);
+    one that covers much and is mostly hidden needs its place in the painting order (`zo`, edits167).
   - teaching, menus, the path: teach, ladder, nowait, solo, stations; `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,

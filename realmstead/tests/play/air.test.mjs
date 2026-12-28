@@ -60,8 +60,9 @@ test('a far thing fades into the colour of the sky beside it, at every hour; a n
     for (const [name, d] of [['morning', 0.04], ['noon', 0.27], ['evening', 0.47]]) { __bare(d); __lvl(2); const C = [realmstead.player.x, 22, realmstead.player.z];
       // five dark walls across the view, each as large to the eye as the next, the sky between them; north, away from the sun
       __look(C, [C[0], C[1], C[2] - 10]); D.forEach((q, i) => { const a = (i * 16 - 32) * Math.PI / 180; __box(q * 0.13, q * 0.12, 1, C[0] + Math.sin(a) * q, C[1] + q * 0.02, C[2] - Math.cos(a) * q, -a); });
-      const s = __shot(), v = D.map((q, i) => { const az = i * 16 - 32, sk = [az - 8, az + 8].filter(z => Math.abs(z) < 41).map(z => __at(s, z, 0.7)); return +(sk.reduce((t, k) => t + __dif(__at(s, az, 0.7), k), 0) / sk.length).toFixed(1); });
-      const hz = realmstead.TEXU.uHaze.value, w = hz.w; hz.w = 0; const s0 = __shot(), n0 = __at(s0, -32, 0.7); hz.w = w; out[name] = { by: v.map(q => +(q / v[0]).toFixed(3)), was: v[0], near: +__dif(__at(s, -32, 0.7), n0).toFixed(2) }; }
+      // how each stands out from the sky beside it, with the air and with none: what the air leaves of it, whatever stains the wall has just there (edits167)
+      const out_ = s => D.map((q, i) => { const az = i * 16 - 32, sk = [az - 8, az + 8].filter(z => Math.abs(z) < 41).map(z => __at(s, z, 0.7)); return sk.reduce((t, k) => t + __dif(__at(s, az, 0.7), k), 0) / sk.length; });
+      const s = __shot(), v = out_(s), hz = realmstead.TEXU.uHaze.value, w = hz.w; hz.w = 0; const s0 = __shot(), v0 = out_(s0), n0 = __at(s0, -32, 0.7); hz.w = w; out[name] = { by: v.map((q, i) => +(q / v0[i]).toFixed(3)), was: +v[0].toFixed(1), near: +__dif(__at(s, -32, 0.7), n0).toFixed(2) }; }
     return out; });
   console.log(J(r));
   for (const [k, v] of Object.entries(r)) {

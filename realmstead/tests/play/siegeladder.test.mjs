@@ -176,7 +176,8 @@ test('your soldiers following you climb it after you, over the wall and in', { t
     const track = T.map(() => ({ yMax: -1e9, through: null }));
     for (let k = 0; k < 2400; k++) { R.step(1, 1 / 40);
       T.forEach((m, i) => { const [u] = Lw.uv(m.x, m.z), tr = track[i]; tr.yMax = Math.max(tr.yMax, m.y);
-        if (Math.abs(u) < 0.88 && m.y < Lw.top - 0.2 && !tr.through) tr.through = [+u.toFixed(2), +m.y.toFixed(2)]; });
+        // (the wall's face lies 0.9 m out: jostled by the others at the ladder's foot one may lean a hand into it for a frame; through is past its middle)
+        if (Math.abs(u) < 0.5 && m.y < Lw.top - 0.2 && !tr.through) tr.through = [+u.toFixed(2), +m.y.toFixed(2)]; });
       if (T.every(m => Lw.uv(m.x, m.z)[0] < -1.6 && Math.abs(m.y - R.groundAt(m.x, m.z)) < 0.3)) break; }
     return T.map((m, i) => { const [u, v] = Lw.uv(m.x, m.z); return { u: +u.toFixed(2), v: +v.toFixed(2), y: +m.y.toFixed(2), g: +R.groundAt(m.x, m.z).toFixed(2), yMax: +track[i].yMax.toFixed(2), through: track[i].through, dead: !!m.dead }; });
   });

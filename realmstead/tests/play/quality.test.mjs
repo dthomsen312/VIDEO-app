@@ -55,7 +55,7 @@ test('a machine drawing 28 frames a second steps down until frames come in about
   // 36 ms at full size, 27.7 at 0.85, 20.7 at 0.7
   const r = await play(page, 90, '6+30*pr*pr');
   assert.ok(r.lvl >= 2 && r.lvl <= 3, 'settles where frames are quick: ' + JSON.stringify(r));
-  const saved = await page.evaluate(() => localStorage.getItem('realmstead.qual2'));
+  const saved = await page.evaluate(() => localStorage.getItem('realmstead.qual3'));
   assert.equal(parseInt(saved), r.lvl, 'the level is remembered: ' + saved);
   await page.close();
   page = await world(ctx);
@@ -67,7 +67,7 @@ test('a machine drawing 28 frames a second steps down until frames come in about
 
 test('a machine with room to spare climbs back to full size from a remembered small one', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await ctx.addInitScript(INIT);
-  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual2', '4,-1'); } catch (e) { } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual3', '4,-1'); } catch (e) { } });
   const page = await world(ctx);
   assert.equal(await page.evaluate(() => realmstead.QUAL.lvl), 4);
   const r = await play(page, 120, '16.7');
@@ -210,6 +210,51 @@ test('every frame tells the chooser its own work and its drawing time', async ()
   console.log(JSON.stringify(r));
   assert.ok(r.own1 > 39 && r.pic1 < 20, 'work outside the drawing is the game’s own: ' + JSON.stringify(r));
   assert.ok(r.own2 > 39 && r.pic2 > 39, 'time in the drawing is told apart: ' + JSON.stringify(r));
+  assert.deepEqual(page.errs, []);
+  await ctx.close();
+});
+
+// (edits167) A machine whose card tells its own time (the owner, 28 December: the reports of their play showed the picture at half size in towns, where the
+// late frames were the game's own work). Each frame the game works `own` ms and the card G(pixel ratio, time) ms for the picture, a tenth more or less, and
+// one picture in twenty tells its time as the browser does: the shadows apart (drawn with every second picture), then the scene and what is laid over it.
+const card = (page, secs, G, own, from) => page.evaluate(([secs, G, own, from]) => {
+  const R = realmstead, Q = R.QUAL, C = R.CLK, V = 1000 / 60, g = new Function('pr', 't', 'return ' + G), o = new Function('t', 'return ' + own); C.on = true; C.seen = 6; C.shK = 0.5; Q.lvl = from; Q.wait = 12; R.applyQuality();
+  let t = 0, n = 0, s = 2463534242, was = Q.lvl, late = 0; const at = {}, steps = [], heavy = { n: 0, ms: 0 }; const u = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967295 * 2 - 1; };
+  while (t < secs * 1000) { const x = g(R.POST.pr, t / 1000) * (1 + 0.1 * u()), w = o(t / 1000) * (1 + 0.2 * u()), d = Math.ceil(Math.max(x, w + 1.5) / V - 1e-9) * V; if (++n % 20 === 0) R.clkTake(x * 0.7, x * 0.2, x * 0.2);
+    R.qualityTick(d, w, Math.min(w, 4)); t += d; at[Q.lvl] = (at[Q.lvl] || 0) + d; if (d > 1.5 * V) late++; if (x > V) heavy.ms += d; if (Q.lvl !== was) { steps.push([Math.round(t / 1000), was, Q.lvl]); was = Q.lvl; } }
+  for (const k in at) at[k] = +(at[k] / t).toFixed(3); return { lvl: Q.lvl, at, steps, late: +(late / n).toFixed(3), heavy: +(heavy.ms / t).toFixed(3), kept: localStorage.getItem('realmstead.qual3') };
+}, [secs, G, own, from]);
+const M1_SCREEN = { viewport: { width: 1600, height: 902 }, deviceScaleFactor: 1.8 };
+
+test('where the card tells its own time the picture grows as sharp as the card can draw it, however many frames the game’s own work makes late', async () => {
+  const ctx = await browser.newContext(M1_SCREEN); await ctx.addInitScript(INIT);
+  const page = await world(ctx);
+  // 4 ms at the smallest size, 6.9 at 0.55, 9.7 at 0.7, 13.1 at 0.85, 17.1 in full; the game works 14 ms and more in a town
+  const r = await card(page, 90, '2.5+6.5*pr*pr', '14+3*Math.sin(t)', 6);
+  console.log(JSON.stringify(r));
+  assert.ok(r.late > 0.2, 'many frames late: ' + JSON.stringify(r)); assert.ok(r.lvl <= 2, 'as sharp as it can be: ' + JSON.stringify(r));
+  assert.ok(r.steps.filter(q => q[2] <= 3)[0][0] <= 25, 'and soon: ' + JSON.stringify(r.steps)); assert.ok(r.steps.every(q => q[2] < q[1]), 'never back: ' + JSON.stringify(r.steps));
+  assert.equal(r.kept, r.lvl + ',-1', 'and remembered');
+  await ctx.close();
+});
+
+test('a picture grown too heavy for the card is made smaller within seconds, at one go', async () => {
+  const ctx = await browser.newContext(M1_SCREEN); await ctx.addInitScript(INIT);
+  const page = await world(ctx);
+  // out of the town into a jungle after 60 s: 30 ms where the picture took 13, 12 at 0.47 of full size
+  const r = await card(page, 100, 't<60?2.5+6.5*pr*pr:4+16*pr*pr', '8', 3);
+  console.log(JSON.stringify(r));
+  const d = r.steps.filter(q => q[0] >= 60 && q[2] > q[1]); assert.ok(d.length >= 1 && d.length <= 2 && d[d.length - 1][0] <= 66, 'down within six seconds, in a step or two: ' + JSON.stringify(r.steps));
+  assert.ok(r.lvl >= 4 && r.lvl <= 5, 'to a size it can draw: ' + JSON.stringify(r)); assert.ok(r.heavy < 0.07, 'a few seconds too heavy: ' + JSON.stringify(r));
+  await ctx.close();
+});
+
+test('between two sizes, one easy and the next too heavy, it tries the larger ever less often', async () => {
+  const ctx = await browser.newContext(M1_SCREEN); await ctx.addInitScript(INIT);
+  const page = await world(ctx);
+  const r = await card(page, 900, '1+9.5*pr*pr', '6', 3);   // 7.5 ms at 0.55, 11.5 at 0.7, 16.4 at 0.85
+  console.log(JSON.stringify(r)); assert.ok(r.steps.filter(q => q[2] < q[1] && q[2] === 1).length <= 7, 'seven tries in a quarter of an hour at most: ' + JSON.stringify(r.steps));
+  assert.ok((r.at[2] || 0) > 0.9, 'at the size that fits: ' + JSON.stringify(r.at)); assert.ok(r.heavy < 0.02, 'hardly ever over its time: ' + JSON.stringify(r));
   assert.deepEqual(page.errs, []);
   await ctx.close();
 });

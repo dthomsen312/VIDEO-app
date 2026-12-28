@@ -38,7 +38,7 @@ after(async () => { if (browser) await browser.close(); });
 // this quality, and its own box touches the view: its blades reach 2.06 times its size from its root, the wind bends them up
 // to 1.02 times more and walking through parts those within a metre of the player 0.34 m, and they stand up to 1.35 times its
 // size. A part of the grass (the
-// whole of it as one drawing, or a block) is needed while a tuft of it is in view
+// whole of it as one drawing, or a block) is needed while a tuft of it is in view. (edits167: a coarser picture is sent the first uK of each block's tufts)
 const LOOK = `(()=>{ const R=realmstead, M=R.MDW, T=THREE, cam=R.camera, F=new T.Frustum(), M4=new T.Matrix4(), Bx=new T.Box3(), U=M.U, me=U.uMe.value;
   cam.updateMatrixWorld(); F.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   const on=M.mesh.visible, parts=M.blocks?M.blocks.map(b=>({vis:on&&b.mesh.visible,k0:b.k0,n:b.n})):[{vis:on,k0:0,n:M.n}];
@@ -46,7 +46,7 @@ const LOOK = `(()=>{ const R=realmstead, M=R.MDW, T=THREE, cam=R.camera, F=new T
   let drawn=0, needed=0, missing=0, wasted=0, seenT=0; const bad=[];
   for(const p of parts){ let seen=false;
     for(let k=p.k0;k<p.k0+p.n;k++){ const o=k*4, s=M.p4[o+3]; if(!(s>0)) continue; const x=M.p4[o], y=M.p4[o+1], z=M.p4[o+2];
-      const fd=1-ss(uR*0.62,uR,Math.hypot(x-me.x,z-me.z)), w=M.c4[o+3]*7.31; if(fd<=0||w-Math.floor(w)>uK) continue; const sz=s*fd*uA;
+      const fd=1-ss(uR*0.62,uR,Math.hypot(x-me.x,z-me.z)), kept=k-p.k0<Math.ceil(uK*p.n); if(fd<=0||!kept) continue; const sz=s*fd*uA;
       const dm=Math.hypot(x-me.x,z-me.z), h=3.1*sz+(dm<1.1?0.35:0.05); Bx.min.set(x-h,y-0.05,z-h); Bx.max.set(x+h,y+1.4*sz+0.05,z+h); if(F.intersectsBox(Bx)){ seen=true; seenT++; } }
     if(p.vis) drawn+=p.n; if(seen){ needed+=p.n; if(!p.vis){ missing++; if(bad.length<3) bad.push(p.k0); } } else if(p.vis) wasted++; }
   return {parts:parts.length,drawn,needed,missing,wasted,seenT,all:M.n,bad}; })()`;
