@@ -43,31 +43,20 @@ function wallJoins(c){
 const GATE_X=3.15;   // half the length of a gatehouse, from the middle of one tower's side to the other's
 // a stretch: the wall with its breastwork and merlons, the course under the walk, the rail
 function wallStretch(s,T){
-  const [a,b]=s.ends, free=e=>!s.by[e]||s.by[e].broken, cut=[free(0),free(1)], rl=e=>free(e)||!s.by[e].par, k=[T,a[0],a[1],b[0],b[1]].map(v=>Math.round(v*1000)).join()+cut;
-  const W=wallShape(), l=(b[0]-a[0])/2, mid=(a[0]+b[0])/2;
-  W.run([[0.9,-3],[0.9,T-0.32],[1.0,T-0.32],[1.0,T-0.13],[0.9,T-0.05],[0.9,T+1.0],[0.94,T+1.0],[0.94,T+1.07],[0.9,T+1.1],[0.42,T+1.1],[0.38,T+1.07],[0.38,T+1.0],[0.42,T+1.0],[0.42,T],[-0.9,T],[-0.9,-3]],a,b);
-  for(const e of [0,1]) if(cut[e]){ const E=e?b:a, q=e?1:-1; W.end(-0.9,0.9,-3,T,E,q); W.end(0.42,0.9,T,T+1.1,E,q); W.end(0.9,1.0,T-0.32,T-0.1,E,q); }
+  const [a,b]=s.ends, free=e=>!s.by[e]||s.by[e].broken, cut=[free(0),free(1)], rl=e=>free(e)||!s.by[e].par, gk=G=>G?G.map(p=>p.map(v=>Math.round(v*1000)).join('_')).join('/'):'', k=[T,a[0],a[1],b[0],b[1]].map(v=>Math.round(v*1000)).join()+cut;
+  const W=wallShape(), l=(b[0]-a[0])/2, mid=(a[0]+b[0])/2, K=s.gb?wallKeep(a,b,s.gb,0.66):null;
+  if(!K) W.run([[0.9,-3],[0.9,T-0.32],[1.0,T-0.32],[1.0,T-0.13],[0.9,T-0.05],[0.9,T+1.0],[0.94,T+1.0],[0.94,T+1.07],[0.9,T+1.1],[0.42,T+1.1],[0.38,T+1.07],[0.38,T+1.0],[0.42,T+1.0],[0.42,T],[-0.9,T],[-0.9,-3]],a,b);
+  else { W.run([[0.9,-3],[0.9,T-0.32],[1.0,T-0.32],[1.0,T-0.13],[0.9,T-0.05],[0.9,T],[-0.9,T],[-0.9,-3]],a,b);
+    for(const [p,q,u,v] of K){ W.run([[0.9,T],[0.9,T+1.0],[0.94,T+1.0],[0.94,T+1.07],[0.9,T+1.1],[0.42,T+1.1],[0.38,T+1.07],[0.38,T+1.0],[0.42,T+1.0],[0.42,T]],p,q); if(u||(p===a&&cut[0])) W.end(0.42,0.9,T,T+1.1,p,-1); if(v||(q===b&&cut[1])) W.end(0.42,0.9,T,T+1.1,q,1); } }
+  for(const e of [0,1]) if(cut[e]){ const E=e?b:a, q=e?1:-1; W.end(-0.9,0.9,-3,T,E,q); if(!K) W.end(0.42,0.9,T,T+1.1,E,q); W.end(0.9,1.0,T-0.32,T-0.1,E,q); }
   // the merlons, each with a ridge along its top that throws the rain off (one near either end; at a corner only on the side that is kept)
-  for(const q of [-1,1]){ if(s.cn===q||l<1) continue; const x=(s.cn?mid:q*Math.max(0.6,l-0.72)+mid), x0=x-0.45, x1=x+0.45, y0=T+1.1, y1=T+1.72, y2=T+1.9;
+  for(const q of [-1,1]){ if(s.cn===q||l<1) continue; const x=(s.cn?mid:q*Math.max(0.6,l-0.72)+mid), x0=x-0.45, x1=x+0.45, y0=T+1.1, y1=T+1.72, y2=T+1.9; if(K&&!K.some(p=>p[0][0]+p[0][1]*0.66<=x0-0.03&&p[1][0]+p[1][1]*0.66>=x1+0.03)) continue;
     W.box(x0,x1,y0,y1,0.44,0.88,'tb'); W.face([[x0,y1,0.88],[x1,y1,0.88],[x1,y2,0.66],[x0,y2,0.66]],[0,0.774,0.633]); W.face([[x1,y1,0.44],[x0,y1,0.44],[x0,y2,0.66],[x1,y2,0.66]],[0,0.774,-0.633]); W.face([[x1,y1,0.88],[x1,y1,0.44],[x1,y2,0.66]],[1,0,0]); W.face([[x0,y1,0.44],[x0,y1,0.88],[x0,y2,0.66]],[-1,0,0]); }
   const B=wallShape(); B.run([[-0.9,T-0.42],[-1.25,T-0.45],[-1.25,T-0.68],[-0.9,T-0.74]],a,b); for(const e of [0,1]) if(cut[e]) B.end(-1.25,-0.9,T-0.7,T-0.44,e?b:a,e?1:-1);
-  let R=null; if(s.par){ R=wallShape(); R.run([[-0.72,T],[-0.72,T+0.92],[-0.75,T+0.95],[-0.92,T+0.95],[-0.95,T+0.92],[-0.95,T-0.08],[-0.9,T-0.08]],a,b); for(const e of [0,1]) if(rl(e)){ R.end(-0.95,-0.72,T,T+0.94,e?b:a,e?1:-1); R.end(-0.95,-0.9,T-0.08,T,e?b:a,e?1:-1); } }
-  return [W.geo('w'+k+s.cn),B.geo('b'+k),R&&R.geo('r'+k+rl(0)+rl(1))];
-}
-// ---- towers, one shape for each size ----
-// room: 2 walled on both sides of the walk (doorways where it goes through), 1 on the outer side with posts to the town, 0 none
-const WTOWERS=new Map();
-function wallTower(r,room){
-  const key=r+'/'+room; let G=WTOWERS.get(key); if(G) return G; const W=wallShape(), PI=Math.PI, y1=room?2.55:-0.4;
-  if(room){ const a=Math.asin(0.45/r), b=Math.asin(0.76/r), ri=r-0.42, L=[[r,-0.03],[r,2.1]], K=[[ri,2.1],[ri,-0.03]];
-    const wall=(u,v,n)=>{ W.turn(L,u,v,n); W.turn(K,u,v,n); W.side(ri,r,-0.03,2.1,u,-1); W.side(ri,r,-0.03,2.1,v,1); };
-    wall(a,PI-a,18); if(room===2) wall(PI+b,2*PI-b,17); else for(const p of [-1,1]) wall(1.5*PI+p*0.62-0.09,1.5*PI+p*0.62+0.09,2);
-    W.turn([[ri,2.1],[r,2.1],[r,2.6]],0,2*PI,24); W.turn([[ri,2.62],[ri,2.1]],0,2*PI,24); W.turn([[ri,2.61],[0,2.61]],0,2*PI,24); }   // the ring over the doorways; the ceiling
-  // the head: carried out on corbels, a breastwork round it and eight merlons (T+2.95: where the archers stand)
-  { const R=r+0.24, f=room?2.95:0, q=f-0.35, z=R-0.34; W.turn([[r,q-0.02],[R,q-0.02],[R,f+0.62],[R+0.04,f+0.62],[R+0.04,f+0.69],[R,f+0.72],[z,f+0.72],[z,f]],0,2*PI,24); W.turn([[z,f],[0,f]],0,2*PI,24);
-    for(let i=0;i<16;i++){ const a=(i+0.5)/16*2*PI, w=0.06; W.turn([[r,q-0.4],[r+0.1,q-0.36],[R-0.04,q-0.14],[R-0.04,q]],a-w,a+w,1); W.side(r,R-0.04,q-0.2,q,a-w,-1); W.side(r,R-0.04,q-0.2,q,a+w,1); }
-    for(let i=0;i<8;i++){ const a=i/8*2*PI, w=0.24, t=f+1.3; W.turn([[R-0.02,f+0.72],[R-0.02,t-0.16],[R-0.17,t],[z+0.02,t-0.16],[z+0.02,f+0.72]],a-w,a+w,3); for(const s of [-1,1]) W.side(z+0.02,R-0.02,f+0.72,t-0.16,a+s*w,s); } }
-  G={head:W.geo('t'+key),y1}; WTOWERS.set(key,G); return G;
+  let R=null; if(s.par){ const J=wallKeep(a,b,s.gr||[],-0.83); if(J.length) R=wallShape(); for(const [p,q,u,v] of J){ R.run([[-0.72,T],[-0.72,T+0.92],[-0.75,T+0.95],[-0.92,T+0.95],[-0.95,T+0.92],[-0.95,T-0.08],[-0.9,T-0.08]],p,q); for(const [E,x,on] of [[p,-1,u||(p===a&&rl(0))],[q,1,v||(q===b&&rl(1))]]) if(on){ R.end(-0.95,-0.72,T,T+0.94,E,x); R.end(-0.95,-0.9,T-0.08,T,E,x); } }
+    // a post of stone on either side of where a ladder comes up
+    if(s.ld) for(const e of [-1,1]){ const x=e*(WLAD.half+0.07); R.box(x-0.09,x+0.09,T-0.12,T+1.04,-0.985,-0.685); } }
+  return [W.geo('w'+k+s.cn+gk(s.gb)),B.geo('b'+k),R&&R.geo('r'+k+rl(0)+rl(1)+gk(s.gr)+(s.ld||''))];
 }
 function* wallPartsGen(c,put,fc,at,pause){
   const wh=c.K.wallH; if(!wh) return; const PS=PSURF, stop=pause||(()=>false); wallJoins(c);
@@ -77,16 +66,15 @@ function* wallPartsGen(c,put,fc,at,pause){
     PSURF=1; put(B,w,0,0,0,0,1,1,1,WTONE.stone); put(B,b,0,0,0,0,1,1,1,WTONE.band); if(r) put(B,r,0,0,0,0,1,1,1,WTONE.rail);
     // where the walls of a square town meet, each runs on past the other a little: a buttress with a sloping head
     if(s.cn){ const x=s.cn*(0.9+(s.len/2-0.9)/2), l=s.len/2-0.9, ry=s.cn>0?0:Math.PI; if(l>0.2){ put(B,CGEO.fbox,x,(T-1.9-3)/2,0,0,l,T-1.9+3,1.66,WTONE.stone); put(B,CGEO.wedge,x,T-1.9,0,ry,l,1.0,1.66,WTONE.band); } }
-    PSURF=PS; if(stop()) yield; }
-  for(const t of c.wtowers){
-    const astride=t.top!==undefined, B=at(t.x,t.y,t.z,astride?t.ry:0), T=astride?t.top-t.y:t.h, room=!astride?0:t.r>2.2?1:2, G=wallTower(t.r,room), f=T+(astride?2.95:0), R=t.r+0.24;
-    PSURF=1; put(B,CGEO.cyl,0,(T-3.015)/2,0,0,t.r,T+2.985,t.r,WTONE.tower); put(B,G.head,0,T,0,0,1,1,1,WTONE.tower);
-    if(astride) put(B,CGEO.cyl,0,T-0.21,0,0,t.r+0.1,0.19,t.r+0.1,WTONE.tower);
-    PSURF=0; if(astride) for(const a of [Math.PI/2-0.62,Math.PI/2,Math.PI/2+0.62]) put(B,CGEO.fbox,Math.cos(a)*(t.r-0.012),T+1.3,Math.sin(a)*(t.r-0.012),Math.PI/2-a,0.1,0.85,0.06,WTONE.dark);
-    PSURF=PS;
-    // a roof, where there is one, rides on posts above the archers' heads, so the defenders show and their arrows leave through the gaps
-    if(t.cone){ for(let i=0;i<8;i+=2){ const a=i/8*6.2832; put(B,CGEO.box,Math.cos(a)*(R-0.17),f+1.7,Math.sin(a)*(R-0.17),-a,0.17,1.0,0.17,'#6b4f37'); } put(B,CGEO.cone,0,f+3.9,0,0,t.r*1.15,3.6,t.r*1.15,fc); }
+    // the realm's cloth, halfway from one tower to the next (edits164)
+    PSURF=PS; if(s.cl){ const [dc,dk]=bannerDev(fc), l=Math.round(Math.min(3.6,T-1.1)*5)/5; put(B,bannerRod(1.3),0,T+0.93,1.08,0,1,1,1,'#4f4031'); PSURF=CLOTH_S; for(const d of [0,1]) put(B,wallBanner(1.3,l,dk,d),0,T+0.93,1.08,0,1,1,1,d?dc:fc); PSURF=PS; }
     if(stop()) yield; }
+  for(const t of c.wtowers){
+    const B=at(t.x,t.y,t.z,t.top!==undefined?t.ry:0), T=t.top!==undefined?t.top-t.y:t.h; towerParts(c,t,put,fc,B,T);
+    if(t.arm){ PSURF=1; put(at(t.arm[0],t.y,t.arm[1],t.arm[2]),bastionArm(T+3),0,T,0,0,1,1,1,WTONE.stone); PSURF=PS; }
+    if(stop()) yield; }
+  // ladders up the inside, from the ground to the walk
+  for(const l of c.lads||[]) if(l.k==='wall'&&!l.s.broken) put(at(l.s.x,l.s.y,l.s.z,l.s.ry),wallLadG(l.h),0,l.b[1]-l.s.y,0,0,1,1,1,'#7a6146');
   // stone stairs up the inside of the wall to the walk, with a railing on the open side
   for(const r of c.ramps||[]){
     if(r.flat) continue;
@@ -100,7 +88,7 @@ function* wallPartsGen(c,put,fc,at,pause){
     const gt=c.gates[ai]||{}, B=at(a.x,a.y,a.z,a.ry), tw=c.wtowers.find(t=>t.top!==undefined&&t.r>2.2&&Math.hypot(t.x-a.x,t.z-a.z)<7), T=tw?tw.top-a.y:wh, G=wallGate(T), AC=G.h;
     PSURF=1; put(B,G.wall,0,0,0,0,1,1,1,WTONE.tower); put(B,G.ring,0,0,0,0,1,1,1,WTONE.rail); put(B,G.rail,0,0,0,0,1,1,1,WTONE.rail); PSURF=PS;
     // the realm's cloth hangs from the breastwork over the way in
-    put(B,CGEO.fbox,0,T+0.93,1.17,0,1.62,0.06,0.06,'#4a3a2c'); for(const sx of [-1,1]) put(B,CGEO.fbox,sx*0.76,T+0.93,1.09,0,0.05,0.045,0.2,'#4a3a2c'); PSURF=0; put(B,wallCloth(Math.min(3.4,T+0.9-AC-0.62)),0,T+0.9,1.17,0,1,1,1,fc); PSURF=PS;
+    { const [dc,dk]=bannerDev(fc), l=Math.floor(Math.min(3.4,T+0.93-AC-0.6)*5)/5; put(B,bannerRod(1.5),0,T+0.93,1.23,0,1,1,1,'#4f4031'); PSURF=CLOTH_S; for(const d of [0,1]) put(B,wallBanner(1.5,l,dk,d),0,T+0.93,1.23,0,1,1,1,d?dc:fc); PSURF=PS; }
     if(T>9) for(const sx of [-1,1]){ PSURF=0; put(B,CGEO.fbox,sx*1.75,AC+2.4,1.05,0,0.14,1.2,0.03,WTONE.dark); PSURF=PS; }
     // the gate of iron and oak hangs raised in its arch; a broken one lies in splinters
     if(gt.broken){ for(let i=0;i<7;i++){ const h=k=>hash2(Math.round(a.x*7)+i,Math.round(a.z*7)+k,617); put(B,CGEO.box,(i-3)*0.75,0.1+h(1)*0.12,(h(2)-0.5)*2.4,h(3)*6,0.9+h(4)*0.9,0.12+h(5)*0.1,0.16+h(6)*0.12,'#5a4434',undefined,(h(7)-0.5)*0.4); } }
@@ -131,9 +119,6 @@ function wallGate(T){
   const R=wallShape(); R.run([[-0.84,T],[-0.84,T+0.92],[-0.87,T+0.95],[-1.07,T+0.95],[-1.1,T+0.92],[-1.1,T-0.08],[-1.05,T-0.08]],a,b); for(const s of [-1,1]){ R.end(-1.1,-0.84,T,T+0.94,s>0?b:a,s); R.end(-1.1,-D,T-0.08,T,s>0?b:a,s); }
   G={h,wall:W.geo('g'+key),ring:V.geo('v'+key),rail:R.geo('q'+key)}; WGATES.set(key,G); return G;
 }
-// the realm's cloth, cut to a point at its foot: l long, hung from its top
-const WCLOTH=new Map();
-function wallCloth(l){ const k=Math.round(l*20); let g=WCLOTH.get(k); if(!g){ l=k/20; const W=wallShape(), L=[[-0.7,-l+0.45,0.02],[0,-l,0.02],[0.7,-l+0.45,0.02],[0.7,0,0.02],[-0.7,0,0.02]]; W.face(L,[0,0,1]); W.face(L.map(p=>[p[0],p[1],-0.02]).reverse(),[0,0,-1]); WCLOTH.set(k,g=W.geo('c'+k)); } return g; }
 // a gate that falls: upright bars with points at their feet and flat ones laid over them, a row every 0.62 m; 0 is the points of its feet.
 // Only what can be seen is there: the rows up to just over the crown of the arch (portRows), the rest would stand up through the walk
 const PORTGEO=[], portRows=(AC,y)=>clamp(Math.ceil((AC+0.1-y)/0.62),2,14);
