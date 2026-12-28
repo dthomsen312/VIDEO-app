@@ -185,6 +185,24 @@ test('the wall is one built line: neighbouring stretches meet, and a stretch mov
   assert.deepEqual(r.unbarred, [], 'beside a crossing, the band a moved stretch left is barred to animals ' + J(r));
 });
 
+// (edits161) wherever a walled fire stands by a road: its gateways stand on straight wall, as wide as any other, and one pillar in one place
+test('a wall that bends round a road has whole gateways, and one pillar where it ends', { timeout: 300000 }, async () => {
+  const r = await ev(() => {
+    const R = realmstead, E = __E, A = R.towers.find(t => t.r > 0 && t.fac !== R.player.fac && !t.city) || R.towers.find(t => t.r > 0 && t.fac !== R.player.fac), was = { x: A.x, z: A.z, r: A.r, tier: A.tier }, n0 = E('pillarGeo')().attributes.position.count;
+    const cells = []; for (const rd of E('roads')) for (const p of rd.pts || []) cells.push(p); const out = { places: 0, bent: 0, gates: 0, narrow: [], twice: [] }, r1 = v => Math.round(v * 10) / 10, h = E('hash2');
+    for (let i = 0; i < 60; i++) { const [px, pz] = cells[Math.floor(cells.length * (i + 0.5) / 60)], an = h(i, 3, 7) * 6.283, d = [34.9, 33, 36.5, 30, 20][i % 5]; if (R.groundAt(px, pz) < 2) continue;
+      A.x = px + Math.cos(an) * d; A.z = pz + Math.sin(an) * d; A.r = 36; A.tier = 3; E('(()=>{ claimVersion++; })()'); R.rebuildWalls(); out.places++;
+      if (R.claimWalls.tall.some(w => { const q = Math.hypot(w.x - A.x, w.z - A.z); return q < 45 && Math.abs(q - 34.9) > 0.4; })) out.bent++;
+      const P = []; for (const m of R.wallsState().meshes) if (m.userData.wc && m.geometry.attributes.position.count === n0) { const M = m.userData.wc.M0; for (let j = 0; j < M.length; j += 16) if (Math.hypot(M[j + 12] - A.x, M[j + 14] - A.z) < 50) P.push([M[j + 12], M[j + 14]]); }
+      for (let a = 0; a < P.length; a++) for (let b = 0; b < a; b++) { const D = Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]); if (D < 1.84 && out.twice.length < 8) out.twice.push([r1(P[a][0]), r1(P[a][1]), +D.toFixed(2)]); }
+      for (const g of R.wallsState().gates) { if (g.road || g.tower !== A) continue; const own = P.filter(p => Math.hypot(p[0] - g.x, p[1] - g.z) < 4.2); out.gates++; const D = own.length === 2 ? Math.hypot(own[0][0] - own[1][0], own[0][1] - own[1][1]) : 0; if ((D < 5.2 || D > 6) && out.narrow.length < 8) out.narrow.push([r1(g.x), r1(g.z), own.length, +D.toFixed(2)]); } }
+    Object.assign(A, was); E('(()=>{ claimVersion++; })()'); R.rebuildWalls(); return out;
+  });
+  assert.ok(r.places > 40 && r.bent > 25 && r.gates > 60, 'walls looked at by roads ' + J({ ...r, narrow: 0, twice: 0 }));
+  assert.deepEqual(r.narrow, [], 'gateways that are not whole (place, pillars, metres between them) ' + J(r));
+  assert.deepEqual(r.twice, [], 'two pillars in one place (place, metres apart) ' + J(r));
+});
+
 test('no page errors', () => {
   assert.deepEqual(errors, []);
 });

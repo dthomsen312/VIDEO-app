@@ -112,4 +112,39 @@ test('a gateway is as wide as it looks, and wherever the wall ends it ends in a 
   assert.deepEqual(r.bare, [], 'ends of the wall without a pillar');
 });
 
+// (edits161) One fire is moved round another, near and far: the walls of the two circles end at the one point where their lines cross, under
+// one pillar, and no gate opens where a wall ends or another fire's wall comes to it.
+test('where two walled fires meet, their walls end at one pillar and no wall ends in a gateway', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => {
+    const R = realmstead, E = __E, L = R.towers.filter(t => t.r > 0), A = L.find(t => t.tier === 3 && t.r < 40) || L.find(t => t.tier === 2 && t.r < 40), B = L.find(t => t !== A && t.tier <= 2 && t.fac === A.fac), was = [A, B].map(t => [t, { x: t.x, z: t.z, r: t.r, tier: t.tier, fac: t.fac }]);
+    const out = { sets: 0, gates: 0, meets: 0, noGate: 0, gateway: [], twice: [], bare: [], open: [], over: [] }, say = (l, v) => { if (l.length < 6) l.push(v); l.n = (l.n || 0) + 1; }, r1 = v => Math.round(v * 10) / 10;
+    const square = (p, q, e) => { for (const [a, b] of [[p, q], [q, p]]) { const c = Math.cos(a.rot), s = Math.sin(a.rot), dx = b.x - a.x, dz = b.z - a.z, d = b.rot - a.rot, w = 0.92 * (1 + Math.abs(Math.cos(d)) + Math.abs(Math.sin(d))) - e; if (Math.abs(dx * c - dz * s) > w || Math.abs(dx * s + dz * c) > w) return false; } return true; };
+    const n0 = E('pillarGeo')().attributes.position.count;
+    const look = tag => { E('(()=>{ claimVersion++; })()'); R.rebuildWalls(); out.sets++; const near = (o, d) => Math.hypot(o.x - A.x, o.z - A.z) < d, P = [];
+      for (const m of R.wallsState().meshes) if (m.userData.wc && m.geometry.attributes.position.count === n0) { const M = m.userData.wc.M0; for (let j = 0; j < M.length; j += 16) { const p = { x: M[j + 12], z: M[j + 14], rot: Math.atan2(-M[j + 2], M[j]) }; if (near(p, 115)) P.push(p); } }
+      const S = __GW.all().filter(s => near(s, 110)), ends = []; S.forEach(s => s.ends.forEach(e => ends.push({ x: (e[0][0] + e[1][0]) / 2, z: (e[0][1] + e[1][1]) / 2, s })));
+      const G = R.wallsState().gates.filter(g => !g.road && (g.tower === A || g.tower === B && B.tier >= 3)); if (!G.length) out.noGate++;
+      for (const g of G) { out.gates++; const tx = -Math.sin(g.a), tz = Math.cos(g.a), uv = p => [Math.abs((p.x - g.x) * tx + (p.z - g.z) * tz), Math.abs((p.x - g.x) * tz - (p.z - g.z) * tx)], own = P.filter(p => { const [u, v] = uv(p); return u < 4.4 && v < 2; }).map(p => r1(uv(p)[0]));
+        if (own.length !== 2 || own.some(u => u < 2.4)) say(out.gateway, tag + ' gate ' + r1(g.x) + ',' + r1(g.z) + ' pillars at ' + own.join(' ')); for (const e of ends) { const [u, v] = uv(e); if (u < 2.2 && v < 1.5) say(out.gateway, tag + ' gate ' + r1(g.x) + ',' + r1(g.z) + ' a wall ends ' + r1(u) + ' m from its middle'); } }
+      for (let i = 0; i < P.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(P[i].x - P[j].x, P[i].z - P[j].z) < 2.7 && square(P[i], P[j], 0.02)) say(out.twice, tag + ' ' + r1(P[i].x) + ',' + r1(P[i].z) + ' and ' + r1(P[j].x) + ',' + r1(P[j].z));
+      for (const e of ends) if (near(e, 100) && !ends.some(q => q.s !== e.s && Math.hypot(q.x - e.x, q.z - e.z) < 0.9) && !P.some(p => Math.hypot(p.x - e.x, p.z - e.z) < 0.75)) say(out.bare, tag + ' ' + r1(e.x) + ',' + r1(e.z));
+      // the points the two rings share, where nothing else claims the land outside
+      if (B.tier >= 3) { const ra = A.r - 1.1, rb = B.r - 1.1, dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz); for (const s of S) for (const [o, ro] of [[A, ra], [B, rb]]) if (Math.hypot(s.x - o.x, s.z - o.z) < ro - 1.6) say(out.over, tag + ' ' + r1(s.x) + ',' + r1(s.z) + ' stands ' + r1(ro - Math.hypot(s.x - o.x, s.z - o.z)) + ' m inside');
+        if (d < ra + rb - 0.05 && d > Math.abs(ra - rb) + 0.05) { const a = (ra * ra - rb * rb + d * d) / (2 * d), h = Math.sqrt(ra * ra - a * a); for (const k of [-1, 1]) { const x = A.x + (dx * a - k * dz * h) / d, z = A.z + (dz * a + k * dx * h) / d, ox = x - A.x + (x - B.x), oz = z - A.z + (z - B.z), l = Math.hypot(ox, oz) || 1; if (R.groundAt(x, z) < 2 || E('ownerAt')(x + ox / l * 3, z + oz / l * 3) !== null) continue; let road = false; for (let q = 0; q < 24; q++) if (R.onRoad(x + Math.cos(q * 0.2618) * (q % 3 + 1) * 6, z + Math.sin(q * 0.2618) * (q % 3 + 1) * 6, 4)) road = true; if (road) continue;
+          // (a wall that comes to a shore, or to a third holding, within seven stretches of here is too short to be built)
+          let short = false; for (const [o, ro, u, ru] of [[A, ra, B, rb], [B, rb, A, ra]]) { const a0 = Math.atan2(z - o.z, x - o.x), way = Math.hypot(o.x + Math.cos(a0 + 0.02) * ro - u.x, o.z + Math.sin(a0 + 0.02) * ro - u.z) < ru ? -1 : 1; for (let q = 0; q < 9; q++) { const b = a0 + way * q * 2.2 / ro, X = o.x + Math.cos(b) * ro, Z = o.z + Math.sin(b) * ro; if (R.groundAt(X, Z) < 0.5 || E('claimCircles')().some(c => c.t !== A && c.t !== B && Math.hypot(c.x - X, c.z - Z) < c.r + 3)) short = true; } } if (short) continue; out.meets++;
+          const e = ends.filter(e => Math.hypot(e.x - x, e.z - z) < 0.35).length, p = P.filter(p => Math.hypot(p.x - x, p.z - z) < 0.5).length; if (e !== 2 || p !== 1) say(out.open, tag + ' at ' + r1(x) + ',' + r1(z) + ': ' + e + ' walls end there, ' + p + ' pillars'); } } } };
+    const claim = E('claimCircles')().filter(c => c.t !== A && c.t !== B); for (let i = 0; i < 6000; i++) { const x = (E('hash2')(i, 1, 61) - 0.5) * 4600, z = (E('hash2')(i, 2, 61) - 0.5) * 4600; if (claim.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 150)) continue; let ok = true; for (let q = 0; q < 60 && ok; q++) { const a = q * 0.5236, d = 20 * (1 + Math.floor(q / 12)); if (R.groundAt(x + Math.cos(a) * d, z + Math.sin(a) * d) < 2 || R.onRoad(x + Math.cos(a) * d, z + Math.sin(a) * d, 12)) ok = false; } if (ok) { A.x = x; A.z = z; out.at = [Math.round(x), Math.round(z)]; break; } }
+    A.tier = 3; for (const [ra, rb, tb] of [[36, 36, 3], [36, 28, 3], [28, 28, 3], [36, 28, 2]]) for (const d of [17, 25, 38, 54]) for (let q = 0; q < 12; q++) { const an = q / 12 * 6.2832 + 0.05 + d * 0.1; A.r = ra; B.x = A.x + Math.cos(an) * d; B.z = A.z + Math.sin(an) * d; B.r = rb; B.tier = tb; look([ra, rb, tb, d, q].join('/')); }
+    for (const [t, o] of was) Object.assign(t, o); E('(()=>{ claimVersion++; })()'); R.rebuildWalls(); for (const k in out) if (Array.isArray(out[k])) out[k] = { n: out[k].n || 0, of: out[k].slice() }; return out;
+  });
+  console.log(J({ ...r, gateway: r.gateway.n, twice: r.twice.n, bare: r.bare.n, open: r.open.n, over: r.over.n }));
+  assert.ok(r.at && r.sets > 150 && r.gates > 300 && r.meets > 60, 'the gates and meeting points looked at ' + J({ at: r.at, sets: r.sets, gates: r.gates, meets: r.meets }));
+  assert.equal(r.gateway.n, 0, 'stone in a gateway (radii, rank, distance, direction):\n  ' + r.gateway.of.join('\n  '));
+  assert.equal(r.open.n, 0, 'where two walls meet:\n  ' + r.open.of.join('\n  '));
+  assert.equal(r.over.n, 0, 'wall that runs on inside the other circle:\n  ' + r.over.of.join('\n  '));
+  assert.equal(r.twice.n, 0, 'two pillars in one place:\n  ' + r.twice.of.join('\n  '));
+  assert.equal(r.bare.n, 0, 'ends without a pillar:\n  ' + r.bare.of.join('\n  '));
+});
+
 test('no page errors', () => { assert.deepEqual(errors, []); });
