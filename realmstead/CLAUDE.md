@@ -81,7 +81,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   deadline, smooth, hitches, walljob, firstframes, beasts, appear, pupmake, townfolk, peoplegeo, startlevel, quality,
   daily, walk, forestlay, mtnlay, roadlay, regions, garbage, townwork, dots; partly landobjs, farland, folk and online motion.
 - Which to run for a change (then whatever else the change touches):
-  - war, guards, troops, conquest, raids, sieges: war, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,
+  - war, guards, troops, conquest, raids, sieges: war, rung, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,
     fieldbattle, warroom, content; online troops, conquest, raiders, ladder, warroom, content.
   - economy, workers, settlers, building: built, works, grounded, newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
     timespeed, pasture, bakery, content, shops, nowait, tycoon; online pasture, content, shops, tycoon.
@@ -100,7 +100,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
     sharp, gather, glthin, peoplegear, surfaces, photos, air, landlook, sky, furniture, dots, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md);
     one that covers much and is mostly hidden needs its place in the painting order (`zo`, edits167).
-  - teaching, menus, the path: teach, ladder, nowait, solo, stations; `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
+  - teaching, menus, the path: teach, ladder, nowait, solo, stations, rung (the rival one can always catch: `LOWR`); `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,
   `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `doors`, `stock`, `stable`, `tycoon`, `wagons`, `castle`).

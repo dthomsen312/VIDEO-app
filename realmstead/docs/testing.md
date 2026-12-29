@@ -66,6 +66,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   with one job's pay and the limit by step; the till fills with the day, stops when full, E empties it; stock at twice its worth; three
   sizes, the third pays at dawn, sold at seven tenths; shut by war or a dead fire, a shop built over paid back; customers come and pay;
   the look of each size, gone when far; points, the page's cards, the plate; saved and loaded, nonsense left out; the path's three goals),
+  `rung.test.mjs` (a rival within reach, 5 tests, about 15 seconds: the weakest realm waits for a ruler who is behind it and grows on once they come near; no other realm takes its capital meanwhile, afterwards war takes its course; the
+  goal's number is always one to reach, with a sign for each thing that adds to it; what is invested in work sites counts),
   `counters.test.mjs` (people behind the counters, 8 tests, about 70 seconds: by day someone stands behind every kind of counter, on their own floor, and turns to whoever comes; gone by night, and nobody comes or goes before your
   eyes; the same townsfolk and the same faces behind the counters when you come back; they look away two to nine times in a minute and a half and see you the rest of the time; what you buy is reached over to you; pairs stop, face
   each other and talk by turns, never in a doorway, six at most; a dozen more people at most and under 0.12 ms a frame; `KPR.on=false` switches the traders off, as `stock` does where it wants nobody about),
