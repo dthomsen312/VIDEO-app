@@ -47,7 +47,7 @@ r("for(const p of homeFurn(h)){ const leg=LEGGED.has(p.k); if(p.sm||p.flat||p.k=
 
 # 3. The same bench in what you build (hut, barracks) and in a joiner's shop
 r("  const b=S.pure('table',2.27,0.95,-QT,[1.5,0.86,0.62],{top:1.0,fx:1}); S.over(b,'saw',0.86,-0.35,0.06,QT+0.1,1,FLAT); S.over(b,'hammer',0.86,0.18,0.08,0.4,1,LIE); S.over(b,'board',0.86,0.5,-0.05,0.1,1);","  benchSet(S.L,S.pure('bench',2.235,0.95,-QT,WBEN,{top:1.1,fx:1}));")
-r("  const b=S.pure('table',3.46,0.75,-QT,[1.6,0.86,0.62],{top:1.0,fx:1}); S.over(b,'hammer',0.86,-0.2,0.08,0.3,1,LIE); S.over(b,'saw',0.86,0.3,0.04,QT+0.1,1,FLAT); S.over(b,'board',0.86,-0.55,-0.04,0.1,1);","  benchSet(S.L,S.pure('bench',3.565,0.75,-QT,WBEN,{top:1.1,fx:1}));")
+r("  const b=S.pure('table',3.46,0.75,-QT,[1.6,0.86,0.62],{top:1.0,fx:1}); S.over(b,'hammer',0.86,-0.2,0.08,0.3,1,LIE); S.over(b,'saw',0.86,0.3,0.04,QT+0.1,1,FLAT); S.over(b,'board',0.86,-0.55,-0.04,0.1,1);","  benchSet(S.L,S.pure('bench',3.43,0.75,-QT,WBEN,{top:1.1,fx:1}));")
 r("const t=S.at('table',0.4,-1.62,0,[1.6,0.82,0.6]); S.over(t,'saw',0.82,-0.35,0,QT+0.1,1,FLAT); S.over(t,'hammer',0.82,0.2,0.02,0.4,1,LIE); S.over(t,'bowl',0.82,0.58,-0.05,0,1.4);","const t=S.at('bench',0.4,-1.62,0,WBEN); t.top=t.y+0.95; benchSet(S.L,t);")
 # (a wing's bench stands clear of the stones at the wall's foot, so what stops you there stands 5 cm further out too)
 r("[cx,Wg.z0+0.6,0.75,0.36,undefined,1.1]","[cx,Wg.z0+0.65,0.75,0.36,undefined,1.1]")

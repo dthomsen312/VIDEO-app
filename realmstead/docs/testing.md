@@ -279,3 +279,21 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Stones and logs: `boulders.test.mjs` (walked at from twelve sides, crags on mountain slopes, boulders, stones, veins and logs stop you or are stepped onto where they are drawn: never inside, never a step too early; you stand on
   a boulder and step off its edge; bushes, flax and mushrooms are walked through; people and beasts get round; none lies across a road or a path). Also of that day: the view and the ceiling in `firstperson.test.mjs`, the sword's
   length in `hands.test.mjs`, the goals put away in `teach.test.mjs`, doors that swing away from you in `doors.test.mjs`.
+- Fires: `logs.test.mjs` (measured on the drawn triangles, taken apart into logs, and on the picture: the heap by the wood left, every log resting and none through another, wood laid on falls with sparks and the heap sinks as it
+  burns, flames, light and glowing coals by the wood, slim from afar in one drawing and no new light, the same heap for the same wood; torch, great fires, built campfire, outlaws' camp and a home's hearth).
+- Lamps: `lamps.test.mjs` (after dark the wall by a door lamp and the ground before it are amber, by day not; no light inside houses from lamps in the street; a candle or burner behind clean glass; each lamp lit at its own
+  moment at dusk, all night, out by day; your own lantern's fall-off; flames on a tavern's candles and their light; no more real lights, no shader over 16 pictures, nothing sent while nothing changes).
+- The well, barrels, stacked wood, hay, thatch from below: `wells.test.mjs` (nothing lies across the well's mouth and the shaft is drawn in it; walked up to from six sides, the key leans you out over the mouth clear of the rope
+  and back again; a barrel's belly, staves and sunken head, in every yard and wing; 18 stacks of about 570 logs: each on two others or on one and the stake, none through its neighbour; haystacks' courses, bite, tufts, never
+  wider than what holds you; straw under a roof at its own scale, nowhere drawn out, over battens).
+- `beds.test.mjs` (edits178): a bed's earth and plants inside its boards and below the rim, nine crops of their real size and as many beds as before, one press of E steals the plant you look at (cut stalk, ripe again in ten
+  minutes), free in your own, your realm's and allied land, first time seen a warning and the second out, gates, shops and chip for half an hour of play, a chest counting the same, the gate letting you out and not in, saved and
+  loaded and an old save, no grass in a bed, draws and triangles.
+- Feet, horses and prints: `hooves.test.mjs` (measured on the skin that is drawn, at the paces things really go: a planted foot stays where it is, none goes under, one is down as often as the gait asks, for nine kinds of beast;
+  all four hooves on a hillside; people's soles at rest, walk, jog and run; tack on tamed horses only, no boxes, many coats, no orange, the same horse always the same; you sit in the saddle at a gallop with your feet by the
+  stirrups; four prints a stride, on the land, behind the beast, none on paving, at most 300, gone within the minute; a horse's number is saved and told to friends).
+- One place for each thing, and cards: `places.test.mjs` (9 checks: one spot of each kind in every town and nothing in its panel that belongs to another; nothing sold twice in a town, nothing lost that could be had; one line on
+  E, two words at most, first of its station, at every counter, board, bank and craft of the world, picked with 1 to 9 or arrows and Enter; the three looks and the "?" that turns over at the rank it names; the fire's next height
+  in B; the presses for the usual things; shops bought and hands hired at the guild; an open panel changes only what changed and opens in under 25 ms; what was bettered is saved, older worlds open).
+- Rock, ore and dripstone in caves and in the open: `rocks.test.mjs` (no beams, crystals or cones; every ore its own stone, its back to the rock, smaller with each blow and broken stone left behind; dripstone only where there is
+  water; the tall flowers gone, the small ones kept).

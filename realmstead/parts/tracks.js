@@ -1,0 +1,43 @@
+// ================= tracks (edits179) =================
+// (the owner, 29 Dec: "I also think there should be like animal tracks, maybe, that follow them and then disappear shortly behind them") Hoof, paw and boot prints left
+// where a foot came down, by whatever goes near the camera: deep in snow, sand and wet earth, plain on a dirt road, faint in grass, none on paving, floors, rock or
+// under water. One set of at most 300 small patches laid to the land's slope, each going out by itself within 20 to 40 seconds (the shader reads the time: a print costs
+// one small upload when it is made and nothing after); they darken what is under them, so they are right by day and by night
+const FTRK={max:300,near:24,n:0,live:0,mesh:null,t:{value:0},cnt:{value:0},off:false,last:-99,rain:0};
+// a print's shape: 0 a hoof, 1 a cloven foot, 2 a paw with claws, 3 a bear's, 4 a boot, 5 a cat's; how long it is in metres
+const TRKIND={horse:[0,0.17],caravan:[0,0.17],mule:[0,0.13],cow:[1,0.15],deer:[1,0.105],sheep:[1,0.075],goat:[1,0.075],pig:[1,0.075],boar:[1,0.09],wolf:[2,0.125],dog:[2,0.095],fox:[2,0.07],bear:[3,0.26],tiger:[5,0.15],lion:[5,0.15]};
+function trkMesh(){ if(FTRK.mesh) return FTRK.mesh; const g=new THREE.PlaneGeometry(1,1); g.rotateX(-Math.PI/2); g.rotateY(Math.PI); const n=FTRK.max, a=FTRK.a=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4), b=FTRK.b=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4); g.setAttribute('aP',a); g.setAttribute('aQ',b);
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.MultiplyBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,uniforms:{uT:FTRK.t,uN:FTRK.cnt},
+    vertexShader:'attribute vec4 aP; attribute vec4 aQ; uniform float uT,uN; varying vec2 vU; varying vec4 vP; varying vec3 vC;\nvoid main(){ vU=vec2(uv.x*2.0-1.0,uv.y*2.0-1.0); float age=uT-aP.y, k=aP.z*(1.0-smoothstep(aP.w*0.45,aP.w,age))*(1.0-smoothstep(float('+(n-40)+'),float('+(n-4)+'),uN-aQ.w)); vP=vec4(aP.x,k,aQ.x,0.0); vC=vec3(aQ.y,aQ.z,1.0); vec4 q=instanceMatrix*vec4(position,1.0); gl_Position=k<0.004?vec4(0.0,0.0,2.0,1.0):projectionMatrix*modelViewMatrix*q; }',
+    fragmentShader:'varying vec2 vU; varying vec4 vP; varying vec3 vC;\nfloat el(vec2 p,vec2 c,vec2 r){ return length((p-c)/r)-1.0; }\nfloat on(float d){ return 1.0-smoothstep(-0.22,0.12,d); }\nvoid main(){ vec2 p=vU*1.18; float k=floor(vP.x+0.5), d=0.0;\n'+
+      ' if(k<0.5){ float r=length(p*vec2(1.1,1.0)); d=max((1.0-smoothstep(0.84,0.98,r))*smoothstep(0.50,0.66,r)*(1.0-smoothstep(-0.55,-0.72,p.y)*(1.0-smoothstep(0.2,0.42,abs(p.x)))),0.45*(1.0-smoothstep(0.8,0.95,r))); d=max(d,0.8*on(el(p,vec2(0.0,-0.38),vec2(0.17,0.42)))); }\n'+
+      ' else if(k<1.5){ vec2 q=vec2(abs(p.x)-0.34-0.10*(0.5-p.y*0.5),p.y); d=on(el(q,vec2(0.0,0.0),vec2(0.33-0.13*q.y,0.93))); }\n'+
+      ' else if(k<4.5&&k>3.5){ p.x*=vP.z; float s=on(el(p,vec2(-0.03,0.34),vec2(0.40,0.60))), h=on(el(p,vec2(0.05,-0.62),vec2(0.31,0.35))); d=max(max(s,h),0.35*on(el(p,vec2(0.0,-0.18),vec2(0.25,0.5)))); d*=0.86+0.14*step(0.0,sin(p.y*26.0)); }\n'+
+      ' else { float b=k>2.5&&k<3.5?1.0:0.0; d=on(max(el(p,vec2(0.0,-0.42),vec2(mix(0.50,0.72,b),0.44)),-el(p,vec2(0.0,-1.02),vec2(0.36,0.26)))); vec2 q=vec2(abs(p.x),p.y); if(b>0.5){ d=max(d,on(el(q,vec2(0.0,0.55),vec2(0.17,0.24)))); d=max(d,on(el(q,vec2(0.38,0.47),vec2(0.17,0.24)))); d=max(d,on(el(q,vec2(0.73,0.26),vec2(0.16,0.22)))); } else { d=max(d,on(el(q,vec2(0.25,0.50),vec2(0.19,0.30)))); d=max(d,on(el(q,vec2(0.64,0.14),vec2(0.18,0.28)))); if(k<2.5) d=max(d,0.9*on(el(q,vec2(0.27,0.96),vec2(0.06,0.12)))); } }\n'+
+      ' vec3 dark=mix(vec3(0.42,0.36,0.31),vec3(0.62,0.70,0.80),vC.x); float w=d*vP.y; w*=0.82+0.30*smoothstep(-0.8,0.8,p.x*0.6+p.y*0.8); gl_FragColor=vec4(mix(vec3(1.0),dark,clamp(w,0.0,1.0)),1.0); }'}); m.toneMapped=false;
+  const o=FTRK.mesh=new THREE.InstancedMesh(g,m,n); o.frustumCulled=false; o.count=0; o.renderOrder=1; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); return o; }
+// how deep a print goes here (0 none) and whether it is in snow; ny: how level the land is
+function trkGround(x,z,y,g,ny){ if(Math.abs(y-g)>0.16||ny<0.8) return null; if(g<0.02||(g<0.5&&waterHere(x,g,z))) return null;
+  const c=CITIES.length?cityOf(x,z,6):null; if(c&&paveOne(c,x,z)) return null; if(featAt(x,z)||mobFloor(x,g,z,0.1)>g+0.05) return null;
+  const mo=moistAt(x,z), bi=c?townBio(c):biomeAt(x,z,g,mo,ny), snow=c?townSnow(c):g>snowLn(bi)-1||SB.w>0.55&&g>2; if(snow) return [0.95,1]; if(bi===B_ICE) return null;
+  const wet=FTRK.rain; if(onRoad(x,z,1)) return [0.62+0.25*wet,0]; if(bi===B_DESERT) return [0.6,0]; if(bi===B_MESA) return [0.3,0]; if(g<1.6) return [0.85-0.22*g+0.1*wet,0]; if(bi===B_SWAMP) return [0.62,0]; if(bi===B_TUNDRA) return [0.4,0]; if(bi===B_SAVANNA) return [0.42+0.2*wet,0];
+  if(GEN>=15&&ny>0.9){ const f=fieldAt(x,z); if(f&&f.B&&f.B.kind===0) return [0.7,0]; } return [0.26+0.24*wet+(c?0.1:0),0]; }
+const _trM=new THREE.Matrix4(), _trX=new THREE.Vector3(), _trY=new THREE.Vector3(), _trZ=new THREE.Vector3();
+// a print at x,z pointing along yaw; y: how high whoever left it stands
+function trackPut(kind,x,z,yaw,len,side,y){ if(FTRK.off) return; const g=groundAt(x,z), e=0.12, gx=(groundAt(x+e,z)-groundAt(x-e,z))/(2*e), gz=(groundAt(x,z+e)-groundAt(x,z-e))/(2*e), ny=1/Math.hypot(gx,1,gz), G=trkGround(x,z,y===undefined?g:y,g,ny); if(!G) return;
+  const M=trkMesh(), i=FTRK.n%FTRK.max, wd=kind===4?0.78:kind===3?0.95:kind===1?0.86:0.94; _trY.set(-gx,1,-gz).normalize(); _trZ.set(Math.sin(yaw),0,Math.cos(yaw)); _trX.crossVectors(_trY,_trZ).normalize(); _trZ.crossVectors(_trX,_trY);
+  _trM.makeBasis(_trX.multiplyScalar(len*wd*1.18),_trY,_trZ.multiplyScalar(len*1.18)).setPosition(x-gx*0.004,g+0.012,z-gz*0.004); M.setMatrixAt(i,_trM); const s=20+((i*7919)%97)/97*18; FTRK.a.setXYZW(i,kind,FTRK.t.value,G[0],G[1]?s+4:s); FTRK.b.setXYZW(i,side<0?-1:1,G[1],0,FTRK.n);
+  for(const [A,k] of [[M.instanceMatrix,16],[FTRK.a,4],[FTRK.b,4]]){ const r=A.updateRange; if(r.count>0){ const lo=Math.min(r.offset,i*k), hi=Math.max(r.offset+r.count,i*k+k); r.offset=lo; r.count=hi-lo; } else { r.offset=i*k; r.count=k; } A.needsUpdate=true; }   // (told each time: a buffer's first making leaves the range standing, so a standing range does not mean one still to be sent)
+ 
+  FTRK.n++; FTRK.cnt.value=FTRK.n; FTRK.last=FTRK.t.value; if(M.count<FTRK.max) M.count=Math.min(FTRK.max,FTRK.n); }
+// a beast's feet: `ph` its share of the stride now, `was` a moment ago; each foot that came down between leaves its print where it stands
+function trackBeast(R,B,m,g,was,ph){ const K=TRKIND[R.kind]; if(!K) return; const cx=camera.position.x-m.x, cz=camera.position.z-m.z; if(cx*cx+cz*cz>FTRK.near*FTRK.near) return; const a=R.g.rotation.y, s=Math.sin(a), c=Math.cos(a), sz=B.size, go=gFr(ph-was); if(go>0.5) return;
+  for(let i=0;i<4;i++){ const f=g.feet[i], u=gFr(ph-g.o[i]); if(u>=go) continue; const x=f.x*sz, z=(f.z+f.S/2-u*g.lam)*sz-K[1]*0.5; trackPut(K[0],m.x+x*c+z*s,m.z-x*s+z*c,a+(i&1?-1:1)*(K[0]===4?0.1:0.04),K[1]*(i<2?0.94:1),i&1?-1:1,m.y); } }
+// people: a print every step, left and right of their line, as far apart as their stride goes at that pace
+const trkStep=v=>v<2.2?0.665:v<4.5?1.16:PRUN/2;
+function trackWalk(o,x,y,z,yaw,ok){ const T=o._trk||(o._trk={x,z,a:0,s:1,t:0}); const dx=x-T.x, dz=z-T.z, d=Math.hypot(dx,dz), now=FTRK.t.value, dt=now-T.t; T.x=x; T.z=z; T.t=now; if(!ok||d>2||dt<=0||d<1e-4) return; T.v=lerp(T.v||0,d/dt,Math.min(1,dt*8)); T.a+=d; const st=trkStep(T.v); if(T.a<st) return; T.a=T.a>st*2?0:T.a-st; T.s=-T.s; const h=Math.atan2(dx,dz), w=T.v>4.6?0.055:0.09; trackPut(4,x+Math.cos(h)*w*T.s,z-Math.sin(h)*w*T.s,h+T.s*0.1,0.3,T.s,y); }
+function tracksTick(dt){ if(!running||paused||!player){ return; } FTRK.t.value+=dt; FTRK.rain=weather&&(weather.kind==='rain'||weather.kind==='storm')?Math.min(1,weather.amt||0):0; const M=FTRK.mesh; if(M&&M.count&&FTRK.t.value-FTRK.last>44){ M.count=0; FTRK.n=0; FTRK.cnt.value=0; }
+  if(FTRK.off) return; const cx=camera.position.x, cz=camera.position.z, near=(x,z)=>Math.abs(x-cx)<20&&Math.abs(z-cz)<20;
+  trackWalk(player,player.x,player.y,player.z,0,player.alive&&!player.riding&&!player.swimming&&!player.gliding&&player.grounded!==false&&!player.inHouse&&!player.sit);
+  if(net&&net.avatars) for(const a of net.avatars) if(a.x!==undefined&&near(a.x,a.z)) trackWalk(a,a.x,a.y,a.z,0,!a.riding&&!a.swim&&!a.sit);
+  for(const m of mobs){ if(m.dead||m.hidden||!m.moving||!near(m.x,m.z)) continue; const k=m.kind; if(k==='villager'||k==='citizen'||k==='soldier'||k==='king') trackWalk(m,m.x,m.y,m.z,0,!m.pose&&!m.inHouse); } }

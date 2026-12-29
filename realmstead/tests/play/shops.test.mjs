@@ -80,15 +80,15 @@ test('every trade in every town has a counter to buy, each its own place, worth 
   near(r.v[2], 3.2 * Math.pow(r.v[0], 0.6), 0.01, 'a day’s takings'); near(r.v[3] / r.v[2], 1.8, 0.01, 'the second size'); near(r.v[4] / r.v[2], 3, 0.01, 'the third');
 });
 
-test('a stall for the pay of one job: L at its counter opens its ledger, Buy makes it yours; one shop is all a Stranger may hold', { timeout: 120000 }, async () => {
+test('a stall for the pay of one job: the guild of its town sells it, and its counter is yours; one shop is all a Stranger may hold', { timeout: 120000 }, async () => {
   const a = await ev(() => {
     if (!__get('shopList')) return { none: true };
-    __wipe(); __noon(); __step(0); const c = __town(), s = __E('shopList')(c).find(q => q.stall), w = __E('shopWorth')(s); window.__s = s; __coins(w - 1); __at(s);
-    const out = { w, acts: __acts() }; __key('KeyL'); __pump(2, 16.7);
-    out.open = !document.getElementById('shop').hidden; out.place = document.getElementById('place').hidden; out.text = document.getElementById('shop-body').innerText; const b = document.querySelector('#shop [data-shop="buy"]'); out.poor = b ? b.disabled : null;
-    __coins(w + 5); __E('renderShop(1)'); const b2 = document.querySelector('#shop [data-shop="buy"]'); out.rich = b2 ? b2.disabled : null; if (b2) b2.click(); __pump(2, 16.7);
-    out.coins = __coins(); out.mine = __E('shopsMine')(); out.rec = __rec(s.k); out.world = __E('SHOPS')[s.k]; out.k = s.k; out.after = document.getElementById('shop-body').innerText;
-    __key('KeyL'); out.shut = document.getElementById('shop').hidden; out.now = __acts();
+    __wipe(); __noon(); __step(0); const c = __town(), g = __E('guildAt')(c), body = document.getElementById('town-body'); __coins(0); __E('openTown')(c, 'guild'); const b0 = body.querySelector('[data-shopbuy]'), s = __E('shopBy')(b0.dataset.shopbuy), w = __E('shopWorth')(s); window.__s = s; __coins(w - 1);
+    document.getElementById('town').hidden = true; __at(s); const out = { w, stall: !!s.stall, near: Math.hypot(g.x - c.x, g.z - c.z) < 400, acts: __acts() }; __put(g.x + 0.5, g.z + 0.5); realmstead.player.y = g.y; __pump(2, 16.7); __key('KeyE'); __pump(2, 16.7);
+    out.open = !document.getElementById('town').hidden; const q = () => body.querySelector('[data-shopbuy="' + s.k + '"]'); out.text = q().innerText; out.poor = q().disabled;
+    __coins(w + 5); __E('renderTown')(); out.rich = q().disabled; q().click(); __pump(2, 16.7);
+    out.coins = __coins(); out.mine = __E('shopsMine')(); out.rec = __rec(s.k); out.world = __E('SHOPS')[s.k]; out.k = s.k;
+    __key('KeyE'); out.shut = document.getElementById('town').hidden; __at(s); out.now = __acts(); __key('KeyE'); out.books = !document.getElementById('shop').hidden; __key('KeyE'); out.books2 = !document.getElementById('shop').hidden;
     // a second is refused to a Stranger, open to a Hand
     const s2 = __E('shopList')(c).find(q => q.stall && q.k !== s.k); __coins(500); out.no = __E('shopBuy')(s2); out.n1 = __E('shopsMine')().length; __step(4); out.yes = __E('shopBuy')(s2); out.n2 = __E('shopsMine')().length; out.left = __coins(); out.w2 = __E('shopWorth')(s2);
     // each step holds more
@@ -97,20 +97,20 @@ test('a stall for the pay of one job: L at its counter opens its ledger, Buy mak
   });
   console.log(JSON.stringify(a).slice(0, 1600));
   assert.ok(!a.none, 'shops');
-  assert.ok(a.acts.some(x => x.key === 'E') && a.acts.some(x => x.key === 'G'), 'its trades as ever'); assert.ok(a.acts.some(x => x.key === 'L' && x.label.includes(String(a.w))), 'L with the price: ' + JSON.stringify(a.acts));
-  assert.ok(a.open && a.place, 'L opened the shop, not your place'); assert.equal(a.poor, true, 'a coin short'); assert.equal(a.rich, false);
+  assert.deepEqual(a.acts.filter(x => x.key && x.key !== 'P').map(x => x.key + ' ' + x.label), ['E Trade'], 'one line at a counter'); assert.ok(a.acts.filter(x => !x.key).length > 1, 'its trades behind it: ' + JSON.stringify(a.acts));
+  assert.ok(a.open && a.stall && a.text.includes(String(a.w)), 'the guild sells it, at its price: ' + a.text); assert.equal(a.poor, true, 'a coin short'); assert.equal(a.rich, false);
   assert.equal(a.coins, 5, 'paid'); assert.deepEqual(a.mine, [a.k]); assert.deepEqual(a.world, { o: 'player', lv: 1 }); assert.ok(a.rec && a.rec.t < 0.05, 'an empty till: ' + JSON.stringify(a.rec));
-  assert.ok(a.shut, 'L shuts it again'); assert.ok(a.now.some(x => x.key === 'E' && /till/i.test(x.label)), 'E is the till now: ' + JSON.stringify(a.now));
+  assert.ok(a.shut, 'E shuts it again'); assert.deepEqual([a.books, a.books2], [true, false], 'E opens and shuts its panel'); assert.ok(a.now.some(x => x.key === 'E' && /^Your shop/.test(x.label)) && a.now.some(x => /till/i.test(x.label)), 'yours, and its till behind the line: ' + JSON.stringify(a.now));
   assert.deepEqual([a.no, a.n1, a.yes, a.n2, a.left], [false, 1, true, 2, 500 - a.w2]);
   assert.deepEqual(a.lim, [1, 2, 3, 5, 8, 12, 20]);
 });
 
-test('the till fills with the day, stops when full, and E empties it into your purse', { timeout: 120000 }, async () => {
+test('the till fills with the day, stops when full, and E, 1 empties it into your purse', { timeout: 120000 }, async () => {
   const r = await ev(() => {
     if (!__get('shopList')) return { none: true };
     __wipe(); __noon(); __step(100); const s = __E('shopList')(__town()).find(q => q.stall); __coins(1000); __E('shopBuy')(s); const day = __E('shopTake')(s, 1), out = { day, cap: __E('shopCap')(s, 1) };
     __days(0.5); out.half = __rec(s.k).t; __days(0.5); out.one = __rec(s.k).t; __days(9); out.full = __rec(s.k).t;
-    __at(s); const e = __acts().find(a => a.key === 'E'); out.label = e && e.label; __coins(0); __key('KeyE'); out.coins = __coins(); out.left = __rec(s.k).t; const e2 = __acts().find(a => a.key === 'E'); out.empty = e2 && e2.ok;
+    __at(s); const e = __acts().find(a => /till/i.test(a.label)); out.label = e && e.label; __coins(0); __key('KeyE'); __key('Digit1'); __key('KeyE'); out.coins = __coins(); out.left = __rec(s.k).t; const e2 = __acts().find(a => /till/i.test(a.label)); out.empty = e2 && e2.ok;
     out.feed = [...document.querySelectorAll('#feed *')].map(x => x.textContent).join('|'); __step(null); return out;
   });
   console.log(JSON.stringify(r));
@@ -124,7 +124,7 @@ test('stock from your own farms sells there at twice its worth, on top of the sh
     if (!__get('shopList')) return { none: true };
     __wipe(); __noon(); __step(100); const s = __shops(q => q.kind === 'baker' && !q.stall)[0]; __coins(9999); __E('shopBuy')(s); const day = __E('shopTake')(s, 1), inv = __E('inv'), out = { day, goods: __E('SHOP_GOODS').baker };
     for (const k in inv) if (typeof inv[k] === 'number' && k !== 'coins') inv[k] = 0;
-    __at(s); const none = __acts().find(a => a.key === 'G'); out.none = none && none.ok; inv.flour = 25; const g = __acts().find(a => a.key === 'G'); out.label = g && g.label; __key('KeyG'); out.left = inv.flour; out.st = __rec(s.k).st;
+    __at(s); const none = __acts().find(a => /^. ?It sells/u.test(a.label)); out.none = none && none.ok; inv.flour = 25; const g = __acts().find(a => /Stock it/.test(a.label)); out.label = g && g.label; __key('KeyE'); __key('Digit2'); __key('KeyE'); out.left = inv.flour; out.st = __rec(s.k).st;
     __days(0.5); const q = __rec(s.k); out.t = q.t; out.sold = 20 - q.st.flour; out.each = 2 * __E('VALUE').flour;
     __days(8); const z = __rec(s.k); out.z = z; out.cap = __E('shopCap')(s, 1); __step(null); return out;
   });
@@ -191,7 +191,7 @@ test('each size is seen from the street: your colours, an awning, a gilded sign 
     if (!__get('shopList')) return { none: true };
     __wipe(); __noon(); __step(100); const out = {}, M = __E('SHOPM');
     for (const stall of [true, false]) { const s = __shops(q => stall ? q.stall : q.kind === 'baker' && !q.stall)[0], L = []; __coins(9999); __put(s.cx + 12, s.cz + 12); __E('shopBuy')(s);
-      for (let lv = 1; lv <= 3; lv++) { if (lv > 1) __E('shopGrow')(s); for (let i = 0; i < 6; i++) __E('shopTick(9)'); const m = M.get(s.k); m.g.updateMatrixWorld(true); const g = m.g.children.find(o => o.geometry) || m.g, b = new THREE.Box3().setFromObject(m.g); L.push({ n: g.geometry.attributes.position.count, top: +(b.max.y - s.y).toFixed(2), low: +(b.min.y - s.y).toFixed(2), flags: m.fl.length, shown: !!m.g.parent }); }
+      for (let lv = 1; lv <= 3; lv++) { if (lv > 1) __E('shopGrow')(s); for (let i = 0; i < 6; i++) __E('shopTick(9)'); const m = M.get(s.k); m.g.updateMatrixWorld(true); const g = m.g.geometry ? m.g : m.g.children.find(o => o.geometry), b = new THREE.Box3().setFromObject(m.g); L.push({ n: g.geometry.attributes.position.count, top: +(b.max.y - s.y).toFixed(2), low: +(b.min.y - s.y).toFixed(2), flags: m.fl.length, shown: !!m.g.parent }); }
       out[stall ? 'stall' : 'shop'] = L; __E('colony').shops[s.k].t = 0; __E('shopTick(9)'); const c0 = __E('SHOPR').coins; __E('colony').shops[s.k].t = __E('shopCap')(s, 3) * 0.7; __E('shopTick(9)'); out[stall ? 'coinS' : 'coinH'] = [c0, __E('SHOPR').coins];
       __put(s.cx + 200, s.cz); __E('shopTick(9)'); out[stall ? 'farS' : 'farH'] = M.has(s.k) && !!M.get(s.k).g.parent; __wipe(); __E('shopTick(9)'); }
     out.left = M.size; __step(null); return out;
@@ -237,10 +237,10 @@ test('the path asks for a stall once you have been paid, and shows the way to on
   const r = await ev(() => {
     if (!__get('shopList')) return { none: true };
     __wipe(); const C = __E('CHAPTERS').find(c => c.n === 'The open road'), i = C.g.findIndex(g => g.id === 'stall'), g = C.g[i]; if (!g) return { goal: false }; const out = { after: C.g[i - 1].id, t: typeof g.t === 'function' ? g.t() : g.t, need: g.need(), ok0: !!g.ok(), at: g.at() };
-    const s = __shops(q => q.stall && Math.hypot(q.cx - out.at.x, q.cz - out.at.z) < 3)[0]; out.stall = !!s; out.w = s && __E('shopWorth')(s); __coins(999); if (s) __E('shopBuy')(s); out.ok1 = !!g.ok(); __wipe(); return out;
+    const s = __E('stallNear')(); __put(s.c.anchor.x, s.c.anchor.z); out.at = g.at(); const gd = __E('guildAt')(s.c); out.stall = Math.hypot(gd.x - out.at.x, gd.z - out.at.z) < 3; out.w = s && __E('shopWorth')(s); __coins(999); if (s) __E('shopBuy')(s); out.ok1 = !!g.ok(); __wipe(); return out;
   });
   console.log(JSON.stringify(r));
-  assert.ok(!r.none, 'shops'); assert.notEqual(r.goal, false, 'the goal'); assert.equal(r.after, 'paid'); assert.equal(r.ok0, false); assert.ok(r.stall, 'the way leads to a stall'); assert.deepEqual(r.need, { coins: r.w }); assert.equal(r.ok1, true);
+  assert.ok(!r.none, 'shops'); assert.notEqual(r.goal, false, 'the goal'); assert.equal(r.after, 'paid'); assert.equal(r.ok0, false); assert.ok(r.stall, 'in its town the way leads to the guild, where it is sold'); assert.deepEqual(r.need, { coins: r.w }); assert.equal(r.ok1, true);
   assert.deepEqual(errors, [], 'no errors on the page');
 });
 
