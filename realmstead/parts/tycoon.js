@@ -129,8 +129,8 @@ function tyGo(m,dt){
   const u=s.ur|0, talk=u===3||u===2&&i>=Math.floor(W.length/2), away=talk||tyResting(m.fac)||tyOff(s,i);
   if(!talk) m.tq=null;
   if(!away){ m.tact=0; m.tat=null; if(m.sh){ m.duty=(m.duty||0)+dt; if(m.working||m.duty>60){ m.sh=0; m.duty=0; } }
-    // slow at it: they stand a while with their arms folded
-    if(u&&m.working|0||m.idl>0){ m.idl=(m.idl===undefined?-6-((m.id||0)%5)*2:m.idl)+(m.idl>0?-dt:dt); if(m.idl>0){ m.working=false; m.moving=false; m.sh=1; m.duty=0; m.tact=2; if(m.idl<0.05) m.idl=-14; return true; } if(m.idl>-0.05) m.idl=9; }
+    // slow at it: by turns they stand nine seconds of twenty-three with their arms folded, never all of them at once
+    if(u&&m.working||m.idl>=14){ m.idl=((m.idl===undefined?i*23/W.length:m.idl)+dt)%23; if(m.idl>=14){ m.working=false; m.moving=false; m.sh=1; m.duty=0; m.tact=2; return true; } } else if(!u) m.idl=undefined;
     return false; }
   if(m.tree) woodDrop(m); m.wback=false; m.working=false; m.sh=1; m.duty=0; m.idl=undefined;
   if(tyTo(m,talk?tySpot(m):tyRest(m,s,i),talk?2.6:1.9,dt)) m.tact=talk?((m.id||0)+Math.floor(simT/7))%3===0?2:1:[0,1,2][(m.id||0)%3];
@@ -189,7 +189,7 @@ function tyYard(dt){ if((TYR.yt=(TYR.yt||0)-dt)>0) return; TYR.yt=0.25; const n=
 function tyDress(s,K){
   s.dress=null; if(!s.iv||!TY.SITES.has(s.type)) return; const v=tyIv(s), D=[], n0=K.cols.length, b=BSIZE[s.type], hx=b[0]/2, hz=b[1]/2, ry=s.ry; const inFrame=(x,z)=>rotL(0,0,-ry,x-s.x,z-s.z);
   const boxes=K.cols.map(c=>{ const p=inFrame(c.x,c.z), a=c.rot-ry, ca=Math.abs(Math.cos(a)), sa=Math.abs(Math.sin(a)); return [p[0],p[1],ca*c.hx+sa*c.hz,sa*c.hx+ca*c.hz]; });
-  for(const h of K.mini.houses){ const D0=houseDoor(h)||{dx:0}, p=rotL(h.x,h.z,h.ry,D0.dx,h.d/2+1.3), q=inFrame(p[0],p[1]); boxes.push([q[0],q[1],1.1,1.4]); }
+  for(const h of K.mini.houses){ const D0=houseDoor(h)||{dx:0}, p=rotL(h.x,h.z,h.ry,D0.dx,h.d/2+1.3), q=inFrame(p[0],p[1]); boxes.push([q[0],q[1],1.1,1.4]); const c=inFrame(h.x,h.z), a=h.ry-ry, ca=Math.abs(Math.cos(a)), sa=Math.abs(Math.sin(a)); boxes.push([c[0],c[1],ca*h.w/2+sa*h.d/2,sa*h.w/2+ca*h.d/2]); }   // (a little house by it: its floor, and the way to its door)
   for(const o of K.mini.outsk) if(o._go){ const p=inFrame(o.x,o.z); boxes.push([p[0],p[1],0.8,0.8]); } for(const o of K.mini.stalls){ const p=inFrame(o.x,o.z); boxes.push([p[0],p[1]+1.1,1.3,1.6]); }
   if(s.type==='pasture') boxes.push([0,0,pastureR(s)+0.4,pastureR(s)+0.4]); if(s.type==='farm') boxes.push([0,0,hx,hz],[0,hz,1.5,2.4]);   // (its rails, and the way in at its gateway)
   if(s.type==='mine'&&s.adit) boxes.push([0,1,1.5,6.5]);

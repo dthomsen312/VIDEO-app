@@ -43,6 +43,8 @@ r("  musInit(); if(!MUS.g||!MUS.on||!sndOn()) return;\n", "  musInit(); if(!MUS.
 
 # (a yard makes room for what is put up by it)
 r("  doorsTick(dt); moraleTick(dt); workTick(dt);", "  doorsTick(dt); tyYard(dt); moraleTick(dt); workTick(dt);")
+# (every worker has a place of their own: the fourth to sixth stand between the first three, not in them)
+r("  const a0=idx*2.1+0.8, r0=s.type==='farm'?2.2:3.4,", "  const a0=idx*2.1+0.8+(idx>2?1.05:0), r0=s.type==='farm'?2.2:3.4,")
 # (a lantern on a post may point another way)
 r("    lamp(x,z,y){ HGLOW=glow; doorLamp(TRS(0,(y||0),0,0,1,1,1),put,x,z); HGLOW=null; },", "    lamp(x,z,y,r){ HGLOW=glow; if(r) doorLamp(TRS(x,(y||0),z,r,1,1,1),put,0,0); else doorLamp(TRS(0,(y||0),0,0,1,1,1),put,x,z); HGLOW=null; },")
 # (what a site's cart carries is what the site makes)

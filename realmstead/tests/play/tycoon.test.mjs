@@ -168,11 +168,13 @@ test('a feast stands in the square: tables, benches, food and lights, people sit
 });
 
 test('they go home when their hours are done, and the second shift comes on at night; a day gives what it said all the same', { timeout: 200000 }, async () => {
-  const r = await ev(() => { const E = __E, s = __S.mine, o = {}, inv = E('inv'); E('facById')[realmstead.player.fac].cu = undefined; __fed(); __mood(62); s.iv = { t: 0, c: 0, h: 1, f: 0 }; E('tyHours')(s, 1); __alone(s); const L = __crew(s, 6); const busy = () => L.map(m => m.working ? 1 : 0).join('');
-    __at(12); __play(3, __fed); o.noon = busy(); __at(23); __play(25, __fed); o.night = busy(); E('tyHours')(s, 3); __play(25, __fed); o.all = busy(); E('tyHours')(s, 1); o.say = E('tyDay')(s).stone;
-    __at(6); __play(1, __fed); s.acc = null; const a = inv.stone || 0; for (let i = 0; i < 25; i++) { E('time=(lastEcon+1.5)*0.04'); __play(0.4, () => { __fed(); s.ur = undefined; }); }   // (nobody restless meanwhile: they have no houses here)
+  const r = await ev(() => { const E = __E, s = __S.mine, o = {}, inv = E('inv'); E('facById')[realmstead.player.fac].cu = undefined; __fed(); __mood(62); s.iv = { t: 0, c: 0, h: 1, f: 0 }; E('tyHours')(s, 1); __alone(s); const L = __crew(s, 6); const away = () => { for (const m of E('mobs')) if (m.kind !== 'villager' && !m.dead && m.fac !== s.fac) { m.dead = true; if (m.rig) realmstead.scene.remove(m.rig.g); } }, calm = () => { __fed(); away(); s.ur = undefined; };   // (nobody restless meanwhile: they have no houses here; and nothing to run from)
+    const busy = () => { const n = L.map(() => 0); for (let k = 0; k < 10; k++) { __play(1, calm); L.forEach((m, i) => { if (m.working) n[i]++; }); } return n.map(q => q > 5 ? 1 : 0).join(''); };   // who is at it, over ten seconds: they change places now and then
+    __at(12); __play(16, calm); o.noon = busy(); __at(23); __play(16, calm); o.night = busy(); E('tyHours')(s, 3); __play(16, calm); o.all = busy(); const at = L.map((m, i) => E('workSpot')(s, i, m)); o.apart = Math.min(...at.flatMap((a, i) => at.slice(i + 1).map(q => Math.hypot(a.x - q.x, a.z - q.z))));
+    o.slow = []; for (let k = 0; k < 40; k++) { __play(1, () => { __fed(); away(); s.ur = 1; }); if (k > 15) o.slow.push(L.filter(m => m.working).length); } s.ur = undefined; E('tyHours')(s, 1); o.say = E('tyDay')(s).stone;
+    __at(6); __play(1, __fed); s.acc = null; const a = inv.stone || 0; for (let i = 0; i < 25; i++) { E('time=(lastEcon+1.5)*0.04'); __play(0.4, calm); }
     o.got = (inv.stone || 0) - a; s.iv = undefined; __alone(); return o; });
-  assert.equal(r.noon, '111000', 'at noon the first shift: ' + J(r)); assert.equal(r.night, '000111', 'at night the second'); assert.equal(r.all, '111111', 'day and night: all'); assert.ok(Math.abs(r.got - r.say) <= r.say * 0.1, 'a day said ' + r.say + ' and gave ' + r.got);
+  assert.equal(r.noon, '111000', 'at noon the first shift: ' + J(r)); assert.equal(r.night, '000111', 'at night the second'); assert.equal(r.all, '111111', 'day and night: all'); assert.ok(r.apart > 1.4, 'each has a place of their own: ' + r.apart); const slow = r.slow.reduce((a, q) => a + q, 0) / r.slow.length; assert.ok(Math.min(...r.slow) >= 1 && slow > 2 && slow < 5, 'restless they are slow, some at it and some standing, never all standing: ' + J(r.slow)); assert.ok(Math.abs(r.got - r.say) <= r.say * 0.1, 'a day said ' + r.say + ' and gave ' + r.got);
 });
 
 test('the market sells what the stores hold too much of, for coins, once it has stalls; what you need is left', { timeout: 60000 }, async () => {
@@ -198,10 +200,10 @@ test('what is invested stands at the site: a cart, tools, lamps, a bell, clear o
 test('nothing at the tables or at a site with everything in it goes through anything else, and you can walk up to it all', { timeout: 300000 }, async () => {
   const kinds = ['lumber', 'mine', 'claypit', 'icecut', 'farm', 'pasture', 'sawmill', 'windmill', 'kiln', 'forge', 'bakery', 'market'], iv = { t: 5, c: 3, h: 1, f: 1 };
   const { page: p, browser: b, errors: e } = await openBuilt({ list: [...kinds.map(k => [k, k, { iv }]), ['feast', 'feast', {}], ['feast2', 'feast', { lvl: 2 }]], lot: 34, nx: 4, nz: 4 });
-  try { const r = await p.evaluate(() => { const B = __B, E = __E, out = { far: [], dressed: 0 }, c = B.cuts(), q = B.plain(); for (const k in B.s) { const s = B.s[k], L = (s.dress || []).map(d => [d.k, d.x, d.z]); out.dressed += L.length;
+  try { const r = await p.evaluate(() => { const B = __B, E = __E, out = { far: [], room: [], dressed: 0 }, c = B.cuts(), q = B.plain(); for (const k in B.s) { const s = B.s[k], L = (s.dress || []).map(d => [d.k, d.x, d.z]); out.dressed += L.length; for (const d of s.dress || []) { const q = B.at(s, d.x, d.z); for (const h of s.mini && s.mini.houses || []) if (E('insideBox')(q[0], q[1], h.x, h.z, h.ry, h.w / 2, h.d / 2)) out.room.push(k + ' ' + d.k); }
       for (const t of s.type === 'feast' ? s.stations : []) { const n = Math.cos(s.ry || 0), m = Math.sin(s.ry || 0), dx = t.x - s.x, dz = t.z - s.z; L.push([t.kind, dx * n - dz * m, dx * m + dz * n]); }
       if (!L.length) continue; const w = B.walk(s, [0, (s.type === 'feast' ? 6.5 : 13)], 15, 0.3); for (const [n, x, z] of L) { const d = w.to(x, z); if (d > (n === 'seat' ? 0.9 : 2.1)) out.far.push(k + ' ' + n + ' ' + d); } } return Object.assign(out, { cuts: c.out, n: c.n, plain: q.out }); });
-    assert.ok(r.dressed >= 90 && r.n.things > 100, J([r.dressed, r.n])); assert.deepEqual([r.cuts, r.plain, r.far], [[], {}, []], 'cuts, plain shapes, what cannot be reached'); assert.deepEqual(e, []); } finally { await b.close(); }
+    assert.ok(r.dressed >= 90 && r.n.things > 100, J([r.dressed, r.n])); assert.deepEqual([r.cuts, r.plain, r.far, r.room], [[], {}, [], []], 'cuts, plain shapes, what cannot be reached, what stands in a room'); assert.deepEqual(e, []); } finally { await b.close(); }
 });
 
 test('sites close together keep out of each other\'s yards, and of trees; a building put up on a yard moves it aside', { timeout: 300000 }, async () => {
