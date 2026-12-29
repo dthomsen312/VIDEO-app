@@ -119,6 +119,8 @@ function castleHold(Q){
   Q.pillars=castlePillars(Q); for(const p of Q.pillars) boxes.push({x:p.x,z:p.z,hx:p.r,hz:p.r,post:true,pr:p.r,lo:p.y0-0.3,hi:p.y1});
   // and the hearths stand out from the walls
   { const F=castleFit(Q); for(const id in F) for(const h of F[id].hearths){ const w=h.w/2+0.3, a=h.at, b=h.at+h.sg*h.d; h.ax==='x'?box(Math.min(a,b),Math.max(a,b),h.u-w,h.u+w,h.y-0.3,h.y+2.6):box(h.u-w,h.u+w,Math.min(a,b),Math.max(a,b),h.y-0.3,h.y+2.6); } }
+  // furniture: what stands along the walls square to them, tables, casks and stools round
+  { const L=castleLay(Q); for(const id in L) for(const p of L[id]){ if(p.no||p.h<0.3) continue; const o={lo:p.y-0.1,hi:p.y+p.h}, sq=Math.abs(Math.sin(p.ry*2))<0.02; if(p.k==='round'||p.k==='stool'||p.k==='barrel'||p.k==='vat'||(!sq&&p.k==='chair')){ const q=p.w/2-0.02; boxes.push(Object.assign({x:p.x,z:p.z,hx:q,hz:q,post:true,pr:q},o)); } else if(sq){ const c=Math.abs(Math.sin(p.ry))>0.5; boxes.push(Object.assign({x:p.x,z:p.z,hx:(c?p.d:p.w)/2,hz:(c?p.w:p.d)/2},o)); } else boxes.push(Object.assign({x:p.x,z:p.z,hx:p.w/2,hz:p.d/2,rot:p.ry},o)); } }
   return {boxes,floors,ramps}; }
 // how far round a tower's last stair winds, from the wall walk to its top: as steep as the others
 const castleSpire=(t,rise)=>rise*1.12/(t.ri-t.sw/2);
@@ -135,6 +137,7 @@ function castleKeep(Q,hold){ const R=Q.rooms, Y0=Q.Y0, D=castleDais(Q), h=R.hall
   st.push({kind:'warmap',x:(w.x0+w.x1)/2,z:(w.z0+w.z1)/2+1.35,y:w.y0},{kind:'altar',x:(ch.x0+ch.x1)/2,z:ch.z0+3.3,y:ch.y0});
   for(let i=0;i<5;i++){ const c=R['cell'+i], up=i<3, z=up?ga.z0+0.45:ga.z1-0.45; st.push({kind:'cell',cell:i,x:(c.x0+c.x1)/2,z,y:0.15,pdz:(c.z0+c.z1)/2-z}); }
   st.push({kind:'jail',x:ga.x1-0.9,z:(ga.z0+ga.z1)/2,y:0.15});
+  { const L=castleLay(Q); for(const id in L) for(const p of L[id]) if((p.k==='chair'||p.k==='settle'||p.k==='stool')&&!p.no&&R[id]&&!R[id].cell) st.push({kind:'seat',x:p.x+(p.k==='settle'?0:Math.sin(p.ry)*0.04),z:p.z+(p.k==='settle'?0:Math.cos(p.ry)*0.04),y:p.y,face:p.ry}); }
   // the king stands before his throne; the feast is at the high table's end of the long tables; in the hall there is no wing to go to
   return {torches:[],floors:hold.floors,ramps:hold.ramps,rooms:Object.values(R).filter(r=>!r.out),stations:st,throne:{x:0,z:zb+2.5},feast:{x:Math.min(1.5,Q.Xh*0.2),z:zb+D.d+2.6},bed:{x:(bed.x0+bed.x1)/2,z:(bed.z0+bed.z1)/2,y:bed.y0},
     route:[{x:0,z:Q.SF+1.6},{x:0,z:Q.TF-1.2},{x:0,z:Q.Z1+1.4},{x:0,z:Q.Z1-Q.to-1.4}],wingDoor:{x:1e6,z:0},K:Q.K,Y0,z:Q.rooms.wellC.z0+(Q.rooms.wellC.z1-Q.rooms.wellC.z0)/2,inner:Q.Xh}; }

@@ -1,8 +1,8 @@
 # edits186 (the owner, 29 December: "I like how big the castle is but the layout should be planned and modeled and walkable throughout the entire
 # thing, the spaces should be connected by rooms and hallways and walkways and ways to walk down the stairs you came up on in the tower.")
 # A capital's castle is one building worked out from one plan (parts/castle.js): what holds you (castle2.js), its outside (castle3.js), its rooms
-# (castle4.js) and how it is drawn and lived in (castle5.js). Worlds from version 23 on have it; older ones keep the castle they were built with.
-r("function castleParts(H,fc,tier,style){\n",rd('castle.js')+rd('castle2.js')+rd('castle3.js')+rd('castle4.js')+"function castleParts(H,fc,tier,style){\n")
+# (castle4.js), what stands in them (castle6.js) and how it is drawn and lived in (castle5.js). Worlds from version 23 on have it; older ones keep the castle they were built with.
+r("function castleParts(H,fc,tier,style){\n",rd('castle.js')+rd('castle2.js')+rd('castle3.js')+rd('castle4.js')+rd('castle6.js')+"function castleParts(H,fc,tier,style){\n")
 # what holds you: stairs that wind, round walls; boxes that lie square to the world filed by their own size
 r("function rampOne(e,ey,r){\n","function rampOne(e,ey,r){\n  if(r.coil) return coilOne(e,ey,r);\n")
 r("  for(const w of s.cols||[]){ const b=(w.br||3)+0.2; add(w,'c',w.x-b,w.x+b,w.z-b,w.z+b); }\n","  for(const w of s.cols||[]){ const b=(w.br||3)+0.2, bx=w.ax?w.hx+1:b, bz=w.ax?w.hz+1:b; add(w,'c',w.x-bx,w.x+bx,w.z-bz,w.z+bz); }\n")
@@ -21,3 +21,26 @@ r("  c.court=c.castle?{x,z:z+c.castle-4.5}:null; }","  c.court=c.castle?{x,z:z+(
 r("  player.inKeep=null; for(const t of towers){ if(!t.rooms) continue;","  player.inKeep=null; for(const t of towers){ if(t.plan&&Math.abs(px-t.x)<t.plan.H+9&&Math.abs(pz-t.z)<t.plan.H+9){ const q=castleRoomAt(t.plan,px-t.x,py-t.y,pz-t.z,0.8); if(q){ player.inKeep=castleIn(t,q); player.indoors=true; break; } } if(!t.rooms) continue;")
 # how it is drawn: its rooms made near you and shown while the camera sees into them (castle5.js stands after the windows and the furniture it goes with)
 r("function furnTick(dt){\n  hearthFires(dt);",rd('castle5.js')+"function furnTick(dt){\n  castleTick(dt); hearthFires(dt);")
+r("  const late=goodsTick(P);\n","  const late=goodsTick(P); casGoods(P,late);\n")
+r("N.sort(winNear); let k=0; const v=WINL.v;","N.sort(winNear); let k=casRows(); const v=WINL.v;")
+r("&&r>-0.1&&r<B.w){ float f=roomFloor(r); return vec2(1.0,","&&r>-0.1&&r<B.w){ if(uRoomC[i].w>0.0) return vec2(1.0,uRoomC[i].w*(0.95+0.3*n.y)); float f=roomFloor(r); return vec2(1.0,")
+r("q[4]=player&&player.inHouse?1:0;","q[4]=player&&(player.inHouse||(player.inKeep&&player.inKeep.q))?1:0;")
+# its doors are the game's own (parts/doors.js)
+r("G=HOUSE_G-0.13; if(!D) return L;","G=HOUSE_G-0.13; if(k==='castle') return [h.W]; if(!D) return L;")
+r("for(const b of HW||houseWalls(h)){ if(off(","for(const b of HW||(h.kind==='castle'?[]:houseWalls(h))){ if(off(")
+r("  const HW=houseWalls(h); for(const W of doorWays(h)){","  const HW=h.kind==='castle'?[]:houseWalls(h); for(const W of doorWays(h)){")
+r("d.col=[c.r,c.g,c.b]; L.push(d); }\n  return L; }","d.col=[c.r,c.g,c.b]; if(h.src) h.src.door=d; L.push(d); }\n  return L; }")
+r("function doorHours(d){ const h=d.h,","function doorHours(d){ if(d.h.kind==='castle') return casHours(d); const h=d.h,")
+r("else if(k==='far') g=doorPlain();","else if(k==='far') g=doorPlain(); else if(k==='bar') g=casBars();")
+r("const doorKey=(d,i)=>d.arch?","const doorKey=(d,i)=>d.W.key?(d.leaf.length>1?d.W.key+i:d.W.key):d.arch?")
+r("k0:4,k1:4,far:460};","k0:4,k1:4,far:460,bar:14};")
+r("doorM(d,i,d.a,_dm); m.instanceMatrix.array.set(_dm.elements,n*16);","doorM(d,i,d.a,_dm); if(k==='far'&&d.W.key) casFar(d,i,_dm); m.instanceMatrix.array.set(_dm.elements,n*16);")
+r("if(d.arch){ N.push(d); continue; }","if(d.arch||d.W.key==='bar'){ N.push(d); continue; }")
+r("for(const h of builtHomes(C.x,C.z,120)) H(h);\n","for(const h of builtHomes(C.x,C.z,120)) H(h); for(const h of castleDoorsNear(C.x,C.y,C.z,75,22,true)) H(h);\n")
+r("for(const h of builtHomes(P.x,P.z,30)) H(h); for(const d of O)","for(const h of builtHomes(P.x,P.z,30)) H(h); for(const h of castleDoorsNear(P.x,P.y,P.z,40,7)) H(h); for(const d of O)")
+r("for(const h of T.concat(builtHomes(x,z,2)))","for(const h of T.concat(builtHomes(x,z,2),castleDoorsNear(x,0,z,2,1e9)))")
+# the ruler stands on the dais, not in it
+r("  if(m.inKeep) m.lift=c.keepY+(Math.hypot","  if(m.inKeep) m.lift=c.t&&c.t.plan?casLift(c,m):c.keepY+(Math.hypot")
+# near a castle the box the sun's shadows are cast in stands as high as you do
+r("  if(shFrame) sun.position.set(focusX+lightDir.x*330,Math.max(sunUp?64:110,lightDir.y*285),focusZ+lightDir.z*330+30);","  if(shFrame) sun.position.set(focusX+lightDir.x*330,casRise()+Math.max(sunUp?64:110,lightDir.y*285),focusZ+lightDir.z*330+30);")
+r("  if(shFrame){ sun.target.position.set(focusX,0,focusZ);","  if(shFrame){ sun.target.position.set(focusX,casRise(),focusZ);")
