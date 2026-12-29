@@ -2106,3 +2106,9 @@ of the code you are about to touch; add one for each new edits file.
   behind it (`lowrKept`). *The goal* asks for 200 power at most (`GOAL_TOP`: "Grow your realm" where no rival is that small) and shows in three small signs what makes a realm strong (`POWER_OF`, `how` on a goal). *What one invests counts*:
   `realmPower` adds 2 for each level of a work site's tools, carts, shift and foreman. Realms somebody rules are no longer raised for nothing each dawn (`realmsGrow`). Two climbs since: past the goal at minute 33 and 43, every goal of
   the path done by minute 38 and 47. `tests/climb/bot.js` gathers again when it stands before a building short of its price.
+- **edits200** (`parts/tools.js`) *What people work with stands where they left it.* Brooms and boots by doors, spade, fork, rake and scythe leant on free stretches of wall with a bucket or a basket of vegetables at their feet, the same on
+  sheds, spades and forks stuck in the ground at a garden bed's end, barrows, baskets of what grows in the bed, buckets by water butts and troughs, a grindstone at the shops that cut (carpenter, cooper, butcher). Pieces drawn as furniture
+  is (`furnAdd`), a set to each spot: `tlHome(c,h)` a home's, `tlOut(c,o)` a yard piece's, worked out from the place's own dice (`furnDice`) when you come near, a few at a time (`tlNear`, called by `goodsTick`); nothing is saved or sent, and
+  `outsk`, which saved worlds compare, is left as it is. A spot is a frame `{x,y,z,ry}`, z out from the wall. A leaning tool is laid by its own points, not by its box (`tlReach`): foot on the ground, head at the wall; a stuck one by its
+  foot. Nothing stands before a door or a window, on paving that is a street, or where something holds a body (`tlFree`, which leaves the tools' own bumps out, so that what stands where does not hang on where you came from).
+  Barrow and grindstone hold you (`tlHold`, with the fittings' mark `fx`).

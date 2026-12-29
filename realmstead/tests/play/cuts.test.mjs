@@ -100,10 +100,11 @@ test('a corner has one post, square with the walls; shutters, sills and flower b
   assert.equal(wrong.length, 0, wrong.map(w => w[0] + ' ' + some(w[1], 6)).join('\n')); assert.ok(r.nb > 10, r.nb + ' banners');
 });
 
+// (the straws of two haystacks side by side may touch: under 3 cm)
 test('no two things in the world pass through each other, but where they are joined', { timeout: 300000 }, async () => {
   const r = await page.evaluate(() => {
     const CW = __CW, joined = new Set(['quay|quay', 'bridge|quay', 'quay|wgate', 'fence|fence', 'gwall|gwall', 'tilt|tilt']), L = CW.world(), bad = [], kinds = {}; let n = 0;
-    for (const w of L) { const k = [w.A.k === 'out' ? w.A.n : w.A.k, w.B.k === 'out' ? w.B.n : w.B.k].sort().join('|'); if (joined.has(k) || k === 'wall|wgate') { n++; continue; } kinds[k] = (kinds[k] || 0) + 1; bad.push([w.r.len, CW.say(w)]); }
+    for (const w of L) { const k = [w.A.k === 'out' ? w.A.n : w.A.k, w.B.k === 'out' ? w.B.n : w.B.k].sort().join('|'); if (joined.has(k) || k === 'wall|wgate' || k === 'hay|hay' && w.r.len < 0.03) { n++; continue; } kinds[k] = (kinds[k] || 0) + 1; bad.push([w.r.len, CW.say(w)]); }
     return { n, kinds, bad: bad.sort((a, b) => b[0] - a[0]).map(b => b[1]) }; });
   assert.equal(r.bad.length, 0, JSON.stringify(r.kinds) + ' (' + r.n + ' joints left out) ' + some(r.bad, 20));
 });

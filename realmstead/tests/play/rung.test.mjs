@@ -70,11 +70,11 @@ test('the weakest of the realms waits for a ruler who is still behind it, and gr
 test('no other realm of the game takes its capital while a ruler is still behind it; with the ruler past it, war takes its course', { timeout: 240000 }, async () => {
   const r = await ev(() => {
     const R = realmstead, V = __V, E = __E, W = V.weak(), c = V.cap(W), lent = [];
-    for (const t of R.towers) if (t.fac === W.id && t !== c) { lent.push([t, t.fac]); t.fac = null; }
+    const only = () => { for (const t of R.towers) if (t.fac === W.id && t !== c) { lent.push([t, t.fac]); t.fac = null; } }; only();   // (it may found another fire meanwhile, and armies take the nearer one)
     V.set(W, 160); window.__army = E('raiseArmy'); const seen = window.__seen = []; E('raiseArmy=function(fac,from,to){ window.__seen.push([fac,to&&to.id]); return null; }');
-    const war = n => { seen.length = 0; for (let i = 0; i < n; i++) { for (const f of V.all()) if (f !== W) { f.garrison = 220; f.hungry = false; for (const g of V.all()) if (g !== f && g !== W) E('setWar')(f.id, g.id, false); E('setWar')(f.id, W.id, true); f.stock = Object.assign(f.stock || {}, { grain: 500 }); } c.guard = 0; W.garrison = 0; E('econTick')(); } return seen.filter(q => q[1] === c.id).length; };
+    const war = n => { seen.length = 0; for (let i = 0; i < n; i++) { for (const f of V.all()) if (f !== W) { f.garrison = 220; f.hungry = false; for (const g of V.all()) if (g !== f && g !== W) E('setWar')(f.id, g.id, false); E('setWar')(f.id, W.id, true); f.stock = Object.assign(f.stock || {}, { grain: 500 }); } only(); c.guard = 0; W.garrison = 0; E('econTick')(); } return seen.filter(q => q[1] === c.id).length; };
     const out = { near: Math.min(...R.towers.filter(t => t.fac && t.fac !== W.id && t.fac !== R.player.fac).map(t => Math.round(Math.hypot(t.x - c.x, t.z - c.z)))) };
-    out.behind = war(60); out.mine = V.men(V.pow(W) + 60); out.ahead = war(60); V.unmen();
+    out.behind = war(300); out.mine = V.men(V.pow(W) + 60); out.ahead = 0; for (let k = 0; k < 40 && !out.ahead; k++) out.ahead = war(60); V.unmen();   // (whether one marches is a matter of chance each round)
     E('raiseArmy=window.__army'); for (const [t, f] of lent) t.fac = f; for (const f of V.all()) for (const g of V.all()) if (g !== f) E('setWar')(f.id, g.id, false); return out;
   });
   assert.equal(r.behind, 0, 'armies sent at the capital of the weakest realm while a ruler is behind it');

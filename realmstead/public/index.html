@@ -6224,9 +6224,13 @@ const facUnits=fid=>mobs.filter(m=>m.kind==='soldier'&&m.fac===fid&&!m.dead);
 // in a shared world the host reckons it (it knows every soldier) and everyone sees the same figures ----
 function realmPower(f){ if(!f||f.fallen||f.id==='outlaws') return 0; let p=0;
   for(const t of towers) if(t.fac===f.id) p+=(t.tier+1)*(t.isCapital?12:6)+(t.city&&t.city.houses?Math.round(t.city.houses.length*0.6):0);
-  for(const s of structs) if(s.fac===f.id&&s.type!=='tower') p+=s.type==='barracks'?12:WORK_IDS.has(s.type)?5:2;
+  for(const s of structs) if(s.fac===f.id&&s.type!=='tower'){ p+=s.type==='barracks'?12:WORK_IDS.has(s.type)?5:2; const v=s.iv; if(v) p+=2*((v.t|0)+(v.c|0)+(v.h|0)+(v.f|0)); }
   for(const m of mobs) if(m.kind==='soldier'&&m.fac===f.id&&!m.dead) p+=2;
   return Math.round(p); }
+// the lowest rung: the weakest of the game's own realms (f, its power lo) and the smallest realm somebody rules (hu, 0 with none), looked at as the realms' affairs are gone through
+const LOWR={f:null,lo:0,hu:0};
+function lowrLook(){ let lo=1e9, hu=1e9; LOWR.f=null; for(const f of factions){ if(f.fallen||f.id==='outlaws') continue; const p=realmPower(f); if(!p) continue; if(humanRealm(f)) hu=Math.min(hu,p); else if(f.ruler==='ai'&&p<lo){ lo=p; LOWR.f=f; } } LOWR.lo=lo; LOWR.hu=hu<1e9?hu:0; }
+const lowrWaits=f=>LOWR.f===f&&LOWR.lo>=Math.max(150,LOWR.hu*1.3), lowrKept=id=>!!LOWR.f&&LOWR.f.id===id&&LOWR.hu<LOWR.lo;
 const powerOf=f=>!f?0:net.guest()&&typeof f.pw==='number'?f.pw:realmPower(f);
 // the realms in order of power (a far realm not yet raised is left out)
 function powerRanks(){ return factions.map(f=>({f,p:powerOf(f)})).filter(r=>r.p>0).sort((a,b)=>b.p-a.p); }
@@ -8853,6 +8857,69 @@ function furnTint(h,p){ let c=p.c||TINT[p.k]; if(c==='realm'){ const t=h.own?nul
 // what stands out in the street round you: on the shops' boards, on the stalls and beside the houses. The near and bigger pieces go into the
 // queue now, with those that cast shadows; the others are given back, to be drawn after
 const GOODF=[];
+// ================= TOOLS OUT IN THE WORLD (edits200) =================
+// (the owner, 28 December: "I want you to find resource packs or assets that look like tools that I need in medieval kingdoms and stuff like
+// that, so we can decorate the world and make it look a lot better.") What people work with stands where they left it: a broom and a pair of
+// boots by the door, spade, fork, rake and scythe leant on a free stretch of wall, a spade stuck in the end of a garden bed, a barrow, a
+// basket of what grows there, a bucket by the butt and the trough, a grindstone at the shops that cut. All are pieces drawn as furniture is
+// (furn.js), worked out from the home or the bed alone, when you come near: the same on every visit and for every friend.
+// A spot is a frame of its own: o = {x, y, z, ry}, x along what it stands at, z out from it (a wall at z 0).
+const TLOUT={bed:1,wbutt:1,trough:1,shed:1}, TLWIDE={spade:0.2,fork:0.24,rake:0.68,scythe:0.86}, TLFR=2704;
+const tlSpot=(x,z,ry,make)=>({t:'tools',x,z,y:groundAt(x,z),ry,make});
+const tlWor=(o,x,z)=>{ const c=Math.cos(o.ry), n=Math.sin(o.ry); return [o.x+x*c+z*n,o.z-x*n+z*c]; }, tlLow=(o,x,z)=>{ const p=tlWor(o,x,z); return groundAt(p[0],p[1])-o.y; };
+// is a round place free of everything that holds a body, but for the tools themselves (what stands where must not depend on where you came from first)
+function tlFree(x,z,r){ const i=Math.floor(x/CG), j=Math.floor(z/CG); for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ const L=cityGrid.get(cgKey(i+a,j+b)); if(L) for(const w of L) if(!w.tool&&!w.over&&colHit(w,x,z,r)) return false; } return true; }
+// how a tipped tool really reaches (furnTip goes by its box, and a broom's stick is far thinner than its broom): its lowest point over the place it is put
+// at (lo), how far out that is (lz), and its back (back)
+function tlReach(p){ const T=furnTip(p), S=furnShape(p.k), q=S.p, F=FSZ[p.k], k=[p.s[0]/F[0],p.s[1]/F[1],p.s[2]/F[2]], out={lo:1e9,lz:0,back:1e9}; for(let i=0;i<q.length;i+=3){ const X=q[i]*k[0], Y=q[i+1]*k[1], Z=q[i+2]*k[2], y=X*T.X[1]+Y*T.Y[1]+Z*T.Z[1]+T.o[1], z=X*T.X[2]+Y*T.Y[2]+Z*T.Z[2]+T.o[2]; if(y<out.lo){ out.lo=y; out.lz=z; } if(z<out.back) out.back=z; } return out; }
+// leant on the wall behind it, its foot on the ground and its head at the wall
+function tlLean(S,o,k,x,deg,m){ const p=furnAdd(S.L,k,0,x,0,0,1,Object.assign({rx:-deg*Math.PI/180,out:1,fr:TLFR},m)), R=tlReach(p); p.z=0.012-R.back; p.y=tlLow(o,x,p.z+R.lz)-R.lo-0.012; return p; }
+// stuck in the earth at x, z, a little out of true: a spade by its blade, a fork by its tines
+function tlStick(S,o,k,x,z,ry,deg,deep,m){ const p=furnAdd(S.L,k,0,x,z,ry,1,Object.assign({rx:(k==='spade'?0:Math.PI)+deg*Math.PI/180,out:1,fr:TLFR},m)), T=furnTip(p), h=k==='spade'?0:p.s[1], fx=T.o[0]+T.Y[0]*h, fz=T.o[2]+T.Y[2]*h, c=Math.cos(ry), n=Math.sin(ry); p.x=x-fx*c-fz*n; p.z=z+fx*n-fz*c; p.y=tlLow(o,x,z)-tlReach(p).lo-deep; return p; }
+const tlSet=(S,o,k,x,z,ry,s,m)=>{ const p=furnAdd(S.L,k,0,x,z,ry,s||1,Object.assign({out:1,fr:TLFR},m)); p.y=tlLow(o,x,z)-0.006; return p; };
+const tlMake=(o,f)=>{ if(o._go) return o._go; const S={L:[]}; o._gf={x:o.x,y:o.y,z:o.z,ry:o.ry}; f(S); return o._go=S; };
+// a basket with what grew in the bed
+const TLCROP={cabbage:['cabbage',3,0.105],onion:['onion',7,0.1],carrot:['onion',5,0.1],tomato:['apple',7,0.1],pumpkin:['cabbage',2,0.09]};
+function tlBasket(S,o,x,z,ry,crop,v){ const b=tlSet(S,o,'basket',x,z,ry,1.15,{fr:1600}), q=TLCROP[crop]; if(!q) return b; for(let i=0;i<q[1];i++){ const a=i*2.4+v*6, r=q[1]<4?0.075:i?0.045+0.05*((i*7+3)%5)/5:0; furnOn(S.L,b,q[0],0.028+(i>3?0.05:0),Math.cos(a)*r*1.25,Math.sin(a)*r,a,q[0]==='cabbage'?0.72:1,{out:1,fr:900}); } return b; }
+// what holds you: a barrow, a grindstone
+const tlHold=(c,o,x,z,ry,hx,hz,h)=>{ const p=tlWor(o,x,z); addCol(c,{x:p[0],z:p[1],rot:o.ry+ry,hx,hz,hi:groundAt(p[0],p[1])+h,fx:1,tool:1}); };
+
+// ---- by a home ----
+function tlHome(c,h){ if(h._tls&&h._tlc===c.cols) return h._tls; const L=h._tls=[]; h._tlc=c.cols; if(h.kind!=='house'||h.hall) return L;
+  const V=i=>furnDice(h,2000+i), W=homeWins(h), D=houseDoor(h), w=h.w/2, d=h.d/2, C=Math.cos(h.ry), N=Math.sin(h.ry), at=(x,z,turn,make)=>tlSpot(h.x+x*C+z*N,h.z-x*N+z*C,h.ry+turn,make), wor=(x,z)=>[h.x+x*C+z*N,h.z-x*N+z*C];
+  const windowAt=(Q,x,r)=>(Q||[]).some(q=>!q.door&&Math.abs(x-q.c)<q.w/2+(q.shop?0.16:0.54)+r), level=o=>Math.abs(o.y-h.y)<0.4;
+  // by the door: a broom on one side, boots or a bucket on the other
+  if(D){ const k0=V(1)<0.5?1:-1, free=(k,e,r)=>{ const x=D.dx+k*(D.dw/2+e), p=wor(x,d+0.3); return Math.abs(x)+r<w-0.12&&!windowAt(W.front,x,r)&&tlFree(p[0],p[1],r)?x:null; };
+    if(V(2)<0.62) for(const k of [k0,-k0]){ const x=free(k,0.4,0.13); if(x===null) continue; const o=at(x,d+TLW,0,o=>tlMake(o,S=>tlLean(S,o,V(3)<0.8?'besom':'spade',0,9+V(4)*5))); if(level(o)){ L.push(o); break; } }
+    if(V(6)<0.42) for(const k of [-k0,k0]){ const x=free(k,0.44,0.17); const q=x===null?null:wor(x,d+TLW); if(!q||L.length&&Math.hypot(L[0].x-q[0],L[0].z-q[1])<0.9) continue; const o=at(x,d+TLW,0,o=>tlMake(o,S=>V(7)<0.62?tlSet(S,o,'boots',0,0.19,(V(8)-0.5)*0.7,1,{fr:900}):tlSet(S,o,'bucket',0,0.24,V(8)*6,0.92))); if(level(o)){ L.push(o); break; } } }
+  // on a free stretch of a side or the back: two or three long tools, a bucket or a basket at their feet; the shops that cut have their grindstone there
+  const cut=h.shop==='carpenter'||h.shop==='cooper'||h.shop==='butcher', walls=[['left',-w-TLW,0,-QT,d],['right',w+TLW,0,QT,d],['back',0,-d-TLW,Math.PI,w]]; if(V(10)<0.5) walls.reverse();
+  if(cut||V(11)<0.46){ const pick=['spade','fork','rake','scythe'].map((k,i)=>[k,V(20+i)]).sort((a,b)=>a[1]-b[1]).slice(0,V(12)<0.55?2:3).map(q=>q[0]), run=cut?1.3:pick.reduce((a,k)=>a+TLWIDE[k]+0.12,0.42); let done=false;
+    for(const [side,wx,wz,turn,half] of walls){ if(done) break; const n=Math.floor((half*2-1.0-run)/0.3); if(n<0) continue; const f0=Math.floor(V(13)*(n+1));
+      for(let i=0;i<=n&&!done;i++){ const m=-half+0.5+run/2+((f0+i)%(n+1))*0.3, x=side==='back'?m:wx, z=side==='back'?wz:m, o=at(x,z,turn,null); if(windowAt(W[side],m,run/2)&&!cut||!level(o)) continue;
+        let ok=true; for(let u=-run/2;u<=run/2+0.01&&ok;u+=run/4) for(const v of [0.34,0.85]){ const p=tlWor(o,u,v); if(!tlFree(p[0],p[1],0.27)||v<0.5&&(paveOne(c,p[0],p[1])||Math.abs(groundAt(p[0],p[1])-o.y)>0.12)){ ok=false; break; } } if(!ok) continue; done=true;
+        o.make=cut?o=>tlMake(o,S=>tlSet(S,o,'grind',0,0.36,0,1)):o=>tlMake(o,S=>{ let u=-run/2+0.02; pick.forEach((k,j)=>{ tlLean(S,o,k,u+TLWIDE[k]/2,10+V(30+j)*6); u+=TLWIDE[k]+0.12; }); if(V(14)<0.5) tlSet(S,o,'bucket',run/2-0.19,0.25,V(15)*6,0.95); else tlBasket(S,o,run/2-0.2,0.24,(V(15)-0.5)*0.5,['onion','cabbage','tomato','none'][Math.floor(V(16)*4)],V(17)); });
+        if(cut) tlHold(c,o,0,0.36,0,0.54,0.29,0.95); L.push(o); } } }
+  return L; }
+
+// ---- by what stands in the yards and gardens ----
+function tlOut(c,o){ if(o._tls&&o._tlc===c.cols) return o._tls; const L=o._tls=[]; o._tlc=c.cols; const V=i=>furnDice(o,2100+i), fr=make=>({t:'tools',x:o.x,z:o.z,y:groundAt(o.x,o.z),ry:o.ry||0,make}), free=(x,z,r)=>{ const p=tlWor({x:o.x,z:o.z,ry:o.ry||0},x,z); return tlFree(p[0],p[1],r)&&!paveOne(c,p[0],p[1])&&Math.abs(groundAt(p[0],p[1])-groundAt(o.x,o.z))<0.3; };
+  // is this place in one of the other beds?
+  const inBed=(x,z,r)=>{ const p=tlWor({x:o.x,z:o.z,ry:o.ry||0},x,z); for(const b of c.outsk) if(b!==o&&b.t==='bed'&&Math.abs(b.x-p[0])+Math.abs(b.z-p[1])<6){ const C=Math.cos(b.ry||0), N=Math.sin(b.ry||0), X=p[0]-b.x, Z=p[1]-b.z; if(Math.abs(X*C-Z*N)<3.14+r&&Math.abs(X*N+Z*C)<0.8+r) return true; } return false; };
+  if(o.t==='wbutt'||o.t==='trough'){ if(V(1)<(o.t==='trough'?0.7:0.55)) for(const k of V(2)<0.5?[1,-1]:[-1,1]){ const x=k*(o.t==='trough'?1.3:0.66), z=o.t==='trough'?(V(3)-0.5)*0.3:0.06; if(!free(x,z,0.19)) continue; L.push(fr(q=>tlMake(q,S=>tlSet(S,q,'bucket',x,z,V(4)*6,0.95)))); break; } return L; }
+  if(o.t==='shed'){ const f=SHED.d/2+0.05; L.push(tlSpot(...tlWor({x:o.x,z:o.z,ry:o.ry||0},0,f),o.ry||0,q=>tlMake(q,S=>{ tlLean(S,q,'scythe',-1.0,13); tlLean(S,q,'spade',0.86,13); tlLean(S,q,'rake',1.32,13); }))); return L; }
+  const crop=bedCrop(o), v=V(1), k=V(2)<0.5?1:-1, field=!!o.fd, dz=(V(3)-0.5)*0.8;
+  if(v<(field?0.05:0.26)){ const x=k*3.36; if(free(x,dz,0.14)&&!inBed(x,dz,0.05)) L.push(fr(q=>tlMake(q,S=>tlStick(S,q,V(4)<0.6?'spade':'fork',x,dz,V(5)*6.28,5+V(6)*8,0.15)))); }
+  else if(v<(field?0.1:0.42)){ const z=k*1.05, x=(V(4)-0.5)*4; if(free(x,z,0.2)&&!inBed(x,z,0.12)) L.push(fr(q=>tlMake(q,S=>tlBasket(S,q,x,z,(V(5)-0.5)*0.8,crop,V(6))))); }
+  else if(v<(field?0.13:0.56)){ const x=k*3.62; if([-0.6,0,0.6].every(u=>free(x,u,0.36)&&!inBed(x,u,0.3))){ const q0=fr(q=>tlMake(q,S=>{ const b=tlSet(S,q,'barrow',x,0,QT*(V(7)<0.5?1:-1),1); if(V(8)<0.5) furnOn(S.L,b,'spade',0.31,-0.28,0,QT,1,{rx:Math.PI/2-0.12,out:1,fr:1600}); })); L.push(q0); tlHold(c,q0,x,0,QT,0.8,0.3,0.6); } }
+  return L; }
+// every spot of a town (for the checks); near you they are asked for one by one (goodsTick)
+const toolSpots=c=>c.houses.flatMap(h=>tlHome(c,h)).concat((c.outsk||[]).flatMap(o=>TLOUT[o.t]?tlOut(c,o):[]));
+function tlNear(g,P,see){ const R=3600; let n=0;   // (a home is worked out in a tenth of a millisecond, a bed in a hundredth: a few at a time as you come up, the rest next time)
+  const got=(o,f,w)=>{ if(o._tls&&o._tlc===g.cols) return o._tls; if(n>=4){ FURN.dirty=true; return o._tls||[]; } n+=w; return f(g,o); };
+  for(const h of g.houses){ const x=h.x-P.x, z=h.z-P.z; if(x*x+z*z<R) for(const o of got(h,tlHome,1)) see(o,o.x,o.y+0.6,o.z,o.make); }
+  if(g.outsk) for(const q of g.outsk){ if(!TLOUT[q.t]) continue; const x=q.x-P.x, z=q.z-P.z; if(x*x+z*z<R) for(const o of got(q,tlOut,0.1)) see(o,o.x,o.y+0.6,o.z,o.make); } }
+const TLW=0.12;   // how far a home's boards, posts and plinth stand out from where its wall is drawn
 function goodsTick(P){
   const F=FURN, late=GOODF, f=F.f, g0=!BM.open&&CITIES.length?cityOf(P.x,P.z,58):null, g=g0&&g0.mesh?g0:null, S0=BM.open||!running?[]:minis(); late.length=0; if(!g&&!S0.length) return late; let fresh=0;
   const see=(o,x,y,z,make)=>{ const dx=x-P.x, dy=y-P.y, dz=z-P.z, d=dx*dx+dy*dy+dz*dz, a=dx*f.x+dy*f.y+dz*f.z; if(d>3600||a<-2||(d>144&&a<0.35*Math.sqrt(d))) return;
@@ -8863,7 +8930,7 @@ function goodsTick(P){
     g.stalls.forEach((s,i)=>{ if(s.kind) see(s,s.x,s.y+1.4,s.z,stallSet); if(s.hall) see(backOf(s,i),s.x,s.y+0.6,s.z,hallBack); }); if(g.townMesh) for(const s of townSpots(g)) if(s.kind!=='board'&&s.kind!=='guild') see(s,s.x,s.y+1.2,s.z,squareSet);
     if(g.outsk) for(const o of g.outsk) if(o.t==='sacks') see(o,o.x,P.y-1.5,o.z,sackSet); if(g.well&&g.well.y!==undefined) see(g.well,g.well.x,g.well.y+0.9,g.well.z,wellSet); if(g.bwell) see(g.bwell,g.bwell.x,g.bwell.y+0.9,g.bwell.z,wellSet);
     if(g.outsk) for(const o of g.outsk) if(o.t==='barrels') see(o,o.x,P.y-1.5,o.z,tunSet); for(const h of g.houses) if(h.wing){ const o=wingTun(h); see(o,o.x,o.y+0.4,o.z,tunSet); } };
-  if(g) all(g); for(const s of S0) if(Math.abs(s.x-P.x)<72&&Math.abs(s.z-P.z)<72) all(s.mini);
+  if(g){ all(g); tlNear(g,P,see); } for(const s of S0) if(Math.abs(s.x-P.x)<72&&Math.abs(s.z-P.z)<72) all(s.mini);
   return late;
 }
 // is the wall this hangs on lowered for the camera now? (walls 1 to 4: right, left, front, back)
@@ -20601,7 +20668,7 @@ function dismountDragon(force){
   player.x=d.x+Math.cos(d.face)*2.6; player.z=d.z-Math.sin(d.face)*2.6; player.y=groundAt(player.x,player.z)+0.5;
 }
 function minDist(a,b){ let d=1e12; for(const x of facTowers(a)) for(const y of facTowers(b)) d=Math.min(d,Math.hypot(x.x-y.x,x.z-y.z)); return d; }
-function econTick(){
+function econTick(){ lowrLook();
   for(const f of factions){
     if(f.fallen||isFounded(f)) continue;
     const own=facTowers(f.id), nb=own.length; if(!nb) continue;
@@ -20631,7 +20698,7 @@ function econTick(){
       // (edits128) measured from its own fire nearest each enemy fire (from its capital alone, a realm whose capital stood
       // over 900 m off never came on a war it declared), and its army sets out from that fire; a capital is still the last choice
       let best=null,bs=1e9,from=null; const own=facTowers(f.id);
-      for(const t of towers){ if(!t.fac||!atWar(f.id,t.fac)) continue;
+      for(const t of towers){ if(!t.fac||!atWar(f.id,t.fac)||t.isCapital&&lowrKept(t.fac)) continue;
         let o=null,od=900; for(const s of own){ const d=Math.hypot(t.x-s.x,t.z-s.z); if(d<od){ od=d; o=s; } }
         const sc=od+(t.isCapital?220:0); if(o&&sc<bs){ bs=sc; best=t; from=o; } }
       if(best&&from&&capT){ const n=Math.floor(f.garrison*0.5); if(siegeOdds({n,arch:Math.floor(n*0.25),fac:f.id},best)>=0.4){ f.garrison-=n; raiseArmy(f.id,from,best,n); } }   // (edits139) only with siege odds of 0.4 or better
@@ -20639,6 +20706,7 @@ function econTick(){
     if(ai) aiMeet(f,capT);   // (edits139)
     const units=facUnits(f.id).length, cap=Math.min(26,Math.round((3+nb+(capT?capT.tier*2:0))*(1+f.aggression)));
     if(f.kingDeadAt>0&&time-f.kingDeadAt>1&&capT&&f.ruler==='ai'&&!aslHeld(capT)&&!mobs.some(m=>m.kind==='king'&&m.fac===f.id&&!m.dead)){ { const ct=capT.city&&capT.city.court; spawnUnit('king',f.id,ct?ct.x:capT.x+3,ct?ct.z:capT.z+3); } f.kingDeadAt=-9; gnote(f.name+' crowns a new ruler.',f.color); }
+    if(lowrWaits(f)) continue;   // (edits199)
     // soldiers need grain and iron; upgrades need real building materials
     const free=ASL.size?own.filter(t=>!aslHeld(t)):own;   // (edits112) none raised at a fire fought for
     if(units<cap&&free.length&&(ai?!f.hungry&&stockTake(f,{grain:6,iron:2}):f.res>=20&&(f.res-=20,true))){ const t=free[(Math.random()*free.length)|0]; const sp=fireSpot(t,4); spawnUnit('soldier',f.id,sp.x,sp.z,'patrol'); continue; }
@@ -20703,9 +20771,9 @@ function spoilFood(){
 // ---- (from world version 9) the kingdoms grow: each day a kingdom that is fed and not falling may raise its
 // capital a stage (the city spreading outward, the castle rising), and a strong one founds a new town in its lands,
 // joined to the rest by road ----
-function realmsGrow(day){
+function realmsGrow(day){ lowrLook();
   for(const f of factions){
-    if(f.fallen||f.id===player.fac&&playerRules()) continue;
+    if(f.fallen||f.id===player.fac&&playerRules()||humanRealm(f)||lowrWaits(f)) continue;
     const cap=towers.find(t=>t.isCapital&&t.fac===f.id); if(!cap) continue;
     const fed=!f.hungry, rank=cap.tier;
     if(fed&&cap.tier<TOP_TIER&&!aslHeld(cap)&&Math.random()<0.45-rank*0.012){
@@ -22559,7 +22627,7 @@ function aiEconomy(F,capT){
   const huts=structs.filter(s=>s.type==='hut'&&s.fac===F.id).length;
   const cap=Math.min(20,3+huts*2+capT.tier+Math.floor(facTowers(F.id).length/2));
   if(vill.length<cap&&(st.grain||0)>25&&!F.hungry&&Math.random()<0.2){ st.grain-=8; { const sp=fireSpot(capT,6); spawnUnit('villager',F.id,sp.x,sp.z); } }
-  else if(vill.length>=cap-1&&huts<6&&Math.random()<0.12){ const site=aiSite(F,'hut'); if(site&&stockTake(F,{wood:30,stone:10})) addStruct('hut',site.x,site.z,{fac:F.id}); }
+  else if(vill.length>=cap-1&&huts<6&&!lowrWaits(F)&&Math.random()<0.12){ const site=aiSite(F,'hut'); if(site&&stockTake(F,{wood:30,stone:10})) addStruct('hut',site.x,site.z,{fac:F.id}); }
   // a hungry kingdom moves workers onto its farms, and builds more farms if it can
   if(F.hungry){
     const farms=works.filter(s=>s.type==='farm'), open=farms.find(s=>(s.workers||[]).length<2);
@@ -22567,6 +22635,7 @@ function aiEconomy(F,capT){
     if(m){ m.job.workers=(m.job.workers||[]).filter(x=>x!==m); m.job=open; open.workers.push(m); }
     else if(farms.length<5&&Math.random()<0.35) aiBuildWork(F,works,'farm');
   }
+  if(lowrWaits(F)) return;
   if(vill.some(m=>!m.job)&&works.length<14&&Math.random()<0.3) aiBuildWork(F,works);
   if(bandOf(F.id)<2&&!works.some(s=>s.type==='chapel')&&Math.random()<0.1) aiBuildWork(F,works,'chapel');   // (edits138)
 }
@@ -29950,6 +30019,8 @@ const workGoal=(id,ic,t,rw)=>{ const cost=()=>effCost(WORK.find(w=>w.id===id).co
 const knows=id=>!!((colony&&colony.tech)||{})[id], firstLack=id=>{ const T=TECHS.find(t=>t.id===id), q=(T.req||[]).find(r=>!knows(r)); return q?firstLack(q):T; };
 const craftGoal=(id,ic,t,tech,rw,when)=>{ const W=workGoal(id,ic,t,rw); return {id,ic,tt:t,get key(){ return knows(tech)?'B':'K'; },t:()=>knows(tech)?t:'Learn '+firstLack(tech).name,ok:W.ok,wait:()=>!knows(tech)&&studying(),need:()=>knows(tech)?W.need():null,at:()=>knows(tech)?W.at():null,when,rw}; };
 const shopTop=()=>{ let b=null; for(const k of shopsMine()){ const s=shopBy(k), lv=SHOPS[k].lv; if(!s||lv>2) continue; const p=shopPrice(s,lv+1), c=p+(lv<2?shopPrice(s,3):0); if(!b||c<b.c) b={s,p,c}; } return b; };
+// what makes a realm strong, as realmPower counts it: a soldier, a work site, a fire raised a stage
+const GOAL_TOP=200, POWER_OF=[['sword','Soldier',2],['hut','Work site',5],['torch','Fire raised',6]];
 const CHAPTERS=[
  {n:'First light',g:[
   {id:'wood',ic:'wood',t:'Gather wood',n:10,v:()=>Math.max(inv.wood||0,cnt('got_wood')),at:nearWoody,rw:[5,20]},
@@ -30005,7 +30076,7 @@ const CHAPTERS=[
   craftGoal('kiln','stone','Raise a kiln','masonry',[50,130],()=>hasWork('kiln')||hasWork('claypit')||!!landHas().clay),
   Object.assign(fireGoal('center',4,[80,200]),{at:()=>shortAt(TIERS[4].cost)})]},
  {n:'The great game',when:ownsRealm,g:[
-  {id:'outgrow',ic:'flag',t:()=>{ const r=nextRival(); return r?'Outgrow '+r.f.name:'Outgrow a rival'; },ok:()=>{ const L=powerRanks(), i=L.findIndex(r=>r.f.id===player.fac); return i>=0&&i<L.length-1; },n:()=>{ const r=nextRival(); return r?r.p:1; },v:()=>powerOf(facById[player.fac]),rw:[80,200]},
+  {id:'outgrow',ic:'flag',t:()=>{ const r=nextRival(); return r&&r.p<=GOAL_TOP?'Outgrow '+r.f.name:'Grow your realm'; },ok:()=>{ const L=powerRanks(), i=L.findIndex(r=>r.f.id===player.fac); return i>=0&&(i<L.length-1||L[i].p>=GOAL_TOP); },n:()=>{ const r=nextRival(); return Math.min(GOAL_TOP,r?r.p:GOAL_TOP); },how:POWER_OF,v:()=>powerOf(facById[player.fac]),rw:[80,200]},
   workGoal('warroom','flag','Raise a war room',[60,150]),
   craftGoal('forge','stone','Raise a forge','smelting',[80,200]),
   {id:'army',ic:'sword',t:'Raise an army',n:30,v:()=>Math.max(Math.floor(troopsOf(player.fac).army||0),cnt('recruit')),at:()=>near(structs,s=>s.type==='barracks'&&s.fac===player.fac),rw:[100,220]}]},
@@ -30015,7 +30086,7 @@ const CHAPTERS=[
   {id:'fly',ic:'egg',t:'Ride a dragon',ok:()=>cnt('fly')>0,rw:[150,400]},
   {id:'win',ic:'sword',t:'Win a fire in war',when:ownsRealm,ok:()=>cnt('won')>0,rw:[150,400]},
   Object.assign(fireGoal('beacon',5,[120,300]),{when:ownsRealm,at:()=>shortAt(TIERS[5].cost)}),
-  {id:'crown',ic:'crown',t:'Wear the crown',when:ownsRealm,ok:()=>{ const L=powerRanks(); return !!L.length&&L[0].f.id===player.fac; },n:()=>{ const L=powerRanks(); return L.length?L[0].p:1; },v:()=>powerOf(facById[player.fac]),rw:[300,800]}]}];
+  {id:'crown',ic:'crown',t:'Wear the crown',when:ownsRealm,ok:()=>{ const L=powerRanks(); return !!L.length&&L[0].f.id===player.fac; },n:()=>{ const L=powerRanks(); return L.length?L[0].p:1; },how:POWER_OF,v:()=>powerOf(facById[player.fac]),rw:[300,800]}]}];
 function nextRival(){ const L=powerRanks().filter(r=>r.f.id!==player.fac); return L.length?L[L.length-1]:null; }
 const PIC={wood:RIC.wood,stone:RIC.stone,grain:RIC.grain,coins:RIC.coins,star:GIC.star,flag:GIC.flag,food:RIC.berries,
   torch:IC('<rect x="10.500" y="11" width="3" height="11" rx="1" fill="#8a6440"/><path d="M12 1c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 3-4 3.500-7 .8.800 1.200 1.500 1.500 2z" fill="#ffab3d"/><path d="M12 7c1.400 1.800 2.200 2.800 2.200 4a2.200 2.200 0 0 1-4.400 0c0-1.200 1.200-2.200 2.200-4z" fill="#fff0a8"/>'),
@@ -30051,7 +30122,7 @@ function pathHud(){
   const el=$('goals'); if(!el||!player) return; const p=pth(), c=PT.cur, now=performance.now(), lit=now-PT.flashT<900;
   let h='', g=c&&c.g, need=null;
   if(g){ const t=val(g.t), n=g.n!==undefined?val(g.n):0, v=n?Math.min(n,Math.max(0,g.v()||0)):0, L=c.C.g.filter(q=>goalOn(c.C,q)), i=L.filter(q=>p.done[q.id]).length; need=g.need&&!n?g.need():null;
-    h='<div class="gi">'+(PIC[g.ic]||GIC.star)+'</div><div class="gb"><div class="gc">'+c.C.n+' <i>'+i+'/'+L.length+'</i></div><div class="gt">'+(g.key?'<kbd>'+g.key+'</kbd>':'')+esc(t)+(n?' <em>'+v+'/'+n+'</em>':'')+'</div>'+(n?'<div class="gp"><i style="width:'+(v/n*100).toFixed(1)+'%"></i></div>':'')+(need?'<div class="gn">'+costChips(need,true)+'</div>':'')+'</div><div class="gr">'+resIc('coins')+g.rw[0]+'</div><button id="goalx" title="Put the goals away" aria-label="Put the goals away"><kbd>I</kbd><b>✕</b></button>'; }
+    h='<div class="gi">'+(PIC[g.ic]||GIC.star)+'</div><div class="gb"><div class="gc">'+c.C.n+' <i>'+i+'/'+L.length+'</i></div><div class="gt">'+(g.key?'<kbd>'+g.key+'</kbd>':'')+esc(t)+(n?' <em>'+v+'/'+n+'</em>':'')+'</div>'+(n?'<div class="gp"><i style="width:'+(v/n*100).toFixed(1)+'%"></i></div>':'')+(need?'<div class="gn">'+costChips(need,true)+'</div>':g.how?'<div class="gn">'+g.how.map(q=>'<span class="cc" title="'+q[1]+'"><span class="ri">'+(PIC[q[0]]||GIC[q[0]])+'</span>+'+q[2]+'</span>').join('')+'</div>':'')+'</div><div class="gr">'+resIc('coins')+g.rw[0]+'</div><button id="goalx" title="Put the goals away" aria-label="Put the goals away"><kbd>I</kbd><b>✕</b></button>'; }
   const lv='<b>'+p.l+'</b>', k=h+'|'+p.l+'|'+p.xp+'|'+p.pk+'|'+lit+'|'+GOALS.off; if(k===PT.hud) return; PT.hud=k;
   el.hidden=!g||GOALS.off; el.innerHTML=h; el.classList.toggle('lit',lit);
   const R=$('lv'); R.style.setProperty('--p',(p.xp/lvNeed(p.l)*100).toFixed(1)+'%'); R.firstElementChild.innerHTML=lv; $('giftbtn').hidden=!p.pk||!giftList().length;
@@ -30370,7 +30441,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:198,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:200,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
