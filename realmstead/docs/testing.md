@@ -295,5 +295,14 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - One place for each thing, and cards: `places.test.mjs` (9 checks: one spot of each kind in every town and nothing in its panel that belongs to another; nothing sold twice in a town, nothing lost that could be had; one line on
   E, two words at most, first of its station, at every counter, board, bank and craft of the world, picked with 1 to 9 or arrows and Enter; the three looks and the "?" that turns over at the rank it names; the fire's next height
   in B; the presses for the usual things; shops bought and hands hired at the guild; an open panel changes only what changed and opens in under 25 ms; what was bettered is saved, older worlds open).
+- One E for what you look at: `aim.test.mjs` (12 checks, about 50 s, plays with `window.__near=false`, the way a player does; every other file plays
+  with everything near offered as before: a door; a fire and a horse side by side; tap, hold, the list and Escape; nothing through a wall; every kind
+  of place in towns, inns and castles met from where one stands at it; a chest at your feet with the look the mouse can give; on a horse and a seat
+  without looking; from behind; joining by a soldier, old letters only on what you look at; the soft light on the thing and nothing else, how strong;
+  a tree within reach; one menu button, one line, one tool, Tab).
+- Open roofs: `rafters.test.mjs`(in 490 homes one looks up past the walls to the roof; no hole and no face missing overhead, nor over the wall plates;
+  rafters, purlins, ridge, beams across with a post on each; the chimney up through it in stone; roof windows seen from the room; what hangs hangs
+  from a timber; a jump ends under the roof, lower under a beam; candles light it to the ridge; it folds with the roof and is drawn only near). About
+  2 minutes.
 - Rock, ore and dripstone in caves and in the open: `rocks.test.mjs` (no beams, crystals or cones; every ore its own stone, its back to the rock, smaller with each blow and broken stone left behind; dripstone only where there is
   water; the tall flowers gone, the small ones kept).
