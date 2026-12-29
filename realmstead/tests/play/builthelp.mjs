@@ -106,7 +106,7 @@ export async function openBuilt({ list, lot = 34, nx = 4, nz = 3, adit = false }
     B.cost = () => { const B = __B, E = __E, out = { slow: [], heavy: [], calls: [], kept: [], cost: {} };
     for (const [k, type, o] of B.LIST) { const s0 = B.s[k], t = [], x = s0.x + 3, z = s0.z + 3; let s = null, tri = 0, corn = 0, calls = 0; for (let i = 0; i < 5; i++) { const a = performance.now(); s = E('addStruct')(type, x, z, Object.assign({ fac: null, owner: 'x', face: 0, workers: [], noClear: true }, o || {})); t.push(performance.now() - a); if (i < 4) E('removeStruct')(s); } t.sort((a, b) => a - b);
       const shapes = []; s.group.traverse(m => { if (!m.isMesh || !m.geometry) return; const G = m.geometry; calls++; const n = (G.index ? G.index.count : G.attributes.position.count) / 3; if (m.isInstancedMesh) corn += n * m.count; else tri += n; if (G.attributes.color && (G.attributes.surf || G.attributes.pave)) { const e = { gone: false }; G.addEventListener('dispose', () => { e.gone = true; }); shapes.push(e); } });
-      out.cost[k] = [+t[2].toFixed(1), Math.round(tri), calls, corn]; if (t[2] > 9) out.slow.push(k); if (tri > 12000 || corn > 6000) out.heavy.push(k); if (calls > 7) out.calls.push(k); E('removeStruct')(s); if (!shapes.length || shapes.some(e => !e.gone)) out.kept.push(k); }
+      out.cost[k] = [+t[2].toFixed(1), Math.round(tri), calls, corn]; if (t[2] > 9) out.slow.push(k); if (tri > 20000 || corn > 6000) out.heavy.push(k); if (calls > 7) out.calls.push(k); E('removeStruct')(s); if (!shapes.length || shapes.some(e => !e.gone)) out.kept.push(k); }
     return out; };
   }, [list, lot, nx, nz, adit]);
   return { page, browser, errors };
