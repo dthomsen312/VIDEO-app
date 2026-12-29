@@ -895,8 +895,7 @@ test('ESC closes the war table after a slider is dragged', { timeout: 120000 }, 
   const r = await ev(() => {
     const out = { hidden: document.getElementById('mapview').hidden, focus: document.activeElement && document.activeElement.id };
     const C = __E('colony'), mv = document.getElementById('mapview'); if (!mv.hidden) __E('hideOverlay')('mapview'); __fn('wrFrame')(0.1);
-    // the ESC took the mouse back for play (requestLock, a real key press lets it): in this headless browser a held pointer
-    // floods the page with mouse events, and the long runs of the tests after this one grew the page past 8 GB; give it back
+    // the ESC took the mouse back for play (requestLock): give it back
     out.locked = !!document.pointerLockElement; if (document.pointerLockElement) document.exitPointerLock();
     if (window.__k) { C.army = __k[0]; C.archers = __k[1]; }
     return out;
