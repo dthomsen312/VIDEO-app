@@ -276,3 +276,6 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   goal needs one, or the run ends there. In December 2026: about 50 rewards in the first 40 to 60 minutes; no wait over 5 minutes before the City Center.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.
 - The older `tests/*.txt` checks (Python, `/home/claude/...` paths) were used for world version 23.
+- Stones and logs: `boulders.test.mjs` (walked at from twelve sides, crags on mountain slopes, boulders, stones, veins and logs stop you or are stepped onto where they are drawn: never inside, never a step too early; you stand on
+  a boulder and step off its edge; bushes, flax and mushrooms are walked through; people and beasts get round; none lies across a road or a path). Also of that day: the view and the ceiling in `firstperson.test.mjs`, the sword's
+  length in `hands.test.mjs`, the goals put away in `teach.test.mjs`, doors that swing away from you in `doors.test.mjs`.

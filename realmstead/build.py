@@ -178,6 +178,8 @@ ed('edits169.py')   # taverns of two floors, rooms to rent for the night; everyo
 ed('edits170.py')   # the picture's size chosen by whether the screen has its pictures in time, not by the card's own clock
 ed('edits171.py')   # what you hold is gripped (parts/hands.js); E on a beast that follows you: it stays
 ed('edits172.py')   # the inns along the roads are real houses of two floors: a bar with its keeper and travellers, rooms to let, a stable with its horses
+ed('edits173.py')   # the picture's size judged by half seconds, a sharper canvas and surfaces for a laptop's screen
+ed('edits174.py')   # a wider view, a shorter sword, goals put away; stones and logs hold you by their shape (hold.js); doors swing away from you; ceilings end a jump
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)

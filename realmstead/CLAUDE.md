@@ -11,7 +11,8 @@ The critic's notes on the first hour, collision and towns: `docs/critique/2026-1
 replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `public/index.html`.
 - `RS_OUT=<path> python3 build.py` writes elsewhere, to test without touching `public/`.
 - `RS_EXTRA=edits113.py RS_OUT=<path> python3 build.py` applies new edits files after the last one listed (a side build
-  of a new edit, build.py unchanged). Once it ships, its `exec(rd(...))` line goes in build.py above the RS_EXTRA line.
+  of a new edit, build.py unchanged). Once it ships, its `ed('editsN.py')` line goes in build.py above the RS_EXTRA line.
+- A build goes on from the last file before which nothing changed (kept in `.build/`, not in git): 0.2 to 5 seconds. `RS_CACHE=0` builds from the start (half a minute).
 - Change the game by adding a new `parts/edits<N>.py` (or replacements at the end of the newest one), never by editing
   `public/index.html`. `public/` is what gets published: `index.html` and `art/`.
 - What each edits file does and why, and the names to search for: `docs/edits.md`, one paragraph a file, newest last.
@@ -22,7 +23,7 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `river24.js` river towns: where a town may stand astride a river, its channel, and the plan of its quays, bridge and water gates. `river2.js` their stonework, grates, landings, posts and chains, and the fitting of them to the town.
 - `hill25.js` hillside villages: where a village may stand on a slope, its ground, and the level pads cut for its homes.
 - `walls.js` a town's walls and gates and the great wall round a realm. `towers.js` its towers: rooms, ladders, decks, flags and cloths, and climbing them. `caves23.js` caves. `dry.js` where water is: under the sea's level only where the land was made low or a way leads from there. `theft.js` home chests, witnesses, guards. `beast.js` animals. `pouch.js` the pouch you drop when you die.
-- `doors.js` every door: its leaves, how they hang and swing, who opens them, how they hold you, their hours.
+- `doors.js` every door: its leaves, how they hang and swing (away from whoever opens them), who opens them, how they hold you, their hours. `hold.js` stones and logs hold you by the shape you see.
 - `tavern.js` a town's tavern of two floors: its plan, bar, stair and rooms; how everyone sits; the keeper; a room for the night. `inns.js` the inns along the roads: such a tavern with its stable, yard and people.
 - `climb.js` your place in the world: points, seven steps, how people greet you. `shops.js` shops you buy, stock and grow.
 - `build.js`, `build2.js` what you build yourself, of the towns' own parts (`BUILT`, `FITS`, the kit `builtKit`); the towns' smithies and chapels too.
@@ -74,7 +75,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
   - towns, houses, walls, gates: houses, doors, tavern (also: who sits where), inns (route), furniture, goods, windows, yard, cuts (no two things through each other), level (no two faces in one plane), nearby, realm, gates, grow, start, route, wallroad; towers (ladders, decks, flags), quays and river (a river's stonework, about 8 minutes the two), greatwall, walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
-  - digging, water and what grows on the ground: dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
+  - digging, water and what lies or grows on the ground: boulders, dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
   - people and what they carry: helmets (soldiers' helms in their land's colour, what of a garrison shows), figures, arms, hands, folk, crowd, unseen, peoplegear, peoplelod, peopleshadow, instances, guards; appear, townfolk and peoplegeo alone.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
     sharp, gather, glthin, peoplegear, surfaces, photos, air, landlook, sky, furniture, dots, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md);

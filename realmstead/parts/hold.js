@@ -11,7 +11,7 @@ function holdShape(o){
   const k=o.mi===undefined?-1:o.mi; let S=HOLD.S.get(o); if(S&&S.k===k&&S.y===o.y&&S.s===o.s){ S.n=++HOLD.n; return S; }
   const g=GEO[meshKey(o)], P=g.attributes.position.array, I=g.index?g.index.array:null, m=objMatrix(o,'main').elements, W=new Float32Array(P.length); let R=0, lo=1e9, hi=-1e9;
   for(let a=0;a<P.length;a+=3){ const x=P[a], y=P[a+1], z=P[a+2], X=m[0]*x+m[4]*y+m[8]*z+m[12]-o.x, Y=m[1]*x+m[5]*y+m[9]*z+m[13], Z=m[2]*x+m[6]*y+m[10]*z+m[14]-o.z; W[a]=X; W[a+1]=Y; W[a+2]=Z; R=Math.max(R,X*X+Z*Z); if(Y<lo) lo=Y; if(Y>hi) hi=Y; }
-  S={k,x:o.x,z:o.z,y:o.y,s:o.s,bare:!o.ore&&!featAt(o.x,o.z),W,I,nt:(I?I.length:P.length/3)/3,R:Math.sqrt(R),lo,hi,L:new Map(),n:++HOLD.n}; HOLD.S.set(o,S);
+  S={k,log:o.t===LOG,x:o.x,z:o.z,y:o.y,s:o.s,bare:!o.ore&&!featAt(o.x,o.z),W,I,nt:(I?I.length:P.length/3)/3,R:Math.sqrt(R),lo,hi,L:new Map(),n:++HOLD.n}; HOLD.S.set(o,S);
   if(HOLD.S.size>64){ let old=null, b=Infinity; for(const [q,T] of HOLD.S) if(T.n<b){ b=T.n; old=q; } HOLD.S.delete(old); }
   return S; }
 // the outline of what of it stands between height k/8 and as much further up as a body does, or null: its corners in turn with
@@ -31,8 +31,8 @@ function holdRing(S,k){
     if(H.length>2){ const R=new Float32Array(H.length*2); let x=0, z=0, m=0; H.forEach((p,i)=>{ R[i*2]=p[0]; R[i*2+1]=p[1]; }); for(let i=0;i<H.length;i++){ const p=H[i], q=H[(i+1)%H.length], w=p[0]*q[1]-q[0]*p[1]; m+=w; x+=(p[0]+q[0])*w; z+=(p[1]+q[1])*w; } if(Math.abs(m)>1e-6){ x/=3*m; z/=3*m; } else { x=H[0][0]; z=H[0][1]; }
       let far=0; for(const p of H) far=Math.max(far,Math.hypot(p[0]-x,p[1]-z)); const N=clamp(Math.ceil(far*42),56,168), st=6.283185/N, A=new Float32Array(N);
       for(let i=0;i<E.length;i+=4){ const ax=E[i]-x, az=E[i+1]-z, bx=E[i+2]-x, bz=E[i+3]-z, w=ax*bz-az*bx; if(Math.abs(w)<1e-9) continue; let f=Math.atan2(az,ax)/st, g=Math.atan2(bz,bx)/st; if(g-f>N/2) g-=N; else if(f-g>N/2) f-=N; const lo=Math.ceil(Math.min(f,g)), hi=Math.floor(Math.max(f,g)); for(let j=lo;j<=hi;j++){ const u=Math.cos(j*st), v=Math.sin(j*st), l=w/(u*(bz-az)-v*(bx-ax)), n=(j%N+N)%N; if(l>A[n]) A[n]=l; } }
-      // (a corner between two of them: both reach out to it, so that the side from one to the other leaves nothing of it outside)
-      for(let i=0;i<E.length;i+=2){ const ax=E[i]-x, az=E[i+1]-z, l=Math.hypot(ax,az), f=Math.floor(Math.atan2(az,ax)/st), a=(f%N+N)%N, b=(a+1)%N; if(l>A[a]&&l>A[b]*0.98) A[a]=l; if(l>A[b]&&l>A[a]*0.98) A[b]=l; }
+      // (a corner between two of them: both reach out to it, so that the side from one to the other leaves nothing of it outside; not a log's, whose end they would widen)
+      if(!S.log) for(let i=0;i<E.length;i+=2){ const ax=E[i]-x, az=E[i+1]-z, l=Math.hypot(ax,az), f=Math.floor(Math.atan2(az,ax)/st), a=(f%N+N)%N, b=(a+1)%N; if(l>A[a]&&l>A[b]*0.98) A[a]=l; if(l>A[b]&&l>A[a]*0.98) A[b]=l; }
       const q=new Float32Array(N*2); for(let i=0;i<N;i++){ q[i*2]=x+Math.cos(i*st)*A[i]; q[i*2+1]=z+Math.sin(i*st)*A[i]; } r={r:R,q,x,z}; } }
   S.L.set(k,r); return r; }
 // the highest face of it over a point, not above lim
