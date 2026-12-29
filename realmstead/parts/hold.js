@@ -16,24 +16,24 @@ function holdShape(o){
   return S; }
 // the outline of what of it stands between height k/8 and as much further up as a body does, or null: its corners in turn with
 // its bays closed (r, which nobody who walks by himself gets caught in), and as seen from its middle all round, bays and all (q),
-// which is what stops you. What of it lies under the ground stops nobody: a great one on a steep slope has half of itself in the hill
+// which is what stops you. A side of it that lies under the ground stops nobody who comes near (f: which sides are seen): a great one on a steep slope has half of itself in the hill; but nobody is ever within it, under a face that hangs over the slope either
 function holdRing(S,k){
   let r=S.L.get(k); if(r!==undefined) return r; r=null; const y0=k/8, y1=y0+HOLD.head-HOLD.knee, W=S.W, I=S.I, Q=[], E=[], C=[], D=[];
   if(y0<S.hi&&y1>S.lo) for(let t=0;t<S.nt;t++){ C.length=0; const i0=(I?I[t*3]:t*3)*3, i1=(I?I[t*3+1]:t*3+1)*3, i2=(I?I[t*3+2]:t*3+2)*3, a=W[i0+1], b=W[i1+1], c=W[i2+1]; if((a<y0&&b<y0&&c<y0)||(a>y1&&b>y1&&c>y1)) continue;
     // (a face cut to the band, first by its floor, then by its top)
     C.push(W[i0],a,W[i0+2],W[i1],b,W[i1+2],W[i2],c,W[i2+2]);
     for(const [y,s] of [[y0,1],[y1,-1]]){ D.length=0; for(let i=0,n=C.length;i<n;i+=3){ const j=(i+3)%n, u=(C[i+1]-y)*s, v=(C[j+1]-y)*s; if(u>=0) D.push(C[i],C[i+1],C[i+2]); if((u<0)!==(v<0)){ const f=u/(u-v); D.push(C[i]+(C[j]-C[i])*f,y,C[i+2]+(C[j+2]-C[i+2])*f); } } C.length=0; for(const v of D) C.push(v); }
-    // (each side of it in steps of half a metre, the steps under the ground left out)
+    // (each side of it in steps of half a metre: is that step seen, or under the ground)
     for(let i=0,n=C.length;i<n;i+=3){ const j=(i+3)%n, dx=C[j]-C[i], dy=C[j+1]-C[i+1], dz=C[j+2]-C[i+2], m=S.bare?Math.max(1,Math.ceil(Math.hypot(dx,dz)*2)):1; let px=C[i], pz=C[i+2], pu=S.bare&&groundAt(S.x+px,S.z+pz)>C[i+1]+0.03;
-      for(let h=1;h<=m;h++){ const f=h/m, x=C[i]+dx*f, z=C[i+2]+dz*f, u=S.bare&&groundAt(S.x+x,S.z+z)>C[i+1]+dy*f+0.03; if(!pu||!u){ Q.push([px,pz],[x,z]); E.push(px,pz,x,z); } px=x; pz=z; pu=u; } } }
+      for(let h=1;h<=m;h++){ const f=h/m, x=C[i]+dx*f, z=C[i+2]+dz*f, u=S.bare&&groundAt(S.x+x,S.z+z)>C[i+1]+dy*f+0.03; Q.push([px,pz]); E.push(px,pz,x,z,pu&&u?0:1); px=x; pz=z; pu=u; } } }
   if(Q.length>2){ Q.sort((a,b)=>a[0]-b[0]||a[1]-b[1]); const H=[], turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
     for(const L of [Q,Q.slice().reverse()]){ const n0=H.length; for(const p of L){ while(H.length-n0>1&&turn(H[H.length-2],H[H.length-1],p)<=1e-7) H.pop(); H.push(p); } H.pop(); }
     if(H.length>2){ const R=new Float32Array(H.length*2); let x=0, z=0, m=0; H.forEach((p,i)=>{ R[i*2]=p[0]; R[i*2+1]=p[1]; }); for(let i=0;i<H.length;i++){ const p=H[i], q=H[(i+1)%H.length], w=p[0]*q[1]-q[0]*p[1]; m+=w; x+=(p[0]+q[0])*w; z+=(p[1]+q[1])*w; } if(Math.abs(m)>1e-6){ x/=3*m; z/=3*m; } else { x=H[0][0]; z=H[0][1]; }
-      let far=0; for(const p of H) far=Math.max(far,Math.hypot(p[0]-x,p[1]-z)); const N=clamp(Math.ceil(far*42),56,168), st=6.283185/N, A=new Float32Array(N);
-      for(let i=0;i<E.length;i+=4){ const ax=E[i]-x, az=E[i+1]-z, bx=E[i+2]-x, bz=E[i+3]-z, w=ax*bz-az*bx; if(Math.abs(w)<1e-9) continue; let f=Math.atan2(az,ax)/st, g=Math.atan2(bz,bx)/st; if(g-f>N/2) g-=N; else if(f-g>N/2) f-=N; const lo=Math.ceil(Math.min(f,g)), hi=Math.floor(Math.max(f,g)); for(let j=lo;j<=hi;j++){ const u=Math.cos(j*st), v=Math.sin(j*st), l=w/(u*(bz-az)-v*(bx-ax)), n=(j%N+N)%N; if(l>A[n]) A[n]=l; } }
+      let far=0; for(const p of H) far=Math.max(far,Math.hypot(p[0]-x,p[1]-z)); const N=clamp(Math.ceil(far*42),56,168), st=6.283185/N, A=new Float32Array(N), V=new Float32Array(N);
+      for(let i=0;i<E.length;i+=5){ const ax=E[i]-x, az=E[i+1]-z, bx=E[i+2]-x, bz=E[i+3]-z, w=ax*bz-az*bx; if(Math.abs(w)<1e-9) continue; let f=Math.atan2(az,ax)/st, g=Math.atan2(bz,bx)/st; if(g-f>N/2) g-=N; else if(f-g>N/2) f-=N; const lo=Math.ceil(Math.min(f,g)), hi=Math.floor(Math.max(f,g)); for(let j=lo;j<=hi;j++){ const u=Math.cos(j*st), v=Math.sin(j*st), l=w/(u*(bz-az)-v*(bx-ax)), n=(j%N+N)%N; if(l>A[n]) A[n]=l; if(E[i+4]&&l>V[n]) V[n]=l; } }
       // (a corner between two of them: both reach out to it, so that the side from one to the other leaves nothing of it outside; not a log's, whose end they would widen)
-      if(!S.log) for(let i=0;i<E.length;i+=2){ const ax=E[i]-x, az=E[i+1]-z, l=Math.hypot(ax,az), f=Math.floor(Math.atan2(az,ax)/st), a=(f%N+N)%N, b=(a+1)%N; if(l>A[a]&&l>A[b]*0.98) A[a]=l; if(l>A[b]&&l>A[a]*0.98) A[b]=l; }
-      const q=new Float32Array(N*2); for(let i=0;i<N;i++){ q[i*2]=x+Math.cos(i*st)*A[i]; q[i*2+1]=z+Math.sin(i*st)*A[i]; } r={r:R,q,x,z}; } }
+      if(!S.log) for(let h=0;h<E.length*2/5;h++){ const i=(h>>1)*5+(h&1)*2, ax=E[i]-x, az=E[i+1]-z, l=Math.hypot(ax,az), f=Math.floor(Math.atan2(az,ax)/st), a=(f%N+N)%N, b=(a+1)%N; if(l>A[a]&&l>A[b]*0.98) A[a]=l; if(l>A[b]&&l>A[a]*0.98) A[b]=l; }
+      const q=new Float32Array(N*2); for(let i=0;i<N;i++){ q[i*2]=x+Math.cos(i*st)*A[i]; q[i*2+1]=z+Math.sin(i*st)*A[i]; } r={r:R,q,x,z,f:A.map((v,i)=>V[i]>v-0.06?1:0)}; } }
   S.L.set(k,r); return r; }
 // the highest face of it over a point, not above lim
 function holdTop(S,x,z,lim){
@@ -44,12 +44,13 @@ function holdTop(S,x,z,lim){
 // somebody kept out of an outline: straight back from its nearest side, so that you slide along it. People and beasts who
 // walk by themselves are turned a little away from its middle as well, so that nobody stays leaning at its face
 function holdOut(e,o,L){
-  const own=e===player||e===navProbe, r=own?L.q:L.r, x=e.x-o.x, z=e.z-o.z, n=r.length; let q=1e9, qx=0, qz=0, ex=0, ez=0, inn;
-  for(let i=0;i<n;i+=2){ const ax=r[i], az=r[i+1], bx=r[(i+2)%n]-ax, bz=r[(i+3)%n]-az, l=bx*bx+bz*bz; if(l<1e-10) continue; const u=clamp(((x-ax)*bx+(z-az)*bz)/l,0,1), px=x-ax-bx*u, pz=z-az-bz*u, w=px*px+pz*pz; if(w<q){ q=w; qx=px; qz=pz; ex=bx; ez=bz; } }
+  const own=e===player||e===navProbe, r=own?L.q:L.r, f=L.f, x=e.x-o.x, z=e.z-o.z, n=r.length; let q=1e9, qx=0, qz=0, ex=0, ez=0, inn;
   // (within it or not: on the inner side of the one side of it that lies this way from its middle)
   if(own){ const N=n/2, i=Math.floor(((Math.atan2(z-L.z,x-L.x)/6.283185)%1+1)%1*N)%N, j=(i+1)%N, ax=r[i*2], az=r[i*2+1]; inn=(r[j*2]-ax)*(z-az)-(r[j*2+1]-az)*(x-ax)>0; }
   else { inn=true; for(let i=0;i<n;i+=2) if((r[(i+2)%n]-r[i])*(z-r[i+1])-(r[(i+3)%n]-r[i+1])*(x-r[i])<0){ inn=false; break; } }
-  const d=Math.sqrt(q); if(!inn&&d>=e.r) return; let nx, nz; if(d>1e-5){ const s=inn?-1/d:1/d; nx=qx*s; nz=qz*s; } else { const l=Math.hypot(ex,ez)||1; nx=ez/l; nz=-ex/l; }
+  for(let all=!own;;all=true){ for(let i=0;i<n;i+=2){ if(!all&&!f[i/2]&&!f[(i/2+1)%(n/2)]) continue; const ax=r[i], az=r[i+1], bx=r[(i+2)%n]-ax, bz=r[(i+3)%n]-az, l=bx*bx+bz*bz; if(l<1e-10) continue; const u=clamp(((x-ax)*bx+(z-az)*bz)/l,0,1), px=x-ax-bx*u, pz=z-az-bz*u, w=px*px+pz*pz; if(w<q){ q=w; qx=px; qz=pz; ex=bx; ez=bz; } }
+    if(q<1e9||all||!inn) break; }
+  if(q>=1e9) return; const d=Math.sqrt(q); if(!inn&&d>=e.r) return; let nx, nz; if(d>1e-5){ const s=inn?-1/d:1/d; nx=qx*s; nz=qz*s; } else { const l=Math.hypot(ex,ez)||1; nx=ez/l; nz=-ex/l; }
   const p=inn?e.r+d:e.r-d; if(!own){ const l=Math.hypot(x,z); if(l>0.01){ const ux=nx*0.6+x/l*0.4, uz=nz*0.6+z/l*0.4, k=ux*nx+uz*nz; if(k>0.3){ nx=ux/k; nz=uz/k; } } }
   e.x+=nx*p; e.z+=nz*p; }
 function holdBy(e,o,ey,up){
