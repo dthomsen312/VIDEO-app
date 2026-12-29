@@ -76,7 +76,8 @@ test("the host's people and animals walking a steady line are drawn walking stea
   for (let i = 1; i < mid.length; i++) { const dt = (mid[i][0] - mid[i - 1][0]) / 1000; if (dt > 0.004) sp.push(Math.hypot(mid[i][1] - mid[i - 1][1], mid[i][2] - mid[i - 1][2]) / dt); }
   const sorted = sp.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1];
   const off = sp.filter(v => Math.abs(v / 3 - 1) > 0.35).length / sp.length;
-  const info = JSON.stringify({ id, frames: sp.length, med: +med.toFixed(2), p10: +sorted[Math.floor(sp.length * 0.1)].toFixed(2), p90: +sorted[Math.floor(sp.length * 0.9)].toFixed(2), off: +off.toFixed(3) });
+  const who = await ev(A, id => { const m = realmstead.mobs.find(m => m.id === id); return m ? [m.kind, m.job || '', m.role || ''].join(' ') : 'gone'; }, id);
+  const info = JSON.stringify({ id, who, frames: sp.length, med: +med.toFixed(2), p10: +sorted[Math.floor(sp.length * 0.1)].toFixed(2), p90: +sorted[Math.floor(sp.length * 0.9)].toFixed(2), off: +off.toFixed(3) });
   console.log(info);
   assert.ok(Math.abs(med - 3) < 0.45, 'drawn at the pace it walks: ' + info);
   assert.ok(off < 0.12, 'no more than one frame in eight drawn over a third faster or slower than it walks: ' + info);
