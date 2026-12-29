@@ -63,3 +63,18 @@ Write `realmstead/helpers/done/<you>.md` (committed on your branch, pictures bes
 
 ## Being built by others right now (do not build these; leave room for them; they are live or on the lead's branch before you finish)
 fires with real logs in four sizes (edits175, parts/logs.js) · lamps with a light map (edits176, parts/lamps.js) · well, barrels, log stacks, hay, thatch from below (edits177, parts/yard2.js) · garden beds, stealing from them, a warning and then 30 minutes barred from a town (edits178, parts/beds.js) · how horses look and move: saddle, bridle, coats and patterns, feet on the ground, tracks (edits179, parts/horse.js, gait.js) · caves, ore, flowers (edits180, parts/rocks.js) · market, one card layout for everything one buys, upgrades or unlocks (edits181, parts/cards.js: `tcard`, `tcDraw`, `tcHead`; an entry is `{id, ic, n: name, v: value now → next, s: small line, c: cost, b: button, st: 'can'|'dear'|'lock'|'off'…}`) · workbench and tools (edits182) · your own stable (edits183) · larger houses open to the roof and the land inside walls (edits184) · tycoon: workers, hours, needs (edits185) · the castle as one building (edits186).
+
+## One E button (the owner, 29 Dec, 08:00 UTC): a rule for every piece
+The owner's words: "sometimes I think there's way too many options for buttons that show up on the screen I want you to figure out a way
+to make this game run with as minimal amount of buttons as possible there should be an E for interact button and you should have to look
+directly at the thing you want to interact with", and what you look at is "highlighted very slightly".
+- The lead builds this as edits187 (`parts/aim.js`). It draws ONE line under the crosshair for the thing you look straight at; everything
+  else `getActions()` offers near you stays off the screen. You need not build any of it, only hand it what it needs:
+- **Whose action it is.** Put `of:thing` in every action you push in `getActions()` or a function it calls:
+  `acts.push({of:thing,key:'E',label:'…',say:'Ride',ok:true,run})`. `thing` is the object itself (a station, struct, animal, person, door …).
+- **Where the thing is.** Give a new kind of thing an `aim`: `{x,z,y0,y1,hx,hz,ry}`: the middle, foot and top in the world, half its width and
+  depth along its own axes, its turn. Close round what you see (it is what glows). Stations you add with `stations.push`/`K.station` may carry it too.
+- **What it says.** `say`: one or two words ("Ride", "Add wood", "Trade"). A price goes in `cost:{wood:5}`, not in the words. No icons (emoji), no explanations.
+- **One thing, one tap.** The first action of a thing is what a tap on E does; more actions of the same thing open as a small list when E is held.
+  Keep them few. A counter, stall, board or bench offers ONE action, which opens its cards as a panel.
+- **No new keys and no new buttons on the screen.** The old keys go on working unseen, for the tests and the bots.
