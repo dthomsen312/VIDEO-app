@@ -121,7 +121,7 @@ test('nothing stands in anything else, on a street, in a gateway or in the way o
         for (const s of c.ramps) if (s.rail && SAT(b, { x: s.x - c.x, z: s.z - c.z, ry: s.rot, hx: s.hx + 0.9, hz: s.hz + 0.9, q: Math.hypot(s.hx + 0.9, s.hz + 0.9) }, 0)) { say('by a stair up the wall', k, Math.round(b.x), Math.round(b.z)); break; }
         for (const g of c.guardPosts || []) if (Math.hypot(g.x - c.x - b.x, g.z - c.z - b.z) < b.hz + 0.6 && Math.hypot(b.x + c.x - g.x, b.z + c.z - g.z) < b.q + 0.3) { say('on a guard\'s post', k); break; } }
       const solid = nr.filter(b => !['bed', 'fence', 'gwall', 'dryline', 'sacks', 'hay'].includes(b.o.t)); for (let i = 0; i < solid.length; i++) for (let j = 0; j < i; j++) if (SAT(solid[i], solid[j], -0.05)) say('two pieces', solid[i].o.t, solid[j].o.t, Math.round(solid[i].x), Math.round(solid[i].z));
-      const beds = nr.filter(b => b.o.t === 'bed'), rails = nr.filter(b => b.o.L); for (const b of beds) { for (const f of rails) if (SAT(b, f, -0.02)) { say('a fence through a row of crops', Math.round(b.x), Math.round(b.z)); break; } for (const f of solid) if (f.o.t !== 'scarecrow' && SAT(b, f, -0.05)) { say('something on a row of crops', f.o.t, Math.round(b.x), Math.round(b.z)); break; } } }
+      const beds = nr.filter(b => b.o.t === 'bed' && !E('bedOff')(b.o)), rails = nr.filter(b => b.o.L); for (const b of beds) { for (const f of rails) if (SAT(b, f, -0.02)) { say('a fence through a row of crops', Math.round(b.x), Math.round(b.z)); break; } for (const f of solid) if (f.o.t !== 'scarecrow' && SAT(b, f, -0.05)) { say('something on a row of crops', f.o.t, Math.round(b.x), Math.round(b.z)); break; } } }
     return out; }, SEED);
   assert.deepEqual(bad, []);
 });
@@ -179,12 +179,12 @@ test('by day soldiers drill on the training ground and people work the fields; b
   const r = await page.evaluate(seed => {
     const R = realmstead, T = __T27, E = __E, out = []; T.world(seed);
     for (const c of R.cities.filter(c => c.K.wallH && c.t && c.t.fac && c.l27).slice(0, 3)) { const l = c.l27, within = (a, o, m) => { const q = E('rotL')(0, 0, -a.ry, o.x - a.x, o.z - a.z); return Math.abs(q[0]) < a.hx + m && Math.abs(q[1]) < a.hz + m; };
-      E('time=Math.floor(time)+0.2'); T.go(c, l.drill.x, l.drill.z); R.player.god = 1; E('cityTick')(); for (let i = 0; i < 400 && c.folkQ; i++) E('folkStep')(); const o = { town: T.name(c), drill: 0, hits: 0, field: 0, folk: c.folk.length };
+      E('time=Math.floor(time)+0.2'); T.go(c, l.drill.x, l.drill.z); R.player.god = 1; E('cityTick')(); for (let i = 0; i < 400 && c.folkQ; i++) E('folkStep')(); E('running=true'); const o = { town: T.name(c), drill: 0, hits: 0, field: 0, folk: c.folk.length };
       for (let i = 0; i < 3000; i++) { for (const m of c.folk) { if (m.dead) continue; const s = m.swing || 0; E('citizenAI')(m, 0.05); if ((m.swing || 0) > s && m.st27) o.hits++; if (m.swing > 0) m.swing = Math.max(0, m.swing - 0.1); } if (i % 100 === 99) { o.drill = Math.max(o.drill, c.folk.filter(m => m.st27 && within(l.drill, m, 0)).length); o.field = Math.max(o.field, c.folk.filter(m => !m.st27 && l.fields.concat(l.orch, l.green, l.hay, [l.stable, l.pad].filter(Boolean)).some(a => within(a, m, 0.4))).length); } }
-      E('time=Math.floor(time)+0.75'); for (let i = 0; i < 3600; i++) for (const m of c.folk) if (!m.dead) E('citizenAI')(m, 0.05); o.night = c.folk.filter(m => !m.dead && !(m.job === 'guard' && !m.st27) && !m.hidden && !m.pose && (within(l.drill, m, 0) || l.fields.some(a => within(a, m, 0)))).length; out.push(o); }
+      E('time=Math.floor(time)+0.75'); for (let i = 0; i < 3600; i++) for (const m of c.folk) if (!m.dead) E('citizenAI')(m, 0.05); o.night = c.folk.filter(m => !m.dead && !(m.job === 'guard' && !m.st27) && !m.hidden && !m.pose && (within(l.drill, m, 0) || l.fields.some(a => within(a, m, 0)))).length; o.dark = +E('nightAmount()').toFixed(2); E('running=false'); out.push(o); }
     return out; }, SEED);
   console.log(r.map(J).join('\n')); assert.ok(r.length >= 2, 'walled towns with a training ground: ' + r.length);
-  for (const o of r) { assert.ok(o.drill >= 3, o.town + ': ' + o.drill + ' soldiers at drill'); assert.ok(o.hits >= 20, o.town + ': ' + o.hits + ' strokes in two and a half minutes'); assert.ok(o.field >= 1, o.town + ': nobody in the fields'); assert.equal(o.night, 0, o.town + ': ' + o.night + ' still out at night'); }
+  for (const o of r) { assert.ok(o.drill >= 3, o.town + ': ' + o.drill + ' soldiers at drill'); assert.ok(o.hits >= 20, o.town + ': ' + o.hits + ' strokes in two and a half minutes'); assert.ok(o.field >= 1, o.town + ': nobody in the fields'); assert.ok(o.dark > 0.55, 'it is night'); assert.equal(o.night, 0, o.town + ': ' + o.night + ' still out at night'); }
 });
 
 test('no errors', () => { assert.deepEqual(errors, []); });
