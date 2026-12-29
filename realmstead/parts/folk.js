@@ -38,12 +38,13 @@ function ctrTick(dt){
     for(const m of c.folk){ if(!m.kp||m.dead) continue; if(W.some(K=>K.k===m.kp.k)||!free&&ctrSeen(m.x,m.z,28)) have.add(m.kp.k); else { m.dead=true; scene.remove(m.rig.g); } }
     for(const K of W.slice(0,KPR.max)){ if(n>1) break; if(have.has(K.k)||KPR.gone.get(K.k)>time||!free&&ctrSeen(K.x,K.z,K.h?13:25)) continue; if(!folkOk()) return; const t=performance.now(); ctrMake(c,K); appearMade(t); n++; } } }
 const ctrClip=m=>m.kact&&simT<m.kact.t&&PEOPLE.clips[m.kact.c]?m.kact.c:null;
+const ctrNear=m=>player.alive&&Math.hypot(player.x-m.kp.cx,player.z-m.kp.cz)<2.4&&Math.abs(player.y-m.y)<2.4;   // you stand at their counter
 function ctrAI(m,dt){ const K=m.kp, S=m.ks, dx=K.x-m.x, dz=K.z-m.z, off=Math.hypot(dx,dz);
   if(off>0.12){ // (they ran from something: back to the counter)
     if(off>2.4&&m.stuck<4&&ctrSeen(m.x,m.z,30)){ moveMob(m,K.cx,K.cz,1.7,dt); return; }
     const s=ctrSeen(m.x,m.z,30)?Math.min(1,1.5*dt/off):1; m.x+=dx*s; m.z+=dz*s; m.face=Math.atan2(dx,dz); m.moving=true; m.stuck=0; return; }
   m.x=K.x; m.z=K.z; m.moving=false; m.path=null; if(K.y!==undefined) m.perch=K.y;
-  const near=player.alive&&Math.hypot(player.x-K.cx,player.z-K.cz)<2.4&&Math.abs(player.y-m.y)<2.4, clip=ctrClip(m); S.w=near?S.w+dt:0; S.t-=dt;
+  const near=ctrNear(m), clip=ctrClip(m); S.w=near?S.w+dt:0; S.t-=dt;
   if(S.t<=0){ if(!S.b&&(near&&S.w<3||clip)) S.t=2; else { S.b=!S.b; S.t=S.b?2.4+2.4*Math.random():8+14*Math.random(); if(S.b){ S.s=Math.random()<0.5?1:-1; m.kact={c:'PickUp_Table',t:simT+S.t-0.4}; } } }
   m.face=S.b?K.face+2.7*S.s:near?K.face+clamp(angW23(Math.atan2(player.x-m.x,player.z-m.z)-K.face),-1,1):K.face+0.35*Math.sin(simT*0.23+m.roll*9);
   m.tact=S.b||clip?0:near?S.w<2.4?1:0:[0,0,2,0,1][Math.floor(simT/9+m.roll*7)%5]; }
@@ -51,7 +52,9 @@ function ctrAI(m,dt){ const K=m.kp, S=m.ks, dx=K.x-m.x, dz=K.z-m.z, off=Math.hyp
 function ctrServe(){ let b=null, bd=4; for(const c of CITIES) if(c.spawned) for(const m of c.folk) if(m.kp&&!m.dead){ const d=Math.hypot(m.x-player.x,m.z-player.z); if(d<bd){ bd=d; b=m; } }
   if(b){ const C=PEOPLE.clips.Interact; b.kact={c:'Interact',t:simT+(C?C.duration:1.2)}; b.ks.b=false; b.ks.t=Math.max(b.ks.t,7); } }
 // ---- two who meet ----
-const talkOk=m=>m.kind==='citizen'&&!m.dead&&!m.hidden&&!m.pose&&!m.tk&&!m.threat&&!m.greet&&m.job!=='guard'&&m.job!=='keeper'&&!(m.st27&&m.atWork)&&!(m.talkT>simT)&&!(m.ks&&m.ks.b);
+// (whoever still has a bow to make to you today makes that first)
+const greetDue=m=>{ if(m.greetD===Math.floor(time)||Math.hypot(m.x-player.x,m.z-player.z)>7) return false; const k=GRK[greetKind(m)]; return !!(k&&k.stop); };
+const talkOk=m=>m.kind==='citizen'&&!m.dead&&!m.hidden&&!m.pose&&!m.tk&&!m.threat&&!m.greet&&m.job!=='guard'&&m.job!=='keeper'&&!(m.st27&&m.atWork)&&!(m.talkT>simT)&&!(m.kp&&(m.ks.b||ctrNear(m)))&&!greetDue(m);
 function talkTick(dt){ KPR.q-=dt; if(KPR.q>0||!KPR.on||!player) return; KPR.q=0.2; if(KPR.G.length) KPR.G=KPR.G.filter(k=>k.a.tk===k||k.b.tk===k); const n=mobs.length; if(KPR.G.length>=5||!n||nightAmount()>0.45) return;
   let m=null; for(let i=0;i<60&&i<n;i++){ const q=mobs[KPR.i=(KPR.i+1)%n]; if(!q.kp&&Math.abs(q.x-player.x)<45&&Math.abs(q.z-player.z)<45&&talkOk(q)){ m=q; break; } } if(!m) return;
   let o=null, bd=3.2; for(const q of mobs){ if(q===m||Math.abs(q.x-m.x)>bd||Math.abs(q.z-m.z)>bd||q.city!==m.city||!talkOk(q)) continue; const d=Math.hypot(q.x-m.x,q.z-m.z); if(d<bd){ bd=d; o=q; } } if(!o) return;
@@ -59,7 +62,7 @@ function talkTick(dt){ KPR.q-=dt; if(KPR.q>0||!KPR.on||!player) return; KPR.q=0.
   if(!o.kp&&m.city.houses.some(h=>h.door&&(Math.hypot(h.door.x-m.x,h.door.z-m.z)<2.4||Math.hypot(h.door.x-o.x,h.door.z-o.z)<2.4))) return;
   const k={a:m,b:o,t0:simT,t1:simT+7+10*Math.random(),n:1+Math.floor(Math.random()*999)}; m.tk=o.tk=k; KPR.G.push(k); }
 function talkAI(m,dt){ const k=m.tk, o=k.a===m?k.b:k.a, end=()=>{ m.tk=null; m.tact=0; m.stuck=0; m.talkT=simT+45+70*Math.random(); return false; };
-  if(simT>k.t1||o.dead||o.hidden||o.tk!==k||m.threat||o.threat||m.pose||o.pose||m.greet&&!m.kp) return end();
+  if(simT>k.t1||o.dead||o.hidden||o.tk!==k||m.threat||o.threat||m.pose||o.pose||m.greet&&!m.kp||m.kp&&ctrNear(m)) return end();   // (a customer goes before a chat)
   const dx=o.x-m.x, dz=o.z-m.z, d=Math.hypot(dx,dz);
   if(m.kp){ const K=m.kp; m.x=K.x; m.z=K.z; m.moving=false; m.face=K.face+clamp(angW23(Math.atan2(dx,dz)-K.face),-1,1); }
   else { const far=o.kp?Math.hypot(o.kp.cx-m.x,o.kp.cz-m.z)>0.5:d>1.3; if(far&&simT-k.t0<3){ if(o.kp) moveMob(m,o.kp.cx,o.kp.cz,1.3,dt); else moveMob(m,o.x,o.z,1.2,dt); m.tact=0; return true; } if(d>3.4) return end(); m.moving=false; m.face=Math.atan2(dx,dz); }

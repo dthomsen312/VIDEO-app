@@ -134,6 +134,8 @@ test('people treat you by it: a Stranger goes ungreeted and is moved along by a 
     const R = realmstead, P = R.player, c = R.cities.slice().sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).find(c => c.t && c.t.fac && c.kind !== 'village') || R.cities[0], out = { town: c.kind };
     if (!__get('STEPS')) return { none: true };
     __noon(); __put(c.anchor.x, c.anchor.z); R.cam.dist = 6; R.cam.pitch = 0.25; await __run(420);
+    // (passers-by are asked here: nobody behind a counter)
+    try { __E('KPR.on=false'); for (const m of __E('mobs')) if (m.kp) { m.dead = true; R.scene.remove(m.rig.g); } } catch (e) { /* no traders in this build */ }
     const mobs = () => __E('mobs'), day = () => Math.floor(R.time);
     // one of the town's people before you, on their feet by day, wearing a lent figure, set walking your way each time
     const one = kind => mobs().filter(m => m.kind === kind && !m.dead && !m.hidden && !m.pose && !m.kp && !m.tk && m.ppl && m.job !== 'child' && m.job !== 'guard' && m.fac === c.t.fac).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
@@ -153,6 +155,7 @@ test('people treat you by it: a Stranger goes ungreeted and is moved along by a 
     { const m = one('citizen'); let n = 0; if (m) await __run(120, () => { if (m.greet) n++; }); out.twice = n; }
     // at war with their realm: nobody bows
     const F = c.t.fac, f0 = P.fac; if (!P.fac) { P.fac = R.factions.find(f => f.id !== F && f.id !== 'outlaws' && !f.fallen).id; } const wars = JSON.stringify(__E('rel')); R.setWar(P.fac, F, true, true); { let n = 0; __pts(100); for (const o of mobs()) o.greetD = -1; await __run(150, () => { if (mobs().some(o => o.greet && o.fac === F)) n++; }); out.war = n; } R.setWar(P.fac, F, false, true); P.fac = f0;
+    try { __E('KPR.on=true'); } catch (e) { /* no traders in this build */ }
     __ways(null); return out;
   });
   console.log(JSON.stringify(r));
@@ -172,7 +175,7 @@ test('walking down a street as a Sovereign, one bows after another, never a crow
     if (!__get('STEPS')) return { none: true };
     __noon(); __put(c.anchor.x, c.anchor.z); __pts(100); __E('myStep(1)'); await __run(200); const mobs = __E('mobs'); for (const o of mobs) { o.greetD = -1; o.greet = null; }
     // eight of them stood round you, five metres off
-    const L = mobs.filter(m => m.kind === 'citizen' && !m.dead && m.job !== 'child' && m.job !== 'guard').sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, 8);
+    const L = mobs.filter(m => m.kind === 'citizen' && !m.dead && !m.kp && m.job !== 'child' && m.job !== 'guard').sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, 8);
     L.forEach((m, i) => { const a = i / 8 * 6.283; if (m.pose) __E('unpose')(m); m.hidden = false; m.rig.g.visible = true; m.x = P.x + Math.sin(a) * 4.2; m.z = P.z + Math.cos(a) * 4.2; m.path = null; m.waitT = 60; m.face = m.faceS = a + Math.PI; m.goal = 'market'; });
     const seen = new Set(), starts = []; let most = 0;
     await __run(700, i => { __noon(); let n = 0; for (const m of L) if (m.greet) { n++; if (!seen.has(m)) { seen.add(m); starts.push(i); } } most = Math.max(most, n); });

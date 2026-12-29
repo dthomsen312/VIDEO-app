@@ -101,6 +101,8 @@ test('the picture is the same as each part drawn on its own', { timeout: 900000 
       window.__noDraw = true; __pump(3, 16.7); window.__noDraw = false; R.pplLodTick();
       const shot = () => { R.renderer.shadowMap.needsUpdate = true; rd.setRenderTarget(null); rd.render(R.scene, R.camera); const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
       const P = R.PPLA, was = P ? P.on : null;
+      // (one who fades before the lens is left out: drawn part by part, their parts show through each other)
+      for (const F of R.SHP.rigs) if (F.mat && F.mat.some(m => m.transparent)) F.g.visible = false;
       const A = shot(); if (P) P.on = false; const B = shot(); if (P) P.on = was;
       // (where the people are: what changes with them hidden)
       const rigs = [...R.SHP.rigs].filter(F => F.g.parent && F.g.visible); for (const F of rigs) F.g.visible = false; const E = shot(); for (const F of rigs) F.g.visible = true;
