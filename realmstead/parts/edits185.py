@@ -41,6 +41,8 @@ r("function removeStruct(s){\n", "function removeStruct(s){ if(s.type==='feast')
 r("if(s.type==='campfire') fires.push(s);", "if(s.type==='campfire'||s.type==='feast') fires.push(s);")
 r("  musInit(); if(!MUS.g||!MUS.on||!sndOn()) return;\n", "  musInit(); if(!MUS.g||!MUS.on||!sndOn()) return; if(musMode()!=='battle'&&tyTune()) return;   // (edits185)\n")
 
+# (a yard makes room for what is put up by it)
+r("  doorsTick(dt); moraleTick(dt); workTick(dt);", "  doorsTick(dt); tyYard(dt); moraleTick(dt); workTick(dt);")
 # (what a site's cart carries is what the site makes)
 r("      const u=q(); if(u<0.5){ W(5,YD.hayload(),YC.hay); }", "      const u=typeof o.load==='string'?(tyLoad(o.load,put,C,q),1):o.load===undefined?q():o.load; if(u<0.5){ W(5,YD.hayload(),YC.hay); }")
 # 5. the court's feast and the one in the square are one

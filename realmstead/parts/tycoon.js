@@ -180,6 +180,12 @@ function tyLoad(k,put,C,q){ const L=(sf,g,c,x,y,z,ry,a,b,d)=>{ const p0=PSURF; P
 function tySacks(K,x,z,r,i){ const c=Math.cos(r), n=Math.sin(r), g=K.gy(x,z), f=Math.asin(clamp((0.585-(K.gy(x+2.5*n,z+2.5*c)-g))/2.45,-0.05,0.42)), L=[]; for(let j=0;j<(i%2?8:6);j++) L.push([(j%2?1:-1)*0.235+0.02*Math.sin(j*7),-0.86+(j>>1)*0.42+0.02*Math.cos(j*5)]);
   K.goods(x,z,r,L.map(([a,b],j)=>['sack',a,b,(j%4)*1.5708+0.2*Math.sin(j*3),0.92,{up:0.55+0.215*Math.cos(f)-b*Math.sin(f)-(K.gy(x+a*c+b*n,z-a*n+b*c)-g),sm:0}])); }
 // free spots round the building's own things: a tool rack and more, one to three carts, a bell on its frame, lamp posts for the night shift
+// what else stands near a site; and that as one word, to see when it has changed (a yard gives way to every building, and to the yards that were there first)
+const tyNear=s=>structs.filter(o=>o!==s&&Math.abs(o.x-s.x)<34&&Math.abs(o.z-s.z)<34&&o.type!=='vent'&&o.type!=='ruin'&&o.type!=='feast');
+const tyKey=s=>tyNear(s).map(o=>o.id+'.'+(o.lvl||o.tier||0)+(o.id<s.id&&o.dress?'.'+o.dress.map(d=>Math.round(d.x*2)+','+Math.round(d.z*2)).join(';'):'')).join();
+// one site a quarter second, on every page: laid out anew if something was put up by it, and nothing grows where its things stand
+function tyYard(dt){ if((TYR.yt=(TYR.yt||0)-dt)>0) return; TYR.yt=0.25; const n=structs.length; for(let k=0;k<n;k++){ const s=structs[TYR.yi=((TYR.yi||0)+1)%n]; if(!s.iv||!s.group||!TY.SITES.has(s.type)) continue;
+    if(tyKey(s)!==s.dk){ rebuildStruct(s); return; } if(s.dress&&s.db!==s.dk){ s.db=s.dk; for(const d of s.dress){ const w=rotL(s.x,s.z,s.ry||0,d.x,d.z), r=Math.max(d.e[0],d.e[1])+1; if(!clearZones.some(c=>Math.abs(c.x-w[0])<0.05&&Math.abs(c.z-w[1])<0.05&&c.r>=r-0.05)) clearArea(w[0],w[1],r); } } return; } }
 function tyDress(s,K){
   s.dress=null; if(!s.iv||!TY.SITES.has(s.type)) return; const v=tyIv(s), D=[], n0=K.cols.length, b=BSIZE[s.type], hx=b[0]/2, hz=b[1]/2, ry=s.ry; const inFrame=(x,z)=>rotL(0,0,-ry,x-s.x,z-s.z);
   const boxes=K.cols.map(c=>{ const p=inFrame(c.x,c.z), a=c.rot-ry, ca=Math.abs(Math.cos(a)), sa=Math.abs(Math.sin(a)); return [p[0],p[1],ca*c.hx+sa*c.hz,sa*c.hx+ca*c.hz]; });
@@ -187,10 +193,13 @@ function tyDress(s,K){
   for(const o of K.mini.outsk) if(o._go){ const p=inFrame(o.x,o.z); boxes.push([p[0],p[1],0.8,0.8]); } for(const o of K.mini.stalls){ const p=inFrame(o.x,o.z); boxes.push([p[0],p[1]+1.1,1.3,1.6]); }
   if(s.type==='pasture') boxes.push([0,0,pastureR(s)+0.4,pastureR(s)+0.4]); if(s.type==='farm') boxes.push([0,0,hx,hz],[0,hz,1.5,2.4]);   // (its rails, and the way in at its gateway)
   if(s.type==='mine'&&s.adit) boxes.push([0,1,1.5,6.5]);
+  s.dk=tyKey(s); const yard=(o,x,z,ex,ez)=>{ const r=o.ry||0, w=rotL(o.x,o.z,r,x,z), p=inFrame(w[0],w[1]), a=r-ry, ca=Math.abs(Math.cos(a)), sa=Math.abs(Math.sin(a)); boxes.push([p[0],p[1],ca*ex+sa*ez,sa*ex+ca*ez]); };
+  for(const o of tyNear(s)){ const f=BSIZE[o.type], c=o.type==='tower'?TOWER_CLEAR[o.tier|0]:o.type==='pasture'?pastureR(o)+0.5:o.type==='cave'?4:1.5; if(f&&o.type!=='pasture') yard(o,0,0.6,f[0]/2+0.4,f[1]/2+1); else yard(o,0,0,c,c); if(o.type==='pasture'){ const h=penHouseAt(o), p=inFrame(h.x,h.z); boxes.push([p[0],p[1],5,5]); }
+    if(o.id<s.id&&o.dress) for(const d of o.dress) yard(o,d.x,d.z,d.e[0]+0.3,d.e[1]+0.3); }
   const free=(x,z,ex,ez)=>boxes.every(q=>Math.abs(q[0]-x)>=q[2]+ex||Math.abs(q[1]-z)>=q[3]+ez)&&Math.abs(K.high(x,z,Math.max(ex,ez))-K.low(x,z,Math.max(ex,ez)))<1.3;
   // out from the building's edge, its front first, until there is room for a thing of that size
-  const find=(ex,ez,side)=>{ for(let o=0;o<6;o+=0.6){ const X=hx+ex*0.4+o, Z=hz+ez*0.4+o, L=[]; for(let u=0;u<=1.001;u+=0.125) for(const e of [1,-1]){ L.push([e*u*X,Z]); L.push([side*X,e*u*Z]); L.push([-side*X,e*u*Z]); } for(const [x,z] of L) if(Math.hypot(x,z)<15&&free(x,z,ex,ez)&&!onRoad(...K.W(x,z),0.8)&&(groundAt(...K.W(x,z))>0.3)) return [x,z]; } return null; };
-  const take=(k,p,ex,ez)=>{ boxes.push([p[0],p[1],ex+0.35,ez+0.35]); D.push({k,x:p[0],z:p[1]}); };
+  const find=(ex,ez,side)=>{ for(let o=0;o<6;o+=0.6){ const X=hx+ex*0.4+o, Z=hz+ez*0.4+o, L=[]; for(let u=0;u<=1.001;u+=0.125) for(const e of [1,-1]){ L.push([e*u*X,Z]); L.push([side*X,e*u*Z]); L.push([-side*X,e*u*Z]); } for(const [x,z] of L) if(Math.hypot(x,z)<15&&free(x,z,ex,ez)&&!onRoad(...K.W(x,z),0.8)&&groundAt(...K.W(x,z))>0.3&&!cityBlocks(...K.W(x,z),Math.max(ex,ez))&&!innFoot(...K.W(x,z))) return [x,z]; } return null; };
+  const take=(k,p,ex,ez)=>{ boxes.push([p[0],p[1],ex+0.35,ez+0.35]); D.push({k,x:p[0],z:p[1],e:[ex,ez]}); };
   if(v.t){ const p=find(0.95,0.75,1); if(p){ pickRack(K,p[0],p[1]); K.col(p[0],p[1]+0.05,0.78,0.3); take('tools',p,0.95,0.75);
     if(v.t>1){ const q=find(0.75,0.5,1); if(q){ K.goods(q[0],q[1],0,[['grind',0,0,0,1]]); K.col(q[0],q[1],0.52,0.28); take('tools',q,0.75,0.5); } }
     if(v.t>2){ const q=find(1,0.7,-1); if(q){ K.goods(q[0],q[1],0,[['bench',0,0,0,WBEN],['hammer',-0.37,0.07,0.95,1.08,Object.assign({up:0.91,sm:1},LIE)],['plane',0.05,0.1,0.1,1,{up:0.91,sm:1}],['mallet',-0.45,-0.2,1.63,1,Object.assign({up:0.858,sm:1},LIE)]]); K.col(q[0],q[1],0.77,0.35); take('tools',q,1,0.7); } }

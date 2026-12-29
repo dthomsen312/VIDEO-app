@@ -204,6 +204,21 @@ test('nothing at the tables or at a site with everything in it goes through anyt
     assert.ok(r.dressed >= 90 && r.n.things > 100, J([r.dressed, r.n])); assert.deepEqual([r.cuts, r.plain, r.far], [[], {}, []], 'cuts, plain shapes, what cannot be reached'); assert.deepEqual(e, []); } finally { await b.close(); }
 });
 
+test('sites close together keep out of each other\'s yards, and of trees; a building put up on a yard moves it aside', { timeout: 300000 }, async () => {
+  const kinds = ['lumber', 'bakery', 'kiln', 'claypit', 'mine', 'sawmill', 'forge', 'market', 'icecut'], iv = { t: 5, c: 3, h: 1, f: 1 };
+  const { page: p, browser: b, errors: e } = await openBuilt({ list: kinds.map(k => [k, k, { iv }]), lot: 13, nx: 3, nz: 3 });
+  try { const r = await p.evaluate(() => { const B = __B, E = __E, R = realmstead, C = __CW, o = { cuts: [], tree: [], n: 0 }, all = () => E('structs').filter(s => s.dress);
+      // everything that stands there, in the world, and what goes through what of another site
+      const look = tag => { const T = []; for (const s of E('structs').filter(s => E('BSIZE')[s.type] && Math.hypot(s.x - B.s.mine.x, s.z - B.s.mine.z) < 60)) { window.__cap = []; E('rebuildStruct')(s); const cap = window.__cap; window.__cap = null; s.group.updateMatrixWorld(true); const M = new Map(); for (const q of cap) { const k = q.th === undefined ? -1 : q.th; let w = M.get(k); if (!w) M.set(k, w = C.own(s.type, s.id + ':' + k, s.x, s.z)); C.put(w)(new THREE.Matrix4().multiplyMatrices(s.group.matrixWorld, q.m), q.g, 0, 0, 0, 0, 1, 1, 1, q.c); } for (const w of M.values()) T.push(Object.assign(w, { s })); }
+        for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) if (T[i].s !== T[j].s) { const c = C.cross(T[i], T[j]); if (c && c.len > 0.05) o.cuts.push(tag + ' ' + T[i].k + ' ' + T[i].n + ' x ' + T[j].k + ' ' + T[j].n + ' ' + c.len.toFixed(2)); } return T.length; };
+      __pump(400, 33); o.things = look('together'); for (const s of all()) for (const d of s.dress) { o.n++; const q = B.at(s, d.x, d.z); for (const t of E('objsNear')(q[0], q[1], 1.2)) if (E('OBJ')[t.t].col > 0) o.tree.push(s.type + ' ' + d.k); }
+      // a bakery put up clear of every building, but over things of a yard
+      const f = E('footR'), ok = (x, z) => E('structs').every(s => !E('BSIZE')[s.type] || Math.hypot(s.x - x, s.z - z) >= f(s.type) + f('bakery') - 0.4), D = all().flatMap(s => s.dress.map(d => ({ s, d, q: B.at(s, d.x, d.z) }))); let P = null;
+      for (let r = 6; r < 40 && !P; r += 1) for (let a = 0; a < 6.28 && !P; a += 0.1) { const x = B.s.mine.x + Math.cos(a) * r, z = B.s.mine.z + Math.sin(a) * r, u = D.filter(v => Math.hypot(v.q[0] - x, v.q[1] - z) < 3.6); if (u.length && ok(x, z)) P = { x, z, u }; }
+      o.over = P && P.u.map(v => v.s.type + ' ' + v.d.k); E('addStruct')('bakery', P.x, P.z, { fac: P.u[0].s.fac, face: 0, workers: [] }); __pump(700, 33); look('put up'); return o; });
+    assert.ok(r.n > 45 && r.things > 60 && r.over.length, J(r)); assert.deepEqual([r.cuts, r.tree], [[], []], 'through each other, in trees'); assert.deepEqual(e, []); } finally { await b.close(); }
+});
+
 test('saved and loaded: levels, hours, trouble, the feast\'s day; a world saved before loads as it was', { timeout: 200000 }, async () => {
   const r = await ev(() => { const E = __E, R = realmstead, P = R.player, s = __S.lumber, F = E('facById')[P.fac]; s.iv = { t: 2, c: 1, h: 1, f: 1 }; s.hr = 2; s.ur = 1; s.us = 3.5; F.cu = { feast: 4.25 }; const sv = JSON.parse(JSON.stringify(E('serialize')())), id = s.id; const old = JSON.parse(JSON.stringify(sv)); for (const q of old.structs) { delete q.iv; delete q.hr; delete q.ur; delete q.us; } for (const f of old.factions) delete f.cu;
     const bad = JSON.parse(JSON.stringify(sv)); const b = bad.structs.find(q => q.type === 'lumber' && q.iv); b.iv = { t: 99, c: -4, h: 'x', f: 7 }; b.hr = 12; b.ur = 'q';
