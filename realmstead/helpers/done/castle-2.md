@@ -46,20 +46,22 @@ the floor, not 1.3 (`s.kind === 'csign'`). Take that line with this step, or its
 - Ruling: a use is offered only where its furniture has space (two beds for a barracks, an altar and two pews for a chapel). Wrong: a card is missing in a small room and one may wonder why.
 - Ruling: only so many rooms of a use count (the dots on its card), so that the rooms differ. Wrong: numbers, all in `CASV`.
 - Ruling: prices by the floor, 40 coins and 1.2 a square metre, and planks. Wrong: numbers in `casPrice`.
-- Ruling: the vault is always where the plan has it, behind the strong door, bare until chests are bought: 150 coins and 10 iron for the first 2,000. The bank stays as it was; it is safe everywhere, the vault is nearer and can be robbed or taken.
+- Ruling: the vault is always where the plan has it, behind the strong door, bare until chests are bought: 150 coins and 10 iron for the first 2,000. The bank stays as it was; it is safe everywhere, the vault is nearer and can be robbed or taken. Wrong: one who wants no risk never buys it; prices and sizes are `VBUY` and `VCAP`.
 - Ruling: a thief comes in at most one night of five from 100 coins on, three nights apart at least, and takes 10 to 20%, at most 400. The owner wants the vault to be a choice, not a trap. Wrong: `vaultNight`, `vaultPart`.
-- Ruling: until the strong door he passes for a visitor to soldiers and townspeople; guards you hired know him there. Else the watch would strike him down at the gate and nobody would ever see him. Hit, or seen at the door, everybody knows him.
-- Ruling: no reward for killing him but one's own coins back.
-- Ruling: a lord who takes your castle takes half the coins (his soldiers' share) and keeps the rest there, so that one can win it back; a player who takes a lord's castle finds 150, 300 or 600 coins in its vault, once. A crown inherited begins bare.
+- Ruling: until the strong door he passes for a visitor to soldiers and townspeople; guards you hired know him there. Else the watch would strike him down at the gate and nobody would ever see him. Hit, or seen at the door, everybody knows him. Wrong: a watch that lets him by seems blind; then he is known from the gate on (`vaultThief`) and hardly ever gets in.
+- Ruling: no reward for killing him but one's own coins back. Wrong: guards seem poorly worth their price; then a few coins more in `vaultBack`.
+- Ruling: a lord who takes your castle takes half the coins (his soldiers' share) and keeps the rest there, so that one can win it back; a player who takes a lord's castle finds 150, 300 or 600 coins in its vault, once. A crown inherited begins bare. Wrong: a siege lost hurts too much, or one won pays too well: the numbers are in `keepHands`.
 - Ruling: each find is once a world, not once a player. Friends race for them; the first the host hears has it, and its other places go bare. Wrong: in a world of four somebody may have none; they can still see them in the castle.
 - Ruling: a find won by a deed comes one time in four, by the fourth for certain. Wrong: `findDeed`.
-- Ruling: what one carries is not lost at death and goes with a friend who leaves; what stands in a castle stays there when the castle is taken. That makes a castle worth taking back.
-- Ruling: once its work is taken a shrine stays, bare, and so do its other places. It vanished from under one's feet before. The whale and the king leave nothing.
-- Ruling: whoever lights a ruin's fire loses the find that lay there, as the ruin's chest is lost (its square is laid out anew). The same find may lie at the two other ruins of its kind.
-- Ruling: small works are a little larger than they are (the horse 2.1 times, the cat 1.7), else one would not see them on a plinth from a door.
-- Ruling: wooden shelves hold what a plinth holds, so that five to ten finds have a place in the bedchamber of even the smallest castle.
-- Ruling: coins, swords and hooks in a castle's rooms gleam by lamplight, by the way each face turns, in the shader. No new lamp.
-- Ruling: lords of the other realms leave their rooms as built.
+- Ruling: what one carries is not lost at death and goes with a friend who leaves; what stands in a castle stays there when the castle is taken. That makes a castle worth taking back. Wrong: a friend who never comes back keeps a find out of the world for good; then it must fall back to its place when they leave.
+- Ruling: once its work is taken a shrine stays, bare, and so do its other places. It vanished from under one's feet before. The whale and the king leave nothing. Wrong: a bare shrine puzzles one who comes too late; it says no more than that somebody was here.
+- Ruling: whoever lights a ruin's fire loses the find that lay there, as the ruin's chest is lost (its square is laid out anew). The same find may lie at the two other ruins of its kind. Wrong: one may lose it there without ever having seen it.
+- Ruling: nobody digs, builds or lays blocks at a shrine (houses keep off by their footing, a fire 14 m, blocks three cells), so that it lies in the same place each time a world is loaded. Wrong: somebody wants to build a chapel round it;
+  then `findFoot` and `findCells` let them, and the search (`findBuilt`) must stop asking.
+- Ruling: small works are a little larger than they are (the horse 2.1 times, the cat 1.7), else one would not see them on a plinth from a door. Wrong: they look too big beside the marble head; the scale is `s` in `FINDS`.
+- Ruling: wooden shelves hold what a plinth holds, so that five to ten finds have a place in the bedchamber of even the smallest castle. Wrong: a marble head looks heavy for a shelf; then the small castle has fewer places.
+- Ruling: coins, swords and hooks in a castle's rooms gleam by lamplight, by the way each face turns, in the shader. No new lamp. Wrong: too bright or too dull on a real graphics card; it is one factor (2.6) in that line of `edits189.py`.
+- Ruling: lords of the other realms leave their rooms as built. Wrong: their castles differ inside only by their plan and what step one put there; then `casUse` needs a choice by realm.
 
 ## Checks
 
