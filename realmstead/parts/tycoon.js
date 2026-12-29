@@ -227,14 +227,13 @@ BUILT.feast=(s,K,g)=>{ const q=K.q, two=(s.lvl||1)>1, L=two?5.3:2.7, wood=BWOOD.
     K.goods(0,0,0,on); K.bare(0,z,L/2+0.25,1.15); }
   // the fire between them, and a joint turning over it
   K.thing(); for(let i=0;i<12;i++){ const a=i*0.5236+(q()-0.5)*0.1, r=0.7, x=Math.cos(a)*r, z=Math.sin(a)*r, k=0.14+q()*0.04; K.stone(x,K.low(x,z,0.12)+k*0.42,z,k*1.1,k*0.88,k,undefined,i); } const y0=K.gy(0,0);
-  K.P(0,ashBed(0),'#4a4541',0,y0-0.01,0,0.4); K.P(0,ashBed(1),'#211d1b',0,y0+0.012,0,0.4); K.P(8,ashBed(2),'#d9581e',0,y0+0.026,0,0.4); K.thing();
-  for(let i=0;i<6;i++){ const a=0.4+i*1.047, c=Math.cos(a), n=Math.sin(a), r=0.055, f=[c*0.46,Math.max(y0,K.gy(c*0.46,n*0.46))+r+0.05,n*0.46], e=[c*0.06,y0+0.3+0.02*i,n*0.06], m=f.map((v,j)=>v+(e[j]-v)*0.55); K.log(f,m,r); K.log(m,e,r*0.93,'#1d1917',0); }
   K.thing(); for(const e of [-1,1]){ const x=e*1.08; K.post(x,0,y0+1.2,0.075,BWOOD.dark); for(const t of [-1,1]) K.beam([x,y0+1.14,0],[x,y0+1.34,t*0.13],0.05,0.05,BWOOD.dark); } K.iron([-1.35,y0+1.24,0],[1.35,y0+1.24,0],0.03,0.03); K.iron([1.35,y0+1.24,0],[1.35,y0+1.02,0],0.03,0.03); K.iron([1.35,y0+1.02,0],[1.53,y0+1.02,0],0.03,0.03);
   K.goods(0,0,0,[[ 'ham',-0.24,0,0,1.35,{up:0.93,sm:0}],['ham',0.24,0,1.6,1.25,{up:0.95,sm:0}]]); K.col(0,0,1.12,0.8,0,undefined,y0+0.5);
-  const f1=new THREE.Mesh(G.flame,FLAME.outer); f1.position.y=y0+0.5; f1.renderOrder=1; g.add(f1); const f2=new THREE.Mesh(G.flame,FLAME.inner); f2.renderOrder=2; f2.position.y=y0+0.42; f2.scale.set(0.55,0.6,0.55); g.add(f2); s.flames=[f1,f2];
+  s.flames=woodFlames(g,pileGeo(0.62,2,true),0.62,2,0,y0+0.012,0);
   // barrels on their stand with a jug under the tap; four poles, lanterns on them, strings of pennants between
   const bx=L/2+1.55; K.goods(bx,0,Math.PI/2,[['barrel',-0.55,0,0.2,1.05],['barrel',0.5,0.05,1.1,1],['crate',0,0.72,0.1,0.8],['jug',0.08,0.7,0.5,0.8,{up:0.56,sm:1}],['goblet',-0.16,0.74,0,0.65,{up:0.56,sm:1}],['goblet',-0.08,0.58,0,0.65,{up:0.56,sm:1}]]); K.col(bx,0.05,0.42,1.05);
-  const X=L/2+0.75, Z=4.35, P=[[-X,-Z],[X,-Z],[X,Z],[-X,Z]], top=P.map(([x,z])=>K.gy(x,z)+3.15); P.forEach(([x,z],i)=>{ K.thing(); K.post(x,z,top[i],0.1,wood); K.lamp(x,z+0.05,top[i]-2.95); K.P(0.3,CGEO.ball,YC.gold,x,top[i]+0.05,z,0,0,0.07); K.col(x,z,0.07,0.07); });
+  const X=L/2+0.75, Z=4.35, P=[[-X,-Z],[X,-Z],[X,Z],[-X,Z]], top=P.map(([x,z])=>K.gy(x,z)+3.15); P.forEach(([x,z],i)=>{ K.thing(); K.post(x,z,top[i],0.1,wood); K.lamp(x,z+(z<0?-0.05:0.05),top[i]-2.95,z<0?Math.PI:0);   // (their arms point out, clear of the strings)
+    K.P(0.3,CGEO.ball,YC.gold,x,top[i]+0.05,z,0,0,0.07); K.col(x,z,0.07,0.07); });
   P.forEach(([x,z],i)=>{ const j=(i+1)%4, b=P[j], l=Math.hypot(b[0]-x,b[1]-z), n=Math.round(l/0.46), r=Math.atan2(b[0]-x,b[1]-z), at=u=>[x+(b[0]-x)*u,top[i]+(top[j]-top[i])*u-0.12-0.09*l*0.5*(4*u*(1-u))*0.5,z+(b[1]-z)*u]; K.thing(); let p=at(0); for(let k=1;k<=8;k++){ const e=at(k/8); K.beam(p,e,0.014,0.014,YC.rope); p=e; } for(let k=1;k<n;k++){ const c=at(k/n); if(i%2&&c[2]<0.75-Z) continue; K.P(CLOTH_S,tyFlag(),k%2?K.fc:YC.linen,c[0],c[1],c[2],r+Math.PI/2); } }); };
 
 // ---- music for it: a jig on the lute with a drum under it, as loud as you are near ----
