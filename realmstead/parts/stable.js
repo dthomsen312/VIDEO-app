@@ -238,8 +238,9 @@ function horseCome(m){ const O=ownerAtHand(m); if(!O||m.dead||m.ridden||m.thf||h
 const HCALL={last:0,hold:0};
 function horseCall(){ if(!player.alive||player.riding) return false; const L=horsesOf(MY_ID).filter(m=>!m.ridden&&!m.thf&&horseLv(m,'bond')>2); if(!L.length) return false; const D=m=>Math.hypot(m.x-player.x,m.z-player.z)-(m.id===HCALL.last?1e4:0); L.sort((a,b)=>D(a)-D(b));
   if(SND&&SND.ctx&&sndOn()){ sTone('sine',1650,2350,0.17,0.05); sTone('sine',2350,1750,0.3,0.05,0.19); } if(net.guest()) net.req({op:'hcall',id:L[0].id}); else horseCome(L[0]); return true; }
-// E held with nothing before you to use it on
-function horseKey(dt){ const H=HCALL; if(!keys.KeyE||player.riding||anyOverlay()){ H.hold=0; return; } if(H.hold<0) return; if(!H.hold&&getActions().some(a=>a.key==='E'&&a.ok)){ H.hold=-1; return; } H.hold+=dt; if(H.hold>0.45){ H.hold=-1; horseCall(); } }
+// E held with nothing before you to use it on (with edits187: nothing under your look; aimDown sets HCALL.go)
+const aimed=()=>typeof AIM!=='undefined'&&!AIM.near;
+function horseKey(dt){ const H=HCALL; if(!keys.KeyE||player.riding||anyOverlay()){ H.hold=H.go=0; return; } if(H.hold<0) return; if(!H.hold&&(aimed()?!H.go:getActions().some(a=>a.key==='E'&&a.ok))){ H.hold=-1; return; } H.hold+=dt; if(H.hold>0.45){ H.hold=-1; horseCall(); } }
 
 // ---- horse thieves ----
 // (the owner: "If this happens, another player can steal it") A horse left alone in the open, away from its owner and its stall, may be taken: by another player, or
@@ -262,8 +263,8 @@ function thiefMind(t,dt){ const m=mobs.find(q=>q.id===t.hm&&!q.dead), h=nearestH
 
 // ---- what you may do with a horse before you ----
 // yours: ride it. A wild one: tame it for two grain. Another's, left alone: take it. In its box, from before the bars
-function horseActions(acts){ let best=null, bd=1e9; for(const m of mobs){ if(m.kind!=='horse'||m.dead||m.ridden||m.thf) continue; const d=Math.hypot(m.x-player.x,m.z-player.z); if(d>5) continue; const mine=m.tamed&&m.owner===MY_ID, a=horseIn(m)&&stallOf(m); if(a){ const P=stallSpot(a.s,a.i); if(!mine||Math.hypot(P.fx-player.x,P.fz-player.z)>2.1) continue; } else if(d>3.2||m.tamed&&!mine&&!horseOpen(m,MY_ID)) continue; const k=d+(mine?0:2); if(k<bd){ bd=k; best=m; } }
-  if(!best) return; const m=best; if(m.tamed&&m.owner===MY_ID){ acts.push({of:m,key:'E',label:m.rentedTill?'Ride':'Ride '+horseName(m),say:'Ride',ok:true,run:()=>mountHorse(m)}); return; }
+function horseActions(acts){ const L=[]; let best=null, bd=1e9; for(const m of mobs){ if(m.kind!=='horse'||m.dead||m.ridden||m.thf) continue; const d=Math.hypot(m.x-player.x,m.z-player.z); if(d>5) continue; const mine=m.tamed&&m.owner===MY_ID, a=horseIn(m)&&stallOf(m); if(a){ const P=stallSpot(a.s,a.i); if(!mine||Math.hypot(P.fx-player.x,P.fz-player.z)>2.1) continue; } else if(d>3.2||m.tamed&&!mine&&!horseOpen(m,MY_ID)) continue; L.push(m); const k=d+(mine?0:2); if(k<bd){ bd=k; best=m; } }
+  if(!best) return; const m=aimed()&&aimOne(L)||best; if(m.tamed&&m.owner===MY_ID){ acts.push({of:m,key:'E',label:m.rentedTill?'Ride':'Ride '+horseName(m),say:'Ride',ok:true,run:()=>mountHorse(m)}); return; }
   const room=horseRoom(MY_ID); if(m.tamed) acts.push({of:m,key:'E',label:room?'Take this horse':'Take it · no stall free',say:'Take',ok:room,run:()=>mountHorse(m)});
   else acts.push({of:m,key:'E',label:room?'Tame and ride this horse · 2 grain':'Tame it · no stall free',say:'Tame',cost:{grain:2},ok:room&&(inv.grain||0)>=2,run:()=>mountHorse(m)}); }
 // up into the saddle (false: you may not): one in its box is led out to its front first
@@ -273,7 +274,7 @@ function horseMount(m){ if(!(m.tamed&&m.owner===MY_ID)){ if(!horseRoom(MY_ID)){ 
   m.onT=performance.now()+3000;
   const a=horseIn(m)&&stallOf(m); if(a){ const P=stallSpot(a.s,a.i); m.x=P.fx; m.z=P.fz; m.face=player.face=P.face; if(a.s._bars&&a.s._bars[a.i]) a.s._bars[a.i].off=true; } if(!m.rentedTill) HCALL.last=m.id; m.lv=null; return true; }
 // at the board in the tack bay of a stable of yours: its page
-function stableActions(acts){ const s=structs.find(s=>s.type==='stable'&&s.owner===MY_ID&&s.desk&&Math.abs(s.x-player.x)+Math.abs(s.z-player.z)<14&&Math.hypot(s.desk.x-player.x,s.desk.z-player.z)<2.7); if(!s) return; s.desk.aim=s.desk; for(let i=acts.length-1;i>=0;i--) if(acts[i].key==='E') acts.splice(i,1); acts.push({of:s.desk,key:'E',label:'Stable',say:'Stable',ok:true,run:()=>stableOpen(s)}); }
+function stableActions(acts){ const s=structs.find(s=>s.type==='stable'&&s.owner===MY_ID&&s.desk&&Math.abs(s.x-player.x)+Math.abs(s.z-player.z)<14&&Math.hypot(s.desk.x-player.x,s.desk.z-player.z)<2.7); if(!s) return; s.desk.aim=s.desk; if(!aimed()) for(let i=acts.length-1;i>=0;i--) if(acts[i].key==='E') acts.splice(i,1); acts.push({of:s.desk,key:'E',label:'Stable',say:'Stable',ok:true,run:()=>stableOpen(s)}); }
 
 // ================= a horse's armour =================
 // Cut from the horse's own hide (STEED, parts/horse.js) in each of its three finenesses, so that it fits and moves with it: a piece covers a part of the hide, clipped to a
@@ -407,16 +408,20 @@ function stableDraw(){ const el=$('stable-body'); if(!el||$('stable').hidden) re
 function stableClick(e){ const b=e.target.closest('button'), s=structById.get(STP.id), m=mobs.find(o=>o.id===STP.m&&!o.dead); if(!b||b.disabled||!s) return; const d=b.dataset;
   if(d.horse){ STP.m=+d.horse; STP.sure=0; sfx('click'); } else if(d.grow) stableUp(s); else if(m&&d.hup) horseUp(m,d.hup); else if(m&&d.wear!==undefined){ const j=+d.wear; horseWear(m,j===horseRec(m).l[4]?0:j+1); } else if(m&&d.let){ if(STP.sure>performance.now()){ STP.sure=0; horseLet(m); } else STP.sure=performance.now()+4000; } stableDraw(); }
 
-// a horse hired or bought by a friend is the host's to make: it is asked for where it stands, and you sit up on it as soon as it is there
-function horseSent(st,buy){ const n=st.inn, o=n&&n.horses[0], p=n?rotL(n.x,n.z,n.face,o?STB.x+o.s*0.5:9.6,3.0):[st.x+1.5,st.z+1.5]; if(o) innHorseOff(n,o); net.req({op:'hbuy',x:r2(p[0]),z:r2(p[1]),f:n?r2(n.face):0,c:Math.max(0,COATS.indexOf(o?o.coat:COATS[(Math.random()*COATS.length)|0])),n:o?horseNum(o):-1,buy:buy?1:0}); HTK.want={t:performance.now()+6000,x:p[0],z:p[1]}; }
+// a horse hired or bought by a friend is the host's to make: it is asked for where it stands, and you sit up on it as soon as it is there; if none comes, you have your coins back
+function horseSent(st,buy,pay){ const n=st.inn, o=n&&n.horses[0], p=n?rotL(n.x,n.z,n.face,o?STB.x+o.s*0.5:9.6,3.0):[st.x+1.5,st.z+1.5]; if(o) innHorseOff(n,o); net.req({op:'hbuy',x:r2(p[0]),z:r2(p[1]),f:n?r2(n.face):0,c:Math.max(0,COATS.indexOf(o?o.coat:COATS[(Math.random()*COATS.length)|0])),n:o?horseNum(o):-1,buy:buy?1:0}); HTK.want={t:performance.now()+9000,x:p[0],z:p[1],pay,had:mobs.filter(m=>m.kind==='horse'&&m.owner===MY_ID).map(m=>m.id)}; }
+// (the host may still have its rider where they were a moment ago, as after a coach: it tries for five seconds)
+function horseHire(d,uid,till){ const A=avByUid(uid); if(!A||!(Math.hypot(A.x-d.x,A.z-d.z)<=40)){ if(performance.now()<till&&HTK.held.length<12) HTK.held.push([d,uid,till]); return; } if(d.buy&&!horseRoom(uid)) return;
+  const b=spawnAnimal('horse',+d.x,+d.z,Object.assign({coat:COATS[d.c|0],face:+d.f||0},d.n>=0?{hn:Math.min(65535,d.n|0)}:null)); b.tamed=true; b.owner=uid; b.home={x:b.x,z:b.z}; if(b.rig.saddle) b.rig.saddle.visible=true; if(d.buy) horseNew(b,uid); else b.rentedTill=time+1; }
 
 // ---- each frame ----
-const HTK={t:0,want:null};
+const HTK={t:0,want:null,held:[]};
 function stableTick(dt){ HBUD=1.2; horseKey(dt); if(STP.more) stableDraw(); if((HTK.t-=dt)>0) return; HTK.t=0.5;
   for(const s of structs) if(s.type==='stable'&&s.group&&Math.abs(s.x-player.x)+Math.abs(s.z-player.z)<130){ stableBars(s); stableSigns(s); }
   if(!$('stable').hidden) stableDraw();
-  if(HTK.want){ const w=HTK.want, m=mobs.find(m=>m.kind==='horse'&&!m.dead&&!m.ridden&&m.tamed&&m.owner===MY_ID&&Math.hypot(m.x-w.x,m.z-w.z)<5); if(m&&!player.riding&&Math.hypot(player.x-w.x,player.z-w.z)<12){ HTK.want=null; mountHorse(m); } else if(performance.now()>w.t) HTK.want=null; }
-  if(net.guest()) return;
+  if(HTK.want){ const w=HTK.want, m=mobs.find(m=>m.kind==='horse'&&!m.dead&&!m.ridden&&m.tamed&&m.owner===MY_ID&&!w.had.includes(m.id)&&Math.hypot(m.x-w.x,m.z-w.z)<8); if(m) w.pay=0;
+    if(m&&!player.riding&&Math.hypot(player.x-w.x,player.z-w.z)<12){ HTK.want=null; mountHorse(m); } else if(performance.now()>w.t){ HTK.want=null; if(w.pay){ inv.coins=(inv.coins||0)+w.pay; floatText('No horse · '+w.pay+' 🪙 back'); renderRes(); } } }
+  if(net.guest()) return; for(const q of HTK.held.splice(0)) horseHire(...q);
   for(const m of mobs) if(m.kind==='horse'&&m.ridden&&player.riding!==m&&!(m.onT>performance.now())&&!net.avatars.some(a=>a.ride===m.id)){ m.ridden=false; m.lv=null; m.home={x:m.x,z:m.z}; m.moving=false; }
   for(const m of mobs) if(m.kind==='horse'&&m.tamed&&!m.hth&&m.lv&&m.lv.a>20&&Math.random()<0.5/HTHIEF.every&&ownerAtHand(m)&&horseOpen(m,'')&&!cityOf(m.x,m.z,20)) thiefSend(m); }
 // what is sent of a horse's record, and read
@@ -430,6 +435,6 @@ function horseReq(d,uid){ const m=mobs.find(m=>m.id===d.id&&!m.dead&&m.kind==='h
   else if(d.op==='hwear'){ if(mine){ horseRec(m).w=clamp(d.w|0,0,4); } }
   else if(d.op==='hlet'){ if(mine&&!m.ridden) horseLoose(m); }
   else if(d.op==='hcall'){ if(mine) horseCome(m); }
-  else if(d.op==='hbuy'){ const A=avByUid(uid); if(!A||Math.hypot(A.x-d.x,A.z-d.z)>40||(d.buy&&!horseRoom(uid))) return; const b=spawnAnimal('horse',+d.x,+d.z,Object.assign({coat:COATS[d.c|0],face:+d.f||0},d.n>=0?{hn:Math.min(65535,d.n|0)}:null)); b.tamed=true; b.owner=uid; b.home={x:b.x,z:b.z}; if(b.rig.saddle) b.rig.saddle.visible=true; if(d.buy) horseNew(b,uid); else b.rentedTill=time+1; }
+  else if(d.op==='hbuy') horseHire(d,uid,performance.now()+5000);
   else if(d.op==='hhit'){ if(m&&m.ridden===uid) horseHurt(m,clamp(+d.dmg||0,0,80)); }
   else if(d.op==='stup'){ const s=structById.get(+d.id); if(s&&s.type==='stable'&&s.owner===uid&&d.l===stalls(s)+1) stableGrow(s); } }

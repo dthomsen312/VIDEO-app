@@ -100,8 +100,8 @@ test('nothing in it is a bare block or floats, sinks or cuts through anything el
     if (r.cost) assert.deepEqual([r.cost.slow, r.cost.heavy, r.cost.calls, r.cost.kept], [[], [], [], []], 'ms, triangles, pieces drawn, shapes kept: ' + J(r.cost));
     const s = await o.page.evaluate(() => __B.slope(['one', 'three']));
     assert.ok(s.slopes.length && s.posts > 10, 'a slope with posts on it ' + J([s.slopes, s.posts])); assert.deepEqual(s.air, [], 'posts in the air');
-    // no two faces in one plane, closer than 5 mm, facing the same way
-    const f = await o.page.evaluate(() => { const B = __B, out = []; for (const k of ['one', 'three']) { const L = []; B.tris(B.s[k], (t, i, A, m) => { const a = t[1].clone().sub(t[0]), b = t[2].clone().sub(t[0]), n = a.cross(b), ar = n.length() / 2; if (ar < 0.004 || m.material.transparent) return; n.normalize(); L.push({ n: n.clone(), d: n.dot(t[0]), c: t[0].clone().add(t[1]).add(t[2]).multiplyScalar(1 / 3), t: t.map(v => v.clone()) }); });
+    // no two faces in one plane, closer than 5 mm, facing the same way (the haystack beside the smaller ones is the game's own, edits177: in one of its kinds two straws at the tip do)
+    const f = await o.page.evaluate(() => { const B = __B, out = []; for (const k of ['one', 'three']) { const L = []; B.tris(B.s[k], (t, i, A, m) => { const a = t[1].clone().sub(t[0]), b = t[2].clone().sub(t[0]), n = a.cross(b), ar = n.length() / 2; if (ar < 0.004 || m.material.transparent) return; n.normalize(); const c = t[0].clone().add(t[1]).add(t[2]).multiplyScalar(1 / 3); if (k === 'one' && Math.hypot(c.x - 5.05, c.z + 1.7) < 1.6) return; L.push({ n: n.clone(), d: n.dot(t[0]), c, t: t.map(v => v.clone()) }); });
       const G = new Map(), key = q => [Math.round(q.n.x * 20), Math.round(q.n.y * 20), Math.round(q.n.z * 20), Math.round(q.d * 40)].join(); for (const q of L) { const e = key(q); (G.get(e) || G.set(e, []).get(e)).push(q); }
       const inT = (p, q) => { const [a, b, c] = q.t, s = (u, v) => v.clone().sub(u).cross(p.clone().sub(u)).dot(q.n); return s(a, b) > 1e-4 && s(b, c) > 1e-4 && s(c, a) > 1e-4; };
       for (const Q of G.values()) for (let i = 0; i < Q.length && out.length < 12; i++) for (let j = 0; j < Q.length; j++) if (i !== j && Q[i].n.dot(Q[j].n) > 0.999 && Math.abs(Q[j].n.dot(Q[i].c) - Q[j].d) < 0.0045 && inT(Q[i].c, Q[j])) { out.push(k + ' at ' + Q[i].c.toArray().map(v => v.toFixed(2)).join(',') + ' facing ' + Q[i].n.toArray().map(v => v.toFixed(1)).join(',')); break; } } return out; });
@@ -229,6 +229,25 @@ test('a thief may lead off a horse left alone, and you can win it back; never fr
   assert.ok(r, 'the horses of the checks before'); assert.deepEqual(r.install, [true, false], 'one in its stall is safe'); assert.deepEqual([r.byme, r.alone, r.mine], [false, true, false], 'by your side it is safe, left alone it is not, and you do not steal your own');
   assert.ok(r.thief && r.taken && r.led[0] > 6 && r.led[1] < 5, 'a thief walks up and leads it away: ' + J(r)); assert.ok(r.back && r.ride, 'you catch up, and ride it again: ' + J(r)); assert.ok(r.gone[0] && r.gone[2] && r.free, 'not caught, it is gone: ' + J(r));
   assert.deepEqual(r.kept, [1, 3, 4, 2, 0, 1], 'its stall keeps what it knew'); assert.deepEqual(r.next, [true, [0, 2, 3, 1, 0, 0]], 'the next one there starts one level lower in each');
+});
+
+test('one E: looked at, the slate opens the page and a horse in its box is ridden; held on nothing, E calls a horse that has learnt to come', { timeout: 200000 }, async t => {
+  if (!await page.evaluate(() => __E("typeof AIM!=='undefined'"))) return t.skip('a build without the one E button (edits187)');
+  const r = await page.evaluate(() => {
+    const R = realmstead, P = R.player, E = __E, S = __S, s = window.__st, A = E('AIM'), $ = id => document.getElementById(id), out = {}; A.near = false; S.stop(); if (P.riding) E('dismount()');
+    const key = (n, c) => window.dispatchEvent(new KeyboardEvent(n, { code: c, key: c, bubbles: true, cancelable: true })), pump = n => { S.fit(); __pump(n, 16.7); }, tap = c => { key('keydown', c); pump(1); key('keyup', c); pump(2); };
+    const eyes = on => { const C = E('CAMV'); C.fp = !!on; C.always = false; R.cam.dist = on ? 0.01 : 6; pump(50); }, look = (x, y, z) => { const dx = x - P.x, dz = z - P.z; R.cam.yaw = Math.atan2(dx, dz); R.cam.pitch = Math.atan2(P.y + 1.82 - y, Math.hypot(dx, dz)) + 0.35; pump(12); };
+    const line = () => { const e = $('aim'); return !e || e.hidden ? '' : e.innerText.replace(/\s+/g, ' ').trim(); }, m = S.mob(__hs.find(id => { const m = S.mob(id); return m && E('horseIn')(m); })), D = E('stableDesk')(s), q = m && E('stallSpot')(s, E('horseRec')(m).i); if (!m) return { none: true };
+    for (const how of ['own', 'behind']) { eyes(how === 'own'); const o = out[how] = {};
+      S.go(D.x, D.z); pump(3); look(s.desk.x, (s.desk.y0 + s.desk.y1) / 2, s.desk.z); o.slate = line(); tap('KeyE'); o.page = !$('stable').hidden; tap('Tab'); o.shut = $('stable').hidden;
+      look(P.x * 2 - s.desk.x, P.y + 1.6, P.z * 2 - s.desk.z); o.away = line();
+      S.go(q.fx, q.fz); pump(3); look(m.x + Math.sin(m.face) * 0.8, m.y + 1.2, m.z + Math.cos(m.face) * 0.8); o.horse = line(); if (how === 'behind') { tap('KeyE'); o.on = P.riding === m; if (P.riding) E('dismount()'); } }
+    // E on nothing: a tap does nothing, held it calls
+    E('horseRec')(m).l[5] = 3; const O = [Math.sin(s.ry || 0), Math.cos(s.ry || 0)]; S.go(q.fx + O[0] * 40, q.fz + O[1] * 40); m.x = P.x + O[0] * 50; m.z = P.z + O[1] * 50; m.lv = null; m.ridden = false; pump(20); R.cam.pitch = -0.4; pump(12); out.nothing = line(); const k = () => m.lv && m.lv.k;
+    tap('KeyE'); pump(40); out.tap = k() === 'come'; key('keydown', 'KeyE'); pump(45); out.held = k(); key('keyup', 'KeyE'); E('horseRec')(m).l[5] = 0; A.near = true; pump(2);
+    m.x = q.fx + O[0] * 3; m.z = q.fz + O[1] * 3; m.lv = null; S.go(q.fx + O[0] * 9 + 4, q.fz + O[1] * 9); for (let i = 0; i < 1500 && !E('horseIn')(m); i++) R.step(1, 1 / 30); out.back = E('horseIn')(m); return out; });
+  assert.deepEqual(r.own, { slate: 'E Stable', page: true, shut: true, away: '', horse: 'E Ride' }, 'out of your own eyes: ' + J(r)); assert.deepEqual(r.behind, { slate: 'E Stable', page: true, shut: true, away: '', horse: 'E Ride', on: true }, 'from behind: ' + J(r));
+  assert.deepEqual([r.nothing, r.tap, r.held], ['', false, 'come'], 'E on nothing: ' + J(r)); assert.ok(r.back, 'and back in its box');
 });
 
 test('a saved world has your horses, their names, levels and stalls; a world saved before the stables loads as it was; no errors', { timeout: 200000 }, async () => {

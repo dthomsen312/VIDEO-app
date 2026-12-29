@@ -1,8 +1,8 @@
 # Your own stable, and what your horses learn (edits183)
 
-Files: `parts/edits183.py`, `parts/stable.js`, `tests/play/stable.test.mjs`, `tests/online/stable.test.mjs`. In `build.py` the line `ed('edits183.py')` goes last,
-after edits175 to 181 (its places are in the new horse and the cards). Pictures beside this file: `stable_after_day`, `_dusk`, `_night`, `_armour`, `_page`
-(there was no stable before, so there is no picture of before).
+Files: `parts/edits183.py`, `parts/stable.js`, `tests/play/stable.test.mjs`, `tests/online/stable.test.mjs`. In `build.py` the line `ed('edits183.py')` goes after edits181,
+and **after edits187** once that is listed: it builds with or without edits187 before it, but edits187 cannot come after it (both rewrite the line that offers a horse). Pictures beside this
+file: `stable_after_day`, `_dusk`, `_night`, `_armour`, `_page`, `_eye` (there was no stable before, so there is no picture of before).
 
 ## For docs/edits.md
 - **edits183** (29 Dec, the owner: "The player should be able to create their own stable ... upgrade, depending on their level and resources, their horse's") your own stable and your horses' levels (parts/stable.js). *Stable*
@@ -16,20 +16,21 @@ after edits175 to 181 (its places are in the new horse and the cards). Pictures 
   (`horseOpen`, `thiefSend`, `thiefMind`); come within 10 m and he lets go. In the saddle: `horseSpd` in the gallop, `HLEAP` in the leap (the horse is at your height and tilts with it: `horsePose`), `horseWet` where it will not wade, `floatY` when it
   swims; a third of a blow to you falls on it (`horseBlow`), and it can die under you. Its armour (`horseDress`, `bardGeo`) is a second skin on the horse's own bones, cut from a smooth shell over its hide that clears the tack: a face plate, a breast
   piece and a rump piece, near and far; made in the time frames have left, the first of each kind once. A horse in its own box stands bare, its saddle on the pegs, unless it wears armour (`horseBare`). Online the host keeps every horse; friends ask with `hup`, `hwear`,
-  `hlet`, `hcall`, `hbuy`, `hhit`, `stup` (`horseReq`). Worlds saved before load as they were: their horses are untaught and have no box. Nothing in world generation changed.
+  `hlet`, `hcall`, `hbuy`, `hhit`, `stup` (`horseReq`); a horse hired or bought by a friend is made by the host (`horseHire`), the one that stood at the inn, and if none comes within 9 s the friend has the coins back. Worlds saved before load as they were: their horses are untaught and have no box. Nothing in world generation changed.
 
 ## For docs/testing.md
-- `tests/play/stable.test.mjs` (9 checks): raising it and its second and third box; nothing in it floats, sinks, cuts or shares a face, level and on a slope; a tamed horse takes a box and a fourth is refused; the page's prices and gates; gallop,
-  leap, wading and swimming by level; blows, armour seen within 60 frames, bare in its box; straying, the walk home in under 30 minutes, staying near, coming when called; the thief; saves, old and new. About 6 minutes in one go; checks 1 and 3 make the stable and the horses for the later ones.
-- `tests/online/stable.test.mjs` (4 checks, port 8807, or `STABLE_PORT`): a friend's horse takes a box on both pages; levels are the owner's to buy; on its way home another player can take it; a hired horse is the one that stood at the inn.
+- `tests/play/stable.test.mjs` (10 checks): raising it and its second and third box; nothing in it floats, sinks, cuts or shares a face, level and on a slope; a tamed horse takes a box and a fourth is refused; the page's prices and gates; gallop,
+  leap, wading and swimming by level; blows, armour seen within 60 frames, bare in its box; straying, the walk home in under 30 minutes, staying near, coming when called; the thief; one E (skipped on a build without edits187): the slate opens the page, a horse in its box is ridden, E held on nothing calls; saves, old and new. About 5 minutes in one go; checks 1 and 3 make the stable and the horses for the later ones; check 2 counts milliseconds: nothing beside it.
+- `tests/online/stable.test.mjs` (4 checks, port 8807, or `STABLE_PORT`): a friend's horse takes a box on both pages; levels are the owner's to buy; on its way home another player can take it; a hired horse is the one that stood at the inn, also when asked for in the moment the friend arrives; no horse, no pay.
 - For CLAUDE.md, "Which to run": *your own stable, your horses, what they do when left*: stable, creatures, pasture, stations, inns; online stable, pasture.
 
 ## Names for CLAUDE.md
 `stable.js` your own stable, its page, your horses' levels and armour, what a horse does when you leave it, horse thieves (`STAB`, `HUP`, `horseRec`, `horseMind`, `horseDress`, `horsePic`).
 
-## For the one E button (edits187)
-Every action carries `of`, `say` and `cost`. A horse is `of` itself. The stable is `of:s.desk`, whose box (`x,z,y0,y1,hx,hz,ry`) is the slate on the back wall of the tack bay. **Please call `horseCall()` when E is held on nothing**; until then `horseKey(dt)` does it (E held
-0.45 s with nothing to use) and can go. It returns false when no horse of yours has learnt to come.
+## With the one E button (edits187)
+Done on my side, nothing for you to do: every action carries `of`, `say` and `cost`; a horse is `of` itself, the stable is `of:s.desk`, whose box is the slate on the back wall of the tack bay.
+E held 0.45 s on nothing calls your horse: edits183 puts `HCALL.go=1` where `aimDown` finds nothing under the look (its `if(!L.length) return;`), and `horseKey(dt)` counts the time. If you change that line of
+`aim.js`, the build stops and says so. The page is in the lists that Tab, Escape and a click beside it close.
 
 ## Rulings
 - Ruling: anyone of a realm may raise a stable on that realm's land, no workers' places in it — the owner said "the player", not the ruler — if wrong, one test in `buildFor`.
@@ -44,14 +45,25 @@ Every action carries `of`, `say` and `cost`. A horse is `of` itself. The stable 
 - Ruling: a horse that cannot swim stops at the depth it knows; carried in all the same, it goes back to where it last stood dry — it never drowns — if wrong, `horseWet`, `horseThrow`.
 - Ruling: no neck piece on any armour, and the forelock is left out under a face plate — mane and reins lie on the neck and would be cut through — if wrong, a piece more in `bardCut`.
 - Ruling: armour is chosen on the page once bought, "None" too — plate hides a pretty coat — costs a row of small buttons.
+- Ruling: a hire the host cannot grant at once is tried for 5 s, and paid back when no horse comes — a friend stepping off a coach is a moment behind on the host's page — if wrong, `horseHire`.
 - Ruling: the portraits are drawn by one fixed light whatever the hour — they must compare — costs nothing.
 
 ## Checks
-CHECKS
+Two builds, 29 December: this branch as it is, and "joined" (edits187, then edits183).
+- play `stable.test.mjs`: joined 10 of 10; branch 9 of 9, the one-E check skipped (no edits187 there). On the build of before (8625) the first nine fail, as they should; the one-E check fails on a page with my lines for it taken out.
+- online `stable.test.mjs`: 4 of 4 on both.
+- shader errors: none on both; both start.
+- Failed on the way and mended: a friend's hire asked for in the moment they arrive was refused and the coins were gone (check written, seen to fail, then `horseHire`); the lantern's plate cut the post it hangs on.
+- Check 2 failed once more on the clock (16.6 ms for the biggest stable, 9 allowed) with two other browsers running; alone it passes, twice.
+- Making armour, alone on this machine: the first kind 186 ms in all, each further kind about 50 ms, in slices of about 1 ms a frame (longest single step 6.6 ms, once). Until the fine shape is ready a coarser one is worn.
+
+## Found, not mine
+- The game's own haystack (edits177, `hayG`): in one of its kinds two straws at the very tip lie 0.2 mm apart, one over the other, facing the same way. Same colour, about a hand's breadth; I left it and leave the haystack out of my own face check.
 
 ## Still weak
-- NOT run, on your word that you run them on the joined build: creatures, pasture (play and online), built, works, grounded, cuts, level, stations, inns, climb, shops, nowait, prewarm, shaders, meter, hooves, places. None was run before the merge either, so look at these first: `built`, `works`, `content`
-  (a new kind of building in B), `stations` and `inns` (Ride, Take, Tame are now mine: `horseActions`; hiring as a guest goes by the host), `shops` (the saddler's speed line is replaced with the horse's own in it), `prewarm` and `shaders` (three new materials, warmed in `stableWarm`).
-- Frame times were not measured. The first horse in armour costs about 150 to 300 ms of work in all, spread at about 1 ms a frame; until the fine shape is ready a coarser one is worn.
+- NOT run, on your word that you run them on the joined build: creatures, pasture (play and online), built, works, grounded, cuts, level, stations, inns, climb, shops, nowait, prewarm, shaders, meter, hooves, places, content, and your new aim. Look at these first: aim (I take over your line
+  for the horse and add to `aimDown`), built, works, content (a new kind of building in B), stations and inns (Ride, Take, Tame are now `horseActions`; hiring as a guest goes by the host), shops (the saddler's 4 % a step stays, the horse's own speed comes on top), prewarm and shaders (three new materials, warmed in `stableWarm`).
+- Frame times were not measured.
 - The page is a line taller than a 1280 x 720 window when a price needs two rows; it scrolls.
+- Looking at a horse of yours the word over it is "Horse", not its name.
 - Not looked at: the stable at the plainest and finest picture setting, and an armoured horse ridden at a gallop.

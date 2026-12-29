@@ -116,10 +116,18 @@ test("in its stall a friend's horse is safe; left behind it walks home, and ther
   assert.deepEqual(errs(A), []); assert.deepEqual(errs(B), []);
 });
 
-test('the horse a friend hires at an inn is the one that stood there, coat and markings, on both pages', T, async () => {
-  const r = await ev(B, () => { const E = __E, P = realmstead.player; if (P.riding) return null; const G = new (E('THREE').Group)(), st = { x: P.x, z: P.z, inn: { x: P.x, z: P.z, face: 0, horses: [{ coat: E('COATS')[3], hn: 4321, s: 1, rig: { g: G } }] } }; E('inv').coins = 500; E('rentHorse')(st, false); return { left: st.inn.horses.length, coat: E('COATS')[3] }; });
-  assert.ok(r && r.left === 0, 'it leaves its place at the inn: ' + J(r)); await until(B, () => !!realmstead.player.riding, { timeout: 20000 });
+test('the horse a friend hires at an inn is the one that stood there, coat and markings, on both pages; no horse, no pay', T, async () => {
+  await ev(B, () => { window.__fit = setInterval(() => { const P = realmstead.player; if (P.alive) Object.assign(P, { hp: 100, food: 100, warm: 100 }); }, 200); });   // (no wolf ends the wait)
+  // (hired in the very moment the friend gets there, when the host still has them where they were)
+  const hire = far => ev(B, far => { const E = __E, R = realmstead, P = R.player; if (P.riding) return null; let q = null; for (let k = 0; k < 200 && !q; k++) { const a = k * 2.4, d = 60 + k * 0.4, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d; if (R.groundAt(x, z) > 1 && R.groundAt(x + 10, z + 3) > 1 && R.slopeAt(x, z) < 0.5) q = [x, z]; } if (!q) return null;
+    P.x = q[0]; P.z = q[1]; P.y = R.groundAt(P.x, P.z); P.vx = P.vy = P.vz = 0; const G = new (E('THREE').Group)(), st = { x: P.x, z: P.z, inn: { x: P.x + far, z: P.z, face: 0, horses: [{ coat: E('COATS')[3], hn: 4321, s: 1, rig: { g: G } }] } }; E('inv').coins = 500; E('rentHorse')(st, false); return { left: st.inn.horses.length, coat: E('COATS')[3], paid: 500 - E('inv').coins }; }, far);
+  const r = await hire(0); assert.ok(r && r.left === 0 && r.paid === 5, 'it leaves its place at the inn, and is paid for: ' + J(r)); await until(B, () => !!realmstead.player.riding, { timeout: 30000 }).catch(() => {});
+  const seen = p => ev(p, u => ({ P: [realmstead.player.x, realmstead.player.z, realmstead.player.alive], want: __E('HTK').want, L: __E('mobs').filter(m => m.kind === 'horse' && m.owner === u).map(m => [m.id, m.x, m.z, !!m.dead, !!m.ridden, !!m.rentedTill]) }), uB);
+  if (!await ev(B, () => !!realmstead.player.riding)) assert.fail('the friend sits on it: ' + J([await seen(B), await seen(A)]));
   const b = await ev(B, () => { const m = realmstead.player.riding; return { id: m.id, hn: __E('horseNum')(m), coat: m.coat }; }), a = await ev(A, id => { const m = __E('mobs').find(m => m.id === id); return m && { id, hn: __E('horseNum')(m), coat: m.coat, hired: !!m.rentedTill, owner: m.owner }; }, b.id);
   assert.deepEqual(b, { id: b.id, hn: 4321, coat: r.coat }, "on the friend's page"); assert.deepEqual(a, { id: b.id, hn: 4321, coat: r.coat, hired: true, owner: uB }, "on the host's");
+  // one that cannot be had (an inn a long way from where the friend stands): the coins come back
+  await act(B, 'Dismount'); await until(B, () => !realmstead.player.riding, { timeout: 10000 }); const n = await hire(400); assert.ok(n && n.paid === 5, 'paid at first: ' + J(n)); await until(B, () => __E('inv').coins === 500, { timeout: 40000 }).catch(() => {});
+  assert.deepEqual(await ev(B, () => [__E('inv').coins, !!realmstead.player.riding]), [500, false], 'no horse, no pay');
   assert.deepEqual(errs(A), []); assert.deepEqual(errs(B), []);
 });
