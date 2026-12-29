@@ -27,7 +27,7 @@ function roofIn(h){ if(h._ri!==undefined) return h._ri; if(h.kind!=='house'||tav
   let c=null; const G=[]; for(const [x,z] of hung.sort((a,b)=>a[1]-b[1])){ if(!c||z-c.z0>0.16) G.push(c={z0:z,z1:z,x0:x,x1:x}); c.z1=z; c.x0=Math.min(c.x0,x); c.x1=Math.max(c.x1,x); }
   for(const c of G) if(!q.ties.some(x=>Math.abs(x-c.x0)<0.07&&Math.abs(x-c.x1)<0.07)) q.bars.push([(c.z0+c.z1)/2,Math.max(-W,...q.ties.filter(x=>x<c.x0-0.05)),Math.min(W,...q.ties.filter(x=>x>c.x1+0.05)),Math.max(0.11,c.z1-c.z0+0.07)]);
   // the timbers over the slope: how far from the ridge the purlins lie (clear of the chimney, and over a window in the roof)
-  q.zp=Math.min(d*0.245,q.shaft?-q.shaft.zf-0.2:9); for(const o of q.dorm){ let a=0, b=o.z; for(let i=0;i<20;i++){ const m=(a+b)/2; if(q.Y(o.x,m)-q.u>o.y+0.98) a=m; else b=m; } o.zi=a; o.zo=o.z+0.48; q.zp=Math.min(q.zp,a-0.2); }
+  q.zp=Math.min(d*0.245,q.shaft?-q.shaft.zf-0.2:9); for(const [,z,,sz] of q.flues) if(Math.abs(q.zp-Math.abs(z))<sz/2+0.16) q.zp=Math.abs(z)-sz/2-0.16; for(const o of q.dorm){ let a=0, b=o.z; for(let i=0;i<20;i++){ const m=(a+b)/2; if(q.Y(o.x,m)-q.u>o.y+0.98) a=m; else b=m; } o.zi=a; o.zo=o.z+0.48; q.zp=Math.min(q.zp,a-0.2); }
   return h._ri=q; }
 // the head room at a place (over the walls' top): under the purlins; near a beam across, or a bar, no more than under the old ceiling
 function loftHead(q,x,z){ const a=q.Y(x,z)-q.u-0.5; let n=9; for(const t of q.ties) n=Math.min(n,Math.abs(x-t)-LOFT.tieW/2); for(const [b,x0,x1,w] of q.bars) if(x>x0-0.2&&x<x1+0.2) n=Math.min(n,Math.abs(z-b)-w/2); if(q.wall&&x>q.wall[1]-0.2) n=Math.min(n,Math.abs(z-q.wall[0])-HT/2);
@@ -51,14 +51,14 @@ function loftGeo(q){ const key=[q.w,q.d,q.rh,q.zp,...q.ties,77,...q.bars.flat(),
   { const S=roofShell(); let c=0; const V=()=>{ const v=Math.sin((sd+1)*12.9898+(++c)*78.233)*43758.5453; return v-Math.floor(v); };
     // a rafter at x on side s from za to zb down the slope, wd wide, dp deep: straight lengths that follow the roof's bend
     const raft=(x,s,za,zb,wd,dp,n)=>{ if(zb-za<0.12) return; const m=Math.max(1,Math.round((zb-za)/(q.d*0.5)*n)), P=[]; for(let i=0;i<=m;i++) P.push(za+(zb-za)*i/m); const n0=c; for(let i=0;i<m;i++){ const a=P[i], b=P[i+1], h=u+lat+dp/2*Math.hypot(1,(Y(x,a)-Y(x,b))/(b-a))-0.004; S.stick([x,Y(x,a)-h,s*a],[x,Y(x,b)-h,s*b],wd,dp,(sd+n0*5+i)&63,'taz'); } c++; };
-    const n=Math.max(3,Math.round(2*W/0.6)), at=[]; for(let i=0;i<=n;i++) at.push(-(W-0.05)+2*(W-0.05)*i/n);
+    const n=Math.max(3,Math.round(2*W/0.6)), at=[]; for(let i=0;i<=n;i++){ let x=-(W-0.05)+2*(W-0.05)*i/n; for(const [a,,sx] of q.flues) if(Math.abs(x-a)<sx/2+0.07) x=a+(x<a?-1:1)*(sx/2+0.07); at.push(x); }
     for(const s of [1,-1]){ const L=at.filter((x,i)=>!q.ties.some(t=>Math.abs(t-x)<0.24)&&!(s>0&&q.dorm.some(o=>Math.abs(Math.abs(x-o.x)-0.55)<0.2))).concat(s>0?q.dorm.flatMap(o=>[o.x-0.55,o.x+0.55]):[]);
       for(const x of L){ const w=0.074+V()*0.016, o=s>0&&q.dorm.find(o=>Math.abs(x-o.x)<0.5), k=s<0&&q.shaft&&Math.abs(x-q.shaft.x)<0.47; if(o){ raft(x,s,0.03,o.zi-0.05,w,RT,3); raft(x,s,o.zo+0.1,D+0.1,w,RT,3); } else raft(x,s,0.03,k?-q.shaft.zf-0.12:D+0.1,w,RT,3); }
       // a piece across where rafters are cut short: before the chimney, over and under a window's bay
       const head=(xa,xb,z)=>{ const y=low((xa+xb)/2,z,RT/2); S.stick([xa,y,s*z],[xb,y,s*z],0.09,RT+0.03,(sd+(++c)*7)&63,'taz'); }; if(s<0&&q.shaft){ const a=Math.max(-W,...L.filter(x=>x<q.shaft.x-0.47),...q.ties.filter(x=>x<q.shaft.x-0.47)), b=Math.min(W,...L.filter(x=>x>q.shaft.x+0.47),...q.ties.filter(x=>x>q.shaft.x+0.47)); if(-q.shaft.zf-0.08>0.3) head(a,b,-q.shaft.zf-0.08); } if(s>0) for(const o of q.dorm){ head(o.x-0.52,o.x+0.52,o.zi-0.03); head(o.x-0.52,o.x+0.52,o.zo+0.06); }
       // the purlin, the plate on the wall
       for(let i=0;i<4;i++){ const p=x=>[x,low(x,q.zp,RT)-0.066,s*q.zp]; S.stick(p(X4[i]),p(X4[i+1]),0.13,0.16,(sd+i*3+(s>0?11:23))&63,'taz'); }
-      { const z=D-0.02, y=low(0,z,RT)-0.055; S.stick([x0,y,s*z],[x1,y,s*z],0.17,0.13,(sd+(s>0?37:41))&63,'az'); } }
+      { const z=D-0.02, y=low(0,z,RT)-0.085; S.stick([x0,y,s*z],[x1,y,s*z],0.17,0.19,(sd+(s>0?37:41))&63,'az'); } }
     for(let i=0;i<4;i++){ const p=x=>[x,Y(x,0)-u-lat-0.2,0]; S.stick(p(X4[i]),p(X4[i+1]),0.14,0.2,(sd+i*5+3)&63,'taz'); }
     // each beam across, its post, its struts and the pair of rafters over it
     q.ties.forEach((x,i)=>{ const a=(sd+i*13)&63; S.stick([x,LOFT.lo+LOFT.tie/2,-D-0.1],[x,LOFT.lo+LOFT.tie/2,D+0.1],LOFT.tieW,LOFT.tie,a,'az'); const top=Y(x,0)-u-lat-0.28; S.stick([x,LOFT.lo+LOFT.tie-0.02,0],[x,top,0],0.15,0.15,a+1,'az');
@@ -71,7 +71,7 @@ function loftGeo(q){ const key=[q.w,q.d,q.rh,q.zp,...q.ties,77,...q.bars.flat(),
   const col=(S,xa,xb,za,zb,y0,y1,o)=>{ const e=q.straw?0.1:0.03, T=(x,z)=>y1===undefined?Y(x,z)-u+e:y1, N=[0,0.5,1], side=(x,L)=>{ const P=L.map(z=>[x,T(x,z),z]); S.strip(P,P.map(p=>[p[0],y0,p[2]])); };
     side(xb,N.map(k=>zb+(za-zb)*k)); side(xa,N.map(k=>za+(zb-za)*k)); S.quad([xa,T(xa,zb),zb],[xb,T(xb,zb),zb],[xa,y0,zb],[xb,y0,zb]); if(/b/.test(o||'')) S.quad([xb,T(xb,za),za],[xa,T(xa,za),za],[xb,y0,za],[xa,y0,za]); if(/u/.test(o||'')) S.quad([xa,y0,zb],[xb,y0,zb],[xa,y0,za],[xb,y0,za]); };
   if(q.shaft){ const S=roofShell(), {x,zb,zf,free}=q.shaft, back=-q.d/2+0.2, y0=LOFT.lo+0.02; let y=y0; if(zf-zb>0.12){ for(let k=0;k<3;k++){ col(S,x-0.402-k*0.004,x+0.402+k*0.004,back,(free?-q.d/2+0.3:zb)+(zf-(free?-q.d/2+0.3:zb))*(k+1)/4,y,y+0.14,'u'); y+=0.14; } } col(S,x-0.416,x+0.416,back,zf,y,undefined,'u'); g.stone=S.geo('loftstone'+key,true); }
-  q.flues.forEach(([x,z,sx,sz],i)=>{ const S=roofShell(); col(S,x-sx/2-0.003,x+sx/2+0.003,z-sz/2-0.003,z+sz/2+0.003,LOFT.lo-0.02,undefined,'b'); g.flue.push(S.geo('loftflue'+i+key,true)); });
+  q.flues.forEach(([x,z,sx,sz],i)=>{ const S=roofShell(); col(S,x-sx/2-0.006,x+sx/2+0.006,z-sz/2-0.006,z+sz/2+0.006,LOFT.lo-0.02,undefined,'b'); g.flue.push(S.geo('loftflue'+i+key,true)); });
   // ---- a window in the roof from inside: two cheeks, a ceiling, its front with the opening
   if(q.dorm.length){ const S=roofShell(); for(const o of q.dorm){ const yc=o.y+0.98, F=o.zo, xa=o.x-0.5, xb=o.x+0.5, N=[0,1,2,3,4], zs=N.map(i=>o.zi+(F-o.zi)*i/4), L=x=>zs.map(z=>[x,Math.min(yc,Y(x,z)-u-0.01),z]), U=x=>zs.map(z=>[x,yc,z]);
       S.strip(U(xa).reverse(),L(xa).reverse()); S.strip(U(xb),L(xb)); S.quad([xa,yc,F],[xb,yc,F],[xa,yc,o.zi-0.02],[xb,yc,o.zi-0.02]);
@@ -95,8 +95,8 @@ function dormGeo(R,L,straw){ const key='dorm'+[R.w,R.d,R.rh,...L.flatMap(o=>[o.x
       for(let i=0;i<q.index.count;i++) I.push(q.index.getX(i)+j*n); });
     const c=g[k]=new THREE.BufferGeometry(); c.setAttribute('position',new THREE.BufferAttribute(pos,3)); c.setAttribute('normal',new THREE.BufferAttribute(nor,3)); c.setIndex(I); Object.assign(c.userData,{clayI:c,hk:strHash(key+k)%1e6+1e6,shell:true}); if(W) c.userData.wd=W; }
   return g; }
-function dormPut(h,B,put,RF,wh,hid,straw,rc,wood,wc,bc,open){ const L=dormersOf(h); if(!L.length) return; const G=dormGeo(RF,L.map(o=>({x:o.x,y:o.y-wh,z:o.z})),straw); put(B,G.walls,0,wh,0,0,1,1,1,wc,hid); putRoof(B,put,G,0,wh,0,0,straw,rc,wood,hid);
+function dormPut(h,B,put,RF,wh,hid,straw,rc,wood,wc,bc,open){ const L=dormersOf(h); if(!L.length) return; const G=dormGeo(RF,L.map(o=>({x:o.x,y:o.y-wh,z:o.z})),straw); if(open) put(B,G.walls,0,wh,0,0,1,1,1,wc,hid); else for(const o of L) put(B,CGEO.box,o.x,o.y+0.45,o.z,0,1.2,1.1,1.2,wc,hid); putRoof(B,put,G,0,wh,0,0,straw,rc,wood,hid);
   for(const {x,y,z} of L){ LOFTPANE=open; loftWin(B,put,x,y+0.5,z+0.6,bc,winLit(h,Math.min(3,h.fl)),hid); LOFTPANE=false; put(B,gableGeo(0.6,1.45,0.7,0.012,0.98),x,y+1.0,z+0.54,0,1,1,0.12,wc,hid); } }
 // set out the inside of a home's roof; bc: its beams' colour, wc: its walls'
 function loftPut(h,B,put,q,wh,hid,bc,wc){ const G=loftGeo(q), p0=PSURF, k0=PK, P=(g,sf,c)=>{ if(g&&g.index.count){ PSURF=sf; put(B,g,0,wh,0,0,1,1,1,c,hid); } }, v=hash2(Math.round(h.x*3),Math.round(h.z*3),907), oak='#'+_rcA.set(bc).lerp(_rcB.set(v<0.5?'#8c6c4a':'#7d6148'),0.72).getHexString(); PK=9;
-  P(G.lin,q.straw?5:2,q.straw?'#a98a50':v<0.5?'#8b6e50':'#7c644b'); P(G.lath,2,'#8f7a58'); P(G.wood,2,oak); P(G.stone,undefined,'#7d786f'); G.flue.forEach((g,i)=>P(g,1,q.flues[i][4])); P(G.bay,undefined,wc); PSURF=p0; PK=k0; }
+  P(G.lin,q.straw?5:2,q.straw?'#a98a50':v<0.5?'#a3845f':'#947757'); P(G.lath,2,'#8f7a58'); P(G.wood,2,oak); P(G.stone,undefined,'#7d786f'); G.flue.forEach((g,i)=>P(g,1,q.flues[i][4])); P(G.bay,undefined,wc); PSURF=p0; PK=k0; }

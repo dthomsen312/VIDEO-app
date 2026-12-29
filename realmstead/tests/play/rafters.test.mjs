@@ -98,7 +98,8 @@ test('timber carries it: rafters by the pair, a purlin each side, a ridge beam, 
 
 test('the chimney goes up through the room in stone, from the hearth to the roof', { timeout: 600000 }, async () => {
   const r = await page.evaluate(() => { const bad = []; let n = 0; for (const h of __RF.some(2)) { if (h.cold || h.hall) continue; const o = __RF.of(h); if (!__RF.open(o)) continue; n++; const j = __E('homeJet')(h), z0 = -h.d / 2 - j, R = __E('roofOf')(h), roof = o.top + R.Y(o.cx, h.d / 2 + j - 1.2) - 0.5; let last = null; const why = [];
-      for (let y = o.top - 0.6; y < roof; y += 0.06) for (const dx of [-0.24, 0.24]) { const q = o.ray([o.cx + dx, y, z0 + 2.1], [o.cx + dx, y, z0 - 3]), stone = q && (q.part.surf === 1 || q.part.surf === 4 || /^#7d786f$/i.test(q.part.c)); if (!q || !stone || q.p[2] < z0 + 0.6) why.push([+y.toFixed(2), dx, q ? q.part.c + ' at ' + (q.p[2] - z0).toFixed(2) : 'nothing']); }
+      for (let y = o.top - 0.6; y < roof; y += 0.06) for (const dx of [-0.24, 0.24]) { const q = o.ray([o.cx + dx, y, z0 + 2.1], [o.cx + dx, y, z0 - 3]), stone = q && /^#7d786f$/i.test(q.part.c);   // (the hearth's own stone: the brick of the stack outside showed as a red band)
+        if (!q || !stone || q.p[2] < z0 + 0.6) why.push([+y.toFixed(2), dx, q ? q.part.c + ' at ' + (q.p[2] - z0).toFixed(2) : 'nothing']); }
       if (why.length) bad.push([__RF.name(h), why.length, why[0]]); } return { n, bad }; });
   assert.ok(r.n > 20, 'rooms with a chimney looked at: ' + r.n);
   assert.equal(r.bad.length, 0, 'chimneys with a gap ' + say(r.bad));

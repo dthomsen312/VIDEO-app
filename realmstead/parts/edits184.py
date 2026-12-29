@@ -17,6 +17,9 @@ r("""  { for(const {x,y,z:zf} of dormersOf(h)){ put(B,box,x,y+0.45,zf,0,1.2,1.1,
 r("function loftWin(B,put,x,y,z,bc,lit,hid){","let LOFTPANE=false;\nfunction loftWin(B,put,x,y,z,bc,lit,hid){")
 r("PSURF=lit?6:7; PANE=true; put(B,fb,x,y,z+0.02,0,0.62,0.64,0.03,lit?'#3c4452':'#2c3038',hid); PANE=false; PSURF=undefined;","PSURF=lit?6:7; PANE=true; const pk0=PK; if(LOFTPANE) PK=9; put(B,fb,x,y,z+0.02,0,0.62,0.64,0.03,lit?'#3c4452':'#2c3038',hid); PK=pk0; PANE=false; PSURF=undefined;")
 
+# (the stack begins inside the chimney's own stone, over its steps: its foot showed as a red band across them)
+r("        piece(0,H1-hs,c1);","        piece(RI?0.36:0,H1-hs,c1);")
+
 # 3. the head room follows the roof: between the beams a jump goes up past the walls
 r(" continue; } return h.y+u; } return 1e9; }"," continue; } const q=i===fl?roofIn(h):null; return h.y+(q?q.top+loftHead(q,lx,lz):u); } return 1e9; }")
 
