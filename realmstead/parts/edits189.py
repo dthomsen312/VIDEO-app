@@ -1,0 +1,73 @@
+# edits189 (the owner, 29 December: "I want the player to be able to choose what happens in these castles, what happens in the rooms, what these rooms are
+# dedicated for. A player should be able to buy a vault if they want … A player should also be able to have a bedroom that they can customize with their
+# trophies and totems and random things that they find around the world … find a couple assets for really rare trophies and statues and cool artwork")
+# In your own castle every room that is not fixed is given its use at the sign by its door (parts/castle8.js what it looks like, parts/castle9.js what is
+# kept, shared, paid for and what it gives).
+r("function castleParts(H,fc,tier,style){\n",rd('castle8.js')+"function castleParts(H,fc,tier,style){\n")
+r("function furnTick(dt){\n  castleTick(dt);",rd('castle9.js')+"function furnTick(dt){\n  keepTick(dt); castleTick(dt);")
+# a room's lamps apart from its hearth, which stays where it was built
+r("const F=Q.fit={}, R=Q.rooms; for(const id in R){ const r=R[id]; if(r.out||r.round) continue; const u=casUse(r), f=F[id]={hearth:null,hearths:[],lamps:[]}, S=castleSides(Q,r),","const F=Q.fit={}, R=Q.rooms; for(const id in R) if(!R[id].out&&!R[id].round) casFitRoom(Q,id,F); return F; }\nfunction casFitRoom(Q,id,F){ { const r=Q.rooms[id], old=F[id], u=casUse(r), f=F[id]={hearth:old?old.hearth:null,hearths:old?old.hearths:[],lamps:[]}, S=castleSides(Q,r),")
+r("    if(u.h&&!r.well){ // its hearth:","    if(!old&&u.h&&!r.well){ // its hearth:")
+r("    if(r.use==='hall') for(const s of S) if(s.k==='l'||s.k==='r'){ const L=casFree(","    if(!old&&r.use==='hall') for(const s of S) if(s.k==='l'||s.k==='r'){ const L=casFree(")
+# the furniture of the new uses; what is tall or hangs keeps clear of the signs; the places for what one finds
+r("  const U=r.use, tapsUp=()=>{","  const at=(k,x,z,ry,o)=>{ const D=dims(k,o&&o.size), c=Math.abs(Math.sin(ry)), n=Math.abs(Math.cos(ry)); return hit(x,z,(D.w*n+D.d*c)/2,(D.w*c+D.d*n)/2)?null:add(k,x,z,ry,o); }, PL={}, place=(k,q,p)=>{ if(p){ PL[q]=PL[q]||0; p.pl=q+PL[q]++; } return p; };\n  // a piece in a corner or along a wall, whichever way round it fits: clear of the windows it would stand before, its back to a wall if it can be\n  const nook=(k,o)=>{ o=o||{}; const D=dims(k,o.size); let b=null, bv=-1e9; for(let q=0;q<4;q++){ const ry=[0,Math.PI/2,Math.PI,-Math.PI/2][q], hx=(q&1?D.d:D.w)/2, hz=(q&1?D.w:D.d)/2, xa=r.x0+rail+hx, xb=r.x1-rail-hx, za=r.z0+rail+hz, zb=r.z1-rail-hz, sx=-Math.sin(ry), sz=-Math.cos(ry); if(xb<xa||zb<za) continue; const put=(x,z)=>{ if(hit(x,z,hx,hz)) return; let v=V(q+Math.round(x*3)+Math.round(z*7))*0.15; for(const s of S){ const X0=s.ax==='x', e=X0?Math.abs(x-s.sg*hx-s.at):Math.abs(z-s.sg*hz-s.at); if(e>rail+0.03) continue; const m=X0?z:x, h=X0?hz:hx; if(!casFree(s,y+0.05,y+D.h,0.05).some(([a,c])=>m-h>=a-0.01&&m+h<=c+0.01)) return; v+=-(X0?sx:sz)*s.sg>0.5?1.3:0.9; } if(v>bv){ bv=v; b=[x,z,ry]; } }; for(let i=0;i<=20;i++){ const x=xa+(xb-xa)*i/20, z=za+(zb-za)*i/20; put(x,za); put(x,zb); put(xa,z); put(xb,z); } } return b?add(k,b[0],b[1],b[2],o):null; };\n  const U=r.use, tapsUp=()=>{")
+r("  if(U==='hall'){ const D=castleDais(Q), zd=","  const HF={Q,r,f,u,big,cx,cz,lx,lz,X,ends,cloth,V,S,hit,wall,walls,mid,at,nook,on,table,board,stock,shelf,hang,shields,rug,byFire,tapsUp,place}; if(CASNEW[U]){ CASNEW[U](HF); return P; }\n  if(U==='hall'){ const D=castleDais(Q), zd=")
+r("  else if(U==='winch'){ mid('winch',cx,cz,0,{gap:0.6}); walls('rack',2); stock('crate',2); wall('settle'); } else if(U==='lower'){ stock('barrel',3); stock('crate',2); }\n  return P; }","  else if(U==='winch'){ mid('winch',cx,cz,0,{gap:0.6}); walls('rack',2); stock('crate',2); wall('settle'); } else if(U==='lower'){ stock('barrel',3); stock('crate',2); }\n  if(CASADD[U]) CASADD[U](HF); return P; }")
+r("for(let i=0;i<=n;i++){ const c=a+0.03+D.w/2+(b-a-D.w-0.06)*i/n, e=","for(let i=0;i<=n;i++){ const c=a+0.03+D.w/2+(b-a-D.w-0.06)*i/n; if(SG.length&&h[1]>y+1.2&&SG.some(g=>g.ax===s.ax&&g.wa===s.at&&g.sg===s.sg&&Math.abs(g.u-c)<D.w/2+0.26&&g.y+0.26>h[0]&&g.y-0.26<h[1])) continue; const e=")
+r("  const wall=(k,o)=>{ o=o||{}; const D=dims(k,o.size), h=","  const SG=(Q.signs||[]).filter(g=>g.at===r.id), wall=(k,o)=>{ o=o||{}; const D=dims(k,o.size), h=")
+r("    if(p.k==='long'||p.k==='form'){ const m=p.k==='long'?4:1,","    if(CASDR[p.k]) CASDR[p.k]({K,Q,p,C,c,n,A,st,F,bx,W,D,H,V}); else if(p.k==='long'||p.k==='form'){ const m=p.k==='long'?4:1,")
+r("#a8853f','#6b4c2a']][Math.floor(V(1)*4)], m=6;","#a8853f','#6b4c2a']], G=p.tc||GG[Math.floor(V(1)*4)], m=6;")
+r("K.quad(F.P(u0,y0,e),F.P(u1,y0,e),F.P(u1,y1,e),F.P(u0,y1,e),F.D); }, G=[['#3d2320'","K.quad(F.P(u0,y0,e),F.P(u1,y0,e),F.P(u1,y1,e),F.P(u0,y1,e),F.D); }, GG=[['#3d2320'")
+r("  const U=r.use, tapsUp=()=>{ if(taps) hang('tap',taps,{","  const U=r.use, tapsUp=()=>{ if(taps) hang('tap',taps,{tc:U==='bed'&&CASCLOTH[Q.bc]?CASCLOTH[Q.bc][2]:undefined,")
+r("yield; casDress(K,Q,r,C); return K; }","yield; casDress(K,Q,r,C); for(const g of castleSigns(Q)) if(g.at===id) casSign(K,Q,g); return K; }")
+# what holds you and what one can do there, by the room, so that they go when its furniture does
+cut("  { const L=castleLay(Q); for(const id in L) for(const p of L[id]){ if(p.no||p.h<0.3) continue; const o={lo:p.y-0.1,","\n","  { const L=castleLay(Q); for(const id in L) boxes.push(...casRoomBoxes(L[id],id)); }")
+cut("  { const L=castleLay(Q); for(const id in L) for(const p of L[id]) if((p.k==='chair'||","\n","  castleLay(Q); st.push(...casSignSt(Q)); for(const id in R) st.push(...casRoomSt(Q,id));")
+cut("castleBoxes=cp.boxes.map(b=>({x:t.x+b.x,z:t.z+b.z,rot:b.rot||0,","\n","castleBoxes=cp.boxes.map(b=>casBoxW(t,b));")
+cut("t.stations=kp.stations.map(s=>Object.assign({kind:s.kind,","\n","t.stations=kp.stations.map(s=>casStW(t,s));")
+r("  t.boxes=null; t.cols=castleBoxes||null; if(!castleBoxes){","  t.boxes=null; t.cols=castleBoxes||null; if(castleBoxes&&t.plan) casApply(t); if(!castleBoxes){")
+# a room made again: the old one stands till the new one is ready, its furniture with it
+r("made:0,ms:0};","made:0,ms:0,redo:new Set()};")
+r("if(!best) return; C.R.set(best,{m:null,seen:C.time}); C.jid=best;","if((!best||bv>-50)&&C.redo.size){ const id=C.redo.values().next().value, r=C.R.get(id); C.redo.delete(id); if(r&&r.m){ C.jid=id; C.job=casMake(t,Q,id); } continue; } if(!best) return; C.R.set(best,{m:null,seen:C.time}); C.redo.delete(best); C.jid=best;")
+r("const r=C.R.get(C.jid); if(r){ r.m=s.value; r.seen=C.time;","const r=C.R.get(C.jid); if(r){ if(r.m){ scene.remove(r.m); r.m.geometry.dispose(); } r.m=s.value; r.L=castleLay(Q)[C.jid]; r.seen=C.time;")
+r("if(all){ C.job=null; C.jid=null; C.vis.clear();","if(all){ C.job=null; C.jid=null; C.redo.clear(); C.vis.clear();")
+r("const R=C.R.get(id); if(!R||!R.m) continue; for(const p of L[id]||[]){ if(p.b) continue;","const R=C.R.get(id); if(!R||!R.m) continue; for(const p of R.L||L[id]||[]){ if(p.b) continue;")
+# its panel, among the others
+r("""<section id="shop" class="overlay" hidden>""","""<section id="keep" class="overlay" hidden><div class="sheet"><div class="sheet-head"><h2 id="keep-title"></h2><button class="btn" data-close="keep">Close <kbd>E</kbd></button></div><div id="keep-body"></div></div></section>
+<section id="shop" class="overlay" hidden>""")
+r("/* cards: all there is to buy, build, raise and learn (edits181) */\n","""/* a castle's rooms, vault and cloths (edits189) */
+#keep .sheet{max-width:1080px;max-height:calc(100vh - 48px);display:flex;flex-direction:column}#keep .sheet-head{flex-wrap:nowrap;align-items:center}
+#keep-body{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;grid-auto-rows:max-content;align-content:start;overflow:auto;min-height:0;padding:4px 6px 6px 4px;scrollbar-width:thin}
+#keep-title{flex:1;display:flex;align-items:center;gap:14px;font:800 32px/1 var(--display);min-width:0}#keep-title>svg{width:46px;height:46px;flex:none}#keep-title em{margin-left:auto;margin-right:6px;display:flex;align-items:center;gap:8px;font:800 26px/1 var(--body);color:var(--gold);font-variant-numeric:tabular-nums}#keep-title em .ri{width:28px;height:28px}
+#keep-body .tc{min-height:150px;padding:11px 10px 10px;gap:5px}#keep-body .pic{width:46px;height:46px}#keep-body .n{font-size:18px}#keep-body .v{font-size:17px}
+@media(max-width:1100px){#keep-body{gap:9px}}@media(max-width:820px){#keep-body{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* cards: all there is to buy, build, raise and learn (edits181) */
+""")
+r("function showOverlay(id){ $(id).hidden=false;","function showOverlay(id){ $(id).hidden=false; if(id==='keep') renderKeep();")
+r("function anyOverlay(){ return [","function anyOverlay(){ return ['keep',")
+r("  if(anyOverlay()){ for(const id of [","  if(anyOverlay()){ for(const id of ['keep',")
+r("]) if(!$(id).hidden){ hideOverlay(id); requestLock(); return; }",",'keep']) if(!$(id).hidden){ hideOverlay(id); requestLock(); return; }")
+r("]) if(o!==id) $(o).hidden=true;",",'keep']) if(o!==id) $(o).hidden=true;")
+r("].some(id=>!$(id).hidden), hud=$('hud');",",'keep'].some(id=>!$(id).hidden), hud=$('hud');")
+r("const tcPan=()=>[","const tcPan=()=>['keep',")
+r("]) tcBox(id).addEventListener('mousemove',",",'keep']) tcBox(id).addEventListener('mousemove',")
+r("const CIC={\n","const CIC={\n  candles:'<path d=\"M12 2.500c1.700 2.200 2.300 3.300 2.300 4.500a2.300 2.300 0 0 1-4.600 0c0-1.200.6-2.300 2.300-4.500z\" fill=\"#ffb33c\"/><path d=\"M10 9.500h4V19h-4z\" fill=\"#fff3dc\"/><path d=\"M4.500 8c1.100 1.500 1.500 2.200 1.500 3a1.500 1.500 0 0 1-3 0c0-.8.4-1.500 1.500-3zM19.500 8c1.100 1.500 1.500 2.200 1.500 3a1.500 1.500 0 0 1-3 0c0-.8.4-1.500 1.500-3z\" fill=\"#ff9a3c\"/><path d=\"M3 13h3v6H3zM18 13h3v6h-3z\" fill=\"#ecd9b0\"/><path d=\"M2 19h20v2.500H2z\" fill=\"#d9a63a\"/>',\n")
+# E at a castle's own things
+r("s.kind!=='seat'&&s.kind!=='sign'&&Math.abs(s.y-player.y)<2.2), stn=","s.kind!=='seat'&&s.kind!=='sign'&&Math.abs(s.y-player.y)<2.2&&keepSee(s)), stn=")
+r("  if(stn&&lawShut(stn)) acts.push(lawNo(stn));   // (edits178)\n","  if(stn&&KEEPK.has(stn.kind)) keepActs[stn.kind](stn,acts);   // (edits189)\n  else if(stn&&lawShut(stn)) acts.push(lawNo(stn));   // (edits178)\n")
+# what the rooms give
+r("const before=lvlOf(skills[id]); skills[id]+=n;","if(player&&player.fac) n*=1+0.1*casCount(player.fac,'library'); const before=lvlOf(skills[id]); skills[id]+=n;")
+r("  P.acts+=kinds.size;\n","  P.acts+=kinds.size+casMood(fid);\n")
+r("moodK*(1+0.06*seatSkill('steward')));","moodK*(1+0.06*seatSkill('steward')+0.05*casCount(player.fac,'study'))); casIncome();")
+r("s.type==='barracks'&&s.fac===player.fac).length*30, n=","s.type==='barracks'&&s.fac===player.fac).length*30+casCount(player.fac,'barracks')*8, n=")
+r("s.type==='barracks'&&s.fac===fac).length*30, k=","s.type==='barracks'&&s.fac===fac).length*30+casCount(fac,'barracks')*8, k=")
+r("""  if(a.myTroop) k*=1+0.05*seatSkill("marshal");""","""  if(a.fac&&a.kind==='soldier') k*=1+0.02*casCount(a.fac,'armoury'); if(a.myTroop) k*=1+0.05*seatSkill("marshal");""")
+r("(colony.tech.medicine?2:1)*(1+0.6*boon('mend'))","(colony.tech.medicine?2:1)*(1+0.6*boon('mend')+0.15*casCount(player.fac,'herbs'))")
+r("vill.length*0.04*(1-0.15*S.health)","vill.length*0.04*(1-0.15*S.health)*(1-0.04*casCount(player.fac,'larder'))")
+# kept with the world, shared with friends
+r("shops:SHOPS, beds:BEDT.m,","shops:SHOPS, beds:BEDT.m, keep:KEEP.m,")
+r("bedsReset(d.beds);","bedsReset(d.beds); keepReset(d.keep);")
+r("bedsReset(null); colony=newColony();","bedsReset(null); keepReset(null); colony=newColony();")
+r("shopSend(full); bedSend(full);","shopSend(full); bedSend(full); keepSend(full);")
+r("    case 'beds': bedsTold(d.m); return;   // (edits178)\n","    case 'beds': bedsTold(d.m); return;   // (edits178)\n    case 'keep': keepTold(d.m); return;   // (edits189)\n")
+r("  if(d.op==='bed'){ if(uid!==MY_ID) bedAsk(d,uid); return; }\n","  if(d.op==='bed'){ if(uid!==MY_ID) bedAsk(d,uid); return; }\n  if(d.op==='keep'){ keepHost(d,uid); return; }   // (edits189)\n")
