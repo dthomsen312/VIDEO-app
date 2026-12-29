@@ -1,0 +1,18 @@
+import { openGame } from '../open.mjs';
+const url = process.argv[2] || 'http://127.0.0.1:8605/';
+const { page, browser } = await openGame(url, { seed: +(process.argv[3] || 4242) });
+console.log(await page.evaluate(() => { const R = realmstead, out = [];
+  R.cities.forEach((c, ci) => { if (!c.rv24) return; const v = c.rv24, P = (x, z) => [(x - c.x) * v.nx + (z - c.z) * v.nz - v.p0, (x - c.x) * v.ux + (z - c.z) * v.uz];
+    out.push(ci + ' ' + c.kind + ' W ' + v.W + ' S ' + v.S + ' F ' + v.F + ' h ' + c.h + ' wallY ' + c.wallY);
+    for (const o of c.outsk.filter(o => o.t === 'wgate')) { const s = Math.sin(o.ry), q = Math.cos(o.ry), L = (x, z) => { const dx = x - o.x, dz = z - o.z; return [+(dx * q - dz * s).toFixed(2), +(dx * s + dz * q).toFixed(2)]; };
+      const k = -(s * v.nx + q * v.nz) / (q * v.nx - s * v.nz);
+      out.push(' gate ' + [o.x, o.z, o.ry, 'hx', o.hx, 'Wx', o.Wx, 'skew k', k.toFixed(3), 'deg', (Math.atan(k) * 57.3).toFixed(1), 'PT', P(o.x, o.z).map(v => v.toFixed(2))].join(' '));
+      out.push('  towers ' + c.wtowers.map((t, i) => [i, t.r, ...L(t.x, t.z), +(t.ry - o.ry).toFixed(2)]).filter(t => Math.abs(t[2]) < o.hx + 4 && Math.abs(t[3]) < 9).map(t => t.join(',')).join(' | '));
+      out.push('  segs ' + c.segs.map((t, i) => [i, ...L(t.x, t.z), +(t.ry - o.ry).toFixed(2), +t.y.toFixed(2), +t.len.toFixed(2), t.ld ? 'ld' : '', t.cl ? 'cl' : '']).filter(t => Math.abs(t[1]) < o.hx + 4 && Math.abs(t[2]) < 9).map(t => t.join(',')).join(' | '));
+      out.push('  quays ' + c.outsk.filter(p => p.t === 'quay').map((p, i) => [i, ...L(p.x, p.z), 'L' + p.L, 'ps' + p.ps, 'k' + p.k, p.st ? 'st' : '', ...P(p.x, p.z).map(v => v.toFixed(2))]).filter(t => Math.abs(t[1]) < o.hx + 8 && Math.abs(t[2]) < 16).map(t => t.join(',')).join(' | '));
+      out.push('  ramps ' + c.ramps.map((t, i) => [i, ...L(t.x, t.z), 'hx' + t.hx.toFixed(1), t.rail ? 'rail' : '', t.deck ? 'deck' : '']).filter(t => Math.abs(t[1]) < o.hx + 14 && Math.abs(t[2]) < 9).map(t => t.join(',')).join(' | '));
+      out.push('  houses ' + c.houses.map((t, i) => [i, t.kind, ...L(t.x, t.z), t.w.toFixed(1), t.d.toFixed(1)]).filter(t => Math.abs(t[2]) < o.hx + 12 && Math.abs(t[3]) < 20).map(t => t.join(',')).join(' | '));
+      out.push('  decor ' + (c.decor || []).map((t, i) => [t.k, ...L(t.x, t.z)]).filter(t => Math.abs(t[1]) < o.hx + 6 && Math.abs(t[2]) < 12).map(t => t.join(',')).join(' | '));
+      const G = []; for (const x of [-13, -10, -8, -6, -3, 0, 3, 6, 8, 10, 13]) { const row = []; for (let z = -14; z <= 14; z += 1) { const X = o.x + x * q + z * s, Z = o.z - x * s + z * q; row.push(R.groundAt(X, Z).toFixed(1)); } G.push('   x ' + x + ': ' + row.join(' ')); } out.push(G.join('\n')); } });
+  return out.join('\n'); }));
+await browser.close();

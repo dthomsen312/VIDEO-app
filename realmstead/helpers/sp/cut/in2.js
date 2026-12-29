@@ -1,0 +1,4 @@
+// one of each kind of house, some at a time: { more, classes }
+const N=__IN;if(!N.list){N.list=__LV.kinds(1);N.i=0;N.M=new Map();N.err=[];}
+const t=performance.now(),r2=v=>+v.toFixed(2);while(N.i<N.list.length&&performance.now()-t<540000){const o=N.list[N.i++],h=o.h||o[1]||o,k=o.k||o.name||o[0]||'';try{const r=N.house(h,{st:0.1});for(const q of r.res){const K=q.p.c.replace(/rgb.*/,'mix')+' '+q.p.at+' thru '+q.q.at;let e=N.M.get(K);if(!e)N.M.set(K,e={n:0,a:0,ks:new Set(),ex:''});e.n++;const nm=[h.kind,h.fl,h.style,h.shop||'',h.wing?'wing':'',h.ostair?'ostair':'',h.hall?'hall':'',h.bench?'bench':''].filter(Boolean).join(' ');e.ks.add(nm);if(q.a>e.a){e.a=q.a;e.ex=nm+' ('+r2(h.x)+','+r2(h.z)+') @'+q.ex.slice(0,3).map(r2)+' q '+q.q.c;}}}catch(e){N.err.push(String(e).slice(0,200));}}
+return {done:N.i,of:N.list.length,classes:N.M.size,err:N.err.slice(0,3),ms:Math.round(performance.now()-t)};

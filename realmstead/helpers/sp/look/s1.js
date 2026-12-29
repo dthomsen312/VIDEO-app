@@ -1,0 +1,1 @@
+const s=__L.find(s=>!s.stall&&s.kind==='weaver')||__L.find(s=>!s.stall); __sky(0.27); __go(s.cx+Math.sin(s.face)*3.2+Math.cos(s.face)*1.2,s.cz+Math.cos(s.face)*3.2-Math.sin(s.face)*1.2); realmstead.player.face=s.face+Math.PI; __cam(4.6,0.14,s.face+Math.PI+0.25); await __settle(40); return s.kind;

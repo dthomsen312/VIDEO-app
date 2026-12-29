@@ -1,0 +1,1 @@
+const E=__E, S=E('FURN').shape, G=E('furnGeo'), o={}; for(const k of E('FURN').ids){ try{ const g=G(k); o[k]=(g.index?g.index.count:g.attributes.position.count)/3; }catch(e){ o[k]=e.message.slice(0,40); } } return o;

@@ -1,0 +1,25 @@
+(() => {
+  const T = THREE, R = realmstead, S = __E('scene'), cam = R.camera, rd = R.renderer, gl = rd.getContext(), P = R.player;
+  const keep = new Set([__E('sky'), __E('stars'), __E('hemi'), __E('sun'), __E('sun').target]);
+  // the world as the test asks for it: nothing in it but the sky, its light and what is put there
+  window.__bare = d => { R.setTime(Math.floor(R.time) + d); const w = R.weather; w.kind = 'clear'; w.until = R.time + 1; w.amt = 0; R.INTRO.on = false; window.__noDraw = true; window.__pump(3, 16.7); window.__noDraw = false;
+    if (window.__put) for (const o of __put) S.remove(o); window.__put = []; const none = new T.DataTexture(new Uint8Array(4), 1, 1, T.RGBAFormat); none.needsUpdate = true; const X = R.TEXU; X.tC.value = X.tC2.value = none; };
+  const hide = () => { for (const o of S.children) if (!keep.has(o) && !o.isLight && !__put.includes(o)) o.visible = false; };   // (land that arrives between two pictures too)
+  window.__box = (sx, sy, sz, x, y, z, ry, c) => { const m = new T.Mesh(new T.BoxGeometry(sx, sy, sz), __E('toonMat')({ color: c || 0x24221c })); m.position.set(x, y, z); m.rotation.y = ry || 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; S.add(m); __put.push(m); return m; };
+  window.__look = (from, to) => { cam.position.set(...from); cam.up.set(0, 1, 0); cam.lookAt(...to); cam.updateMatrixWorld(); };
+  // the picture as shown, gathered over n frames of a view that stays: 640 by 360, whatever the canvas is
+  const c1 = document.createElement('canvas'); c1.width = 640; c1.height = 360; const g1 = c1.getContext('2d', { willReadFrequently: true });
+  window.__shot = (n = 24) => { const h = R.RFA || { dl: 1, dusk: 0 }; for (let i = 0; i < n; i++) { hide(); rd.shadowMap.needsUpdate = i === 0; R.renderFrame(h.dl, h.dusk); } const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const c0 = document.createElement('canvas'); c0.width = W; c0.height = H; c0.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), W, H), 0, 0); g1.setTransform(1, 0, 0, -1, 0, 360); g1.drawImage(c0, 0, 0, 640, 360); return g1.getImageData(0, 0, 640, 360).data; };
+  window.__lvl = l => { R.QUAL.block = 1e9; R.QUAL.lvl = l; R.applyQuality(); };
+  // where a direction (degrees round and up from where the camera looks) falls on that picture, and the mean of the picture there
+  window.__at = (d, az, el, r = 2) => { const f = 180 / Math.tan(cam.fov * Math.PI / 360), a = az * Math.PI / 180, e = el * Math.PI / 180, x = Math.round(320 + f * Math.tan(a)), y = Math.round(180 - f * Math.tan(e) / Math.cos(a)), t = [0, 0, 0]; let n = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const o = ((y + j) * 640 + x + i) * 4; for (let k = 0; k < 3; k++) t[k] += d[o + k]; n++; } return t.map(v => v / n); };
+  window.__dif = (a, b) => (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 3;
+})();
+const r=((l, open) => { const R = realmstead, L = R.LOOK, P = R.player, C = [P.x, 21.7, P.z]; __bare(0.13); __lvl(l); const sd = R.TEXU.uSunD.value, az = Math.atan2(sd.x, sd.z), at = (u, v) => [C[0] + Math.sin(az) * u + Math.cos(az) * v, C[2] + Math.cos(az) * u - Math.sin(az) * v];
+  if (!open) for (let i = -9; i <= 9; i++) { const [x, z] = at(i * 3 + 4, 14); __box(44, 0.3, 2.2, x, 28, z, az + Math.PI, 0x24221c); }
+  if (!open) { const [x, z] = at(0, 26); __box(0.5, 24, 80, x, 24, z, az, 0x100f0c); } { const [x, z] = at(0, 14); __box(80, 0.4, 44, x, 19.8, z, az + Math.PI / 2, 0x100f0c); }
+  const [tx, tz] = at(0, 10); __look(C, [tx, C[1] + 1.2, tz]); const b = L.beam; const on = __shot(); L.beam = 0; const off = __shot(); if (b === undefined) delete L.beam; else L.beam = b;
+  const W = 640, v = new Float32Array(W * 360); for (let i = 0; i < v.length; i++) v[i] = (on[i * 4] + on[i * 4 + 1] + on[i * 4 + 2] - off[i * 4] - off[i * 4 + 1] - off[i * 4 + 2]) / 3;
+  let lo = 1e9, hi = -1e9, sum = 0, n = 0, rough = 0; const cell = []; for (let y = 60; y < 240; y += 6) for (let x = 120; x < 520; x += 6) { let t = 0; for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) t += v[(y + j) * W + x + i]; t /= 36; cell.push(t); lo = Math.min(lo, t); hi = Math.max(hi, t); sum += t; n++; for (let j = 1; j < 5; j++) for (let i = 1; i < 5; i++) { const o = (y + j) * W + x + i; rough += Math.abs(v[o] - (v[o - 1] + v[o + 1] + v[o - W] + v[o + W]) / 4); } }
+  cell.sort((a, b) => a - b); { const cv=document.createElement('canvas'); cv.width=640; cv.height=720; const x=cv.getContext('2d'); x.putImageData(new ImageData(new Uint8ClampedArray(on),640,360),0,0); const dd=new Uint8ClampedArray(640*360*4); for(let i=0;i<v.length;i++){ dd[i*4]=dd[i*4+1]=dd[i*4+2]=v[i]*8; dd[i*4+3]=255; } x.putImageData(new ImageData(dd,640,360),0,360); window.__png=cv.toDataURL('image/png'); } return { lvl: l, dark: +cell[Math.floor(cell.length * 0.1)].toFixed(1), light: +cell[Math.floor(cell.length * 0.9)].toFixed(1), mean: +(sum / n).toFixed(2), grain: +(rough / n / 16).toFixed(2) }; })(LV,false); return {r,png:window.__png};

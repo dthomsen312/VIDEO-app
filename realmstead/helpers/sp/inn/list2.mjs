@@ -1,0 +1,8 @@
+import { openGame } from '../open.mjs';
+const [url, ...seeds] = process.argv.slice(2);
+for (const seed of seeds) {
+  const { page, browser } = await openGame(url, { seed: +seed });
+  const r = await page.evaluate(() => { const E = __E, R = realmstead; R.INTRO.on = false; __pump(5); let k = 0; while ((E('roadQueue').length || !E('roadsSmoothed')) && k++ < 6000) E('processRoads')(50); E('innScan')(); E('innGridBuild')(); const L = E('INNS');
+    return { gen: E('GEN'), rq: E('roadQueue').length, n: L.length, inns: L.map(n => { const g = (a, b) => { const p = E('rotL')(n.x, n.z, n.face, a, b); return R.groundAt(p[0], p[1]) - n.y; }; let lo = 9, hi = -9, sl = 9, sh = -9; for (let a = -4.8; a <= 4.81; a += 0.6) for (let b = -4; b <= 4.01; b += 0.5) { const v = g(a, b); lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let a = 6.2; a <= 12; a += 0.6) for (let b = -4; b <= 3; b += 0.5) { const v = g(a, b); sl = Math.min(sl, v); sh = Math.max(sh, v); } const c = [...R.cities].sort((p, q) => Math.hypot(p.x - n.x, p.z - n.z) - Math.hypot(q.x - n.x, q.z - n.z))[0]; let rd = 99; for (let b = 4; b < 16; b += 0.25) { const p = E('rotL')(n.x, n.z, n.face, 0, b); if (R.onRoad(p[0], p[1], 0)) { rd = b; break; } } return [n.name, Math.round(n.x), Math.round(n.z), 'house', +lo.toFixed(2), +hi.toFixed(2), 'stable', +sl.toFixed(2), +sh.toFixed(2), 'road at', rd, 'town', Math.round(Math.hypot(c.x - n.x, c.z - n.z)), 'spawn', Math.round(Math.hypot(n.x - R.player.x, n.z - R.player.z))].join(' '); }) }; });
+  console.log(seed, JSON.stringify({ gen: r.gen, rq: r.rq, n: r.n })); for (const l of r.inns) console.log('  ', l); await browser.close();
+}

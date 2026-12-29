@@ -5,7 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 : "${CLOUDFLARE_ACCOUNT_ID:=4e5dd7e5a5fb156b1cf547852d64824b}"; export CLOUDFLARE_ACCOUNT_ID WRANGLER_HIDE_BANNER=true
 NS=871d3dd9c7174d019495940d6acfc740
-VER=$(cd ../public && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12)
+# (only files git knows: art still being made in public/ stays at home)
+files(){ (cd ../public && git ls-files -- . | sort); }
+VER=$(cd ../public && files | tr '\n' '\0' | xargs -0 sha256sum | sha256sum | cut -c1-12)
 # the version the site serves now: its files are kept until the next deploy, since for a few seconds after a deploy
 # some places still run the old Worker (a page loaded there got a 404 for a picture). The pictures carry it as their
 # tag (the page itself reaches the browser without one), so it is read from the first picture that answers.
@@ -15,7 +17,7 @@ for f in $(cd ../public && ls art/*.jpg art/*.webp art/*.png 2>/dev/null | head 
   [ -n "$PREV" ] && break
 done
 echo "version $VER (live now: ${PREV:-unknown})"
-(cd ../public && find . -type f | sed 's#^\./##' | sort) | while read -r f; do
+files | while read -r f; do
   echo "  upload $f"
   npx wrangler kv key put --namespace-id "$NS" --remote "$VER/$f" --path "../public/$f" >/dev/null
 done

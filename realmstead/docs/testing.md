@@ -162,7 +162,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   bark and pale ringed ends; leaves deep in a bush in shade, not black), `air.test.mjs` (the air, 7 tests: a far wall takes the colour of the sky beside
   it at every hour and one near you keeps its own; the sea fades into the sky where they meet; light between two shadows shows in the air at every
   drawing size, with no grain in it; open country has no veil over it; beams round the sun at the small sizes too; the shade at a wall's foot even
-  along it, no blotches; no errors), `furniture.test.mjs` (the furniture, 10 tests, every home of world 4242, or `SEED`: the art came and each piece has the size the code
+  along it, no blotches; no errors), `furniture.test.mjs` (the furniture, 12 tests, every home of world 4242, or `SEED`: a bench with its hammer and rack in each home and wing that has one; the art came and each piece has the size the code
   works with; no piece cuts into its house or another piece; lids clear the walls, chests are hollow; each piece stands on something or hangs from the ceiling;
   every place one uses can be walked to; nothing stands across a window and chimneys run from floor to ceiling; seats and beds at the right height;
   nine trades asleep in three kinds of home, nobody through the quilt and heads on pillows; pieces drawn, the lid opening, no shader made on the way upstairs), `dry.test.mjs` (water only where water is, 7 tests: a pit dug on dry land under the sea's level is dry, in winter too, and for an animal; every cave within 900 m is walked on its own floor;

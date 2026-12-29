@@ -1,0 +1,2 @@
+const E=__E,R=realmstead,P=R.player,{c,h}=__tav[1]; const S=E('tavPlan')(h).seats, taken=c.folk.filter(m=>!m.dead&&m.pose==='sit').map(m=>{ const l=E('rotL'); const dx=m.x-h.x,dz=m.z-h.z,cs=Math.cos(h.ry),sn=Math.sin(h.ry); return [+(dx*cs-dz*sn).toFixed(2),+(dx*sn+dz*cs).toFixed(2)]; });
+return {seats:S.map(s=>[+s.x.toFixed(2),+s.z.toFixed(2),+s.f.toFixed(2),s.k]),taken,act:R.getActionsX().map(a=>a.label)};

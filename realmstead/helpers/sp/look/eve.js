@@ -1,0 +1,3 @@
+// an evening in a tavern: its folk made, the guests at their tables. __eve(i,t)
+window.__eve=async(i,t)=>{ const E=__E,R=realmstead,P=R.player,{c,h}=__tav[i]; await __in(h,h.doorX,h.d/2-1.2,0,Math.PI,{t,n:40}); for(let k=0;k<40&&!(c.folk&&c.folk.length&&!c.folkQ);k++) await __settle(10); let n=0; const L=c.folk.filter(m=>!m.dead&&m.job!=='guard'&&m.job!=='keeper'&&m.job!=='child'); for(const m of L){ if(n>=9) break; m.hidden=false; if(E('tavernSeat')(m)){ m.goal={k:'tavern'}; m.waitT=9999; m.path=null; n++; } } await __settle(20); return n+' of '+L.length+' sit; keeper '+c.folk.filter(m=>m.job==='keeper').length; };
+return 'ok';

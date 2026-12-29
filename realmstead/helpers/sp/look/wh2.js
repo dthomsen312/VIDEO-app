@@ -1,0 +1,5 @@
+const R=realmstead, P=R.player, E=__E; const at=(h,lx,lz)=>{ const c=Math.cos(h.ry||0), s=Math.sin(h.ry||0); return [h.x+lx*c+lz*s,h.z-lx*s+lz*c]; };
+const c=[...R.cities].filter(c=>c.houses.length>12).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0]; window.__noDraw=true;
+Object.assign(P,{x:c.x+6,z:c.z+6,y:R.groundAt(c.x+6,c.z+6)+0.1,peakY:1e3,lpx:undefined}); for(let i=0;i<260;i++){ Object.assign(P,{x:c.x+6,z:c.z+6,vx:0,vz:0,vy:0,hp:100,food:80}); __pump(1,16.7); }
+const o={n:c.houses.length,bare:!!c.bare,mesh:!!c.mesh,L:[]}; for(const h of c.houses){ if(h.kind!=='house'||h.shop||h.hall) continue; const w=E('homeWins')(h).front.find(q=>!q.door&&!q.shop); if(!w) continue; const e=[]; for(const d of [1.2,2.5,4]){ const [x,z]=at(h,w.c,h.d/2+d), L=E('cityColsAt')(x,z), k=L&&L.find(k=>E('colHit')(k,x,z,0.45)); e.push([+(R.floorAt(x,z,h.y+1)-h.y).toFixed(2),k?JSON.stringify(Object.fromEntries(Object.entries(k).filter(q=>typeof q[1]!=='object'))).slice(0,90):0]); } o.L.push(e); }
+return o;

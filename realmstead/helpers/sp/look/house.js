@@ -1,0 +1,6 @@
+// stands in a home: __home({town, fl, style, i}, lx, lz, storey, yaw (in the house's own turn), {pitch})
+const R=realmstead,P=R.player;
+window.__homes=(o={})=>{ const C=R.cities.filter(c=>{ const n=c.houses.filter(h=>h.kind==='house').length; return n>=(o.min||1)&&n<=(o.max||1e9); }); return C.flatMap(c=>c.houses.filter(h=>h.kind==='house'&&!h.hall&&(!o.fl||h.fl===o.fl)&&(!o.style||h.style===o.style)).map(h=>({c,h}))); };
+window.__in=async(h,lx,lz,s,yaw,o={})=>{ const cs=Math.cos(h.ry||0), sn=Math.sin(h.ry||0), x=h.x+lx*cs+lz*sn, z=h.z-lx*sn+lz*cs, G=[0.06,3.02,5.82,8.62][s]; window.__T=o.t||0.36; __sky(__T); R.cam.dist=0.01; try{ __E('CAMV').always=true; }catch(e){}
+  P.vx=P.vz=P.vy=0; for(let k=0;k<(o.n||120);k+=20){ P.x=x; P.z=z; P.y=h.y+G; P.vx=P.vz=P.vy=0; R.cam.pitch=o.pitch===undefined?0.1:o.pitch; R.cam.yaw=P.face=yaw+(h.ry||0); await __settle(20); } P.x=x; P.z=z; R.cam.pitch=o.pitch===undefined?0.1:o.pitch; R.cam.yaw=P.face=yaw+(h.ry||0); __sky(__T); document.getElementById('hud').style.display='none'; return {at:[+P.x.toFixed(1),+(P.y-h.y).toFixed(2),+P.z.toFixed(1)],w:h.w,d:h.d,fl:h.fl,st:h.style}; };
+return [1,2,3,4].map(f=>f+':'+__homes({min:200,fl:f}).length+' '+[...new Set(__homes({min:200,fl:f}).map(o=>o.h.style))]).join(' | ');

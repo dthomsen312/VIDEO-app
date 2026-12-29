@@ -1,0 +1,5 @@
+import { openGame } from '../open.mjs';
+const { page, browser } = await openGame(process.argv[2], { seed: 4242 });
+console.log(JSON.stringify(await page.evaluate(() => { const E = __E, R = realmstead; let k = 0; while ((E('roadQueue').length || !E('roadsSmoothed')) && k++ < 6000) E('processRoads')(50); E('innScan')(); E('innGridBuild')();
+  const T = E('THREE'), n = R.INNS.find(n => n.name.endsWith('Crooked Kettle')), out = {}; const G = E('innShape')(n); let r; while (!(r = G.next()).done); const m = {}; for (const p of [...r.value.big, ...r.value.sm]) { const g = p.g; g.computeBoundingBox && !g.boundingBox && g.computeBoundingBox(); const y0 = p.m.elements[13]; const c = '#' + new T.Color(p.c).getHexString(); if (/8a857b|97917f|857c6e/.test(c)) { const k = c + ' s' + p.surf; (m[k] = m[k] || []).push([p.m.elements[0].toFixed(2), p.m.elements[5].toFixed(2), y0.toFixed(2), g.userData.hk || g.type]); } } for (const k in m) m[k] = m[k].slice(0, 3); return { out, m }; })));
+await browser.close();

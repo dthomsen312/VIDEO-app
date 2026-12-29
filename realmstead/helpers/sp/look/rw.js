@@ -1,0 +1,3 @@
+const R=realmstead,E=__E, W=E('wallDebug').tall, by={}; for(const w of W){ const k=w.fac; (by[k]=by[k]||[]).push(w); }
+const near=W.map(w=>({w,d:Math.hypot(w.x-R.player.x,w.z-R.player.z)})).sort((a,b)=>a.d-b.d).slice(0,3).map(o=>[Math.round(o.w.x),Math.round(o.w.z),+o.w.rot.toFixed(2),o.w.fac,Math.round(o.d),+o.w.hi.toFixed(1),+o.w.y.toFixed(1),+o.w.v.toFixed(2)]);
+const c=E('claimCircles()').filter(t=>E('circleTier')(t)>=3).map(t=>[Math.round(t.x),Math.round(t.z),Math.round(t.r),t.fac,t.t&&t.t.tier]); return {n:W.length,fac:Object.keys(by).map(k=>[k,by[k].length]),near,c:c.slice(0,30),steps:E('wallDebug').steps.length};

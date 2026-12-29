@@ -1,0 +1,1 @@
+document.getElementById('hud').style.visibility='hidden'; const R=realmstead,P=R.player,c=__c; __sky(0.27); const o=c.outsk.filter(o=>o.t==='bed')[0]; const a=(o.ry||0)+0.5; __go(o.x+Math.sin(a)*3.6,o.z+Math.cos(a)*3.6); P.face=a+Math.PI; __cam(2.6,0.42,a+Math.PI+0.3); await __settle(50); return c.outsk.filter(o=>o.t==='bed').map(o=>o.k);

@@ -1,0 +1,3 @@
+// stairs and free ends of the great walls, sunny open ground first
+const R=realmstead,E=__E,W=R.claimWalls.tall,S=R.claimWalls.steps||[],o=[]; const me=R.wallsState().meshes.filter(m=>m.material===E('postMat')&&m.userData.wc&&m.geometry.attributes.position.count===144)[0], M=me.userData.wc.M0; window.__pil=[]; for(let j=0;j<M.length;j+=16) __pil.push([M[j+12],M[j+13]+3.6,M[j+14],Math.atan2(-M[j+2],M[j])]);
+const g=R.wallsState().gates.filter(g=>g.road); window.__free=__pil.filter(p=>!R.wallsState().gates.some(g=>!g.road&&Math.hypot(g.x-p[0],g.z-p[2])<4)); return [__pil.length,__free.length,S.length,__free.slice(0,8).map(p=>p.map(v=>+v.toFixed(1)))];

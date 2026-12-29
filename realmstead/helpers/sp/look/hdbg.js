@@ -1,0 +1,3 @@
+const R=realmstead,E=__E,H=E('HANDS'); await __hand('hatchet',{t:0.2,yaw:0.6}); H.still=true; __pump(2,16.7); H.g.updateMatrixWorld(true); const inv=new THREE.Matrix4().copy(H.body.matrixWorld).invert(), at=o=>{ const v=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv); return v.toArray().map(q=>+q.toFixed(3)); };
+const A=H.arms[0], bones=H.meshes[0].skeleton.bones, B=E('PEOPLE').bodies.ranger_m, id=n=>B.idx[n];
+return {told:A.p.toArray().map(q=>+q.toFixed(3)), is:at(A.hr), S:A.S.toArray(), shoulder:at(A.u), clav:at(bones[id('clavicle_r')]), cp:A.cp.toArray().map(q=>+q.toFixed(3)), pelvis:at(bones[id('pelvis')]), arm:B.arm.toArray().map(q=>+q.toFixed(3))};

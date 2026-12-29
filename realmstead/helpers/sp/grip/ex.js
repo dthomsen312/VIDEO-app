@@ -1,0 +1,7 @@
+const E=__E,H=E('HANDS'),PEO=E('PEOPLE'),B=PEO.bodies.ranger_m,C=PEO.clips.Idle_Loop,nm=B.names,out={SC:H.SC,names:nm,par:Array.from(B.par),bodies:Object.keys(PEO.bodies)};
+const ease=[]; const get={}; for(const t of C.tracks){ const k=t.name.lastIndexOf('.'), b=B.idx[t.name.slice(0,k)]; if(b===undefined) continue; (get[b]||(get[b]={}))[t.name.slice(k+1)]=Array.from(t.values.slice(0,t.name.slice(k+1)==='position'?3:4)); }
+nm.forEach((n,i)=>{ const r=B.rest[i], g=get[i]||{}; ease.push([...(g.position||r.slice(0,3)),...(g.quaternion||r.slice(3,7))].map(q=>+q.toFixed(6))); }); out.ease=ease; out.rest=Array.from(B.rest,r=>Array.from(r).map(q=>+q.toFixed(6))); out.ibm=B.ibm.map(m=>m.elements.map(q=>+q.toFixed(7))); out.arm=B.arm.toArray();
+const G=B.geo,P=G.attributes.position,J=G.attributes.skinIndex.array,W=G.attributes.skinWeight.array,ix=G.index.array, fin=i=>/^(hand|index|middle|ring|pinky|thumb|lowerarm)/.test(nm[i]);
+const used=new Map(), V=[], T=[]; const main=v=>{ let b=0,w=-1; for(let k=0;k<4;k++) if(W[v*4+k]>w){ w=W[v*4+k]; b=J[v*4+k]; } return b; };
+for(let t=0;t<ix.length;t+=3){ const q=[ix[t],ix[t+1],ix[t+2]]; if(!q.some(v=>fin(main(v)))) continue; T.push(q.map(v=>{ let k=used.get(v); if(k===undefined){ k=V.length; used.set(v,k); V.push([+P.getX(v).toFixed(5),+P.getY(v).toFixed(5),+P.getZ(v).toFixed(5),...Array.from(J.slice(v*4,v*4+4)),...Array.from(W.slice(v*4,v*4+4))]); } return k; })); }
+out.V=V; out.T=T; return out;

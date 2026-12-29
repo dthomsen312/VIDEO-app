@@ -1,7 +1,7 @@
 # Real furniture (edits152): models from Poly Haven (CC0) and a few made here from their pictures (a plain bed, pillows, a rug), each slimmed
 # to a few hundred or thousand triangles, its carving kept in a picture of slopes, its soft shade in its colours, all on one sheet.
 # (edits159) and goods for shops and stalls: scanned loaves, fruit and tools, and more made here (goods() below), painted corner by corner.
-# (edits174) and tools: scanned axes, a pick, a spade, a trowel, a war hammer, a mace, a dagger; the rest made in tools.py.
+# (edits182) and tools: scanned axes, a pick, a spade, a trowel, a war hammer, a mace, a dagger; the rest made in tools.py.
 # Run: <python with bpy, numpy, pillow> -I art-tools/furniture.py <folder of models, one folder each> <folder of surface pictures, made by furniture_tex.py> <out> [name,name…|all] [<an earlier out>]
 #   with names and an earlier out only those pieces are made again, the rest are taken from it (tiles.json says where they lay)
 # Out: furn.webp (colours), furnn.jpg (slopes in r and g, b: how much it shines), furn.bin (shapes), furn.json (what is where in both)
@@ -74,7 +74,7 @@ ITEMS=dict(
  anvil=dict(made='anvil',s=(256,256),low=True,reach=(0.04,0.10)),
  tapers=dict(made='tapers',s=(128,256),low=True,bare=True,reach=(0.03,0.08)),
  cabbage=dict(made='cabbage',s=(256,128),low=True,reach=(0.11,0.24)),
- # tools (edits174). tool: made in tools.py; smooth: the bends up to so many degrees are round
+ # tools (edits182). tool: made in tools.py; smooth: the bends up to so many degrees are round
  bench=dict(tool='bench',s=(1024,512),smooth=75),
  axe=dict(m='wooden_axe_02',t=560,s=(256,256),bare=True),
  hatchet=dict(m='wooden_axe',t=520,s=(256,256),bare=True),

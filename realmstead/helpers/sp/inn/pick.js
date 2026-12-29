@@ -1,0 +1,2 @@
+const E=__E,R=realmstead; let k=0; while((E('roadQueue').length||!E('roadsSmoothed'))&&k++<6000) E('processRoads')(50); E('innScan')(); E('innGridBuild')();
+window.__inn=q=>R.INNS.find(n=>n.name.endsWith(q)); return R.INNS.map((n,i)=>i+' '+n.name+' '+Math.round(n.x)+','+Math.round(n.z)+' steps '+(n.foot?n.foot.map(v=>+v.toFixed(1)):'')+' '+(n.houses&&n.houses[0]?n.houses[0].style+' '+n.houses[0].w.toFixed(2):''));

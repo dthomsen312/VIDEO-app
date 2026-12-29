@@ -1,0 +1,4 @@
+const E=__E, out={}, R=realmstead; const cap=[]; const old=E('mergeIdx');
+window.__h=cap; E('mergeIdx=((f)=>function(P){ for(const p of P) window.__h.push([p.th,(p.g.index?p.g.index.count:p.g.attributes.position.count)/3,p.sm?1:0]); return f.apply(this,arguments); })(mergeIdx)');
+for(const t of ['farm','pasture','mine','cavemine','campfire']){ cap.length=0; const s=__b[t], q=E('addStruct')(t,s.x,s.z,{fac:null,owner:'x',face:0,workers:[],noClear:true,field:true,lvl:3,ores:{iron:true}}); const th={}; let big=0, sm=0; for(const [a,n,k] of cap){ th[a]=(th[a]||0)+n; if(k) sm+=n; else big+=n; } const inst=[]; q.group.traverse(m=>{ if(m.isInstancedMesh) inst.push([m.count,(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3]); else if(m.isMesh&&m.geometry.attributes.pave) inst.push(['plough',m.geometry.index.count/3]); }); E('removeStruct')(q); out[t]={big,sm,th,inst}; }
+return out;

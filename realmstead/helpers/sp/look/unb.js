@@ -1,0 +1,4 @@
+// crossings beside a moved stretch on this page: what stands and bars there
+const R=realmstead,E=__E,W=R.claimWalls.tall, G=E('wallGrid'), WG=E('WG'), colHit=E('colHit'), T=R.towers||E('towers'), out=[];
+for(const [id,i,s] of [[1,457,-1],[21,262,1],[91,202,-1]]){ const t=T.find(q=>q.id===id); if(!t){ out.push('no '+id); continue; } const r=t.r-1.1, n=Math.max(12,Math.ceil(Math.PI*2*r/2.2)), da=6.2832/n, a=i/n*6.283, aj=a+s*da/2; const near=[]; for(const L of G.values()) for(const w of L){ const d=Math.hypot(w.x-t.x-Math.cos(aj)*r,w.z-t.z-Math.sin(aj)*r); if(d<9) near.push([w.animal?'bar':w.lo!==undefined?'breast':w.tall?'wall':w.top!==undefined?'pillar':'?',+d.toFixed(1),+(Math.hypot(w.x-t.x,w.z-t.z)-r).toFixed(2),+(Math.atan2(w.z-t.z,w.x-t.x)*n/6.283).toFixed(2),+(w.hx||w.pr||0).toFixed(2),w.hz,w.cutAt||0]); } out.push({id,i,s,n,near:near.sort((a,b)=>a[1]-b[1]).slice(0,14)}); }
+return out;

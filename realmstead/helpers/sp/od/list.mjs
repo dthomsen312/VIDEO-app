@@ -1,0 +1,4 @@
+// what is in the opaque and in the transparent list: node list.mjs <url>
+import { openGame, sleep } from '../open.mjs';
+const { page, browser } = await openGame(process.argv[2], { seed: 4242, draw: false, w: 320, h: 180 });
+try { console.log(await page.evaluate(() => { const R = realmstead, out = {}; R.scene.traverse(o => { if (!o.isMesh && !o.isPoints && !o.isSprite && !o.isLine) return; const m = [].concat(o.material)[0]; if (!m) return; const k = [m.transparent ? 'T' : 'o', 'blend' + m.blending, 'dw' + m.depthWrite, 'dt' + m.depthTest, 'ro' + o.renderOrder, 'zo' + (o.zo || m.zo || 0), m.type, (m.customProgramCacheKey ? String(m.customProgramCacheKey()).slice(0, 26) : '').replace(/\s+/g, ' ')].join(' '); out[k] = (out[k] || 0) + 1; }); return Object.entries(out).sort().map(e => e[1] + ' x ' + e[0]).join('\n'); })); } finally { await browser.close(); }

@@ -1,0 +1,2 @@
+const r2=v=>+v.toFixed(2),K={};for(const o of __CW.out){const n=q=>q.k+(q.k==='house'||q.k==='wall'?'':' '+q.n);const k=[n(o.A),n(o.B)].sort().join(' x ');if(/woodpile|dbench|wbutt|barrels|^house x house/.test(k))continue;(K[k]=K[k]||[]).push('t'+o.ci+' '+r2(o.r[0].len)+' '+o.r[0].p.at+'/'+o.r[0].q.at+' @'+o.r[0].at.map(r2)+' '+[o.A,o.B].filter(q=>q.k==='house').map(q=>q.n+' ('+r2(q.x)+','+r2(q.z)+')').join(' '));}
+return Object.entries(K).map(([k,l])=>k+' '+l.length+': '+l.sort((a,b)=>parseFloat(b.split(' ')[1])-parseFloat(a.split(' ')[1])).slice(0,12).join(' ; '));

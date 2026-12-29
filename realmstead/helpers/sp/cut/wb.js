@@ -1,0 +1,3 @@
+const R=realmstead,P=R.player;await __eye(-449,R.groundAt(-449,-2214)+0.05,-2214,-439.5,R.groundAt(-439.5,-2206)+3,-2206,{t:0.3});
+const W=innerWidth,H=innerHeight;const els=[];for(const [x,y] of [[550,530],[550,510],[560,545]]){const e=document.elementFromPoint(x*W/1000,y*H/562);els.push(e?e.tagName+'#'+e.id+'.'+e.className:null);}
+return {els,vis:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>20&&r.height>10&&s.display!=='none'&&s.visibility!=='hidden'&&+s.opacity>0.05&&r.top>H*0.7&&e.tagName!=='CANVAS'&&e.tagName!=='SCRIPT';}).slice(0,12).map(e=>e.tagName+'#'+e.id+'.'+String(e.className).slice(0,30)),pick:typeof __pick,sw:P.swimming,y:P.y};

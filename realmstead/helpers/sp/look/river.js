@@ -1,0 +1,4 @@
+// puts the three that stand by a river on its bank (once), returns where; __br(kind,{d,a,up}) looks at one
+const R=realmstead,E=__E,g=R.groundAt; if(!window.__riv){ window.__riv={}; const near=E('waterNear'), at=[], P=R.player; const ox=-150, oz=-700; for(let r=40;r<2600&&at.length<3;r+=14) for(let a=0;a<6.28&&at.length<3;a+=20/r){ const x=Math.round((ox+Math.cos(a)*r)/2)*2, z=Math.round((oz+Math.sin(a)*r)/2)*2, y=g(x,z); if(y<0.6||y>4||E('cityOf')(x,z,30)||R.slopeAt(x,z)>0.4||E('featAt')(x,z)||at.some(p=>Math.hypot(p.x-x,p.z-z)<22)) continue; const w=near(x,z); if(w) at.push({x,z,w}); }
+  at.forEach((p,i)=>{ const type=['watermill','sawmill','forge'][i]; __riv[type]=E('addStruct')(type,p.x,p.z,{fac:R.player.fac||null,owner:E('MY_ID'),workers:[],face:Math.atan2(p.w.x-p.x,p.w.z-p.z),current:p.w.f.speed}); }); }
+return Object.fromEntries(Object.entries(__riv).map(([k,s])=>[k,[s.x,s.z,+s.y.toFixed(2),!!s.wheel]]));

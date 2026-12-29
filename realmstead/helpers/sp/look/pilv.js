@@ -1,0 +1,4 @@
+window.__pv=async(i,d,along,o={})=>{ const R=realmstead,[x,y,z,rot]=__free[i], X=[Math.cos(rot),-Math.sin(rot)], Z=[Math.sin(rot),Math.cos(rot)], px=x+X[0]*along+Z[0]*d, pz=z+X[1]*along+Z[1]*d; return __stand(px,Math.max(0.3,R.groundAt(px,pz))+0.02,pz,Math.atan2(x-px,z-pz)+(o.turn||0),o); };
+window.__stairs=(()=>{ const L=[]; const m=__E('rampGrid'); const S=new Set(); for(const v of m.values()) for(const r of v) if(r.rail&&!S.has(r)){ S.add(r); L.push(r); } return L; })();
+window.__sv=async(i,d,along,o={})=>{ const R=realmstead,s=__stairs[i], X=[Math.cos(s.rot),-Math.sin(s.rot)], Z=[Math.sin(s.rot),Math.cos(s.rot)], px=s.x+X[0]*along+Z[0]*d, pz=s.z+X[1]*along+Z[1]*d, y=o.top?s.y1+0.02:Math.max(0.3,R.groundAt(px,pz))+0.02; return __stand(px,y,pz,Math.atan2(s.x-px+X[0]*(o.look||0),s.z-pz+X[1]*(o.look||0))+(o.turn||0),o); };
+return __stairs.slice(0,400).map((s,i)=>[i,Math.round(s.x),Math.round(s.z),+(s.y1-s.y0).toFixed(1)]).filter((q,i)=>i%19===0);

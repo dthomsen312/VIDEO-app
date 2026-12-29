@@ -1,0 +1,3 @@
+const E=__E, h=__b.farm.mini.houses[0], out=[]; const V=new THREE.Vector3();
+E('homeParts')(h,null,(B,g,lx,ly,lz,lry,sx,sy,sz,col,hid,rx)=>{ const m=E('TRS')(lx,ly,lz,lry||0,sx,sy===undefined?sx:sy,sz===undefined?sx:sz,rx||0); const lo=[9,9,9], hi=[-9,-9,-9], P=g.attributes.position; for(let i=0;i<P.count;i++){ V.fromBufferAttribute(P,i).applyMatrix4(m); ['x','y','z'].forEach((a,k)=>{ lo[k]=Math.min(lo[k],V[a]); hi[k]=Math.max(hi[k],V[a]); }); } if(hi[2]>h.d/2+0.05&&lo[1]<1&&lo[0]<1.1&&hi[0]>-1.1) out.push([col,lo.map(v=>+v.toFixed(2)),hi.map(v=>+v.toFixed(2)),E('PSURF')]); return {}; },'#aa3333');
+return {d:h.d,w:h.w,y:h.y-__b.farm.y,out};

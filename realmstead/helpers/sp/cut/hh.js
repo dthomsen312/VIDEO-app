@@ -1,0 +1,2 @@
+const W=__CW,r2=v=>+v.toFixed(2);const L=W.out.filter(o=>o.A.k==='house'&&o.B.k==='house').sort((a,b)=>b.r[0].len-a.r[0].len);window.__HH=L;
+return L.map((o,i)=>i+' town '+o.ci+' '+o.A.n+' ('+r2(o.A.x)+','+r2(o.A.z)+') ry '+r2(o.A.h.ry)+' '+r2(o.A.h.w)+'x'+r2(o.A.h.d)+' x '+o.B.n+' ('+r2(o.B.x)+','+r2(o.B.z)+') ry '+r2(o.B.h.ry)+' '+r2(o.B.h.w)+'x'+r2(o.B.h.d)+' : '+o.r.slice(0,5).map(r=>r2(r.len)+' '+r.p.at+'/'+r.q.at+' @'+r.at.map(r2)).join(' ; '));

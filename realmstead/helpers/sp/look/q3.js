@@ -1,0 +1,4 @@
+const R=realmstead, gl=R.renderer.getContext(); __pump(5); R.renderer.shadowMap.needsUpdate=true; __E('renderFrame(1,0)');
+const out=[]; for(const p of R.renderer.info.programs){ const pr=p.program, n=gl.getProgramParameter(pr,gl.ACTIVE_UNIFORMS); let s=0; const names=[]; for(let i=0;i<n;i++){ const u=gl.getActiveUniform(pr,i); if([gl.SAMPLER_2D,gl.SAMPLER_CUBE,0x8B5F,0x8DC1,0x8B62].includes(u.type)){ s+=u.size; names.push(u.name+(u.size>1?'x'+u.size:'')); } }
+ out.push([s,p.name,p.usedTimes,names.join(' '),gl.getShaderSource(gl.getAttachedShaders(pr).find(q=>gl.getShaderParameter(q,gl.SHADER_TYPE)===gl.FRAGMENT_SHADER)).includes('irradiance*=sAO')]); }
+out.sort((a,b)=>b[0]-a[0]); return {max:gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), n:out.length, withAO:out.filter(o=>o[4]).length, rows:out.slice(0,16).map(o=>o.join(' | ')), without:out.filter(o=>!o[4]).map(o=>o[0]+' '+o[1]+' '+o[3].slice(0,80))};

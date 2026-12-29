@@ -80,7 +80,7 @@ test('a lid open or shut clears the walls and windows, a chest is hollow and its
 test('each piece stands on its floor, on a rug or on something level under it, or hangs from the ceiling', { timeout: 600000 }, async () => {
   const out = await page.evaluate(() => { const F = __F, out = []; let n = 0, on = 0;
     const under = (q, x, z, y) => { let best = -9; const v = q.v; for (let i = 0; i < q.ix.length; i += 3) { const a = q.ix[i] * 3, b = q.ix[i + 1] * 3, c = q.ix[i + 2] * 3, d = (v[b + 2] - v[c + 2]) * (v[a] - v[c]) + (v[c] - v[b]) * (v[a + 2] - v[c + 2]); if (Math.abs(d) < 1e-10) continue; const s = ((v[b + 2] - v[c + 2]) * (x - v[c]) + (v[c] - v[b]) * (z - v[c + 2])) / d, t = ((v[c + 2] - v[a + 2]) * (x - v[c]) + (v[a] - v[c]) * (z - v[c + 2])) / d; if (s >= -0.001 && t >= -0.001 && s + t <= 1.001) { const Y = s * v[a + 1] + t * v[b + 1] + (1 - s - t) * v[c + 1]; if (Y <= y + 0.012 && Y > best) best = Y; } } return best; };
-    for (const h of F.homes()) { const L = __E('homeFurn')(h); let P = null, Mx = null; const joined = () => Mx || (Mx = F.joined(h)); for (const p of L) { if (p.k === 'lid') continue; n++; const q = F.shape(p), y = q.lo[1], fy = F.FY(p.L); if (Math.abs(y - fy) < 0.004) continue; on++;
+    for (const h of F.homes()) { const L = __E('homeAll')(h); let P = null, Mx = null; const joined = () => Mx || (Mx = F.joined(h)); for (const p of L) { if (p.k === 'lid') continue; n++; const q = F.shape(p), y = q.lo[1], fy = p.wing ? 0.06 : F.FY(p.L); if (Math.abs(y - fy) < 0.004) continue; on++;
       // what hangs reaches the ceiling, or a cord that does runs down beside it
       if (p.hang) { const top = [2.88, 5.68, 8.48, 11.28][p.L]; if (Math.abs(q.hi[1] - top) < 0.004) continue; P = P || F.parts(h);
         if (P.some(b => b.unit && Math.abs(b.y + b.a[1] - q.hi[1]) < 0.008 && Math.abs(p.x - b.x) < (b.b[0] - b.a[0]) / 2 && Math.abs(p.z - b.z) < (b.b[2] - b.a[2]) / 2)) continue;   // (from a joist)
@@ -99,6 +99,19 @@ test('each piece stands on its floor, on a rug or on something level under it, o
     return { n, on, out }; });
   assert.ok(out.on > 300, 'pieces standing on others: ' + out.on);
   assert.equal(out.out.length, 0, 'pieces in the air or over an edge ' + count(out.out, 'what') + '\n   ' + say(out.out));
+});
+
+// (the owner: "a distinguishable design with like a hammer"; "the workbench looks terrible") it was a slab on four posts with a grey cube, a grey strip and a board on the wall
+test('a workbench is a joiner’s bench with a hammer on it, at home, in a workshop wing, in a hut and in a barracks, and its tools hang on a rack behind it', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => { const E = __E, F = __F, bad = []; let home = 0, wing = 0, tris = 0;
+    const look = (L, P, name, rack) => { const b = L.find(p => p.k === 'bench'); if (!b) { bad.push(name + ': no bench'); return; } const S = F.shape(b); tris = S.ix.length / 3; const on = L.filter(p => p !== b && !p.wall && p.y > b.y + 0.7 && Math.hypot(p.x - b.x, p.z - b.z) < 0.85);
+      for (const k of ['hammer', 'plane', 'mallet', 'chisel', 'curls']) if (!on.some(p => p.k === k)) bad.push(name + ': no ' + k + ' on it'); const h = on.find(p => p.k === 'hammer'); if (h) { const q = F.shape(h); if (Math.abs(q.lo[1] - b.y - 0.91) > 0.006) bad.push(name + ': the hammer lies at ' + (q.lo[1] - b.y)); }
+      if (!rack) return; const up = L.filter(p => p.wall === 4 && Math.abs(p.x - b.x) < 0.8); for (const k of ['saw', 'hammer', 'hatchet', 'mallet', 'chisel']) if (!up.some(p => p.k === k)) bad.push(name + ': no ' + k + ' on the rack');
+      // each hangs a hand's breadth or less before a board on the wall, over the bench
+      for (const p of up) { const q = F.shape(p), B = P.find(w => w.unit && Math.abs(p.x - w.x) < w.b[0] && q.lo[1] > w.y + w.a[1] - 0.01 && q.hi[1] < w.y + w.b[1] + 0.02 && q.lo[2] - (w.z + w.b[2]) > -0.001 && q.lo[2] - (w.z + w.b[2]) < 0.01); if (!B) bad.push(name + ': ' + p.k + ' before no board'); if (q.lo[1] < b.y + 1.0) bad.push(name + ': ' + p.k + ' down at ' + q.lo[1]); } };
+    for (const h of F.homes()) { if (!h.bench && !h.wing) continue; const L = E('homeAll')(h), P = F.parts(h); if (h.bench) { home++; look(L.filter(p => !p.wing), P, F.name(h), true); if (P.some(b => b.unit && b.col === '#9a7448')) bad.push(F.name(h) + ': the old slab'); } if (h.wing) { wing++; look(L.filter(p => p.wing), P, 'wing of ' + F.name(h), true); } }
+    return { home, wing, tris, bad: bad.length, some: bad.slice(0, 8) }; });
+  assert.ok(r.home > 20 && r.wing > 5, J(r)); assert.equal(r.bad, 0, J(r)); assert.ok(r.tris > 300, 'a bench of ' + r.tris + ' triangles');
 });
 
 test('every place one uses at home can be walked to from the door, on every floor', { timeout: 600000 }, async () => {

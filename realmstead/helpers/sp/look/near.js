@@ -1,0 +1,1 @@
+const R=realmstead,o=[]; for(const c of R.cities) for(const [k,L] of [['outsk',c.outsk],['decor',c.decor],['stalls',c.stalls]]) for(const q of L||[]) if(Math.hypot(q.x-392.8,q.z+1371.6)<5) o.push([k,q.t||q.kind,q.k,+(q.x-392.8).toFixed(1),+(q.z+1371.6).toFixed(1)].join(' ')); return o;

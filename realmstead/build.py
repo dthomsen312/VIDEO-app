@@ -180,6 +180,7 @@ ed('edits171.py')   # what you hold is gripped (parts/hands.js); E on a beast th
 ed('edits172.py')   # the inns along the roads are real houses of two floors: a bar with its keeper and travellers, rooms to let, a stable with its horses
 ed('edits173.py')   # the picture's size judged by half seconds, a sharper canvas and surfaces for a laptop's screen
 ed('edits174.py')   # a wider view, a shorter sword, goals put away; stones and logs hold you by their shape (hold.js); doors swing away from you; ceilings end a jump
+ed('edits182.py')   # a joiner's bench with a hammer and its tools on the wall, at home, in the workshops, hut and barracks
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)

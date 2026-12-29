@@ -1,0 +1,4 @@
+// __rw(i,{out,up,look,turn,pitch,top}): the realm wall's stretch nearest an angle a of the ring round (cx,cz), seen from out metres outside it (minus: inside)
+window.__rw=async(cx,cz,a,o={})=>{ const E=__E,R=realmstead,W=E('wallDebug').tall; let b=null,bd=1e9; for(const w of W){ const d=Math.hypot(w.x-cx,w.z-cz); if(o.r&&Math.abs(d-o.r)>8) continue; const q=Math.abs(((Math.atan2(w.z-cz,w.x-cx)-a)%6.2832+9.4248)%6.2832-3.1416); if(q<bd){ bd=q; b=w; } }
+  const aa=Math.atan2(b.z-cz,b.x-cx), ox=Math.cos(aa), oz=Math.sin(aa), v=o.out===undefined?10:o.out, along=o.along||0, x=b.x+ox*v-oz*along, z=b.z+oz*v+ox*along, y=o.top?b.hi+0.02:Math.max(0.3,R.groundAt(x,z))+0.02+(o.up||0), t=o.to||[0,0], X=b.x+ox*t[1]-oz*t[0], Z=b.z+oz*t[1]+ox*t[0]; return __stand(x,y,z,Math.atan2(X-x,Z-z)+(o.turn||0),o); };
+return 1;

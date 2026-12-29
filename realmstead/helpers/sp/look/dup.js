@@ -1,0 +1,3 @@
+const R=realmstead,E=__E, me=R.wallsState().meshes.filter(m=>m.material===E('postMat')&&m.userData.wc), P=[]; for(const m of me){ const M=m.userData.wc.M0; for(let j=0;j<M.length;j+=16) P.push([M[j+12],M[j+14],m.geometry.attributes.position.count,M[j+13],Math.atan2(-M[j+2],M[j])]); }
+const o=[]; for(let i=0;i<P.length;i++) for(let j=i+1;j<P.length;j++) if(P[i][2]===P[j][2]&&Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1])<2.7) o.push([P[i],P[j]].map(q=>q.map(v=>+v.toFixed(2)))); 
+const g=R.wallsState().gates; return {n:P.length,o,g:o.map(q=>g.filter(k=>Math.hypot(k.x-q[0][0],k.z-q[0][1])<6).map(k=>[+k.x.toFixed(2),+k.z.toFixed(2),+k.a.toFixed(3),!!k.road,k.fac,k.tower&&[k.tower.x,k.tower.z,k.tower.r,k.tower.tier]]))};

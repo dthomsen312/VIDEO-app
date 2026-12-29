@@ -1,0 +1,2 @@
+window.__wview=(ci,ti,o={})=>{ const c=realmstead.cities[ci], t=c.wtowers[ti], ry=t.ry||0, X=[Math.cos(ry),-Math.sin(ry)], Z=[Math.sin(ry),Math.cos(ry)], P=(a,b)=>[t.x+X[0]*a+Z[0]*b,t.z+X[1]*a+Z[1]*b]; const [x,z]=P(o.x||0,o.z||0), [tx,tz]=P(o.tx||0,o.tz||0), T=t.top!==undefined?t.top:t.y+t.h; return __eye(x,o.gy?realmstead.groundAt(x,z)+0.03:T+(o.y||0),z,tx,T+(o.ty||0),tz,{t:o.t||0.3,n:o.n||80}); };
+return 1;

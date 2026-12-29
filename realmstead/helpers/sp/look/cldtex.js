@@ -1,0 +1,3 @@
+const b=await createImageBitmap(await (await fetch('art/cloudn.webp?x='+Math.random())).blob()), N=64,c=document.createElement('canvas'); c.width=N*8; c.height=N*24; const g=c.getContext('2d'); g.drawImage(b,0,0); const d=g.getImageData(0,0,N*8,N*24).data,o=new Uint8Array(N*N*N*4),K=N*N*64*4;
+for(let z=0,k=0;z<N;z++) for(let y=0;y<N;y++){ let i=(((z>>3)*N+y)*N*8+(z&7)*N)*4; for(let x=0;x<N;x++,i+=4){ o[k++]=d[i]; o[k++]=d[i+K]; o[k++]=d[i+K*2]; o[k++]=255; } }
+const T=THREE,t=new T.DataTexture3D(o,N,N,N); t.format=T.RGBAFormat; t.type=T.UnsignedByteType; t.minFilter=t.magFilter=T.LinearFilter; t.wrapS=t.wrapT=t.wrapR=T.RepeatWrapping; t.needsUpdate=true; __E('CLD').U.tN.value=t; return [b.width,b.height];

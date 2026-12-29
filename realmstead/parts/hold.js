@@ -33,7 +33,7 @@ function holdRing(S,k){
       for(let i=0;i<E.length;i+=5){ const ax=E[i]-x, az=E[i+1]-z, bx=E[i+2]-x, bz=E[i+3]-z, w=ax*bz-az*bx; if(Math.abs(w)<1e-9) continue; let f=Math.atan2(az,ax)/st, g=Math.atan2(bz,bx)/st; if(g-f>N/2) g-=N; else if(f-g>N/2) f-=N; const lo=Math.ceil(Math.min(f,g)), hi=Math.floor(Math.max(f,g)); for(let j=lo;j<=hi;j++){ const u=Math.cos(j*st), v=Math.sin(j*st), l=w/(u*(bz-az)-v*(bx-ax)), n=(j%N+N)%N; if(l>A[n]) A[n]=l; if(E[i+4]&&l>V[n]) V[n]=l; } }
       // (a corner between two of them: both reach out to it, so that the side from one to the other leaves nothing of it outside; not a log's, whose end they would widen)
       if(!S.log) for(let h=0;h<E.length*2/5;h++){ const i=(h>>1)*5+(h&1)*2, ax=E[i]-x, az=E[i+1]-z, l=Math.hypot(ax,az), f=Math.floor(Math.atan2(az,ax)/st), a=(f%N+N)%N, b=(a+1)%N; if(l>A[a]&&l>A[b]*0.98) A[a]=l; if(l>A[b]&&l>A[a]*0.98) A[b]=l; }
-      const q=new Float32Array(N*2); for(let i=0;i<N;i++){ q[i*2]=x+Math.cos(i*st)*A[i]; q[i*2+1]=z+Math.sin(i*st)*A[i]; } r={r:R,q,x,z,f:A.map((v,i)=>V[i]>v-0.06?1:0)}; } }
+      const q=new Float32Array(N*2); for(let i=0;i<N;i++){ q[i*2]=x+Math.cos(i*st)*A[i]; q[i*2+1]=z+Math.sin(i*st)*A[i]; } r={r:R,q,x,z,f:A.map((v,i)=>V[i]>v-0.06?1:0),e:new Float32Array(E),y:y0}; } }
   S.L.set(k,r); return r; }
 // the highest face of it over a point, not above lim
 function holdTop(S,x,z,lim){
@@ -43,10 +43,13 @@ function holdTop(S,x,z,lim){
   return h; }
 // somebody kept out of an outline: straight back from its nearest side, so that you slide along it. People and beasts who
 // walk by themselves are turned a little away from its middle as well, so that nobody stays leaning at its face
-function holdOut(e,o,L){
+function holdOut(e,o,L,S){
   const own=e===player||e===navProbe, r=own?L.q:L.r, f=L.f, x=e.x-o.x, z=e.z-o.z, n=r.length; let q=1e9, qx=0, qz=0, ex=0, ez=0, inn;
   // (within it or not: on the inner side of the one side of it that lies this way from its middle)
-  if(own){ const N=n/2, i=Math.floor(((Math.atan2(z-L.z,x-L.x)/6.283185)%1+1)%1*N)%N, j=(i+1)%N, ax=r[i*2], az=r[i*2+1]; inn=(r[j*2]-ax)*(z-az)-(r[j*2+1]-az)*(x-ax)>0; }
+  if(own){ const N=n/2, i=Math.floor(((Math.atan2(z-L.z,x-L.x)/6.283185)%1+1)%1*N)%N, j=(i+1)%N, ax=r[i*2], az=r[i*2+1]; inn=(r[j*2]-ax)*(z-az)-(r[j*2+1]-az)*(x-ax)>0;
+    // (on a low place of the stone between two high ones, where none of it is over their knee: only its own faces keep them off)
+    if(inn&&holdTop(S,x,z,1e9)<=L.y){ const E=L.e; for(let i=0;i<E.length;i+=5){ const ax=E[i], az=E[i+1], bx=E[i+2]-ax, bz=E[i+3]-az, l=bx*bx+bz*bz, u=l<1e-10?0:clamp(((x-ax)*bx+(z-az)*bz)/l,0,1), px=x-ax-bx*u, pz=z-az-bz*u, w=px*px+pz*pz; if(w<q){ q=w; qx=px; qz=pz; } }
+      const d=Math.sqrt(q); if(d<e.r&&d>1e-5){ e.x+=qx/d*(e.r-d); e.z+=qz/d*(e.r-d); } return; } }
   else { inn=true; for(let i=0;i<n;i+=2) if((r[(i+2)%n]-r[i])*(z-r[i+1])-(r[(i+3)%n]-r[i+1])*(x-r[i])<0){ inn=false; break; } }
   for(let all=!own;;all=true){ for(let i=0;i<n;i+=2){ if(!all&&!f[i/2]&&!f[(i/2+1)%(n/2)]) continue; const ax=r[i], az=r[i+1], bx=r[(i+2)%n]-ax, bz=r[(i+3)%n]-az, l=bx*bx+bz*bz; if(l<1e-10) continue; const u=clamp(((x-ax)*bx+(z-az)*bz)/l,0,1), px=x-ax-bx*u, pz=z-az-bz*u, w=px*px+pz*pz; if(w<q){ q=w; qx=px; qz=pz; ex=bx; ez=bz; } }
     if(q<1e9||all||!inn) break; }
@@ -56,7 +59,7 @@ function holdOut(e,o,L){
 function holdBy(e,o,ey,up){
   const dx=e.x-o.x, dz=e.z-o.z, d=dx*dx+dz*dz, q=lieReach(o)+0.3+e.r; if(d>=q*q) return; const S=holdShape(o); if(d>=(S.R+e.r)*(S.R+e.r)) return;
   const y=ey===undefined?o.y:e===navProbe?ey-0.4:ey; if(y>S.hi+0.5||y+HOLD.head<S.lo) return;   // (navProbe: the look ahead for a way asks from mid-stride)
-  const k=Math.ceil((y+HOLD.knee)*8-1e-6), r=holdRing(S,k); if(r) holdOut(e,o,r);
+  const k=Math.ceil((y+HOLD.knee)*8-1e-6), r=holdRing(S,k); if(r) holdOut(e,o,r,S);
   if(up){ const h=holdTop(S,e.x-o.x,e.z-o.z,k/8+0.001); if(h>e.standTop){ e.standTop=h; if(e===player) HOLD.top=h; } } }
 // a square's stones and logs, each with its number among its kind, by which it is tilted when it is drawn (buildObjMeshes gives
 // the same ones): one in a square not drawn yet lies as it will be seen

@@ -1,0 +1,2 @@
+const R=realmstead,E=__E, c=R.cities.filter(c=>c.K&&c.K.wallH).sort((a,b)=>a.R-b.R)[0], a=c.arches[0], T=c.wallY+c.K.wallH, o=[]; for(const w of c.cols){ const dx=w.x-a.x, dz=w.z-a.z; if(Math.hypot(dx,dz)>4.5) continue; o.push([Math.round((dx*Math.cos(a.ry)-dz*Math.sin(a.ry))*100)/100,Math.round((dx*Math.sin(a.ry)+dz*Math.cos(a.ry))*100)/100,w.gate?'gate':w.wall?'wall':w.post?'post':'', w.hx,w.hz,w.lo&&+(w.lo-T).toFixed(2),w.hi&&+(w.hi-T).toFixed(2),w.fx||'']); }
+return {T:+T.toFixed(2),R:c.R,o};

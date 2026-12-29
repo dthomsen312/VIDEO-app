@@ -1,0 +1,1 @@
+const R=realmstead,P=R.player,c=__c; __sky(0.47); const h=c.houses.filter(h=>h.style==='timber'&&!h.shop)[0]; const f=h.ry, d=h.d/2+8; __go(h.x+Math.sin(f)*d+Math.cos(f)*4,h.z+Math.cos(f)*d-Math.sin(f)*4); P.face=f+Math.PI; __cam(6,0.14,f+Math.PI+0.5); await __settle(60); return [h.style,h.fl];

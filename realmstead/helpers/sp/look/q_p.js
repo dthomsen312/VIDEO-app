@@ -1,0 +1,3 @@
+// the parts of a shop's house that lie near the eave over its board
+const {h}=__shops.cobbler[0], L=[]; const cx=-(h.w/2-1.25), fz=h.d/2; const nm=new Map(Object.entries(__E('CGEO')).map(([k,g])=>[g,k]));
+__E('homeParts')(h,null,(B,g,x,y,z,ry,sx,sy,sz,col,hid,rx)=>{ if(!g.boundingBox) g.computeBoundingBox(); const b=g.boundingBox; const y0=y+b.min.y*sy,y1=y+b.max.y*sy; if(y1>2.3&&y0<5&&Math.max(sx,sz)>0.8) L.push([nm.get(g)||'other',x,y,z,ry||0,sx,sy,sz,col,rx||0].map(v=>typeof v==='number'?+v.toFixed(2):v).join(' ')+' | y '+y0.toFixed(2)+'..'+y1.toFixed(2)); return {}; },'#aa3333'); return L.join('\n');

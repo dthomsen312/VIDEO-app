@@ -1,0 +1,4 @@
+// as reach2, the elbow never swung up into view
+const E=__E; let s=window.__rs; const a="const uq=handBend(n,up,_haQ[1])";
+s=s.replace(a,"{ const Y=new THREE.Vector3(0,1,0).applyQuaternion(A.nat.clone().invert()).applyQuaternion(hq), F0=fo.clone().normalize(), g=F0.angleTo(Y), ax=new THREE.Vector3().crossVectors(F0,Y).normalize(); let m=Math.min(window.__most,Math.max(0,g-0.1)); const F=new THREE.Vector3(); for(let i=0;i<8;i++,m*=0.8){ F.copy(F0).applyAxisAngle(ax,m); E.copy(w).addScaledVector(F,-b); if(E.y<-0.56*Math.max(E.z,0.1)-0.02||E.z<0.08) break; } fo.copy(F).multiplyScalar(b); up.copy(E).sub(S).normalize().multiplyScalar(a); S.copy(E).sub(up); n.crossVectors(up,fo).normalize(); A.E=(A.E||new THREE.Vector3()).copy(E); A.m=m; } "+a);
+E('handReach='+s); window.__most=0.75; __E('HANDS').arms.forEach(A=>A.was=-1); return 'ok';

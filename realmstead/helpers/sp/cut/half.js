@@ -1,0 +1,9 @@
+// pairs in one house that share room without one going through the other: how much of the smaller lies in the larger
+const N=__IN,W=__CW,E=__E,T=THREE,r2=v=>+v.toFixed(2);const O=[-1,0,1];
+const L0=__LV.kinds(1).map(o=>o.h||o[1]||o),seenAt=new Set(),pick=[];for(const h of L0){const own={parts:[],bx:[1e9,1e9,1e9,-1e9,-1e9,-1e9]};E('houseParts')(h,new T.Matrix4(),W.put(own),'#aa3333');let nw=0;for(const p of own.parts){const k=p.at;if(!seenAt.has(k)){seenAt.add(k);nw++;}}if(nw||pick.filter(q=>q[0].style===h.style&&q[0].fl===h.fl).length<1)pick.push([h,own.parts]);}
+const M=new Map(),t0=performance.now();for(const[h,L]of pick){const nm=[h.kind,h.fl,h.style,h.shop||'',h.wing?'wing':'',h.ostair?'ostair':'',h.hall?'hall':''].filter(Boolean).join(' ');
+ for(let i=0;i<L.length;i++){const p=L[i],bp=p.bx,vp=(bp[3]-bp[0])*(bp[4]-bp[1])*(bp[5]-bp[2]);for(let j=0;j<L.length;j++){if(i===j)continue;const q=L[j],bq=q.bx,vq=(bq[3]-bq[0])*(bq[4]-bq[1])*(bq[5]-bq[2]);if(vp>vq||(vp===vq&&i>j))continue;let ov=1;for(let a=0;a<3;a++)ov*=Math.max(0,Math.min(bp[a+3],bq[a+3])-Math.max(bp[a],bq[a]));if(ov<1e-6)continue;
+  // points through the smaller part's own box
+  let n=0,inn=0;for(let a=0;a<8;a++)for(let b=0;b<8;b++)for(let c=0;c<8;c++){const x=bp[0]+(bp[3]-bp[0])*(a+0.5)/8,y=bp[1]+(bp[4]-bp[1])*(b+0.5)/8,z=bp[2]+(bp[5]-bp[2])*(c+0.5)/8;if(!N.inside(p,x,y,z))continue;n++;if(N.inside(q,x,y,z))inn++;}
+  if(!n||!inn)continue;const s=inn/n;if(s<0.03)continue;const K=p.c.replace(/rgb.*/,'mix')+' '+p.at+' in '+q.at;let e=M.get(K);if(!e)M.set(K,e={n:0,lo:1,hi:0,ex:'',v:0});e.n++;e.lo=Math.min(e.lo,s);e.hi=Math.max(e.hi,s);if(vp*s>e.v){e.v=vp*s;e.ex=nm+' ('+r2(h.x)+','+r2(h.z)+') '+[0,1,2].map(a=>r2((bp[a]+bp[a+3])/2))+' size '+[0,1,2].map(a=>r2(bp[a+3]-bp[a]))+' q '+q.c;}}}}
+window.__HM=M;return [pick.length,Math.round(performance.now()-t0)].concat([...M].sort((a,b)=>b[1].v-a[1].v).map(([k,e])=>e.n+'x '+k+' share '+r2(e.lo)+'..'+r2(e.hi)+' ~ '+e.ex));

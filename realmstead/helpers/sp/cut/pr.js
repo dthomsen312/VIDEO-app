@@ -1,0 +1,1 @@
+const CW=__CW, L=CW.world(), out=[]; for(const w of L){ const k=[w.A.k==='out'?w.A.n:w.A.k,w.B.k==='out'?w.B.n:w.B.k].sort().join('|'); if(!/^house\|house|statue/.test(k)) continue; const t=o=>o.h?JSON.stringify(__E('trimOf')(o.h,__E('roofFull')))+' w'+o.h.w.toFixed(2)+' d'+o.h.d.toFixed(2)+' ry'+o.h.ry.toFixed(2):''; out.push(CW.say(w)+' '+t(w.A)+' | '+t(w.B)); } return out;

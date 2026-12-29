@@ -40,12 +40,12 @@ export const HELP = `(() => {
     return null; };
   F.FY = L => [E('FLOOR_TOP')(), 3.0, 5.8, 8.6][L];
   // the pieces of a home that stand in its floor or cut into the house itself (P: its parts, L: its pieces)
-  F.intoHouse = (h, L = E('homeFurn')(h), P = F.parts(h)) => { const out = []; for (const p of L) { const q = F.shape(p);
-      if (q.lo[1] < F.FY(p.L) - 0.0005) out.push({ what: p.k + ' in the floor', by: +(F.FY(p.L) - q.lo[1]).toFixed(3), h: F.name(h) });
+  F.intoHouse = (h, L = E('homeAll')(h), P = F.parts(h)) => { const out = []; for (const p of L) { const q = F.shape(p);
+      const fy = p.wing ? 0.06 : F.FY(p.L); if (q.lo[1] < fy - 0.0005) out.push({ what: p.k + ' in the floor', by: +(fy - q.lo[1]).toFixed(3), h: F.name(h) });
       for (const b of P) { if (p.cord && b.b[0] - b.a[0] < 0.02 && b.b[2] - b.a[2] < 0.02) continue;   /* (the cord it hangs by) */ const r = Math.hypot(Math.max(-b.a[0], b.b[0]), Math.max(-b.a[1], b.b[1]), Math.max(-b.a[2], b.b[2])); if (q.lo[0] > b.x + r || q.hi[0] < b.x - r || q.lo[1] > b.y + r || q.hi[1] < b.y - r || q.lo[2] > b.z + r || q.hi[2] < b.z - r) continue;
         if (b.fine ? F.cross(q, b.fine) : F.cuts(q, b, p.pile ? 0.012 : 0.003)) out.push({ what: p.k + ' L' + p.L + ' + ' + [b.b[0] - b.a[0], b.b[1] - b.a[1], b.b[2] - b.a[2]].map(v => v.toFixed(2)).join('x') + ' ' + b.col, at: [p.x, p.y, p.z].map(v => +v.toFixed(2)), part: [b.x, b.y, b.z].map(v => +v.toFixed(2)), h: F.name(h) }); } } return out; };
   // the pieces of a home that cut into each other, a lid open or shut (seen: a map to keep what was looked at already)
-  F.intoEach = (h, seen = new Map(), P = E('homeFurn')(h)) => { const out = [], L = P.slice(); for (const p of P) if (p.k === 'lid') L.push(Object.assign({}, p, { open: E('LID_OPEN'), alt: p }));
+  F.intoEach = (h, seen = new Map(), P = E('homeAll')(h)) => { const out = [], L = P.slice(); for (const p of P) if (p.k === 'lid') L.push(Object.assign({}, p, { open: E('LID_OPEN'), alt: p }));
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.L !== b.L || a.alt === b || b.alt === a) continue;
         const ra = Math.hypot(...a.s), rb = Math.hypot(...b.s); if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > ra + rb) continue;
         const key = [a.k, a.s, a.ry - b.ry, a.open || 0, b.open || 0, b.k, b.s, a.rx, a.rz, b.rx, b.rz, ...(() => { const cs = Math.cos(a.ry), sn = Math.sin(a.ry), dx = b.x - a.x, dz = b.z - a.z; return [dx * cs - dz * sn, b.y - a.y, dx * sn + dz * cs].map(v => v.toFixed(3)); })()].join('|');

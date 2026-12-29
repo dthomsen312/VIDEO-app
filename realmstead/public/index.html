@@ -2941,6 +2941,7 @@ function winsTick(dt){ const W=WINS, P=camera.position; W.t-=dt||0; SEE.fill.val
 // a home's openings (windows, the door, a shop's front) turned toward a point, the point in the home's own frame
 function winEyes(h,P){ const cs=Math.cos(h.ry), sn=Math.sin(h.ry), dx=P.x-h.x, dz=P.z-h.z, E={h,x:dx*cs-dz*sn,y:P.y-h.y,z:dx*sn+dz*cs,L:[]}, W=homeWins(h);
   const add=(l,ax,at,out,s)=>{ if(l&&((ax?E.z:E.x)-at)*out>0.02) for(const o of l) if(!(o.door&&doorShut(h))) E.L.push({ax,at,c:o.c,w:o.w/2,b:o.b,t:o.t,s,o}); }, a=(q,W2,D2,s)=>{ add(q[0],true,D2-HT/2,1,s); add(q[1],true,-D2+HT/2,-1,s); add(q[2],false,-W2+HT/2,-1,s); add(q[3],false,W2-HT/2,1,s); };
+  if(h.wing){ const G=wingOf(h), o={}, d=(DOORL.get(h)||[]).find(q=>q.k==='wing'); if(E.x-G.x1>0.02) E.L.push({ax:false,at:G.x1-HT/2,c:(G.z0+G.z1)/2,w:0.31,b:1.25,t:1.85,s:9,o}); if(E.z-G.z1>0.02&&!(d&&d.a<0.02)) E.L.push({ax:true,at:G.z1-HT/2,c:(G.dx0+G.dx1)/2,w:(G.dx1-G.dx0)/2,b:0,t:2.1,s:9,o}); }   // (edits182)
   a([W.front,W.back,W.left,W.right],h.w/2,h.d/2,0); const j=homeJet(h); for(let s=1;s<4;s++) if(W.up[s]) a(W.up[s],h.w/2+j,h.d/2+j,s); return E; }
 // does something r wide and 2·hy tall about (x,y,z) of the home's frame, on floor s, show through one of them?
 function winSeen(E,x,y,z,r,hy,s){ for(const q of E.L){ if(q.s!==s) continue; const n=q.ax?E.z:E.x, t=(q.at-n)/(((q.ax?z:x)-n)||1e-6); if(!(t>0&&t<1)) continue; const u=(q.ax?E.x:E.z)+((q.ax?x:z)-(q.ax?E.x:E.z))*t, v=E.y+(y-E.y)*t; if(Math.abs(u-q.c)<q.w+r*t+0.08&&v>q.b-hy*t-0.08&&v<q.t+hy*t+0.08) return true; } return false; }
@@ -7605,7 +7606,7 @@ const wingPile=Wg=>(Wg.z0+1.0+Wg.z1-HT-0.05)/2;   // (edits158) where its woodpi
 // the wing's back, outer and front walls (a doorway in the front), and its workbench: [x, z, half-w, half-d, lo, hi]
 function wingWalls(h){
   const Wg=wingOf(h), t=HT, cx=(Wg.x0+Wg.x1)/2, cz=(Wg.z0+Wg.z1)/2, fz=Wg.z1-t/2;
-  return [[cx,Wg.z0+t/2,1.3,t/2],[Wg.x1-t/2,cz,t/2,(Wg.z1-Wg.z0)/2],[(Wg.x0+Wg.dx0)/2,fz,(Wg.dx0-Wg.x0)/2,t/2],[(Wg.dx1+Wg.x1)/2,fz,(Wg.x1-Wg.dx1)/2,t/2],[cx,Wg.z0+0.6,0.75,0.36,undefined,1.1],[Wg.x1-t-0.42,wingPile(Wg),0.36,0.52,undefined,0.62,1],[Wg.x0+0.45,Wg.z1-0.9,0.24,0.24,undefined,0.8,1]];   // (edits158: and its woodpile and barrel)
+  return [[cx,Wg.z0+t/2,1.3,t/2],[Wg.x1-t/2,cz,t/2,(Wg.z1-Wg.z0)/2],[(Wg.x0+Wg.dx0)/2,fz,(Wg.dx0-Wg.x0)/2,t/2],[(Wg.dx1+Wg.x1)/2,fz,(Wg.x1-Wg.dx1)/2,t/2],[cx,Wg.z0+0.65,0.75,0.36,undefined,1.1],[Wg.x1-t-0.42,wingPile(Wg),0.36,0.52,undefined,0.62,1],[Wg.x0+0.45,Wg.z1-0.9,0.24,0.24,undefined,0.8,1]];   // (edits158: and its woodpile and barrel)
 }
 function wingFits(c,hs){
   const cs=Math.cos(hs.ry), sn=Math.sin(hs.ry), Wg=wingOf(hs);
@@ -7668,7 +7669,9 @@ const CRAFT_TRADE={
 // the ceiling}
 const FSZ={gbed:[1.4927,1.5363,2.0359],bed:[1.2625,1.1412,2.0707],press:[1.7212,2.36,1.0156],drawers:[1.2032,1.212,0.5814],shelves:[1.3728,2.063,0.5797],table:[1.7996,0.5488,0.6572],desk:[1.1344,0.7995,0.706],round:[1.4005,1.0043,1.3984],settle:[1.1649,0.8893,0.4965],chair:[0.5788,1.0334,0.6025],throne:[0.6889,2.2689,0.6618],rocker:[0.7051,0.9931,0.8349],stool:[0.4262,0.438,0.4449],chest:[0.9588,0.4259,0.5144],lid:[0.8971,0.2005,0.5201],crate:[0.5274,0.4617,1.1671],barrel:[0.761,0.8713,0.761],bucket:[0.3637,0.5517,0.3403],basket:[0.3832,0.1174,0.295],wheel:[0.4924,0.9656,1.0243],books:[0.1856,0.2374,0.1636],goblet:[0.1497,0.272,0.1474],bowl:[0.1273,0.0453,0.1254],plate:[0.2718,0.0384,0.2705],pot:[0.3005,0.2908,0.3005],pan:[0.365,0.1091,0.3008],candle:[0.097,0.3655,0.0976],lantern:[0.2196,0.5278,0.2343],shield:[0.5429,1.394,0.1316],pillow:[0.6187,0.1732,0.422],rug:[1.0129,0.0227,1.5019],crock:[0.6537,0.3712,0.4988],jar:[0.2164,0.3105,0.2206],jug:[0.1802,0.3429,0.183],onion:[0.0711,0.0841,0.0688],apple:[0.0996,0.0837,0.0964],herbs:[0.2457,0.616,0.2505]};   // each piece's own size in metres (width, height, depth), as art/furn.json has it
 Object.assign(FSZ,{loaf:[0.2702,0.0872,0.1632],long:[0.4405,0.1068,0.1568],pears:[0.1263,0.0721,0.1661],hammer:[0.0988,0.2996,0.0239],saw:[0.0423,0.166,0.6315],board:[0.4491,0.0412,0.2462],fpot:[0.2513,0.2219,0.2513],sack:[0.4272,0.6173,0.3646],bolt:[0.158,0.62,0.154],fold:[0.36,0.128,0.26],
-  fish:[0.3495,0.0305,0.109],ham:[0.2175,0.46,0.1528],links:[0.1814,0.3471,0.0429],pie:[0.258,0.08,0.258],cheese:[0.2934,0.092,0.2837],boots:[0.2375,0.27,0.2639],shoe:[0.1357,0.009,0.1385],anvil:[0.625,0.256,0.21],tapers:[0.0679,0.2513,0.0634],cabbage:[0.179,0.1406,0.179]});
+  fish:[0.3495,0.0305,0.109],ham:[0.2175,0.46,0.1528],links:[0.1814,0.3471,0.0429],pie:[0.258,0.08,0.258],cheese:[0.2934,0.092,0.2837],boots:[0.2375,0.27,0.2639],shoe:[0.1357,0.009,0.1385],anvil:[0.625,0.256,0.21],tapers:[0.0679,0.2513,0.0634],cabbage:[0.179,0.1406,0.179],
+  bench:[1.54,1.1124,0.779],axe:[0.0511,0.7048,0.226],hatchet:[0.0479,0.6299,0.2154],pick:[0.5495,1.1155,0.0698],spade:[0.1682,1.1011,0.0459],trowel:[0.0988,0.1031,0.347],maul:[0.1449,0.7118,0.0349],mace:[0.0954,0.6268,0.1024],dagger:[0.1198,0.3495,0.0258],
+  plane:[0.27,0.15,0.066],mallet:[0.164,0.356,0.072],chisel:[0.0322,0.252,0.0279],curls:[0.4161,0.051,0.283],fork:[0.2069,1.7407,0.0527],rake:[0.66,1.6822,0.1294],scythe:[0.8383,1.6098,0.1149],besom:[0.1961,1.4201,0.1991],grind:[1.07,0.9528,0.562],barrow:[1.6963,0.6305,0.6093]});   // (edits182: the workbench and the tools)
 const LID_OPEN=-1.75;   // how far a chest's lid turns back on its hinge
 const RUG_UP=0.019;    // how high a rug's pile stands over the boards
 const furnished=h=>h.kind==='house'&&h.shop!=='library'&&h.shop!=='school';
@@ -7792,6 +7795,20 @@ function furnShelf(h,out,p,up,v){ const on=(k,x,s,ry,c)=>furnOn(out,p,k,up,x,0.0
   else if(v<0.66){ for(let i=0;i<4;i++) furnOn(out,p,'plate',up+i*0.0162,-0.34,0.01,0,0.92); for(let i=0;i<3;i++) on('goblet',0.02+i*0.2,0.78,i*2.2); }
   else if(v<0.82) for(const s of [-1,1]) on('basket',s*0.28,0.98,s*0.05); else { on('books',-0.4,0.92,0.1); on('books',-0.17,0.92,-0.06); on('bowl',0.12,1.7,1); on('goblet',0.38,0.8,2); } }
 
+// (edits182) a joiner's bench: its top 0.91 over its foot, before the tray at 0.858; a vise at its left end, a board under a holdfast at the right
+const WBEN=[1.54,1.1124,0.7], WING_F=0.06, RACK={w:1.3,y0:1.24,y1:1.86,t:0.024};
+function benchSet(out,b,o){ const on=(k,up,x,z,ry,s,m)=>{ const p=furnOn(out,b,k,up,x,z,ry,s,Object.assign({},o,m)); p.shelf=p.y; return p; };
+  on('hammer',0.91,-0.37,0.07,0.95,1.08,LIE); on('plane',0.91,-0.03,0.1,0.1,1); on('curls',0.91,-0.05,-0.02,0.3,[0.21,0.03,0.12]); on('curls',0.244,0.12,-0.04,0.5,1);
+  on('mallet',0.858,-0.45,-0.2,QT+0.06,1,LIE); on('chisel',0.858,-0.05,-0.23,QT-0.1,1,LIE); on('chisel',0.858,0.24,-0.17,QT+0.12,1.05,LIE); return on; }
+// what hangs on the rack: a saw over a row of chisels, a hammer, a hatchet, a mallet
+function rackSet(out,L,x,z0,o){ const z=z0+RACK.t+0.004, hang=(k,dx,y,s,ry)=>{ const S=FSZ[k], d=(ry?S[0]:S[2])*s; return furnAdd(out,k,L,x+dx,z+d/2,ry||0,s,Object.assign({y,shelf:y,sm:1,wall:4},o)); };
+  hang('saw',-0.27,1.64,1,QT); for(let i=0;i<4;i++) hang('chisel',-0.51+i*0.14,1.32,[0.95,1.05,0.88,1][i]); hang('hammer',0.17,1.46,1.05); hang('mallet',0.35,1.42,0.95); hang('hatchet',0.54,1.31,0.78,QT); }
+// what stands in a workshop wing (a town gives a home its wing after its furniture was first asked for: a list of its own), and all of a home's with it
+function homeAll(h){ if(!h.wing) return homeFurn(h); if(h._fw) return h._fw; const L=[], Wg=wingOf(h), x=(Wg.x0+Wg.x1)/2, o={wing:1}; benchSet(L,furnAdd(L,'bench',0,x,Wg.z0+HT+0.41,0,WBEN,{y:WING_F,wing:1}),o); rackSet(L,0,x,Wg.z0+HT,o); return h._fw=homeFurn(h).concat(L); }
+// the rack itself: boards on the wall, a rail over them, a bar the chisels stand behind, a peg under each of the others
+function rackPut(B,put,x,z0){ const k=PK, s=PSURF, box=CGEO.fbox; PK=4; PSURF=2.3; put(B,box,x,(RACK.y0+RACK.y1)/2,z0+RACK.t/2-0.003,0,RACK.w,RACK.y1-RACK.y0,RACK.t+0.006,'#8a6a48'); PSURF=2;
+  put(B,box,x,RACK.y1+0.02,z0+0.026,0,RACK.w+0.06,0.05,0.052,'#6b4f37'); put(B,box,x-0.3,1.44,z0+0.067,0,0.62,0.036,0.012,'#6b4f37'); for(const e of [-1,1]) put(B,box,x-0.3+e*0.3,1.44,z0+0.041,0,0.02,0.036,0.04,'#6b4f37'); PSURF=0.3;
+  for(const [dx,y] of [[0.17-0.036,1.7445],[0.17+0.036,1.7445],[0.35-0.05,1.6465],[0.35+0.05,1.6465],[0.54+0.045,1.685]]) put(B,CGEO.cyl8,x+dx,y,z0+0.048,0,0.0045,0.056,0.0045,'#4a4640',0,Math.PI/2); PSURF=s; PK=k; }
 // all of a home's furniture: the main pieces and, round them, what makes each home its own. Each of these has a few places to try,
 // by a wall or in a corner, and is left out where none is free
 function homeFurn(h){
@@ -7821,10 +7838,11 @@ function homeFurn(h){
   // on the mantel, the workbench, the settle and the cupboard's boards
   furnAdd(out,'candle',0,hx+0.55,-D+1.04,0,0.72,{y:1.22,shelf:1.22,sm:1}); if(V(950)<0.6) furnAdd(out,'goblet',0,hx+0.16,-D+1.03,1,0.8,{y:1.22,shelf:1.22,sm:1});
   furnAdd(out,'crock',0,hx-0.52,-D+1.03,0.2,0.4,{y:1.22,shelf:1.22,sm:1});
-  if(!two&&GEN>=9){ const z=potShelfZ(h); for(let i=0;i<4;i++){ const k=['jar','jug','crock','jar'][(i+Math.floor(V(953)*4))%4]; furnAdd(out,k,0,-W+0.42,z-0.44+i*0.3,k==='crock'?Q:i*1.7,k==='jar'?[0.7,0,0,0.6][i]||0.66:k==='jug'?0.78:0.4,{y:1.775,shelf:1.775,sm:1,c:k==='crock'?undefined:clayC(h,984+i)}); } }
-  if(!(h.rooms&&!two)) for(const e of [-0.24,0.2]) furnAdd(out,e<0?'jar':'jug',0,W-0.42,h.d*0.12+1.0+e,e*9,e<0?0.72:0.8,{y:1.78,shelf:1.78,sm:1,c:clayC(h,e<0?988:989)});
+  if(!two&&GEN>=9){ const z=potShelfZ(h); for(let i=0;i<4;i++){ const k=['jar','jug','crock','jar'][(i+Math.floor(V(953)*4))%4]; furnAdd(out,k,0,-W+0.42,z-0.44+i*0.3,k==='crock'?Q:i*1.7,k==='jar'?[0.7,0,0,0.6][i]||0.66:k==='jug'?0.78:0.4,{y:1.775,shelf:1.775,sm:1,wall:2,c:k==='crock'?undefined:clayC(h,984+i)}); } }
+  if(!(h.rooms&&!two)) for(const e of [-0.24,0.2]) furnAdd(out,e<0?'jar':'jug',0,W-0.42,h.d*0.12+1.0+e,e*9,e<0?0.72:0.8,{y:1.78,shelf:1.78,sm:1,wall:1,c:clayC(h,e<0?988:989)});
   if(GEN>=9&&(!h.shop||tav0(h))){ const z=tableZ(h), top=HOUSE_G-0.12; for(let i=0;i<3;i++){ const x=-0.2+i*0.4; if(i===1){ for(let j=0;j<9;j++){ const a=j*2.0944+Math.floor(j/3)*1.05; furnAdd(out,'onion',0,x+0.045*Math.cos(a),z+0.045*Math.sin(a),a,1,{y:top-0.62+Math.floor(j/3)*0.092,sm:1,hang:1}); } } else furnAdd(out,'herbs',0,x,z,i*1.7+V(954)*6,0.92,{y:top-0.616*0.92,sm:1,hang:1,c:HERBS[(i+Math.floor(V(956)*3))%3]}); } }
-  if(h.bench) furnAdd(out,'candle',0,h.benchX+0.62,-D+0.42,0,0.8,{y:0.91,shelf:0.91,sm:1});
+  if(h.bench){ const on=benchSet(out,furnAdd(out,'bench',0,h.benchX,-D+HT+0.355,0,WBEN)); on('candle',0.91,0.62,0.02,0,0.8); rackSet(out,0,h.benchX,-D+HT); }
+
   const set=M.find(p=>p.k==='settle'); lay(set,'pillow',0.488,V(951)<0.5?-0.44:0.44,0.0,0.68,0,{c:wool});
   const cup=M.find(p=>p.k==='shelves')||(tall?put('shelves',[1.30,1.95,0.42],[[0,W-0.50,cupZ(h),-Q]],1):null); if(cup) for(let i=1;i<6;i++) furnShelf(h,out,cup,CUP_Y[i],(V(952)+i*0.27)%1);
   // a chest of drawers with something on it
@@ -8014,7 +8032,7 @@ const ROOMS={
   tavern(S){ const Y=S.F; const Zb=-1.27; S.bit(CGEO.fbox,0.07,Y+0.46,Zb,0,1.98,0.92,0.44,'#6e5238',2); S.bit(CGEO.fbox,0.07,Y+0.06,Zb+0.215,0,2.0,0.12,0.03,'#4f3826',2); for(const x of [-0.6,0.07,0.74]) S.bit(CGEO.fbox,x,Y+0.5,Zb+0.227,0,0.09,0.76,0.02,'#5a4230',2); S.bit(CGEO.fbox,0.07,Y+0.955,Zb,0,2.04,0.07,0.58,'#8a6744',2); S.solid(0.07,Zb,1.02,0.29,Y+0.99); const y=Y+0.99, on=(k,x,z,ry,s,m)=>S.pure(k,S.cx+x,S.fz+Zb+z,ry,s,Object.assign({y,shelf:y},m));
     on('jug',-0.72,0,0.5,1,{c:S.clay(0)}); on('goblet',-0.44,-0.08,1,0.9); on('goblet',-0.28,0.08,2,0.9); const b=on('board',0.12,0,0.04,1.15); S.over(b,'cheese',b.s[1],0,0,0.4,0.85); on('candle',0.52,-0.08,0,0.9); on('jug',0.8,0.02,2,0.92,{c:S.clay(1)}); },
   smith(S){ S.forge(-0.28,-2.2); S.block(0.76,-1.62,0.25,0.42); const a=S.on('anvil',0.76,-1.62,0.25,1,{y:S.F+0.42}); a.shelf=a.y; S.over(a,'hammer',0.256,-0.02,0,QT+0.3,0.9,LIE); S.at('barrel',0.98,-2.38,0.5,0.84); S.at('bucket',0.24,-1.42,0.4,0.9); },
-  carpenter(S){ const t=S.at('table',0.4,-1.62,0,[1.6,0.82,0.6]); S.over(t,'saw',0.82,-0.35,0,QT+0.1,1,FLAT); S.over(t,'hammer',0.82,0.2,0.02,0.4,1,LIE); S.over(t,'bowl',0.82,0.58,-0.05,0,1.4); for(let i=0;i<8;i++) S.bit(CGEO.fbox,0.62+(i%2?0.012:0),S.F+0.03+Math.floor(i/2)*0.064,-2.48+(i%2?0.13:-0.13),(S.V(1500+i)-0.5)*0.02,1.42+S.V(1510+i)*0.09,0.05,0.24,i%3?'#b98a52':'#c79a62',2); S.solid(0.62,-2.48,0.76,0.26,S.F+0.27); S.at('chair',-0.56,-2.34,0.5,0.95); S.at('stool',-0.7,-1.5,0.1,1); },
+  carpenter(S){ const t=S.at('bench',0.4,-1.62,0,WBEN); t.top=t.y+0.95; benchSet(S.L,t); for(let i=0;i<8;i++) S.bit(CGEO.fbox,0.62+(i%2?0.012:0),S.F+0.03+Math.floor(i/2)*0.064,-2.48+(i%2?0.13:-0.13),(S.V(1500+i)-0.5)*0.02,1.42+S.V(1510+i)*0.09,0.05,0.24,i%3?'#b98a52':'#c79a62',2); S.solid(0.62,-2.48,0.76,0.26,S.F+0.27); S.at('chair',-0.56,-2.34,0.5,0.95); S.at('stool',-0.7,-1.5,0.1,1); },
   potter(S){ const c=S.at('shelves',-0.75,-1.76,QT,[1.30,1.95,0.42]); for(let i=0;i<5;i++) for(let j=0;j<4;j++){ const v=S.V(1520+i*4+j), x=-0.42+j*0.28, k=i===4?1:0.92; if(v<0.4) S.over(c,'jar',CUP_Y[i+1],x,0,v*9,0.66*k,{c:S.clay(j+i)}); else if(v<0.72) S.over(c,'jug',CUP_Y[i+1],x,0,v*20,0.62*k,{c:S.clay(j+i*2)}); else S.over(c,'fpot',CUP_Y[i+1],x,0,v*9,0.82); }
     S.bit(CGEO.cyl,0.06,S.F+0.05,-1.5,0,0.36,0.1,0.36,'#6e5238',2); S.bit(CGEO.cyl8,0.06,S.F+0.34,-1.5,0,0.045,0.6,0.045,'#5a4230',2); S.bit(CGEO.cyl,0.06,S.F+0.655,-1.5,0,0.19,0.05,0.19,'#7d6248',2); const j=S.on('jug',0.06,-1.5,0,0.85,{y:S.F+0.68,c:'#8c5d42'}); j.shelf=j.y; S.solid(0.06,-1.5,0.34,0.34,S.F+0.7); S.at('stool',0.0,-2.3,0.2,1); S.kiln(0.92,-2.2); },
   weaver(S){ const X=0.42, Z=-2.2, Y=S.F, wd='#6e5238', wc=S.cloth(1); for(const s of [-0.6,0.6]){ S.bit(CGEO.fbox,X+s,Y+0.9,Z-0.25,0,0.09,1.8,0.09,wd,2); S.bit(CGEO.fbox,X+s,Y+0.45,Z+0.25,0,0.09,0.9,0.09,wd,2); S.bit(CGEO.fbox,X+s,Y+0.62,Z,0,0.06,0.09,0.5,wd,2); S.bit(CGEO.fbox,X+s,Y+0.2,Z,0,0.06,0.08,0.5,wd,2); }
@@ -8059,7 +8077,7 @@ function workshop(h){ if(h._ws) return h._ws; const S=roomKit(h,shopX(h),h.d/2);
 // Until they come, or if they never do, each piece is a plain brown box of its size
 const FURN={ids:[...Object.keys(FSZ),'cover','gcover'],shape:{},geo:{},mesh:{},n:{},ns:{},q:{},col:{value:null},nrm:{value:null},mat:null,wild:[],t:0,h:null,hu:0,ru:0,l:0,dirty:true,warm:false,p:new THREE.Vector3(1e9,0,0),d:new THREE.Vector3(),f:new THREE.Vector3(),c:new THREE.Color()};
 const FURN_MANY=new Set(['goblet','bowl','plate','pot','apple','onion','jar','jug','crock','loaf','long','pears','fish','shoe','tapers','cabbage','links','fold','boots','books','pie','herbs','candle','ham','sack']);
-const FURN_LOW=new Set(['rug','goblet','bowl','plate','books','candle','pillow','basket','pan','loaf','long','pears','fish','pie','cheese','shoe','hammer','saw','board','tapers','apple','onion']);   // (too low or too small for the shadow map)
+const FURN_LOW=new Set(['rug','goblet','bowl','plate','books','candle','pillow','basket','pan','loaf','long','pears','fish','pie','cheese','shoe','hammer','saw','board','tapers','apple','onion','hatchet','trowel','maul','mace','dagger','plane','mallet','chisel','curls']);   // (too low or too small for the shadow map)
 { const one=(r,g,b)=>{ const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1,THREE.RGBAFormat); t.needsUpdate=true; return t; }; FURN.col.value=one(112,82,56); FURN.nrm.value=one(128,128,0); }
 function furnShape(k){
   let S=FURN.shape[k]; if(S) return S; if(COVER[k]) return FURN.shape[k]=coverShape(k);
@@ -8149,6 +8167,8 @@ function goodsTick(P){
   if(g) all(g); for(const s of S0) if(Math.abs(s.x-P.x)<72&&Math.abs(s.z-P.z)<72) all(s.mini);
   return late;
 }
+// is the wall this hangs on lowered for the camera now? (walls 1 to 4: right, left, front, back)
+function wallLow(p){ if(FPON||SEE.cutY.value>1e5||!SEE.dd||p.L) return false; const k=p.wall; return (k<3?SEE.dd[0]*(k===1?1:-1):SEE.dd[1]*(k===3?1:-1))>0.2; }
 function furnTick(dt){
   hearthFires(dt);
   const F=FURN; if(!F.mat||F.warm) return;
@@ -8158,13 +8178,13 @@ function furnTick(dt){
   F.dirty=false; F.h=h; F.l=l; F.hu=hidU.value; F.ru=roofU.value; F.on=on; F.t=1; F.p.copy(P); F.d.copy(F.f);
   for(const k of F.ids) F.q[k].length=0;
   const fires=HFIRE.h; fires.length=0; if(h&&l<=1&&!h.cold) fires.push(h);
-  if(h){ const H=h.hid, U=F.hu, R=F.ru; for(const p of homeFurn(h)){ if(Math.abs(p.L-l)>1) continue; const T=p.L?H+[0,0,0.12,0.2][p.L]:p.hang?H:0; if(T>0.5&&((T>U-0.01&&T<U+0.4)||Math.abs(T-R)<0.02)) continue; furnM(h,p); furnTint(h,p); F.q[p.k].push(p); } furnCover(h,l); }
+  if(h){ const H=h.hid, U=F.hu, R=F.ru; for(const p of homeAll(h)){ if(Math.abs(p.L-l)>1||(p.wing&&FPON&&!player.inWing)||(p.wall&&wallLow(p))) continue; const T=p.L?H+[0,0,0.12,0.2][p.L]:p.hang?H:0; if(T>0.5&&((T>U-0.01&&T<U+0.4)||Math.abs(T-R)<0.02)) continue; furnM(h,p); furnTint(h,p); F.q[p.k].push(p); } furnCover(h,l); }
   const late=goodsTick(P);
   for(const k of F.ids) F.ns[k]=F.low?0:F.q[k].length;
   const c=on&&CITIES.length?cityOf(P.x,P.z,24):null, FL=FURN.fl; FL.length=0; let fresh=0; if(on) for(const o of (c?c.houses:[]).concat(builtHomes(P.x,P.z,24))){ if(o===h||o.kind!=='house') continue; const dx=P.x-o.x, dz=P.z-o.z, far=Math.hypot(dx,dz)-Math.hypot(o.w,o.d)*0.5; if(far>WINS.near.value.y) continue;
     if(!o._fu&&fresh++>0){ F.dirty=true; continue; } const E=winEyes(o,P); if(!E.L.length) continue;
     if(!o.cold&&winSeen(E,hearthX(o),0.7,-o.d/2+0.7,0.4,0.4,0)) FL.push([far,o]);
-    for(const p of homeFurn(o)){ if(p.sm&&far>7) continue; const r=Math.hypot(p.s[0],p.s[2])/2, hy=p.s[1]/2; if(!winSeen(E,p.x,p.y+hy,p.z,r,hy,p.L)) continue; const m=furnM(o,p); if((m[12]-P.x)*F.f.x+(m[13]-P.y)*F.f.y+(m[14]-P.z)*F.f.z<-r) continue; furnTint(o,p); F.q[p.k].push(p); }
+    for(const p of homeAll(o)){ if(p.sm&&far>7) continue; const r=Math.hypot(p.s[0],p.s[2])/2, hy=p.s[1]/2; if(!winSeen(E,p.x,p.y+hy,p.z,r,hy,p.wing?9:p.L)) continue; const m=furnM(o,p); if((m[12]-P.x)*F.f.x+(m[13]-P.y)*F.f.y+(m[14]-P.z)*F.f.z<-r) continue; furnTint(o,p); F.q[p.k].push(p); }
     if(o.abed) furnCover(o,0); }
   FL.sort(winNear); for(const f of FL) if(fires.length<4) fires.push(f[1]);
   for(const p of late) F.q[p.k].push(p);
@@ -8574,7 +8594,7 @@ function homeParts(h,B,put,fc){
   }
   if(!h.fit&&!(RW&&!two)&&h.shop!=='library'&&!tavOf(h)){ PK=1; put(B,box,w/2-0.32,1.75,d*0.12+1.0,0,0.3,0.06,1.0,'#6b4f37'); if(study){ put(B,CGEO.pot,w/2-0.32,1.78,d*0.12+0.8,0.6,0.2,0.24,0.2,'#c08a4a'); put(B,CGEO.pot,w/2-0.32,1.78,d*0.12+1.2,2.1,0.24,0.27,0.24,'#6f8a4a'); } PK=0; }   // (v158: two pots on the wall shelf, not two boxes)
   // a workbench with its tools, against the back wall
-  if(h.bench){ const x=h.benchX, z=-d/2+0.6; put(B,box,x,0.86,z,0,1.5,0.1,0.7,'#9a7448'); for(const [a,b] of [[0.66,0.28],[-0.66,0.28],[0.66,-0.28],[-0.66,-0.28]]) put(B,box,x+a,0.42,z+b,0,0.1,0.84,0.1,'#6b4f37'); put(B,box,x-0.55,1.0,z+0.1,0,0.22,0.18,0.3,'#4a4a50'); put(B,box,x+0.25,0.93,z+0.05,0.3,0.55,0.03,0.14,'#b9bcc2'); PK=4; put(B,box,x,1.35,z-0.32,0,1.3,0.7,0.05,'#7a5a3e'); PK=0; }
+  if(h.bench) rackPut(B,put,h.benchX,-d/2+HT);
   // the ceiling, and all above it, can lift away
   if(!two) put(B,box,0,g-0.06,0,0,w-0.1,0.12,d-0.1,'#6b4f37',H);
   const ow=two&&h.style==="jetty"?w+0.5:w, od=two&&h.style==="jetty"?d+0.5:d, wh=four?11.4:three?8.6:two?5.8:g;
@@ -8753,8 +8773,7 @@ function homeParts(h,B,put,fc){
     putRoof(B,put,pentPieces(wd,ww+tr.wo,(WING_TOP-WING_LOW)/(ww+0.5),tr.wf,tr.wb,{feet:ww-0.05}),Wg.x0,WING_TOP,cz,Math.PI/2,false,straw?'#69534a':rc,oak,HW);
     // inside: the workbench, a woodpile, a barrel and a sawhorse
     // (v126: its furniture is marked as such, PK 7, so the cut-away leaves it whole; the tool board is left to go with the wall it hangs on)
-    const x=cx, z=Wg.z0+0.6; PK=7; put(B,box,x,0.86,z,0,1.5,0.1,0.7,'#9a7448'); for(const [a,b] of [[0.66,0.28],[-0.66,0.28],[0.66,-0.28],[-0.66,-0.28]]) put(B,box,x+a,0.42,z+b,0,0.1,0.84,0.1,'#6b4f37');
-    put(B,box,x-0.5,1.0,z+0.1,0,0.22,0.18,0.3,'#4a4a50'); put(B,box,x+0.3,0.93,z+0.05,0.3,0.55,0.03,0.14,'#b9bcc2'); PK=0; put(B,box,x,1.4,Wg.z0+t+0.03,0,1.3,0.7,0.05,'#7a5a3e'); PK=7;
+    PK=0; rackPut(B,put,cx,Wg.z0+t); PK=7;
     for(let i=0;i<3;i++) for(let j=0;j<3-i;j++) put(B,CGEO.log,Wg.x1-t-0.175-j*0.245-i*0.1225,0.176+i*0.21,wingPile(Wg)+((i*3+j)%3-1)*0.03,0,0.12,1.0,0.12,'#6b5038',0,Math.PI/2);
     put(B,CGEO.cyl,Wg.x0+0.45,0.4,Wg.z1-0.9,0,0.27,0.8,0.27,'#8a6040');
     // (v126) a stone course at the foot of the wing's walls, as the house has: it is the kerb left when they are lowered
@@ -9979,7 +9998,7 @@ const fitChest=(S,x,z,ry)=>{ const c=S.pure('chest',x,z,ry,0.84,{top:0.65,fx:1})
 FITS.hut=h=>fitOut(h,{front:[-1.8,1.8],back:[-0.35],left:[0.55],right:[0.9]},S=>{ const F=S.F;
   fitBed(S,h,-2.155,-1.225); h._st.bed={x:-2.155,side:-1.18,top:0.645}; fitChest(S,-2.2,0.55,QT);
   const t=S.pure('table',-0.35,-1.86,0,[1.2,0.77,0.62],{top:0.9,fx:1}); S.over(t,'candle',0.77,-0.42,0.02,0,1); S.over(t,'jug',0.77,0.44,-0.05,0.8,0.8); S.over(t,'bowl',0.77,0.12,0.06,0,1.5); S.over(t,'loaf',0.77,-0.16,0.1,0.3,1); S.pure('stool',-0.35,-1.16,0.3,1.098); h._st.seat={x:-0.35,z:-1.16,f:Math.PI,top:0.60};
-  const b=S.pure('table',2.27,0.95,-QT,[1.5,0.86,0.62],{top:1.0,fx:1}); S.over(b,'saw',0.86,-0.35,0.06,QT+0.1,1,FLAT); S.over(b,'hammer',0.86,0.18,0.08,0.4,1,LIE); S.over(b,'board',0.86,0.5,-0.05,0.1,1);
+  benchSet(S.L,S.pure('bench',2.235,0.95,-QT,WBEN,{top:1.1,fx:1}));
   S.at('barrel',-2.28,1.76,0.4,0.82); S.pure('rug',0.05,0.42,QT,[1.05,0.024,1.55],{c:dyeC(h,974)}); S.hung('herbs',0.45,-1.95,HOUSE_G-0.12,1); S.hung('onions',0.12,-2.0,HOUSE_G-0.12);
   for(const [y,L] of [[0,[0,1,2]],[1,[0.5,1.5]]]) for(const i of L) S.bit(CGEO.log,2.44,F+0.062+y*0.106,-1.16+i*0.124,QT,0.06,0.5,0.06,BWOOD.bark[(i*2+y)%4],2.25,Math.PI/2); });
 
@@ -10209,7 +10228,7 @@ FITS.barracks=h=>fitOut(h,{front:[-2.65,2.65],back:[],left:[0.2],right:[0.85]},S
   for(const x of [-3.4,-2.28,2.28,3.4]) S.pure('bed',x,-1.46,0,[1.01,0.8,1.657],{top:0.6,fx:1,c:quiltC(fc)});
   const t=S.pure('table',0,0.44,0,[1.7,0.77,0.78],{top:0.9,fx:1}); for(const e of [-1,1]) S.pure('table',0,0.44+e*0.78,0,[1.5,0.47,0.29],{top:0.60,fx:1}); S.over(t,'jug',0.77,-0.5,0,0.5,1,{c:S.clay(0)}); S.over(t,'loaf',0.77,0.1,-0.12,0.4,1); S.over(t,'candle',0.77,0,0.1,0,1); for(const [x,z] of [[-0.24,-0.22],[0.46,0.2],[0.6,-0.18]]) S.over(t,'goblet',0.77,x,z,x*9,0.9); S.over(t,'plate',0.77,-0.28,0.2,0,0.9); h._st.seat={x:0,z:1.22,f:Math.PI,top:0.60};
   // the armourer's corner: a bench under the window, an anvil on its block; shields between the beds and the hearth
-  const b=S.pure('table',3.46,0.75,-QT,[1.6,0.86,0.62],{top:1.0,fx:1}); S.over(b,'hammer',0.86,-0.2,0.08,0.3,1,LIE); S.over(b,'saw',0.86,0.3,0.04,QT+0.1,1,FLAT); S.over(b,'board',0.86,-0.55,-0.04,0.1,1); S.block(-2.7,1.3,0.25,0.42); const a=S.on('anvil',-2.7,1.3,0.3,1,{y:F+0.42}); a.shelf=a.y; S.over(a,'hammer',0.256,-0.02,0,QT+0.3,0.9,LIE);
+  benchSet(S.L,S.pure('bench',3.565,0.75,-QT,WBEN,{top:1.1,fx:1})); S.block(-2.7,1.3,0.25,0.42); const a=S.on('anvil',-2.7,1.3,0.3,1,{y:F+0.42}); a.shelf=a.y; S.over(a,'hammer',0.256,-0.02,0,QT+0.3,0.9,LIE);
   for(const e of [-1,1]) shield(e*1.3-0.1,1.72,-h.d/2+HT+0.004,-QT); for(const e of [-1,1]) shield(e*1.32-0.1,1.78,h.d/2+0.012,-QT); S.at('barrel',-3.52,1.92,0.4,0.92); S.at('crate',3.36,1.99,QT,0.8); S.at('chest',-1.15,-2.02,0,0.78); S.over(S.L[S.L.length-1],'lid',0,0,0,0,0.78); });
 BUILT.barracks=(s,K)=>{ const h=K.house(0,0,0,{w:8.4,d:5.2,fit:'barracks',hx:0,style:'stone',wallC:'#8f8a80',roofC:'#5f564e'}); K.inHouse(h,'hearth',0,-1.35); K.inHouse(h,'bench',2.65,0.75); K.inHouse(h,'anvil',-2.05,1.1); K.inHouse(h,'seat',h._st.seat.x,h._st.seat.z,{face:h.ry+Math.PI,top:h._st.seat.top});
   for(const x of [-3.4,3.4]){ K.yard('dummy',x,4.6,x>0?-0.2:0.2); K.col(x,4.6,0.3,0.3); } K.yard('rack',4.95,0.2,QT); K.col(4.95,0.2,0.3,1.0); };
@@ -13993,7 +14012,7 @@ function holdRing(S,k){
       for(let i=0;i<E.length;i+=5){ const ax=E[i]-x, az=E[i+1]-z, bx=E[i+2]-x, bz=E[i+3]-z, w=ax*bz-az*bx; if(Math.abs(w)<1e-9) continue; let f=Math.atan2(az,ax)/st, g=Math.atan2(bz,bx)/st; if(g-f>N/2) g-=N; else if(f-g>N/2) f-=N; const lo=Math.ceil(Math.min(f,g)), hi=Math.floor(Math.max(f,g)); for(let j=lo;j<=hi;j++){ const u=Math.cos(j*st), v=Math.sin(j*st), l=w/(u*(bz-az)-v*(bx-ax)), n=(j%N+N)%N; if(l>A[n]) A[n]=l; if(E[i+4]&&l>V[n]) V[n]=l; } }
       // (a corner between two of them: both reach out to it, so that the side from one to the other leaves nothing of it outside; not a log's, whose end they would widen)
       if(!S.log) for(let h=0;h<E.length*2/5;h++){ const i=(h>>1)*5+(h&1)*2, ax=E[i]-x, az=E[i+1]-z, l=Math.hypot(ax,az), f=Math.floor(Math.atan2(az,ax)/st), a=(f%N+N)%N, b=(a+1)%N; if(l>A[a]&&l>A[b]*0.98) A[a]=l; if(l>A[b]&&l>A[a]*0.98) A[b]=l; }
-      const q=new Float32Array(N*2); for(let i=0;i<N;i++){ q[i*2]=x+Math.cos(i*st)*A[i]; q[i*2+1]=z+Math.sin(i*st)*A[i]; } r={r:R,q,x,z,f:A.map((v,i)=>V[i]>v-0.06?1:0)}; } }
+      const q=new Float32Array(N*2); for(let i=0;i<N;i++){ q[i*2]=x+Math.cos(i*st)*A[i]; q[i*2+1]=z+Math.sin(i*st)*A[i]; } r={r:R,q,x,z,f:A.map((v,i)=>V[i]>v-0.06?1:0),e:new Float32Array(E),y:y0}; } }
   S.L.set(k,r); return r; }
 // the highest face of it over a point, not above lim
 function holdTop(S,x,z,lim){
@@ -14003,10 +14022,13 @@ function holdTop(S,x,z,lim){
   return h; }
 // somebody kept out of an outline: straight back from its nearest side, so that you slide along it. People and beasts who
 // walk by themselves are turned a little away from its middle as well, so that nobody stays leaning at its face
-function holdOut(e,o,L){
+function holdOut(e,o,L,S){
   const own=e===player||e===navProbe, r=own?L.q:L.r, f=L.f, x=e.x-o.x, z=e.z-o.z, n=r.length; let q=1e9, qx=0, qz=0, ex=0, ez=0, inn;
   // (within it or not: on the inner side of the one side of it that lies this way from its middle)
-  if(own){ const N=n/2, i=Math.floor(((Math.atan2(z-L.z,x-L.x)/6.283185)%1+1)%1*N)%N, j=(i+1)%N, ax=r[i*2], az=r[i*2+1]; inn=(r[j*2]-ax)*(z-az)-(r[j*2+1]-az)*(x-ax)>0; }
+  if(own){ const N=n/2, i=Math.floor(((Math.atan2(z-L.z,x-L.x)/6.283185)%1+1)%1*N)%N, j=(i+1)%N, ax=r[i*2], az=r[i*2+1]; inn=(r[j*2]-ax)*(z-az)-(r[j*2+1]-az)*(x-ax)>0;
+    // (on a low place of the stone between two high ones, where none of it is over their knee: only its own faces keep them off)
+    if(inn&&holdTop(S,x,z,1e9)<=L.y){ const E=L.e; for(let i=0;i<E.length;i+=5){ const ax=E[i], az=E[i+1], bx=E[i+2]-ax, bz=E[i+3]-az, l=bx*bx+bz*bz, u=l<1e-10?0:clamp(((x-ax)*bx+(z-az)*bz)/l,0,1), px=x-ax-bx*u, pz=z-az-bz*u, w=px*px+pz*pz; if(w<q){ q=w; qx=px; qz=pz; } }
+      const d=Math.sqrt(q); if(d<e.r&&d>1e-5){ e.x+=qx/d*(e.r-d); e.z+=qz/d*(e.r-d); } return; } }
   else { inn=true; for(let i=0;i<n;i+=2) if((r[(i+2)%n]-r[i])*(z-r[i+1])-(r[(i+3)%n]-r[i+1])*(x-r[i])<0){ inn=false; break; } }
   for(let all=!own;;all=true){ for(let i=0;i<n;i+=2){ if(!all&&!f[i/2]&&!f[(i/2+1)%(n/2)]) continue; const ax=r[i], az=r[i+1], bx=r[(i+2)%n]-ax, bz=r[(i+3)%n]-az, l=bx*bx+bz*bz; if(l<1e-10) continue; const u=clamp(((x-ax)*bx+(z-az)*bz)/l,0,1), px=x-ax-bx*u, pz=z-az-bz*u, w=px*px+pz*pz; if(w<q){ q=w; qx=px; qz=pz; ex=bx; ez=bz; } }
     if(q<1e9||all||!inn) break; }
@@ -14016,7 +14038,7 @@ function holdOut(e,o,L){
 function holdBy(e,o,ey,up){
   const dx=e.x-o.x, dz=e.z-o.z, d=dx*dx+dz*dz, q=lieReach(o)+0.3+e.r; if(d>=q*q) return; const S=holdShape(o); if(d>=(S.R+e.r)*(S.R+e.r)) return;
   const y=ey===undefined?o.y:e===navProbe?ey-0.4:ey; if(y>S.hi+0.5||y+HOLD.head<S.lo) return;   // (navProbe: the look ahead for a way asks from mid-stride)
-  const k=Math.ceil((y+HOLD.knee)*8-1e-6), r=holdRing(S,k); if(r) holdOut(e,o,r);
+  const k=Math.ceil((y+HOLD.knee)*8-1e-6), r=holdRing(S,k); if(r) holdOut(e,o,r,S);
   if(up){ const h=holdTop(S,e.x-o.x,e.z-o.z,k/8+0.001); if(h>e.standTop){ e.standTop=h; if(e===player) HOLD.top=h; } } }
 // a square's stones and logs, each with its number among its kind, by which it is tilted when it is drawn (buildObjMeshes gives
 // the same ones): one in a square not drawn yet lies as it will be seen
@@ -23188,7 +23210,7 @@ function homeBlobs(){
   if(h&&h._fp){ const rel=player.y-h.y, cs=Math.cos(h.ry), sn=Math.sin(h.ry);
     for(const f of h._fp){ const fy=f.L===0?FLOOR_TOP():f.L; if(rel<fy-0.4||rel>fy+1.4||n>=BLOB_MAX) continue;
       _blobM.makeRotationY(h.ry+f.ry).scale(_blobV.set(f.sx+0.44,1,f.sz+0.44)).setPosition(h.x+f.x*cs+f.z*sn,h.y+fy+0.035,h.z-f.x*sn+f.z*cs); M.setMatrixAt(n++,_blobM); }
-    for(const p of homeFurn(h)){ const leg=LEGGED.has(p.k); if(p.sm||p.flat||p.k==='lid'||p.shelf!==undefined||(leg?n2:n)>=BLOB_MAX) continue; const fy=furnY(p.L); if(rel<fy-0.4||rel>fy+1.4) continue;
+    for(const p of homeAll(h)){ const leg=LEGGED.has(p.k); if(p.sm||p.flat||p.k==='lid'||p.shelf!==undefined||(leg?n2:n)>=BLOB_MAX) continue; const fy=p.wing?WING_F:furnY(p.L); if(rel<fy-0.4||rel>fy+1.4) continue;
       _blobM.makeRotationY(h.ry+p.ry).scale(_blobV.set(p.s[0]+(leg?0.3:0.44),1,p.s[2]+(leg?0.3:0.44))).setPosition(h.x+p.x*cs+p.z*sn,h.y+fy+0.035,h.z-p.x*sn+p.z*cs); if(leg) M2.setMatrixAt(n2++,_blobM); else M.setMatrixAt(n++,_blobM); } }
   M.count=n; imSend(M.instanceMatrix,n); M2.count=n2; imSend(M2.instanceMatrix,n2);
 }
@@ -23602,7 +23624,7 @@ function render(dt){ rtMark(); introTick(dt);
       SEE.inner.value=inn;
       // the room's own warm light on what stands in its shade (less of it after dark)
       SEE.fill.value.set(0.22,0.17,0.11).multiplyScalar(0.3+0.7*DAYK);
-      cutDress(h,lvl,player.inWing,ddx,ddz,inn);
+      SEE.dd=[ddx,ddz]; cutDress(h,lvl,player.inWing,ddx,ddz,inn);
       // other buildings in the way (three are enough in any street)
       const gone=[], c=CITIES.length?cityOf(player.x,player.z,2):null; if(c){ let n=0; for(const o of c.houses){ if(o===h||!o.hid||Math.abs(o.x-Bp.x)+Math.abs(o.z-Bp.z)>(o.w+o.d)*0.75+L+3||!blocks(o)) continue; SEE.cutN.value.setComponent(n,o.hid); SEE.cutNY.value.setComponent(n,o.y+low-0.0095); gone.push(o); if(++n>=3) break; } }
       cutRings(gone); }
@@ -25572,7 +25594,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:174,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:182,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,

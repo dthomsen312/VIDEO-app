@@ -1,4 +1,4 @@
-# Tools and what one works at (edits174): a joiner's bench, a plane, a mallet, chisels, shavings; a pitchfork, a rake, a scythe, a besom; a grindstone and a
+# Tools and what one works at (edits182): a joiner's bench, a plane, a mallet, chisels, shavings; a pitchfork, a rake, a scythe, a besom; a grindstone and a
 # wheelbarrow. Each is made by one function, once fine (its edges broken, its grain and rust from photographs and noise) and once slim: the slim one carries
 # the picture of the fine one. Read by furniture.py, whose names it uses (bpy, math, np, Vector, noise, mesh, only, T). Blender's axes: z up, the front toward -y.
 from mathutils import Matrix

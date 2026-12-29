@@ -1,0 +1,1 @@
+const R=realmstead,P=R.player,c=__c; const t=c.t; __sky(0.75); __go(t.x+7,t.z+6); P.face=Math.atan2(t.x-P.x,t.z-P.z); __cam(5.5,0.12,Math.atan2(t.x-P.x,t.z-P.z)+0.1); await __settle(60); return [t.tier,t.fuel,t.flameScale,t.top];

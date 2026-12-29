@@ -1,0 +1,15 @@
+// how long one dot of each kind of surface takes to work out (software card, as a share of the land's): node cost.mjs <url> [lvl]
+import { openGame, sleep } from '../open.mjs';
+const [url, lvl = '4', seed = '4242'] = process.argv.slice(2);
+const patch = () => { const G = WebGL2RenderingContext.prototype, ss = G.shaderSource; G.shaderSource = function (sh, src) { sh.__src = src; return ss.call(this, sh, src); }; };
+const { page, browser } = await openGame(url, { seed: +seed, w: 960, h: 540, init: patch });
+try {
+  for (let i = 0; i < 240; i++) { if (await page.evaluate(() => { __pump(1); return !!(__E('CROWD').ok && __E('BEASTS').ready); })) break; await sleep(250); }
+  await page.evaluate(([l]) => { const R = realmstead; R.setTime(Math.floor(R.time) + 0.25); const w = R.weather; w.kind = 'clear'; w.until = R.time + 9; w.amt = 0; __E('CAMV').always = true; R.cam.dist = 0.01; R.QUAL.lvl = +l; R.applyQuality(); }, [lvl]);
+  for (const s of [['start', 0, 0, 2.2], ['river town 2', null, [-401, -2155], 3.1]]) { const r = await page.evaluate(async ([name, a, b, yaw]) => { const R = realmstead, E = __E, P = R.player, rd = R.renderer, gl = rd.getContext(), POST = R.POST, wait = ms => new Promise(r => setTimeout(r, ms)); const x = a === null ? b[0] : R.spawn.x + a, z = a === null ? b[1] : R.spawn.z + b;
+      R.cam.yaw = yaw; R.cam.pitch = 0.35; const go = () => { P.x = x; P.z = z; P.y = R.floorAt(x, R.groundAt(x, z) + 1, z) + 0.02; P.vy = 0; P.peakY = P.y; P.lpx = undefined; }; window.__noDraw = true; for (let i = 0; i < 60; i++) { go(); __pump(12, 16.7); await wait(2); } window.__noDraw = false; for (let i = 0; i < 4; i++) { go(); __pump(1, 16.7); await wait(2); }
+      E('pplLodTick')(); E('wallCull')(); const o0 = rd.renderBufferDirect, src = {}; const kindOf = m => { const p = rd.properties.get(m).currentProgram || rd.properties.get(m).program; if (!p) return 'rest'; if (src[p.id]) return src[p.id]; const t = p.fragmentShader.__src || ''; return src[p.id] = t.includes('uCutN') ? 'town' : /vGrow|vPave|pave/.test(t) ? 'land' : /isLeaf\(\)/.test(t) ? 'trees' : /t\.a<0\.42/.test(t) ? 'grass' : /moonDir/.test(t) ? 'sky' : /farland|uFar/i.test(t) ? 'farland' : 'rest'; };
+      const px = new Float32Array(4), q = gl.createQuery(), out = {}; const time = only => { let best = 1e9; for (let i = 0; i < 4; i++) { rd.renderBufferDirect = function (c, s, g, m, ob, gr) { if (only && kindOf(m) !== only) return; return o0.call(this, c, s, g, m, ob, gr); }; const t = performance.now(); rd.setRenderTarget(POST.rt); rd.render(R.scene, R.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px); best = Math.min(best, performance.now() - t); } rd.renderBufferDirect = o0; return best; };
+      time(null); const none = time('nothing'), all = time(null); for (const k of ['town', 'land', 'trees', 'grass', 'sky', 'farland', 'rest']) out[k] = +(time(k) - none).toFixed(1); return { name, W: POST.W, H: POST.H, none: +none.toFixed(1), all: +all.toFixed(1), out }; }, s);
+    console.log(JSON.stringify(r)); }
+} finally { await browser.close(); }

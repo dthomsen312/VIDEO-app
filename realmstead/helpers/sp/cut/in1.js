@@ -1,0 +1,2 @@
+const h=realmstead.cities[4].houses.find(h=>Math.hypot(h.x+83.6,h.z-875)<1)||realmstead.cities.flatMap(c=>c.houses).find(h=>Math.hypot(h.x+83.6,h.z-875)<1);const t=performance.now(),r=__IN.house(h),r2=v=>+v.toFixed(2);
+return [h.kind+' '+h.fl+' '+h.style,Math.round(performance.now()-t)+' ms',r.n].concat(r.res.sort((a,b)=>b.a-a.a).map(q=>r2(q.a*1e4)+' cm2 '+q.p.c+' '+q.p.at+' thru '+q.q.c+' '+q.q.at+' x'+q.n+' @'+q.ex.slice(0,3).map(r2)));
