@@ -110,6 +110,7 @@ test("in its stall a friend's horse is safe; left behind it walks home, and ther
   let got = null; for (let k = 0; k < 40 && !got; k++) { const h = await horse(A, HO); await ev(A, h => { const R = realmstead, P = R.player; P.x = h.x + 1.4; P.z = h.z; P.y = R.groundAt(P.x, P.z); P.vx = P.vz = P.vy = 0; }, h); const a = await act(A, 'Take'); if (a && a.ok && await ev(A, () => !!realmstead.player.riding)) got = a; else await sleep(200); }
   assert.ok(got, 'the host’s player is offered to take it, and rides it'); const h2 = await horse(A, HO); assert.ok(h2.owner === uA && h2.l === '001001' && !h2.s, 'it is theirs now, with what it had learnt, and has no stall: ' + J(h2));
   await until(B, ([id, u]) => { const m = realmstead.mp.MP.pups.get(id); return !!m && m.owner === u; }, { arg: [HO, uA], timeout: 20000 });
+  await until(B, id => !!(realmstead.structById.get(id).mem || [])[0], { arg: ST, timeout: 10000 }).catch(() => {});   // (what a building holds is sent once a second)
   const b = await ev(B, id => ({ mine: __E('horsesOf')(__E('MY_ID')).length, told: __E('notesList').some(n => /taken|took/i.test(n.text)), kept: (realmstead.structById.get(id).mem || [])[0] || null }), ST); assert.deepEqual(b, { mine: 0, told: true, kept: [0, 0, 1, 0, 0, 1] }, "the friend's page has lost it, the friend is told, and the stall keeps what it knew");
   assert.deepEqual(errs(A), []); assert.deepEqual(errs(B), []);
 });

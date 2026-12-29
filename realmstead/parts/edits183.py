@@ -63,10 +63,10 @@ r("else { R.mov=!!m.moving||m.swing>0; if(!beastStep(R,m,dt)){ animAnimal(R,m,dt
 
 # 6. Online: the host keeps every horse; its record goes with it, and friends ask for what they do with theirs.
 r("m.archer?1:0,m.slot|0]);\n  return e;\n}","m.archer?1:0,m.slot|0]);\n  if(m.kind==='horse'&&m.tamed&&(m.hr||m.rentedTill)) e[9]=hrOut(m);   // (edits183)\n  return e;\n}")
-r("    m.seen=now;\n    if(player.riding===m) return;","    m.seen=now;\n    if(kind==='horse') hrRead(m,e[9]);   // (edits183)\n    if(player.riding===m){ if(kind==='horse') m.hp=hp; return; }")
+r("    m.seen=now;\n    if(player.riding===m) return;","    m.seen=now;\n    if(kind==='horse') hrRead(m,e[9]);   // (edits183)\n    if(player.riding===m){ if(kind==='horse'){ m.hp=hp; if(ex&&ex[1]&&ex[1]!==MY_ID&&!(m.onT>now)){ m.ridden=false; m.owner=ex[1]; player.riding=null; } } return; }")
 r("if(player.riding===m){ player.riding=null; }","if(player.riding===m){ if(m.kind==='horse'&&died){ m.dead=true; horseThrow(m); } player.riding=null; }")
-r("      if(d.on){ if(m.tamed&&m.owner&&m.owner!==uid) return; m.tamed=true; m.owner=uid; m.ridden=uid;","      if(d.on){ if(m.tamed&&m.owner&&m.owner!==uid){ if(!horseOpen(m,uid)||!horseRoom(uid)) return; horseTake(m,uid); } else if(!m.tamed||!m.owner){ if(!horseRoom(uid)) return; m.tamed=true; m.owner=uid; m.hr=null; horseNew(m,uid); } m.lv=null; m.ridden=uid;")
-r("      else { m.ridden=false; if(d.x!==undefined){ m.x=+d.x; m.z=+d.z; }","      else { if(m.owner!==uid) return; m.ridden=false; m.lv=null; if(d.x!==undefined){ m.x=+d.x; m.z=+d.z; }")
+r("      if(d.on){ if(m.tamed&&m.owner&&m.owner!==uid) return; m.tamed=true; m.owner=uid; m.ridden=uid;","      if(d.on){ if(m.tamed&&m.owner&&m.owner!==uid){ if(!horseOpen(m,uid)||!horseRoom(uid)) return; horseTake(m,uid); } else if(!m.tamed||!m.owner){ if(!horseRoom(uid)) return; m.tamed=true; m.owner=uid; m.hr=null; horseNew(m,uid); } m.lv=null; m.onT=performance.now()+3000; m.offT=0; m.ridden=uid;")
+r("      else { m.ridden=false; if(d.x!==undefined){ m.x=+d.x; m.z=+d.z; }","      else { if(m.owner!==uid) return; m.ridden=false; m.lv=null; m.onT=0; m.offT=performance.now()+2000; if(d.x!==undefined){ m.x=+d.x; m.z=+d.z; }")
 r("    case 'penup': {","    case 'hup': case 'hwear': case 'hlet': case 'hcall': case 'hhit': case 'hbuy': case 'stup': horseReq(d,uid); return;   // (edits183)\n    case 'penup': {")
 r("+'|'+(s.lvl||'')+'|'+(s.herd?JSON.stringify(s.herd):''); }","+'|'+(s.lvl||'')+'|'+(s.herd?JSON.stringify(s.herd):'')+(s.mem?JSON.stringify(s.mem):''); }")
 r("lvl:s.lvl||undefined,herd:s.herd||undefined}; }","lvl:s.lvl||undefined,herd:s.herd||undefined,mem:s.mem||undefined}; }")
@@ -92,3 +92,5 @@ r("for(const id of ['realm','colony','mapview','wheel','town','court','place','s
 r("'gift','place','shop'].some(id=>!$(id).hidden); }","'gift','place','shop','stable'].some(id=>!$(id).hidden); }")
 r("const big=['guide','realm','colony','mapview','town','court','wheel','gift','place','shop']","const big=['guide','realm','colony','mapview','town','court','wheel','gift','place','shop','stable']")
 r("for(const o of ['wheel','realm','colony','mapview','place','shop']) $(o).hidden=true;","for(const o of ['wheel','realm','colony','mapview','place','shop','stable']) $(o).hidden=true;")
+# (getting off reaches the host before the rider is seen on foot: for two seconds what is seen does not count; and nobody is seen on another's horse)
+r("const m=mobs.find(x=>x.id===a.ride&&x.kind==='horse'&&!x.dead); if(m){ m.ridden=a.uid||true;","const m=mobs.find(x=>x.id===a.ride&&x.kind==='horse'&&!x.dead); if(m&&!(m.offT>performance.now())&&(!m.owner||m.owner===a.uid)){ m.ridden=a.uid||true;")

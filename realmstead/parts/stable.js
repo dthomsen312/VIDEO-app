@@ -22,17 +22,19 @@ function stableBad(x,z,face){ let lo=1e9, hi=-1e9; for(let i=0;i<=6;i++) for(con
 // a manger of planks on legs, a rack of slats over it and the hay in it: along z, the wall at x = 0, open toward +x
 const stabManger=()=>yWood('stabmanger',S=>{ S.stick([0.05,0.80,-0.62],[0.05,0.80,0.62],0.04,0.32,3); S.stick([0.44,0.78,-0.62],[0.44,0.78,0.62],0.04,0.28,7); S.stick([0.245,0.66,-0.6],[0.245,0.66,0.6],0.36,0.035,12); for(const e of [-1,1]){ S.stick([0.07,0.785,e*0.575],[0.42,0.785,e*0.575],0.035,0.25,15+e); S.stick([0.39,-0.35,e*0.47],[0.39,0.645,e*0.47],0.075,0.075,20+e,'a'); } });
 const stabRack=()=>yWood('stabrack',S=>{ S.stick([0.07,1.27,-0.64],[0.07,1.27,0.64],0.06,0.07,3); S.stick([0.42,1.88,-0.64],[0.42,1.88,0.64],0.05,0.06,9); for(let i=0;i<9;i++) S.stick([0.075,1.29,-0.54+i*0.135],[0.42,1.865,-0.54+i*0.135],0.026,0.026,i*5+11,'az'); for(const e of [-1,1]) S.stick([0.02,1.93,e*0.59],[0.45,1.93,e*0.59],0.05,0.045,60+e); });
-const stabFeed=()=>yLoft('stabfeed',()=>[[1.33,0.02,0.09,0.5],[1.5,0.06,0.12,0.53],[1.7,0.125,0.17,0.55],[1.86,0.175,0.215,0.55],[1.98,0.16,0.21,0.49],[2.07,0.09,0.2,0.36],[2.1,0.012,0.2,0.1]].map(([y,a,dx,b],j)=>yRing(20,a,b,y,(i,t)=>1+(j<2?0:0.05*Math.sin(t*5+j)+0.05*Math.sin(t*9+j*2)),dx,0)),{cap:2});
+const stabFeed=()=>yLoft('stabfeed',()=>[[1.33,0.02,0.09,0.5],[1.5,0.06,0.12,0.53],[1.7,0.125,0.17,0.55],[1.86,0.175,0.215,0.55],[1.98,0.16,0.21,0.49],[2.07,0.09,0.2,0.36],[2.1,0.012,0.2,0.1]].map(([y,a,dx,b],j)=>yRing(14,a,b,y,(i,t)=>1+(j<2?0:0.05*Math.sin(t*5+j)+0.05*Math.sin(t*4+j*2)),dx,0)),{cap:2});
+// a low heap of it: what lies in the manger, and where the nose comes down
+const stabHeap=()=>yLoft('stabheap',()=>[[1.04,-0.12],[0.93,0.42],[0.62,0.82],[0.24,1]].map(([u,y],j)=>yRing(12,u,u,y,(i,t)=>1+0.07*Math.sin(t*3+j)+0.06*Math.sin(t*5+j*2))),{cap:2});
 // a saddle, as it sits on its rail (along z, its front toward +z): the seat between its two rises, a flap to each side, a folded cloth under it
-const stabSeat=()=>ySheet('stabseat',()=>yFill(-1,1,8,t=>{ const w=t<0?0.105+0.075*t*t:0.105-0.02*t+0.012*t*t, top=0.062+(t<0?0.085:0.075)*Math.pow(Math.abs(t),2.2); return yFill(-1,1,10,u=>{ const a=u*1.42; return [Math.sin(a)/0.9887*w,top-(1-Math.cos(a))*0.095,t*0.232]; }); }),{},true);
-const stabFlap=()=>ySheet('stabflap',()=>yFill(0,1,8,v=>{ const w=v<0.55?0.125+0.05*Math.sin(v*2.6):0.174*Math.sqrt(Math.max(0.02,1-((v-0.55)/0.45)**2.4)); return yFill(-1,1,8,u=>[0.092+0.085*Math.sin(v*1.75),0.022-v*0.40,u*w+0.03*v]); }),{},true);
-const stabCloth=()=>ySheet('stabcloth',()=>yFill(-1,1,4,t=>yFill(-1,1,14,u=>{ const a=Math.abs(u), e=u<0?-1:1, k=Math.max(0,(a-0.3)/0.7); return a<0.3?[u/0.3*0.082,0.052-0.022*(a/0.3)**2,t*0.31]:[e*(0.082+0.075*Math.sin(k*1.6)),0.030-k*0.33,t*0.31+0.004*Math.sin(k*5+t*2)]; })),{},true);
+const stabSeat=()=>ySheet('stabseat',()=>yFill(-1,1,7,t=>{ const w=t<0?0.105+0.075*t*t:0.105-0.02*t+0.012*t*t, top=0.062+(t<0?0.085:0.075)*Math.pow(Math.abs(t),2.2); return yFill(-1,1,8,u=>{ const a=u*1.42; return [Math.sin(a)/0.9887*w,top-(1-Math.cos(a))*0.095,t*0.232]; }); }),{},true);
+const stabFlap=()=>ySheet('stabflap',()=>yFill(0,1,7,v=>{ const w=v<0.55?0.125+0.05*Math.sin(v*2.6):0.174*Math.sqrt(Math.max(0.02,1-((v-0.55)/0.45)**2.4)); return yFill(-1,1,5,u=>[0.092+0.085*Math.sin(v*1.75),0.022-v*0.40,u*w+0.03*v]); }),{},true);
+const stabCloth=()=>ySheet('stabcloth',()=>yFill(-1,1,3,t=>yFill(-1,1,12,u=>{ const a=Math.abs(u), e=u<0?-1:1, k=Math.max(0,(a-0.3)/0.7); return a<0.3?[u/0.3*0.082,0.052-0.022*(a/0.3)**2,t*0.31]:[e*(0.082+0.075*Math.sin(k*1.6)),0.030-k*0.33,t*0.31+0.004*Math.sin(k*5+t*2)]; })),{},true);
 // how high the ground stands under it at its present size, over its own middle
 function stabHigh(K,n){ let v=-9; const B=STAB.b[n-1]; for(let x=B[0]-0.2;x<B[n+1]+0.25;x+=0.8) for(let z=STAB.z0-0.2;z<STAB.z1+0.4;z+=0.6) v=Math.max(v,K.gy(x,z)); return v; }
 
 BUILT.stable=(s,K,g)=>{
   const q=K.q, G=K.gy, n=stalls(s), A=STAB, B=A.b[n-1], x0=B[0], x1=B[B.length-1], z0=A.z0, z1=A.z1, w=x1-x0, d=z1-z0, xm=(x0+x1)/2, zm=(z0+z1)/2, straw=n===1, rc=A.roof[n-1], hi=stabHigh(K,n), H=hi+2.86, F=hi+0.42, P=hi+1.2, c=BWOOD.oak, old=YC.old, own=i=>A.x[i], xs=B.map(b=>b-xm);
-  s._hi=hi; { const a=x0-0.02, b=x1+0.02, L=[[a,z0+0.1],[a,z1-0.2]], m=22, sx=xm*0.7, rx=w/2+0.9; for(let i=0;i<=m;i++){ const t=Math.PI*(1-i/m); L.push([sx+Math.cos(t)*rx*(1+0.05*Math.sin(t*5+n)),z1+0.25+Math.sin(t)*(3.9+0.35*Math.sin(t*4+n*2))+0.12*Math.sin(t*9)]); } L.push([b,z1-0.2],[b,z0+0.1]); trod(K,0,0,3,3,'#75603f',L.reverse()); } K.shed(xm,zm,w,d,H,{xs,rh:1.45,c,straw,rc});
+  s._hi=hi; { const a=x0-0.02, b=x1+0.02, f=z1-0.1, L=[], m=22, sx=xm*0.7, rx=w/2+0.9; for(let i=0;i<=m;i++){ const t=Math.PI*(1-i/m); L.push([sx+Math.cos(t)*rx*(1+0.05*Math.sin(t*5+n)),f+Math.sin(t)*(4.2+0.35*Math.sin(t*4+n*2))+0.12*Math.sin(t)*Math.sin(t*9)]); } trod(K,0,0,3,3,'#75603f',[[b,z0+0.1],[b,f],[a,f],[a,z0+0.1]]); trod(K,0,0,3,3,'#75603f',L.reverse()); } K.shed(xm,zm,w,d,H,{xs,rh:1.45,c,straw,rc});
   // its stone foot, and a sill along it
   { const S=wallShape(), lo=(u0,u1,v)=>{ let m=9; for(let i=0;i<=8;i++) m=Math.min(m,G(u0+(u1-u0)*i/8,v)); return m-0.35; }, lz=u=>{ let m=9; for(let i=0;i<=5;i++) m=Math.min(m,G(u,z0+d*i/5+0.1)); return m-0.35; };
     S.box(x0-0.19,x1+0.19,lo(x0,x1,z0),F,z0-0.2,z0+0.17,'b'); for(const e of [-1,1]){ const u=e<0?x0:x1; S.box(u-(e<0?0.19:0.17),u+(e<0?0.17:0.19),lz(u),F,z0+0.17,z1+0.19,'bk'); } K.P(RUBBLE_S,S.geo('stabfoot'+n),'#8b857b'); }
@@ -50,18 +52,18 @@ BUILT.stable=(s,K,g)=>{
       K.beam([u+e*0.05,H-0.08,z0-0.24],[u+e*0.05,H-0.08,z1+0.24],0.075,0.15,c); }
     K.P(2.1,S.geo('stabgable'+n),old); }
   // the walls between: boards as high as a horse's back and more, a cap on them
-  B.forEach((b,i)=>{ if(!i||i===B.length-1) return; const T=hi+2.06; run(d-0.2,(t,e,j)=>up(b,zm+t,G(b,zm+t)-0.2,T,0.036,e,j*7+i*3+5&63)); K.beam([b,T+0.03,z0+0.08],[b,T+0.03,z1-0.08],0.11,0.075,c,'az'); K.post(b,zm+0.02,T,0.10,c,0.10); });
+  B.forEach((b,i)=>{ if(!i||i===B.length-1) return; const T=hi+2.06; run(d-0.2,(t,e,j)=>up(b,zm+t,G(b,zm+t)-0.2,T,0.036,e,j*7+i*3+5&63)); K.beam([b,T+0.03,z0+0.08],[b,T+0.03,z1-0.08],0.11,0.075,c,'az'); K.post(b,-1.755,T+0.014,0.10,c,0.10); });
   K.col(xm,z0-0.02,w/2+0.16,0.17,0,undefined,H); for(const e of [-1,1]) K.col((e<0?x0:x1)+e*0.03,zm,0.17,d/2+0.1,0,undefined,H); for(let i=1;i<B.length-1;i++) K.col(B[i],zm,0.06,d/2,0,undefined,hi+2.06);
   // each box: a low boarded front with the way out between two posts, straw underfoot, a manger and hay by the horse's head, a bucket
   s._bars=[]; s._box=[];
   for(let i=0;i<n;i++){ const cx=own(i), k=B.findIndex((b,j)=>b<cx&&B[j+1]>cx), bl=B[k], br=B[k+1], sg=i===1?-1:1, edge=sg>0?br===x1:bl===x0, wall=(sg>0?br:bl)-sg*(edge?0.18:0.022); K.thing();
     for(const e of [-1,1]) K.post(cx+e*(A.gate+0.07),z1,P+0.14,0.13,c);
-    for(const [a,b,ea,eb] of [[bl+0.094,cx-A.gate-0.135,0,0.02],[cx+A.gate+0.135,br-0.094,0.02,0]]){ const L=b-a, m=Math.max(2,Math.round(L/0.2)); for(let j=0;j<m;j++){ const x=a+(j+0.5)*L/m; up(x,z1,G(x,z1)-0.12,P,L/m-0.01,0.034,i*17+j*9+3&63); } K.beam([a-ea,P+0.03,z1],[b+eb,P+0.03,z1],0.125,0.065,c,'az'); for(const y of [P-0.14,P-0.78]) K.beam([a-ea,y,z1-0.042],[b+eb,y,z1-0.042],0.05,0.1,old,'az'); }
+    for(const [a,b,ea,eb] of [[bl+0.094,cx-A.gate-0.135,0,0.02],[cx+A.gate+0.135,br-0.094,0.02,0]]){ const L=b-a, m=Math.max(2,Math.round(L/0.2)); for(let j=0;j<m;j++){ const x=a+(j+0.5)*L/m; up(x,z1,x-L/m/2<x0+0.18||x+L/m/2>x1-0.18?F+0.006:G(x,z1)-0.12,P,L/m-0.01,0.034,i*17+j*9+3&63); } K.beam([a-ea,P+0.03,z1],[b+eb,P+0.03,z1],0.125,0.065,c,'az'); for(const y of [P-0.14,P-0.70]) K.beam([a-ea,y,z1-0.042],[b+eb,y,z1-0.042],0.05,0.1,old,'az'); }
     { const N=9, M=10, V=[], Nn=[], I=[], u0=bl+(bl===x0?0.185:0.056), u1=br-(br===x1?0.185:0.056), v0=z0+0.185, v1=z1+0.5; for(let j=0;j<=M;j++) for(let m=0;m<=N;m++){ const out=j===M, in0=j>0&&j<M-1, px=out||j===M-1?cx+(m/N-0.5)*2*(out?1.15:0.98)*(A.gate+(j===M-1?0:0.1)):u0+(u1-u0)*(m+(m&&m<N&&in0?(q()-0.5)*0.85:0))/N, pz=j>=M-1?(out?v1+(q()-0.5)*0.4:z1):v0+(z1-0.12-v0)*(j+(in0&&j<M-2?(q()-0.5)*0.85:0))/(M-2), y=G(px,pz), e=0.3, nx=G(px-e,pz)-G(px+e,pz), nz=G(px,pz-e)-G(px,pz+e), l=Math.hypot(nx,2*e,nz), bank=j===0||(m===0||m===N)&&j<M-1?0.13+q()*0.07:0; V.push(px,y+(out?-0.03:0.03+q()*0.065)+bank,pz); Nn.push(nx/l,2*e/l,nz/l); }
       for(let j=0;j<M;j++) for(let m=0;m<N;m++){ const a=j*(N+1)+m; if(q()<0.5) I.push(a,a+N+1,a+1,a+1,a+N+1,a+N+2); else I.push(a,a+N+1,a+N+2,a,a+N+2,a+1); } K.P(5,lumpGeo(V,Nn,I,'stabstraw'+i+Math.round(s.x)+'_'+Math.round(s.z)),'#b39a63'); }
     // (the horse eats from the ground too: a little hay where its nose comes down)
-    { const y=K.low(cx,-0.62,0.3); K.P(5,hayHeap(2),YC.hay,cx+0.05,y+0.03,-0.62,1.1,0,0.46,0.11,0.3); }
-    { const z=-0.98, y=G(wall-sg*0.3,z), r=sg>0?Math.PI:0; K.P(2,stabManger(),YC.oak,wall,y,z,r); K.P(0,hayHeap(1),'#b08d52',wall-sg*0.245,y+0.7,z,0,0,0.17,0.12,0.55); K.P(2,stabRack(),YC.oak,wall,y,z,r); K.P(5,stabFeed(),YC.hay,wall,y,z,r); }
+    { const y=K.low(cx,-0.62,0.3); K.P(5,stabHeap(),YC.hay,cx+0.05,y+0.03,-0.62,1.1,0,0.46,0.12,0.3); }
+    { const z=-0.98, y=G(wall-sg*0.3,z), r=sg>0?Math.PI:0; K.P(2,stabManger(),YC.oak,wall,y,z,r); K.P(0,stabHeap(),'#b08d52',wall-sg*0.245,y+0.7,z,0,0,0.17,0.13,0.55); K.P(2,stabRack(),YC.oak,wall,y,z,r); K.P(5,stabFeed(),YC.hay,wall,y,z,r); }
     K.goods(cx-sg*1.36,-0.32,i*2,[['bucket',0,0,0.6,1]]);
     // the board with its horse's name, on the front beside the way out; a halter on a peg over it
     K.thing(); { const x=cx+A.gate+0.43, z=z1+0.031; K.beam([x-0.27,P-0.3,z],[x+0.27,P-0.3,z],0.024,0.17,BWOOD.dark); s._box.push([x,P-0.3,z+0.0195]); }
@@ -69,8 +71,8 @@ BUILT.stable=(s,K,g)=>{
   // the tack bay: saddles on their rails, bridles on pegs, oats in a chest and sacks, a fork and a broom, the board with the horses' names
   { const bl=B[B.indexOf(-0.55)-1], br=-0.55, ax=A.tack, hz=z0+0.02, y=hi, sad=n>1?bl+0.022:bl+0.10, T=hi+1.62;
     K.thing(); for(const [z,k] of [[-2.42,0],[-1.42,1]].slice(0,n>1?2:1)){ K.log([sad,y+1.22,z],[sad+0.74,y+1.25,z],0.062,BWOOD.pale,2.25); K.beam([sad+0.02,y+0.92,z],[sad+0.4,y+1.18,z],0.05,0.06,c,'az'); K.P(0,stabCloth(),k?'#6d6250':K.fc,sad+0.40,y+1.262,z,QT,0); K.P(0,stabSeat(),k?'#5b3b25':'#6e4629',sad+0.40,y+1.262,z,QT,0); for(const e of [0,1]) K.P(0,stabFlap(),k?'#4d3220':'#5f3c23',sad+0.40,y+1.262,z,QT+e*Math.PI,0);
-      for(const e of [-1,1]){ K.P(0,CGEO.fbox,'#3a2618',sad+0.44,y+1.03,z+e*0.186,0,0,0.028,0.42,0.006); K.P(0.3,yCord('stirrup',12,0.062,0.078,0,0.0085),'#6d6a64',sad+0.44,y+0.742,z+e*0.19,0,QT); } }
-    K.thing(); K.beam([br-0.036,y+1.77,-3.14],[br-0.036,y+1.77,-1.9],0.024,0.12,BWOOD.pale); for(let j=0;j<3;j++){ const z=-2.95+j*0.42, u=br-0.05, Y=y+1.785-(j&1)*0.03, lc=['#4d3323','#3a271b','#5d4029'][j]; K.log([u+0.01,Y,z],[u-0.13,Y+0.03,z],0.016,BWOOD.pale,2.25); K.P(0,yCord('bridle',18,0.115,0.25,0,0.011),lc,u-0.075,Y-0.235,z,QT,QT); K.P(0,yCord('bridleb',14,0.085,0.09,0,0.0095),lc,u-0.088,Y-0.40,z+0.004,QT,QT); K.P(0,yCord('reins',18,0.06,0.42,0,0.0075),lc,u-0.106,Y-0.405,z-0.012,QT,QT); for(const e of [-1,1]) K.P(0.3,yCord('bitring',9,0.027,0.027,0,0.005),'#8a867e',u-0.09,Y-0.475,z+e*0.088,0,QT); }
+      for(const e of [-1,1]){ K.P(0,CGEO.fbox,'#3a2618',sad+0.44,y+1.03,z+e*0.186,0,0,0.028,0.42,0.006); K.P(0.3,yCord('stirrup',9,0.062,0.078,0,0.0085),'#6d6a64',sad+0.44,y+0.742,z+e*0.19,0,QT); } }
+    K.thing(); K.beam([br-0.036,y+1.77,-3.14],[br-0.036,y+1.77,-1.9],0.024,0.12,BWOOD.pale); for(let j=0;j<3;j++){ const z=-2.95+j*0.42, u=br-0.05, Y=y+1.785-(j&1)*0.03, lc=['#4d3323','#3a271b','#5d4029'][j]; K.log([u+0.01,Y,z],[u-0.13,Y+0.03,z],0.016,BWOOD.pale,2.25); K.P(0,yCord('bridle',12,0.115,0.25,0,0.011),lc,u-0.075,Y-0.235,z,QT,QT); K.P(0,yCord('bridleb',9,0.085,0.09,0,0.0095),lc,u-0.088,Y-0.40,z+0.004,QT,QT); K.P(0,yCord('reins',12,0.06,0.42,0,0.0075),lc,u-0.106,Y-0.405,z-0.012,QT,QT); for(const e of [-1,1]) K.P(0.3,yCord('bitring',7,0.027,0.027,0,0.005),'#8a867e',u-0.09,Y-0.475,z+e*0.088,0,QT); }
     // the board: slate in a frame, hung from the rail over it
     K.thing(); K.P(0,CGEO.fbox,'#2a2d2e',ax,T,hz+0.012,0,0,1.06,0.64,0.018); for(const e of [-1,1]){ K.beam([ax-0.58,T+e*0.345,hz+0.012],[ax+0.58,T+e*0.345,hz+0.012],0.044,0.06,BWOOD.dark); K.beam([ax+e*0.555,T-0.315,hz+0.012],[ax+e*0.555,T+0.315,hz+0.012],0.06,0.044,BWOOD.dark,'az'); K.iron([ax+e*0.4,T+0.37,hz],[ax+e*0.4,H-0.4,hz-0.03],0.012,0.012,'az'); }
     s._slate=[ax,T,hz+0.0275]; { const p=K.W(ax,hz); s.desk={x:p[0],z:p[1],y0:s.y+T-0.38,y1:s.y+T+0.38,hx:0.6,hz:0.05,ry:s.ry||0}; }
@@ -192,7 +194,7 @@ function horseMind(m,dt){
   if(m.rentedTill||!m.owner) return false;
   const h=horseRec(m), V=m.lv||(m.lv={k:horseIn(m)?'in':'by',t:0,a:0,T:0,q:0}), O=ownerAtHand(m), d=O?Math.hypot(O.x-m.x,O.z-m.z):1e9, b=h.l[5]; let a=stallOf(m); if(h.s&&(!a||a.s.owner!==m.owner)){ h.s=0; h.i=0; a=null; }
   const go=k=>{ V.k=k; V.t=0; V.p=V.j=V.g=null; m.stuck=0; m.nav=null; }, stay=()=>{ go('by'); V.a=0; m.home={x:m.x,z:m.z}; m.goal=null; };
-  V.t+=dt; V.a=d>HNEAR?V.a+dt:0;
+  V.t+=dt; V.a=d>HNEAR?V.a+(O||b&&a?dt:0):0;   // (its owner not in the world at all: an untaught one stays where it was left)
   if(m.thf){ const t=mobs.find(q=>q.id===m.thf&&!q.dead); if(!t&&V.w!==m.thf||t&&t.hm!==m.id){ m.thf=0; stay(); return true; } if(!t){ horseLost(m); return true; } V.w=m.thf; if(Math.hypot(t.x-m.x,t.z-m.z)>2.1) moveMob(m,t.x,t.z,4.4,dt); else m.moving=false; return true; }
   const P=a&&stallSpot(a.s,a.i);
   if(V.k==='in'){ if(!a){ stay(); return true; } m.x=P.x; m.z=P.z; m.face=P.face; m.moving=false; m.goal=null; m.hp=Math.min(m.maxHp,m.hp+dt*1.2); return true; }
@@ -204,7 +206,7 @@ function horseMind(m,dt){
     if(V.c&&V.t>25) V.c=0;
     return false; }
   if(V.k==='with'){ if(!O||d>90){ if(V.a>20||!O){ V.T=0; go(a?'home':'roam'); } else moveMob(m,O?O.x:m.x,O?O.z:m.z,12,dt); return true; } if(d<9){ stay(); m.moving=false; return true; } moveMob(m,O.x,O.z,clamp((d-7)*0.85,1.6,12.5),dt); if(m.stuck>9&&!hseen(m.x,m.z,40)){ const p=horseSpot(O); if(p){ m.x=p[0]; m.z=p[1]; m.stuck=0; } } return true; }
-  if(V.k==='roam'){ if(d<12){ stay(); return true; } if(V.w>0){ V.w-=dt; m.moving=false; return true; }
+  if(V.k==='roam'){ if(!O||d<12){ stay(); return true; } if(V.w>0){ V.w-=dt; m.moving=false; return true; }
     if(!V.g){ for(let k=0;k<9&&!V.g;k++){ const e=V.d+rand(-0.7,0.7)*(1+k*0.5), l=rand(12,35), x=m.x+Math.sin(e)*l, z=m.z+Math.cos(e)*l; if(hopen(x,z)){ V.g=[x,z]; V.d=e; } } if(!V.g){ V.d+=rand(1.5,4); V.w=2; return true; } }
     if(moveMob(m,V.g[0],V.g[1],2.0,dt)||m.stuck>3){ if(m.stuck>3) V.d+=rand(0.8,2.2); m.stuck=0; V.g=null; V.w=rand(4,18); } return true; }
   // called: out of its box, or from wherever it is; from very far it is there by and by, from where nobody looks
@@ -239,7 +241,7 @@ function horseKey(dt){ const H=HCALL; if(!keys.KeyE||player.riding||anyOverlay()
 // ---- horse thieves ----
 // (the owner: "If this happens, another player can steal it") A horse left alone in the open, away from its owner and its stall, may be taken: by another player, or
 // now and then (about once in a hundred minutes of its time alone, never in a town) by an outlaw who walks up, takes it by the bridle and leads it off. Come near him and he lets go
-const HTHIEF=6000;
+const HTHIEF={every:6000};
 function horseOpen(m,uid){ if(!m||m.kind!=='horse'||m.dead||!m.tamed||!m.owner||m.owner===uid||m.ridden||m.thf||m.rentedTill||horseIn(m)) return false; const O=ownerAtHand(m); return !O||Math.hypot(O.x-m.x,O.z-m.z)>30; }
 function horseTake(m,uid){ const was=m.owner, name=horseName(m); horseGone(m); m.owner=uid; m.thf=0; m.lv=null; noteTo(was,(nameOf(uid)||'Someone')+' took '+name+'.','#d0614f',true); horseNew(m,uid); }
 function horseLost(m){ noteTo(m.owner,horseName(m)+' is gone.','#d0614f',true); horseGone(m); m.dead=true; if(m.rig.beast) beastDrop(m.rig); scene.remove(m.rig.g); }
@@ -265,6 +267,7 @@ function horseActions(acts){ let best=null, bd=1e9; for(const m of mobs){ if(m.k
 function horseMount(m){ if(!(m.tamed&&m.owner===MY_ID)){ if(!horseRoom(MY_ID)){ floatText('No stall free'); return false; }
     if(!m.tamed){ if((inv.grain||0)<2) return false; inv.grain-=2; renderRes(); m.tamed=true; m.owner=MY_ID; m.hr=null; if(!net.guest()) horseNew(m,MY_ID); note('The horse takes the grain and lets you climb on. It is yours now.','#d8ae57'); }
     else if(m.owner){ if(!horseOpen(m,MY_ID)) return false; if(net.guest()){ m.owner=MY_ID; horseRec(m).s=0; } else horseTake(m,MY_ID); } }
+  m.onT=performance.now()+3000;
   const a=horseIn(m)&&stallOf(m); if(a){ const P=stallSpot(a.s,a.i); m.x=P.fx; m.z=P.fz; m.face=player.face=P.face; if(a.s._bars&&a.s._bars[a.i]) a.s._bars[a.i].off=true; } if(!m.rentedTill) HCALL.last=m.id; m.lv=null; return true; }
 // at the board in the tack bay of a stable of yours: its page
 function stableActions(acts){ const s=structs.find(s=>s.type==='stable'&&s.owner===MY_ID&&s.desk&&Math.abs(s.x-player.x)+Math.abs(s.z-player.z)<14&&Math.hypot(s.desk.x-player.x,s.desk.z-player.z)<2.7); if(!s) return; s.desk.aim=s.desk; for(let i=acts.length-1;i>=0;i--) if(acts[i].key==='E') acts.splice(i,1); acts.push({of:s.desk,key:'E',label:'🐴 Stable',say:'Stable',ok:true,run:()=>stableOpen(s)}); }
@@ -369,7 +372,8 @@ function stableTick(dt){ HBUD=1.2; horseKey(dt); if((HTK.t-=dt)>0) return; HTK.t
   if(!$('stable').hidden) stableDraw();
   if(HTK.want){ const w=HTK.want, m=mobs.find(m=>m.kind==='horse'&&!m.dead&&!m.ridden&&m.tamed&&m.owner===MY_ID&&Math.hypot(m.x-w.x,m.z-w.z)<5); if(m&&!player.riding&&Math.hypot(player.x-w.x,player.z-w.z)<12){ HTK.want=null; mountHorse(m); } else if(performance.now()>w.t) HTK.want=null; }
   if(net.guest()) return;
-  for(const m of mobs) if(m.kind==='horse'&&m.tamed&&!m.hth&&m.lv&&m.lv.a>20&&Math.random()<0.5/HTHIEF&&horseOpen(m,'')&&!cityOf(m.x,m.z,20)) thiefSend(m); }
+  for(const m of mobs) if(m.kind==='horse'&&m.ridden&&player.riding!==m&&!(m.onT>performance.now())&&!net.avatars.some(a=>a.ride===m.id)){ m.ridden=false; m.lv=null; m.home={x:m.x,z:m.z}; m.moving=false; }
+  for(const m of mobs) if(m.kind==='horse'&&m.tamed&&!m.hth&&m.lv&&m.lv.a>20&&Math.random()<0.5/HTHIEF.every&&ownerAtHand(m)&&horseOpen(m,'')&&!cityOf(m.x,m.z,20)) thiefSend(m); }
 // what is sent of a horse's record, and read
 const hrOut=m=>{ const h=m.hr||{n:-1,l:[0,0,0,0,0,0],w:0,s:0,i:0}; return [h.n,h.l.join(''),h.w,h.s,h.i,(m.thf?1:0)|(m.rentedTill?2:0)]; };
 function hrRead(m,e){ if(!Array.isArray(e)||m.hrT>performance.now()) return; const L=String(e[1]||''), h=horseClean({n:e[0],l:[...L].map(Number),w:e[2],s:e[3],i:e[4]}), o=m.hr; m.thf=e[5]&1; m.rentedTill=e[5]&2?1e9:undefined; if(o&&o.n===h.n&&o.w===h.w&&o.s===h.s&&o.i===h.i&&o.l.every((v,i)=>v===h.l[i])) return; m.hr=h; m.maxHp=HHP[h.l[3]]; }

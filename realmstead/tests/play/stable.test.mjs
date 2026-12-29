@@ -21,9 +21,9 @@ const errors = [];
 
 // (runs in the page) hands for the checks: S.go, S.act, S.know, S.tame, S.ride, S.ways
 const HANDS = () => {
-  const R = realmstead, P = R.player, E = __E, S = window.__S = {};
+  const R = realmstead, E = __E, S = window.__S = {};
   S.stop = () => { for (const k in E('keys')) E('keys')[k] = false; };
-  S.go = (x, z) => { Object.assign(P, { x, z, y: R.groundAt(x, z), vx: 0, vy: 0, vz: 0, lpx: undefined, hp: 100, food: 100, warm: 100 }); P.peakY = P.y; if (P.riding) { P.riding.x = x; P.riding.z = z; } };
+  S.go = (x, z) => { const P = R.player; Object.assign(P, { x, z, y: R.groundAt(x, z), vx: 0, vy: 0, vz: 0, lpx: undefined, hp: 100, food: 100, warm: 100 }); P.peakY = P.y; if (P.riding) { P.riding.x = x; P.riding.z = z; } };
   S.act = re => E('getActions')().find(a => re.test(a.label)) || null;
   S.mob = id => E('mobs').find(m => m.id === id && !m.dead);
   // your level and your step in the world (paid jobs lift you up the steps)
@@ -32,7 +32,7 @@ const HANDS = () => {
   // a wild horse beside you, tamed by the action offered; you sit on it
   S.tame = (x, z) => { S.go(x, z); const m = E('spawnAnimal')('horse', x + 1.4, z); if ((E('inv').grain || 0) < 2) R.give('grain', 2); const a = S.act(/Tame/); if (a && a.ok) a.run(); return { m, a: a && { label: a.label, ok: a.ok !== false } }; };
   S.off = () => { const a = S.act(/Dismount/); if (a) a.run(); };
-  S.all = l => { const m = P.riding || S.h; l = l || []; E('HUP').forEach((k, i) => { E('horseRec')(m).l[i] = Math.min(k.max, l[i] || 0); }); E('horseFit')(m); return m; };
+  S.all = l => { const m = R.player.riding || S.h; l = l || []; E('HUP').forEach((k, i) => { E('horseRec')(m).l[i] = Math.min(k.max, l[i] || 0); }); E('horseFit')(m); return m; };
 };
 
 before(async () => {
@@ -103,7 +103,7 @@ test('nothing in it is a bare block or floats, sinks or cuts through anything el
     const f = await o.page.evaluate(() => { const B = __B, out = []; for (const k of ['one', 'three']) { const L = []; B.tris(B.s[k], (t, i, A, m) => { const a = t[1].clone().sub(t[0]), b = t[2].clone().sub(t[0]), n = a.cross(b), ar = n.length() / 2; if (ar < 0.004 || m.material.transparent) return; n.normalize(); L.push({ n: n.clone(), d: n.dot(t[0]), c: t[0].clone().add(t[1]).add(t[2]).multiplyScalar(1 / 3), t: t.map(v => v.clone()) }); });
       const G = new Map(), key = q => [Math.round(q.n.x * 20), Math.round(q.n.y * 20), Math.round(q.n.z * 20), Math.round(q.d * 40)].join(); for (const q of L) { const e = key(q); (G.get(e) || G.set(e, []).get(e)).push(q); }
       const inT = (p, q) => { const [a, b, c] = q.t, s = (u, v) => v.clone().sub(u).cross(p.clone().sub(u)).dot(q.n); return s(a, b) > 1e-4 && s(b, c) > 1e-4 && s(c, a) > 1e-4; };
-      for (const Q of G.values()) for (let i = 0; i < Q.length && out.length < 12; i++) for (let j = 0; j < Q.length; j++) if (i !== j && Q[i].n.dot(Q[j].n) > 0.999 && Math.abs(Q[i].d - Q[j].d) < 0.0045 && inT(Q[i].c, Q[j])) { out.push(k + ' at ' + Q[i].c.toArray().map(v => v.toFixed(2)).join(',') + ' facing ' + Q[i].n.toArray().map(v => v.toFixed(1)).join(',')); break; } } return out; });
+      for (const Q of G.values()) for (let i = 0; i < Q.length && out.length < 12; i++) for (let j = 0; j < Q.length; j++) if (i !== j && Q[i].n.dot(Q[j].n) > 0.999 && Math.abs(Q[j].n.dot(Q[i].c) - Q[j].d) < 0.0045 && inT(Q[i].c, Q[j])) { out.push(k + ' at ' + Q[i].c.toArray().map(v => v.toFixed(2)).join(',') + ' facing ' + Q[i].n.toArray().map(v => v.toFixed(1)).join(',')); break; } } return out; });
     assert.deepEqual(f, [], 'two faces on one level');
   } finally { if (b2) await b2.close(); }
   assert.deepEqual(bad, [], 'errors');
@@ -191,14 +191,15 @@ test('a blow to you in the saddle falls on the horse too; its armour takes a sha
 test('left behind, a horse wanders off; taught, it walks home within half an hour, then stays near you, then comes when called', { timeout: 500000 }, async () => {
   const r = await page.evaluate(() => {
     const R = realmstead, P = R.player, E = __E, S = __S, s = window.__st, g = R.groundAt, out = {}; if (!s || !window.__hs) return null; const m = S.mob(__hs[1]), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), w = E('stallSpot')(s, E('horseRec')(m).i); if (P.riding) S.off();
+    E('HTHIEF').every = 1e12;   // (no thief by chance while its walk is measured)
     // a place 150 to 230 m from the stable that a horse can walk home from
     let A = null; for (let k = 0; k < 400 && !A; k++) { const a = k * 2.4, d = 150 + (k % 9) * 10, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (g(x, z) < 1 || R.slopeAt(x, z) > 0.35 || E('cityOf')(x, z, 12)) continue; const p = E('armyPath')(x, z, w.fx, w.fz); if (p && p.length > 1) A = { x, z }; } out.place = !!A; if (!A) return out;
-    const leave = n => { S.h = m; S.all([0, 0, 0, 0, 0, n]); if (P.riding) S.off(); S.go(A.x, A.z); m.x = A.x + 1; m.z = A.z; m.lv = null; E('mountHorse')(m); R.step(5, 1 / 30); S.off(); R.step(30, 1 / 30); out.stay = +dist(m, A).toFixed(1); };
+    const leave = n => { S.h = m; S.all([0, 0, 0, 0, 0, n]); if (P.riding) S.off(); S.go(A.x, A.z); m.x = A.x + 1; m.z = A.z; m.lv = null; E('mountHorse')(m); R.step(5, 1 / 30); S.off(); R.step(30, 1 / 30); out.stay = +dist(m, A).toFixed(1); out.k = [!!m.dead, m.lv && m.lv.k]; };
     const away = { x: A.x + (A.x - s.x) * 0.9, z: A.z + (A.z - s.z) * 0.9 };
     // no level: with you near it stays; you gone, it is somewhere else a few minutes later, and not at home
     leave(0); R.step(900, 1 / 30); out.near0 = +dist(m, A).toFixed(1); S.go(away.x, away.z); for (let i = 0; i < 90; i++) R.step(60, 1 / 15); out.roam = +dist(m, A).toFixed(1); out.lost = +dist(m, w).toFixed(1);
     // level 1: home, at a walk, in its own stall, in under half an hour
-    leave(1); S.go(away.x, away.z); let t = 0, fast = 0, x = m.x, z = m.z; const t0 = performance.now(); while (t < 1800 && !E('horseIn')(m) && performance.now() - t0 < 150000) { R.step(15, 1 / 15); t++; fast = Math.max(fast, dist(m, { x, z })); x = m.x; z = m.z; } out.home = [t, +dist(m, w).toFixed(2), +fast.toFixed(2), E('horseIn')(m)];
+    leave(1); S.go(away.x, away.z); let t = 0, fast = 0, x = m.x, z = m.z; const t0 = performance.now(); while (t < 1800 && !E('horseIn')(m) && performance.now() - t0 < 150000) { R.step(15, 1 / 15); t++; fast = Math.max(fast, dist(m, { x, z })); x = m.x; z = m.z; } out.home = [t, +dist(m, w).toFixed(2), +fast.toFixed(2), E('horseIn')(m), m.lv && m.lv.k, !!m.dead];
     // level 2: you walk 130 m; it is never far, and never on your heels
     leave(2); let worst = 0, least = 99; const dx = (s.x - A.x) / dist(s, A), dz = (s.z - A.z) / dist(s, A); for (let i = 0; i < 130; i++) { const X = P.x + dx * 1, Z = P.z + dz * 1; if (g(X, Z) > 0.4) S.go(X, Z); R.step(8, 1 / 30); if (i > 20) { worst = Math.max(worst, dist(m, P)); } } R.step(240, 1 / 30); out.by = [+worst.toFixed(1), +dist(m, P).toFixed(1)];
     // level 3: 120 m off, out of the saddle and gone from its side, it comes when called
@@ -212,7 +213,7 @@ test('a thief may lead off a horse left alone, and you can win it back; never fr
   const r = await page.evaluate(() => {
     const R = realmstead, P = R.player, E = __E, S = __S, s = window.__st, out = {}; if (!s || !window.__hs) return null; const m = S.mob(__hs[2]), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), O = E('horseOpen'); if (P.riding) S.off(); S.go(s.x, s.z + 200); out.install = [E('horseIn')(m), O(m, 'x')];
     let A = null; for (let k = 0; k < 400 && !A; k++) { const a = k * 2.4, d = 120 + (k % 9) * 10, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (R.groundAt(x, z) > 1 && R.slopeAt(x, z) < 0.3 && !E('cityOf')(x, z, 30)) A = { x, z }; }
-    const lv = [1, 3, 4, 2, 0, 1]; const leave = () => { S.h = m; S.all(lv); m.x = A.x; m.z = A.z; m.lv = null; S.go(A.x + 1, A.z); E('mountHorse')(m); R.step(4, 1 / 30); S.off(); R.step(10, 1 / 30); };
+    E('HTHIEF').every = 1e12; const lv = [1, 3, 4, 2, 0, 1]; const leave = () => { S.h = m; S.all(lv); m.x = A.x; m.z = A.z; m.lv = null; S.go(A.x + 1, A.z); E('mountHorse')(m); R.step(4, 1 / 30); S.off(); R.step(10, 1 / 30); };
     leave(); out.byme = O(m, 'x'); const far = { x: A.x + (A.x - s.x) * 0.5, z: A.z + (A.z - s.z) * 0.5 }; S.go(far.x, far.z); R.step(5, 1 / 30); out.alone = O(m, 'x'); out.mine = O(m, E('MY_ID'));
     // the thief: a man who walks up, takes it by the bridle and goes; you catch up with him and it is yours again
     let th = E('thiefSend')(m); out.thief = !!th && dist(th, m) > 15; let t = 0; while (t < 90 && !m.thf) { R.step(15, 1 / 15); t++; } out.taken = !!m.thf; const x = m.x, z = m.z; R.step(150, 1 / 15); out.led = [+Math.hypot(m.x - x, m.z - z).toFixed(1), +dist(m, th).toFixed(1)];
@@ -232,7 +233,7 @@ test('a saved world has your horses, their names, levels and stalls; a world sav
     const d = JSON.parse(JSON.stringify(R.serialize())); R.loadGame(d); const s1 = R.structs.find(q => q.type === 'stable'); out.same = [a, sig()]; out.lvl = s1 && E('stalls')(s1); R.step(900, 1 / 30); out.in = E('horsesOf')(E('MY_ID')).filter(m => E('horseIn')(m)).length;
     // as it was saved before there were stables: tamed horses of yours, no more is known of them
     const o = JSON.parse(JSON.stringify(d)); o.structs = o.structs.filter(q => q.type !== 'stable'); for (const m of o.mobs) if (m.kind === 'horse') for (const k in m) if (!['coat', 'tamed', 'owner', 'kind', 'fac', 'x', 'z', 'hp', 'role', 'swayed', 'roll'].includes(k)) delete m[k];
-    R.loadGame(o); R.step(60, 1 / 30); const L = E('mobs').filter(m => m.kind === 'horse' && m.tamed && m.owner === E('MY_ID')); out.old = [L.length, b0]; const m = L[0]; S.go(m.x + 1.2, m.z); const q = S.act(/Ride/); if (q) q.run(); out.rides = P.riding === m; out.zero = E('horseRec')(m).l.join(''); S.off(); return out; });
+    R.loadGame(o); R.step(60, 1 / 30); const L = E('mobs').filter(m => m.kind === 'horse' && m.tamed && m.owner === E('MY_ID')); out.old = [L.length, b0]; const m = L[0]; S.go(m.x + 1.2, m.z); const q = S.act(/Ride/); if (q) q.run(); out.rides = R.player.riding === m; out.zero = E('horseRec')(m).l.join(''); S.off(); return out; });
   assert.ok(r, 'the stable of the checks before'); assert.ok(r.same[0].length >= 2, 'horses saved: ' + J(r.same)); assert.deepEqual(r.same[1], r.same[0], 'names, levels, stalls, coats and armour'); assert.equal(r.lvl, 3); assert.equal(r.in, r.same[0].length, 'each goes back to its stall');
   assert.equal(r.old[0], r.old[1], 'an old world keeps its horses'); assert.ok(r.rides && r.zero === '000000', 'and you ride them: ' + J(r)); assert.deepEqual(errors, []);
 });
