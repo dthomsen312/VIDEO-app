@@ -49,7 +49,7 @@ test('with no level remembered, a machine whose full-size picture takes long sta
 
 test('a remembered level is taken as it is, unmeasured', { timeout: 300000 }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await timed(ctx);
-  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual3', '2,1'); } catch (e) { } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual4', '2,1'); } catch (e) { } });
   const page = await world(ctx);
   const r = await page.evaluate(() => ({ lvl: realmstead.QUAL.lvl, base: realmstead.QUAL.base, bench: realmstead.QUAL.bench || null }));
   assert.equal(r.lvl, 2, 'the remembered level'); assert.equal(r.base, 1, 'and the level the card was timed at');
@@ -74,6 +74,24 @@ test('the pick: the sharpest drawing size whose picture takes at most 13 ms, tim
   assert.ok(Math.abs(r.mid.pr - 0.47) < 1e-6 && r.mid.now === 4, 'and the game draws at it: ' + JSON.stringify(r.mid));
   assert.equal(r.slow.lvl, 6, 'a machine slow at every size takes the smallest: ' + JSON.stringify(r.slow));
   for (const k of ['quick', 'edge', 'mid', 'slow']) assert.ok(r[k].n <= 4, k + ' timed at four sizes at most: ' + r[k].n);
+  assert.deepEqual(page.errs, []);
+  await ctx.close();
+});
+
+test('a picture is timed as play draws it: one after another, the game and the card working side by side', { timeout: 300000 }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } }); await ctx.addInitScript(INIT);
+  await ctx.route(u => u.pathname === '/' || u.pathname === '/index.html', async route => { const res = await route.fetch(); let body = await res.text(); const i = body.lastIndexOf('requestAnimationFrame(frame);'); body = body.slice(0, i) + '\n;window.__E=s=>eval(s);\n' + body.slice(i); const h = Object.assign({}, res.headers()); delete h['content-length']; delete h['content-encoding']; await route.fulfill({ status: 200, headers: h, body }); });
+  const page = await world(ctx, { draw: false });
+  // (edits170) a machine whose page works 6 ms on a picture and whose card draws it in 9 while the page works on the next: 9 ms a picture in play. Timed one by one, each waited for,
+  // it took 15 (the owner's laptop was given the smallest size of all for it, on 29 December)
+  const r = await page.evaluate(() => { const E = window.__E, burn = until => { while (performance.now() < until); }; let free = 0, n = 0;
+    window.__was = [E('renderFrame'), E('qualSync')]; const make = (work, card) => { free = 0; n = 0; window.__rf = () => { n++; burn(performance.now() + work); free = Math.max(free, performance.now()) + card; }; window.__qs = () => burn(free); };
+    E('renderFrame=()=>window.__rf()'); E('qualSync=()=>window.__qs()'); const out = {};
+    for (const [k, a, b] of [['card', 6, 9], ['page', 9, 4], ['slow', 5, 60]]) { make(a, b); const t = performance.now(), v = E('qualMeasure')(); out[k] = [+v.toFixed(1), n, Math.round(performance.now() - t)]; }
+    E('renderFrame=window.__was[0]'); E('qualSync=window.__was[1]'); return out; });
+  console.log(JSON.stringify(r));
+  assert.ok(Math.abs(r.card[0] - 9) < 1.2, 'the card is the slower: ' + JSON.stringify(r)); assert.ok(Math.abs(r.page[0] - 9) < 1.2, 'the page is the slower: ' + JSON.stringify(r)); assert.ok(Math.abs(r.slow[0] - 60) < 6, 'a slow card: ' + JSON.stringify(r));
+  assert.ok(r.slow[2] < 420, 'a slow one is not timed for long: ' + JSON.stringify(r));
   assert.deepEqual(page.errs, []);
   await ctx.close();
 });

@@ -2205,10 +2205,10 @@ function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   camera.updateMatrixWorld(); _vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); if(_prevCam.distanceTo(camera.position)>12) POST.reset=true; _prevCam.copy(camera.position);
   if(taa){ const j=HALT[N%32]; fxTAA.uniforms.jit.value.set(j[0]-0.5,j[1]-0.5); PM[8]+=(j[0]-0.5)*2/POST.W; PM[9]+=(j[1]-0.5)*2/POST.H; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
   PU.value.set(PM[0],PM[5],camera.near,camera.far);
-  renderer.setRenderTarget(POST.rt); renderer.render(scene,camera); if(CLK.f) clkTo('af'); POST.dc=renderer.info.render.calls; POST.tri=renderer.info.render.triangles;
+  renderer.setRenderTarget(POST.rt); renderer.render(scene,camera); if(CLK.f) clkTo(CLK.f.fine?'w':'af'); POST.dc=renderer.info.render.calls; POST.tri=renderer.info.render.triangles;
   let src=POST.rt;
   if(WATR.on){ fxCopy.uniforms.t.value=POST.rt.texture; fxPass(fxCopy,POST.w); const ac=renderer.autoClear; renderer.autoClear=false; const U=WATR.U; U.tS.value=POST.rt.texture; U.tD.value=POST.rt.depthTexture; U.res.value.set(POST.W,POST.H); U.VP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); U.ssr.value=QUAL.lvl>=2?0:1; renderer.setRenderTarget(POST.w); renderer.render(WATR.scene,camera); renderer.autoClear=ac; src=POST.w; }
-  const ao=taa&&QUAL.lvl<3; SEE.shade.value=ao?0.33:1; if(ao){ fxAO.uniforms.tD.value=POST.rt.depthTexture; fxAO.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxAO.uniforms.full.value.set(POST.rt.width,POST.rt.height); fxAO.uniforms.fr.value=N%64; fxPass(fxAO,POST.ao0); fxAOB.uniforms.t.value=POST.ao0.texture; fxAOB.uniforms.tD.value=POST.rt.depthTexture; fxAOB.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxPass(fxAOB,POST.ao); }
+  clkFi('b'); const ao=taa&&QUAL.lvl<3; SEE.shade.value=ao?0.33:1; if(ao){ fxAO.uniforms.tD.value=POST.rt.depthTexture; fxAO.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxAO.uniforms.full.value.set(POST.rt.width,POST.rt.height); fxAO.uniforms.fr.value=N%64; fxPass(fxAO,POST.ao0); fxAOB.uniforms.t.value=POST.ao0.texture; fxAOB.uniforms.tD.value=POST.rt.depthTexture; fxAOB.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxPass(fxAOB,POST.ao); }
   if(taa){ const U=fxTAA.uniforms; U.iVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert(); U.pVP.value.copy(_prevVP); U.k.value=POST.reset?1:0.2; let dv=0; const a=_prevVP.elements, b=_vp.elements; for(let i=0;i<16;i++) dv=Math.max(dv,Math.abs(a[i]-b[i])); POST.still=dv<1e-4?Math.min(1,(POST.still||0)+0.1):0; U.still.value=POST.still; const p=player, s=sun.position, g=sun.target.position; if(p) U.shP.value.set(p.x,p.y,p.z,p.riding?1.3:0.45); else U.shP.value.y=-1e4; U.shD.value.set(s.x-g.x,s.y-g.y,s.z-g.z).normalize(); } else POST.reset=true;
   PM[8]=e8; PM[9]=e9; if(taa) camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); _prevVP.copy(_vp);
   const col=src, bl=QUAL.lvl<5; let t=col; if(bl) for(let i=0;i<6;i++){ fxDown.uniforms.t.value=t.texture; fxDown.uniforms.px.value.set(0.5/t.width,0.5/t.height).multiplyScalar(i?1:1); fxDown.uniforms.th.value=i?0:0.0001; fxPass(fxDown,POST.dn[i]); t=POST.dn[i]; }
@@ -2217,11 +2217,11 @@ function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   U.highTint.value.setRGB(lerp(0.9,L.hiT[0],dl)+dusk*0.08,lerp(0.96,L.hiT[1],dl),lerp(1.12,L.hiT[2],dl)-dusk*0.1); U.shadowTint.value.setRGB(lerp(0.82,L.shT[0],dl),lerp(0.92,L.shT[1],dl),lerp(1.2,L.shT[2],dl));
   U.sat.value=lerp(0.92,SB.s===3?L.sat*0.95:L.sat,dl); U.bloom.value=bl?L.bloom*lerp(1.5,1,dl)*(1+dusk*0.4):0; U.lift.value=L.lift; U.liftC.value.setRGB(0.5,0.65,1); U.expo.value=L.expo*lerp(L.nExpo,1,dl)*(1+0.28*(INDOOR_K||0)*dl);
   _sunP.copy(sunDirV).multiplyScalar(400).add(camera.position).project(camera); const onS=_sunP.z<1&&Math.abs(_sunP.x)<1.4&&Math.abs(_sunP.y)<1.4; U.sunPos.value.set(_sunP.x*0.5+0.5,_sunP.y*0.5+0.5); const rk=onS?L.rays*(1+dusk*0.5)*smooth(-0.05,0.2,sunElev())*(1-weather.amt)*(1-smooth(1,1.4,Math.max(Math.abs(_sunP.x),Math.abs(_sunP.y)))):0;
-  airPass(col,bl,dl,rk);
+  clkFi('a'); airPass(col,bl,dl,rk); clkFi('f');
   U.ao.value=POST.ao.texture; U.aoK.value=ao?LOOK.ao:0; U.shp.value=taa?0:0.2;
   if(!taa){ fxPass(postFinal,null); if(CLK.f) clkTo(null); return; }
-  fxPass(postFinal,POST.ldr); { const T=fxTAA.uniforms; T.t.value=POST.ldr.texture; T.h.value=POST.h0.texture; T.tD.value=POST.rt.depthTexture; T.res.value.set(POST.W,POST.H); T.outR.value.set(POST.gW,POST.gH); POST.reset=false; fxPass(fxTAA,POST.h1); const q=POST.h0; POST.h0=POST.h1; POST.h1=q; }
-  fxShow.uniforms.t.value=POST.h0.texture; fxShow.uniforms.px.value.set(1/POST.gW,1/POST.gH); fxShow.uniforms.fr.value=N%32; fxPass(fxShow,null); if(CLK.f) clkTo(null);
+  fxPass(postFinal,POST.ldr); clkFi('t'); { const T=fxTAA.uniforms; T.t.value=POST.ldr.texture; T.h.value=POST.h0.texture; T.tD.value=POST.rt.depthTexture; T.res.value.set(POST.W,POST.H); T.outR.value.set(POST.gW,POST.gH); POST.reset=false; fxPass(fxTAA,POST.h1); const q=POST.h0; POST.h0=POST.h1; POST.h1=q; }
+  clkFi('s'); fxShow.uniforms.t.value=POST.h0.texture; fxShow.uniforms.px.value.set(1/POST.gW,1/POST.gH); fxShow.uniforms.fr.value=N%32; fxPass(fxShow,null); if(CLK.f) clkTo(null);
 }
 function setFx(on){ POST.on=on; resize(); try{ localStorage.setItem('realmstead.fx',on?'on':'off'); }catch(e){} }
 // (v124) the drawing size follows the window AND the screen's pixel ratio as they are now: the ratio used to be read
@@ -23501,33 +23501,28 @@ function render(dt){ rtMark(); introTick(dt);
 // whenever frames run easy for a while it tries a step up again, less often each time that fails
 // (edits141) own, pic: the last frame's own work and its drawing's share, ms; late: the share of all frames late; base: the level the
 // card was timed at (-1: not timed); nw, np: late frames the work explains, and the rest, since the last report
-const QUAL={own:0,pic:0,late:0,base:-1,nw:0,np:0,ta:0,picMax:8,over:3,mr:0,mrWas:0,tn:0,tm:0,ema:16,lvl:0,steps:[[1,2048],[0.85,2048],[0.7,2048],[0.55,1024],[0.47,1024],[0.4,1024],[0.33,512]],slow:0,easy:0,was:0,chk:0,fail:0,block:0,wait:12,upAt:-1e9,downAt:0,clock:0,jump:1,longN:0,kept:-1};
+const QUAL={own:0,pic:0,late:0,base:-1,nw:0,np:0,ta:0,picMax:8,over:3,mr:0,mrWas:0,tn:0,tm:0,ema:16,lvl:0,steps:[[1,2048],[0.85,2048],[0.7,2048],[0.55,1024],[0.47,1024],[0.4,1024],[0.33,512]],slow:0,easy:0,was:0,chk:0,fail:0,block:0,wait:6,un:-1,um:0,odd:0,tri:0,ft:0,ups:0,uf:0,sn:0,sm:0,st:0,tt:0,p0:0,upAt:-1e9,downAt:0,clock:0,jump:1,longN:0,kept:-1};
 // (edits167) CLK: the card's own clock. e: the browser's way to it; f: the picture being timed; live: timed and not read yet; m, s: the last
 // readings at this size, ms (the scene and all after it; the shadows, which are not drawn with every picture: shK the share that are); ms: a picture's time
 // by the middle one of the last five readings, avg: by all at this size, the newest counting most
-const CLK={on:false,e:undefined,n:0,seen:0,f:null,live:null,m:[],s:[],shK:0.5,ms:0,avg:0,sh:0,ma:0,af:0,cur:null};
+const CLK={on:false,e:undefined,n:0,seen:0,f:null,live:null,m:[],s:[],shK:0.5,ms:0,avg:0,sh:0,ma:0,af:0,cur:null,pa:null,fn:0};
+function clkFi(k){ if(CLK.f&&CLK.f.fine) clkTo(k); }
 function clkOpen(){ const gl=renderer.getContext(); CLK.e=null; if(window.__noBench) return; try{ const e=gl.getExtension('EXT_disjoint_timer_query_webgl2'); if(e&&gl.getQuery(e.TIME_ELAPSED_EXT,e.QUERY_COUNTER_BITS_EXT)>0){ CLK.e=e; CLK.on=true; } }catch(e){} }
 // from here on the card works at k ('sh' the shadows, 'ma' the scene, 'af' what is laid over it; null: the picture is done)
 function clkTo(k){ const f=CLK.f, gl=renderer.getContext(), T=CLK.e.TIME_ELAPSED_EXT; if(CLK.cur){ gl.endQuery(T); CLK.cur=null; } if(!k){ CLK.f=null; CLK.live=f; return; } const q=gl.createQuery(); f.q.push([k,q]); gl.beginQuery(T,q); CLK.cur=k; }
 // (an odd number: shadows come with every second picture)
-function clkBegin(){ const C=CLK; if(C.e===undefined) clkOpen(); if(!C.on) return; C.shK+=((renderer.shadowMap.needsUpdate?1:0)-C.shK)*0.05; if(C.live) clkRead(); if(++C.n%21||C.live) return; C.f={q:[],lvl:QUAL.lvl,n:0}; clkTo('ma'); }
+function clkBegin(){ const C=CLK; if(C.e===undefined) clkOpen(); if(!C.on) return; C.shK+=((renderer.shadowMap.needsUpdate?1:0)-C.shK)*0.05; if(C.live) clkRead(); if(++C.n%21||C.live) return; C.f={q:[],lvl:QUAL.lvl,n:0,fine:++C.fn%5===0}; clkTo('ma'); }
 // a picture's times are there some frames later; a time taken while the card's clock was out of step says nothing. None after 300 pictures: this card tells none
 function clkRead(){ const C=CLK, f=C.live, gl=renderer.getContext(); if(!gl.getQueryParameter(f.q[f.q.length-1][1],gl.QUERY_RESULT_AVAILABLE)){ if(++f.n>300){ C.on=false; C.live=null; C.ms=0; } return; }
-  C.live=null; const bad=gl.getParameter(C.e.GPU_DISJOINT_EXT), o={sh:0,ma:0,af:0}; let sh=false; for(const [k,q] of f.q){ if(!bad) o[k]+=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6; if(k==='sh') sh=true; gl.deleteQuery(q); }
-  if(!bad&&f.lvl===QUAL.lvl) clkTake(o.ma,o.af,sh?o.sh:undefined); }
+  C.live=null; const bad=gl.getParameter(C.e.GPU_DISJOINT_EXT), o={sh:0,ma:0,af:0}; let sh=false; for(const [k,q] of f.q){ if(!bad) o[k]=(o[k]||0)+gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6; if(k==='sh') sh=true; gl.deleteQuery(q); }
+  if(bad||f.lvl!==QUAL.lvl) return; if(f.fine){ const w=C.pa&&C.paL===f.lvl?0.3:1, P=C.pa||[0,0,0,0,0,0]; C.pa=['w','b','a','f','t','s'].map((k,i)=>P[i]+((o[k]||0)-P[i])*w); C.paL=f.lvl; return; }
+  clkTake(o.ma,o.af,sh?o.sh:undefined); }
 const clkMid=L=>{ const a=L.slice().sort((x,y)=>x-y); return a[a.length>>1]; };
 function clkTake(ma,af,sh){ const C=CLK; C.seen++; if(C.seen===6&&C.ma+C.af<0.02){ C.on=false; return; }   // (a clock that stands still)
   const k=C.seen===1?1:0.2; C.ma+=(ma-C.ma)*k; C.af+=(af-C.af)*k; C.m.push(ma+af); if(C.m.length>5) C.m.shift(); if(sh!==undefined){ C.sh+=(sh-C.sh)*(C.sh?0.2:1); C.s.push(sh); if(C.s.length>5) C.s.shift(); }
   if(C.m.length>=3){ C.ms=clkMid(C.m)+(C.s.length?clkMid(C.s):C.sh)*C.shK; C.avg=C.avg?C.avg+(ma+af+C.sh*C.shK-C.avg)*0.1:C.ms; } }
-// what a picture would take at size l, by what it takes at this one: a tenth of it is the same at any size
+// what a picture would take at size l, by what it takes at this one: a tenth of it is the same at any size (edits170: only a card at full speed tells the truth here)
 const clkAt=l=>CLK.ms*(0.1+0.9*(QUAL.steps[l][0]/QUAL.steps[QUAL.lvl][0])**2);
-function qualClock(dt){ const Q=QUAL, N=Q.steps.length-1, G=CLK.ms; if(!G) return;   // (this size not read yet)
-  Q.slow=G>15?Q.slow+dt:G>13.5&&CLK.avg>13.5?Q.slow+dt/4:0; Q.easy=G<11.5?Q.easy+dt:0;   // (far over its time for a second, or a little over it on the whole for four)
-  const to=l=>{ Q.lvl=l; Q.slow=Q.easy=Q.chk=0; applyQuality(); };
-  if(Q.slow>=1&&Q.lvl<N){ if(Q.clock-Q.upAt<20) Q.wait=Math.min(300,Q.wait*2); let l=Q.lvl+1; while(l<N&&clkAt(l)>12) l++; Q.downAt=Q.clock; to(l); }   // (it had only just stepped up: that is tried less often)
-  else if(Q.lvl>0&&Q.easy>=(clkAt(Q.lvl-1)<10.5?2:Q.wait)){ Q.upAt=Q.clock; to(Q.lvl-1); }
-  else if(Q.wait>12&&Q.clock-Math.max(Q.upAt,Q.downAt)>120) Q.wait=12;
-  if(Q.kept!==Q.lvl&&Q.clock-Math.max(Q.upAt,Q.downAt)>30) qualKeep(); }
 let anisoK=6;
 function texSharp(n){ anisoK=n; const e=renderer.extensions.get('EXT_texture_filter_anisotropic'), gl=renderer.getContext(); if(!e) return;
   for(const k of ['tA','tN']){ const t=TEXU[k].value; if(!t||!t.image||t.image.width<2||t.anisotropy===n) continue; t.anisotropy=n; const h=renderer.properties.get(t).__webglTexture; if(h){ renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY,h); gl.texParameterf(gl.TEXTURE_2D_ARRAY,e.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(n,renderer.capabilities.getMaxAnisotropy())); } } }
@@ -23547,50 +23542,60 @@ function qualityTick(ms,own=0,pic=0){
   const long=ms>250; QUAL.longN=long?QUAL.longN+1:0;
   if(long&&QUAL.longN<6){ QUAL.slow=QUAL.easy=0; return; }
   const dt=Math.min(ms,1000)/1000, m=long?Math.min(ms,1000):Math.min(ms,100);
-  // (edits167) the card's own clock, where there is one, tells all the size needs to know (from the sixth second: the land round you stands by then)
-  if(CLK.on&&CLK.seen>5&&QUAL.clock>=6){ const V=1000/60, w=own-Math.max(0,pic-QUAL.picMax)+QUAL.over, miss=ms>22; QUAL.clock+=dt; QUAL.ema=lerp(QUAL.ema,m,0.05); QUAL.late+=((miss?1:0)-QUAL.late)/120; if(miss) w>V&&ms<=Math.ceil(w/V)*V+6?QUAL.nw++:QUAL.np++; qualClock(dt); return; }
-  // (v124) nor do a world's first twelve seconds: roads and towns are still being built and every frame runs slow, whatever the drawing size
-  if(QUAL.clock<12){ QUAL.clock+=dt; QUAL.ema=lerp(QUAL.ema,m,0.05); return; }
-  QUAL.clock+=dt; if(QUAL.block>0) QUAL.block-=dt;
-  const miss=ms>22; QUAL.late+=((miss?1:0)-QUAL.late)/120;   // (edits66) frames the screen showed late
-  // (edits141) a frame whose own work (not the drawing's wait for the card) took longer than a sixtieth, and whose length that
-  // explains, says nothing about the picture
-  const V=1000/60, w=own-Math.max(0,pic-QUAL.picMax)+QUAL.over, work=w>V&&ms<=Math.ceil(w/V)*V+6;
-  if(miss) work?QUAL.nw++:QUAL.np++;
-  if(!work){ QUAL.ema=lerp(QUAL.ema,m,long?0.25:0.05); QUAL.mr+=((miss?1:0)-QUAL.mr)/120; QUAL.tn++; if(miss) QUAL.tm++;
-    // (edits46) under about 45 frames a second is slow (it was 31); about a full 60 is easy (it was 50)
-    QUAL.slow=QUAL.ema>22||QUAL.mr>0.05?QUAL.slow+dt:0; }
-  const under=QUAL.base<0||QUAL.lvl>QUAL.base;   // (edits141) sharper than the size the card was timed at: only while no frame at all comes late
-  QUAL.easy=QUAL.ema<18&&QUAL.mr<0.01&&(under||QUAL.late<0.01)?QUAL.easy+dt:0;
-  const N=QUAL.steps.length-1, low=QUAL.base>=0&&QUAL.mr<0.25?Math.min(N,QUAL.base+2):N;   // (edits141) the smallest size to try
-  if(QUAL.chk){   // a step down is on trial for four seconds (edits141: twelve while most frames say nothing about the picture)
-    QUAL.ta++; const few=QUAL.tn<40&&QUAL.tn<QUAL.ta*0.5;
-    if(QUAL.clock-QUAL.downAt<(few?12:4)) return;
-    QUAL.chk=0;
-    if(few||QUAL.ema>QUAL.was*0.9&&QUAL.tm>Math.max(1,QUAL.tn*QUAL.mrWas*0.5)){
+  // (v124) nor do a world's first seconds: roads and towns are still being built and every frame runs slow, whatever the drawing size (six, where the card tells its time)
+  const Q=QUAL, N=Q.steps.length-1, told=CLK.on&&CLK.seen>5, G=told?CLK.ms:0;
+  if(Q.clock<(told?6:12)){ Q.clock+=dt; Q.ema=lerp(Q.ema,m,0.05); return; }
+  Q.clock+=dt; if(Q.block>0) Q.block-=dt;
+  const miss=ms>22; Q.late+=((miss?1:0)-Q.late)/120;   // (edits66) frames the screen showed late
+  // (edits141) a late frame whose own work (not the drawing's wait for the card) took longer than a sixtieth, and whose length that explains, says nothing about the
+  // picture; (edits170) nor does one that came while the card tells of time to spare. Every frame on time says that the card was on time too
+  const V=1000/60, w=own-Math.max(0,pic-Q.picMax)+Q.over, work=w>V&&ms<=Math.ceil(w/V)*V+6, spare=G>0&&G<10;
+  if(miss) work?Q.nw++:Q.np++;
+  if(spare){ Q.odd+=((miss&&!work?1:0)-Q.odd)/120; if(Q.odd>0.25){ CLK.on=false; Q.odd=0; } }   // (edits170) one frame in four late for no reason told: that clock tells nonsense
+  if(!miss||!work&&!spare){ Q.ema=lerp(Q.ema,m,long?0.25:0.05); Q.mr+=((miss?1:0)-Q.mr)/120; Q.tn++; Q.tt+=m; if(miss) Q.tm++;
+    // (edits46) under about 45 frames a second is slow; (edits170) and so is one frame in forty late, for two seconds (for one, where the card says it is at its limit)
+    Q.slow=Q.ema>22||Q.mr>0.025?Q.slow+dt*(G>13.5?2:1):0; if(Q.slow){ Q.sn++; Q.st+=m; if(miss) Q.sm++; } else Q.sn=Q.sm=Q.st=0; if(Q.un>=0){ Q.un++; if(miss) Q.um+=Q.un>30?1:0.2; } }
+  Q.easy=Q.ema<18&&Q.mr<0.01?Q.easy+dt:0; Q.tri+=((POST.tri||0)-Q.tri)/60;
+  // (edits170) a step up is on trial for 240 frames: with the fourth late one the picture goes back (the first thirty, in which a card gets up to speed, count a
+  // fifth). That size is tried again after three quarters of a minute, then after twice as long each time; after three quarters of one again where the view is a good
+  // deal lighter than it was then
+  if(Q.un>=0){
+    if(Q.um>=4){ Q.wait=clamp(Q.wait*2,45,300); Q.ft=Q.tri; Q.downAt=Q.clock; Q.un=-1; Q.uf++; Q.lvl++; Q.slow=Q.easy=0; applyQuality(); return; }
+    if(Q.un<270&&Q.clock-Q.upAt<20) return; Q.un=-1; }
+  if(Q.wait>45&&Q.wait<=300&&Q.tri<Q.ft*0.75) Q.wait=45;
+  const low=Q.base>=0&&Q.mr<0.25?Math.min(N,Q.base+2):N;   // (edits141) the smallest size to try
+  if(Q.chk){   // a step down is on trial for four seconds (edits141: twelve while most frames say nothing about the picture)
+    Q.ta++; const few=Q.tn<40&&Q.tn<Q.ta*0.5, T=Q.clock-Q.downAt, p=Q.tm/Math.max(1,Q.tn), a=Q.tt/Math.max(1,Q.tn);
+    if(T<(few?12:4)) return;
+    // (edits170) did it help? Half as many late frames as in the slow seconds before it, or the mean frame shorter by a seventh: yes. If not that plain, six seconds more
+    // tell: a quarter fewer, or a fourteenth shorter (judged by the last few frames alone, luck now and then kept a smaller picture that helped nothing)
+    if(few||!(p<Q.p0*0.5||a<Q.was*0.86||Q.tm<2)){
       // (edits141) a screen shows a picture every sixtieth: with most frames late a step can save 5 ms and show nothing for it, so up
       // to two more are tried before the sharpness comes back
-      if(!few&&QUAL.tm>QUAL.tn*0.5&&QUAL.jump<3&&QUAL.lvl<low){ QUAL.jump++; QUAL.lvl++; QUAL.chk=1; QUAL.tn=QUAL.tm=QUAL.ta=0; QUAL.downAt=QUAL.clock; applyQuality(); return; }
-      QUAL.lvl-=QUAL.jump; QUAL.fail++; QUAL.block=Math.min(1800,60*Math.pow(2,QUAL.fail-1)); QUAL.slow=0; applyQuality(); return; }
-    QUAL.fail=0; qualKeep();
+      if(!few&&p>0.5&&Q.jump<3&&Q.lvl<low){ Q.jump++; Q.lvl++; Q.chk=1; Q.tn=Q.tm=Q.ta=Q.tt=0; Q.downAt=Q.clock; applyQuality(); return; }
+      if(!few&&T<10) return;
+      if(few||!(p<Q.p0*0.75||a<Q.was*0.93)){ Q.chk=0; Q.lvl-=Q.jump; Q.fail++; Q.block=Math.min(1800,90*Math.pow(2,Q.fail-1)); Q.slow=0; applyQuality(); return; } }
+    Q.chk=0; Q.fail=0; qualKeep();
   }
-  if(QUAL.slow>=2&&QUAL.lvl<low&&QUAL.block<=0){
-    if(QUAL.clock-QUAL.upAt<15) QUAL.wait=Math.min(300,QUAL.wait*2);   // it had only just stepped up: try that less often
-    QUAL.jump=Math.min(QUAL.ema>45?2:1,low-QUAL.lvl);   // (edits46) under about 22 frames a second, two steps at once
-    QUAL.was=QUAL.ema; QUAL.mrWas=QUAL.mr; QUAL.tn=QUAL.tm=QUAL.ta=0; QUAL.chk=1; QUAL.downAt=QUAL.clock; QUAL.lvl+=QUAL.jump; QUAL.slow=0; applyQuality(); }
-  else if(QUAL.easy>=(under?QUAL.wait:Math.max(60,QUAL.wait))&&QUAL.lvl>0){ QUAL.lvl--; QUAL.easy=0; QUAL.upAt=QUAL.clock; applyQuality(); }
-  else if(QUAL.lvl===0&&QUAL.easy>90) QUAL.wait=12;
-  // (edits46) a level held for half a minute is remembered for the next visit (and one that passed its trial at once)
-  if(!QUAL.chk&&QUAL.kept!==QUAL.lvl&&QUAL.clock-Math.max(QUAL.upAt,QUAL.downAt)>30) qualKeep();
+  if(Q.slow>=2&&Q.lvl<low&&Q.block<=0){
+    // it had not long stepped up: that is tried less often. (edits46) Two steps at once under about 22 frames a second; (edits170) as many as it takes, where the card tells
+    Q.wait=Q.clock-Q.upAt<60?clamp(Q.wait*2,45,300):Math.max(Q.wait,20); let l=Math.min(low,Q.lvl+(G<=13.5&&Q.ema>45?2:1)); if(G>13.5) while(l<low&&clkAt(l)>14.5) l++;
+    Q.jump=l-Q.lvl; if(Q.jump>1) Q.wait=6; Q.ft=Q.tri;
+    Q.was=Q.st/Math.max(1,Q.sn); Q.p0=Q.sm/Math.max(1,Q.sn); Q.tn=Q.tm=Q.ta=Q.tt=0; Q.chk=1; Q.downAt=Q.clock; Q.lvl=l; Q.slow=0; applyQuality(); }
+  else if(Q.lvl>0&&Q.easy>=(G>0&&clkAt(Q.lvl-1)<10.5?2:Q.wait)){ Q.upAt=Q.clock; Q.un=Q.um=0; Q.ups++; Q.lvl--; Q.easy=0; applyQuality(); }
+  // (edits46) a level held for half a minute is remembered for the next visit (and one that passed its trial at once); (edits170) one sharper than the size the card was
+  // timed at shows that it was timed too low
+  if(!Q.chk&&Q.clock-Math.max(Q.upAt,Q.downAt)>30){ if(Q.lvl<Q.base){ Q.base=Q.lvl; Q.kept=-1; } if(Q.kept!==Q.lvl) qualKeep(); }
 }
-function qualKeep(){ QUAL.kept=QUAL.lvl; try{ localStorage.setItem('realmstead.qual3',QUAL.lvl+','+QUAL.base); }catch(e){} }   // (edits141) a new key: the old one held sizes sunk for late frames that were not the picture's
+function qualKeep(){ QUAL.kept=QUAL.lvl; try{ localStorage.setItem('realmstead.qual4',QUAL.lvl+','+QUAL.base); }catch(e){} }   // (edits141) a new key: the old one held sizes sunk for late frames that were not the picture's
 // (edits88) The drawing size a first visit starts at (the owner, 20 December: "It's literally unplayable because it's so
 // choppy and so laggy"; friends join by link, each of them on a first visit). The steps above began a first visit at full
 // size, left a world's first 12 s alone and then stepped down a step or two every six seconds or so: on a laptop whose
 // graphics take 60 ms over a full-size picture, the first half minute of play came at about 15 frames a second. With no level
 // remembered, the opening's picture is now timed behind the loading card (`qualStart`, from `prewarm`): drawn at full size
-// three times, the shadow picture with each as in play, each waited for (`qualSync`: a pixel read back, for the graphics
-// card's work is done only when its result is read; `gl.finish` waits for nothing in Chrome), the last two taken; if that is
+// once, once more and then several times on end, the shadow picture with every second one as in play, waited for at the end of each
+// (`qualSync`: a pixel read back, for the graphics card's work is done only when its result is read; `gl.finish` waits for nothing in
+// Chrome); a picture's time is what each more of them took (edits170: waited for one by one, a laptop that draws in 9 ms was timed at 15); if that is
 // over 13 ms, the sharpest step whose picture takes at most 13 ms is looked for by halves (three more sizes at most), and play
 // begins there. A picture over 150 ms is taken at its first drawing, and past 1.5 s of timing the search stops at the
 // smallest size still in question (software graphics: about 2 s a full-size picture). The steps go on from there as before
@@ -23598,10 +23603,9 @@ function qualKeep(){ QUAL.kept=QUAL.lvl; try{ localStorage.setItem('realmstead.q
 QUAL.benchT=13; QUAL.benchSlow=150; QUAL.benchMax=1500;
 const QUAL_PX=new Uint8Array(4);
 function qualSync(gl){ renderer.setRenderTarget(null); gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,QUAL_PX); }
-function qualMeasure(){ const gl=renderer.getContext(), d=[];
-  for(let i=0;i<3;i++){ renderer.shadowMap.needsUpdate=true; const t=performance.now(); renderFrame(RFA.dl,RFA.dusk); qualSync(gl); d.push(performance.now()-t);
-    if(i===0&&d[0]>QUAL.benchSlow) return d[0]; }   // far over the aim however it is timed
-  return (d[1]+d[2])/2; }
+function qualMeasure(){ const gl=renderer.getContext(), run=n=>{ const t=performance.now(); for(let i=0;i<n;i++){ renderer.shadowMap.needsUpdate=!(i&1); renderFrame(RFA.dl,RFA.dusk); } qualSync(gl); return performance.now()-t; };
+  const a=run(1); if(a>QUAL.benchSlow) return a;   // far over the aim however it is timed
+  const b=run(1), n=b>40?2:b>20?4:6; return (run(1+n)-b)/n; }
 function qualBench(meas){ const t00=performance.now(); if(!meas){ meas=qualMeasure; qualSync(renderer.getContext()); }   // what was drawn before, done first
   const T=QUAL.benchT, ms={}, t1=performance.now();
   const at=l=>{ QUAL.lvl=l; applyQuality(); return ms[l]=+meas(l).toFixed(2); };
@@ -23612,10 +23616,10 @@ function qualBench(meas){ const t00=performance.now(); if(!meas){ meas=qualMeasu
   if(QUAL.lvl!==best){ QUAL.lvl=best; applyQuality(); } QUAL.base=best;
   QUAL.bench={t0,ms,lvl:best,cut,drain:+(t1-t00).toFixed(1),took:+(performance.now()-t1).toFixed(1)}; return best; }
 function qualStart(){ if(window.__noBench||QUAL.bench) return;
-  let v=null; try{ v=localStorage.getItem('realmstead.qual3'); }catch(e){} if(v!==null) return;
+  let v=null; try{ v=localStorage.getItem('realmstead.qual4'); }catch(e){} if(v!==null) return;
   try{ qualBench(); }catch(e){ console.error(e); } }
 
-try{ localStorage.removeItem('realmstead.qual'); const v=(localStorage.getItem('realmstead.qual3')||'').split(',').map(Number), n=QUAL.steps.length; if(v[1]>=0&&v[1]<n) QUAL.base=v[1]|0; if(v[0]>0&&v[0]<n){ QUAL.lvl=v[0]|0; QUAL.kept=QUAL.lvl; applyQuality(); } }catch(e){}
+try{ for(const k of ['','2','3']) localStorage.removeItem('realmstead.qual'+k); const v=(localStorage.getItem('realmstead.qual4')||'').split(',').map(Number), n=QUAL.steps.length; if(v[1]>=0&&v[1]<n) QUAL.base=v[1]|0; if(v[0]>0&&v[0]<n){ QUAL.lvl=v[0]|0; QUAL.kept=QUAL.lvl; applyQuality(); } }catch(e){}
 let last=performance.now(), mapFrameN=0;
 function frame(now){ const _fm0=performance.now(); JOB.t0=_fm0; JOB.te=0; JOB.end=0;
   if(botHold){ last=now; requestAnimationFrame(frame); return; }
@@ -25260,15 +25264,15 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:169,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:170,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
     cores:navigator.hardwareConcurrency||0,
     bl:QUAL.bench?QUAL.bench.lvl:-1,bt:QUAL.bench?Math.round(QUAL.bench.t0):0,min:q(iv,0),p10:q(iv,0.1),   // (edits88)
-    pic:q(pic,0.5),pic90:q(pic,0.9),nw:QUAL.nw,np:QUAL.np,base:QUAL.base,dc:POST.dc||0,tri:Math.round((POST.tri||0)/1000),gp:CLK.on?[CLK.sh,CLK.ma,CLK.af,CLK.ms].map(v=>Math.round(v*10)/10):0,seg};   // (edits167: gp, the card's own time over the shadows, the scene and what is laid over it, and a picture's in all)
+    pic:q(pic,0.5),pic90:q(pic,0.9),nw:QUAL.nw,np:QUAL.np,base:QUAL.base,dc:POST.dc||0,tri:Math.round((POST.tri||0)/1000),gp:CLK.on?[CLK.sh,CLK.ma,CLK.af,CLK.ms].map(v=>Math.round(v*10)/10):0,pa:CLK.on&&CLK.pa?CLK.pa.map(v=>Math.round(v*10)/10):0,ups:[QUAL.ups,QUAL.uf,Math.round(QUAL.wait)],bm:QUAL.bench?QUAL.bench.ms:0,seg};   // (edits167: gp, the card's own time over the shadows, the scene and what is laid over it, and a picture's in all)
     // (edits141) the drawing's time; late frames the work explains, and the rest; what is drawn (tri in thousands); a frame's longest parts
-  QUAL.nw=QUAL.np=0;
+  QUAL.nw=QUAL.np=QUAL.ups=QUAL.uf=0;
   try{ fetch('/perf',{method:'POST',body:JSON.stringify(o),keepalive:true}).catch(()=>{}); }catch(e){}
 }
 function fmTick(now,cpu){

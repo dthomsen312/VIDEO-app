@@ -1783,3 +1783,12 @@ of the code you are about to touch; add one for each new edits file.
   `TAVF` says which rooms friends have taken (`net.ev` `{t:'room'}`, `rentWord`). Stations upstairs carry `room`, `h`. *Soft shade under furniture* (`homeBlobs`): closed pieces darken the floor along their foot, those on legs
   (`LEGGED`) hardly. `TINT`: pieces that take one colour all over (stools). *In your own eyes* (`pplNear`): whoever stands or sits close before you stays solid; only behind you, where they come between you and the camera, do
   people nearer than 1.9 m to the lens fade.
+- **edits170** the picture's size, chosen by whether the screen has its pictures in time (the owner's reports of 29 December: an Apple M1 at the smallest size, 800x451, from the first second to the last, every frame on time and
+  the game at work for 5 ms of 16.7). *Why*: an Apple card slows its own clock when it has little to do, just enough to be done in time, so its timer (`CLK`, edits167) tells 15 to 18 ms at any size; that was read as a card at its
+  limit. And behind the loading card each size was timed with the page's work and the card's added up. *Now* (`qualityTick`): `mr` is the share of frames late that the game's own work does not explain; over 0.025, or a mean frame
+  over 22 ms, for two seconds (one, where the card says it is at its limit) and the picture gets smaller, at one go to the size the card tells of (`clkAt`, true only at full speed), and that step has to help (`chk`: `p0`, `was`
+  over the slow seconds before it, against the four or ten after). After `wait` seconds on time (6 at first, 20 after a step down) the next larger size is on trial (`un`, `um`): with the fourth late frame of 240 it goes back, and
+  is tried again after 45, 90, 180, 300 s, or 45 where the view has a quarter fewer triangles (`ft`). The card's timer only hurries what is plain: far under its time, the next size after 2 s, and a late frame is not the picture's;
+  one that tells of time to spare while one frame in four is late is not believed any more. `base` (the size timed at the start) no longer holds the picture down. `qualMeasure`: one picture, then several on end, what each more of
+  them took. Key `realmstead.qual4`. *Reports*: `ups` [larger sizes tried, undone, the wait now], `bm` (what each size timed at the start took), `pa` (one timed picture in five part by part: water, glow, air, film, gathering,
+  showing).
