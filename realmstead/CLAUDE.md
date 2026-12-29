@@ -40,6 +40,8 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `rooms.js` the inside of a home's roof: `roofIn(h)`, `loftHead(q,x,z)`, `loftGeo`, `loftPut`, `dormPut`; `PK` 9 and 10.
 - `stock.js` what is taken from shelves, stalls and homes is gone till it is laid out again; stumps, bare bushes (`STK`, `stkSee`, `STK_LOOT`, `STK_SALE`). `stable.js` your own stable, its page, your horses' levels and armour, what a
   horse does when you leave it, horse thieves (`STAB`, `HUP`, `horseRec`, `horseMind`, `horseDress`). `tycoon.js`, `tycoon2.js` investing in work sites and their people: hours, restlessness, feasts, the market (`TY`, `tyK`, `tyDay`, `tyRisk`, `openSite`; `docs/tycoon.md`).
+- `castle.js` … `castle7.js` the castle as one building (worlds since version 23): `castle.js` its plan `castlePlan(H,style)` (`t.plan`; a room by its id, `Q.rooms.R0b` the vault), `castle2.js` what holds you, stations, `castleRoomAt`, `castleMade`,
+  `castle3.js` the outside, `castle4.js` the rooms (`CASR`), `castle5.js` drawing, light, doors (`castleTick`), `castle6.js` furniture (`castleLay`), `castle7.js` the court and the flags.
 - `online.js` the connection to a world on the site. `server/` the Worker (`src/index.js`) and the world (`src/world.js`).
   The frames between page and server are listed under Task 1 in the plan (Interfaces).
 
@@ -85,6 +87,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - what E does, prompts, menus on the screen: aim, places, doors, stations, teach, nowait, ladder, shops.
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
   - fires, lamps, wells, barrels, hay, garden beds, horses and feet, caves' stone, counters and cards: logs, lamps, wells, beds, hooves, rocks, places; with them smoke, fire, yard, works, built, creatures, animalgeo, goods, tavern, inns, shops, ladder, teach.
+  - the castle: castle (2 to 3 minutes), towers, gates, guards, garrison, conquest, siegeladder, level, cuts, aim, nearby.
   - towns, houses, walls, gates: houses, doors, tavern (also: who sits where), inns (route), furniture, goods, windows, yard, cuts (no two things through each other), level (no two faces in one plane), nearby, rafters (roofs from inside), realm, gates, grow, start, route, wallroad; towers (ladders, decks, flags), quays and river (a river's stonework, about 8 minutes the two), greatwall, walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging, water and what lies or grows on the ground: boulders, dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
