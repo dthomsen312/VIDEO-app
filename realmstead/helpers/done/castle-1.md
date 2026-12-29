@@ -10,8 +10,8 @@
   largest (chapel, war room, armoury, barracks, solar, bedchamber, bath, wardrobe, library, studies, guest rooms, workshop, herb room, kitchen, cellars, larder, brewhouse, vault, gaol with five cells); a great tower over the roof with a
   room on each of its three to six storeys; nine round towers with rooms and a stair each, up AND down, doors to the court, to the terrace and to the walks on the walls. `Q.rooms` (`{id,use,x0,x1,z0,z1,y0,y1,k,holes}`, round ones with
   `ri`), `Q.doors`, `Q.wins`, `Q.coils` (square stairs), `Q.towers`, `Q.walks`, `Q.decks`. *What holds you* (`castleHold`, castle2.js): walls are what is left of a storey when its rooms and doorways are taken out, floors what is left
-  when the stairs are; round walls with doorways (`roundHold`, a collider with `rd`), winding stairs (`coilOne`, a ramp with `coil`: 1 square, 2 round a tower's wall, 3 a round floor with a gap). *Seen from outside* (`castleShell`,
-  castle3.js; `castleCourt`, `castleFlags`, castle7.js): battered feet, string courses, traceried windows with stained glass in the hall and the chapel, corbelled battlements; in the court a stable, a smithy, a forge, a well,
+  when the stairs are; round walls with doorways (`roundHold`, a collider with `rd`), winding stairs (`coilOne`, a ramp with `coil`: 1 square, 2 round a tower's wall, 3 a round floor with a gap). *Seen from outside* (`castleSets`,
+  castle3.js, in three shapes: palace, front, back; `castleCourt`, `castleFlags`, castle7.js: the court's things, drawn while one can see them, `casYardLook`): battered feet, string courses, traceried windows with stained glass in the hall and the chapel, corbelled battlements; in the court a stable, a smithy, a forge, a well,
   fountains, butts and dummies. *The rooms* (`castleRoom(Q,id)`, castle4.js; what stands in them `castleLay(Q)`, castle6.js: the game's own furniture, and pews, bookcases, looms of cloth, chandeliers built for the place) are made one by
   one, a few milliseconds a frame, when they can come into view, and only those seen through open doors, stairs and windows are drawn (`castleTick`, `castlePorts`, `casLook`, castle5.js). *Light* without a new lamp: each point of a room
   carries how much day, how much fire and how much corner shade it has (`castleLit`, attribute `lit`), worked out from its windows, hearths and candles; people and things get it through rows of their own among the homes' (`casRows`);
@@ -48,7 +48,21 @@
 
 ## Checks
 
-CHECKS_HERE
+Build: the lead's branch at 51395c1 plus edits186 (port 8644); joined: the same plus edits190, 183, 185, then 186 (port 8646). Both build, "syntax ok"; no script or shader error at the start (`err.mjs`).
+
+| Test file | Build | Result |
+|---|---|---|
+| castle (9 checks) | 8644 | 9 pass |
+| castle | 8646 joined | 9 pass |
+| castle | 8625, the game before | 0 pass, 9 fail, as they should |
+| aim | 8644 | 12 pass |
+| nearby | 8644 | 8 pass (one frame first sent 3.08 MB, more than the 3 it may: the outside is four shapes since) |
+| land | 8644 | 2 pass |
+| towers, doors | mine, before the last tidying of rooms and the four shapes | 9 pass, 15 pass |
+
+- A body flooded through the plans outside the browser: 79,000 to 261,000 places a castle, every room, tower floor, roof and wall walk reached, none one cannot come back from (H 24 and 34 with the present plan, 46 and the concentric one before the last tidying of furniture).
+- Triangles: outside 60,000 / 83,000 / 114,000 for the three sizes (before: 50,000 / 64,000 / 84,000) and 23,000 to 41,000 more for the court while it can be seen; of the rooms 27,000 from the town, up to 206,000 in the great hall of the largest.
+- **Not run:** the online tests; guards, conquest, townfolk, hitches, daily, inns and the rest of the list; a real graphics card.
 
 ## Weak points
 
@@ -56,6 +70,7 @@ CHECKS_HERE
 - The vault is bare until step two. The upper floors of the round towers are plain.
 - Not measured on a real graphics card; the numbers are triangles and milliseconds in the test browser.
 - Online was not played with two players for this step; nothing in it is sent (doors go through doors.js as before).
+- The great hall of the largest castle is the heaviest view (206,000 triangles for its 21 rooms in sight).
 - For a check outside the browser I fetched the game's own `three.min.js` r128 from cdnjs.cloudflare.com, the address the page itself loads it from. It is not in the repository; `three@0.128.0` from npm would do as well.
 
 Pictures beside this file: `castle_before_hall.jpg`, `castle_after_hall.jpg`, `castle_after_air.jpg`, `castle_after_front.jpg`, `castle_after_chapel.jpg`, `castle_after_library.jpg`.
