@@ -42,6 +42,8 @@ const MINE = `(() => {
   S.front = (s, d) => { const x = s.x + Math.sin(s.ry) * d, z = s.z + Math.cos(s.ry) * d; S.put(x, R.floorAt(x, s.y + 1, z), z); };
   S.fresh = () => { if (S.has('STK')) E('stkReset')(null); pth().hm = {}; E('heatOff')(); for (const F of R.factions) F.law = 0; for (const e of E('SAY23')) e.e.remove(); E('SAY23').length = 0; for (const k of ['town', 'shop', 'menu']) { const e = document.getElementById(k); if (e) e.hidden = true; } P.hp = 100; P.alive = true; };
   const pth = () => R.pth(); S.has = n => { try { return E(n) !== undefined; } catch { return false; } };
+  // (a town that grows lays its stalls out anew: the one that stands there now)
+  S.now = s => { const c = E('cityOf')(P.x, P.z, 58); return c && c.stalls.find(q => Math.hypot(q.x - s.x, q.z - s.z) < 0.1) || s; };
   S.wait = h => { for (let i = 0; i < 400 && P.inHouse !== h; i++) S.pump(1); return P.inHouse === h; };
   S.day = d => { R.setTime(d); S.pump(1); if (S.has('stkOld')) E('stkOld')(); };
   // the homes one may walk into, not one's own
@@ -69,14 +71,14 @@ test('a loaf stolen off a stall is gone from it, for all to see, until the stall
   const r = await ev(async () => { const S = __S, E = __E, R = realmstead, P = R.player, o = {}; S.fresh(); S.noon(); const { s, c } = S.stalls('baker')[0]; S.front(s, 1.75); S.pump(20); S.alone(); S.front(s, 1.75); const L = S.list(s), n0 = S.drawn(L).length, b0 = R.inv.bread || 0, c0 = R.inv.coins || 0;
     const p = L.filter(p => p.k === 'loaf').sort((a, b) => b.z + b.y - a.z - a.y)[0]; S.look(...S.at(s, p)); S.pump(10); o.line = S.line(); const h = await S.hold(/^Steal/); o.rows = h.L; o.ok = h.ok;
     const D = S.drawn(L); o.n = [L.length, n0, D.length]; o.bread = (R.inv.bread || 0) - b0; o.coins = (R.inv.coins || 0) - c0; o.gone = !D.includes(p) || D.length === n0 - 1; o.open = document.getElementById('shop').hidden;
-    S.day(Math.floor(R.time) + 0.9); o.night = S.drawn(L).length; S.day(Math.floor(R.time) + 1.05); S.front(s, 1.75); o.morning = S.drawn(L).length; return o; });
+    S.day(Math.floor(R.time) + 0.9); o.night = S.drawn(S.list(S.now(s))).length; S.day(Math.floor(R.time) + 1.05); S.front(s, 1.75); o.morning = S.drawn(S.list(S.now(s))).length; return o; });
   console.log(J(r)); assert.ok(r.line, 'the stall is what E is for'); assert.ok(r.ok, 'E held offers to steal: ' + J(r.rows)); assert.deepEqual(r.n, [r.n[0], r.n[0], r.n[0] - 1], 'all there, then one fewer'); assert.equal(r.bread, 1); assert.equal(r.coins, 0); assert.ok(r.gone && r.open, J(r)); assert.equal(r.night, r.n[2]); assert.equal(r.morning, r.n[0], 'full again in the morning');
 });
 
 test('what you buy leaves the counter; with the last one the card says it is sold out', T, async () => {
   const r = await ev(async () => { const S = __S, E = __E, R = realmstead, o = { n: [] }; S.fresh(); S.noon(); const { s, c } = S.stalls('baker')[0]; S.front(s, 1.75); S.pump(10); S.alone(); S.front(s, 1.75); const L = S.list(s), K = p => p.k === 'loaf' || p.k === 'long'; R.inv.coins = 400; R.inv.bread = 0; o.all = L.filter(K).length;
     S.look(s.x, s.y + 1.15, s.z); S.pump(10); S.tap('KeyE'); o.open = !document.getElementById('shop').hidden; const card = () => { const q = [...document.querySelectorAll('#shop .tc')].find(e => /Bread/.test(e.innerText)); return q ? q.innerText.replace(/\s+/g, ' ').trim() : ''; }; o.card = card();
-    for (let i = 0; i < 40 && !/Sold out/.test(card()); i++) { S.tap('Digit1'); o.n.push(S.drawn(L).filter(K).length); } o.last = card(); o.bread = R.inv.bread; o.coins = 400 - R.inv.coins; const b = R.inv.bread, m = R.inv.coins; S.tap('Digit1'); o.more = [R.inv.bread - b, R.inv.coins - m]; S.tap('KeyE'); o.other = S.drawn(L).length; return o; });
+    for (let i = 0; i < 40 && !/Sold out/.test(card()); i++) { S.tap('Digit1'); o.n.push(S.drawn(S.list(S.now(s))).filter(K).length); } o.last = card(); o.bread = R.inv.bread; o.coins = 400 - R.inv.coins; const b = R.inv.bread, m = R.inv.coins; S.tap('Digit1'); o.more = [R.inv.bread - b, R.inv.coins - m]; S.tap('KeyE'); o.other = S.drawn(S.list(S.now(s))).length; return o; });
   console.log(J(r)); assert.ok(r.open && r.all >= 8, J(r)); assert.deepEqual(r.n, Array.from({ length: r.all }, (_, i) => r.all - 1 - i), 'one fewer with each'); assert.equal(r.bread, r.all); assert.equal(r.coins, r.all * 3); assert.match(r.last, /Sold out/); assert.deepEqual(r.more, [0, 0], 'none to be had');
 });
 

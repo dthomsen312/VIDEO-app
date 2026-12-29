@@ -315,3 +315,4 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   both pages; levels are the owner's to buy; on its way home another player can take it; a hired horse is the one that stood at the inn; no horse, no pay).
 - The tycoon side: `tycoon.test.mjs` (18 checks, about a minute: what a card says a day gives is what a day gives; prices, hours, shifts, the restless chance and its parts, trouble and its cures, the feast with people at its tables, the
   market, both panels, saving and old saves, nothing through anything else, yards close together) and `online/tycoon.test.mjs` (5: a guest's investments, hours, trouble, hunger and feast, on both pages and in the host's save).
+- Caravans: `caravans.test.mjs` (2 checks, half a minute: 71 parties made round the world's roads, none of them on a mountain footpath or higher than the roads between towns go; no error in the page).

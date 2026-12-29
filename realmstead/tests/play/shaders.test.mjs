@@ -22,6 +22,11 @@ before(async () => {
   browser = await launch();
   const ctx = await browser.newContext({ viewport: { width: 320, height: 180 } });
   await ctx.addInitScript({ path: INIT });
+  await ctx.route(u => u.pathname === '/' || u.pathname === '/index.html', async route => {   // a way in to the game's own names
+    const resp = await route.fetch(); let body = await resp.text(); const at = body.lastIndexOf('requestAnimationFrame(frame);');
+    body = body.slice(0, at) + '\n;window.__E=s=>eval(s);\n' + body.slice(at);
+    await route.fulfill({ response: resp, body, headers: { ...resp.headers(), 'content-length': String(Buffer.byteLength(body)) } });
+  });
   page = await ctx.newPage();
   page.on('pageerror', e => errors.push(String(e && e.stack || e).slice(0, 400)));
   await page.goto(URL, { waitUntil: 'load', timeout: 180000 });
@@ -38,6 +43,14 @@ const USERS = `(old) => { const R = realmstead, P = R.renderer.properties, olds 
   R.scene.traverse(o => { for (const m of [].concat(o.material || [], o.customDepthMaterial || [])) { const pr = P.get(m).programs; if (!pr) continue;
     for (const g of pr.values()) if (out[g.id] && out[g.id].users.length < 2) out[g.id].users.push((o.isInstancedMesh ? 'instanced ' : o.isSprite ? 'sprite ' : '') + m.type + (m === o.customDepthMaterial ? ' (shadow)' : '') + ' on ' + (o.parent && o.parent.name || o.parent && o.parent.type || '?')); } });
   return Object.entries(out).map(([id, v]) => id + ' ' + v.name + ': ' + (v.users.join('; ') || 'no user left')); }`;
+
+// a garden bed is seldom near where one starts: on 29 December the first one near a town asked for a shadow shader in play, once in four runs
+test('what grows in garden beds is made ready behind the loading card, though none is near', { timeout: 60000 }, async () => {
+  const r = await page.evaluate(() => { const pr = realmstead.renderer.properties, B = __E('BEDD'), has = m => { const p = m && pr.get(m).programs; return p ? p.size : 0; };
+    return { look: has(B.mat), shade: has(B.dep), left: !!(B.wk && B.wk.parent) }; });
+  console.log(JSON.stringify(r));
+  assert.ok(r.look > 0, 'the plants\u2019 own look is ready'); assert.ok(r.shade > 0, 'and their shadow'); assert.equal(r.left, false, 'nothing is left standing in the world');
+});
 
 test('a shader made once is kept: a thing drawn again after all its kind were thrown away makes none', { timeout: 300000 }, async () => {
   const r = await page.evaluate(() => {

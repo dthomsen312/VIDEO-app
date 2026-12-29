@@ -2006,3 +2006,6 @@ of the code you are about to touch; add one for each new edits file.
   down and eats for a quarter of a day; you may sit too. *The market* with stalls sells what lies above a fixed stock (`TY_KEEP`) for coins. *Two panels* in the one card layout: a site's (E at the site: `openSite`, `renderSite`)
   and Work under K (`tyWork`). Online the host decides and guests ask (`net.req`: `site`, `hours`, `cure`); saved with the world, older saves load as they were. Also new for all: the fourth to sixth worker of any site has a
   place of their own (`workSpot`); before, every third stood in the same spot.
+- **edits191** (first slice: caravans keep to the roads; the owner, 29 December: "I don't want the caravans to go off mountain tops"). `spawnTraffic(h)` picked any way out of `trails` for a party of traders, travellers or a
+  treasure wagon, and 16 of seed 4242's 53 ways are footpaths up mountains (`r.mtn`, slopes up to 1.36, up to 201 m high): 48 of 71 parties went up one. Now only roads between towns are asked. The wagons themselves, their trips
+  from town to town and what they carry come with the rest of this file.

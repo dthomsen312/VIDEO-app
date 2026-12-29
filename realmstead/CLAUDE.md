@@ -81,6 +81,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
     timespeed, pasture, bakery, content, shops, nowait, tycoon; online pasture, content, shops, tycoon.
   - your own stable, your horses, what they do when left: stable, creatures, pasture, stations, inns; online stable, pasture.
   - what can be taken from shelves, stalls, homes: stock, goods, furniture, beds, shops; online stock.
+  - caravans, travellers on the roads, trade: caravans, trade, content, raiders, route; online content.
   - what E does, prompts, menus on the screen: aim, places, doors, stations, teach, nowait, ladder, shops.
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
   - fires, lamps, wells, barrels, hay, garden beds, horses and feet, caves' stone, counters and cards: logs, lamps, wells, beds, hooves, rocks, places; with them smoke, fire, yard, works, built, creatures, animalgeo, goods, tavern, inns, shops, ladder, teach.
