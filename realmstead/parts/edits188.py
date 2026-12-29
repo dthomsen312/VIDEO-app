@@ -114,3 +114,5 @@ r("add('gbed',L,0.15*h.w,D-1.305,PI,","add('gbed',L,bedX27(h),D-1.305,PI,"); r("
 r("const l=[], q=[], S=two&&stairOf(h), S2=stairOf2(h), run=(A,B)=>[(A+B)/2,Math.abs(A-B)/2];","const l=[], q=[], S=two&&stairOf(h), S2=stairOf2(h), run=(A,B)=>[(A+B)/2,Math.abs(A-B)/2]; if(GEN>=27&&RW&&L===1){ l.push([RW.z,0.2]); q.push([RW.z,0.2]); }")
 # (every fifth home in turn, for each citizen: in a town whose homes are a multiple of five that was the same fifth of them over and over)
 r("home=homes[(i*5)%homes.length], n=c.nodes","home=homes[(i*(homes.length%5?5:homes.length%7?7:11))%homes.length], n=c.nodes")
+# (a door has you step out of its way from where you stood a moment ago: come from afar in between, by a journey or waking at home, that was the place you had left, and it drew you back there)
+r("X.last=null; X.t=0; } X.t-=dt; if(X.t<=0||","X.last=null; X.t=0; } if(!((P.x-X.px)**2+(P.z-X.pz)**2<9)){ X.px=P.x; X.pz=P.z; } X.t-=dt; if(X.t<=0||")

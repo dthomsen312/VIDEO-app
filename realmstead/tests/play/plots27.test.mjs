@@ -207,4 +207,16 @@ test('by day soldiers drill on the training ground and people work the fields; b
   for (const o of r) { assert.ok(o.drill >= 3, o.town + ': ' + o.drill + ' soldiers at drill'); assert.ok(o.hits >= 20, o.town + ': ' + o.hits + ' strokes in two and a half minutes'); assert.ok(o.field >= 1, o.town + ': nobody in the fields'); assert.ok(o.dark > 0.55, 'it is night'); assert.equal(o.night, 0, o.town + ': ' + o.night + ' still out at night'); }
 });
 
+test('you stay where you have come to, though a door opens beside you there', { timeout: 600000 }, async () => {
+  // Carried from one town to another (a journey, waking at home), someone who came in just as a door near them swung open was drawn back to where
+  // they had been the moment before: a door has you step out of its way, and it reckoned from your last place, however far off that was.
+  await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, SEED);
+  for (let i = 0; i < 160; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden))) break; await new Promise(o => setTimeout(o, 250)); }
+  const r = await page.evaluate(() => { const T = __T27, R = realmstead, E = __E, P = R.player, out = [];
+    const L = R.cities.map(c => T.homes(c).find(h => !h.shop && !h.hall && !h.ostair)).filter(Boolean).slice(0, 5), go = (h, lz) => { const dx = E('houseDoor')(h).dx; P.x = h.x + dx * Math.cos(h.ry) + lz * Math.sin(h.ry); P.z = h.z - dx * Math.sin(h.ry) + lz * Math.cos(h.ry); P.y = h.y + 0.13; P.vx = P.vy = P.vz = 0; P.alive = true; P.hp = 100; };
+    for (let i = 1; i < L.length; i++) { const a = L[i - 1], h = L[i]; go(h, h.d / 2 - 1.0); __pump(4, 33); const d = E('doorsOf')(h)[0]; E('doorSet')(d, 1, true, 0); __pump(3, 33); go(a, 0); __pump(2, 33); go(h, h.d / 2 - 1.0); const x = P.x, z = P.z; let far = 0; for (let k = 0; k < 20; k++) { __pump(1, 33); far = Math.max(far, Math.hypot(P.x - x, P.z - z)); } out.push({ far: +far.toFixed(2), open: +d.a.toFixed(2), from: Math.round(Math.hypot(a.x - h.x, a.z - h.z)) }); }
+    return out; });
+  console.log(J(r)); assert.ok(r.length >= 3 && r.every(o => o.from > 100 && o.open > 0.2), 'doors that opened: ' + J(r)); assert.deepEqual(r.filter(o => o.far > 3), [], 'carried off by a door');
+});
+
 test('no errors', () => { assert.deepEqual(errors, []); });
