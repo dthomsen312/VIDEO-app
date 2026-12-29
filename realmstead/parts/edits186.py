@@ -47,3 +47,7 @@ r("  if(shFrame){ sun.target.position.set(focusX,0,focusZ);","  if(shFrame){ sun
 # a castle's stations: which way a seat looks, and the box of what one sees and touches (aim), turned out into the world
 r("y:t.y+(s.y||0),t,cell:s.cell,pdz:s.pdz}));","y:t.y+(s.y||0),t,cell:s.cell,pdz:s.pdz},s.kind==='seat'&&s.aim?{fy:t.y+s.y}:null,s.face===undefined?null:{face:s.face,two:s.two},s.aim?{aim:Object.assign({},s.aim,{x:t.x+s.aim.x,z:t.z+s.aim.z,y0:t.y+s.aim.y0,y1:t.y+s.aim.y1})}:null));")
 r("t.stations=kp.stations.map(s=>({kind:s.kind,","t.stations=kp.stations.map(s=>Object.assign({kind:s.kind,")
+# its materials made ready with the others, before play
+r("mesh(streetLampMat); inst(WIN_MAT);","mesh(streetLampMat); mesh(casMat); inst(casGlassMat); inst(WIN_MAT);")
+# the guide's words on castles
+upto("  <p>A great city's castle grows with its kingdom's rank.","stair down into the <b>dungeon</b> inside the terrace.</p>","  <p>A great city's castle grows with its kingdom's rank. Behind the gatehouse lies the <b>court</b>: stable, smithy, well and fountains. The <b>great stair</b> climbs to the <b>great hall</b>, where the ruler holds court under the galleries. Round it and over it lie the chapel, armoury, barracks, library, guest rooms and the royal <b>bedchamber</b>; below it the kitchen, the cellars, the <b>vault</b> and the <b>dungeon</b>. Every tower has its own stair, up to the <b>wall walks</b> and down again.</p>")

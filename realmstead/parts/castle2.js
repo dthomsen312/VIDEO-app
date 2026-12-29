@@ -42,7 +42,7 @@ function coilOne(e,ey,r){
 
 // ---- a round wall with doorways through it (a collider's rd) ----
 function roundHold(e,w,dx,dz){ const R=w.rd, er=e.r||0.4, d=Math.hypot(dx,dz)||1e-4; if(d>R.r+er||(d<R.ri-er&&!R.full)) return;
-  if(!R.full) for(const D of R.doors){ const a=dx*D.c+dz*D.s, q=dx*D.s-dz*D.c-D.off; if(a<=0||Math.abs(q)>=D.hw) continue; const m=D.hw-er; if(Math.abs(q)<=m) return;
+  if(!R.full) for(const D of R.doors){ if(D.dn!==undefined&&e.y!==undefined&&w.hi!==undefined&&e.y>w.hi-D.dn+1.0) continue; const a=dx*D.c+dz*D.s, q=dx*D.s-dz*D.c-D.off; if(a<=0||Math.abs(q)>=D.hw) continue; const m=D.hw-er; if(Math.abs(q)<=m) return;
     const sg=q>0?1:-1, k=D.off+sg*D.hw, ai=Math.sqrt(Math.max(0,R.ri*R.ri-k*k)), ao=Math.sqrt(Math.max(0,R.r*R.r-k*k)); let na=a, nq=sg*m;
     if(a<ai||a>ao){ const ea=a<ai?ai:ao, u=a-ea, v=q-sg*D.hw, l=Math.hypot(u,v)||1e-4; if(l>=er) return; na=ea+u/l*er; nq=sg*D.hw+v/l*er; }
     nq+=D.off; e.x=w.x+na*D.c+nq*D.s; e.z=w.z+na*D.s-nq*D.c; e.blockedBy=e.blockedBy||w; return; }
@@ -57,7 +57,7 @@ function castleHold(Q){
   const boxes=[], floors=[], ramps=[], S=CASW.slab, H=Q.H, th=Q.th, R=Q.rooms, lv=Q.lv, W=Q.W, G=Q.gate, U=v=>[...new Set(v.map(x=>Math.round(x*1e4)/1e4))].sort((a,b)=>a-b);
   const box=(x0,x1,z0,z1,lo,hi,o)=>{ if(x1-x0>0.01&&z1-z0>0.01) boxes.push(Object.assign({x:(x0+x1)/2,z:(z0+z1)/2,hx:(x1-x0)/2,hz:(z1-z0)/2,lo,hi},o)); }, floor=(x0,x1,z0,z1,y)=>{ if(x1-x0>0.01&&z1-z0>0.01) floors.push({x0,x1,z0,z1,y}); };
   // what is left of some rectangles when others are taken out of them, in as few pieces as will do
-  const left=(rects,voids,put)=>{ const X=U([...rects,...voids].flatMap(r=>[r.x0,r.x1])), Z=U([...rects,...voids].flatMap(r=>[r.z0,r.z1])), inn=(r,x,z)=>x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1, runs=[]; let open=[];
+  const left=(rects,voids,put)=>{ const E=[...rects,...voids,...voids.flatMap(v=>v.holes||[])], X=U(E.flatMap(r=>[r.x0,r.x1])), Z=U(E.flatMap(r=>[r.z0,r.z1])), inn=(r,x,z)=>x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1, runs=[]; let open=[];
     for(let j=0;j+1<Z.length;j++){ const z=(Z[j]+Z[j+1])/2, row=[]; let a=null; for(let i=0;i<X.length;i++){ const x=(X[i]+X[i+1])/2, on=i+1<X.length&&rects.some(r=>inn(r,x,z))&&!voids.some(v=>inn(v,x,z)&&!(v.holes&&v.holes.some(h=>inn(h,x,z)))); if(on&&a===null) a=X[i]; if(!on&&a!==null){ row.push([a,X[i]]); a=null; } }
       const next=[]; for(const [p,q] of row){ const o=open.find(o=>o.x0===p&&o.x1===q&&o.z1===Z[j]); if(o){ o.z1=Z[j+1]; next.push(o); } else { const n={x0:p,x1:q,z0:Z[j],z1:Z[j+1]}; runs.push(n); next.push(n); } } open=next; }
     for(const r of runs) put(r.x0,r.x1,r.z0,r.z1); };
@@ -89,7 +89,7 @@ function castleHold(Q){
   // where the walk is broad, behind the palace: a rail at its two ends, over the ground beside
   for(const q of [-1,1]) box(q>0?Q.X-0.3:-Q.X,q>0?Q.X:-Q.X+0.3,-wb+0.3,Q.Z0-0.02,W-0.3,W+1.0);
   // ---- the towers ----
-  for(const t of Q.towers){ const D=k=>t.doors.filter(d=>d.k===k).map(d=>({c:Math.cos(d.dir),s:Math.sin(d.dir),off:d.off,hw:d.w/2})), wall=(lo,hi,o)=>boxes.push({x:t.x,z:t.z,hx:t.r*0.7,hz:t.r*0.7,lo,hi,rd:Object.assign({ri:t.ri,r:t.r,doors:[]},o),br:t.r+1.2});
+  for(const t of Q.towers){ const D=k=>t.doors.filter(d=>d.k===k).map(d=>({c:Math.cos(d.dir),s:Math.sin(d.dir),off:d.off,hw:d.w/2,y:d.y})), wall=(lo,hi,o)=>boxes.push({x:t.x,z:t.z,hx:t.r*0.7,hz:t.r*0.7,lo,hi,rd:Object.assign({ri:t.ri,r:t.r,doors:[]},o,o&&o.doors?{doors:o.doors.map(d=>Object.assign(d,{dn:hi-d.y}))}:null),br:t.r+1.2});
     if(t.base>0) wall(undefined,lv(t.base)-S,{full:true});
     t.ks.forEach((k,i)=>{ const last=k===t.last, y0=lv(k), y1=last?t.h:lv(k+1), da=last?castleSpire(t,y1-y0):t.fd, ga=da-Math.min(2.5,(y1-y0)*0.52)/(y1-y0)*da; wall(k?lv(k)-S:undefined,last?t.h-0.3:y1-S,{doors:D(k)});
       const c={x:t.x,z:t.z,rot:0,hx:t.r*0.72,hz:t.r*0.72}, r0=t.ri-t.sw, fl=Object.assign({coil:2,r0,r1:t.ri,a0:t.fa,da,y0,y1,ga,gs:last?(t.ks[i-1]===undefined?2.6/(y1-y0)*da:t.gp):ga,deck:last},c); (t.fl||(t.fl={}))[k]=fl; ramps.push(fl);
@@ -98,7 +98,7 @@ function castleHold(Q){
       for(const d of t.doors) if(d.k===k){ const T2=R[d.to], p=passes.find(p=>p.d===d); if(p) floor(p.x0-0.05,p.x1+0.05,p.z0,p.z1,y0); else { const m=(t.ri+t.r)/2, cx=t.x+Math.cos(d.dir)*m+Math.sin(d.dir)*d.off, cz=t.z+Math.sin(d.dir)*m-Math.cos(d.dir)*d.off; ramps.push({x:cx,z:cz,rot:-d.dir,hx:t.tw/2+0.75,hz:d.w/2+0.05,y0,y1:d.to==='court'?0.12:y0}); } } });
     boxes.push({x:t.x,z:t.z,hx:t.r*0.7,hz:t.r*0.7,lo:t.h-0.3,hi:t.h+1.35,rd:{ri:t.r-0.1,r:t.r+0.24,doors:[]},br:t.r+1.2}); }
   // ---- floors ----
-  floor(-H,H,Q.TF,H,0.12); floor(-G.pw-0.1,G.pw+0.1,G.z0,G.z1,0.12); floor(-H,H,-H,Q.TF,Q.Y0);
+  floor(-H,H,Q.TF,H,0.12); floor(-G.pw-0.1,G.pw+0.1,G.z0,G.z1,0.12); left([{x0:-H,x1:H,z0:-H,z1:Q.TF}],[R.wellL,R.wellR],(a,b,c,d)=>floor(a,b,c,d,Q.Y0));
   for(const r of RL){ const gal=r.gal; if(r.well){ if(r.k===0||r.id==='wellC') floor(r.x0,r.x1,r.z0,r.z1,r.y0); continue; } left([r],r.holes,(x0,x1,z0,z1)=>floor(x0-0.05,x1+0.05,z0-0.05,z1+0.05,r.y0));
     if(gal) for(let k=2;k<=Q.nh;k++){ const y=lv(k); floor(r.x0-0.05,r.x0+gal,r.z0-0.05,r.z1+0.05,y); floor(r.x1-gal,r.x1+0.05,r.z0-0.05,r.z1+0.05,y); floor(r.x0,r.x1,r.z1-gal,r.z1+0.05,y);
       box(r.x0+gal-0.16,r.x0+gal,r.z0,r.z1-gal,y-0.35,y+1.05); box(r.x1-gal,r.x1-gal+0.16,r.z0,r.z1-gal,y-0.35,y+1.05); box(r.x0+gal-0.16,r.x1-gal+0.16,r.z1-gal,r.z1-gal+0.16,y-0.35,y+1.05); } }

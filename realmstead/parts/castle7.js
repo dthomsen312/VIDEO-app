@@ -18,7 +18,7 @@ function castleYard(Q){ if(Q.yard) return Q.yard; const b=Q.wk.b, T=Object.fromE
   // water: the well, and a fountain (two in a great court) beside the way
   const fz=big?(Q.SF+gz)/2:(Q.TF+z1)/2+0.6, fx=big?12.4:11.2; for(const s of big?[-1,1]:[1]){ const r=big?2.3:1.9; Y.founts.push({x:s*fx,z:fz,r}); post(s*fx,fz,r+0.55,0.86); } Y.well=big?{x:-b+Y.D+4.2,z:z0+2.2}:{x:-fx,z:fz}; post(Y.well.x,Y.well.z,1.12,1.0);
   for(const s of [-1,1]){ if(big) it('bench',s*fx,fz+4.3,0,[0.95,0.2,0.5]); it('banner',s*(w+0.9),Q.SF+0.9,0,[0.12,5]); if(big) it('banner',s*(w+0.9),gz-4.4,0,[0.12,5]); }
-  for(const q of Y.items) if(q.t==='bench') Y.st.push({kind:'seat',x:q.x,z:q.z,y:0,face:q.ry+Math.PI,two:true});
+  for(const q of Y.items) if(q.t==='bench') Y.st.push({kind:'seat',x:q.x,z:q.z,y:0.12,face:q.ry+Math.PI,two:true,aim:{x:q.x,z:q.z,y0:0.12,y1:0.62,hx:0.95,hz:0.22,ry:q.ry}});
   return Y; }
 // what flies: [x, foot, z, how long its pole, how big] ; the poles stand in the middle of the towers' tops
 function castleFlags(Q){ const s=Q.s, L=[]; for(const t of Q.towers) L.push([t.x,t.h,t.z,(t.id.length===2&&'FB'.includes(t.id[0])&&t.id!=='BK'?3.9:3.2)+s*0.8,t.id[0]==='F'||t.id==='BL'||t.id==='BR'?1.35+s*0.12:1.05+s*0.1]); for(const b of Q.blocks) if(b.turret) L.push([(b.x0+b.x1)/2,b.y1,(b.z0+b.z1)/2,3.6+s*0.6,1.15+s*0.1]); return L; }
