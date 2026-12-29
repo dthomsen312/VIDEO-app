@@ -44,7 +44,7 @@ const act = (p, re) => ev(p, src => { const a = __E('getActions')().find(a => ne
 const horse = (p, id) => ev(p, id => { const m = __E('mobs').find(m => m.id === id && !m.dead); if (!m) return null; const h = __E('horseRec')(m); return { owner: m.owner, l: h.l.join(''), s: h.s, i: h.i, in: __E('horseIn')(m), ridden: !!m.ridden, x: m.x, z: m.z, name: __E('horseName')(m) }; }, id);
 
 before(async () => {
-  srv = await startServer(8807); browser = await chromium.launch({ args: [...ARGS, '--disable-features=LocalNetworkAccessChecks'] });
+  srv = await startServer(+process.env.STABLE_PORT || 8807); browser = await chromium.launch({ args: [...ARGS, '--disable-features=LocalNetworkAccessChecks'] });
   A = await openDoor(srv.url, { uid: uA, name: 'Ann' });
   await playWithFriends(A); await inWorld(A);
   const W = await ev(A, () => new URLSearchParams(location.search).get('w'));
@@ -105,7 +105,8 @@ test("in its stall a friend's horse is safe; left behind it walks home, and ther
   await walkTo(B, { x: q.fx, z: q.fz }); await until(B, () => { const a = __E('getActions')().find(a => /Ride/.test(a.label)); return !!(a && a.ok); }, { timeout: 15000 }); await act(B, 'Ride'); await until(A, id => !!__E('mobs').find(m => m.id === id).ridden, { arg: HO, timeout: 15000 });
   await walkTo(B, far); await act(B, 'Dismount'); await until(A, id => !__E('mobs').find(m => m.id === id).ridden, { arg: HO, timeout: 15000 }); await walkTo(B, { x: far.x2, z: far.z2 }, 8);
   const h0 = await horse(A, HO); await until(A, ([id, x, z]) => { const m = __E('mobs').find(m => m.id === id); return Math.hypot(m.x - x, m.z - z) > 12; }, { arg: [HO, h0.x, h0.z], timeout: 150000 });
-  const h1 = await horse(A, HO); assert.ok(Math.hypot(h1.x - q.fx, h1.z - q.fz) < Math.hypot(h0.x - q.fx, h0.z - q.fz) + 4 && !h1.in, 'it is on its way home: ' + J([h0, h1]));
+  const h1 = await horse(A, HO), left = await ev(A, ([L, q]) => L.map(h => { const p = [[h.x, h.z]].concat(__E('armyPath')(h.x, h.z, q.fx, q.fz) || [], [[q.fx, q.fz]]); let l = 0; for (let i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return Math.round(l); }), [[h0, h1], q]);
+  assert.ok(left[1] < left[0] - 4 && !h1.in, 'it is on its way home (metres of road left when it was left, and 12 m later; a road may lead away from the stable first): ' + J([left, h0, h1]));
   // the host's player comes up to it and takes it
   let got = null; for (let k = 0; k < 40 && !got; k++) { const h = await horse(A, HO); await ev(A, h => { const R = realmstead, P = R.player; P.x = h.x + 1.4; P.z = h.z; P.y = R.groundAt(P.x, P.z); P.vx = P.vz = P.vy = 0; }, h); const a = await act(A, 'Take'); if (a && a.ok && await ev(A, () => !!realmstead.player.riding)) got = a; else await sleep(200); }
   assert.ok(got, 'the host’s player is offered to take it, and rides it'); const h2 = await horse(A, HO); assert.ok(h2.owner === uA && h2.l === '001001' && !h2.s, 'it is theirs now, with what it had learnt, and has no stall: ' + J(h2));

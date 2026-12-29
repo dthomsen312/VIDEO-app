@@ -31,6 +31,7 @@ const HANDS = () => {
   S.rich = () => { for (const k of ['wood', 'stone', 'iron', 'grain', 'fiber', 'planks', 'bricks', 'steel', 'coins', 'silver', 'gold']) if ((E('inv')[k] || 0) < 2000) R.give(k, 2000); };
   // a wild horse beside you, tamed by the action offered; you sit on it
   S.tame = (x, z) => { S.go(x, z); const m = E('spawnAnimal')('horse', x + 1.4, z); if ((E('inv').grain || 0) < 2) R.give('grain', 2); const a = S.act(/Tame/); if (a && a.ok) a.run(); return { m, a: a && { label: a.label, ok: a.ok !== false } }; };
+  S.fit = () => Object.assign(R.player, { hp: 100, food: 100, warm: 100 });   // (a long wait run through in a moment: nobody starves or freezes in it)
   S.off = () => { const a = S.act(/Dismount/); if (a) a.run(); };
   S.all = l => { const m = R.player.riding || S.h; l = l || []; E('HUP').forEach((k, i) => { E('horseRec')(m).l[i] = Math.min(k.max, l[i] || 0); }); E('horseFit')(m); return m; };
 };
@@ -198,18 +199,18 @@ test('left behind, a horse wanders off; taught, it walks home within half an hou
     E('HTHIEF').every = 1e12;   // (no thief by chance while its walk is measured)
     // a place 150 to 230 m from the stable that a horse can walk home from
     let A = null; for (let k = 0; k < 400 && !A; k++) { const a = k * 2.4, d = 150 + (k % 9) * 10, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (g(x, z) < 1 || R.slopeAt(x, z) > 0.35 || E('cityOf')(x, z, 12)) continue; const p = E('armyPath')(x, z, w.fx, w.fz); if (p && p.length > 1) A = { x, z }; } out.place = !!A; if (!A) return out;
-    const leave = n => { S.h = m; S.all([0, 0, 0, 0, 0, n]); if (P.riding) S.off(); S.go(A.x, A.z); m.x = A.x + 1; m.z = A.z; m.lv = null; E('mountHorse')(m); R.step(5, 1 / 30); S.off(); R.step(30, 1 / 30); out.stay = +dist(m, A).toFixed(1); out.k = [!!m.dead, m.lv && m.lv.k]; };
+    const leave = n => { S.h = m; S.all([0, 0, 0, 0, 0, n]); if (P.riding) S.off(); S.go(A.x, A.z); m.x = A.x + 1; m.z = A.z; m.lv = null; E('mountHorse')(m); R.step(5, 1 / 30); S.off(); if (P.riding) (out.stuck = out.stuck || []).push([n, P.alive, P.hp, E('getActions')().map(a => a.label)]); R.step(30, 1 / 30); out.stay = +dist(m, A).toFixed(1); out.k = [!!m.dead, m.lv && m.lv.k]; };
     const away = { x: A.x + (A.x - s.x) * 0.9, z: A.z + (A.z - s.z) * 0.9 };
     // no level: with you near it stays; you gone, it is somewhere else a few minutes later, and not at home
-    leave(0); R.step(900, 1 / 30); out.near0 = +dist(m, A).toFixed(1); S.go(away.x, away.z); for (let i = 0; i < 90; i++) R.step(60, 1 / 15); out.roam = +dist(m, A).toFixed(1); out.lost = +dist(m, w).toFixed(1);
+    leave(0); R.step(900, 1 / 30); out.near0 = +dist(m, A).toFixed(1); S.go(away.x, away.z); for (let i = 0; i < 90; i++) { S.fit(); R.step(60, 1 / 15); } out.roam = +dist(m, A).toFixed(1); out.lost = +dist(m, w).toFixed(1);
     // level 1: home, at a walk, in its own stall, in under half an hour
-    leave(1); S.go(away.x, away.z); let t = 0, fast = 0, x = m.x, z = m.z; const t0 = performance.now(); while (t < 1800 && !E('horseIn')(m) && performance.now() - t0 < 150000) { R.step(15, 1 / 15); t++; fast = Math.max(fast, dist(m, { x, z })); x = m.x; z = m.z; } out.home = [t, +dist(m, w).toFixed(2), +fast.toFixed(2), E('horseIn')(m), m.lv && m.lv.k, !!m.dead];
+    leave(1); S.go(away.x, away.z); let t = 0, fast = 0, x = m.x, z = m.z; const t0 = performance.now(); while (t < 1800 && !E('horseIn')(m) && performance.now() - t0 < 150000) { S.fit(); R.step(15, 1 / 15); t++; fast = Math.max(fast, dist(m, { x, z })); x = m.x; z = m.z; } out.home = [t, +dist(m, w).toFixed(2), +fast.toFixed(2), E('horseIn')(m), m.lv && m.lv.k, !!m.dead];
     // level 2: you walk 130 m; it is never far, and never on your heels
     leave(2); let worst = 0, least = 99; const dx = (s.x - A.x) / dist(s, A), dz = (s.z - A.z) / dist(s, A); for (let i = 0; i < 130; i++) { const X = P.x + dx * 1, Z = P.z + dz * 1; if (g(X, Z) > 0.4) S.go(X, Z); R.step(8, 1 / 30); if (i > 20) { worst = Math.max(worst, dist(m, P)); } } R.step(240, 1 / 30); out.by = [+worst.toFixed(1), +dist(m, P).toFixed(1)];
     // level 3: 120 m off, out of the saddle and gone from its side, it comes when called
     leave(3); m.lv = null; m.x = A.x; m.z = A.z; S.go(A.x + dx * 120, A.z + dz * 120); const c0 = dist(m, P); out.called = E('horseCall')(); let q = 0; while (q < 60 && dist(m, P) > 6) { R.step(30, 1 / 30); q++; } out.call = [+c0.toFixed(0), q, +dist(m, P).toFixed(1)]; leave(0); out.deaf = E('horseCall')(); return out; });
   assert.ok(r && r.place, 'a horse and a place to leave it: ' + J(r)); assert.ok(r.near0 < 9, 'with you near it stays where you got off: ' + r.near0); assert.ok(r.roam > 20 && r.lost > 25, 'untaught and left alone it wanders off: ' + J([r.roam, r.lost]));
-  assert.ok(r.home[3] && r.home[0] < 1800 && r.home[1] < 0.5, 'taught, it is back in its stall (seconds, off): ' + J(r.home)); assert.ok(r.home[2] < 5.5, 'it walks there, no faster than a trot: ' + r.home[2]);
+  assert.ok(r.home[3] && r.home[0] < 1800 && r.home[1] < 0.5, 'taught, it is back in its stall (seconds, off): ' + J([r.home, r.stuck])); assert.ok(r.home[2] < 5.5, 'it walks there, no faster than a trot: ' + r.home[2]);
   assert.ok(r.by[0] < 30 && r.by[1] < 18, 'it stays near you as you walk (farthest, at the end): ' + J(r.by)); assert.ok(r.called && r.call[2] <= 6 && r.call[1] < 45, 'it comes when called (from, seconds, to): ' + J(r.call)); assert.equal(r.deaf, false, 'an untaught horse does not hear you');
 });
 

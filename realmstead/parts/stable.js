@@ -41,6 +41,7 @@ BUILT.stable=(s,K,g)=>{
   K.beam([x0-0.12,F+0.05,z0+0.02],[x1+0.12,F+0.05,z0+0.02],0.17,0.1,c); for(const u of [x0,x1]) K.beam([u,F+0.05,z0+0.1],[u,F+0.05,z1-0.08],0.17,0.1,c,'az');
   // walls of upright boards behind and at the sides, rails behind them; a window over each box's back
   const up=(px,pz,y0,y1,wx,wz,k)=>K.timber(k%5===2?'#7d6f5e':k%7===3?'#96866f':old).stick([px,y0,pz],[px,y1,pz],wx,wz,k), run=(L,f)=>{ const m=Math.round(L/0.236), e=L/m; for(let i=0;i<m;i++) f(-L/2+(i+0.5)*e,e-0.012,i); }, W0=hi+1.52, W1=hi+2.12, wins=A.x.slice(0,n);
+  K.lamp(-0.55,z1+0.09,H-3.0);
   run(w+0.26,(t,e,i)=>{ const x=xm+t, k=i*5&63, win=wins.some(u=>Math.abs(x-u)<0.42+e/2); if(!win) up(x,z0-0.114,F-0.02,H-0.05-(i*7%5)*0.006,e,0.034,k); else { up(x,z0-0.114,F-0.02,W0,e,0.034,k); up(x,z0-0.114,W1,H-0.05-(i*7%5)*0.006,e,0.034,k); } });
   for(const u of wins){ for(const y of [W0-0.01,W1+0.01]) K.beam([u-0.56,y,z0-0.10],[u+0.56,y,z0-0.10],0.115,0.075,c); for(const e of [-1,1]) K.beam([u+e*0.465,W0+0.03,z0-0.10],[u+e*0.465,W1-0.03,z0-0.10],0.075,0.10,c,'az'); K.beam([u,W0+0.03,z0-0.10],[u,W1-0.03,z0-0.10],0.045,0.05,c,'az'); }
   for(const e of [-1,1]){ const u=e<0?x0:x1; run(d+0.2,(t,b,i)=>up(u+e*0.114,zm+t,F-0.02,H-0.12-(i*3%4)*0.007,0.034,b,i*5+20+e&63)); }
@@ -77,7 +78,7 @@ BUILT.stable=(s,K,g)=>{
     K.thing(); K.P(0,CGEO.fbox,'#2a2d2e',ax,T,hz+0.012,0,0,1.06,0.64,0.018); for(const e of [-1,1]){ K.beam([ax-0.58,T+e*0.345,hz+0.012],[ax+0.58,T+e*0.345,hz+0.012],0.044,0.06,BWOOD.dark); K.beam([ax+e*0.555,T-0.315,hz+0.012],[ax+e*0.555,T+0.315,hz+0.012],0.06,0.044,BWOOD.dark,'az'); K.iron([ax+e*0.4,T+0.37,hz],[ax+e*0.4,H-0.4,hz-0.03],0.012,0.012,'az'); }
     s._slate=[ax,T,hz+0.0275]; { const p=K.W(ax,hz); s.desk={x:p[0],z:p[1],y0:s.y+T-0.38,y1:s.y+T+0.38,hx:0.6,hz:0.05,ry:s.ry||0}; }
     K.goods(ax,z0+0.5,0,[['chest',0,0,0,0.9],['lid',0,0,0,0.9],['sack',-0.78,0.02,0.4,1],['sack',-0.66,0.42,1.3,0.92],['bucket',0.72,0.06,0.2,1]]); K.col(ax-0.1,z0+0.52,0.86,0.28,0,undefined,G(ax,z0+0.5)+0.6);
-    K.thing(); K.P(2,YD.fork(),YC.elm,br-0.39,G(br-0.39,-0.72)-0.02,-0.78,QT,0.17); K.lamp(-0.55,z1+0.09,H-3.0); }
+    K.thing(); K.P(2,YD.fork(),YC.elm,br-0.39,G(br-0.39,-0.72)-0.02,-0.78,QT,0.17); }
   // before it: a trough, a rail to tie a horse to, a stone to mount from; hay beside it while the third box is not built
   K.yard('trough',-3.0,3.75,0.04); K.col(-3.0,3.75,1.02,0.38,0,undefined,G(-3,3.75)+0.62);
   { const a=[2.45,4.05], b=[4.55,4.05], ya=G(a[0],a[1]), yb=G(b[0],b[1]); K.thing(); K.log([a[0],ya-0.4,a[1]],[a[0],ya+1.04,a[1]],0.072); K.log([b[0],yb-0.4,b[1]],[b[0],yb+1.04,b[1]],0.072); K.log([a[0]-0.2,ya+0.95,a[1]],[b[0]+0.2,yb+0.95,b[1]],0.048,BWOOD.pale); K.col(3.5,4.05,1.2,0.09,0,undefined,Math.max(ya,yb)+1.05); }
@@ -96,10 +97,10 @@ function stableBars(s,to){ const g=to||s.group; if(!g||!s._bars) return; const n
 // the names on the boxes and the board in the tack bay, painted on one picture: each box's horse, and on the slate how much it has learnt, a stroke of chalk a level
 const SLATE_W=1024, SLATE_H=512;
 function stableSigns(s,to){ const g=to||s.group; if(!g||!s._box) return; const n=stalls(s), L=[]; for(let i=0;i<n;i++){ const m=stallOwner(s,i); L.push(m?[horseName(m),horseRec(m).l.reduce((a,b)=>a+b,0)]:null); } const k=JSON.stringify(L); if(k===s._sig&&s._sm&&s._sm.parent===g) return; s._sig=k;
-  if(!s._sc){ const c=s._sc=document.createElement('canvas'); c.width=SLATE_W; c.height=SLATE_H; const t=s._st=new THREE.CanvasTexture(c); t.anisotropy=4; s._smat=new THREE.MeshLambertMaterial({map:t,transparent:true,depthWrite:false}); }
+  if(!s._sc){ const c=s._sc=document.createElement('canvas'); c.width=SLATE_W; c.height=SLATE_H; const t=s._st=new THREE.CanvasTexture(c); t.anisotropy=4; s._smat=new THREE.MeshLambertMaterial({map:t,transparent:true,depthWrite:false}); s._smat.color.setRGB(2,2,2); }   // (chalk reads in the shade of the bay; the gold on the fronts, in the sun, is painted half as bright)
   const c=s._sc.getContext('2d'); c.clearRect(0,0,SLATE_W,SLATE_H); c.textBaseline='middle';
-  L.forEach((e,i)=>{ if(!e) return; c.textAlign='center'; c.font='600 58px Georgia'; c.fillStyle='rgba(20,12,6,.75)'; c.fillText(e[0],802,86+i*170,400); c.fillStyle='#e3c98d'; c.fillText(e[0],800,83+i*170,400);
-    c.textAlign='left'; c.font='italic 44px Georgia'; c.fillStyle='rgba(232,229,220,.88)'; c.fillText(e[0],34,62+i*100,300); c.strokeStyle='rgba(232,229,220,.8)'; c.lineWidth=3.2; c.lineCap='round';
+  L.forEach((e,i)=>{ if(!e) return; c.textAlign='center'; c.font='600 58px Georgia'; c.fillStyle='rgba(20,12,6,.75)'; c.fillText(e[0],802,86+i*170,400); c.fillStyle='#716446'; c.fillText(e[0],800,83+i*170,400);
+    c.textAlign='left'; c.font='italic 700 52px Georgia'; c.fillStyle='#f4f1e8'; c.fillText(e[0],34,62+i*100,300); c.strokeStyle='#f4f1e8'; c.lineWidth=5; c.lineCap='round';
     for(let j=0;j<e[1];j++){ const x=330+Math.floor(j/5)*52+(j%5)*9, y=62+i*100; c.beginPath(); if(j%5===4){ c.moveTo(x-40,y+12); c.lineTo(x+2,y-12); } else { c.moveTo(x+(j*7%3)-1,y-17); c.lineTo(x-(j*5%3)+1,y+17); } c.stroke(); } });
   s._st.needsUpdate=true; if(s._sm){ if(s._sm.parent) s._sm.parent.remove(s._sm); s._sm.geometry.dispose(); }
   const V=[], N=[], U=[], I=[], quad=(x,y,z,w,h,u0,v0,u1,v1)=>{ const b=V.length/3; for(const [a,e] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ V.push(x+a*w/2,y+e*h/2,z); N.push(0,0,1); U.push(a<0?u0:u1,e<0?v0:v1); } I.push(b,b+1,b+2,b,b+2,b+3); };
