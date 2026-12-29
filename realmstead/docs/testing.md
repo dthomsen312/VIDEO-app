@@ -66,6 +66,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   with one job's pay and the limit by step; the till fills with the day, stops when full, E empties it; stock at twice its worth; three
   sizes, the third pays at dawn, sold at seven tenths; shut by war or a dead fire, a shop built over paid back; customers come and pay;
   the look of each size, gone when far; points, the page's cards, the plate; saved and loaded, nonsense left out; the path's three goals),
+  `square.test.mjs` (the stands of a town's square and its stalls, 10 tests, about 20 seconds: worked parts and no plain shape, a count of triangles; no two faces in one plane, goods that neither float nor cut; from no side does one look through
+  the back of a face; no bench, stall or well reaches into a stand; what one sees holds one and nothing
+  else does; one walks up to each and stops; people's ways, whole walks and strolls go round them and no place is cut off; a grown town keeps their bumps once; a stall's cloth sags, its posts reach the ground; what a square costs),
   `warroom.test.mjs` (the War Room, 23 tests, all but the last sharing one world: in the build menu after the barracks, refused before a
   barracks and a Town Square and a second time, its table top apart; E at the table opens the war table and leaving draws
   the map on the table; a target, marks, limits and the draft kept; sent at peace it sets out from its muster before the

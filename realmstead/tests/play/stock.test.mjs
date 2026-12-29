@@ -75,6 +75,13 @@ test('a loaf stolen off a stall is gone from it, for all to see, until the stall
   console.log(J(r)); assert.ok(r.line, 'the stall is what E is for'); assert.ok(r.ok, 'E held offers to steal: ' + J(r.rows)); assert.deepEqual(r.n, [r.n[0], r.n[0], r.n[0] - 1], 'all there, then one fewer'); assert.equal(r.bread, 1); assert.equal(r.coins, 0); assert.ok(r.gone && r.open, J(r)); assert.equal(r.night, r.n[2]); assert.equal(r.morning, r.n[0], 'full again in the morning');
 });
 
+test('what lies on the square’s trading post can be stolen too, and is gone from it until morning', T, async () => {
+  const r = await ev(async () => { const S = __S, E = __E, R = realmstead, o = {}; S.fresh(); S.noon(); const c = R.cities.find(c => c.t && c.t.fac && E('townSpots')(c).some(s => s.kind === 'market')), s = E('townSpots')(c).find(s => s.kind === 'market'), stand = () => { const x = s.x + Math.sin(s.face) * 1.5, z = s.z + Math.cos(s.face) * 1.5; S.put(x, R.floorAt(x, s.y + 1, z), z); }; stand(); S.pump(40); S.alone(); stand();
+    const L = E('stkSet')(s, E('squareSet')), g0 = JSON.stringify(R.inv), here = () => E('stkSet')(s, E('squareSet')).filter(p => !p.off).length, n0 = here(), p = L.find(p => p.k === 'apple' && !L.some(q => E('stkOver')(q, p))) || L.find(p => p.k === 'jug'); o.k = p.k; S.look(...S.at(s, p)); S.pump(10); o.line = S.line(); const h = await S.hold(/^Steal/); o.rows = h.L; o.ok = h.ok; S.pump(2); o.less = n0 - here(); o.shown = S.drawn(L).includes(p); o.got = JSON.stringify(R.inv) !== g0; o.n = n0;
+    S.day(Math.floor(R.time) + 1.05); stand(); S.pump(2); o.morning = here(); S.fresh(); return o; });
+  console.log(J(r)); assert.ok(/^E /.test(r.line) && r.ok, 'E held offers to steal: ' + J(r)); assert.ok(r.less === 1 && r.got && !r.shown, J(r)); assert.equal(r.morning, r.n, 'full again in the morning');
+});
+
 test('what you buy leaves the counter; with the last one the card says it is sold out', T, async () => {
   const r = await ev(async () => { const S = __S, E = __E, R = realmstead, o = { n: [] }; S.fresh(); S.noon(); const { s, c } = S.stalls('baker')[0]; S.front(s, 1.75); S.pump(10); S.alone(); S.front(s, 1.75); const L = S.list(s), K = p => p.k === 'loaf' || p.k === 'long'; R.inv.coins = 400; R.inv.bread = 0; o.all = L.filter(K).length;
     S.look(s.x, s.y + 1.15, s.z); S.pump(10); S.tap('KeyE'); o.open = !document.getElementById('shop').hidden; const card = () => { const q = [...document.querySelectorAll('#shop .tc')].find(e => /Bread/.test(e.innerText)); return q ? q.innerText.replace(/\s+/g, ' ').trim() : ''; }; o.card = card();
