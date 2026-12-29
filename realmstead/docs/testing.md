@@ -321,3 +321,7 @@ with mouse events, gigabytes of them while a check keeps the page busy (found 29
 - The castle: `castle.test.mjs` with `castlehelp.mjs` (9 checks, about 2 minutes 20: a body flooded through the game's own collision from the gate reaches every room, tower floor, roof and wall walk of the smallest and the largest
   castle and can come back from everywhere; two ways to most rooms and widths; the player walks it with the keys, gate to throne, up a tower and down, along the wall, to the roof and the cellars; a drawn floor under foot and room for
   the head at every place; all doors by hand, away from you; ruler, guards, feast, prisoners, siege; place and size of all five makes, a world from before keeps its own; a save made in the old castle; only what one sees is drawn).
+- The wagons: `wagons.test.mjs` (11 checks, under a minute: the ways between all towns keep to roads for carts, end at the markets and hold no turn a wagon cannot take; nobody sees a party appear; wheels on the ground, rolling,
+  the team at its distance; no corner in a wall in any town; more goods, more wagons, and what they carry is seen; a driver on the bench who climbs down and runs; what a robbed one gives, which one, how long it stands; it holds
+  you; your own after a load, faster, tougher, stronger; the three lines bought at a town's stable go with the next one sent), `online/wagons.test.mjs` (3: a friend sees the same train with its drivers; gets the goods of the one
+  they stop and both see it stand empty; what they bought goes with their trade, never more than there is).

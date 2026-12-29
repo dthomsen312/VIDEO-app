@@ -47,3 +47,4 @@ r("function tradeHost(F,give,get,hire,mk,uid,fac){","function tradeHost(F,give,g
 r("sendCaravan(F.id,cap,mk,inbound,{player:uid});","sendCaravan(F.id,cap,mk,inbound,{player:uid},lv);")
 r("sendCaravan(fac,mk,cap,outbound,{fac:F.id});","sendCaravan(fac,mk,cap,outbound,{fac:F.id},lv);")
 r("tradeHost(T,d.give||{},d.get||{},!!d.hire,S(d.mk),uid,fac); return; }","tradeHost(T,d.give||{},d.get||{},!!d.hire,S(d.mk),uid,fac,d.lv); return; }")
+r("function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.now(); try{ pilePrep(); }catch(e){ console.error(e); }","function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.now(); try{ pilePrep(); wagWarm(); }catch(e){ console.error(e); }")
