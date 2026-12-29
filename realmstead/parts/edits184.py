@@ -46,3 +46,7 @@ r("{ float id=hid<-0.5?-hid:floor(hid+0.001); vRm=vec4(0.0);","float rmIn=wall.w
 r("vec2 dl=wp.xz-A.xy; float up=step(0.5,hid), r=wp.y-B.z,","vec2 dl=wp.xz-A.xy; if(wall.w>0.02&&wall.w<0.045&&dot((modelMatrix*vec4(objectNormal,0.0)).xz,dl)<0.0) rmIn=1.0; float up=step(0.5,hid), r=wp.y-B.z,")
 r("vRn=roomLamp(A,B,C,f,wp); } } }`);","vRn=roomLamp(A,B,C,f,wp); } } }`).replace('#include <worldpos_vertex>','#include <worldpos_vertex>\\n#ifdef USE_SHADOWMAP\\nworldPosition.xyz-=uSunD*0.42*rmIn;\\n#endif');")
 r("uLampC:WINS.lamp,uWinNear:WINS.near});\n  sh.vertexShader='uniform highp sampler2D tRoom;\\n","uLampC:WINS.lamp,uWinNear:WINS.near,uSunD:TEXU.uSunD});\n  sh.vertexShader='uniform highp sampler2D tRoom;\\nuniform vec3 uSunD;\\n")
+
+# 9. the candles of a room (edits176) light its roof too: their light ended 2.95 m over the floor, and drew a line across the gables at night. uLmpN.x is now how high it goes, 0 without any
+r("p.y<uLmpN.y+2.95","p.y<uLmpN.y+uLmpN.x")
+r("U.n.value.set(L.length?1:0,","U.n.value.set(L.length?(l===(h.fl||1)-1&&roofIn(h)?12:2.95):0,")

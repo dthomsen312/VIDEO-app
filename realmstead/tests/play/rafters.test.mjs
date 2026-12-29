@@ -141,6 +141,17 @@ test('a jump ends under the roof: higher than the walls between the beams, no hi
   assert.ok(r.roof < r.under - 0.1, 'the eyes stay under the roof: ' + r.roof + ' under ' + r.under);
 });
 
+test('the candles of a room light its roof too, up to the ridge; under a floor they light nothing above it', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(() => { const R = realmstead, P = R.player, E = __E, M = E('typeof LMP==="undefined"?null:LMP'); if (!M) return null; const out = [], glsl = E('LAMP_GLSL'); R.setTime(0.7); R.weather.type = 'clear';
+    const lit = (h, l) => { const y = h.y + [0.13, 3, 5.8][l], q = E('rotL')(h.x, h.z, h.ry, 0.4, h.d / 2 - 1.5); Object.assign(P, { x: q[0], z: q[1], y, vx: 0, vy: 0, vz: 0, peakY: y, lpx: undefined, hp: 100, food: 100, sit: null }); __pump(12, 33); E('lampRoom')(performance.now()); const n = M.U.n.value; return n.x > 0.5 ? n.y - h.y + (/p\.y<uLmpN\.y\+uLmpN\.x/.test(glsl) ? n.x : 2.95) : 0; };
+    const L = R.cities.flatMap(c => c.houses.filter(h => h.kind === 'house' && !h.shop && !h.hall && E('homeFurn')(h).some(p => p.k === 'candle' && !p.L)));
+    for (const h of L.filter(h => h.fl === 1).slice(0, 4)) { const o = __RF.of(h); out.push(['open', __RF.name(h), +lit(h, 0).toFixed(2), +(o.top + E('roofOf')(h).Y(0, 0)).toFixed(2)]); }
+    for (const h of L.filter(h => h.fl === 2).slice(0, 3)) out.push(['below', __RF.name(h), +lit(h, 0).toFixed(2), 3.1]);
+    R.setTime(0.25); return out; });
+  console.log('# how high the light of a room goes, and its ridge or the floor above', J(r)); assert.ok(r, 'the lamps are not there'); assert.ok(r.length >= 6);
+  for (const [k, n, up, to] of r) { assert.ok(up > 0, 'no light in ' + n); assert.ok(k === 'open' ? up >= to : up <= to, k + ' ' + n + ': light up to ' + up + ', against ' + to); }
+});
+
 test('it is all part of the roof: it folds away with it, and is drawn only from near', { timeout: 600000 }, async () => {
   const r = await page.evaluate(() => { const bad = [], T = []; let n = 0; const tri = g => (g.index ? g.index.count : g.attributes.position.count) / 3; for (const h of __RF.some(2)) { const o = __RF.of(h); if (!__RF.open(o)) continue; n++; const HR = h.hid + (h.fl > 1 ? 0.25 : 0); let k = 0;
       for (const p of o.parts) { const g = p.g; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox.clone().applyMatrix4(p.m); if (b.max.y < o.top + 0.3 || b.min.y < o.top - 0.2 || Math.abs(b.min.x) > o.W + 0.3 || Math.abs(b.max.x) > o.W + 0.3 || Math.abs(b.min.z) > o.D + 0.3 || Math.abs(b.max.z) > o.D + 0.3) continue; if (Math.abs((p.hid || 0) - HR) > 1e-6) bad.push([__RF.name(h), 'stays when the roof folds', p.c]); if (g.userData.shell && g.userData.near) k += tri(g); }
