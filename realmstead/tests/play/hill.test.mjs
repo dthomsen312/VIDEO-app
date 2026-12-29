@@ -71,7 +71,7 @@ const survey = seed => page.evaluate(([seed, FLAT]) => {
     t.steepNodes = c.nodes.filter(n => slope(n.x, n.z) > 0.5).map(n => [Math.round(n.x), Math.round(n.z), +slope(n.x, n.z).toFixed(2)]);
     // a yard piece that stands flat sits on its ground, neither buried at one end nor standing off it at the other
     t.tilted = [];
-    for (const o of c.outsk || []) { const f = FLAT[o.t]; if (!f) continue; let a = 1e9, b = -1e9;
+    for (const o of c.outsk || []) { const f = FLAT[o.t]; if (!f || o.fd) continue; let a = 1e9, b = -1e9;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const [x, z] = L(o, o.ry, sx * f[0], sz * f[1]); const v = G(x, z); a = Math.min(a, v); b = Math.max(b, v); }
       if (b - a > 0.3) t.tilted.push([o.t, Math.round(o.x), Math.round(o.z), +(b - a).toFixed(2)]); }
     out.towns.push(t);

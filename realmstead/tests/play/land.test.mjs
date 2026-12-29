@@ -53,7 +53,7 @@ test('a new world\'s wild land is mostly walkable, without needles or spikes, an
   const M = []; for (const s of SEEDS) M.push(await measure(s));
   console.log(JSON.stringify(M));
   for (const m of M) {
-    assert.equal(m.gen, 26, 'seed ' + m.seed);
+    assert.equal(m.gen, 27, 'seed ' + m.seed);
     assert.ok(m.land > 30000, 'seed ' + m.seed + ': too little land to judge (' + m.land + ')');
     assert.ok(m.steep < 0.15, 'seed ' + m.seed + ': ' + (m.steep * 100).toFixed(1) + '% of the wild land too steep to walk');
     assert.ok(m.cliff < 0.07, 'seed ' + m.seed + ': ' + (m.cliff * 100).toFixed(1) + '% of it cliff');

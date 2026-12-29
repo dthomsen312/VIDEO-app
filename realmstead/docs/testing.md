@@ -66,7 +66,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   with one job's pay and the limit by step; the till fills with the day, stops when full, E empties it; stock at twice its worth; three
   sizes, the third pays at dawn, sold at seven tenths; shut by war or a dead fire, a shop built over paid back; customers come and pay;
   the look of each size, gone when far; points, the page's cards, the plate; saved and loaded, nonsense left out; the path's three goals),
-  `warroom.test.mjs` (the War Room, 22 tests, all but the last sharing one world: in the build menu after the barracks, refused before a
+  `warroom.test.mjs` (the War Room, 23 tests, all but the last sharing one world: in the build menu after the barracks, refused before a
   barracks and a Town Square and a second time, its table top apart; E at the table opens the war table and leaving draws
   the map on the table; a target, marks, limits and the draft kept; sent at peace it sets out from its muster before the
   door, walks its marks and declares the war at the town's edge; on your word armies wait at their marks, still about a
@@ -83,7 +83,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   in sight going out by your gate toward a target straight out from it take up the rest of their way at the end of the
   way to the gate, not standing there a second, and walk on 60 m past the wall; an army sent from the
   table while you stand at it: none of its men in the hall, 150 m off
-  within 200 s through your town and by its gate, and none of them left at the hall; an army in sight whose way runs
+  within 200 s through your town and by its gate, and none of them left at the hall; sent, they gather on open ground
+  (halls tried all over one's land: no wall, house or building in their ranks or between them and the hall); an army in sight whose way runs
   through a realm's wall where it starts (the town and the way across it chosen so) makes for the gate, takes up the rest
   of its way beyond it and goes on into the town (within the town's radius of its centre) within 4 minutes; and, last, in
   a world of its own made as a player makes it (seed 4242, in a browser of its own), an army sent from a War Room with
@@ -321,7 +322,10 @@ with mouse events, gigabytes of them while a check keeps the page busy (found 29
 - The castle: `castle.test.mjs` with `castlehelp.mjs` (9 checks, about 2 minutes 20: a body flooded through the game's own collision from the gate reaches every room, tower floor, roof and wall walk of the smallest and the largest
   castle and can come back from everywhere; two ways to most rooms and widths; the player walks it with the keys, gate to throne, up a tower and down, along the wall, to the roof and the cellars; a drawn floor under foot and room for
   the head at every place; all doors by hand, away from you; ruler, guards, feast, prisoners, siege; place and size of all five makes, a world from before keeps its own; a save made in the old castle; only what one sees is drawn).
-- The wagons: `wagons.test.mjs` (11 checks, under a minute: the ways between all towns keep to roads for carts, end at the markets and hold no turn a wagon cannot take; nobody sees a party appear; wheels on the ground, rolling,
+- What a ruler makes of a castle: `castleuse.test.mjs` (8 checks, about 2 minutes: signs, uses, prices, what each gives, kept, a town that grows leaves it), `castlevault.test.mjs` (7, about 2 minutes 40: chests, door, guards, pay, the thief by night and before your eyes, a castle that changes hands);
+  `finds.test.mjs` (6, about 2 minutes: twelve works, where the wild ones lie, taken once, won by deeds, shown at home, kept); with friends `tests/online/castle.test.mjs` (6, 2 minutes).
+- The wagons: `wagons.test.mjs` (13 checks, about a minute: the ways between all towns keep to roads for carts, end at the markets and hold no turn a wagon cannot take; nobody sees a party appear; wheels on the ground, rolling,
   the team at its distance; no corner in a wall in any town; more goods, more wagons, and what they carry is seen; a driver on the bench who climbs down and runs; what a robbed one gives, which one, how long it stands; it holds
-  you; your own after a load, faster, tougher, stronger; the three lines bought at a town's stable go with the next one sent), `online/wagons.test.mjs` (3: a friend sees the same train with its drivers; gets the goods of the one
+  you; your own after a load, faster, tougher, stronger; the three lines bought at a town's stable go with the next one sent; a treasure train with a rare find, seen on its crate, whose it is once robbed, on no second wagon; each make's lantern by night and none by day), `online/wagons.test.mjs` (3: a friend sees the same train with its drivers; gets the goods of the one
   they stop and both see it stand empty; what they bought goes with their trade, never more than there is).
+- Larger homes and the land inside the walls: `plots27.test.mjs` (a saved world of version 26 stands unmoved, piece by piece; in a new one towns keep places, walls, gates and streets; floor sizes and long houses; nothing stands in anything else, on a street, in a gateway or by the wall; doors 2.1 m, upper rooms 2.7 m; windows and furniture of wide homes; bare land counted in 7 m squares; training ground, stable and paddock fenced with a way in; no loose horses; soldiers at drill and people in the fields by day, home by night; no door draws you back to where you came from; whoever walks in a town is held by the same boxes though their places are kept as plain numbers). About 1 minute.

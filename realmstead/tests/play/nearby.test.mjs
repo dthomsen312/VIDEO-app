@@ -136,14 +136,14 @@ test('the ground you dig shows the hole in the frame it is made', { timeout: 200
   assert.equal(r.frames, 1, 'it shows at once: ' + JSON.stringify(r));
 });
 
-test("a realm's wagon coming by, its flag up, makes no shader", { timeout: 120000 }, async () => {
+test("a realm's wagon coming by, its load on it, makes no shader", { timeout: 120000 }, async () => {
   const r = await page.evaluate(async () => {
     const R = realmstead, P = R.player, F = R.factions.filter(f => f.id !== 'outlaws'), x = R.spawn.x, z = R.spawn.z; let prog = 0, n = 0, seen = 0;
     __put(x, z, 0); for (let i = 0; i < 40; i++) { __one(false); if (i % 10 === 0) await __rest(); }
     for (const [i, size] of ['cart', 'wagon', 'strong'].entries()) { const X = x - 5 + i * 5, Z = z + 16; __E('spawnCaravan')(F[i % F.length].id, [[X, Z], [X, Z + 40]], 0, { grain: 4 }, null, { size, escorts: 0 }); n++; }
-    for (let i = 0; i < 6; i++) { __put(x, z, 0); prog += __one(true).prog; await __rest(); }
-    R.scene.traverse(o => { if (o.geometry === __E('G').flag && o.parent) seen++; });
+    for (let i = 0; i < 40; i++) { __put(x, z, 0); prog += __one(true).prog; await __rest(); }
+    for (const m of R.mobs) if (m.kind === 'caravan' && m.rig.wag && m.rig.wag.on && m.rig.wag.g.visible && (m.size === 'strong' || m.rig.wag.load.length)) seen++;
     return { prog, n, seen }; });
   console.log(JSON.stringify(r));
-  assert.ok(r.n === 3 && r.seen >= 3, 'wagons with flags to look at: ' + JSON.stringify(r)); assert.equal(r.prog, 0, 'a shader was made as it came by');
+  assert.ok(r.n === 3 && r.seen >= 3, 'wagons with their loads to look at: ' + JSON.stringify(r)); assert.equal(r.prog, 0, 'a shader was made as it came by');
 });

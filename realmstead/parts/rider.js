@@ -3,6 +3,9 @@
 // Its body and arms are kept, its legs worked out anew (gaitMake) for a stride of `PRUN` metres; and everyone's soles, which stood 2 to 5 cm in the ground, are on it.
 // A rider sits in the saddle with bent knees, the feet in the stirrups and the hands at the reins (`Ride_Loop`, `Ride_Shot`: the stroke of a rider)
 const PRUN=3.6;
+// (a jog, at what a guard beside a wagon goes: longer on the ground, the feet carried lower, a step of a metre and a bit)
+const PJOG=2.4;
+GAIT.jog={o:[0,0.5],d:[0.36,0.36],h:[0.27,0.27],f:[0.85,0.85],r:[0.8,0.8],c:[-0.07,-0.07],k:1,b:0.018,n:2,p:0,N:24};
 GAIT.run={o:[0,0.5],d:[0.25,0.25],h:[0.5,0.5],f:[1.15,1.15],r:[0.95,0.95],c:[-0.13,-0.13],k:1,b:0.014,n:2,p:0,N:24};
 function pplBones(){ const B=PEOPLE.bodies.ranger_m||PEOPLE.bodies[Object.keys(PEOPLE.bodies)[0]], q0=B.rest.map(r=>r.slice(3,7)), t0=B.rest.map(r=>r.slice(0,3)), rt=B.idx.root, pv=B.idx.pelvis, rq=q0[rt]; q0[pv]=gMul(rq,q0[pv]); t0[pv]=gRot(rq,t0[pv]); q0[rt]=[0,0,0,1]; const W0=gFK(B.par,q0,t0), id=n=>B.idx[n];
   const L=['_l','_r'].map(s=>{ const c=[id('thigh'+s),id('calf'+s)], f=id('foot'+s), b=id('ball'+s), E=W0.p[f], P=c.map(i=>W0.p[i]); return {f:0,s,c,ft:[f],sh:-1,own:true,E,toe:[E[0],-0.0245,W0.p[b][2]+0.02],heel:[E[0],-0.0245,E[2]-0.06],P,x:E[0],v:[gSub(P[1],P[0]),gSub(E,P[1])],sd:1,bl:b}; });
@@ -12,11 +15,12 @@ function pplRead(G,c){ const K={}; for(const t of c.tracks){ const k=t.name.last
   return {d:c.duration,at:(b,k,u,round)=>{ const t=K[b*2+k]; if(!t) return null; const dim=k?3:4, n=t.values.length/dim, x=n===1?0:(round?gFr(u):Math.min(1,Math.max(0,u)))*(n-1), i=Math.min(Math.max(0,n-2),Math.floor(x)), f=x-i, v=t.values, a=Array.from(v.subarray(i*dim,i*dim+dim)), e=n===1?a:Array.from(v.subarray(i*dim+dim,i*dim+dim*2)); const r=k?a.map((y,j)=>y+(e[j]-y)*f):gNl(a,e,f); return b===G.pv?(k?gRot(G.rq,r):gMul(G.rq,r)):r; }}; }
 function pplWrite(G,nm,d,N,tr,root){ const iq=gInv(G.rq), T=root?[root]:[]; for(const [b,k,v0] of tr){ if(b===G.rt) continue; const dim=k?3:4, n=v0.length/dim, v=new Float32Array(v0), t=new Float32Array(n); for(let i=0;i<n;i++){ t[i]=i/N*d; if(b===G.pv){ const a=Array.from(v0.subarray(i*dim,i*dim+dim)); v.set(k?gRot(iq,a):gMul(iq,a),i*dim); } } const s=G.N[b]+(k?'.position':'.quaternion'); T.push(k?new THREE.VectorKeyframeTrack(s,t,v):new THREE.QuaternionKeyframeTrack(s,t,v)); } return new THREE.AnimationClip(nm,d,T); }
 function pplPose(G,A,u){ const q=G.q0.map((r,b)=>A.at(b,0,u,true)||r), t=G.t0.map((r,b)=>A.at(b,1,u,true)||r); return {q,t,W:gFK(G.par,q,t)}; }
-function pplRun(){ const C=PEOPLE.clips, c=C.Sprint_Loop; if(!c) return; const G=PEOPLE.G||(PEOPLE.G=pplBones()), A=pplRead(G,c), S=48, f=G.L[1].ft[0], y=[], z=[]; for(let i=0;i<S;i++){ const p=pplPose(G,A,i/S).W.p[f]; y.push(p[1]); z.push(p[2]); }
+function pplRun(){ PEOPLE.run=pplStride('Sprint_Loop','run',PRUN); PEOPLE.jog=pplStride('Jog_Fwd_Loop','jog',PJOG); }
+function pplStride(nm,gt,lam){ const C=PEOPLE.clips, c=C[nm]; if(!c) return null; const G=PEOPLE.G||(PEOPLE.G=pplBones()), A=pplRead(G,c), S=48, f=G.L[1].ft[0], y=[], z=[]; for(let i=0;i<S;i++){ const p=pplPose(G,A,i/S).W.p[f]; y.push(p[1]); z.push(p[2]); }
   const lo=Math.min(...y), hi=Math.max(...y); let cs=0, sn=0; for(let i=0;i<S;i++){ const w=z[(i+1)%S]<z[i]-1e-4?Math.max(0,1-(y[i]-lo)/(0.3*(hi-lo))):0; cs+=w*Math.cos(i/S*6.28318); sn+=w*Math.sin(i/S*6.28318); } A.mid=gFr(Math.atan2(sn,cs)/6.28318);
   // (the toes stay flat while the heel comes up off them)
-  const g=gaitMake(G,A,'run',PRUN/0.92,{toes:(q,W,l,F)=>{ if(F.on) q[l.bl]=gMul(gInv(W.q[l.ft[0]]),gMul(gRx(Math.max(0,F.p-1.1)),G.W0.q[l.bl])); }}); C.Sprint_Loop=pplWrite(G,'Sprint_Loop',1,g.N,g.tr,c.tracks.find(t=>t.name==='root.quaternion')); PEOPLE.run=g; }
-function pplSoles(){ const C=PEOPLE.clips; for(const n in C){ if(/Sitting|Swim|Climb|Death|Jump|Sprint|Ride/.test(n)) continue; const t=C[n].tracks.find(t=>t.name==='pelvis.position'); if(t&&!t._up){ t._up=1; for(let i=2;i<t.values.length;i+=3) t.values[i]+=0.0217; } } }
+  const g=gaitMake(G,A,gt,lam/0.92,{toes:(q,W,l,F)=>{ if(F.on) q[l.bl]=gMul(gInv(W.q[l.ft[0]]),gMul(gRx(Math.max(0,F.p-1.1)),G.W0.q[l.bl])); }}); C[nm]=pplWrite(G,nm,1,g.N,g.tr,c.tracks.find(t=>t.name==='root.quaternion')); return g; }
+function pplSoles(){ const C=PEOPLE.clips; for(const n in C){ if(/Sitting|Swim|Climb|Death|Jump|Sprint|Jog|Ride/.test(n)) continue; const t=C[n].tracks.find(t=>t.name==='pelvis.position'); if(t&&!t._up){ t._up=1; for(let i=2;i<t.values.length;i+=3) t.values[i]+=0.0217; } } }
 const gCr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], gUn=v=>{ const l=Math.hypot(...v)||1; return v.map(x=>x/l); }, gDo=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 // the turn that takes one pair of ways (along a bone, across its hinge) to another
 function gPair(d,n){ const y=gUn(d), k=gDo(n,y), x=gUn(n.map((v,i)=>v-y[i]*k)), z=gCr(x,y), m=new THREE.Matrix4(); m.set(x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,0,0,0,1); const q=new THREE.Quaternion().setFromRotationMatrix(m); return [q.x,q.y,q.z,q.w]; }

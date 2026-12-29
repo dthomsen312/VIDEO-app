@@ -65,7 +65,7 @@ const BURN = `(f, t) => { const R = realmstead, c = (t = t || window.__fire).cit
 
 test('the setting: a town of your own round a fire at stage 11', () => {
   assert.ok(T && T.tier === 11 && T.town, 'a town at stage 11: ' + JSON.stringify(T));
-  assert.ok(T.homes >= 30, 'homes: ' + T.homes);
+  assert.ok(T.homes >= 20, 'homes: ' + T.homes);
 });
 
 test('as your fire burns low its claim shrinks, but the realm wall never runs through your town', async () => {

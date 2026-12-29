@@ -22,6 +22,7 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `town23.js` towns: streets, plots, yards, walking points. `roads23.js` where towns stand, roads, routes for carts and armies.
 - `river24.js` river towns: where a town may stand astride a river, its channel, and the plan of its quays, bridge and water gates. `river2.js` their stonework, grates, landings, posts and chains, and the fitting of them to the town.
 - `hill25.js` hillside villages: where a village may stand on a slope, its ground, and the level pads cut for its homes.
+- `fields.js` the land inside a town's walls (worlds since version 27): `hold27` (training ground, stable: with the plan), `land27` (fields, orchards, hay, greens: once the homes stand), `c.l27`, `plot27` (a home's size), `work27`, `drillers27`, `steedStep27`. `long.js` wide homes: `wide27`, `spread27`, `stock27`.
 - `walls.js` a town's walls and gates and the great wall round a realm. `towers.js` its towers: rooms, ladders, decks, flags and cloths, and climbing them. `caves23.js` caves. `dry.js` where water is: under the sea's level only where the land was made low or a way leads from there. `theft.js` home chests, witnesses, guards. `beast.js` animals. `pouch.js` the pouch you drop when you die.
 - `doors.js` every door: its leaves, how they hang and swing (away from whoever opens them), who opens them, how they hold you, their hours. `hold.js` stones and logs hold you by the shape you see.
 - `tavern.js` a town's tavern of two floors: its plan, bar, stair and rooms; how everyone sits; the keeper; a room for the night. `inns.js` the inns along the roads: such a tavern with its stable, yard and people.
@@ -41,8 +42,9 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `stock.js` what is taken from shelves, stalls and homes is gone till it is laid out again; stumps, bare bushes (`STK`, `stkSee`, `STK_LOOT`, `STK_SALE`). `stable.js` your own stable, its page, your horses' levels and armour, what a
   horse does when you leave it, horse thieves (`STAB`, `HUP`, `horseRec`, `horseMind`, `horseDress`). `tycoon.js`, `tycoon2.js` investing in work sites and their people: hours, restlessness, feasts, the market (`TY`, `tyK`, `tyDay`, `tyRisk`, `openSite`; `docs/tycoon.md`).
 - `caravan.js` the wagons on the roads: their shapes (`WAGN`, `WAGG`, `wgBody`), what they carry, the ways between the towns (`WAG.trips`, `wagLineG`), driving (`caravanAI`), robbing, your own ones' levels (`wagLv`, `KIT.wg*`).
-- `castle.js` … `castle7.js` the castle as one building (worlds since version 23): `castle.js` its plan `castlePlan(H,style)` (`t.plan`; a room by its id, `Q.rooms.R0b` the vault), `castle2.js` what holds you, stations, `castleRoomAt`, `castleMade`,
+- `castle.js` … `castle9.js` the castle as one building (worlds since version 23): `castle.js` its plan `castlePlan(H,style)` (`t.plan`; a room by its id, `Q.rooms.R0b` the vault), `castle2.js` what holds you, stations, `castleRoomAt`, `castleMade`,
   `castle3.js` the outside, `castle4.js` the rooms (`CASR`), `castle5.js` drawing, light, doors (`castleTick`), `castle6.js` furniture (`castleLay`), `castle7.js` the court and the flags.
+  `castle8.js`, `castle9.js` what its ruler makes of it: a use for each room (`CASV`, `casFit`), the vault, kept by its fire (`KEEP`). `finds.js` the twelve rare finds (`FINDS`, `findGive`, `FDEED`), shown in castles, six of them met on treasure wagons too.
 - `online.js` the connection to a world on the site. `server/` the Worker (`src/index.js`) and the world (`src/world.js`).
   The frames between page and server are listed under Task 1 in the plan (Interfaces).
 
@@ -54,9 +56,9 @@ through `net.req` → `hostReq`. The world is saved in the Durable Object as `wo
 
 ## Rules to keep
 - `GEN` is the world version. Anything that changes how land is generated must only apply from a new version
-  (now 26), so saved and shared worlds load exactly as they were. Saves write `v`.
+  (now 27), so saved and shared worlds load exactly as they were. Saves write `v`.
   `tests/play/river.test.mjs` loads a saved version-23 world, `tests/play/hill.test.mjs` a saved version-24 world and
-  `tests/play/land.test.mjs` a saved version-25 world (`tests/play/fixtures/`), and each checks nothing moved.
+  `tests/play/land.test.mjs` a saved version-25 world, `tests/play/plots27.test.mjs` a saved version-26 world (`tests/play/fixtures/`), and each checks nothing moved.
   Things in and by homes are worked out again from code, not saved: give a new one's collider the fittings mark (`fx`,
   a 7th entry in `houseWalls`), or those checks count it as a moved town.
 - A world is made only from its seed. Towns save their gate angles (`an`); everything else about them is worked out
@@ -88,9 +90,10 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - what E does, prompts, menus on the screen: aim, places, doors, stations, teach, nowait, ladder, shops.
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
   - fires, lamps, wells, barrels, hay, garden beds, horses and feet, caves' stone, counters and cards: logs, lamps, wells, beds, hooves, rocks, places; with them smoke, fire, yard, works, built, creatures, animalgeo, goods, tavern, inns, shops, ladder, teach.
-  - the castle: castle (2 to 3 minutes), towers, gates, guards, garrison, conquest, siegeladder, level, cuts, aim, nearby.
+  - the castle: castle (2 to 3 minutes), castleuse, castlevault, finds, towers, gates, guards, garrison, conquest, siegeladder, level, cuts, aim, nearby.
   - towns, houses, walls, gates: houses, doors, tavern (also: who sits where), inns (route), furniture, goods, windows, yard, cuts (no two things through each other), level (no two faces in one plane), nearby, rafters (roofs from inside), realm, gates, grow, start, route, wallroad; towers (ladders, decks, flags), quays and river (a river's stonework, about 8 minutes the two), greatwall, walljob and wallcull for the walls; online towns.
-  - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
+  - homes' sizes, the land inside the walls: plots27, houses, furniture, beds, hill, realm, townfolk, wagons.
+  - land, roads, rivers, a new world version: plots27, land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging, water and what lies or grows on the ground: boulders, dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
   - people and what they carry: helmets (soldiers' helms in their land's colour, what of a garrison shows), figures, arms, hands, folk, crowd, unseen, peoplegear, peoplelod, peopleshadow, instances, guards; appear, townfolk and peoplegeo alone.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
@@ -99,7 +102,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - teaching, menus, the path: teach, ladder, nowait, solo, stations; `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,
-  `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `doors`, `stock`, `stable`, `tycoon`, `wagons`).
+  `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `doors`, `stock`, `stable`, `tycoon`, `wagons`, `castle`).
 - Server alone: `cd server && npm test`. The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.
 

@@ -418,8 +418,8 @@ test('militia: inside your walls your villagers strike an enemy soldier within 2
   const r = await ev(() => {
     const R = realmstead, P = R.player, C = __E('colony'), K = C.court, t = __mine(), G = __F(__AI[1]);
     const beyond = __E('beyondWalls'), snap = __facs(), dipl = __dipl(), mood0 = K.mood, P0 = { x: P.x, z: P.z }, made = [], out = {};
-    // inside: open ground of yours 10 to 40 m from the fire; outside: dry ground 15 to 45 m past the claim's edge, no town
-    const inside = __lot(t.x, t.z, 10, 40);
+    // inside: open ground of yours between the fire and its wall (92 m off; since world version 27 homes and gardens fill the first 70 m); outside: dry ground 15 to 45 m past the claim's edge, no town
+    const inside = __lot(t.x, t.z, 10, 88);
     let outside = null;
     for (let d = t.r + 15; d <= t.r + 45 && !outside; d += 6) for (let a = 0; a < 6.28 && !outside; a += 0.2) { const x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d;
       if (R.groundAt(x, z) > 0.8 && R.groundAt(x + 3, z) > 0.8 && __E('slopeAt')(x, z) < 0.5 && !R.cityOf(x, z, 10) && beyond(P.fac, x, z) && beyond(P.fac, x + 3, z) && !__E('mobs').some(m => !m.dead && Math.hypot(m.x - x, m.z - z) < 25)) outside = { x, z }; }
@@ -674,7 +674,7 @@ test('the Realm tab shows Contentment and its seven parts, Pay only while unpaid
 test('militia with several foes inside the walls: never more than four of your villagers under arms against one foe', { timeout: 180000 }, async () => {
   const r = await ev(() => {
     const R = realmstead, P = R.player, K = __E('colony').court, t = __mine(), G = __F(__AI[1]), snap = __facs(), dipl = __dipl(), mood0 = K.mood, out = {};
-    const at = __lot(t.x, t.z, 10, 40); if (!at) return { at };
+    const at = __lot(t.x, t.z, 10, 88); if (!at) return { at };
     const vs = __folk(P.fac, at.x, at.z, 24, 3), es = [0, 1, 2].map(i => { const e = R.spawnUnit('soldier', G.id, at.x + 2 + i * 1.5, at.z + (i - 1) * 2); e.maxHp = e.hp = 400; return e; });
     let worst = 0, frames = 0;
     try {
@@ -736,7 +736,7 @@ test('militia spare a bound captive and a soldier who yielded; a village, which 
     try {
       __peace(P.fac); R.setWar(G.id, P.fac, true, true); G.md = 80; G.up = 0; __midday(); K.mood = 70; __E('outlawFac')();
       // inside your walls: an outlaw bound as a captive, and an enemy soldier who yielded, each among four villagers of yours
-      const at = __lot(t.x, t.z, 10, 40); if (!at) return { at };
+      const at = __lot(t.x, t.z, 10, 88); if (!at) return { at };
       const spare = (who, x, z) => { const vs = __folk(P.fac, x, z, 4, 1.5); made.push(...vs, who); const hp0 = who.hp; let armed = 0;
         for (let i = 0; i < 90; i++) { __put(x - 35, z); __play(1); who.vx = who.vz = 0; armed = Math.max(armed, vs.filter(v => !v.dead && v.armed === true).length); }
         return { armed, hurt: +(hp0 - who.hp).toFixed(1), dead: !!who.dead }; };

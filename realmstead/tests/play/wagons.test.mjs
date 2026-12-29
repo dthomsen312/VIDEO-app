@@ -78,7 +78,7 @@ test('through the towns no wagon touches a wall, and the wagons of a train keep 
 });
 
 test('the more it carries the more wagons there are, and one sees what lies in them', T, async () => {
-  const r = await page.evaluate(() => { const E = __E, o = []; for (const c of [{ grain: 5 }, { grain: 12 }, { flour: 20, iron: 10 }, { planks: 24, stone: 24 }, { coal: 200 }]) { const L = W.train(c), sum = L.reduce((a, m) => a + Object.values(m.cargo).reduce((x, y) => x + y, 0), 0); o.push([Object.values(c).reduce((a, b) => a + b, 0), L.length, sum, L.map(m => { const w = m.rig.wag; return w && w.load ? Math.round(w.load.reduce((a, q) => a + q.top, 0) / w.load.length * 100) / 100 : 0; })]); } return o; });
+  const r = await page.evaluate(() => { const E = __E, o = []; for (const c of [{ grain: 5 }, { grain: 12 }, { flour: 20, iron: 10 }, { planks: 24, stone: 24 }, { coal: 200 }]) { const L = W.train(c), sum = L.reduce((a, m) => a + Object.values(m.cargo).reduce((x, y) => x + y, 0), 0); o.push([Object.values(c).reduce((a, b) => a + b, 0), L.length, sum, L.map(m => { const w = m.rig.wag; const l = w && w.load ? w.load.filter(q => q.top) : []; return l.length ? Math.round(l.reduce((a, q) => a + q.top, 0) / l.length * 100) / 100 : 0; })]); } return o; });   // (its lantern is no load)
   assert.deepEqual(r.map(q => q[1]).slice(0, 4), [1, 1, 3, 4], 'goods, wagons: ' + J(r)); assert.ok(r[4][1] <= 5, 'never an endless train: ' + J(r[4])); for (const q of r) { assert.equal(q[0], q[2], 'nothing lost in the loading: ' + J(q)); assert.ok(q[3].every(h => h > 0.95), 'goods seen in each: ' + J(q)); }
 });
 
@@ -113,6 +113,26 @@ test('where a town keeps its horses you buy your caravans’ speed, armour and s
     Object.assign(E('inv'), { coins: 900, iron: 90, steel: 60, planks: 200, wood: 200 }); E("myStep=function(){ return {i:6,pts:200}; }"); o.step = E('myStep')().i; for (let k = 0; k < 12; k++) { const b = page().find(b => !b.disabled); if (!b) break; b.click(); } o.lv = E('wagLv')(); o.last = page().length; E('hideOverlay')('town');
     const F = E('factions').find(f => !f.fallen && f.id !== P.fac && E('capitalOf')(f.id)); F.stock = Object.assign(F.stock || {}, { iron: 40 }); E('caravanQueue').length = 0; const mk = { x: own().x + 6, z: own().z + 6, id: 0 }; E('tradeHost')(F, { coins: 5 }, { iron: 12 }, false, mk, E('MY_ID'), P.fac, E('wagLv')()); for (let i = 0; i < 900 && !W.all().length; i++) { E('processRoads')(20); E('processCaravans')(50); } const m = W.all()[0]; o.sent = m && { lv: m.lv, hp: m.maxHp, to: m.dest && m.dest.player === E('MY_ID'), iron: m.cargo.iron }; W.wipe(); return o; });
   assert.ok(r.own, 'a realm of your own: ' + J(r)); assert.ok(r.shut, 'shut till you have a market: ' + J(r)); assert.equal(r.first.length, 3, 'three lines: ' + J(r)); assert.deepEqual(r.lv, [3, 3, 3], 'all three to the top: ' + J(r)); assert.equal(r.last, 0, 'nothing more to buy: ' + J(r)); assert.ok(r.sent && r.sent.to && r.sent.iron === 12 && r.sent.hp === 330, 'the next caravan to you has them: ' + J(r)); assert.deepEqual(r.sent.lv, [3, 3, 3]);
+});
+
+test('now and then a treasure train carries one of the world’s rare finds, in the open, under more guards; who robs that wagon has it, and it is on no other', T, async () => {
+  const r = await page.evaluate(async () => { const E = __E, R = realmstead, o = {}; const K = E('KEEP'), had = Object.assign({}, K.got); for (const k of E('WFINDS')) if (k !== 'lion') K.got[k] = [1, '', 'x']; delete K.got.lion; o.free = E('wagFree')();
+    const T = W.train([{ gold: 6 }, { coins: 30 }, { silver: 9 }], { x: { size: 'strong', escorts: 15, odd: { size: 'wagon', find: 'lion' } } }), m = T[1]; o.sizes = T.map(q => q.size); o.find = T.map(q => q.find || 0); o.taken = E('wagFree')(); o.guards = R.mobs.filter(q => q.role === 'escort' && !q.dead).length;
+    for (let i = 0; i < 400 && !(E('FIN').ready && m.rig.wag && m.rig.wag.load.some(q => q.fk)); i++) { __pump(1, 33); W.fit(); await new Promise(r => setTimeout(r, 15)); } const w = m.rig.wag, q = w && w.load.find(q => q.fk);
+    if (q) { const b = new (R.scene.children[0].position.constructor)(); w.g.updateMatrixWorld(true); q.geometry.computeBoundingBox(); const B = q.geometry.boundingBox.clone().applyMatrix4(q.matrix); o.box = [B.min.x, B.max.x, B.min.y, B.max.y, B.min.z, B.max.z].map(v => +v.toFixed(2)); o.shown = q.visible; } o.crate = w && w.load.length;
+    // friends are told of it
+    o.told = E('encMob')(m).slice(-1)[0]; const c0 = E('inv').coins || 0; E('hurtMob')(m, 9999, true); if (!m.dead) E('killMob')(m, true); o.got = !!K.got.lion; o.mine = E('findsMine')().includes('lion'); o.coins = (E('inv').coins || 0) - c0; o.none = E('wagFree')(); for (const k in K.got) delete K.got[k]; Object.assign(K.got, had); W.wipe(); return o; });
+  assert.equal(r.free, 'lion'); assert.deepEqual(r.sizes, ['strong', 'wagon', 'strong']); assert.deepEqual(r.find, [0, 'lion', 0]); assert.equal(r.taken, null, 'on no second wagon'); assert.ok(r.guards >= 15, r.guards + ' guards');
+  assert.ok(r.box && r.shown, 'seen on the wagon: ' + J(r)); assert.ok(r.box[2] > 1.3 && r.box[3] > 1.75 && r.box[0] > -0.45 && r.box[1] < 0.45 && r.box[4] > -0.3 && r.box[5] < 1, 'it stands on its crate in the middle of the bed: ' + J(r.box)); assert.equal(Array.isArray(r.told) && r.told[3], 'lion', 'friends are told: ' + J(r.told)); assert.ok(r.got && r.mine && r.coins >= 30 && r.none === null, 'robbed, it is yours: ' + J(r));
+});
+
+test('by night a wagon’s lantern burns: light on the road round it, a flame and a glow; by day none', T, async () => {
+  const r = await page.evaluate(async () => { const E = __E, R = realmstead, o = {}, U = E('LMP').U, S = E('WLSP'), look = () => ({ n: U.n.value.x, own: U.own.value.map(v => [v.x, v.y, v.z, v.w].map(q => +q.toFixed(2))), sprites: S.M.visible ? S.g.instanceCount : 0 });
+    for (const [k, size, cargo] of [['wagon', 'wagon', { grain: 12 }], ['bare', 'wagon', { wood: 12 }], ['cart', 'cart', { milk: 3 }], ['strong', 'strong', [{ gold: 4 }]]]) { W.noon(); const T = W.train(cargo, { x: { size } }), m = T[0]; for (let i = 0; i < 60; i++) { __pump(1, 33); W.fit(); } const day = look(); R.setTime(Math.floor(R.time) + 0.7); for (let i = 0; i < 20; i++) { __pump(1, 33); W.fit(); } const w = m.rig.wag, n = look(), l = n.own[0], g = w.g.position;
+      o[k] = { day, night: [n.n, n.sprites], far: +Math.hypot(l[0] - g.x, l[2] - g.z).toFixed(2), up: +(l[1] - g.y).toFixed(2), w: l[3], piece: w.load.some(q => q.isInstancedMesh && q.geometry === E('furnGeo')('lantern')) }; }
+    W.wipe(); W.noon(); __pump(2, 33); o.gone = look(); return o; });
+  for (const k of ['wagon', 'bare', 'cart', 'strong']) { const q = r[k]; assert.ok(q.day.n > -0.5 && !q.day.sprites, k + ' by day: ' + J(q)); assert.ok(q.night[0] === -1 && q.night[1] >= 2, k + ' by night: ' + J(q)); assert.ok(q.w > 3 && q.far > 0.5 && q.far < 2.2 && q.up > 1.2 && q.up < 2.2 && q.piece, k + ' its lantern hangs on it: ' + J(q)); }
+  assert.ok(r.gone.n > -0.5 && !r.gone.sprites, 'none without a wagon');
 });
 
 test('nothing broke on the way', T, () => { assert.deepEqual(errors, []); });

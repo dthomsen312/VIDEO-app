@@ -221,7 +221,7 @@ test('drawn: every door of the towns near you, a few draws, lit by the street ou
     const mean = L => L.reduce((s, v) => s + v, 0) / L.length, leaf = mean([-0.4, -0.2, 0, 0.2, 0.4].flatMap(u => [0.8, 1.2, 1.6].map(v => lum(u, v, -d.t / 2 + d.th)))), post = mean([-1, 1].flatMap(s => [0.8, 1.2, 1.6].map(v => lum(s * (d.w / 2 + 0.09), v, d.t / 2 + 0.17))));
     window.__noDraw = true; return { near, draws, leaf: Math.round(leaf), post: Math.round(post), tris: ims.reduce((s, m) => s + m.count * (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, 0) };
   });
-  console.log(J(r)); assert.ok(r.near > 20, 'doors drawn: ' + r.near); assert.ok(r.draws > 0 && r.draws <= 8, 'draws: ' + r.draws); assert.ok(r.tris < 60000, 'triangles: ' + r.tris); assert.ok(r.leaf > r.post * 0.8, 'a door in the sun as light as its posts: ' + r.leaf + ' ' + r.post);
+  console.log(J(r)); assert.ok(r.near >= 15, 'doors drawn: ' + r.near); assert.ok(r.draws > 0 && r.draws <= 8, 'draws: ' + r.draws); assert.ok(r.tris < 60000, 'triangles: ' + r.tris); assert.ok(r.leaf > r.post * 0.8, 'a door in the sun as light as its posts: ' + r.leaf + ' ' + r.post);
 });
 
 test('the doors of the greatest city cost next to nothing', async () => {

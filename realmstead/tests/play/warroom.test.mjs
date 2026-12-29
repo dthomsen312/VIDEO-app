@@ -215,6 +215,30 @@ test('the War Room: in the build menu after the barracks, gated by a barracks an
   assert.deepEqual(errors, []);
 });
 
+// (in worlds since version 27 your own buildings stand in the ring between your town's wall and your realm's: troops that gathered on
+// the town's wall had half their ranks behind it, and those walked round by a gate or got lost among the gardens)
+test('troops sent from a War Room gather on open ground: no wall, house or building in their ranks or between them and the hall', { timeout: 120000 }, async () => {
+  const r = await ev(() => {
+    const R = realmstead, me = R.player.fac, t = __mine(), muster = __fn('wrMuster'), hit = __fn('colsHit'), wallOn = __fn('wallOn'), out = { rooms: 0, bad: 0, far: 0, worst: [] };
+    const free = (x, z, r) => { if (R.groundAt(x, z) <= 0.6 || R.structs.some(o => Math.hypot(o.x - x, o.z - z) < r + 3)) return false; for (let k = 0; k < 12; k++) for (const q of [0.5, 1]) if (hit(x + Math.cos(k * 0.5236) * r * q, z + Math.sin(k * 0.5236) * r * q, 0.4)) return false; return !hit(x, z, 0.4) && !wallOn(x, z, x, z, me, r); };
+    for (let a = 0; a < 40; a++) for (let d = 30; d < 90; d += 4) {
+      const x = t.x + Math.cos(a * 0.157) * d, z = t.z + Math.sin(a * 0.157) * d; if (!free(x, z, 6)) continue;
+      const s = { id: -1, type: 'warroom', fac: me, x, z, ry: (a % 4) * Math.PI / 2, inner: { hx: 4.33, hz: 3.18, ox: 0, oz: 0 } }, p = muster(s); out.rooms++;
+      let n = 0; for (let k = 0; k < 8; k++) for (const q of [2.5, 4.6]) if (hit(p.x + Math.cos(k * 0.785) * q, p.z + Math.sin(k * 0.785) * q, 0.4)) n++;
+      let w = 0; for (let k = 0; k <= 20; k++) if (hit(x + (p.x - x) * k / 20, z + (p.z - z) * k / 20, 0.4)) w++;
+      if (wallOn(x, z, p.x, p.z, me)) w++; if (R.structs.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 6.9)) n++;
+      if (n > 2 || w) { out.bad++; if (out.worst.length < 6) out.worst.push([Math.round(x - t.x), Math.round(z - t.z), Math.round(p.x - t.x), Math.round(p.z - t.z), n, w]); }
+      if (Math.hypot(p.x - x, p.z - z) > 13) out.far++;
+    }
+    return out;
+  });
+  console.log('gathering:', J(r));
+  assert.ok(r.rooms >= 60, 'free places for a War Room on your land: ' + J(r));
+  assert.ok(r.bad <= r.rooms * 0.03, 'their ranks and the way from the hall clear of walls, houses and buildings: ' + J(r));
+  assert.equal(r.far, 0, 'and near the hall: ' + J(r));
+  assert.deepEqual(errors, []);
+});
+
 // ---- the war table ----
 test('E at the table opens the war table on the world map; leaving it draws the map on the table', { timeout: 120000 }, async () => {
   const r = await ev(MAP => {
