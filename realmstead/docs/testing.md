@@ -295,5 +295,24 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - One place for each thing, and cards: `places.test.mjs` (9 checks: one spot of each kind in every town and nothing in its panel that belongs to another; nothing sold twice in a town, nothing lost that could be had; one line on
   E, two words at most, first of its station, at every counter, board, bank and craft of the world, picked with 1 to 9 or arrows and Enter; the three looks and the "?" that turns over at the rank it names; the fire's next height
   in B; the presses for the usual things; shops bought and hands hired at the guild; an open panel changes only what changed and opens in under 25 ms; what was bettered is saved, older worlds open).
+- One E for what you look at: `aim.test.mjs` (12 checks, about 50 s, plays with `window.__near=false`, the way a player does; every other file plays
+  with everything near offered as before: a door; a fire and a horse side by side; tap, hold, the list and Escape; nothing through a wall; every kind
+  of place in towns, inns and castles met from where one stands at it; a chest at your feet with the look the mouse can give; on a horse and a seat
+  without looking; from behind; joining by a soldier, old letters only on what you look at; the soft light on the thing and nothing else, how strong;
+  a tree within reach; one menu button, one line, one tool, Tab).
+- Open roofs: `rafters.test.mjs`(in 490 homes one looks up past the walls to the roof; no hole and no face missing overhead, nor over the wall plates;
+  rafters, purlins, ridge, beams across with a post on each; the chimney up through it in stone; roof windows seen from the room; what hangs hangs
+  from a timber; a jump ends under the roof, lower under a beam; candles light it to the ridge; it folds with the roof and is drawn only near). About
+  2 minutes.
 - Rock, ore and dripstone in caves and in the open: `rocks.test.mjs` (no beams, crystals or cones; every ore its own stone, its back to the rock, smaller with each blow and broken stone left behind; dripstone only where there is
   water; the tall flowers gone, the small ones kept).
+- Shelves and stalls: `stock.test.mjs` (10 checks, about 3 minutes: a stolen loaf is gone from the stall till morning; buying takes the goods away and the last one says "Sold out"; small things in a home by the one E; the food shelf shows
+  what the cupboard holds, bare once robbed, full four days later; nothing left hanging in the air; seen at it you are warned, nothing to steal on your own land; your own counter shows its stock; stumps, a boulder's bits, a bush picked
+  bare; saved and shared, bad data refused) and `online/stock.test.mjs` (port 8809: a friend's theft empties the stall for the host and the other way round; not from far away, not with nonsense).
+- Your own stable: `stable.test.mjs` (10 checks: raising it and its second and third box; nothing in it floats, sinks, cuts or shares a face, level and on a slope; a tamed horse takes a box and a fourth is refused; the page's prices
+  and gates; gallop, leap, wading and swimming by level; blows, armour seen within 60 frames, bare in its box; straying, the walk home in under 30 minutes, staying near, coming when called; the thief; one E; saves, old and new). About
+  5 minutes in one go; checks 1 and 3 make the stable and the horses for the later ones; check 2 counts milliseconds: nothing beside it. `online/stable.test.mjs` (4 checks, port 8807 or `STABLE_PORT`: a friend's horse takes a box on
+  both pages; levels are the owner's to buy; on its way home another player can take it; a hired horse is the one that stood at the inn; no horse, no pay).
+- The tycoon side: `tycoon.test.mjs` (18 checks, about a minute: what a card says a day gives is what a day gives; prices, hours, shifts, the restless chance and its parts, trouble and its cures, the feast with people at its tables, the
+  market, both panels, saving and old saves, nothing through anything else, yards close together) and `online/tycoon.test.mjs` (5: a guest's investments, hours, trouble, hunger and feast, on both pages and in the host's save).
+- Caravans: `caravans.test.mjs` (2 checks, half a minute: 71 parties made round the world's roads, none of them on a mountain footpath or higher than the roads between towns go; no error in the page).

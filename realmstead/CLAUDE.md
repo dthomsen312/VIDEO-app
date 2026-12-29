@@ -36,6 +36,10 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `logs.js` fires of real logs and coals, by the wood that is left (`woodFire`, `pileSet`, `s.pile`). `lamps.js`, `lamps.glsl` lanterns and the light they throw, a map round the camera, no point lights (`lampPut`, `lampOn`, `LMP`). `yard2.js` the well one looks down, barrels, stacked wood,
   haystacks, thatch from below. `beds.js` garden beds: what grows, stealing from it, warned once and then barred (`CROPS`, `lawOf`, `barred`; a new theft needs `HEAT.hot`/`HEAT.worth` and `crime23`). `horse.js` the horse, its coats and tack, `gait.js` when each foot comes down, `rider.js` people's strides and the
   rider's seat, `tracks.js` prints, `fur.js` hides. `rocks.js` scanned rock, ore, clay and dripstone, and the caves' dress. `cards.js` the panels of cards for all that can be bought, built, raised and learned (`tcard`, `counterList`, `PLACES`, `KIT`): one line on E at a counter opens one.
+- `aim.js` one E for what you look straight at, its line and small list, the Tab menu, the soft light on the thing (`AIM`, `aimBoxes`, `AIM_ST`, `aimOne`): a new action carries `of` (its thing), `say`, `cost`; no new keys on the screen. Tests play with everything near offered (`window.__near`, tests/init.js), only `aim` as a player does.
+- `rooms.js` the inside of a home's roof: `roofIn(h)`, `loftHead(q,x,z)`, `loftGeo`, `loftPut`, `dormPut`; `PK` 9 and 10.
+- `stock.js` what is taken from shelves, stalls and homes is gone till it is laid out again; stumps, bare bushes (`STK`, `stkSee`, `STK_LOOT`, `STK_SALE`). `stable.js` your own stable, its page, your horses' levels and armour, what a
+  horse does when you leave it, horse thieves (`STAB`, `HUP`, `horseRec`, `horseMind`, `horseDress`). `tycoon.js`, `tycoon2.js` investing in work sites and their people: hours, restlessness, feasts, the market (`TY`, `tyK`, `tyDay`, `tyRisk`, `openSite`; `docs/tycoon.md`).
 - `online.js` the connection to a world on the site. `server/` the Worker (`src/index.js`) and the world (`src/world.js`).
   The frames between page and server are listed under Task 1 in the plan (Interfaces).
 
@@ -74,10 +78,14 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - war, guards, troops, conquest, raids, sieges: war, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,
     fieldbattle, warroom, content; online troops, conquest, raiders, ladder, warroom, content.
   - economy, workers, settlers, building: built, works, grounded, newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
-    timespeed, pasture, bakery, content, shops, nowait; online pasture, content, shops.
+    timespeed, pasture, bakery, content, shops, nowait, tycoon; online pasture, content, shops, tycoon.
+  - your own stable, your horses, what they do when left: stable, creatures, pasture, stations, inns; online stable, pasture.
+  - what can be taken from shelves, stalls, homes: stock, goods, furniture, beds, shops; online stock.
+  - caravans, travellers on the roads, trade: caravans, trade, content, raiders, route; online content.
+  - what E does, prompts, menus on the screen: aim, places, doors, stations, teach, nowait, ladder, shops.
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
   - fires, lamps, wells, barrels, hay, garden beds, horses and feet, caves' stone, counters and cards: logs, lamps, wells, beds, hooves, rocks, places; with them smoke, fire, yard, works, built, creatures, animalgeo, goods, tavern, inns, shops, ladder, teach.
-  - towns, houses, walls, gates: houses, doors, tavern (also: who sits where), inns (route), furniture, goods, windows, yard, cuts (no two things through each other), level (no two faces in one plane), nearby, realm, gates, grow, start, route, wallroad; towers (ladders, decks, flags), quays and river (a river's stonework, about 8 minutes the two), greatwall, walljob and wallcull for the walls; online towns.
+  - towns, houses, walls, gates: houses, doors, tavern (also: who sits where), inns (route), furniture, goods, windows, yard, cuts (no two things through each other), level (no two faces in one plane), nearby, rafters (roofs from inside), realm, gates, grow, start, route, wallroad; towers (ladders, decks, flags), quays and river (a river's stonework, about 8 minutes the two), greatwall, walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging, water and what lies or grows on the ground: boulders, dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
   - people and what they carry: helmets (soldiers' helms in their land's colour, what of a garrison shows), figures, arms, hands, folk, crowd, unseen, peoplegear, peoplelod, peopleshadow, instances, guards; appear, townfolk and peoplegeo alone.
@@ -87,7 +95,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - teaching, menus, the path: teach, ladder, nowait, solo, stations; `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,
-  `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `doors`).
+  `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `doors`, `stock`, `stable`, `tycoon`).
 - Server alone: `cd server && npm test`. The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.
 
