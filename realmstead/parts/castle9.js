@@ -6,23 +6,25 @@ function keepClean(d){ const M={}; if(!d||typeof d!=='object') return M; const R
     if(k.v&&typeof k.v==='object'){ const v=k.v, w=o.v={n:clamp(v.n|0,0,4),d:clamp(v.d|0,0,2),g:clamp(v.g|0,0,2),c:clamp(Math.floor(+v.c||0),0,1e6)}; if(+v.t>0) w.t=Math.floor(+v.t); }
     if(k.s&&typeof k.s==='object'){ const S={}, had=new Set(); for(const p in k.s) if(/^[A-Za-z]{1,5}\d?[a-c]?\.[pbh]\d$/.test(p)&&typeof k.s[p]==='string'&&casFind(k.s[p])&&!had.has(k.s[p])){ S[p]=k.s[p]; had.add(k.s[p]); } if(Object.keys(S).length) o.s=S; }
     if(k.c) o.c=clamp(k.c|0,0,CASCLOTH.length-1); if(typeof k.f==='string'&&k.f.length<60) o.f=k.f; if(Object.keys(o).length) M[id]=o; } return M; }
-// (which finds are taken: the day, and by whom)
-function keepGot(g){ const G={}; if(g&&typeof g==='object') for(const k in FINDS) if(Array.isArray(g[k])) G[k]=[Math.max(0,Math.floor(+g[k][0]||0)),typeof g[k][1]==='string'?g[k][1].slice(0,24):'']; return G; }
+// (which finds are taken: the day, by whom, and who carries it now)
+function keepGot(g){ const G={}; if(g&&typeof g==='object') for(const k in FINDS) if(Array.isArray(g[k])) G[k]=[Math.max(0,Math.floor(+g[k][0]||0)),typeof g[k][1]==='string'?g[k][1].slice(0,24):'',typeof g[k][2]==='string'?g[k][2].slice(0,40):'']; return G; }
 function keepReset(d,g){ KEEP.m=keepClean(d); KEEP.got=keepGot(g); KEEP.sent='[{},{}]'; KEEP.cn=KEEP.nt=KEEP.th=null; findsClear(); }
 function keepSend(full){ const j=JSON.stringify([KEEP.m,KEEP.got]); if(j!==KEEP.sent||full&&j!=='[{},{}]'){ KEEP.sent=j; mpSend('h',{t:'keep',m:KEEP.m,g:KEEP.got}); } }
 function keepTold(m,g){ KEEP.m=keepClean(m); KEEP.got=keepGot(g); KEEP.cn=null; if(!$('keep').hidden) renderKeep(); }
-const casFind=k=>typeof FINDS!=='undefined'&&!!FINDS[k];
+const casFind=k=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(FINDS,k), findShown=k=>Object.values(KEEP.m).some(o=>o.s&&Object.values(o.s).includes(k));
+// does he carry it? (a friend's page says what it carries; the host knows who it was given to)
+const findHas=(k,uid)=>casFind(k)&&!!KEEP.got[k]&&!findShown(k)&&(uid===MY_ID?findsMine().includes(k):KEEP.got[k][2]===uid);
 // whose a castle is: the ruler of the realm that holds its fire
 const keepMine=(t,uid)=>{ const F=t&&t.fac&&facById[t.fac]; return !!F&&!F.fallen&&(uid===undefined||uid===MY_ID?rulesFac(F.id):F.ruler===uid); };
 // one's own page does it, or asks the host to; what it costs is paid here and comes back if the host will not
 function keepAsk(d,cost){ if(cost&&!hasCost(cost)) return false; if(net.guest()){ if(cost) pay(cost); if(d.a==='up') colony.finds=findsMine().filter(k=>k!==d.k); net.req(Object.assign({op:'keep',cost},d)); return true; } if(!keepDo(d,MY_ID)) return false; if(cost) pay(cost); return true; }
-function keepHost(d,uid){ if(uid===MY_ID) return; const ok=keepDo(d,uid); if(!ok&&d.a==='up'&&casFind(d.k)) net.toPeer(uid,{t:'finds',k:[d.k]}); if(!ok&&d.cost&&typeof d.cost==='object'){ const c={}; for(const k in d.cost) if(RES.includes(k)&&+d.cost[k]>0) c[k]=Math.min(1e5,+d.cost[k]); net.toPeer(uid,{t:'give',cargo:c,why:'quiet'}); } keepSend(); }
+function keepHost(d,uid){ if(uid===MY_ID) return; const ok=keepDo(d,uid); if(!ok&&d.a==='up'&&findHas(d.k,uid)) net.toPeer(uid,{t:'finds',k:[d.k]}); if(!ok&&d.cost&&typeof d.cost==='object'){ const c={}; for(const k in d.cost) if(RES.includes(k)&&+d.cost[k]>0) c[k]=Math.min(1e5,+d.cost[k]); net.toPeer(uid,{t:'give',cargo:c,why:'quiet'}); } keepSend(); }
 // the acts themselves: true when done
 const KEEPDO={
   use(t,d){ const r=t.plan.rooms[d.r]; if(!casCan(r)||!CASV[d.u]||!casFits(t.plan,d.r,d.u)) return false; const K=keepRec(t.id,1), U=K.u||(K.u={}); if(U[d.r]===d.u) return false; U[d.r]=d.u; return true; },
   cloth(t,d){ const c=d.c|0; if(c<1||c>=CASCLOTH.length||(keepRec(t.id)||{}).c===c) return false; keepRec(t.id,1).c=c; return true; },
   // a find given its place, and taken down again
-  up(t,d,uid){ const F=casFind(d.k)&&FINDS[d.k], [id,pl]=String(d.p).split('.'), p=F&&pl&&(castleLay(t.plan)[id]||[]).find(q=>q.pl===pl), S=(keepRec(t.id)||{}).s||{}; if(!p||pl[0]!==F.k||S[d.p]||!KEEP.got[d.k]||Object.values(KEEP.m).some(o=>o.s&&Object.values(o.s).includes(d.k))) return false; if(uid===MY_ID){ if(!findsMine().includes(d.k)) return false; colony.finds=findsMine().filter(k=>k!==d.k); } S[d.p]=d.k; keepRec(t.id,1).s=S; FIN.t=0; return true; },
+  up(t,d,uid){ const F=casFind(d.k)&&FINDS[d.k], [id,pl]=String(d.p).split('.'), p=F&&pl&&(castleLay(t.plan)[id]||[]).find(q=>q.pl===pl), S=(keepRec(t.id)||{}).s||{}; if(!p||pl[0]!==F.k||S[d.p]||!findHas(d.k,uid)) return false; if(uid===MY_ID){ colony.finds=findsMine().filter(k=>k!==d.k); } S[d.p]=d.k; keepRec(t.id,1).s=S; FIN.t=0; return true; },
   down(t,d,uid){ const S=(keepRec(t.id)||{}).s, k=S&&Object.prototype.hasOwnProperty.call(S,d.p)?S[d.p]:null; if(!k) return false; delete S[d.p]; if(!Object.keys(S).length) delete keepRec(t.id).s; findsTo(uid,[k]); FIN.t=0; return true; },
   vin(t,d,uid){ const v=keepV(t), n=Math.floor(+d.n||0), k=Math.min(n,VCAP[v.n]-v.c); if(!(k>0)) return false; v.c+=k; coinsTo(uid,n-k); return true; },
   vout(t,d,uid){ const v=keepV(t), k=Math.min(Math.floor(+d.n||0),v.c); if(!(k>0)) return false; v.c-=k; coinsTo(uid,k); return true; },
@@ -44,7 +46,7 @@ const casBoxW=(t,b)=>({x:t.x+b.x,z:t.z+b.z,rot:b.rot||0,hx:b.hx,hz:b.hz,br:b.br|
 const casStW=(t,s)=>Object.assign({kind:s.kind,x:t.x+s.x,z:t.z+s.z,y:t.y+(s.y||0),t,cell:s.cell,pdz:s.pdz},s.kind==='seat'&&s.aim?{fy:t.y+s.y}:null,s.face===undefined?null:{face:s.face,two:s.two},s.rm===undefined?null:{rm:s.rm},s.room===undefined?null:{room:s.room},s.pl?{pl:s.pl,pk:s.pk,top:t.y+s.top,px:t.x+s.px,pz:t.z+s.pz,pd:s.pd,ry:s.ry}:null,s.aim?{aim:Object.assign({},s.aim,{x:t.x+s.aim.x,z:t.z+s.aim.z,y0:t.y+s.aim.y0,y1:t.y+s.aim.y1})}:null);
 // the finds a room has no place for any more go home with its ruler
 function casHome(t,uid){ const K=KEEP.m[t.id], Q=t.plan; if(!K||!K.s) return; const L=castleLay(Q), back=[]; for(const p in K.s){ const [id,pl]=p.split('.'); if(!(L[id]||[]).some(q=>q.pl===pl)){ back.push(K.s[p]); delete K.s[p]; } } if(back.length) findsTo(uid,back); if(!Object.keys(K.s).length) delete K.s; }
-const findsTo=(uid,L,won)=>{ if(uid===undefined||uid===MY_ID) findTold(L,won); else net.toPeer(uid,{t:'finds',k:L,w:won?1:0}); };
+const findsTo=(uid,L,won)=>{ for(const k of L) if(KEEP.got[k]) KEEP.got[k][2]=uid===undefined?MY_ID:uid; if(uid===undefined||uid===MY_ID) findTold(L,won); else net.toPeer(uid,{t:'finds',k:L,w:won?1:0}); };
 // ---- what the rooms give ---- counted once a second: how many rooms of a use a realm's castles were given (as built they are only furniture)
 function casCount(fac,use){ const now=performance.now(); if(!KEEP.cn||now-KEEP.cnT>900){ const C=KEEP.cn={}; KEEP.cnT=now; for(const id in KEEP.m){ const t=structById.get(+id), k=KEEP.m[id]; if(!t||!t.fac||!t.city||!t.city.castle||t.tier<4) continue; const c=C[t.fac]||(C[t.fac]={}); for(const r in k.u||{}) c[k.u[r]]=(c[k.u[r]]||0)+1; for(const p in k.s||{}) if((k.u||{})[p.split('.')[0]]==='trophy') c.shown=(c.shown||0)+1; if(k.v) c.coins=(c.coins||0)+(k.v.c||0); } }
   const c=fac&&KEEP.cn[fac]; return c?Math.min(c[use]||0,CASV[use]?CASV[use].m:1e9):0; }

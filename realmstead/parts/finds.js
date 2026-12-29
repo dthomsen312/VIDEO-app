@@ -60,7 +60,7 @@ function findTick(dt){ const F=FIN; if(!player||!running) return; if(F.got&&!F.r
   if(F.S.size){ const P=camera.position; for(const o of F.S.values()) o.m.visible=CAS.t===o.t&&CAS.vis.has(o.rm)&&(o.x-P.x)**2+(o.y-P.y)**2+(o.z-P.z)**2<2500; } }
 function findsClear(){ for(const c of FIN.spots.values()) if(c&&c.g){ scene.remove(c.g); c.g=null; } FIN.spots.clear(); FIN.W.clear(); for(const o of FIN.S.values()) findGone(o); FIN.S.clear(); FIN.C=[]; FIN.near=null; FIN.t=0; }
 // ---- taken, won ---- the host gives each to the first who asks
-function findGive(k,uid){ if(!casFind(k)||KEEP.got[k]) return false; KEEP.got[k]=[Math.floor(time),net.active?String(nameOf(uid)||'').slice(0,24):'']; findsTo(uid,[k],1); FIN.t=0; return true; }
+function findGive(k,uid){ if(!casFind(k)||KEEP.got[k]) return false; KEEP.got[k]=[Math.floor(time),net.active?String(nameOf(uid)||'').slice(0,24):'',uid]; findsTo(uid,[k],1); FIN.t=0; return true; }
 function findAsk(k){ if(net.guest()) net.req({op:'find',k}); else findGive(k,MY_ID); }
 function findTold(L,won){ if(!colony) return; const N=(Array.isArray(L)?L:[]).filter(k=>casFind(k)); colony.finds=[...new Set(findsMine().concat(N))]; if(won) for(const k of N){ banner(FINDS[k].n,'A rare find','place'); sfx('quest'); renown(20); chron('🏺','Found: '+FINDS[k].n,'#d8ae57'); } if(!$('keep').hidden) renderKeep(); }
 function findDeed(kind){ const k=Object.prototype.hasOwnProperty.call(FDEED,kind)?FDEED[kind]:null; if(!k||!colony||KEEP.got[k]) return; const N=colony.fdn||(colony.fdn={}), n=N[k]=(N[k]||0)+1; if(n>=4||Math.random()<0.25) findAsk(k); }

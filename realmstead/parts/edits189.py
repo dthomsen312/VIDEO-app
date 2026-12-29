@@ -69,7 +69,11 @@ r("shops:SHOPS, beds:BEDT.m,","shops:SHOPS, beds:BEDT.m, keep:KEEP.m, finds:KEEP
 r("bedsReset(d.beds);","bedsReset(d.beds); keepReset(d.keep,d.finds);")
 r("bedsReset(null); colony=newColony();","bedsReset(null); keepReset(null); colony=newColony();")
 r("shopSend(full); bedSend(full);","shopSend(full); bedSend(full); keepSend(full);")
-r("    case 'beds': bedsTold(d.m); return;   // (edits178)\n","    case 'beds': bedsTold(d.m); return;   // (edits178)\n    case 'keep': keepTold(d.m,d.g); return;   // (edits189)\n    case 'finds': findTold(d.k,d.w); return;   // (edits189)\n")
+r("    case 'beds': bedsTold(d.m); return;   // (edits178)\n","    case 'beds': bedsTold(d.m); return;   // (edits178)\n    case 'keep': keepTold(d.m,d.g); return;   // (edits189)\n")
+# (what the host sends to one player alone comes in here)
+r("    case 'kill': killRewards(d.kind,d.fac,d.job); return;\n","    case 'finds': findTold(d.k,d.w); return;   // (edits189)\n    case 'kill': killRewards(d.kind,d.fac,d.job); return;\n")
+# metal in a castle's room gleams in its lamplight: here and there, by the way each face turns, and as you walk; far off, evenly
+r("if(vSurf<7.5) outgoingLight+=diffuseColor.rgb*(uCasW*vLit.y+uCasD.yzw)*vLit.z*(0.45+0.55*sAO);","if(vSurf<7.5) outgoingLight+=diffuseColor.rgb*(uCasW*vLit.y+uCasD.yzw)*vLit.z*(0.45+0.55*sAO); if(vSurf>0.2&&vSurf<0.45){ vec3 gR=reflect(normalize(vClayP-cameraPosition),normalize(vClayN)); float gl=pow(clamp(0.5+0.5*sin(gR.x*7.0+vClayP.x*0.9)*cos(gR.z*7.0+vClayP.z*0.9),0.0,1.0),4.0)*smoothstep(-0.15,0.45,gR.y); gl=mix(gl,0.2,smoothstep(0.25,0.9,length(fwidth(gR)))); outgoingLight+=diffuseColor.rgb*(uCasW*vLit.y+uCasD.yzw*0.5)*(vLit.z*gl*2.6); }")
 r("  if(d.op==='bed'){ if(uid!==MY_ID) bedAsk(d,uid); return; }\n","  if(d.op==='bed'){ if(uid!==MY_ID) bedAsk(d,uid); return; }\n  if(d.op==='keep'){ keepHost(d,uid); return; }   // (edits189)\n  if(d.op==='find'){ if(uid!==MY_ID&&findGive(d.k,uid)) keepSend(); return; }   // (edits189)\n")
 # the vault: soldiers' pay from it, a realm's purse counts it, a thief's own mind
 r("else if((C.bank||0)>=1) C.bank--; else break; C.payDebt--; }","else if(vaultPay()); else if((C.bank||0)>=1) C.bank--; else break; C.payDebt--; }")
