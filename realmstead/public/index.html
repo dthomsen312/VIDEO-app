@@ -2939,11 +2939,11 @@ const WINS={dim:{value:1},lamp:{value:new THREE.Vector3()},pt:{value:[0,0,0,0,0]
   A:{value:Array.from({length:12},()=>new THREE.Vector4())},B:{value:Array.from({length:12},()=>new THREE.Vector4())},C:{value:Array.from({length:12},()=>new THREE.Vector4())}};
 const ROOMT={w:512,h:64,tex:null}; ROOMT.tex=new THREE.DataTexture(new Float32Array(ROOMT.w*ROOMT.h*4),ROOMT.w,ROOMT.h,THREE.RGBAFormat,THREE.FloatType); ROOMT.tex.needsUpdate=true;
 // is somebody up on this floor of a home after dark?
-function winLit(h,L){ return !h.cold&&(!L&&h.shop==='tavern'||hash2(Math.round(h.x*7),Math.round(h.z*7)+(L||0)*977,761)<(L?0.45:0.62)); }
-const homeEaves=h=>h.fl>=4?11.4:h.fl===3?8.6:h.fl===2?5.8:3.0, homeJet=h=>h.fl>=2&&h.style==='jetty'?0.25:0;
+function winLit(h,L){ return !h.cold&&(!L&&(h.shop==='tavern'||h.kind==='guild')||hash2(Math.round(h.x*7),Math.round(h.z*7)+(L||0)*977,761)<(L?0.45:0.62)); }
+const homeEaves=h=>h.kind==='guild'?GLG:h.fl>=4?11.4:h.fl===3?8.6:h.fl===2?5.8:3.0, homeJet=h=>h.fl>=2&&h.style==='jetty'?0.25:0;
 // what the shaders are told of a home: middle and turn; half sizes, foot, eaves; its hearth, the floors lit, how far the upper ones stand out
-function roomRow(h,a,i){ let lit=0; for(let L=0;L<Math.min(4,h.fl+1);L++) if(winLit(h,L)) lit+=1<<L; a[i]=h.x; a[i+1]=h.z; a[i+2]=Math.cos(h.ry); a[i+3]=Math.sin(h.ry); a[i+4]=h.w/2; a[i+5]=h.d/2; a[i+6]=h.y; a[i+7]=homeEaves(h); a[i+8]=hearthX(h); a[i+9]=lit; a[i+10]=homeJet(h); a[i+11]=0; }
-function roomsPut(c){ const a=ROOMT.tex.image.data; let y0=64, y1=-1; for(const h of c.houses) if(h.kind==='house'&&h.hid){ const i=h.hid%8192, y=i>>7; roomRow(h,a,i*16); if(y<y0) y0=y; if(y>y1) y1=y; } if(y1>=0) roomsSend(y0,y1); }
+function roomRow(h,a,i){ let lit=0; for(let L=0,n=h.kind==='guild'?1:Math.min(4,h.fl+1);L<n;L++) if(winLit(h,L)) lit+=1<<L; a[i]=h.x; a[i+1]=h.z; a[i+2]=Math.cos(h.ry); a[i+3]=Math.sin(h.ry); a[i+4]=h.w/2; a[i+5]=h.d/2; a[i+6]=h.y; a[i+7]=homeEaves(h); a[i+8]=hearthX(h); a[i+9]=lit; a[i+10]=homeJet(h); a[i+11]=0; }
+function roomsPut(c){ const a=ROOMT.tex.image.data; let y0=64, y1=-1; for(const h of c.houses) if(glassy(h)&&h.hid){ const i=h.hid%8192, y=i>>7; roomRow(h,a,i*16); if(y<y0) y0=y; if(y>y1) y1=y; } if(y1>=0) roomsSend(y0,y1); }
 function roomsSend(y0,y1){ const T=ROOMT.tex, p=renderer.properties.get(T), gl=renderer.getContext(), n=ROOMT.w*4; if(!p.__webglTexture||p.__version!==T.version){ T.needsUpdate=true; return; }   // (not there yet: all of it, behind the loading card)
   renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D,p.__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false); gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,y0,ROOMT.w,y1-y0+1,gl.RGBA,gl.FLOAT,T.image.data.subarray(y0*n,(y1+1)*n)); }
@@ -3022,7 +3022,7 @@ function winsTick(dt){ const W=WINS, P=camera.position; W.t-=dt||0; SEE.fill.val
   const own=running&&player&&!BM.open?player.inHouse:null, key=own?own.hid*8+(SEE.cutY.value<1e5?Math.round(Math.atan2(P.x-player.x,P.z-player.z)*8):0)+hidU.value*0.1+roofU.value*0.01+SEE.cutN.value.x*0.001:0;
   if(W.mesh&&W.t>0&&key===W.key&&P.distanceToSquared(W.p)<0.3) return; if(!W.mesh) winsInit(); W.t=0.5; W.key=key; W.p.copy(P);
   const N=WINL.N, L=WINL.P, c=running&&player&&!BM.open&&CITIES.length?cityOf(P.x,P.z,24):null, y2=W.near.value.y+0.6; N.length=L.length=0;
-  if(c&&c.mesh&&!c.bare) for(const h of c.houses){ if(h.kind!=='house'||!h.hid) continue; const d=Math.hypot(h.x-P.x,h.z-P.z)-Math.hypot(h.w,h.d)*0.5; if(d<y2) N.push([d,h]); }
+  if(c&&c.mesh&&!c.bare) for(const h of c.houses){ if(!glassy(h)||!h.hid) continue; const d=Math.hypot(h.x-P.x,h.z-P.z)-Math.hypot(h.w,h.d)*0.5; if(d<y2) N.push([d,h]); }
   if(running&&player&&!BM.open) for(const h of builtHomes(P.x,P.z,24)){ const d=Math.hypot(h.x-P.x,h.z-P.z)-Math.hypot(h.w,h.d)*0.5; if(d<y2) N.push([d,h]); }
   N.sort(winNear); let k=casRows(); const v=WINL.v; for(const [,h] of N){ if(h===own||k>=W.rooms) continue; roomRow(h,v,0); W.A.value[k].set(v[0],v[1],v[2],v[3]); W.B.value[k].set(v[4],v[5],v[6],v[7]); W.C.value[k].set(v[8],v[9],v[10],0); k++; } for(;k<W.rooms;k++) W.B.value[k].set(0,0,0,0);
   for(const [,h] of N){ const cs=Math.cos(h.ry), sn=Math.sin(h.ry), all=winAll(h); for(let i=0;i<all.length&&L.length<W.cap;i++){ const o=all[i], x=h.x+o.x*cs+o.z*sn, y=h.y+o.y, z=h.z-o.x*sn+o.z*cs, dx=x-P.x, dy=y-P.y, dz=z-P.z, d=dx*dx+dy*dy+dz*dz; if(d>y2*y2||winGone(h,o,own)) continue;
@@ -3046,7 +3046,7 @@ function winThrough(h,x0,y0,z0,x1,y1,z1,px,pz){ const cs=Math.cos(h.ry), sn=Math
     for(let f=0;f<4;f++){ const ax=f<2, at=(f===0?D2:f===1?-D2:f===2?-W2:W2)*1, m=at-Math.sign(at)*HT/2; if(Math.abs((ax?lz:lx)-m)>HT/2+0.2) continue; const n0=ax?b:a, n1=ax?d:c, t=(m-n0)/((n1-n0)||1e-6); if(!(t>=0&&t<=1)) continue; const u=ax?a+(c-a)*t:b+(d-b)*t, y=y0+(y1-y0)*t-h.y;
       for(const o of q[f]||[]) if(Math.abs(u-o.c)<o.w/2-0.03&&y>o.b+0.02&&y<o.t-0.02&&!(o.door&&doorShut(h))) return true; } }
   return false; }
-const homeUnder=(x,z,g)=>{ const c=CITIES.length?cityOf(x,z,2):null; if(c) for(const h of c.houses) if(h.kind==='house'&&Math.abs(h.x-x)+Math.abs(h.z-z)<(h.w+h.d)*0.75+1&&insideBox(x,z,h.x,h.z,h.ry,h.w/2+g,h.d/2+g)) return h; for(const h of builtHomes(x,z,2)) if(insideBox(x,z,h.x,h.z,h.ry,h.w/2+g,h.d/2+g)) return h; return null; };
+const homeUnder=(x,z,g)=>{ const c=CITIES.length?cityOf(x,z,2):null; if(c) for(const h of c.houses) if(glassy(h)&&Math.abs(h.x-x)+Math.abs(h.z-z)<(h.w+h.d)*0.75+1&&insideBox(x,z,h.x,h.z,h.ry,h.w/2+g,h.d/2+g)) return h; for(const h of builtHomes(x,z,2)) if(insideBox(x,z,h.x,h.z,h.ry,h.w/2+g,h.d/2+g)) return h; return null; };
 // is this spot in this home, its workshop wing counted
 const inHome=(h,x,z)=>{ if(insideBox(x,z,h.x,h.z,h.ry,h.w/2-0.1,h.d/2-0.1)) return true; if(!h.wing) return false; const W=wingOf(h), q=rotL(h.x,h.z,h.ry,(W.x0+W.x1)/2,(W.z0+W.z1)/2); return insideBox(x,z,q[0],q[1],h.ry,(W.x1-W.x0)/2-0.1,(W.z1-W.z0)/2-0.1); };
 // no wall between two points: as wallBetween, but a home's walls let a line by at its windows and its open door
@@ -4792,7 +4792,7 @@ void main(){ vec3 h=mix(vec3(1.0,0.60,0.24),vec3(1.0,0.72,0.36),vB.z); float t=u
 // ---- where they are ----
 // from the lit glass of a town, an inn or a building (G: its frame), with the lit windows of its homes
 function lampList(glow,G,houses){ const L=[], v=new THREE.Vector3(); for(const p of glow||[]){ if(p.lamp===undefined) continue; v.setFromMatrixPosition(p.m); if(G) v.applyMatrix4(G); L.push(lampAt(v.x,v.y,v.z,p.lamp,p.sd)); }
-  for(const h of houses||[]) if(h.kind==='house'&&winLit(h,0)){ const c=Math.cos(h.ry||0), n=Math.sin(h.ry||0); for(const o of winAll(h)){ if(o.L!==0) continue; const nx=o.f===2?-1:o.f===3?1:0, nz=o.f===0?1:o.f===1?-1:0, x=o.x-nx*0.3, z=o.z-nz*0.3, l=lampAt(h.x+x*c+z*n,h.y+o.y,h.z-x*n+z*c,2,0); l.nx=nx*c+nz*n; l.nz=nz*c-nx*n; l.own=h; l.I*=clamp(o.w*o.h,0.35,1.6); L.push(l); } }
+  for(const h of houses||[]) if(glassy(h)&&winLit(h,0)){ const c=Math.cos(h.ry||0), n=Math.sin(h.ry||0); for(const o of winAll(h)){ if(o.L!==0) continue; const nx=o.f===2?-1:o.f===3?1:0, nz=o.f===0?1:o.f===1?-1:0, x=o.x-nx*0.3, z=o.z-nz*0.3, l=lampAt(h.x+x*c+z*n,h.y+o.y,h.z-x*n+z*c,2,0); l.nx=nx*c+nz*n; l.nz=nz*c-nx*n; l.own=h; l.I*=clamp(o.w*o.h,0.35,1.6); L.push(l); } }
   return L; }
 function lampAt(x,y,z,k,sd){ return {x,y,z,k,sd,I:LMP.I[k],g:clamp(y-groundAt(x,z),0.6,3.4),s:0,oc:null}; }
 // how far its light goes each way before a house or a town's wall stops it (their faces themselves are lit: the map is read a foot before them)
@@ -4848,11 +4848,11 @@ function lampTick(){ const U=LMP.U, P=camera.position, now=performance.now(), n=
   U.k.value.set(dark>0?0.35+0.65*dark:0,P.x,P.z,now*0.001%900); if(dark>0||LMP.todo) lampFill(jump||APPEAR.all?60:0.45);
   lampRoom(now); lampSprites(now,dark); }
 // the candles and lanterns of the storey you are on, the six nearest you; the last of them faint, so that none comes or goes at a step
-function lampRoom(now){ const U=LMP.U, h=player&&player.inHouse&&player.inHouse.kind==='house'?player.inHouse:null, l=h?Math.max(0,Math.round((player.y-h.y)/2.8)):0; if(!h||U.e.value>0.23){ U.n.value.x=0; return; }
-  const L=[]; for(const p of homeFurn(h)){ if(p.L!==l||p.k!=='candle'&&p.k!=='lantern') continue; const m=furnM(h,p), sd=lampSeed(m[12],m[14]), on=lampOn(sd,U.e.value); if(on<=0) continue; const c=p.k==='candle', y=m[13]+p.s[1]*(c?1:0.42)+0.04; L.push([Math.hypot(m[12]-player.x,m[14]-player.z),m[12],y,m[14],(c?0.8:1.15)*on]); }
+function lampRoom(now){ const U=LMP.U, h=player&&player.inHouse&&glassy(player.inHouse)?player.inHouse:null, l=h?Math.max(0,Math.round((player.y-h.y)/2.8)):0; if(!h||U.e.value>0.23){ U.n.value.x=0; return; }
+  const L=[]; for(const p of h.kind==='guild'?guildSet(h):homeFurn(h)){ if(p.L!==l||p.k!=='candle'&&p.k!=='lantern') continue; const m=furnM(h,p), sd=lampSeed(m[12],m[14]), on=lampOn(sd,U.e.value); if(on<=0) continue; const c=p.k==='candle', y=m[13]+p.s[1]*(c?1:0.42)+0.04; L.push([Math.hypot(m[12]-player.x,m[14]-player.z),m[12],y,m[14],(c?0.8:1.15)*on]); }
   if(!l&&h._lfw) for(const q of h._lfw){ const c=Math.cos(h.ry), n=Math.sin(h.ry), x=h.x+q[0]*c+q[2]*n, z=h.z-q[0]*n+q[2]*c, on=lampOn(lampSeed(x,z),U.e.value); if(on>0) L.push([Math.hypot(x-player.x,z-player.z)*0.6,x,h.y+q[1],z,2.6*on]); }   // (a wheel of candles is one light)
   L.sort((a,b)=>a[0]-b[0]); const far=L.length>6?L[6][0]:1e9; for(let i=0;i<6;i++){ const a=L[i], v=U.own.value[i]; if(a) v.set(a[1],a[2],a[3],a[4]*(1-smooth(far-1.6,far,a[0]))); else v.set(0,0,0,0); }
-  U.n.value.set(L.length?(l===(h.fl||1)-1&&roofIn(h)?12:2.95):0,h.y+[0,3,5.8,8.6][Math.min(l,3)]); U.b.value.set(h.x,h.z,Math.cos(h.ry),Math.sin(h.ry)); U.h.value.set(h.w/2-0.02,h.d/2-0.02); }
+  U.n.value.set(L.length?(h.kind==='guild'||l===(h.fl||1)-1&&roofIn(h)?12:2.95):0,h.y+[0,3,5.8,8.6][Math.min(l,3)]); U.b.value.set(h.x,h.z,Math.cos(h.ry),Math.sin(h.ry)); U.h.value.set(h.w/2-0.02,h.d/2-0.02); }
 // the flames and halos of the lamps near you, the flames of the candles that are drawn (furnTick's lists)
 function lampSprites(now,dark){ const S=LSPR; S.M.visible=S.n>0&&dark>0; if(now<(LMP.sprT||0)) return; LMP.sprT=now+400; let n=0, ch=false; const A=S.a.array, B=S.b.array, P=camera.position, W=(T,i,v)=>{ v=Math.fround(v); if(T[i]!==v){ T[i]=v; ch=true; } }, put=(x,y,z,s,k,sd,hue,w)=>{ if(n>=S.N) return; const o=n++*4; W(A,o,x); W(A,o+1,y); W(A,o+2,z); W(A,o+3,s); W(B,o,k); W(B,o+1,sd); W(B,o+2,hue); W(B,o+3,w); };
   if(dark>0){ const L=[]; for(const l of LMP.list) if(l.k<2) L.push([(l.x-P.x)**2+(l.z-P.z)**2,l]); L.sort((a,b)=>a[0]-b[0]);
@@ -8181,7 +8181,7 @@ const GOURD=(()=>{ const g=new THREE.SphereGeometry(1,20,8), P=g.attributes.posi
 let PSURF;   // (v128) when set, the surface a part is painted with (0 none, 1 laid stone, 2 timber, 3 plaster, 4 tiles or brick courses, 5 thatch, 6 and 7 window glass, 8 (v163) something that glows: embers and flames), whatever its colour says: a brick chimney's red read as timber and was painted with planks
 // the kinds of town building the cut-away opens whole wall by whole wall (a guild hall, the cathedral and the open
 // market hall are built otherwise and keep the old tube)
-const cutKind=h=>h.kind==='house'||h.kind==='chapel'||h.kind==='smithy';
+const cutKind=h=>glassy(h)||h.kind==='chapel'||h.kind==='smithy';
 // (v116, the first slice: one street brought to a finished look) a roof is made of something: thatch on a cottage,
 // fired clay tile in the warm realms, slate in the cool ones (darker on a stone house), each roof a little different
 // from its neighbour and carrying only a hint of its realm's colour. The realm's full colour is kept for what should
@@ -8270,7 +8270,7 @@ const HOUSE_G=3.0;
 // keep the old block: it hides the uneven ground
 const FLOOR_TOP=()=>GEN>=8?0.13:0.25, FLOOR_STAND=()=>GEN>=8?0.13:0;
 const stairOf=h=>{ const zt=-h.d/2+1.3; if(tavOf(h)) return {x0:-h.w/2+HT,x1:-h.w/2+HT+0.9,zb:zt+4.2,zt}; return {x0:-h.w/2+HT,x1:-h.w/2+HT+0.9,zb:Math.max(zt+3.4,Math.min(h.d/2-0.45,h.d/2-HT-1.0)),zt}; };
-const hearthX=h=>{ if(h.hx!==undefined) return h.hx; if(tavOf(h)) return tavPlan(h).hx; if(h.kind!=='house'||!(h.fl>=2)) return -h.w/2+1.0; if(!h.bench) return 0; if(h.benchX<0) return Math.max(0.22,-h.w/2+3.78); const a=stairOf(h).x1, b=h.benchX-0.75; return Math.max(a+1.16,(a+b)/2); };
+const hearthX=h=>{ if(h.hx!==undefined) return h.hx; if(h.kind==='guild') return guildX(h); if(tavOf(h)) return tavPlan(h).hx; if(h.kind!=='house'||!(h.fl>=2)) return -h.w/2+1.0; if(!h.bench) return 0; if(h.benchX<0) return Math.max(0.22,-h.w/2+3.78); const a=stairOf(h).x1, b=h.benchX-0.75; return Math.max(a+1.16,(a+b)/2); };
 const settle2Z=h=>{ const S=stairOf(h); return S.zt+(S.zb-S.zt)/2; };
 // (world version 14) a home with rooms: the cross wall's line (3.3 m before the back wall), where its doorway is, and
 // where the wall starts (upstairs it starts at the stairwell's edge); and where the table stands
@@ -8387,7 +8387,7 @@ function furnOn(out,p,k,up,lx,lz,ry,s,o){ const c=Math.cos(p.ry), n=Math.sin(p.r
 // window is moved along its wall, or left out, so that nothing tall stands across it. A back window upstairs stands clear of the
 // chimney breast, which runs up through every storey
 function homeWins(h){
-  if(h._win) return h._win; if(tavOf(h)) return h._win=tavPlan(h).win;
+  if(h._win) return h._win; if(h.kind==='guild') return h._win=guildWins(h); if(tavOf(h)) return h._win=tavPlan(h).win;
   const w=h.w, d=h.d, two=h.fl>=2, g=HOUSE_G, D=houseDoor(h), RW=h.rooms?roomWall(h):null, hx=hearthX(h), ow=two&&h.style==='jetty'?w+0.5:w, study=h.shop==='library'||h.shop==='school'||!!h.hall;
   const W=(c,b,tp,ww)=>({c,w:ww,b,t:tp}), G=c=>W(c,1.12,2.0,0.88), U=(c,y)=>W(c,y+0.9,y+1.6,0.62), front=[];
   if(D) front.push({c:D.dx,w:D.dw,b:-0.1,t:D.dh,door:true});
@@ -8500,7 +8500,7 @@ function benchSet(out,b,o){ const on=(k,up,x,z,ry,s,m)=>{ const p=furnOn(out,b,k
 function rackSet(out,L,x,z0,o){ const z=z0+RACK.t+0.004, hang=(k,dx,y,s,ry)=>{ const S=FSZ[k], d=(ry?S[0]:S[2])*s; return furnAdd(out,k,L,x+dx,z+d/2,ry||0,s,Object.assign({y,shelf:y,sm:1,wall:4},o)); };
   hang('saw',-0.27,1.64,1,QT); for(let i=0;i<4;i++) hang('chisel',-0.51+i*0.14,1.32,[0.95,1.05,0.88,1][i]); hang('hammer',0.17,1.46,1.05); hang('mallet',0.35,1.42,0.95); hang('hatchet',0.54,1.31,0.78,QT); }
 // what stands in a workshop wing (a town gives a home its wing after its furniture was first asked for: a list of its own), and all of a home's with it
-function homeAll(h){ if(!h.wing) return homeFurn(h); if(h._fw) return h._fw; const L=[], Wg=wingOf(h), x=(Wg.x0+Wg.x1)/2, o={wing:1}; benchSet(L,furnAdd(L,'bench',0,x,Wg.z0+HT+0.41,0,WBEN,{y:WING_F,wing:1}),o); rackSet(L,0,x,Wg.z0+HT,o); return h._fw=homeFurn(h).concat(L); }
+function homeAll(h){ if(h.kind==='guild') return guildSet(h); if(!h.wing) return homeFurn(h); if(h._fw) return h._fw; const L=[], Wg=wingOf(h), x=(Wg.x0+Wg.x1)/2, o={wing:1}; benchSet(L,furnAdd(L,'bench',0,x,Wg.z0+HT+0.41,0,WBEN,{y:WING_F,wing:1}),o); rackSet(L,0,x,Wg.z0+HT,o); return h._fw=homeFurn(h).concat(L); }
 // the rack itself: boards on the wall, a rail over them, a bar the chisels stand behind, a peg under each of the others
 function rackPut(B,put,x,z0){ const k=PK, s=PSURF, box=CGEO.fbox; PK=4; PSURF=2.3; put(B,box,x,(RACK.y0+RACK.y1)/2,z0+RACK.t/2-0.003,0,RACK.w,RACK.y1-RACK.y0,RACK.t+0.006,'#8a6a48'); PSURF=2;
   put(B,box,x,RACK.y1+0.02,z0+0.026,0,RACK.w+0.06,0.05,0.052,'#6b4f37'); put(B,box,x-0.3,1.44,z0+0.067,0,0.62,0.036,0.012,'#6b4f37'); for(const e of [-1,1]) put(B,box,x-0.3+e*0.3,1.44,z0+0.041,0,0.02,0.036,0.04,'#6b4f37'); PSURF=0.3;
@@ -9200,7 +9200,7 @@ function keepTick(dt){ findTick(dt||0); KEEP.t=(KEEP.t||0)-(dt||0); if(KEEP.t>0|
 function furnTick(dt){
   keepTick(dt); castleTick(dt); hearthFires(dt);
   const F=FURN; if(!F.mat||F.warm) return;
-  const on=running&&player&&!BM.open, h=on&&player.inHouse&&player.inHouse.kind==='house'?player.inHouse:null, l=h?Math.round((player.y-h.y)/2.8):0, P=camera.position; F.t-=dt||0;
+  const on=running&&player&&!BM.open, h=on&&player.inHouse&&glassy(player.inHouse)?player.inHouse:null, l=h?Math.round((player.y-h.y)/2.8):0, P=camera.position; F.t-=dt||0;
   camera.getWorldDirection(F.f);
   if(!F.dirty&&h===F.h&&l===F.l&&hidU.value===F.hu&&roofU.value===F.ru&&on===F.on&&F.t>0&&P.distanceToSquared(F.p)<0.25&&F.f.dot(F.d)>0.985) return;
   F.dirty=false; F.h=h; F.l=l; F.hu=hidU.value; F.ru=roofU.value; F.on=on; F.t=1; F.p.copy(P); F.d.copy(F.f);
@@ -9209,7 +9209,7 @@ function furnTick(dt){
   if(h){ const H=h.hid, U=F.hu, R=F.ru; for(const p of stkSee(h,'h',homeAll(h))){ if(p.off||Math.abs(p.L-l)>1||(p.wing&&FPON&&!player.inWing)||(p.wall&&wallLow(p))) continue; const T=p.L?H+[0,0,0.12,0.2][p.L]:p.hang?H:0; if(T>0.5&&((T>U-0.01&&T<U+0.4)||Math.abs(T-R)<0.02)) continue; furnM(h,p); furnTint(h,p); F.q[p.k].push(p); } furnCover(h,l); }
   const late=goodsTick(P); casGoods(P,late);
   for(const k of F.ids) F.ns[k]=F.low?0:F.q[k].length;
-  const c=on&&CITIES.length?cityOf(P.x,P.z,24):null, FL=FURN.fl; FL.length=0; let fresh=0; if(on) for(const o of (c?c.houses:[]).concat(builtHomes(P.x,P.z,24))){ if(o===h||o.kind!=='house') continue; const dx=P.x-o.x, dz=P.z-o.z, far=Math.hypot(dx,dz)-Math.hypot(o.w,o.d)*0.5; if(far>WINS.near.value.y) continue;
+  const c=on&&CITIES.length?cityOf(P.x,P.z,24):null, FL=FURN.fl; FL.length=0; let fresh=0; if(on) for(const o of (c?c.houses:[]).concat(builtHomes(P.x,P.z,24))){ if(o===h||!glassy(o)) continue; const dx=P.x-o.x, dz=P.z-o.z, far=Math.hypot(dx,dz)-Math.hypot(o.w,o.d)*0.5; if(far>WINS.near.value.y) continue;
     if(!o._fu&&fresh++>0){ F.dirty=true; continue; } const E=winEyes(o,P); if(!E.L.length) continue;
     if(!o.cold&&winSeen(E,hearthX(o),0.7,-o.d/2+0.7,0.4,0.4,0)) FL.push([far,o]);
     for(const p of stkSee(o,'h',homeAll(o))){ if(p.off||p.sm&&far>7) continue; const r=Math.hypot(p.s[0],p.s[2])/2, hy=p.s[1]/2; if(!winSeen(E,p.x,p.y+hy,p.z,r,hy,p.wing?9:p.L)) continue; const m=furnM(o,p); if((m[12]-P.x)*F.f.x+(m[13]-P.y)*F.f.y+(m[14]-P.z)*F.f.z<-r) continue; furnTint(o,p); F.q[p.k].push(p); }
@@ -9312,8 +9312,8 @@ function houseWalls(h,main){
   if(h.kind==='guild'){ const w=h.w, d=h.d, t=HT, D=houseDoor(h), out=[[0,-d/2+t/2,w/2,t/2],[-(w/2-t/2),0,t/2,d/2],[w/2-t/2,0,t/2,d/2]];
     const L=D.dx-D.dw/2+w/2, R=w/2-D.dx-D.dw/2; out.push([-w/2+L/2,d/2-t/2,L/2,t/2],[w/2-R/2,d/2-t/2,R/2,t/2]);
     // the master's counter at the back, two long tables (knee-high), the great fireplace on the left wall
-    out.push([0,-d/2+1.25,1.7,0.35,undefined,1.1]); for(const sx of [-1,1]) out.push([sx*2.6,0.6,0.5,2.2,undefined,0.8]); out.push([-w/2+0.7,-0.5,0.45,1.1]);
-    return out; }
+    out.push([0,-d/2+1.25,1.7,0.35,undefined,1.1]); for(const sx of [-1,1]) out.push([sx*2.6,0.6,0.5,2.2,undefined,0.8]); out.push([guildX(h),-d/2+0.66,1.12,0.4]);
+    for(const p of guildSet(h)) if(p.top){ const q=Math.abs(Math.sin(p.ry))>0.7; out.push([p.x,p.z,p.s[q?2:0]/2,p.s[q?0:2]/2,undefined,p.top,1]); } return out; }
   const w=h.w, d=h.d, t=HT, out=[[0,-d/2+t/2,w/2,t/2],[-(w/2-t/2),0,t/2,d/2],[w/2-t/2,0,t/2,d/2]], D=houseDoor(h), g=HOUSE_G;
   if(D){ const L=D.dx-D.dw/2+w/2, R=w/2-D.dx-D.dw/2; if(L>0.05) out.push([-w/2+L/2,d/2-t/2,L/2,t/2]); if(R>0.05) out.push([w/2-R/2,d/2-t/2,R/2,t/2]); }
   if(tavOf(h)) out.push(...tavWalls(h));
@@ -9376,7 +9376,7 @@ const roofFull=h=>{ const j=homeJet(h)*2, d=h.d+j, w=h.w+j; return {f:0.075*d+0.
 const trimOf=(o,full)=>{ let t=TRIM.get(o); if(!t){ const c=cityOf(o.x,o.z,8); if(c&&(c.houses.includes(o)||(c.outsk||[]).includes(o))){ const G=roofTrims(c,null); while(!G.next().done){} } t=TRIM.get(o)||full(o); } return t; };
 function roofOf(h){ const t=trimOf(h,roofFull); const j=homeJet(h)*2, w=h.w+j, d=h.d+j, rh=h.fl===1?Math.min(d*0.55+0.4,4.6):d*0.55+0.4, R=ridgeRoof(w,d,rh,t); R.t=t; return R; }
 // the small windows in the front slope of a taller home's roof: where each one's little house stands, and the foot of its gable
-function dormersOf(h){ if(h._dm) return h._dm; const L=h._dm=[], hv=hash2(Math.round(h.x*3),Math.round(h.z*3),901); if(GEN<9||h.fl<2||h.hall||hv<=0.45) return L;
+function dormersOf(h){ if(h._dm) return h._dm; const L=h._dm=[], hv=hash2(Math.round(h.x*3),Math.round(h.z*3),901); if(GEN<9||!(h.fl>=2)||h.hall||hv<=0.45) return L;
   const j=homeJet(h)*2, ow=h.w+j, od=h.d+j, k=GEN>=27&&od<8?0.25:0, y=homeEaves(h)+(od*0.55+0.4)*(0.32-2*k/od), z=od/4+0.25+k; for(const x of wide27(h)?[-ow*0.3,0,ow*0.3]:ow>6.5?[-ow*0.24,ow*0.24]:[hv>0.7?-ow*0.18:ow*0.18]) L.push({x,y,z}); return L; }
 // such a window, x, y its middle, z the face of its wall
 let LOFTPANE=false;
@@ -10128,54 +10128,110 @@ function hallBack(o){ if(o._go) return o._go; const S=goodsKit(o,[0,0,-0.765],[2
   if(o.deep){ S.on('sack',-0.44,-0.46,v(4)*0.7,0.9,{c:HEMP}); if(i%2) S.on('crate',0.3,-0.5,QT+0.12,0.6); else S.on('barrel',0.36,-0.56,v(5)*6,0.66); }
   for(const p of S.L) p.fr=clamp(Math.max(...p.s)*130,24,58)**2; return o._go=S; }
 function hallWarm(){ const h={w:14,d:9,hid:0,x:0,y:0,z:0,ry:0}, q=PSURF; for(const s of [h,{...h,w:10,d:7}]) for(const k in HALLG) if(k==='flags') for(let i=0;i<3;i++) HALLG.flags(s,i); else HALLG[k](k==='hook'?0.66:s); PSURF=q; }
-// a guild hall in the Flemish way: a tall timber-framed hall with a stepped gable to the street, the guild's banner
-// over the door; inside, long tables, a great fireplace, the guild's arms on the wall and the master at his counter
-// (edits26) a guild hall's tall window in a long wall (sx its side, z along it), on both faces of the wall
-function guildSideWin(B,put,sx,z,w,bc){ const fb=CGEO.fbox, gl='#3a4a62'; PANE=true;
-  for(const io of [1,-1]){ const f=sx*(w/2-(io>0?0:HT)), o=sx*io;   // the face, and out from it
-    put(B,fb,f+o*0.015,3.2,z,0,0.03,2.36,1.08,bc);
-    for(const e of [-0.23,0.23]){ put(B,fb,f+o*0.035,2.84,z+e,0,0.02,1.36,0.38,gl); put(B,fb,f+o*0.035,3.93,z+e,0,0.02,0.66,0.38,gl); }
-    if(io>0){ put(B,fb,f+o*0.07,1.97,z,0,0.14,0.1,1.24,'#b9ad92'); put(B,fb,f+o*0.04,4.43,z,0,0.08,0.1,1.2,bc); } }
-  PANE=false; }
-function guildParts(h,B,put,fc){
-  const box=CGEO.box, fb=CGEO.fbox, w=h.w, d=h.d, t=HT, H=h.hid, D=houseDoor(h), g=5.6, wc='#e8dcc0', bc='#4a3a2c';
-  // walls, with tall windows down the sides
-  put(B,box,0,g/2,-d/2+t/2,0,w,g,t,wc);
-  for(const sx of [-1,1]){ const x=sx*(w/2-t/2); put(B,box,x,g/2,0,0,t,g,d-2*t,wc); for(let z=-d/2+1.6;z<d/2-1;z+=2.2) guildSideWin(B,put,sx,z,w,bc); }
-  const L=D.dx-D.dw/2+w/2, R=w/2-D.dx-D.dw/2;
-  put(B,box,-w/2+L/2,g/2,d/2-t/2,0,L,g,t,wc); put(B,box,w/2-R/2,g/2,d/2-t/2,0,R,g,t,wc); put(B,box,0,(D.dh+g)/2,d/2-t/2,0,D.dw,g-D.dh,t,wc);
-  doorFrames(h,B,put);
-  // the timber frame on the front
-  for(const x of [-w/2+0.15,-w/4,w/4,w/2-0.15]) put(B,fb,x,g/2,d/2+0.03,0,0.22,g,0.08,bc);
-  put(B,fb,0,g-0.1,d/2+0.04,0,w+0.03,0.22,0.1,bc); put(B,fb,0,2.0*1.8,d/2+0.04,0,w+0.03,0.18,0.1,bc);
-  // the stepped gable above the front wall, and the roof behind it
-  // (each step as wide as the roof's outline where the step below it ends, and 15 cm more: CGEO.prismN's slope falls as
-  // (1-u)^1.32 to an eave lip 0.575 of its span out; kneelers at the gable's foot cover the eaves' ends)
-  const RX=0.575*(w+0.4), Rh=yy=>RX*(1-Math.pow(Math.max(0,yy)/6.4,1/1.32));
-  for(const zs of [1,-1]){ const z=zs*(d/2-t/2);
-    for(let k=0;k<5;k++){ const ww=k?2*(Rh(k*1.1+0.1)+0.15):w, y=g+0.6+k*1.1; put(B,box,0,k?y+0.05:y,z,0,ww,k?1.1:1.2,t,wc,H); put(B,box,0,y+0.65,z,0,k?ww+0.2:2*RX+0.5,0.12,t+0.15,'#b9ad92',H); }
-    for(const sx of [-1,1]) put(B,box,sx*(w/2+(RX+0.15-w/2)/2),g+0.15,z,0,RX+0.15-w/2,2.1,t,wc,H);
-    put(B,box,0,g+6.25,z,0,2*(Rh(5.6)+0.15),1.3,t,wc,H); put(B,box,0,g+6.95,z,0,2*(Rh(5.6)+0.15)+0.2,0.12,t+0.15,'#b9ad92',H); }
-  put(B,CGEO.cyl,0,g+3.2,d/2+0.03,0,0.62,0.06,0.62,'#a8a296',H,Math.PI/2); put(B,CGEO.cyl,0,g+3.2,d/2+0.065,0,0.48,0.03,0.48,'#2c3a52',H,Math.PI/2);
-  put(B,CGEO.prismN,0,g,0,0,w+0.4,6.4,(d-t)/1.076,'#5b5f68',H);   // (its ends, 0.538 of its length out, inside the gables' walls)
-  // windows: tall ones in the hall either side of the door and a row under the eaves, framed, between the posts
-  for(const sx of [-1,1]){ const x0=sx*(w/2-0.15), x1=sx*w/4, xc=(x0+x1)/2, gl='#3a4a62'; PANE=true;
-    put(B,fb,xc,2.25,d/2+0.015,0,1.17,2.32,0.03,bc);
-    for(const e of [-0.24,0.24]){ put(B,fb,xc+e,2.03,d/2+0.035,0,0.4,1.66,0.02,gl); put(B,fb,xc+e,3.1,d/2+0.035,0,0.4,0.32,0.02,gl); }
-    put(B,fb,xc,1.15,d/2+0.08,0,1.3,0.1,0.16,'#b9ad92'); put(B,fb,xc,3.43,d/2+0.05,0,1.25,0.12,0.08,bc);
-    for(const xu of [xc,sx*(w/8+0.35)]){ put(B,fb,xu,4.6,d/2+0.015,0,1.0,1.2,0.03,bc); for(const e of [-0.21,0.21]) put(B,fb,xu+e,4.6,d/2+0.035,0,0.34,0.98,0.02,gl); put(B,fb,xu,3.97,d/2+0.07,0,1.1,0.08,0.12,'#b9ad92'); }
-    PANE=false; }
-  // the banner over the door
-  put(B,fb,0,D.dh+0.8,d/2+0.25,0,1.6,0.1,0.1,'#2e2e32'); put(B,fb,0,D.dh-0.2,d/2+0.28,0,1.3,1.9,0.05,fc); put(B,fb,0,D.dh-0.2,d/2+0.31,0,0.5,0.5,0.03,'#e2b33a');
-  // inside: two long tables with benches, the fireplace, the master's counter and the guild's arms
-  for(const sx of [-1,1]){ put(B,box,sx*2.6,0.78,0.6,0,1.0,0.08,4.4,'#8a6744'); for(const zz of [-1.2,0.6,2.4]) put(B,box,sx*2.6,0.39,0.6+zz,0,0.9,0.78,0.1,'#6b4f37'); for(const s2 of [-1,1]) put(B,box,sx*2.6+s2*0.8,0.42,0.6,0,0.3,0.08,4.2,'#7a5a3e');
-    for(let k=0;k<4;k++) put(B,CGEO.cyl,sx*2.6+(k%2?0.25:-0.25),0.92,-1+k*1.1,0,0.09,0.2,0.09,'#c9902e'); }
-  put(B,box,-w/2+0.7,1.1,-0.5,0,0.9,2.2,2.2,'#7d786f'); put(B,fb,-w/2+1.1,0.65,-0.5,0,0.08,0.9,1.2,'#2a2420'); put(B,fb,-w/2+1.0,0.45,-0.5,0,0.5,0.25,0.8,'#e0702f');
-  put(B,box,0,0.55,-d/2+1.25,0,3.4,1.1,0.7,'#6b4f37'); put(B,box,0,1.12,-d/2+1.25,0,3.5,0.06,0.8,'#8a6744');
-  put(B,fb,0,3.3,-d/2+0.3,0,1.8,2.2,0.06,fc); put(B,fb,0,3.3,-d/2+0.34,0,0.8,0.8,0.04,'#e2b33a');
-  for(const sx of [-1,1]) put(B,fb,sx*2.6,4.4,-d/2+0.32,0,1.0,1.6,0.05,sx>0?'#c9563f':'#3f6fb5');
-  put(B,box,0,g-0.06,0,0,w-0.1,0.12,d-0.1,'#6b4f37',H);
-}
+// ================= the guild hall (edits197) =================
+// A hall of brick and dressed stone: cross windows of leaded glass one sees through, a gable in steps to the street with a rose in it, slates;
+// within, limed walls over oak panels, a roof of king posts high overhead, long tables, a great fire with its hood, candles on wheels, the
+// trades' banners and the master's counter. Its walls fold away before you as a home's do, its glass, candles and fire are the homes' own.
+// Heights are over its foot; x runs along the street front, which looks to +z.
+const GLD={brick:'#8d6151',stone:'#b8ad98',lime:'#dcd3c0',oak:'#6e5740',board:'#84694c',dark:'#54432f',slate:'#5f6470',iron:'#3a3733',rug:'#6d2f2a'}, GLG=5.6;
+const glassy=h=>h.kind==='house'||h.kind==='guild', guildX=h=>-h.w/2+2.05;
+const guildWins=h=>{ const W=(c,b,t,w)=>({c,w,b,t}), D=houseDoor(h), x=h.w*0.33, z=h.d*0.32, side=()=>[-z,0,z].map(c=>W(c,1.65,4.5,1.24)); return {front:[{c:D.dx,w:D.dw,b:-0.1,t:D.dh,door:true},W(-x,1.2,3.3,1.5),W(x,1.2,3.3,1.5),W(-x,4.05,5.2,1.5),W(x,4.05,5.2,1.5),W(-1.62,4.05,5.2,0.96),W(1.62,4.05,5.2,0.96)],back:[],left:side(),right:side(),up:[]}; };
+// a wall t thick with square openings in it ({c,w,b,t}), its face at z 0 looking to +z, along x from u0 to u1 (its back from v0 to v1), y from y0
+// to y1: its face, its back, and the depth of its openings
+function holed(key,u0,u1,v0,v1,y0,y1,t,L){ const O=L.map(o=>({a:o.c-o.w/2,b:o.c+o.w/2,l:Math.max(o.b,y0),h:o.t,s:o.b>y0+1e-3})), side=(W,p,q,z,f)=>{ const X=[...new Set([p,q,...O.flatMap(o=>[o.a,o.b])])].sort((a,b)=>a-b), Y=[...new Set([y0,y1,...O.flatMap(o=>[o.l,o.h])])].sort((a,b)=>a-b);
+    for(let j=0;j+1<Y.length;j++) for(let i=0;i+1<X.length;i++){ const x=(X[i]+X[i+1])/2, y=(Y[j]+Y[j+1])/2; if(O.some(o=>x>o.a&&x<o.b&&y>o.l&&y<o.h)) continue; const P=[[X[i],Y[j],z],[X[i+1],Y[j],z],[X[i+1],Y[j+1],z],[X[i],Y[j+1],z]]; W.face(f>0?P:P.reverse(),[0,0,f]); } };
+  return {out:yWall('ho'+key,W=>side(W,u0,u1,0,1)),in:yWall('hi'+key,W=>side(W,v0,v1,-t,-1)),rev:yWall('hr'+key,W=>{ for(const o of O){ const {a,b,l,h}=o; W.face([[a,l,0],[a,l,-t],[a,h,-t],[a,h,0]],[1,0,0]); W.face([[b,l,-t],[b,l,0],[b,h,0],[b,h,-t]],[-1,0,0]); if(o.s) W.face([[a,l,0],[b,l,0],[b,l,-t],[a,l,-t]],[0,1,0]); W.face([[a,h,-t],[b,h,-t],[b,h,0],[a,h,0]],[0,-1,0]); } })}; }
+const guildRoof=h=>ridgeRoof(h.d,h.w,6.4,{f:0.55,b:0.55,l:-HT/2,r:-HT/2,open:true});   // (its ridge runs from the street back: it is laid a quarter turn round)
+// the steps of its gable: how far up each begins, over the wall's head, and half as wide as it is
+function guildSteps(h){ const R=guildRoof(h), e=h.d/2-HT, at=y=>{ let a=0, b=R.S; for(let i=0;i<22;i++){ const m=(a+b)/2; if(R.Y(e,m)>y) a=m; else b=m; } return a; }, L=[[0,h.w/2+0.55+0.17]]; for(let y=0.95;y<6.05;y+=1.05) L.push([y,Math.max(0.5,at(y-0.12)+0.17)]); return L; }
+const GLDG={
+  // round an opening: dressed stone proud of the wall, a sill that throws the rain off, a cross of stone in it (o.w wide, from o.b to o.t)
+  win:o=>yWall('gldwin'+[o.w,o.b,o.t].map(v=>Math.round(v*100)).join('.'),W=>{ const a=o.w/2, b=0.14, z=0.045, i=0.012; W.box(-a-b,-a+i,o.b,o.t+b,-0.02,z,'b'); W.box(a-i,a+b,o.b,o.t+b,-0.02,z,'b'); W.box(-a+i,a-i,o.t-i,o.t+b,-0.02,z,'lr');
+      const y0=o.b-0.13, s=a+b+0.05; W.face([[-s,y0,0.12],[s,y0,0.12],[s,o.b-0.05,0.12],[-s,o.b-0.05,0.12]],[0,0,1]); W.face([[-s,o.b-0.05,0.12],[s,o.b-0.05,0.12],[s,o.b+0.012,-0.02],[-s,o.b+0.012,-0.02]],unit3([0,0.9,0.4])); W.face([[-s,y0,-0.02],[s,y0,-0.02],[s,y0,0.12],[-s,y0,0.12]],[0,-1,0]); W.face([[s,o.b-0.02,-0.02],[-s,o.b-0.02,-0.02],[-s,o.b+0.012,-0.02],[s,o.b+0.012,-0.02]],[0,0,-1]); for(const e of [-1,1]){ const F=[[e*s,y0,0.12],[e*s,y0,-0.02],[e*s,o.b+0.012,-0.02],[e*s,o.b-0.05,0.12]]; W.face(e>0?F:F.reverse(),[e,0,0]); }
+      const m=0.05, tall=o.t-o.b>1.6, yc=o.b+(o.t-o.b)*(tall?0.66:0.5); W.box(-m,m,o.b-0.004,o.t+0.004,-0.215,-0.065,'tb'); if(tall) for(const e of [-1,1]) W.box(e>0?m:-a-0.004,e>0?a+0.004:-m,yc-m,yc+m,-0.205,-0.075,'lr'); }),
+  // within, under each window: a board on the wainscot's rail
+  ledge:l=>yWood('gldledge'+Math.round(l*100),S=>{ S.stick([-l/2-0.12,0,0],[l/2+0.12,0,0],0.16,0.045,7); }),
+  door:o=>yWall('glddoor',W=>{ const a=o.w/2, n=9; for(const e of [-1,1]) for(let i=0;i<n;i++){ const y0=i*o.t/n, y1=(i+1)*o.t/n, w=i%2?0.2:0.32, p=0.05+(i%2?0:0.012); W.box(e>0?a-0.012:-a-w,e>0?a+w:-a+0.012,y0+0.004,y1-0.004,-0.02,p); } W.box(-a-0.42,a+0.42,o.t-0.006,o.t+0.22,-0.02,0.075); W.box(-a-0.5,a+0.5,o.t+0.22,o.t+0.3,-0.02,0.16,'k'); W.box(-0.17,0.17,o.t-0.02,o.t+0.24,0.0,0.11); }),
+  // one corner's quoins, long and short by turns; the plinth of a wall from a to b; the course over the lower windows
+  quoin:()=>yWall('gldquoin',W=>{ const n=15, H=(GLG-0.5)/n; for(let i=0;i<n;i++){ const a=i%2?0.46:0.27, b=i%2?0.27:0.46, y=0.5+i*H; W.box(-a,0.026,y+0.005,y+H-0.005,-b,0.026,'lk'); W.face([[-a,y+0.005,0],[-a,y+0.005,0.026],[-a,y+H-0.005,0.026],[-a,y+H-0.005,0]],[-1,0,0]); W.face([[0.026,y+0.005,-b],[0,y+0.005,-b],[0,y+H-0.005,-b],[0.026,y+H-0.005,-b]],[0,0,-1]); } }),
+  plinth:(a,b)=>yWall('gldplinth'+Math.round(a*100)+'.'+Math.round(b*100),W=>{ const z=0.07; W.face([[a,-0.12,z],[b,-0.12,z],[b,0.42,z],[a,0.42,z]],[0,0,1]); W.face([[a,0.42,z],[b,0.42,z],[b,0.5,0.0],[a,0.5,0.0]],unit3([0,0.7,0.7])); for(const [x,e] of [[a,-1],[b,1]]){ const F=[[x,-0.12,z],[x,-0.12,0],[x,0.5,0],[x,0.42,z]]; W.face(e>0?F:F.reverse(),[e,0,0]); } }),
+  course:l=>yWall('gldcourse'+Math.round(l*100),W=>{ W.box(-l/2,l/2,3.72,3.8,-0.02,0.1,'k'); W.box(-l/2,l/2,3.64,3.72,-0.02,0.055,'kt'); }),
+  // the gable in steps, its copings with a ball on the last, and the stones that carry its feet out over the eaves
+  gable:h=>yWall('gldgable'+h.w+'.'+h.d,W=>{ const L=guildSteps(h), t=HT/2; L.forEach(([y,a],i)=>{ const y1=i+1<L.length?L[i+1][0]:y+1.0; W.box(-a,a,y,y1,-t+0.012,t,i?'tb':'t'); }); }),
+  head:(h,he)=>yWall('gldhead'+h.w+'.'+h.d,W=>{ const e=h.d/2-HT; W.box(-HT/2+0.012,HT/2,0,he,-e,e,'kfb'); }),
+  limed:h=>yWall('gldlimed'+h.w+'.'+h.d,W=>{ const R=guildRoof(h), X=h.w/2-HT, E=h.d/2-HT, n=24, Y=z=>R.Y(E,Math.abs(z))-ROOF_T.board-0.02; for(let i=0;i<n;i++){ const a=-X+2*X*i/n, b=-X+2*X*(i+1)/n; W.face([[a,0,0],[b,0,0],[b,Y(b),0],[a,Y(a),0]],[0,0,1]); } }),
+  limedhead:h=>yWall('gldlimedh'+h.w+'.'+h.d,W=>{ const R=guildRoof(h), X=h.w/2-HT, E=h.d/2-HT, n=8, Y=x=>R.Y(x,X-0.02)-ROOF_T.board-0.02; for(let i=0;i<n;i++){ const a=-E+2*E*i/n, b=-E+2*E*(i+1)/n; W.face([[a,0,0],[b,0,0],[b,Y(b),0],[a,Y(a),0]],[0,0,1]); } }),
+  coping:h=>yWall('gldcoping'+h.w+'.'+h.d,W=>{ const L=guildSteps(h), t=HT/2+0.06; L.forEach(([y,a],i)=>{ const last=i+1===L.length, y1=last?y+1.0:L[i+1][0], b=last?0:L[i+1][1]-0.03; if(last) W.box(-a-0.07,a+0.07,y1-0.02,y1+0.1,-t,t); else for(const e of [-1,1]) W.box(e>0?b:-a-0.07,e>0?a+0.07:-b,y1-0.1,y1+0.012,-t,t); });
+      const [y,a]=L[L.length-1], q=y+1.1; W.turn([[0.2,q-0.01],[0.2,q+0.07],[0.1,q+0.12],[0.08,q+0.2],[0.17,q+0.29],[0.2,q+0.4],[0.15,q+0.52],[0.0,q+0.6]],0,Math.PI*2,12); }),
+  kneel:h=>yWall('gldkneel'+h.w,W=>{ const x=h.w/2-0.03, a=h.w/2+0.72, t=HT/2+0.03; for(const e of [-1,1]) for(const [o,y0,y1] of [[0.24,-0.62,-0.42],[0.47,-0.42,-0.21],[0.75,-0.21,0.03]]) W.box(e>0?x:-x-o-0.03,e>0?x+o+0.03:-x,y0,y1,-t,t,e>0?'l':'r'); }),
+  // the timbers of its roof (x along the ridge): beams across on stones in the walls, a post on each to the ridge, struts to two rows of purlins
+  truss:h=>yWood('gldtruss'+h.w+'.'+h.d,S=>{ const R=guildRoof(h), X=h.w/2-HT, E=h.d/2-HT, u=ROOF_T.board, xs=[-h.d*0.16,h.d*0.16], g=GLG, zp=[X*0.36,X*0.7], under=(x,z)=>{ const m=(R.Y(x,z-0.1)-R.Y(x,z+0.1))/0.2; return g+R.Y(x,z)-u-RAFT*Math.hypot(1,m)-0.05; }; let c=17; const sd=()=>(c=(c*7+5)%61);
+    for(const x of xs){ S.stick([x,g-0.16,-X-0.08],[x,g-0.16,X+0.08],0.24,0.32,sd(),'az'); S.stick([x,g-0.01,0],[x,g+R.Y(x,0)-u-0.15,0],0.2,0.2,sd(),'az'); const y=g+0.42; for(const s of [-1,1]){ S.stick([x,y-0.05,s*0.015],[x,under(x,zp[0]),s*zp[0]],0.13,0.15,sd(),'az'); S.stick([x,g-0.02,s*zp[1]*0.86],[x,under(x,zp[1]),s*zp[1]],0.14,0.14,sd(),'az');
+        S.stick([x,g-1.34,s*(X-0.11)],[x,g-0.31,s*(X-0.11)],0.2,0.2,sd()); S.stick([x,g-1.2,s*(X-0.16)],[x,g-0.3,s*(X-1.14)],0.12,0.15,sd(),'az'); } }
+    const L=[-E-0.05,...xs,E+0.05]; for(const z of zp) for(const s of [-1,1]) for(let i=0;i+1<L.length;i++) S.stick([L[i],under(L[i],z),s*z],[L[i+1],under(L[i+1],z),s*z],0.15,0.17,sd(),(i?'a':'')+(i+2<L.length?'z':'')); }),
+  corbel:()=>yWall('gldcorbel',W=>{ W.box(-0.17,0.17,-0.12,0.0,-0.02,0.27,'k'); W.box(-0.13,0.13,-0.26,-0.12,-0.02,0.17,'kt'); }),
+  // oak panels along a wall, l long, from the floor up to 1.3 m
+  panel:l=>yWood('gldpanel'+Math.round(l*100),S=>{ const n=Math.max(1,Math.round(l/0.62)), w=l/n, y0=FLOOR_TOP(), y1=1.3; for(let i=0;i<n;i++){ const a=-l/2+i*w; S.quad([a,y0+0.1,0.012],[a,y1-0.05,0.012],[a+w,y0+0.1,0.012],[a+w,y1-0.05,0.012],grain(1,1.1,w,(i*13+9)&63)); } for(let i=0;i<=n;i++){ const x=clamp(-l/2+i*w,-l/2+0.035,l/2-0.035); S.stick([x,y0+0.12,0.016],[x,y1-0.05,0.016],0.07,0.032,(i*7+3)&63,'az'); }
+      S.stick([-l/2,y0+0.065,0.02],[l/2,y0+0.065,0.02],0.04,0.13,11); S.stick([-l/2,y0+0.62,0.0175],[l/2,y0+0.62,0.0175],0.035,0.07,19); S.stick([-l/2,y1-0.05,0.018],[l/2,y1-0.05,0.018],0.036,0.1,23); S.stick([-l/2,y1+0.018,0.035],[l/2,y1+0.018,0.035],0.07,0.036,29); },true),
+  // a long table on trestles, a form to sit on, the master's counter
+  table:l=>yWood('gldtable'+Math.round(l*100),S=>{ const W=0.96, H=0.78, m=4, b=W/m, k=3; for(let i=0;i<m;i++) S.stick([-W/2+b*(i+0.5),H-0.0275,-l/2],[-W/2+b*(i+0.5),H-0.0275,l/2],b-0.006,0.055,i*11+2); for(let i=0;i<k;i++){ const z=-l/2+0.42+(l-0.84)*i/(k-1); for(const s of [-1,1]) S.stick([s*0.3,0.06,z],[s*0.25,H-0.14,z],0.1,0.09,i*7+s+20,'az'); S.stick([-0.41,0.045,z],[0.41,0.045,z],0.11,0.09,i*5+31); S.stick([-0.41,H-0.0975,z],[0.41,H-0.0975,z],0.1,0.085,i*5+34); } S.stick([0,0.25,-l/2+0.3],[0,0.25,l/2-0.3],0.05,0.11,41); },true),
+  form:l=>yWood('gldform'+Math.round(l*100),S=>{ const H=0.46; S.stick([0,H-0.0225,-l/2],[0,H-0.0225,l/2],0.29,0.045,13); for(let i=0;i<3;i++){ const z=-l/2+0.3+(l-0.6)*i/2; S.stick([0,0,z],[0,H-0.045,z],0.23,0.05,i*9+5,'z'); } S.stick([0,0.3,-l/2+0.2],[0,0.3,l/2-0.2],0.035,0.08,27); },true),
+  counter:()=>yWood('gldcounter',S=>{ const X=1.68, z=0.33, H=0.96, n=5, w=2*X/n; S.stick([-X-0.09,H+0.03,0],[X+0.09,H+0.03,0],0.84,0.06,3); S.stick([-X-0.02,H-0.03,0],[X+0.02,H-0.03,0],2*z+0.06,0.06,5); S.stick([-X-0.03,0.06,0],[X+0.03,0.06,0],2*z+0.08,0.12,8); for(const f of [1,-1]){ for(let i=0;i<n;i++){ const a=-X+i*w, p=[a,0.12,f*(z-0.022)], q=[a,H-0.06,f*(z-0.022)], r=[a+w,0.12,f*(z-0.022)], s=[a+w,H-0.06,f*(z-0.022)], g=grain(1,0.8,w,i*9+(f>0?1:4)); f>0?S.quad(p,q,r,s,g):S.quad(r,s,p,q,g); } for(let i=0;i<=n;i++){ const x=clamp(-X+i*w,-X+0.045,X-0.045); S.stick([x,0.12,f*(z-0.013)],[x,H-0.06,f*(z-0.013)],0.09,0.026,i*5+12,'az'); } S.stick([-X,H-0.12,f*(z-0.015)],[X,H-0.12,f*(z-0.015)],0.022,0.1,44); S.stick([-X,0.17,f*(z-0.015)],[X,0.17,f*(z-0.015)],0.022,0.1,47); }
+      for(const e of [-1,1]){ const x=e*(X-0.008), g=grain(1,0.8,0.64,50+e), P=[[x,0.12,-z],[x,H-0.06,-z],[x,0.12,z],[x,H-0.06,z]]; e>0?S.quad(P[2],P[3],P[0],P[1],g):S.quad(P[0],P[1],P[2],P[3],g); } },true),
+  // the great fire: jambs, a lintel cut to a flat arch, a hood that draws in as it goes up, and the breast into the roof
+  hearth:()=>yWall('gldhearth',W=>{ const o=0.76, a=1.1, z0=HT, z1=1.02, y0=0.1, y1=1.34; for(const e of [-1,1]){ W.box(e>0?o:-a,e>0?a:-o,y0,y1,z0,z1,'kb'); W.box(e>0?o-0.05:-a-0.05,e>0?a+0.05:-o+0.05,y0,y0+0.14,z0,z1+0.05,'kb'); W.box(e>0?o-0.05:-a-0.05,e>0?a+0.05:-o+0.05,y1-0.13,y1,z0,z1+0.05,'k'); } W.box(-a-0.1,a+0.1,y1,y1+0.34,z0,z1+0.1,'k'); W.box(-a-0.17,a+0.17,y1+0.34,y1+0.43,z0,z1+0.17,'k'); }),
+  soot:()=>yWall('gldsoot',W=>{ const o=0.765, y0=0.1, y1=1.342, z0=0.36, z1=1.0; W.face([[-o,y0,z0],[o,y0,z0],[o,y1,z0],[-o,y1,z0]],[0,0,1]); }),
+  hood:()=>yg('gldhood',()=>yWeld(armLoft([[1.12,0.98,1.77],[1.08,0.95,1.9],[0.87,0.86,2.9],[0.74,0.8,4.1],[0.66,0.77,5.2]].map(([a,z,y])=>[[-a,y,z],[a,y,z],[a,y,HT-0.02],[-a,y,HT-0.02]]),{hard:true}),'gldhood')),
+  slab:()=>yWall('gldslab',W=>{ W.box(-1.18,1.18,0.1,FLOOR_TOP()+0.03,0.36,1.5,'b'); }),
+  breast:y1=>yWall('gldbreast'+Math.round(y1*100),W=>{ W.box(-0.66,0.66,5.195,y1,HT-0.02,0.77,'ktb'); }),
+  // the stack over the roof and its pots
+  stack:(y0,y1)=>yWall('gldstack'+Math.round(y0*100),W=>{ const a=0.56, z0=-0.09, z1=0.72; W.box(-a,a,y0,y1,z0,z1,'b'); }),
+  stackcap:y=>yWall('gldstackcap',W=>{ const a=0.56; W.box(-a-0.07,a+0.07,-0.32,-0.22,-0.16,0.79); W.box(-a-0.09,a+0.09,-0.004,0.09,-0.18,0.81); for(const x of [-0.27,0.27]) W.turn([[0.135,0.08],[0.12,0.34],[0.145,0.37],[0.145,0.42],[0.1,0.42],[0.085,0.16],[0,0.16]],0,Math.PI*2,10); }),
+  // the guild's arms: a shield on the wall, its field and a hammer over it
+  shield:k=>yWall('gldshield'+k,W=>{ const s=k?0.88:1, P=[[-0.42,0.5],[0.42,0.5],[0.42,0.02],[0.35,-0.26],[0.2,-0.48],[0,-0.62],[-0.2,-0.48],[-0.35,-0.26],[-0.42,0.02]].map(p=>[p[0]*s,p[1]*s]).reverse(), z=k?0.062:0.055, m=[0,0.02,z+(k?0.052:0.045)], n=P.length; for(let i=0;i<n;i++){ const a=P[i], b=P[(i+1)%n], N=p=>unit3([p[0]*0.35,p[1]*0.3,1]); W.face([[a[0],a[1],z],[b[0],b[1],z],m],[N(a),N(b),[0,0,1]]); if(!k){ const e=unit3([b[1]-a[1],a[0]-b[0],0]); W.face([[a[0],a[1],-0.01],[b[0],b[1],-0.01],[b[0],b[1],z],[a[0],a[1],z]],e); } } }),
+  hammer:()=>yIron('gldhammer',S=>{ for(const e of [-1,1]){ S.stick([e*0.2,-0.3,0.116],[-e*0.14,0.24,0.116+e*0.012],0.035,0.016,3+e); S.stick([-e*0.26,0.19,0.118+e*0.013],[-e*0.05,0.315,0.118+e*0.013],0.09,0.022,7+e); } }),
+  arm:()=>yIron('gldarm',S=>{ S.stick([0,4.93,-0.02],[0,4.93,1.02],0.026,0.026,3); S.stick([0,5.36,0.0],[0,4.945,0.56],0.016,0.02,5); S.stick([0,4.84,0.006],[0,5.46,0.006],0.05,0.014,7); }),
+  rail:()=>yIron('gldrail',S=>{ S.stick([0,4.93,0.02],[0,4.93,0.98],0.026,0.026,3); }) };
+function guildParts(h,B,put,fc){ const w=h.w, d=h.d, t=HT, H=h.hid, g=GLG, u=w/2, v=d/2, F=FLOOR_TOP(), D=houseDoor(h), N=homeWins(h), box=CGEO.box, key=Math.round(w*10)+'_'+Math.round(d*10), pk0=PK, on=(sf,G,c,x,y,z,r,sx,sy,sz,hid,rx)=>{ PSURF=sf; put(B,G,x||0,y||0,z||0,r||0,sx===undefined?1:sx,sy===undefined?1:sy,sz===undefined?1:sz,c,hid||0,rx||0); PSURF=undefined; };
+  // the floor: flags from wall to wall, a step of stone in the doorway
+  { const f={w:w-2*t+0.02,d:d-2*t+0.02}; PK=8; on(0,HALLG.bed(f),HLC.bed); for(let k=0;k<3;k++) on(STONE_S,HALLG.flags(f,k),HLC.flag[k]); on(STONE_S,box,GLD.stone,0,0.02,v-t/2+0.06,0,D.dw+0.05,0.17,t+0.13); PK=0; }
+  // the four walls: brick without, lime within, dressed stone about their openings, leaded glass in them
+  const sides=[[0,0,v,N.front,u,u-t,3,1],[Math.PI,0,v,N.back,u,u-t,4,-1],[Math.PI/2,1,u,N.right,v,v-t,1,-1],[-Math.PI/2,1,u,N.left,v,v-t,2,1]], lit=winLit(h,0);
+  sides.forEach(([r,al,f,O,a,b,pk,m],i)=>{ const L=O.map(o=>({...o,c:o.c*m})), G=holed('g'+key+'_'+i,-a,a,-b,b,0,g,t,L), S=Math.sin(r), C=Math.cos(r), at=(x,z)=>[S*f+x*C+z*S,C*f-x*S+z*C], pl=(sf,G2,c,x,y,z,hid)=>{ const p=at(x,z); on(sf,G2,c,p[0],y||0,p[1],r,1,1,1,hid); }; PK=pk;
+    pl(4,G.out,GLD.brick,0,0,0); pl(3,G.in,GLD.lime,0,0,0); if(L.length) pl(1.3,G.rev,GLD.stone,0,0,0);
+    for(const o of L){ if(o.door){ pl(1.3,GLDG.door({w:o.w,t:o.t}),GLD.stone,o.c,0,0); continue; } pl(1.3,GLDG.win(o),GLD.stone,o.c,0,0); if(o.b<3) pl(2,GLDG.ledge(o.w),GLD.oak,o.c,o.b-0.014,-t-0.06); const p=at(o.c,-t/2); PANE=true; on(lit?6:7,box,lit?'#3c4452':'#2c3038',p[0],(o.b+o.t)/2,p[1],r,o.w+0.02,o.t-o.b+0.02,0.03); PANE=false; }
+    // the plinth, left open at the door; oak panels within, between the door, the hearth and the corners
+    const dr=L.find(o=>o.door), e=a+(al?0:0.07); for(const [p,q] of dr?[[-e,dr.c-dr.w/2-0.33],[dr.c+dr.w/2+0.33,e]]:[[-e,e]]) pl(1.3,GLDG.plinth(p,q),GLD.stone,0,0,0);
+    const cut=dr?[dr.c-dr.w/2-0.06,dr.c+dr.w/2+0.06]:i===1?[-guildX(h)-1.13,-guildX(h)+1.13]:null, k=b-(al?0.0:0.075); for(const [p,q] of cut?[[-k,cut[0]],[cut[1],k]]:[[-k,k]]) if(q-p>0.2){ const c=at((p+q)/2,-t); on(2,GLDG.panel(q-p),GLD.oak,c[0],0,c[1],r+Math.PI); }
+    if(!al&&i===0) pl(1.3,GLDG.course(w+0.2),GLD.stone,0,0,0); PK=0; });
+  for(const [x,z,r] of [[1,1,0],[1,-1,Math.PI/2],[-1,-1,Math.PI],[-1,1,-Math.PI/2]]) on(1.3,GLDG.quoin(),GLD.stone,x*u,0,z*v,r);
+  PK=3; doorFrames(h,B,put); PK=0;
+  // the roof of slates between its gables, the walls carried up to it, the timbers one sees from below
+  const R=guildRoof(h), Q=Math.PI/2; putRoof(B,put,roofPieces(R,false),0,g,0,Q,false,GLD.slate,GLD.board,H); on(2,GLDG.truss(h),GLD.oak,0,0,0,Q,1,1,1,H);
+  { const he=R.Y(0,u-0.02)-ROOF_T.board-0.01; for(const s of [-1,1]) { on(4,GLDG.head(h,he),GLD.brick,s*(u-t/2),g,0,s>0?0:Math.PI,1,1,1,H); on(3,GLDG.limedhead(h),GLD.lime,s*(u-t),g,0,-s*Q,1,1,1,H); } }
+  for(const s of [-1,1]) for(const z of [-d*0.16,d*0.16]) on(1.3,GLDG.corbel(),GLD.stone,s*(u-t),g-1.34,z,-s*Q,1,1,1,H);
+  for(const s of [1,-1]){ const z=s*(v-t/2); on(4,GLDG.gable(h),GLD.brick,0,g,z,s>0?0:Math.PI,1,1,1,H); on(1.3,GLDG.coping(h),GLD.stone,0,g,z,0,1,1,1,H); on(1.3,GLDG.kneel(h),GLD.stone,0,g,z,0,1,1,1,H); on(3,GLDG.limed(h),GLD.lime,0,g,s*(v-t),s>0?Math.PI:0,1,1,1,H); }
+  for(const [z,r] of [[v,0],[v-t,Math.PI]]){ const y=g+2.55, k=1.5; on(1.3,roseG(0),GLD.stone,0,y,z,r,k,1,k,H,Q); on(0,roseG(1),'#1c1a19',0,y,z,r,k,1,k,H,Q); on(1.3,roseG(2),GLD.stone,0,y,z,r,k,1,k,H,Q); PANE=true; for(let c=0;c<2;c++) on(9.72,rosePane(c),GLASS[c],0,y,z,r,k,1,k,H,Q); PANE=false; }
+  // the great fire at the back, its hood and breast, and the stack over the roof
+  { const x=guildX(h), z=-v, y0=g+R.Y(0,Math.abs(x)+0.5)-0.4, y1=g+5.35; PK=4; on(STONE_S,GLDG.slab(),HLC.flag[1],x,0,z); on(1.3,GLDG.hearth(),GLD.stone,x,0,z); on(0,GLDG.soot(),'#15100c',x,0,z); for(const e of [-1,1]) on(0,GLDG.sootside(e),'#0f0b08',x,0,z); on(3,GLDG.hood(),GLD.lime,x,0,z,0,1,1,1); PK=0; on(3,GLDG.breast(y0+0.3),GLD.lime,x,0,z,0,1,1,1,H); on(4,GLDG.stack(y0,y1),GLD.brick,x,0,z,0,1,1,1,H); on(1.3,GLDG.stackcap(),GLD.stone,x,y1,z,0,1,1,1,H); h._chim=[x-0.27,y1+0.5,z+0.35]; }
+  // banners on their arms before the door, the guild's arms over it
+  for(const s of [-1,1]){ const x=s*2.72; PK=3; on(0.3,GLDG.arm(),GLD.iron,x,0,v); on(CLOTH_S,YD.bannercloth(0),fc,x,0,v); on(CLOTH_S,YD.bannercloth(1),YC.linen,x,0,v); on(CLOTH_S,YD.bannerhem(),YC.gold,x,0,v); PK=0; }
+  PK=3; on(0.3,GLDG.shield(0),SQC.gold,0,4.72,v); on(0,GLDG.shield(1),fc,0,4.72,v); on(0.3,GLDG.hammer(),SQC.gold,0,4.72,v); PK=0;
+  // within: tables and forms, the counter, the trades' banners between the windows, the arms behind the master, wheels of candles
+  for(const s of [-1,1]){ on(2,GLDG.table(4.4),GLD.board,s*2.6,F,0.6); for(const e of [-1,1]) on(2,GLDG.form(4.2),GLD.oak,s*2.6+e*0.8,F,0.6); } on(2,GLDG.counter(),GLD.oak,0,F,-v+1.25);
+  const TB=['#7c3a30','#35516b','#8a7034','#4b5f3a']; let n=0; for(const s of [-1,1]) for(const z of [-d*0.16,d*0.16]){ const x=s*(u-t-0.12), c=TB[n++]; PK=s>0?1:2; for(const [G,q,cc] of [[GLDG.rail(),0.3,GLD.iron],[YD.bannercloth(0),CLOTH_S,c],[YD.bannercloth(1),CLOTH_S,shade(c,0.6)],[YD.bannerhem(),CLOTH_S,YC.gold]]) on(q,G,cc,x,-0.99,z-0.5,0); PK=0; }
+  { const y=4.36, z=-v+t; PK=4; on(0.3,GLDG.shield(0),SQC.gold,0,y,z,0,1.5,1.5,1); on(0,GLDG.shield(1),fc,0,y,z,0,1.5,1.5,1); on(0.3,GLDG.hammer(),SQC.gold,0,y,z,0,1.5,1.5,1); for(const s of [-1,1]){ const x=s*1.5; for(const [G,q,cc] of [[GLDG.rail(),0.3,GLD.iron],[YD.bannercloth(0),CLOTH_S,fc],[YD.bannercloth(1),CLOTH_S,shade(fc,0.55)],[YD.bannerhem(),CLOTH_S,YC.gold]]) on(q,G,cc,x-0.5,0.2,z+0.12,Q); } PK=0; }
+  h._lfl=[]; h._lfw=[]; for(const [x,z,k] of [[-2.6,d*0.16,1.35],[2.6,d*0.16,1.35],[0,-d*0.16,1.35]]){ const y=3.05, top=g-0.31; on(2,tavWheelG(),GLD.dark,x,y,z,0.2,k,1,k,H); on(0.3,CGEO.cyl8,GLD.iron,x,(y+top)/2+0.03,z,0,0.011,top-y,0.011,H); for(let i=0;i<6;i++){ const a=0.2+(i+0.5)*Math.PI/3, cx=x+0.42*k*Math.cos(a), cz=z-0.42*k*Math.sin(a); on(0,CGEO.cyl8,'#d9cdb0',cx,y+0.07,cz,0,0.021,0.1,0.021,H); on(0,lampShape('wick',lampWick),'#1a1511',cx,y+0.119,cz,0,1,1,1,H); if(!i) h._lfw.push([x,y+0.2,z]); h._lfl.push([cx,y+0.122,cz,h._lfw[h._lfw.length-1]]); } }
+  PK=pk0; }
+// the sides of the fire's recess and its roof
+GLDG.sootside=e=>yWall('gldsootside'+e,W=>{ const o=0.748, y0=0.1, y1=1.328, z0=0.36, z1=0.98; const L=[[-o,y0,z1],[-o,y0,z0],[-o,y1,z0],[-o,y1,z1]]; if(e<0) W.face(L,[1,0,0]); else { W.face([[o,y0,z0],[o,y0,z1],[o,y1,z1],[o,y1,z0]],[-1,0,0]); W.face([[-o,y1,z0],[o,y1,z0],[o,y1,z1],[-o,y1,z1]],[0,-1,0]); } });
+// ---- its things: what is laid on the tables, the master's books and scales, a press, chests, a settle by the fire ----
+function guildSet(h){ if(h._fu) return h._fu; const L=h._fu=[], v=h.d/2, u=h.w/2, F=FLOOR_TOP(), Q=Math.PI/2, V=n=>furnDice(h,1500+n), at=(k,x,z,ry,s,o)=>furnAdd(L,k,0,x,z,ry,s,o), top=(x,z,y,ry)=>({k:'',L:0,x,z,y:F,ry:ry||0,h:y}), on=(T,k,dx,dz,ry,s,o)=>furnOn(L,T,k,T.h,dx,dz,ry,s,o);
+  for(const s of [-1,1]){ const T=top(s*2.6,0.6,0.7805); for(let i=0;i<4;i++){ const z=-1.62+i*1.08, e=i%2?1:-1, n=s*7+i*5+20; on(T,'plate',e*0.27,z,V(n)*6,0.95); on(T,'goblet',e*0.3,z+0.27,V(n+1)*6,0.92); if(i%2===0) on(T,'goblet',-e*0.3,z+0.4,V(n+2)*6,0.92); on(T,i===1?'pie':i===2?'loaf':'bowl',-e*0.17,z-0.04,V(n+3)*2,i===0||i===3?1.35:0.95); } on(T,'jug',0.02,-0.86,1+s,1.05,{c:clayC(h,1530+s)}); on(T,'candle',0.03,0.02,0,1.0); on(T,'jug',-0.04,1.3,2.4,1.0,{c:clayC(h,1533+s)}); }
+  { const T=top(0,-v+1.25,1.0205); on(T,'books',-1.32,-0.08,0.3,1.05); on(T,'books',-1.05,-0.12,-0.1,0.9,{c:'#5b6a72'}); on(T,'candle',-0.72,-0.1,0,1.05); on(T,'chest',1.24,-0.06,0.12,0.42).lid=on(T,'lid',1.24,-0.06,0.12,0.42); on(T,'candle',0.78,-0.12,0,1.05); on(T,'goblet',0.52,-0.16,0.4,0.95); on(T,'plate',-0.36,0.12,0,0.9); }
+  at('press',u-HT-1.0,-v+HT+0.53,0,[1.62,2.25,0.86],{wall:4,top:2.4,fx:1}); at('chest',2.62,-v+HT+0.4,0.03,1.02,{wall:4,top:0.62,fx:1}).lid=at('lid',2.62,-v+HT+0.4,0.03,1.02,{wall:4}); at('settle',-u+HT+0.42,-0.62,Q,[1.3,0.92,0.5],{wall:2,top:0.95,fx:1}); at('chair',guildX(h)+1.62,-v+1.75,-0.95,1,{top:0.95,fx:1}); at('basket',guildX(h)-1.42,-v+HT+0.36,0.4,1.0,{wall:4});
+  return L; }
+function guildWarm(){ const h={kind:'guild',w:12,d:9,hid:0,x:0,y:0,z:0,ry:0}, q=PSURF; guildParts(h,null,()=>({}),'#777777'); PSURF=q; }
 // (edits25) a smithy's forge, anvil, tub and tools (g its walls' height, H its roof's fold-away number)
 function houseParts(h,B,put,fc){
   const box=CGEO.box, w=h.w, d=h.d, t=HT, H=h.hid, D=houseDoor(h);
@@ -10183,7 +10239,7 @@ function houseParts(h,B,put,fc){
   // (v118 laid low patches of trodden earth round the footing; v124: the critic saw them twice as "evenly spaced salmon
   // polygons", so the earth is now painted into the ground itself: see colorChunk, APRON_C)
   // (v126: the floor you see and stand on, in the stone the footing showed before; it reaches a finger past the walls, so a building lowered whole by the cut-away leaves a clean slab, and outside it shows as a low course at the foot of the wall)
-  if(h.kind==='markethall'){} else if(GEN>=8){ PK=8; put(B,box,0,0.07,0,0,w+0.04,0.12,d+0.04,h.kind==='chapel'?'#a39a8a':'#8a857b'); PK=0; } else put(B,box,0,0.07,0,0,w-0.2,0.12,d-0.2,h.kind==='chapel'?'#a39a8a':'#7d6248');
+  if(h.kind==='markethall'||h.kind==='guild'){} else if(GEN>=8){ PK=8; put(B,box,0,0.07,0,0,w+0.04,0.12,d+0.04,h.kind==='chapel'?'#a39a8a':'#8a857b'); PK=0; } else put(B,box,0,0.07,0,0,w-0.2,0.12,d-0.2,h.kind==='chapel'?'#a39a8a':'#7d6248');
   if(h.kind==='house'){ homeParts(h,B,put,fc); return; }
   if(h.kind==='cathedral'){ cathedralParts(h,B,put,fc); return; }
   if(h.kind==='markethall'){ marketHallParts(h,B,put,fc); return; }
@@ -11585,7 +11641,7 @@ const clothG=()=>ySheet('altarcloth',()=>[[0.43,-0.06],[0.43,0.0],[0.4,0.012],[0
 const fontG=()=>yLoft('font',()=>[[0.3,-0.02],[0.3,0.1],[0.17,0.2],[0.15,0.52],[0.32,0.7],[0.36,0.74],[0.36,0.95],[0.29,0.95],[0.25,0.84],[0.02,0.8]].map(([r,y])=>yRing(8,r,r,y)),{hard:true,cap:1});
 const roseG=k=>yWall('rose'+k,W=>{ if(k===0) W.turn([[0.58,-0.02],[0.58,0.07],[0.44,0.07],[0.42,0.0]],0,Math.PI*2,24); else if(k===1) W.face(yFill(0,23,23,i=>[Math.cos(-i/24*6.283185)*0.43,0.012,Math.sin(-i/24*6.283185)*0.43]),[0,1,0]); else { W.turn([[0.15,0.012],[0.15,0.055],[0.09,0.055],[0.09,0.012]],0,Math.PI*2,14); for(let i=0;i<8;i++){ const a=i*0.7854, c=Math.cos(a), s=Math.sin(a), p=(r,w,y)=>[c*r-s*w,y,s*r+c*w]; W.face([p(0.14,0.022,0.05),p(0.43,0.022,0.05),p(0.43,-0.022,0.05),p(0.14,-0.022,0.05)],[0,1,0]); for(const e of [-1,1]){ const L=[p(0.14,e*0.022,0.012),p(0.43,e*0.022,0.012),p(0.43,e*0.022,0.05),p(0.14,e*0.022,0.05)]; W.face(e<0?L.reverse():L,[-s*e,0,c*e]); } } } });
 // the round window's coloured glass between its spokes, every other one of colour c, 6 mm before the dark lead
-const rosePane=c=>yWall('rosepane'+c,W=>{ for(let i=c;i<8;i+=2){ const a=(i+0.14)*0.7854, b=(i+0.86)*0.7854, m=(i+0.5)*0.7854, P=[]; for(const [u,r] of [[a,0.17],[b,0.17],[b,0.405],[m,0.415],[a,0.405]]) P.push([Math.cos(u)*r,0.018,Math.sin(u)*r]); W.face(P.reverse(),[0,1,0]); } });
+const rosePane=c=>yWall('rosepane'+c,W=>{ for(let i=c;i<8;i+=2){ const a=(i+0.14)*0.7854, b=(i+0.86)*0.7854, m=(i+0.5)*0.7854, P=[]; for(const [u,r] of [[a,0.17],[b,0.17],[b,0.405],[m,0.415],[a,0.405]]) P.push([Math.cos(u)*r,0.018,Math.sin(u)*r]); W.face(P,[0,1,0]); } });
 const spireG=()=>yLoft('spire',()=>[[1.56,0],[1.5,0.09],[1.18,0.75],[0.62,2.45],[0.06,4.2]].map(([r,y])=>[[r,y,r],[-r,y,r],[-r,y,-r],[r,y,-r]].map(p=>[p[0],p[1],p[2]]).reverse()),{flat:true,cap:2});
 const buttG=()=>yWall('buttress',W=>{ const a=0.21; W.box(-a,a,-0.5,2.9,-0.02,0.27,'tkb'); W.box(-a-0.04,a+0.04,-0.5,0.55,-0.02,0.33,'kb'); const P=[[-a,2.9,0.27],[a,2.9,0.27],[a,3.5,-0.0],[-a,3.5,0]]; W.face(P,unit3([0,0.27,0.6])); for(const e of [-1,1]){ const T=[[e*a,2.9,0.27],[e*a,2.9,-0.02],[e*a,3.5,0]]; W.face(e>0?T:T.reverse(),[e,0,0]); } });
 const chapelWins=h=>({a:0.34,b:1.72,s:3.15,t:3.98,x:h.w*0.3}), chapelDoor={c:0,a:0.95,b:0,s:2.02,t:3.2};
@@ -21910,7 +21966,7 @@ function tavPanelG(l){ return bitOf('tavpan'+Math.round(l*100),S=>{ const n=Math
 function tavStillG(l){ return bitOf('tavstill'+Math.round(l*100),S=>{ for(const z of [-0.16,0.16]){ S.stick([0.06,0.37,z],[l-0.02,0.37,z],0.1,0.1,z>0?3:5); const n=Math.max(2,Math.round(l/0.9)); for(let i=0;i<=n;i++){ const x=0.14+(l-0.24)*i/n; S.stick([x,0.13,z],[x,0.32,z],0.11,0.1,(i*3+7)&63,'az'); } } }); }
 function tavShelfG(l){ return bitOf('tavshelf'+Math.round(l*100),S=>{ const n=Math.max(2,Math.round(l/0.95)); for(const y of [1.35,1.72]){ S.stick([0,y-0.015,0.125],[l,y-0.015,0.125],0.24,0.03,Math.round(y*20)); for(let i=0;i<=n;i++){ const x=0.08+(l-0.16)*i/n; S.stick([x,y-0.16,0.018],[x,y-0.03,0.018],0.04,0.036,(i*3)&63,'z'); S.stick([x,y-0.14,0.03],[x,y-0.034,0.19],0.036,0.034,(i*3+1)&63,'az'); } } }); }
 // a cart's wheel hung flat for a lamp, its rim at 0: six candles stand on it
-function tavWheelG(){ return bitOf('tavwheel',S=>{ const n=12, r=0.42; for(let i=0;i<n;i++){ const a=i/n*6.283185, b=(i+1)/n*6.283185; S.stick([r*Math.cos(a),0,r*Math.sin(a)],[r*Math.cos(b),0,r*Math.sin(b)],0.055,0.05,(i*5)&63,'az'); } for(let i=0;i<3;i++){ const a=i*Math.PI/3, c=Math.cos(a)*0.4, s=Math.sin(a)*0.4; S.stick([c,0.002*i,s],[-c,0.002*i,-s],0.034,0.03,i*9+2,'az'); } S.stick([0,-0.05,0],[0,0.07,0],0.1,0.1,50); }); }
+function tavWheelG(){ return bitOf('tavwheel',S=>{ const n=12, r=0.42; for(let i=0;i<n;i++){ const P=(j,e,y)=>{ const a=j/n*6.283185, q=r+e*0.0275/0.9659; return [q*Math.cos(a),y,q*Math.sin(a)]; }, j=i+1, y=0.025, g=k=>grain(1,0.22,0.055,(i*5+k*7)&63); S.quad(P(i,1,-y),P(j,1,-y),P(i,1,y),P(j,1,y),g(0)); S.quad(P(i,-1,y),P(j,-1,y),P(i,-1,-y),P(j,-1,-y),g(1)); S.quad(P(i,1,y),P(j,1,y),P(i,-1,y),P(j,-1,y),g(2)); S.quad(P(i,-1,-y),P(j,-1,-y),P(i,1,-y),P(j,1,-y),g(3)); } for(let i=0;i<3;i++){ const a=i*Math.PI/3, c=Math.cos(a)*0.4, s=Math.sin(a)*0.4; S.stick([c,0.002*i,s],[-c,0.002*i,-s],0.034,0.03,i*9+2,'az'); } S.stick([0,-0.05,0],[0,0.07,0],0.1,0.1,50); }); }
 
 // all that is built into it (homeParts has made the walls, the roof, the hearth and the floors)
 function tavParts(h,B,put,fc){
@@ -23065,7 +23121,7 @@ const DOORS={near:[],by:[],im:{},drawn:0,of:null,t:0,x:0,z:0,px:0,pz:0,n:0,M:[],
 // the doorways of a building, in its own frame: where each stands (r: which way its n looks), its storey L and that storey's height y (0.13 under its boards), how
 // wide and high it is, half of what a leaf may fill (c), the floor under the leaf (f), the leaf's foot and head (v0, v1), which ways it may swing (S) and how far (cap)
 function doorWays(h){ const L=[], t=HT, d=h.d, D=houseDoor(h), k=h.kind, G=HOUSE_G-0.13; if(k==='castle') return [h.W]; if(!D) return L;
-  if(k==='guild') L.push({k:'front',L:0,x:D.dx,z:d/2-t/2,r:0,y:0,w:D.dw,c:D.dw/2-0.008,hh:D.dh,t,f:0.13,v0:0.158,v1:D.dh-0.008,pair:1,S:[-1],cap:1.62,pk:0});
+  if(k==='guild') L.push({k:'front',L:0,x:D.dx,z:d/2-t/2,r:0,y:0,w:D.dw,c:D.dw/2-0.008,hh:D.dh,t,f:0.13,v0:0.158,v1:D.dh-0.008,pair:1,S:[-1],cap:1.62,pk:3});
   else if(k==='chapel') L.push({k:'front',L:0,x:D.dx,z:d/2-t/2,r:0,y:0,w:chapelDoor.a*2,c:chapelDoor.a+0.07,hh:chapelDoor.t,arch:chapelDoor.s,t,f:0.13,v0:0.172,v1:chapelDoor.t+0.06,n0:-t/2-0.004-DTH,pair:1,S:[-1],cap:1.62,pk:3});
   else if(k==='cathedral') L.push({k:'front',L:0,x:D.dx,z:d/2-0.3,r:0,y:0,w:D.dw,c:D.dw/2+0.07,hh:4.749,arch:3.15,t:0.6,f:0.13,v0:0.172,v1:4.8,n0:-0.329-DTH,pair:1,S:[-1],cap:1.62,pk:3});
   if(k!=='house') return L;
@@ -28087,7 +28143,7 @@ const CUTD={grp:null,rgrp:null,key:'',walls:[],ends:[],rings:new Map()};
 function cutWalls(h,lvl){
   const t=HT, g=HOUSE_G, out=[];
   const house=h.kind==='house', two=house&&h.fl>=2, jet=two&&h.style==='jetty', D=houseDoor(h), w=jet&&lvl?h.w+0.5:h.w, d=jet&&lvl?h.d+0.5:h.d;
-  const y0=lvl||FLOOR_TOP(), y1=!house?(h.kind==='chapel'?5:2.9):lvl===0?g:lvl===g?5.8:lvl===5.8?8.6:11.4, Wg=house&&h.wing&&lvl===0?wingOf(h):null;
+  const y0=lvl||FLOOR_TOP(), y1=!house?(h.kind==='chapel'?5:h.kind==='guild'?GLG:2.9):lvl===0?g:lvl===g?5.8:lvl===5.8?8.6:11.4, Wg=house&&h.wing&&lvl===0?wingOf(h):null;
   out.push({n:[0,-1],x:0,z:-d/2+t/2,len:w,ax:1,gaps:[],y0,y1});
   if(Wg) out.push({n:[1,0],x:w/2-t/2,z:(Wg.z1+d/2)/2,len:d/2-Wg.z1,ax:0,gaps:[],y0,y1},{n:[1,0],shared:1,x:w/2-t/2,z:(Wg.z0+Wg.z1)/2,len:Wg.z1-Wg.z0,ax:0,gaps:[],y0,y1});
   else out.push({n:[1,0],x:w/2-t/2,z:0,len:d,ax:0,gaps:[],y0,y1});
@@ -28338,7 +28394,7 @@ function render(dt){ rtMark(); introTick(dt);
   }
   campFires(t,dt,fires);   // (edits175)
   // (v127) the hearth of the home you are in is a fire too, while you are on its floor: by day at half strength, a warm pool in the room's shade
-  if(running&&player&&player.inHouse&&player.inHouse.kind==='house'&&!player.inHouse.cold&&!player.inWing&&player.y-player.inHouse.y<HOUSE_G-0.6){ const hh=player.inHouse, q=rotL(hh.x,hh.z,hh.ry,hearthX(hh),-hh.d/2+1.15); fires.push({x:q[0],y:hh.y,z:q[1],hearth:true}); }
+  if(running&&player&&player.inHouse&&glassy(player.inHouse)&&!player.inHouse.cold&&!player.inWing&&player.y-player.inHouse.y<HOUSE_G-0.6){ const hh=player.inHouse, q=rotL(hh.x,hh.z,hh.ry,hearthX(hh),-hh.d/2+1.15); fires.push({x:q[0],y:hh.y,z:q[1],hearth:true}); }
   // (v166) the torches of a palace dungeon light it while you are down there (it was a vast room lit by nothing)
   if(running&&player&&player.inKeep) for(const s of towers) if(s.torches&&Math.abs(s.x-player.x)+Math.abs(s.z-player.z)<70){ const lv=player.y<s.y+(s.keepY0||4)-0.5?0:player.y<s.y+(s.keepY0||4)+6?1:2; for(const q of s.torches) if(q.lv===lv) fires.push(q); }
   fires.sort((a,b)=>Math.hypot(a.x-focusX,a.z-focusZ)-Math.hypot(b.x-focusX,b.z-focusZ));
@@ -30237,7 +30293,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:196,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:197,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -30959,7 +31015,7 @@ function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.n
   try{ if(POST.on) postTargets(); const rt=renderer.getRenderTarget(); renderer.setRenderTarget(POST.on?POST.rt:null); renderer.compile(scene,camera);
     for(const m of [fxCopy,fxAO,fxAOB,fxTAA,fxSum,fxGather,fxShow,fxDown,fxUp,fxAir,fxAirB,postFinal]){ postQuad.material=m; renderer.compile(postScene,postCam); }   // (edits67) every pass of the picture's development, whichever the drawing size uses now
     renderer.setRenderTarget(rt); if(pplInit()) for(const t of PPL_TEX.values()) if(t.version>0) renderer.initTexture(t);
-    renderer.initTexture(FURN.col.value); renderer.initTexture(FURN.nrm.value); renderer.initTexture(ROX.col.value); renderer.initTexture(ROX.nrm.value); furnWarm(true); bedsWarm(); squareWarm(); hallWarm();
+    renderer.initTexture(FURN.col.value); renderer.initTexture(FURN.nrm.value); renderer.initTexture(ROX.col.value); renderer.initTexture(ROX.nrm.value); furnWarm(true); bedsWarm(); squareWarm(); hallWarm(); guildWarm();
     try{ crowdInit(); }catch(e){ CROWD.on=false; console.error(e); } CROWD.warm=true; armWarm(); handsWarm(true); LSPR.M.visible=true; LSPR.g.instanceCount=Math.max(1,LSPR.n);
     if(pplArrBuild()){ renderer.initTexture(PPLA.tex); pplPicSwap(true); try{ renderer.compile(scene,camera); } finally{ pplPicUnswap(); } }
     render(0.001); render(0.001); }

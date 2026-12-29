@@ -66,7 +66,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   with one job's pay and the limit by step; the till fills with the day, stops when full, E empties it; stock at twice its worth; three
   sizes, the third pays at dawn, sold at seven tenths; shut by war or a dead fire, a shop built over paid back; customers come and pay;
   the look of each size, gone when far; points, the page's cards, the plate; saved and loaded, nonsense left out; the path's three goals),
-  `halls.test.mjs` (a town's market hall, 7 tests, about 20 seconds: worked parts of at least three stuffs, 3,000 to 22,000 triangles; no two faces in one plane; no look through the back of a face from outside or within; its stands are open shops of the trades the square
+  `guild.test.mjs` (a town's guild hall, 5 tests, about 20 seconds: worked parts of at least five stuffs, no plain shape, 5,000 to 34,000 triangles, no face wound against its own direction, the chapels' round window too; no two faces in one plane;
+  through every window one sees, its glass is drawn near you; its things neither float nor cut, what one sees holds one, the way to the counter is free; by night candles and a fire within, light on the street, a lit row of rooms),
+  `halls.test.mjs` (a town's market hall, 7 tests, about 20 seconds: worked parts of at least three stuffs, 3,000 to 22,000 triangles; no two faces in one plane; no look through the back of a face from outside or within, the guild hall too; its stands are open shops of the trades the square
   lacks, goods on each and room before it; what one sees holds one, the aisle is free, no more bumps without the fittings' mark than before; lanterns hang under a beam at a height one sees by; the things behind the stands neither float nor cut),
   `square.test.mjs` (the stands of a town's square and its stalls, 10 tests, about 20 seconds: worked parts and no plain shape, a count of triangles; no two faces in one plane, goods that neither float nor cut; from no side does one look through
   the back of a face; no bench, stall or well reaches into a stand; what one sees holds one and nothing

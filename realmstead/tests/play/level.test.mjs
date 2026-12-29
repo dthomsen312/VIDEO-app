@@ -68,6 +68,7 @@ test('nor on a stall, a well, a street lamp, or anything that stands round a tow
     { const L = []; E('wellParts')(M(), __LV.put(L)); one('well', L, 1.1, 1.1); } { const L = []; E('lampParts')(M(), __LV.put(L), []); one('lamp', L, 0.6, 0.3); }
     const O = new Map(); for (const c of realmstead.cities) for (const o of c.outsk || []) { const k = o.t + '/' + (o.k || 0); let L = O.get(k); if (!L) O.set(k, L = []); if (L.length < 2) L.push(o); }
     for (const [k, S] of O) for (const o of S) { const L = []; E('outskirtParts')(o, M(), __LV.put(L), '#aa3333'); let hw = 0, hd = 0; for (const p of L) { const s = Math.max(...__LV.size(p)) / 2, e = p.m.elements; hw = Math.max(hw, Math.abs(e[12]) + s); hd = Math.max(hd, Math.abs(e[14]) + s); } one(k, L, Math.min(hw, 30), Math.min(hd, 30)); }
+    for (const [k, q] of R) if (/^hay/.test(q.ex.name) && q.mx < 0.003) R.delete(k);   // (two straws of a heap laid across each other, less than a palm; the heaps differ from run to run)
     return { n, list: __LV.list(R) };
   });
   assert.ok(r.n > 40, 'only ' + r.n + ' things looked at'); none(r, 'things');

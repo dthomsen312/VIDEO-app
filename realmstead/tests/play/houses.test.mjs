@@ -108,10 +108,10 @@ test('nothing of a guild hall\'s roof shows beside its stepped gable', { timeout
       for (let yy = -0.6; yy <= 7.2; yy += 0.2) for (let lx = -(w / 2 + 1.6); lx <= w / 2 + 1.6; lx += 0.2) { const [ox, oz] = at(lx, d / 2 + 25);
         ray.set(new THREE.Vector3(ox, h.y + g + yy, oz), new THREE.Vector3(-sn, 0, -cs)); ray.far = 25 + d + 0.5;
         const q = ray.intersectObjects(town, false)[0]; if (!q) continue; const S = q.object.geometry.attributes.surf, sf = S ? S.getX(q.face.a) : null;
-        // (the hall's own roof: where its slope or eave is, falling as (1-u)^1.32 to a lip 0.575 of its 12.4 m span out;
+        // (the hall's own roof, where its slope or eave is: tiles that look up, not the brick of its walls and gable, which has the same surface;
         // a neighbour's eave leaning over the hall's side is not it)
-        const ddx = q.point.x - h.x, ddz = q.point.z - h.z, hx = ddx * cs - ddz * sn, hz = ddx * sn + ddz * cs, RX = 0.575 * (w + 0.4), u = Math.min(1, Math.abs(hx) / RX);
-        const own = Math.abs(hx) <= RX + 0.1 && Math.abs(hz) <= d / 2 + 0.6 && Math.abs(q.point.y - h.y - g - 6.4 * (Math.pow(1 - u, 1.32) - 0.075 * Math.pow(u, 6))) < 0.45;
+        const ddx = q.point.x - h.x, ddz = q.point.z - h.z, hx = ddx * cs - ddz * sn, hz = ddx * sn + ddz * cs, RF = window.__E('guildRoof')(h);
+        const own = Math.abs(hx) <= RF.S + 0.1 && Math.abs(hz) <= d / 2 + 0.6 && Math.abs(q.point.y - h.y - g - RF.Y(hz, Math.min(RF.S, Math.abs(hx)))) < 0.45 && q.face.normal.clone().transformDirection(q.object.matrixWorld).y > 0.2;
         if ((sf === 4 || sf === 5) && own) hits.push([+lx.toFixed(1), +yy.toFixed(1), +(q.distance - 25).toFixed(2)]); }
       out.push({ at: [Math.round(h.x), Math.round(h.z)], hits });
     }
@@ -141,8 +141,10 @@ test('a guild hall\'s round window and a chapel\'s windows are set in their wall
     const go = h => { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), lz = h.d / 2 + 6, px = h.x + lz * sn, pz = h.z + lz * cs;
       P.x = px; P.z = pz; P.y = R.groundAt(px, pz) + 0.05; P.vx = P.vz = P.vy = 0; R.step(10, 1 / 30); return town(); };
     const stone = m => m && m.s >= 1 && m.s < 1.5, all = []; for (const c of R.cities) for (const h of c.houses || []) all.push(h);
-    for (const h of all.filter(h => h.kind === 'guild').slice(0, 4)) { const T = go(h), y0 = h.y + 5.6 + 3.2, bad = [];
-      for (const dx of [-0.3, 0, 0.3]) for (const dy of [-0.3, 0, 0.3]) { const m = meet(h, T, dx, y0 + dy, 1); if (!m || m.s !== 0 || !m.facing || Math.abs(m.off) > 0.2) bad.push([dx, dy, m]); }
+    for (const h of all.filter(h => h.kind === 'guild').slice(0, 4)) { const T = go(h), y0 = h.y + 5.6 + 2.55, bad = []; let glass = 0, stone = 0, other = 0;
+      // (a rose since edits197: coloured panes between the bars of its stone, all of it in the wall's face, looking out)
+      for (let dx = -0.6; dx < 0.61; dx += 0.12) for (let dy = -0.6; dy < 0.61; dy += 0.12) { if (Math.hypot(dx, dy) > 0.62) continue; const m = meet(h, T, dx, y0 + dy, 1); if (!m || Math.abs(m.off) > 0.24) bad.push([+dx.toFixed(2), +dy.toFixed(2), m]); else if (m.s > 9.5) glass++; else if (m.s >= 1 && m.s < 1.5) stone++; else other++; }
+      if (glass < 20 || stone < 12 || other > glass) bad.push([glass, stone, other]);
       out.guild.push({ at: [Math.round(h.x), Math.round(h.z)], bad }); }
     for (const h of all.filter(h => h.kind === 'chapel').slice(0, 4)) { const T = go(h), bad = [];
       for (const zs of [1, -1]) for (const x of [-h.w * 0.3, h.w * 0.3]) {
@@ -162,49 +164,29 @@ test('a guild hall\'s round window and a chapel\'s windows are set in their wall
   assert.deepEqual(r.chapel.filter(o => o.bad.length), [], 'chapels whose windows have no stone surround or no pointed head');
 });
 
-// A guild hall's tall windows down its sides lay inside its walls (glass 17 cm thick in a wall of 28, 3 cm in from either
-// face): its long walls stood blank. Its front windows' bars were thin trim drawn only within 58 m, so from across a
-// square they were bare blue slabs on the plaster. Each window is glass in a timber surround now, two panes across, its
-// bars and surround drawn as far as the wall, on the inside of the long walls as well.
-test('a guild hall\'s windows show in its sides and front: glass in a timber frame, drawn as far as its walls', { timeout: 600000 }, async () => {
+// A guild hall's tall windows down its sides lay inside its walls: its long walls stood blank, and its front windows were bare blue slabs from across
+// a square. Every window of it is glass behind a cross of stone in a frame of dressed stone (edits197), drawn as far as its walls; close by the
+// far pane gives way to real glass one sees through (guild.test.mjs).
+test('a guild hall\'s windows show in its sides and front: glass behind a stone cross in a stone frame, drawn as far as its walls', { timeout: 600000 }, async () => {
   const r = await page.evaluate(() => {
-    const R = realmstead, P = R.player, ray = new THREE.Raycaster(), nrm = new THREE.Vector3(), out = [];
+    const R = realmstead, E = window.__E, P = R.player, ray = new THREE.Raycaster(), nrm = new THREE.Vector3(), out = [];
     const town = () => { const L = []; R.scene.updateMatrixWorld(true); R.scene.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.hid && !o.userData.detail) L.push(o); }); return L; };
-    // what a ray from 1 m out (from 1 m in with io -1) straight at a face meets: on a long wall (ax 'x', side ±1) at u
-    // along it, on the front (ax 'z') at u across it; its colour read as glass (blue), frame (dark, not blue) or wall
-    const meet = (h, T, ax, side, u, y, io = 1) => { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0);
-      const lx = ax === 'x' ? side * (h.w / 2 - 0.14 + io * 1.14) : u, lz = ax === 'x' ? u : h.d / 2 + 1;
-      const dx = ax === 'x' ? -side * io : 0, dz = ax === 'x' ? 0 : -1;
-      ray.set(new THREE.Vector3(h.x + lx * cs + lz * sn, y, h.z - lx * sn + lz * cs), new THREE.Vector3(dx * cs + dz * sn, 0, -dx * sn + dz * cs)); ray.far = 3;
-      const q = ray.intersectObjects(T, false)[0]; if (!q) return null; const C = q.object.geometry.attributes.color;
-      const c = C ? [C.getX(q.face.a), C.getY(q.face.a), C.getZ(q.face.a)] : [1, 1, 1];
-      nrm.copy(q.face.normal).transformDirection(q.object.matrixWorld);
-      return { kind: c[2] > c[0] + 0.04 ? 'glass' : Math.max(...c) < 0.45 ? 'frame' : 'wall', off: +(1 - q.distance).toFixed(2), facing: nrm.dot(ray.ray.direction) < -0.8 }; };
-    const go = h => { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), lz = h.d / 2 + 6, px = h.x + lz * sn, pz = h.z + lz * cs;
-      P.x = px; P.z = pz; P.y = R.groundAt(px, pz) + 0.05; P.vx = P.vz = P.vy = 0; R.step(10, 1 / 30); return town(); };
-    const all = []; for (const c of R.cities) for (const h of c.houses || []) all.push(h);
-    const want = (bad, tag, m, kind) => { if (!m || m.kind !== kind || (kind === 'glass' && (!m.facing || Math.abs(m.off) > 0.2))) bad.push([tag, m]); };
-    for (const h of all.filter(h => h.kind === 'guild').slice(0, 4)) { const T = go(h), bad = [], y = h.y;
-      for (const sx of [-1, 1]) for (let z = -h.d / 2 + 1.6; z < h.d / 2 - 1; z += 2.2) for (const io of [1, -1]) {
-        const tag = (io > 0 ? 'side ' : 'in ') + sx + ' ' + z.toFixed(1);
-        // (inside, the fireplace on the left wall may stand before a window)
-        if (io < 0 && sx < 0 && z > -1.7 && z < 0.7) continue;
-        for (const e of [-0.22, 0.22]) for (const yy of [2.8, 3.95]) want(bad, tag + ' pane', meet(h, T, 'x', sx, z + e, y + yy, io), 'glass');
-        want(bad, tag + ' bar', meet(h, T, 'x', sx, z, y + 2.8, io), 'frame');
-        for (const e of [-0.49, 0.49]) want(bad, tag + ' surround', meet(h, T, 'x', sx, z + e, y + 3.2, io), 'frame');
-      }
-      for (const sx of [-1, 1]) { const xc = (sx * (h.w / 2 - 0.15) + sx * h.w / 4) / 2, xu = sx * (h.w / 8 + 0.35);
-        for (const e of [-0.24, 0.24]) want(bad, 'front pane ' + sx, meet(h, T, 'z', 0, xc + e, y + 2.0), 'glass');
-        want(bad, 'front bar ' + sx, meet(h, T, 'z', 0, xc, y + 2.0), 'frame');
-        for (const e of [-0.54, 0.54]) want(bad, 'front surround ' + sx, meet(h, T, 'z', 0, xc + e, y + 2.25), 'frame');
-        for (const x of [xc, xu]) { for (const e of [-0.2, 0.2]) want(bad, 'upper pane ' + sx, meet(h, T, 'z', 0, x + e, y + 4.6), 'glass');
-          want(bad, 'upper bar ' + sx, meet(h, T, 'z', 0, x, y + 4.6), 'frame');
-          for (const e of [-0.46, 0.46]) want(bad, 'upper surround ' + sx, meet(h, T, 'z', 0, x + e, y + 4.6), 'frame'); } }
-      out.push({ at: [Math.round(h.x), Math.round(h.z)], w: h.w, d: h.d, n: bad.length, bad: bad.slice(0, 8) }); }
+    // what a ray from 1 m out straight at a wall meets, u along it and y up: what it is made of, how far before the wall's face (+) or behind it
+    const N = [[0, 1], [0, -1], [-1, 0], [1, 0]], meet = (h, T, f, u, y) => { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), [nx, nz] = N[f], hw = nx ? h.w / 2 : h.d / 2, lx = nx * (hw + 1) + (nx ? 0 : u), lz = nz * (hw + 1) + (nx ? u : 0);
+      ray.set(new THREE.Vector3(h.x + lx * cs + lz * sn, h.y + y, h.z - lx * sn + lz * cs), new THREE.Vector3(-nx * cs - nz * sn, 0, nx * sn - nz * cs)); ray.far = 3; const q = ray.intersectObjects(T, false)[0]; if (!q) return null; const S = q.object.geometry.attributes.surf, s = S ? S.getX(q.face.a) : null;
+      nrm.copy(q.face.normal).transformDirection(q.object.matrixWorld); return { kind: s >= 6 && s < 7.4 ? 'glass' : s >= 1 && s < 1.5 ? 'stone' : s === 4 ? 'brick' : s, off: +(1 - q.distance).toFixed(2), facing: nrm.dot(ray.ray.direction) < -0.8 }; };
+    const go = h => { const cs = Math.cos(h.ry || 0), sn = Math.sin(h.ry || 0), lz = h.d / 2 + 6, px = h.x + lz * sn, pz = h.z + lz * cs; P.x = px; P.z = pz; P.y = R.groundAt(px, pz) + 0.05; P.vx = P.vz = P.vy = 0; R.step(10, 1 / 30); return town(); };
+    const all = []; for (const c of R.cities) for (const h of c.houses || []) if (h.kind === 'guild') all.push(h);
+    const want = (bad, tag, m, kind, lo, hi) => { if (!m || m.kind !== kind || !m.facing || m.off < lo || m.off > hi) bad.push([tag, m]); };
+    for (const h of all.slice(0, 4)) { const T = go(h), W = E('homeWins')(h), bad = []; let n = 0; const sides = [[0, W.front], [2, W.left], [3, W.right]];
+      for (const [f, L] of sides) for (const o of L) { if (o.door) continue; n++; const tag = f + ' ' + o.c.toFixed(1) + ' ' + o.b;
+        for (const e of [-0.28, 0.28]) for (const k of [0.25, 0.85]) want(bad, tag + ' pane', meet(h, T, f, o.c + e * o.w, o.b + (o.t - o.b) * k), 'glass', -0.2, -0.05);
+        want(bad, tag + ' bar', meet(h, T, f, o.c, o.b + (o.t - o.b) * 0.3), 'stone', -0.12, 0); for (const e of [-1, 1]) want(bad, tag + ' frame', meet(h, T, f, o.c + e * (o.w / 2 + 0.07), (o.b + o.t) / 2), 'stone', 0.01, 0.12); want(bad, tag + ' wall', meet(h, T, f, o.c + (o.w / 2 + 0.24) * (o.c > 0 ? 1 : -1), o.b + 0.4), 'brick', -0.01, 0.01); }
+      out.push({ at: [Math.round(h.x), Math.round(h.z)], windows: n, n: bad.length, bad: bad.slice(0, 8) }); }
     return out; });
   console.log('# guild windows', JSON.stringify(r).slice(0, 3000));
-  assert.ok(r.length >= 1, 'a guild hall to look at');
-  assert.deepEqual(r.filter(o => o.n), [], 'guild halls whose windows are not glass framed in timber, drawn as far as the walls');
+  assert.ok(r.length >= 1 && r.every(o => o.windows >= 10), 'a guild hall to look at');
+  assert.deepEqual(r.filter(o => o.n), [], 'guild halls whose windows are not glass framed in stone, drawn as far as the walls');
 });
 
 // A cathedral's west front was a flat face: a square doorway under four flat bars, black slits for its towers'
