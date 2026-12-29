@@ -203,6 +203,24 @@ test('a hunt shows the beast it asks for', { timeout: 60000 }, async () => {
   for (const [what, icon] of r) assert.equal(icon, ICON[what], 'a hunt for ' + what);
 });
 
+// (the owner, 29 December: "If they want to use the tutorial at the top, they can, but if they want to not use it, they can also press a button that will get
+// rid of it for them")
+test('the goals at the top are put away with one key or a click, their arrows with them, and stay away; the pause menu or the key brings them back', { timeout: 120000 }, async () => {
+  const r = await page.evaluate(async () => { const R = realmstead, $ = id => document.getElementById(id), o = {}, P = R.player, key = c => window.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })), p = R.pth(), done0 = { ...p.done };
+    for (const k in p.done) delete p.done[k]; P.hp = 100; const look = () => { __pump(60); const b = $('goals').getBoundingClientRect(); return { shown: !$('goals').hidden && b.width > 40, arrow: +getComputedStyle($('mark')).opacity > 0.5 || $('mark').style.opacity === '1', menu: $('goals-toggle') ? $('goals-toggle').textContent : null }; };
+    o.first = look(); const x = $('goalx'); o.button = x ? x.textContent : null; key('KeyI'); o.key = look(); o.kept = localStorage.getItem('realmstead.goals');
+    // what they ask for still pays while they are away, without a word about the next chapter
+    R.inv.wood = 0; for (const k in p.done) delete p.done[k]; __pump(40); $('banner').classList.remove('in'); const c0 = R.inv.coins || 0; R.give('wood', 12); __pump(80); o.paid = (R.inv.coins || 0) - c0; o.words = $('banner').classList.contains('in');
+    for (const k in p.done) delete p.done[k]; key('KeyI'); o.again = look();   // (the first goal again: it has a place to point at)
+     $('goalx').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); o.click = look(); $('goals-toggle').click(); o.menu = look(); $('goals-toggle').click(); o.off = look(); for (const k in p.done) delete p.done[k]; Object.assign(p.done, done0); return o; });
+  console.log(JSON.stringify(r)); assert.ok(r.first.shown && r.first.arrow, 'there to begin with: ' + JSON.stringify(r.first)); assert.match(r.button || '', /I/, 'a button on it, with its key'); assert.ok(!r.key.shown && !r.key.arrow, 'one key: gone, and its arrow: ' + JSON.stringify(r.key)); assert.equal(r.kept, 'off');
+  assert.ok(r.paid >= 5, 'a goal met still pays: ' + r.paid); assert.equal(r.words, false, 'without a banner'); assert.ok(r.again.shown && r.again.arrow, 'the key again: back'); assert.ok(!r.click.shown, 'a click on it does the same'); assert.ok(r.menu.shown && /on/.test(r.menu.menu), 'the pause menu brings it back: ' + JSON.stringify(r.menu)); assert.ok(!r.off.shown && /off/.test(r.off.menu));
+  // the next visit
+  const next = await page.context().newPage(); await next.goto(URL, { waitUntil: 'load', timeout: 180000 }); await waitReady(next); await next.evaluate(() => document.getElementById('start').click()); for (let i = 0; i < 120; i++) { if (await next.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined))) break; await sleep(500); }
+  await sleep(1000); const n = await next.evaluate(() => { realmstead.INTRO.on = false; __pump(80); return { hidden: document.getElementById('goals').hidden, menu: document.getElementById('goals-toggle').textContent }; }); await next.close(); console.log(JSON.stringify(n)); assert.ok(n.hidden && /off/.test(n.menu), 'still away on the next visit: ' + JSON.stringify(n));
+  await page.evaluate(() => { document.getElementById('goals-toggle').click(); }); assert.deepEqual(errors, []);
+});
+
 // Played over and over (two friends for eight minutes): "🛡 +3 soldiers · V orders: follow, hold, charge" came with
 // every recruit, 75 times. The orders key is told with the first soldiers; after that the note is just the soldiers
 // (the troops line by the map keeps its (V)). Runs last: it makes the player a ruler.

@@ -9,7 +9,7 @@ const HANDS={on:true,g:null,body:null,of:null,arms:[],tools:{},tool:null,name:''
 const HAND_REST={
   hatchet:[-0.24,-0.25,0.44, 0.16,0.92,0.36, -0.1,0.33,-0.94],
   pickaxe:[-0.24,-0.26,0.44, 0.16,0.90,0.40, -0.1,0.36,-0.93],
-  sword:[-0.25,-0.26,0.44, 0.20,0.90,0.38, -0.2,0.36,-0.9],
+  sword:[-0.27,-0.26,0.45, 0.09,0.82,0.57, -0.2,0.5,-0.84],
   shovel:[-0.20,-0.26,0.32, 0.55,0.16,0.80, 0.4,-0.85,0.2],
   hand:[-0.24,-0.62,0.26, 0.3,0.95,0, 0,0,-1] };
 const HAND_RUN={
@@ -60,8 +60,11 @@ function handsMake(){ const H=HANDS; if(H.g) return true; if(!H.on||!pplInit()) 
     return {s:j,on:false,u,l,h,hr,q0:hr.quaternion.clone().invert(),o:hr.position.clone(),nat:new THREE.Vector3(-0.2*m,1,0.14).normalize(),grip:true,mesh:meshes[j],cq:Q[c].clone().invert(),cp:P[c].clone(),a:l.position.length(),b:h.position.length(),S:new THREE.Vector3(j?0.21:-0.21,-0.46,-0.06),p:new THREE.Vector3(),q:new THREE.Quaternion(),pole:new THREE.Vector3((j?-1:1)*HAND_POLE[0],HAND_POLE[1],HAND_POLE[2]),open:0,was:-1,
       fing:B.names.map((n,i)=>i).filter(i=>/^(index|middle|ring|pinky|thumb)/.test(B.names[i])&&B.names[i].endsWith('_'+s)).map(i=>{ const w=B.names[i].split('_'), g=GR.f[w[0]][+w[1]-1]; return {b:bones[i],q0:g?held(g):bones[i].quaternion.clone(),qe:bones[i].quaternion.clone(),q1:new THREE.Quaternion(B.rest[i][3],B.rest[i][4],B.rest[i][5],B.rest[i][6]).normalize()}; })}; });
   H.g=g; H.body=body; H.meshes=meshes; g.visible=false; scene.add(g); handPoses(); handMats(); return true; }
+// (edits174) your own sword, seen from your own eyes: its blade a fifth shorter and an eighth slimmer than the one others see you bear (its hilt the same, for the
+// fist that is closed round it), so that all of it is in the picture, to its point
+function handSword(){ const g=armGeo('sword').clone(), p=g.attributes.position, z0=0.066; for(let i=0;i<p.count;i++){ const z=p.getZ(i); if(z<=0.038) continue; const k=1-0.12*smooth(0.038,z0,z); p.setXYZ(i,p.getX(i),p.getY(i)*k,z<=z0?z:z0+(z-z0)*0.8); } g.boundingBox=null; g.computeBoundingSphere(); return g; }
 // what you hold, made when first held
-function handTool(k){ const H=HANDS; let m=H.tools[k]; if(!m){ m=H.tools[k]=new THREE.Mesh(armGeo(k),handMats()); m.receiveShadow=true; m.frustumCulled=false; m.renderOrder=-10; m.visible=false; H.arms[0].hr.add(m); } return m; }
+function handTool(k){ const H=HANDS; let m=H.tools[k]; if(!m){ m=H.tools[k]=new THREE.Mesh(k==='sword'?handSword():armGeo(k),handMats()); m.receiveShadow=true; m.frustumCulled=false; m.renderOrder=-10; m.visible=false; H.arms[0].hr.add(m); } return m; }
 // an arm put to a place: the fist's middle at A.p, turned as A.q; the shoulder comes along when the reach is longer than the arm (it is never seen)
 function handReach(A){ const hq=_haQ[0].copy(A.q).multiply(A.q0), S=_haV[0].copy(A.S), w=_haV[1].copy(A.o).applyQuaternion(hq).negate().add(A.p), d=_haV[2].copy(w).sub(S), a=A.a, b=A.b, far=(a+b)*0.985; let D=d.length(); d.divideScalar(D); if(D>far){ S.addScaledVector(d,D-far); D=far; }
   const x=(a*a-b*b+D*D)/(2*D), k=Math.sqrt(Math.max(0,a*a-x*x)), pl=_haV[3].copy(A.pole).addScaledVector(d,-A.pole.dot(d)).normalize(), E=_haV[4].copy(S).addScaledVector(d,x).addScaledVector(pl,k), up=_haV[5].copy(E).sub(S), fo=_haV[6].copy(w).sub(E), n=_haV[7].crossVectors(up,fo).normalize();

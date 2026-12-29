@@ -122,6 +122,31 @@ test('in your eyes whoever stands close before you is as solid as anybody; behin
   assert.deepEqual(errors, []);
 });
 
+// (the owner, 29 December: "I want you to increase the field of vision period. Right now it feels a little bit small. Don't make it insane, but just frame it
+// out a little bit more")
+test('you see a little more than you did, behind you and in your eyes; "View" in the pause menu makes it wider or narrower', { timeout: 240000 }, async () => {
+  const fov = () => page.evaluate(() => { __pump(40); return +__E('camera').fov.toFixed(2); }), more = (a, b) => Math.tan(a * Math.PI / 360) / Math.tan(b * Math.PI / 360), set = v => page.evaluate(v => { const e = document.getElementById('fov'); if (e) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } return !!e; }, v);
+  const third = await fov(); await page.evaluate(() => document.getElementById('fp-toggle').click()); const eyes = await fov(); console.log('degrees up and down, behind you and in your eyes:', third, eyes);
+  for (const [a, b] of [[third, 62], [eyes, 72]]) assert.ok(more(a, b) > 1.1 && more(a, b) < 1.22, 'a tenth to a fifth more each way: ' + a + ' against ' + b);
+  assert.ok(await set(90), 'a slider in the pause menu'); const wide = await fov(); assert.ok(Math.abs(wide - 90) < 0.1, 'as wide as chosen, in your eyes: ' + wide); assert.equal(await page.evaluate(() => localStorage.getItem('realmstead.fov')), '90', 'kept for the next visit');
+  await set(80); assert.ok(Math.abs(await fov() - eyes) < 0.1, 'and back'); await page.evaluate(() => document.getElementById('fp-toggle').click()); assert.ok(Math.abs(await fov() - third) < 0.1); assert.deepEqual(errors, []);
+});
+
+test('in a house your eyes stay in the room: a jump from the floor, from a table or upstairs ends at the ceiling, in a workshop’s wing at its roof', { timeout: 240000 }, async () => {
+  // (the owner, 29 December: "when I jump on top of a table, I'm able to see through the roof and the ceiling, which I don't like")
+  const r = await page.evaluate(() => { const nd = window.__noDraw; window.__noDraw = true; const R = realmstead, E = __E, P = R.player, U = [2.88, 5.68, 8.48, 11.28], H = R.cities.flatMap(c => c.houses.filter(h => h.kind === 'house')), out = [], T = {};
+    const pick = f => H.filter(f).slice(0, 3), at = (h, x, z) => { const c = Math.cos(h.ry), s = Math.sin(h.ry); return [h.x + x * c + z * s, h.z - x * s + z * c]; };
+    const jump = (name, h, lx, lz, y, under) => { const [x, z] = at(h, lx, lz); Object.assign(P, { x, z, y: h.y + y, vx: 0, vy: 0, vz: 0, peakY: h.y + y, lpx: undefined, grounded: true, jumped: false, hp: 100, food: 100, sit: null }); for (const k in R.keys) R.keys[k] = false; __pump(50, 16.7); const y0 = P.y - h.y; let hi = -99, up = -99; R.keys.Space = true; for (let i = 0; i < 45; i++) { __pump(1, 16.7); if (i === 3) R.keys.Space = false; hi = Math.max(hi, R.camera.position.y - h.y); up = Math.max(up, P.y - h.y); } const q = T[name] || (T[name] = { n: 0, over: -99, rose: 0, from: 0 }); q.n++; q.over = +Math.max(q.over, hi - under).toFixed(2); q.rose = +Math.max(q.rose, up - y0).toFixed(2); q.from = +Math.max(q.from, y0).toFixed(2); };
+    for (const h of pick(h => !(h.fl > 1) && !h.shop && !h.hall)) { const t = E('homeFurn')(h).find(p => p.k === 'table' || p.k === 'rtable'); jump('floor', h, 0, h.d / 2 - 1.5, 0.13, U[0]); if (t) jump('table', h, t.x, t.z, 0.13 + t.s[1] + 0.02, U[0]); }
+    for (const h of pick(h => h.fl === 2 && !h.shop && !h.hall)) { jump('below', h, 0.4, h.d / 2 - 1.5, 0.13, U[0]); jump('upstairs', h, 0.6, h.d / 2 - 1.4, 3.02, U[1]); }
+    for (const h of pick(h => h.shop === 'tavern')) { const p = E('tavPlan')(h); jump('bar', h, (p.bar.x0 + p.bar.x1) / 2, p.bar.z1 - 0.3, 1.3, U[0]); }
+    for (const h of pick(h => h.wing)) { const W = E('wingOf')(h), x = W.x0 + 1.3; jump('wing', h, x, W.z1 - 0.8, 0.02, E('wingY')(W, x) - 0.115); }
+    window.__noDraw = nd; return T; });
+  console.log(JSON.stringify(r));
+  for (const k of ['floor', 'table', 'below', 'upstairs', 'bar', 'wing']) { assert.ok(r[k] && r[k].n, k + ' tried'); assert.ok(r[k].over < -0.12, k + ': the eyes stay under it: ' + JSON.stringify(r[k])); }
+  assert.ok(r.table.from > 0.6, 'on the table: ' + r.table.from); assert.ok(r.floor.rose > 0.5, 'and still you jump: ' + r.floor.rose); assert.deepEqual(errors, []);
+});
+
 test('"always", chosen on a visit, holds on the next', { timeout: 240000 }, async () => {
   await page.evaluate(() => localStorage.setItem('realmstead.fp', 'always'));
   await start();

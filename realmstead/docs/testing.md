@@ -232,7 +232,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   --test-concurrency=1 tests/play/sharp.test.mjs` (a still view drawn at a quarter of the pixels nearer the whole picture, and with
   more of its edges, than the browser's stretching of it; a villager and you walking over grass whole, not see-through, and with no
   trail, and your shadow going with you, at full and at half size; at the 5th and 6th sizes the shown
-  picture nearer the full one than the small one stretched, and calmer as the view creeps (the wind held still between two pictures); surfaces read twice aslant there, also those that come late; the size of the canvas and of the drawing at each of the seven levels, and with the effects off),
+  picture nearer the full one than the small one stretched, and calmer as the view creeps (the wind held still between two pictures); surfaces read twice aslant at the two smallest, four times and six above, also those that come late; the size of the canvas and of the drawing at each of the seven levels, and with the effects off),
   `glthin.test.mjs` (the calls that repeat what a vertex array holds never reach the card, and the picture is the same to the pixel),
   `quality.test.mjs` (edits170: a card that slows its own clock when it has little to do, as the owner's laptop does, in the wild and in a town; one that tells no time, one that tells nonsense, one with time to spare;
   from a light place into a heavy one and back. The drawing size against made-up frames: late ones that are the game's own work leave it be, late ones that are

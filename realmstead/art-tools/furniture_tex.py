@@ -33,3 +33,7 @@ w=np.asarray(op(A+'/Carpet015/Carpet015_1K-JPG_Color.jpg').convert('L'),float)/2
 yy=np.arange(H*k)%k/k; xx=np.arange(W*k)%k/k; knot=(0.80+0.28*np.sin(np.pi*yy))[:,None]*(0.88+0.16*np.sin(np.pi*xx))[None,:]
 G=G*(0.35+0.65*w[...,None])*knot[...,None]; wear=np.asarray(Image.fromarray((rs.rand(12,8)*255).astype(np.uint8)).resize((W*k,H*k),Image.BICUBIC),float)/255; G=G*(0.9+0.25*wear[...,None])+0.012*wear[...,None]
 s=np.clip(G,0,1); s=np.where(s<0.0031308,s*12.92,1.055*s**(1/2.4)-0.055); Image.fromarray((s*255).astype(np.uint8)).save(O+'/rug.png')
+# (edits174) for the tools made in tools.py: an old oak board, a smooth ash one (their grain level), and a log's sawn end cut out of its picture
+from PIL import ImageOps
+for n,o in (('Wood049','oak'),('Wood094','ash')): op(A+'/%s/%s_1K-JPG_Color.jpg'%(n,n)).save(O+'/%s.jpg'%o,quality=94); ImageOps.autocontrast(Image.open(A+'/%s/%s_1K-JPG_Displacement.jpg'%(n,n)).convert('L'),cutoff=1).save(O+'/%sh.png'%o)
+e=op(A+'/TreeEnd004/TreeEnd004_1K-JPG_Color.jpg'); w,h=e.size; e.crop((int(w*0.24),int(h*0.22),int(w*0.80),int(h*0.78))).resize((768,768),Image.LANCZOS).save(O+'/end.jpg',quality=94)

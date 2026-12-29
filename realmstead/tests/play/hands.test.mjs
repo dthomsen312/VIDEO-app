@@ -59,6 +59,18 @@ test('through your own eyes you see your hand and what it holds, low on the righ
     assert.ok(q.x[1] > 0.45 && q.y[0] < -0.9, t + ': your arm comes in from below, on the right: ' + J(q)); assert.equal(q.mid, 0, t + ': nothing before what you aim at: ' + J(q)); }
 });
 
+// (the owner, 29 December: "when I'm in first person, I think the sword is a little bit too big. I want to be able to see the tip of the sword as well and make
+// sure that it's not out of the frame": at rest its point stood 36.3 degrees over the middle of a view that ended at 36)
+test('all of what you hold is in the picture, to its very tip: at rest, at a run, with the hand lagging behind a quick turn, and from the moment a blow lands', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(async () => { const E = __E, H = E('HANDS'), A = H.arms[0], o = {}, at = (p, q) => { A.p.copy(p); A.q.copy(q); E('handReach')(A); return __W.head(); }; await __W.eyes(true);
+    for (const t of ['sword', 'hatchet', 'pickaxe']) { await __W.hold(t); o['rest ' + t] = [at(H.rest[t].p, H.rest[t].q)]; o['run ' + t] = [at(H.fast[t].p, H.fast[t].q)]; const B = H.body, bp = B.position.clone(), br = B.rotation.clone(), L = o['turning ' + t] = [];
+      for (const s of [-1, 1]) for (const u of [-1, 1]) { B.position.set(s * 0.06, u * 0.035, 0); B.rotation.set(-u * 0.028, s * 0.045, s * 0.03); L.push(at(H.rest[t].p, H.rest[t].q)); } B.position.copy(bp); B.rotation.copy(br); }
+    await __W.hold('sword'); const p = new THREE.Vector3(), q = new THREE.Quaternion(); for (const k of ['sword', 'back']) { const K = H.blow[k], L = o['blow ' + k] = []; for (let t = K[1].t; t < K[K.length - 1].t; t += 0.02) { E('handKey')(K, t, H.rest.sword, p, q); L.push(at(p, q)); } }
+    const g = H.tool.geometry; g.computeBoundingBox(); o.long = g.boundingBox.max.z; return o; });
+  console.log(J(r)); for (const k in r) if (k !== 'long') for (const [x, y] of r[k]) assert.ok(Math.abs(x) < (k.startsWith('rest') ? 0.8 : 0.99) && Math.abs(y) < (k.startsWith('rest') ? 0.8 : 0.99), k + ': the far end at ' + x + ', ' + y);
+  assert.ok(r.long > 0.6 && r.long < 0.76, 'a sword a little shorter in your own hand: ' + r.long);
+});
+
 // (the owner, 29 December: "When I'm holding the sword in my hand, it doesn't actually look like my hand is holding the sword": the handle ran through the
 // palm behind the thumb, and the fingers were curled round nothing beside it)
 test('your hand is closed round the handle of what it holds: nothing of it in the handle, every finger against it, all the way round', { timeout: 300000 }, async () => {

@@ -1,6 +1,7 @@
 # Real furniture (edits152): models from Poly Haven (CC0) and a few made here from their pictures (a plain bed, pillows, a rug), each slimmed
 # to a few hundred or thousand triangles, its carving kept in a picture of slopes, its soft shade in its colours, all on one sheet.
 # (edits159) and goods for shops and stalls: scanned loaves, fruit and tools, and more made here (goods() below), painted corner by corner.
+# (edits174) and tools: scanned axes, a pick, a spade, a trowel, a war hammer, a mace, a dagger; the rest made in tools.py.
 # Run: <python with bpy, numpy, pillow> -I art-tools/furniture.py <folder of models, one folder each> <folder of surface pictures, made by furniture_tex.py> <out> [name,name…|all] [<an earlier out>]
 #   with names and an earlier out only those pieces are made again, the rest are taken from it (tiles.json says where they lay)
 # Out: furn.webp (colours), furnn.jpg (slopes in r and g, b: how much it shines), furn.bin (shapes), furn.json (what is where in both)
@@ -10,7 +11,7 @@ from PIL import Image
 from mathutils import Vector,noise
 SRC,TEX,OUT=sys.argv[1:4]; ONLY=sys.argv[4].split(',') if len(sys.argv)>4 and sys.argv[4]!='all' else None; WAS=sys.argv[5] if len(sys.argv)>5 else None
 os.makedirs(OUT,exist_ok=True)
-W,H=2048,4608
+W,H=2048,5120
 # name: model, triangles, tile (w,h), which of its parts (None: all); turned: made round from the model's own outline; tub: a hollow, tapered box;
 # flat: only what lies in one plane is joined up (boards stay flat); cut: turned only up to that share of its height; kind 1: tinted by the game;
 # reach: how far over the slim shape the fine one is looked for, and how deep (shares of its size); tone: its colours times this (dark woods lifted, reds and oranges calmed)
@@ -73,6 +74,26 @@ ITEMS=dict(
  anvil=dict(made='anvil',s=(256,256),low=True,reach=(0.04,0.10)),
  tapers=dict(made='tapers',s=(128,256),low=True,bare=True,reach=(0.03,0.08)),
  cabbage=dict(made='cabbage',s=(256,128),low=True,reach=(0.11,0.24)),
+ # tools (edits174). tool: made in tools.py; smooth: the bends up to so many degrees are round
+ bench=dict(tool='bench',s=(1024,512),smooth=75),
+ axe=dict(m='wooden_axe_02',t=560,s=(256,256),bare=True),
+ hatchet=dict(m='wooden_axe',t=520,s=(256,256),bare=True),
+ pick=dict(m='picke_dirty_01',t=760,s=(256,512),bare=True),
+ spade=dict(m='rusted_spade_01',t=700,s=(256,512),bare=True),
+ trowel=dict(m='trowel_01',t=240,s=(128,128),bare=True),
+ maul=dict(m='ornate_war_hammer',t=440,s=(128,256),bare=True),
+ mace=dict(m='ornate_medieval_mace',t=600,s=(128,256),bare=True),
+ dagger=dict(m='ornate_medieval_dagger',t=460,s=(128,256),bare=True),
+ plane=dict(tool='plane',s=(256,128),smooth=75),
+ mallet=dict(tool='mallet',s=(128,128),bare=True,smooth=75),
+ chisel=dict(tool='chisel',s=(128,128),bare=True,smooth=75),
+ curls=dict(tool='curls',s=(128,128),smooth=75,reach=(0.01,0.03)),
+ fork=dict(tool='fork',s=(128,256),bare=True,smooth=100),
+ rake=dict(tool='rake',s=(128,256),bare=True,smooth=75),
+ scythe=dict(tool='scythe',s=(256,256),bare=True,smooth=75),
+ besom=dict(tool='besom',s=(128,256),bare=True,smooth=75,reach=(0.02,0.07)),
+ grind=dict(tool='grind',s=(512,256),smooth=75),
+ barrow=dict(tool='barrow',s=(512,256),smooth=75),
 )
 TONE=dict(gbed=(1.5,1.6,1.6),press=(1.35,1.45,1.5),drawers=(1.4,1.6,1.7),round=(1.35,1.7,1.7),chair=(1.6,1.6,1.6),rocker=(1.35,1.6,1.7),wheel=(1.35,1.4,1.4),books=(1.2,1.2,1.2),settle=(1.15,1.4,1.35),
  table=(1.0,1.02,1.45),desk=(0.88,0.98,1.15),bowl=(0.85,1.0,1.3),loaf=(1.25,1.0,0.7),long=(1.8,1.32,0.82),pears=(1.3,1.25,0.95))
@@ -432,6 +453,9 @@ def one(name,I):
         P=sold(I['made']) if I.get('low') else made(I['made']); obs=[o for o,k in P]; kinds=[]
         for o,k in P:
             a=o.data.attributes.new('kind','INT','FACE'); a.data.foreach_set('value',[k]*len(o.data.polygons))
+    elif 'tool' in I:
+        P=tool(I['tool'],True); obs=[o for o,k in P]
+        for o,k in P: a=o.data.attributes.new('kind','INT','FACE'); a.data.foreach_set('value',[k]*len(o.data.polygons))
     elif 'obj' in I:
         d=os.path.join(SRC,'..','acg',I['obj'],'x'); f=I['obj']+'_SQ-1K-JPG'; bpy.ops.wm.obj_import(filepath=os.path.join(d,f+'.obj'),use_split_objects=False); o=next(o for o in bpy.data.objects if o.type=='MESH'); only(o); k=I['long']/max(o.dimensions); o.scale=[a*k for a in o.scale]; bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
         m=bpy.data.materials.new('scan'); m.use_nodes=True; n=m.node_tree.nodes; l=m.node_tree.links; b=n['Principled BSDF']; i=n.new('ShaderNodeTexImage'); i.image=bpy.data.images.load(os.path.join(d,f+'_Color.jpg')); j=n.new('ShaderNodeTexImage'); j.image=bpy.data.images.load(os.path.join(d,f+'_NormalGL.jpg')); j.image.colorspace_settings.name='Non-Color'; q=n.new('ShaderNodeNormalMap'); l.new(i.outputs['Color'],b.inputs['Base Color']); l.new(j.outputs['Color'],q.inputs['Color']); l.new(q.outputs['Normal'],b.inputs['Normal']); o.data.materials.clear(); o.data.materials.append(m); obs=[o]
@@ -451,8 +475,8 @@ def one(name,I):
         hi.data.attributes['kind'].data.foreach_set('value',k)
     lo=hi.copy(); lo.data=hi.data.copy(); bpy.context.scene.collection.objects.link(lo); lo.name='lo'; lo.data.materials.clear()
     while lo.data.uv_layers: lo.data.uv_layers.remove(lo.data.uv_layers[0])
-    if I.get('turned') or I.get('tub') or I.get('low'):
-        v,f=slimmed(I['made']) if I.get('low') else turned(hi,P,I['turned'],name in('goblet','bowl','fpot'),I.get('cut',1.0),I.get('rings'),I.get('ray')) if I.get('turned') else tub(P); bpy.data.objects.remove(lo); d=bpy.data.meshes.new('lo'); d.from_pydata(v,[],f); d.update(); lo=bpy.data.objects.new('lo',d); bpy.context.scene.collection.objects.link(lo); only(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+    if I.get('turned') or I.get('tub') or I.get('low') or 'tool' in I:
+        v,f=toolslim(I['tool']) if 'tool' in I else slimmed(I['made']) if I.get('low') else turned(hi,P,I['turned'],name in('goblet','bowl','fpot'),I.get('cut',1.0),I.get('rings'),I.get('ray')) if I.get('turned') else tub(P); bpy.data.objects.remove(lo); d=bpy.data.meshes.new('lo'); d.from_pydata(v,[],f); d.update(); lo=bpy.data.objects.new('lo',d); bpy.context.scene.collection.objects.link(lo); only(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
     elif I.get('flat'):
         only(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=2e-5); bpy.ops.mesh.dissolve_limited(angle_limit=math.radians(1.5)); bpy.ops.object.mode_set(mode='OBJECT'); print(name,'flat',tris(lo)); slim(lo,I['t'])
     else: slim(lo,I['t'])
@@ -463,7 +487,7 @@ def one(name,I):
             if abs(v.co.x-mid)<0.004: v.co.x=mid+math.copysign(0.0012,v.co.x-mid)
     only(lo)
     if I.get('sharp'): bpy.ops.mesh.customdata_custom_splitnormals_clear()   # (a scan carries its own slopes, and they outlive every reshaping)
-    bpy.ops.object.shade_flat() if I.get('sharp') else bpy.ops.object.shade_smooth_by_angle(angle=math.radians(24 if I.get('flat') else 42)); lo.data.uv_layers.new(name='uv')
+    bpy.ops.object.shade_flat() if I.get('sharp') else bpy.ops.object.shade_smooth_by_angle(angle=math.radians(I.get('smooth',24 if I.get('flat') else 42))); lo.data.uv_layers.new(name='uv')
     w,h=I['s']; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60),island_margin=3.0/min(w,h),area_weight=0.0,correct_aspect=False,scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin_method='FRACTION',margin=3.0/min(w,h),rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
     bm=bpy.data.materials.new('bake'); bm.use_nodes=True; lo.data.materials.append(bm); node=bm.node_tree.nodes.new('ShaderNodeTexImage'); bm.node_tree.nodes.active=node
     far=I.get('reach') or ((0.03,0.07) if I.get('turned') or I.get('tub') else (0.012,0.03))
@@ -507,6 +531,11 @@ def painted(name,I):   # drawn here, no model: a bunch of herbs tied with twine 
             wd=l*0.17; P=[p,p+d*l*0.45+q2*wd-up*wd*0.35,p+d*l-up*l*0.10,p+d*l*0.45-q2*wd-up*wd*0.35]; c=2+min(5,int((0.35*R.random()+0.65*q*(0.4+0.6*f))*6)); U=[((c+0.5)/8,0.02),((c+0.94)/8,0.5),((c+0.5)/8,0.98),((c+0.06)/8,0.5)]
             for sd in (1,-1): F=[(0,1,2),(0,2,3)]; nn=np.cross(P[1]-P[0],P[2]-P[0]); fl=(np.dot(nn,up*sd)>0); add([v+up*sd*0.0004 for v in P],[up*sd]*4,U,[x if fl else x[::-1] for x in F],1)
     v=np.array(V,dtype=np.float64); one=np.ones((h,w)); return dict(col=col,nor=np.dstack([one*0.50196,one*0.50196,one]),ao=one,met=one*0,shape=(v,np.array(X,dtype=np.uint16)))
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'tools.py')).read())
+def toolslim(k):   # the slim one of the same making
+    v=[];f=[]
+    for o,_ in tool(k,False): b=len(v); v+=[tuple(c.co) for c in o.data.vertices]; f+=[tuple(b+i for i in p.vertices) for p in o.data.polygons]; bpy.data.objects.remove(o)
+    return v,f
 def srgb(x): x=np.clip(x,0,1); return np.where(x<0.0031308,x*12.92,1.055*x**(1/2.4)-0.055)
 # ---- the sheet: rows of tiles, the tallest first
 def place(items):
@@ -518,7 +547,7 @@ def place(items):
     return at
 def main():
     at=place(ITEMS); C=np.zeros((H,W,3),np.uint8); N=np.zeros((H,W,3),np.uint8); N[...]=(128,128,0); J={}; B=bytearray(); used=0; N2=np.zeros((H//2,W//2,3),np.uint8); N2[...]=(128,128,0); half=lambda k:tuple(v//2 for v in at[k])
-    if WAS: was=json.load(open(os.path.join(WAS,'furn.json')))['items']; wt=json.load(open(os.path.join(WAS,'tiles.json'))); wc=np.array(Image.open(os.path.join(WAS,'furn.png')).convert('RGB')); wn=np.array(Image.open(os.path.join(WAS,'furnn.jpg')).convert('RGB')); wb=open(os.path.join(WAS,'furn.bin'),'rb').read()
+    if WAS: was=json.load(open(os.path.join(WAS,'furn.json')))['items']; wt=json.load(open(os.path.join(WAS,'tiles.json'))); wc=np.array(Image.open(os.path.join(WAS,'furn.png')).convert('RGB')); wn=np.array(Image.open(next(p for p in (os.path.join(WAS,'furnn.png'),os.path.join(WAS,'furnn.jpg')) if os.path.exists(p))).convert('RGB')); wb=open(os.path.join(WAS,'furn.bin'),'rb').read()
     for k,I in ITEMS.items():
         if ONLY and k not in ONLY:
             if not WAS or k not in was: continue
@@ -542,5 +571,5 @@ def main():
             from scipy.ndimage import gaussian_filter as G
             x,y,w,h=at[k]; q=D[y:y+h,x:x+w]; m=(q.max(2)>10).astype(np.float32); g=lambda a:G(a*m,s)/np.maximum(G(m,s),1e-3); L=q@np.array([0.3,0.59,0.11],np.float32); mean=float((L*m).sum()/m.sum())
             u=np.clip(mean/np.maximum(g(L),4),0.4,2.2)**e; edge=np.clip(g(L)/mean,0,1); u=np.where(edge<0.55,np.minimum(u,1.15),u); q=q*u[...,None]; L=q@np.array([0.3,0.59,0.11],np.float32); D[y:y+h,x:x+w]=np.clip(q+(L[...,None]*np.array([1.34,0.95,0.62],np.float32)-q)*t,0,255)
-    Image.fromarray((D+0.5).astype(np.uint8)).save(os.path.join(OUT,'furn.webp'),quality=86,method=6); Image.fromarray(N2[:H2//2]).save(os.path.join(OUT,'furnn.jpg'),quality=88,subsampling=0); open(os.path.join(OUT,'furn.bin'),'wb').write(B); json.dump(dict(w=W,h=H2,full=H,items=J),open(os.path.join(OUT,'furn.json'),'w'),separators=(',',':')); print('sheet',W,H2,'shapes',len(B))
+    Image.fromarray((D+0.5).astype(np.uint8)).save(os.path.join(OUT,'furn.webp'),quality=86,method=6); Image.fromarray(N2[:H2//2]).save(os.path.join(OUT,'furnn.png')); Image.fromarray(N2[:H2//2]).save(os.path.join(OUT,'furnn.jpg'),quality=88,subsampling=0); open(os.path.join(OUT,'furn.bin'),'wb').write(B); json.dump(dict(w=W,h=H2,full=H,items=J),open(os.path.join(OUT,'furn.json'),'w'),separators=(',',':')); print('sheet',W,H2,'shapes',len(B))
 main()

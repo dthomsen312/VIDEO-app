@@ -167,7 +167,7 @@ const LEAN=new WeakMap(), leansOn=h=>{ const c=cityOf(h.x,h.z,8), O=c&&c.outsk||
 // ---- timbers and small things of one shape ----
 const BITS=new Map(), bitOf=(key,make,near)=>{ let g=BITS.get(key); if(!g){ const S=roofShell(); make(S); BITS.set(key,g=S.geo(key,near)); } return g; };
 // what a door's hood rests on: from the head of each doorpost a rafter out under the boards, and a brace up to it (x from the door's middle, z from the wall)
-const hoodArms=dw=>bitOf('hood'+dw,S=>{ for(const s of [-1,1]){ const x=s*(dw/2+0.1), y=z=>2.965-0.46*z-0.092-0.052; S.stick([x,y(0.24),0.24],[x,y(0.9),0.9],0.1,0.1,s+9,'ta'); S.stick([x,1.98,0.27],[x,y(0.72)-0.03,0.72],0.09,0.09,s+3,'az'); } });
+const hoodArms=dw=>bitOf('hood'+dw,S=>{ for(const s of [-1,1]){ const x=s*(dw/2+0.1), y=z=>2.965-0.31*z-0.092-0.052; S.stick([x,y(0.24),0.24],[x,y(0.9),0.9],0.1,0.1,s+9,'ta'); S.stick([x,1.98,0.27],[x,y(0.72)-0.03,0.72],0.09,0.09,s+3,'az'); } });
 // a door standing open, its hinges on the left post, z0 the wall's inner face: planks on ledges, strap hinges, a ring to pull it by
 function openDoor(B,put,D,z0){ const box=CGEO.box, lx=D.dx-D.dw/2+0.08, a=0.35, sa=Math.sin(a), ca=Math.cos(a), L=D.dw*0.84, H=D.dh, p0=PSURF, on=(u,v,y,sx,sy,sz,c)=>put(B,box,lx+v*ca-u*sa,y,z0-v*sa-u*ca,a,sx,sy,sz,c), Y=H>3?[0.5,H*0.5,H-0.6]:[0.42,H-0.5];   // (u along the leaf from its hinges, v out of its face)
   PSURF=2.1; on(L/2,0,H/2,0.06,H-0.1,L,'#6a4c34'); PSURF=2.3; for(const y of Y) on(L/2,0.045,y,0.045,0.15,L-0.14,'#523a28'); PSURF=0.3; for(const y of Y) on(L*0.36,-0.036,y,0.014,0.06,L*0.66,'#35322f'); on(L-0.14,-0.038,1.12,0.016,0.13,0.07,'#35322f'); on(L-0.14,-0.05,1.06,0.02,0.02,0.09,'#4a4641'); PSURF=p0; }

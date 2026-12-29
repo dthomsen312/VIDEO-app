@@ -96,15 +96,18 @@ test('shut, a door fills its frame: no look slips past its edges', async () => {
 
 test('swinging, a leaf cuts into nothing: no wall, no stair, no furniture, no other door', async () => {
   const r = await page.evaluate(() => {
-    const D = __D, CW = __CW, F = __F, E = __E, out = []; let n = 0;
-    for (const d of D.each(70)) { const o = CW.house(d.h), pieces = d.h.kind === 'house' ? E('homeFurn')(d.h).filter(p => p.L === d.L && !p.pile) : [], cs = Math.cos(d.h.ry), sn = Math.sin(d.h.ry);
+    const D = __D, CW = __CW, F = __F, E = __E, out = []; let n = 0, two = 0;
+    // (edits174) and the other way, where it may: past everything but its own frame's stops, which it leaves in its first moment. Out of doors it clears the ground too
+    for (const [d, way] of D.each(70).flatMap(d => [[d, 0], [d, 1]])) { if (way && !E('doorOut')(d)) continue; d.way = way; two += way; if (way) E('window.__df=doorFrames,doorFrames=()=>{}'); const o = CW.house(d.h); if (way) E('doorFrames=window.__df'); const pieces = d.h.kind === 'house' ? E('homeFurn')(d.h).filter(p => p.L === d.L && !p.pile) : [], cs = Math.cos(d.h.ry), sn = Math.sin(d.h.ry);
       for (let i = 0; i < d.leaf.length; i++) for (const a of [0, 0.12, 0.3, 0.5, 0.75, 1]) { n++; const l = D.leaf(d, i, a), c = CW.cross(l, o); if (c && c.len > 0.012) { out.push({ d: D.name(d), a, by: +c.len.toFixed(3), what: c.q.c, at: CW.loc(d.h, c.at[0], c.at[2]).concat(c.at[1] - d.h.y).map(v => +v.toFixed(2)) }); break; }
         const v = l.parts.flatMap(p => Array.from(p.V)), q = { v: [], ix: null, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }; for (let k = 0; k < v.length; k += 3) { const dx = v[k] - d.h.x, dz = v[k + 2] - d.h.z, w = [dx * cs - dz * sn, v[k + 1] - d.h.y, dx * sn + dz * cs]; for (let j = 0; j < 3; j++) { q.v.push(w[j]); q.lo[j] = Math.min(q.lo[j], w[j]); q.hi[j] = Math.max(q.hi[j], w[j]); } } q.ix = Uint32Array.from({ length: q.v.length / 3 }, (_, k) => k);
         let hit = null; for (const p of pieces) { const x = F.cross(q, F.shape(p), 0.006); if (x) { hit = { d: D.name(d), a, what: p.k, at: x }; break; } } if (hit) { out.push(hit); break; } }
-      for (const e of E('doorsOf')(d.h)) if (e !== d && !e.no && e.L === d.L) for (let i = 0; i < d.leaf.length; i++) for (let j = 0; j < e.leaf.length; j++) if (CW.cross(D.leaf(d, i, 1), D.leaf(e, j, 1))) out.push({ d: D.name(d), what: 'the ' + e.k + ' door' }); }
-    return { n, out };
+      for (const e of E('doorsOf')(d.h)) if (e !== d && !e.no && e.L === d.L) for (let i = 0; i < d.leaf.length; i++) for (let j = 0; j < e.leaf.length; j++) if (CW.cross(D.leaf(d, i, 1), D.leaf(e, j, 1))) out.push({ d: D.name(d), what: 'the ' + e.k + ' door' });
+      if (way) for (let i = 0; i < d.leaf.length; i++) for (const a of [0.3, 0.6, 1]) { const [p, q] = D.line(d, i, a); for (const k of [0.4, 0.7, 1]) { const g = realmstead.groundAt(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k); if (d.k !== 'room' && g > d.wy + d.W.v0 + 0.005) out.push({ d: D.name(d), a, what: 'the ground, ' + (g - d.wy - d.W.v0).toFixed(3) }); } }
+      d.way = 0; }
+    return { n, two, out };
   });
-  console.log('leaves looked at: ' + r.n + ' ' + J(r.out.slice(0, 8)));
+  console.log('leaves looked at: ' + r.n + ', doors that swing both ways: ' + r.two + ' ' + J(r.out.slice(0, 8)));
   assert.deepEqual(r.out, []);
 });
 
@@ -120,6 +123,19 @@ test('by any door you may open it and close it again, from either side; away fro
   });
   console.log(J(r));
   assert.equal(r.nb, 0, J(r.bad)); assert.deepEqual([r.near, r.far, r.away], [true, false, false], 'only by the door, looking at it');
+});
+
+test('a door swings away from whoever opens it: from outside into the house, from inside out of it, and you stay where you stand', async () => {
+  // (the owner, 29 December: "I want a door to open away from the player so that the door doesn't hit the player, period")
+  const r = await page.evaluate(() => {
+    const D = __D, R = realmstead, E = __E, bad = [], P = R.player; let n = 0, only = 0; D.hour(0.75);
+    for (const d of D.each(40, q => q.k !== 'side' && !q.arch)) for (const side of [0.8, -0.8]) { n++; D.wake(d, side); D.at(d, 0); d.way = 0; R.step(1, 1 / 60); D.stand(d, side); D.face(d); const a = D.act(); if (!a) { bad.push(D.name(d) + ' ' + side + ': no way to open it'); continue; } const x = P.x, z = P.z; a.run(); let near = 9; for (let i = 0; i < 60; i++) { R.step(1, 1 / 60); for (let q = 0; q < d.leaf.length; q++) near = Math.min(near, D.dist([P.x, P.z], D.line(d, q))); }
+      const [p, q] = D.line(d, 0), m = D.loc(d, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2)[1], moved = Math.hypot(P.x - x, P.z - z), away = m * side < 0; if (d.a < 0.97) bad.push(D.name(d) + ' ' + side + ': opened to ' + d.a); else if (!away || moved > 0.12 || near < 0.5) { if (!E('doorOut')(d)) only++; else bad.push(D.name(d) + ' from ' + side + ': the leaf at ' + m.toFixed(2) + ', you moved ' + moved.toFixed(2) + ', it came to ' + near.toFixed(2)); } }
+    // whoever walks through it has it go before them too
+    const go = (d, s) => { D.wake(d, 6, 2); D.at(d, 0); d.way = 0; R.step(1, 1 / 60); const m = E('spawnUnit')('soldier', R.factions[0].id, ...D.wor(d, 0, 2.6 * s)); let k = null; for (let i = 0; i < 110; i++) { const [x, z] = D.wor(d, 0, 2.6 * s - 5 * s * i / 110); m.x = x; m.z = z; m.y = d.wy; D.stand(d, 6, 2); R.step(1, 1 / 60); if (d.a > 0.3 && k === null) { const [p, q] = D.line(d, 0); k = D.loc(d, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2)[1] * s; } } m.dead = true; m.hp = 0; R.step(80, 1 / 60); return +(k === null ? 9 : k).toFixed(2); };
+    const f = D.each(20, q => q.k === 'front' && q.h.kind === 'house' && E('doorOut')(q))[1]; return { n, only, bad: bad.slice(0, 6), nb: bad.length, folk: [go(f, 1), go(f, -1)] };
+  });
+  console.log(J(r)); assert.ok(r.n >= 30, 'doors looked at: ' + r.n); assert.equal(r.nb, 0, J(r.bad)); assert.ok(r.only <= r.n * 0.1, 'nearly all of them can: ' + r.only + ' of ' + r.n + ' cannot'); assert.ok(r.folk[0] < 0 && r.folk[1] < 0, 'before whoever walks through as well: ' + J(r.folk));
 });
 
 test('the key: E at a door where nothing else asks for it, O always', async () => {

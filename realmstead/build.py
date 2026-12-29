@@ -11,174 +11,215 @@ def r(a,b,n=1):
 def cut(a,b,new):   # replace from a up to (not including) b
     global s
     assert s.count(a)==1,(s.count(a),a[:90]); i=s.index(a); j=s.index(b,i); s=s[:i]+new+s[j:]
+import io
+READ=[]
+def open(p,*a,**k): READ.append(p); return io.open(p,*a,**k)   # (what a file of edits reads is written down: go())
 rd=lambda f:open(HERE+'/parts/'+f,encoding='utf8').read()
-exec(rd('edits.py'))
-exec(rd('edits2.py'))
-exec(rd('edits3.py'))
-exec(rd('edits4.py'))
-exec(rd('edits5.py'))
-exec(rd('edits6.py'))
-exec(rd('edits7.py'))
-exec(rd('edits8.py'))
-exec(rd('edits9.py'))
-exec(rd('edits10.py'))
-exec(rd('edits11.py'))
-exec(rd('edits12.py'))
-exec(rd('edits13.py'))
-exec(rd('edits14.py'))
-exec(rd('edits15.py'))
-exec(rd('edits16.py'))
-exec(rd('edits17.py'))
-exec(rd('edits18.py'))
-exec(rd('edits19.py'))
-exec(rd('edits20.py'))
-exec(rd('edits21.py'))
-exec(rd('edits22.py'))
-exec(rd('edits23.py'))
-exec(rd('edits24.py'))
-exec(rd('edits25.py'))
-exec(rd('edits26.py'))
-exec(rd('edits27.py'))
-exec(rd('edits28.py'))
-exec(rd('edits29.py'))
-exec(rd('edits30.py'))
-exec(rd('edits31.py'))
-exec(rd('edits32.py'))
-exec(rd('edits33.py'))
-exec(rd('edits34.py'))
-exec(rd('edits35.py'))
-exec(rd('edits45.py'))
-exec(rd('edits46.py'))
-exec(rd('edits47.py'))
-exec(rd('edits48.py'))
-exec(rd('edits49.py'))
-exec(rd('edits50.py'))
-exec(rd('edits51.py'))
-exec(rd('edits52.py'))
-exec(rd('edits53.py'))
-exec(rd('edits54.py'))
-exec(rd('edits55.py'))
-exec(rd('edits56.py'))
-exec(rd('edits57.py'))
-exec(rd('edits58.py'))
-exec(rd('edits59.py'))
-exec(rd('edits60.py'))
-exec(rd('edits61.py'))
-exec(rd('edits62.py'))
-exec(rd('edits63.py'))
-exec(rd('edits64.py'))
-exec(rd('edits65.py'))
-exec(rd('edits66.py'))
-exec(rd('edits67.py'))
-exec(rd('edits68.py'))
-exec(rd('edits69.py'))
-exec(rd('edits70.py'))
-exec(rd('edits71.py'))
-exec(rd('edits72.py'))
-exec(rd('edits73.py'))
-exec(rd('edits74.py'))
-exec(rd('edits75.py'))
-exec(rd('edits76.py'))
-exec(rd('edits77.py'))
-exec(rd('edits78.py'))
-exec(rd('edits79.py'))
-exec(rd('edits80.py'))
-exec(rd('edits81.py'))
-exec(rd('edits82.py'))
-exec(rd('edits83.py'))
-exec(rd('edits84.py'))
-exec(rd('edits85.py'))
-exec(rd('edits86.py'))
-exec(rd('edits87.py'))
-exec(rd('edits88.py'))
-exec(rd('edits89.py'))
-exec(rd('edits90.py'))
-exec(rd('edits91.py'))
-exec(rd('edits92.py'))
-exec(rd('edits93.py'))
-exec(rd('edits94.py'))
-exec(rd('edits95.py'))
-exec(rd('edits96.py'))
-exec(rd('edits97.py'))
-exec(rd('edits98.py'))
-exec(rd('edits99.py'))
-exec(rd('edits100.py'))
-exec(rd('edits101.py'))
-exec(rd('edits102.py'))
-exec(rd('edits103.py'))
-exec(rd('edits104.py'))
-exec(rd('edits105.py'))
-exec(rd('edits106.py'))
-exec(rd('edits107.py'))
-exec(rd('edits108.py'))
-exec(rd('edits110.py'))
-exec(rd('edits111.py'))
-exec(rd('edits112.py'))
-exec(rd('edits113.py'))
-exec(rd('edits114.py'))
-exec(rd('edits115.py'))
-exec(rd('edits116.py'))
-exec(rd('edits117.py'))
-exec(rd('edits118.py'))
-exec(rd('edits119.py'))
-exec(rd('edits120.py'))
-exec(rd('edits121.py'))
-exec(rd('edits122.py'))
-exec(rd('edits123.py'))
-exec(rd('edits124.py'))
-exec(rd('edits125.py'))
-exec(rd('edits126.py'))
-exec(rd('edits127.py'))
-exec(rd('edits128.py'))
-exec(rd('edits129.py'))
-exec(rd('edits130.py'))
-exec(rd('edits131.py'))
-exec(rd('edits132.py'))
-exec(rd('edits133.py'))
-exec(rd('edits134.py'))
-exec(rd('edits135.py'))
-exec(rd('edits136.py'))
-exec(rd('edits137.py'))
-exec(rd('edits138.py'))
-exec(rd('edits139.py'))
-exec(rd('edits140.py'))
-exec(rd('edits141.py'))
-exec(rd('edits142.py'))
-exec(rd('edits143.py'))
-exec(rd('edits144.py'))
-exec(rd('edits145.py'))
-exec(rd('edits146.py'))   # the clouds: heaps of real depth, a map of the sky drawn a strip a frame (clouds.glsl, clouds.js)
-exec(rd('edits147.py'))   # what stands near you: towns made as you come, shapes handed to the card a little a frame (nearby.js)
-exec(rd('edits148.py'))
-exec(rd('edits149.py'))   # the way up never waits: goals passed over while they wait, selling, shops, workshops, an army; the pouch rolls to your reach
-exec(rd('edits150.py'))   # what things are made of, from photographs
-exec(rd('edits151.py'))   # the air: haze, mist and the sun's light in it
-exec(rd('edits152.py'))   # real furniture, a chimney that runs floor to roof, a chest that opens
-exec(rd('edits153.py'))   # dry holes: water only where the land was made low or a way leads from there
-exec(rd('edits154.py'))   # everyone a real figure, near and far
-exec(rd('edits155.py'))   # crowns, helms, weapons and tools made to measure
-exec(rd('edits156.py'))   # your own hands and what they hold, seen through your own eyes
-exec(rd('edits157.py'))   # windows you see through, both ways; the light in others' rooms; who sees you through a window
-exec(rd('edits158.py'))   # nothing lies level with anything else, or shares its corner: homes, shops, halls, stalls, town walls (walls.js) and the great wall round a realm, with arched gateways
-exec(rd('edits159.py'))   # what shops, stalls and workshops hold: real bread, fish, cloth, tools, and a carved sign over each shop
-exec(rd('edits160.py'))   # nothing cuts through: closed roofs with eaves, one post a corner, real roof windows, things by walls clear of them
-exec(rd('edits161.py'))   # the great wall's meetings; what stands round a town (yard.js): hay, carts, fences, tents, seats, targets, statues, a mill that turns
-exec(rd('edits162.py'))   # what you build yourself is as real as the towns (build.js), first group: campfire, fuel store, hut, farm, lumber camp, mines, pasture, market, bakery
-exec(rd('edits163.py'))   # what you build, second group (build2.js): shops, school, healer, mint, mills, workshops, windmill, statue; the towns' smithies and chapels made the same way
-exec(rd('edits164.py'))   # towers and walls you can climb (towers.js): rooms and decks, ladders from the ground to the top, flags and cloths instead of peaks
-exec(rd('edits165.py'))   # rivers through towns (river2.js): iron grates under the walls, a bridge along them, landings at the steps, posts and chains; no white rim on the water, wet stone
-exec(rd('edits166.py'))   # soldiers' helms in their land's colour, and only theirs; as many of a garrison to be seen as it has, from outside the wall too; clean coats; a man pushed under a siege ladder goes back to its foot
-exec(rd('edits167.py'))   # a picture for a quarter to a third less, and its sharpness set by the graphics card's own clock
-exec(rd('edits168.py'))   # doors that open and close
-exec(rd('edits169.py'))   # taverns of two floors, rooms to rent for the night; everyone sits on their seat
-exec(rd('edits170.py'))   # the picture's size chosen by whether the screen has its pictures in time, not by the card's own clock
-exec(rd('edits171.py'))   # what you hold is gripped (parts/hands.js); E on a beast that follows you: it stays
-exec(rd('edits172.py'))   # the inns along the roads are real houses of two floors: a bar with its keeper and travellers, rooms to let, a stable with its horses
+STEPS=[]; ed=STEPS.append   # the edits files in their order; go() below runs them
+ed('edits.py')
+ed('edits2.py')
+ed('edits3.py')
+ed('edits4.py')
+ed('edits5.py')
+ed('edits6.py')
+ed('edits7.py')
+ed('edits8.py')
+ed('edits9.py')
+ed('edits10.py')
+ed('edits11.py')
+ed('edits12.py')
+ed('edits13.py')
+ed('edits14.py')
+ed('edits15.py')
+ed('edits16.py')
+ed('edits17.py')
+ed('edits18.py')
+ed('edits19.py')
+ed('edits20.py')
+ed('edits21.py')
+ed('edits22.py')
+ed('edits23.py')
+ed('edits24.py')
+ed('edits25.py')
+ed('edits26.py')
+ed('edits27.py')
+ed('edits28.py')
+ed('edits29.py')
+ed('edits30.py')
+ed('edits31.py')
+ed('edits32.py')
+ed('edits33.py')
+ed('edits34.py')
+ed('edits35.py')
+ed('edits45.py')
+ed('edits46.py')
+ed('edits47.py')
+ed('edits48.py')
+ed('edits49.py')
+ed('edits50.py')
+ed('edits51.py')
+ed('edits52.py')
+ed('edits53.py')
+ed('edits54.py')
+ed('edits55.py')
+ed('edits56.py')
+ed('edits57.py')
+ed('edits58.py')
+ed('edits59.py')
+ed('edits60.py')
+ed('edits61.py')
+ed('edits62.py')
+ed('edits63.py')
+ed('edits64.py')
+ed('edits65.py')
+ed('edits66.py')
+ed('edits67.py')
+ed('edits68.py')
+ed('edits69.py')
+ed('edits70.py')
+ed('edits71.py')
+ed('edits72.py')
+ed('edits73.py')
+ed('edits74.py')
+ed('edits75.py')
+ed('edits76.py')
+ed('edits77.py')
+ed('edits78.py')
+ed('edits79.py')
+ed('edits80.py')
+ed('edits81.py')
+ed('edits82.py')
+ed('edits83.py')
+ed('edits84.py')
+ed('edits85.py')
+ed('edits86.py')
+ed('edits87.py')
+ed('edits88.py')
+ed('edits89.py')
+ed('edits90.py')
+ed('edits91.py')
+ed('edits92.py')
+ed('edits93.py')
+ed('edits94.py')
+ed('edits95.py')
+ed('edits96.py')
+ed('edits97.py')
+ed('edits98.py')
+ed('edits99.py')
+ed('edits100.py')
+ed('edits101.py')
+ed('edits102.py')
+ed('edits103.py')
+ed('edits104.py')
+ed('edits105.py')
+ed('edits106.py')
+ed('edits107.py')
+ed('edits108.py')
+ed('edits110.py')
+ed('edits111.py')
+ed('edits112.py')
+ed('edits113.py')
+ed('edits114.py')
+ed('edits115.py')
+ed('edits116.py')
+ed('edits117.py')
+ed('edits118.py')
+ed('edits119.py')
+ed('edits120.py')
+ed('edits121.py')
+ed('edits122.py')
+ed('edits123.py')
+ed('edits124.py')
+ed('edits125.py')
+ed('edits126.py')
+ed('edits127.py')
+ed('edits128.py')
+ed('edits129.py')
+ed('edits130.py')
+ed('edits131.py')
+ed('edits132.py')
+ed('edits133.py')
+ed('edits134.py')
+ed('edits135.py')
+ed('edits136.py')
+ed('edits137.py')
+ed('edits138.py')
+ed('edits139.py')
+ed('edits140.py')
+ed('edits141.py')
+ed('edits142.py')
+ed('edits143.py')
+ed('edits144.py')
+ed('edits145.py')
+ed('edits146.py')   # the clouds: heaps of real depth, a map of the sky drawn a strip a frame (clouds.glsl, clouds.js)
+ed('edits147.py')   # what stands near you: towns made as you come, shapes handed to the card a little a frame (nearby.js)
+ed('edits148.py')
+ed('edits149.py')   # the way up never waits: goals passed over while they wait, selling, shops, workshops, an army; the pouch rolls to your reach
+ed('edits150.py')   # what things are made of, from photographs
+ed('edits151.py')   # the air: haze, mist and the sun's light in it
+ed('edits152.py')   # real furniture, a chimney that runs floor to roof, a chest that opens
+ed('edits153.py')   # dry holes: water only where the land was made low or a way leads from there
+ed('edits154.py')   # everyone a real figure, near and far
+ed('edits155.py')   # crowns, helms, weapons and tools made to measure
+ed('edits156.py')   # your own hands and what they hold, seen through your own eyes
+ed('edits157.py')   # windows you see through, both ways; the light in others' rooms; who sees you through a window
+ed('edits158.py')   # nothing lies level with anything else, or shares its corner: homes, shops, halls, stalls, town walls (walls.js) and the great wall round a realm, with arched gateways
+ed('edits159.py')   # what shops, stalls and workshops hold: real bread, fish, cloth, tools, and a carved sign over each shop
+ed('edits160.py')   # nothing cuts through: closed roofs with eaves, one post a corner, real roof windows, things by walls clear of them
+ed('edits161.py')   # the great wall's meetings; what stands round a town (yard.js): hay, carts, fences, tents, seats, targets, statues, a mill that turns
+ed('edits162.py')   # what you build yourself is as real as the towns (build.js), first group: campfire, fuel store, hut, farm, lumber camp, mines, pasture, market, bakery
+ed('edits163.py')   # what you build, second group (build2.js): shops, school, healer, mint, mills, workshops, windmill, statue; the towns' smithies and chapels made the same way
+ed('edits164.py')   # towers and walls you can climb (towers.js): rooms and decks, ladders from the ground to the top, flags and cloths instead of peaks
+ed('edits165.py')   # rivers through towns (river2.js): iron grates under the walls, a bridge along them, landings at the steps, posts and chains; no white rim on the water, wet stone
+ed('edits166.py')   # soldiers' helms in their land's colour, and only theirs; as many of a garrison to be seen as it has, from outside the wall too; clean coats; a man pushed under a siege ladder goes back to its foot
+ed('edits167.py')   # a picture for a quarter to a third less, and its sharpness set by the graphics card's own clock
+ed('edits168.py')   # doors that open and close
+ed('edits169.py')   # taverns of two floors, rooms to rent for the night; everyone sits on their seat
+ed('edits170.py')   # the picture's size chosen by whether the screen has its pictures in time, not by the card's own clock
+ed('edits171.py')   # what you hold is gripped (parts/hands.js); E on a beast that follows you: it stays
+ed('edits172.py')   # the inns along the roads are real houses of two floors: a bar with its keeper and travellers, rooms to let, a stable with its horses
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
-for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: exec(rd(f))
+for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)
+
+# What each file made of the page is kept (in .build/, not in git; RS_CACHE=0: not), under a name made of all it was made from: a build goes on after the last file
+# before which nothing has changed, in a second or two instead of half a minute. Kept: the page's text, the edits files' own names, their functions as text.
+def go():
+    import hashlib,pickle,ast,types,json
+    G=globals(); K=os.environ.get('RS_CACHE') or HERE+'/.build'; use=K!='0'; sha=lambda b:hashlib.sha1(b).hexdigest(); raw=lambda f:io.open(os.path.join(HERE,'parts',f),'rb').read()
+    base=dict(G); defs=[]; at=-1; ks=[]; k=sha(src.encode()+io.open(HERE+'/build.py','rb').read().split(b'# the edits files in their order')[0])
+    if use:
+        os.makedirs(K,exist_ok=True)
+        for i,f in enumerate(STEPS):
+            k0=sha((k+f).encode()+raw(f)); d=K+'/'+k0+'.d'
+            if not os.path.exists(d): break
+            try: k=sha((k0+''.join(sha(raw(x)) for x in json.load(io.open(d)))).encode())
+            except (OSError,ValueError): break
+            ks.append(k)
+            if os.path.exists(K+'/'+k+'.p'): at=i
+        if at>=0:
+            p=K+'/'+ks[at]+'.p'; o=pickle.load(io.open(p,'rb')); os.utime(p); G.update(o['v']); defs=o['f']
+            for t in defs: exec(t,G)
+            G['s']=o['s']
+    k=ks[at] if at>=0 else sha(src.encode()+io.open(HERE+'/build.py','rb').read().split(b'# the edits files in their order')[0])
+    def keep(p,b):
+        t=p+'.'+str(os.getpid()); io.open(t,'wb').write(b); os.replace(t,p)
+    for i in range(at+1,len(STEPS)):
+        f=STEPS[i]; del READ[:]; t=rd(f); exec(compile(t,f,'exec'),G)
+        if not use: continue
+        defs+=[ast.get_source_segment(t,n) for n in ast.parse(t).body if isinstance(n,(ast.FunctionDef,ast.Import,ast.ImportFrom))]
+        k0=sha((k+f).encode()+raw(f)); keep(K+'/'+k0+'.d',json.dumps(READ[1:]).encode()); k=sha((k0+''.join(sha(raw(x)) for x in READ[1:])).encode())
+        if i>=len(STEPS)-24 or i%12==11:
+            v={n:x for n,x in G.items() if n not in ('s','READ','STEPS','__builtins__') and base.get(n) is not x and not isinstance(x,(types.FunctionType,types.ModuleType))}
+            keep(K+'/'+k+'.p',pickle.dumps({'s':G['s'],'v':v,'f':defs},4))
+    if use:
+        for old in sorted((x for x in os.scandir(K) if x.name.endswith('.p')),key=lambda x:-x.stat().st_mtime)[70:]:
+            try: os.remove(old.path)
+            except OSError: pass
+    return len(STEPS)-1-at
+ran=go()
 s=s.replace('@@PACK@@',pack)
 # (edits141) the frame reports say which build they come from: the newest edits file applied
 s=s.replace('@@BUILD@@',str(max(int(x) for x in re.findall(r'edits(\d+)\.py',open(HERE+'/build.py',encoding='utf8').read().split('# (new edits files')[0]+os.environ.get('RS_EXTRA','')))))
 OUT=os.environ.get('RS_OUT',HERE+'/public/index.html')   # RS_OUT: build somewhere else (to test without touching public/)
-open(OUT,'w',encoding='utf8',newline='').write(s); print('built',len(s.encode()))
+open(OUT,'w',encoding='utf8',newline='').write(s); print('built',len(s.encode()),'(',ran,'files run )')

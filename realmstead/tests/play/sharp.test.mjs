@@ -137,27 +137,27 @@ test('at a slow card’s small sizes the picture is gathered too: nearer the ful
   await page.context().close();
 });
 
-test('the canvas has the screen’s own pixels at the three largest drawing sizes, fewer where the card is slower but never under one a point, and the drawing size with the effects off', { timeout: 300000 }, async () => {
+test('the canvas has the screen’s own pixels at the four largest drawing sizes, fewer where the card is slower but always more than one a point, and the drawing size with the effects off', { timeout: 300000 }, async () => {
   const page = await world(1.8, 1600, 902);
   const r = await page.evaluate(() => { const R = realmstead, Q = R.QUAL, gl = R.renderer.getContext(), at = () => [gl.drawingBufferWidth, gl.drawingBufferHeight, +R.POST.pr.toFixed(3)], out = { samples: gl.getContextAttributes().antialias, lv: [] };
     for (let l = 0; l < Q.steps.length; l++) { Q.lvl = l; R.applyQuality(); out.lv.push(at()); }
     Q.lvl = 2; R.applyQuality(); document.getElementById('fx-toggle').click(); out.off = at(); document.getElementById('fx-toggle').click(); out.on = at(); return out; });
   console.log(JSON.stringify(r));
-  for (let l = 0; l < 3; l++) assert.deepEqual(r.lv[l].slice(0, 2), [2880, 1624], 'level ' + l);
-  assert.deepEqual(r.lv[2][2], 1.05); assert.deepEqual(r.lv.slice(3), [[2240, 1263, 0.825], [2000, 1128, 0.705], [1760, 992, 0.6], [1600, 902, 0.495]]);
+  for (let l = 0; l < 4; l++) assert.deepEqual(r.lv[l].slice(0, 2), [2880, 1624], 'level ' + l);
+  assert.deepEqual(r.lv[2][2], 1.05); assert.deepEqual(r.lv.slice(3), [[2880, 1624, 0.825], [2400, 1353, 0.705], [2000, 1128, 0.6], [1760, 992, 0.495]]);
   assert.deepEqual(r.off, [1680, 947, 1.05], 'the effects off: drawn straight to the canvas at the drawing size'); assert.deepEqual(r.on, [2880, 1624, 1.05]);
   assert.equal(r.samples, false, 'one sample a pixel: only a finished sheet is drawn to it');
   await page.context().close();
 });
 
-// (a picture seen aslant is read up to six times a dot, which the smallest sizes cannot pay for; the pictures come late over a slow line)
-test('surfaces are read twice a dot aslant where the picture is drawn small, also the ones that arrive after the size was chosen', { timeout: 180000 }, async () => {
+// (a picture seen aslant is read up to six times a dot, which the two smallest sizes cannot pay for; the pictures come late over a slow line)
+test('surfaces are read twice a dot aslant where the picture is drawn smallest, also the ones that arrive after the size was chosen', { timeout: 180000 }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } }); await ctx.addInitScript(INIT); let let_go; const held = new Promise(r => { let_go = r; });
   await ctx.route('**/art/groundn.jpg*', async r => { await held; await r.continue(); });
   const page = await ctx.newPage(); await page.goto(URL, { waitUntil: 'load', timeout: 180000 });
-  const was = await page.evaluate(() => { const R = realmstead; window.__noDraw = true; R.QUAL.lvl = 4; R.applyQuality(); return { ready: R.ART.ready, w: R.TEXU.tN.value.image.width }; }); assert.deepEqual(was, { ready: false, w: 1 }, 'the relief is still on its way');
+  const was = await page.evaluate(() => { const R = realmstead; window.__noDraw = true; R.QUAL.lvl = 5; R.applyQuality(); return { ready: R.ART.ready, w: R.TEXU.tN.value.image.width }; }); assert.deepEqual(was, { ready: false, w: 1 }, 'the relief is still on its way');
   let_go(); for (let i = 0; i < 120; i++) { if (await page.evaluate(() => realmstead.ART.ready)) break; await new Promise(r => setTimeout(r, 250)); }
   const at = l => page.evaluate(l => { const R = realmstead; if (l >= 0) { R.QUAL.lvl = l; R.applyQuality(); } return [R.TEXU.tA.value.anisotropy, R.TEXU.tN.value.anisotropy, R.TEXU.tN.value.image.width]; }, l);
-  assert.deepEqual([await at(-1), await at(0), await at(2), await at(3), await at(6)], [[2, 2, 512], [6, 6, 512], [4, 4, 512], [2, 2, 512], [2, 2, 512]]);
+  assert.deepEqual([await at(-1), await at(0), await at(2), await at(4), await at(6)], [[2, 2, 512], [6, 6, 512], [4, 4, 512], [4, 4, 512], [2, 2, 512]]);
   await ctx.close();
 });
