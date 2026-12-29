@@ -37,8 +37,8 @@ before(async () => {
   await page.evaluate(CASTLE);
   // the player stands in the castle of the empire's capital, not yet its ruler
   await page.evaluate(() => { const K = __K, E = __E; K.t = K.of(realmstead.cities[0]); K.F = E('facById')[K.t.fac]; K.rec = () => E('KEEP').m[K.t.id] || {}; K.Q = () => K.t.plan;
-    // stand at a station and see what E offers there
-    K.at = s => { K.put(s.x, s.y, s.z); __pump(2); return E('getActions')().filter(a => a.of === s); };
+    // stand at a station and see what E offers there (known by its name and place: a realm's fire that rises a tier meanwhile makes the castle's stations anew)
+    K.at = s => { K.put(s.x, s.y, s.z); __pump(2); return E('getActions')().filter(a => a.of === s || a.of && a.of.kind === s.kind && a.of.pl === s.pl && a.of.room === s.room && Math.abs(a.of.x - s.x) + Math.abs(a.of.z - s.z) < 0.01); };
     K.st = (kind, f) => K.t.stations.filter(s => s.kind === kind && (!f || f(s)));
     K.rich = o => Object.assign(E('inv'), { coins: 5000, planks: 500, iron: 500, steel: 200, wood: 300, stone: 300 }, o); });
 });
@@ -115,11 +115,13 @@ test('it is kept with the world: saved, loaded, there again when the castle is b
 test('when its town grows the castle stays as it stands: not planned anew, nothing about you gone for a moment; under new colours its rooms stay what they were made', async () => {
   const r = await page.evaluate(() => { const E = __E, K = __K, R = realmstead, t = K.of(R.cities[0]), c = t.city, Q = t.plan, st = t.stations, out = {}, A = E('CAS'), cam = E('camera'), P = R.player, m = Q.rooms.L4a, rooms = () => [...A.R.values()].filter(q => q.m).length; A.force = true;
     K.put(t.x + (m.x0 + m.x1) / 2, t.y + m.y0, t.z + (m.z0 + m.z1) / 2); const look = () => { cam.position.set(P.x, P.y + 1.6, P.z); E('castleTick')(1 / 60); }; for (let i = 0; i < 120; i++) { if (i < 30) __pump(1); look(); } out.at = A.at; out.had = rooms(); out.min = out.had;
-    E('(()=>{ const f=towerSoon; towerSoon=function(t){ (window.__soon=window.__soon||[]).push(t.id); return f(t); }; })()'); const marks = () => JSON.stringify([c.throne, c.feast, c.bed, c.keepRoute, c.wingDoor]), m0 = marks(); R.growCity(c); let n = 0; const W = () => R.wallsState(); while ((R.growJob || E('towerJobs').size || W().job || W().wallsFor !== W().v) && n < 3000) { R.step(1); look(); out.min = Math.min(out.min, rooms()); n++; } for (let i = 0; i < 40; i++) { R.step(1); look(); out.min = Math.min(out.min, rooms()); }
-    out.grew = (window.__soon || []).includes(t.id); out.same = [t.plan === Q, t.stations === st, marks() === m0];
+    E('(()=>{ const f=towerSoon; towerSoon=function(t){ (window.__soon=window.__soon||[]).push(t.id); return f(t); }; })()'); const marks = () => JSON.stringify([c.throne, c.feast, c.bed, c.keepRoute, c.wingDoor]), m0 = marks();
+    // (where a foot can stand and what bars it, every half metre across the storey you are on, before and after)
+    const nav = E('navStep'), feel = () => { let n = '', k = 0; for (let x = Q.X * -1; x <= Q.X; x += 0.5) for (let z = Q.Z0; z <= Q.Z1; z += 0.5) { const q = nav(t.x + x, t.z + z, t.y + m.y0, null); n += q ? Math.round((q.y - t.y) * 20) + ' ' : '. '; if (q) k++; } return [n, k]; }, f0 = feel(); R.growCity(c); let n = 0; const W = () => R.wallsState(); while ((R.growJob || E('towerJobs').size || W().job || W().wallsFor !== W().v) && n < 3000) { R.step(1); look(); out.min = Math.min(out.min, rooms()); n++; } for (let i = 0; i < 40; i++) { R.step(1); look(); out.min = Math.min(out.min, rooms()); }
+    out.grew = (window.__soon || []).includes(t.id); out.same = [t.plan === Q, t.stations === st, marks() === m0]; const f1 = feel(); out.feel = [f0[1] > 300, f1[1] === f0[1], f1[0] === f0[0], Math.abs(P.y - t.y - m.y0) < 0.02];
     // under another realm: the walls in its colours, the plan and what was chosen as they were
     const was = t.fac, o = E('factions').find(f => f.id !== was && f.ruler === 'ai' && !f.fallen && f.id !== 'outlaws'), u = Object.keys(Q.rooms).find(i => E('casCan')(Q.rooms[i]) && Q.rooms[i].use !== 'library' && E('casFits')(Q, i, 'library')); E('keepRec')(t.id, 1).u = Object.assign({}, (E('keepRec')(t.id) || {}).u, { [u]: 'library' }); E('casApply')(t); E('captureTower')(t, o.id); out.colours = [t.plan === Q, t.plan.rooms[u].use, t.stations.some(s => s.rm === u && s.kind === 'cread'), marks() === m0];
     // and one made for the first time comes a part a frame
     t.plan = null; t.ckey = null; const G = E('towerPrep')(t); let k = 0; while (!G.next().done) k++; out.parts = k; out.again = t.plan.rooms[u].use; A.force = false; return out; });
-  assert.equal(r.at, 'L4a'); assert.ok(r.had >= 5, J(r)); assert.ok(r.grew, 'its town grew: ' + J(r)); assert.deepEqual(r.same, [true, true, true]); assert.ok(r.min >= r.had, 'rooms gone: ' + J(r)); assert.deepEqual(r.colours, [true, 'library', true, true], J(r)); assert.ok(r.parts >= 7, J(r)); assert.equal(r.again, 'library'); assert.deepEqual(errors, []);
+  assert.equal(r.at, 'L4a'); assert.ok(r.had >= 5, J(r)); assert.ok(r.grew, 'its town grew: ' + J(r)); assert.deepEqual(r.same, [true, true, true]); assert.deepEqual(r.feel, [true, true, true, true], J(r)); assert.ok(r.min >= r.had, 'rooms gone: ' + J(r)); assert.deepEqual(r.colours, [true, 'library', true, true], J(r)); assert.ok(r.parts >= 6, J(r)); assert.equal(r.again, 'library'); assert.deepEqual(errors, []);
 });

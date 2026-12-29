@@ -34,7 +34,7 @@ before(async () => {
   await page.evaluate(CASTLE);
   // the player rules the empire and stands in its capital's castle; the small castle of another realm is there for the thief
   await page.evaluate(() => { const K = __K, E = __E; K.t = K.of(realmstead.cities[0]); K.small = K.of(realmstead.cities.find(c => c.castle === 24 && K.of(c))); K.v = t => (E('KEEP').m[(t || K.t).id] || {}).v; E('becomeRuler')(E('facById')[K.t.fac], 'test'); __pump(3);
-    K.at = s => { K.put(s.x, s.y, s.z); __pump(2); return E('getActions')().filter(a => a.of === s); };
+    K.at = s => { K.put(s.x, s.y, s.z); __pump(2); return E('getActions')().filter(a => a.of === s || a.of && a.of.kind === s.kind && a.of.pl === s.pl && a.of.room === s.room && Math.abs(a.of.x - s.x) + Math.abs(a.of.z - s.z) < 0.01); };
     K.press = k => { const b = document.querySelector('#keep-body [data-keep="vault:' + k + '"]'); if (!b || b.disabled) return false; const q = () => JSON.stringify([K.v(), E('inv').coins]), was = q(); b.click(); return q() !== was; };   // did it do anything
     // the dice, one after another, then the last for good
     K.dice = (L, f) => { const r = Math.random; let i = 0; Math.random = () => L[Math.min(i++, L.length - 1)]; try { return f(); } finally { Math.random = r; } };

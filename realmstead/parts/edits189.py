@@ -36,10 +36,12 @@ r("const R=C.R.get(id); if(!R||!R.m) continue; for(const p of L[id]||[]){ if(p.b
 r("""<section id="shop" class="overlay" hidden>""","""<section id="keep" class="overlay" hidden><div class="sheet"><div class="sheet-head"><h2 id="keep-title"></h2><button class="btn" data-close="keep">Close <kbd>E</kbd></button></div><div id="keep-body"></div></div></section>
 <section id="shop" class="overlay" hidden>""")
 r("/* cards: all there is to buy, build, raise and learn (edits181) */\n","""/* a castle's rooms, vault and cloths (edits189) */
-#keep .sheet{max-width:1080px;max-height:calc(100vh - 48px);display:flex;flex-direction:column}#keep .sheet-head{flex-wrap:nowrap;align-items:center}
+#keep .sheet{padding:20px 26px 18px;max-width:1080px;max-height:calc(100vh - 48px);display:flex;flex-direction:column}#keep .sheet-head{flex-wrap:nowrap;align-items:center}
 #keep-body{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;grid-auto-rows:max-content;align-content:start;overflow:auto;min-height:0;padding:4px 6px 6px 4px;scrollbar-width:thin}
 #keep-title{flex:1;display:flex;align-items:center;gap:14px;font:800 32px/1 var(--display);min-width:0}#keep-title>svg{width:46px;height:46px;flex:none}#keep-title em{margin-left:auto;margin-right:6px;display:flex;align-items:center;gap:8px;font:800 26px/1 var(--body);color:var(--gold);font-variant-numeric:tabular-nums}#keep-title em .ri{width:28px;height:28px}
 #keep-body .tc{min-height:150px;padding:11px 10px 10px;gap:5px}#keep-body .pic{width:46px;height:46px}#keep-body .n{font-size:18px}#keep-body .v{font-size:17px}
+/* (twelve uses: three rows, all of them on a laptop's screen) */
+#keep-body.pg-room .tc{min-height:0;padding:9px 10px 10px;gap:3px}#keep-body.pg-room .pic{width:38px;height:38px}#keep-body.pg-room .go{min-height:37px}#keep-body.pg-room .tcc{padding-top:2px;padding-bottom:2px}
 @media(max-width:1100px){#keep-body{gap:9px}}@media(max-width:820px){#keep-body{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* cards: all there is to buy, build, raise and learn (edits181) */
 """)
@@ -88,6 +90,10 @@ r("S.jobs=S.jobs.filter(o=>o!==j); tally('jobdone');","S.jobs=S.jobs.filter(o=>o
 r("const workerFoe=(o,m)=>beast(o)||(!!o.fac&&atWar(o.fac,m.fac)&&o.kind==='soldier');","const workerFoe=(o,m)=>beast(o)||(!!o.fac&&atWar(o.fac,m.fac)&&o.kind==='soldier'&&!(o.vth&&!o.vth.seen));")
 r("if((beast(o)||(o.fac&&atWar(o.fac,m.fac)&&o.kind==='soldier'))&&Math.hypot(o.x-m.x,o.z-m.z)<12)","if(workerFoe(o,m)&&Math.hypot(o.x-m.x,o.z-m.z)<12)")
 r("if((beast(o)||(o.kind==='soldier'&&atWar(o.fac,m.fac)))&&Math.abs(o.x-m.x)<10","if(workerFoe(o,m)&&Math.abs(o.x-m.x)<10")
+# (nothing grows through a shrine, nobody digs under it or builds on it)
+r("function innFoot(x,z){ const n=innAt(x,z); if(!n) return false;","function innFoot(x,z){ if(FIN.P.length&&findFoot(x,z)) return true; const n=innAt(x,z); if(!n) return false;")
+r("  if(innFoot(x,z)) return 'Too close to a building';","  if(innFoot(x,z)||findFoot(x,z,1.5)) return 'Too close to a building';")
+r("  if(ok){ const n=innAt(x,z); if(n&&innClose(n,x,z,foot)){ok=false;why='Something is in the way';} }","  if(ok&&findFoot(x,z,foot)){ok=false;why='Something is in the way';}\n  if(ok){ const n=innAt(x,z); if(n&&innClose(n,x,z,foot)){ok=false;why='Something is in the way';} }")
 r("  if(innGrid.size){ const L=innGrid.get((Math.floor(e.x/WG)+5000)*10007+(Math.floor(e.z/WG)+5000)); if(L) for(const w of L) collideW(e,w); }\n","  if(innGrid.size){ const L=innGrid.get((Math.floor(e.x/WG)+5000)*10007+(Math.floor(e.z/WG)+5000)); if(L) for(const w of L) collideW(e,w); }\n  if(FIN.C.length) for(const w of FIN.C) collideW(e,w);   // (edits189) an old shrine and what stands on it\n")
 # ---- a town that grows leaves its castle standing ---- (each time a city with a castle grew, anywhere, its castle was planned and shaped anew though nothing about it had changed:
 # a tenth of a second in one frame, and whoever stood inside saw the rooms go and come). Now: the same castle, no work at all; a castle in new colours keeps its plan, and with
