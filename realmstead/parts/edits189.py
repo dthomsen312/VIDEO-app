@@ -67,9 +67,9 @@ r("vill.length*0.04*(1-0.15*S.health)","vill.length*0.04*(1-0.15*S.health)*(1-0.
 # kept with the world, shared with friends
 r("shops:SHOPS, beds:BEDT.m,","shops:SHOPS, beds:BEDT.m, keep:KEEP.m, finds:KEEP.got,")
 r("bedsReset(d.beds);","bedsReset(d.beds); keepReset(d.keep,d.finds);")
-r("bedsReset(null); colony=newColony();","bedsReset(null); keepReset(null); colony=newColony();")
+r("bedsReset(null);","bedsReset(null); keepReset(null);")
 r("shopSend(full); bedSend(full);","shopSend(full); bedSend(full); keepSend(full);")
-r("    case 'beds': bedsTold(d.m); return;   // (edits178)\n","    case 'beds': bedsTold(d.m); return;   // (edits178)\n    case 'keep': keepTold(d.m,d.g); return;   // (edits189)\n")
+r("    case 'beds': bedsTold(d.m); return;","    case 'keep': keepTold(d.m,d.g); return;   // (edits189)\n    case 'beds': bedsTold(d.m); return;")
 # (what the host sends to one player alone comes in here)
 r("    case 'kill': killRewards(d.kind,d.fac,d.job); return;\n","    case 'finds': findTold(d.k,d.w); return;   // (edits189)\n    case 'kill': killRewards(d.kind,d.fac,d.job); return;\n")
 # metal in a castle's room gleams in its lamplight: here and there, by the way each face turns, and as you walk; far off, evenly
