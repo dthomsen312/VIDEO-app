@@ -8,8 +8,8 @@
 // On a realm: cu, when it last had a feast, a day of rest, a tavern night.
 const TY={SITES:new Set(['lumber','mine','cavemine','claypit','farm','pasture','bakery','icecut','kiln','sawmill','watermill','forge','mint','market']),
   BATCH:new Set(['kiln','sawmill','watermill','forge','mint','bakery']), TOP:{t:5,c:3,h:1,f:1}, MAX:60, FEAST:0.25, REST:0.5, WAGE:5, SELL:0.45, SLOW:[1,0.7,0.4,0],
-  // a: work begins, b: it ends, k: what they do in it, r: how restless it makes them, a hundredth a day, m: what they think of it
-  HOURS:[{n:'Short',a:8,b:16,k:0.75,r:0,m:3},{n:'Usual',a:6,b:18,k:1,r:0,m:0},{n:'Long',a:5,b:21,k:1.25,r:9,m:-6},{n:'Day and night',a:0,b:24,k:1.45,r:22,m:-14}],
+  // a: work begins, b: it ends, k: what they do in it, r: how restless it makes them, a hundredth a day, m: what they think of it, w: how much more tired a day of it leaves them (0 to TIRED)
+  TIRED:10, HOURS:[{n:'Short',a:8,b:16,k:0.75,r:0,m:3,w:-3},{n:'Usual',a:6,b:18,k:1,r:0,m:0,w:-1.5},{n:'Long',a:5,b:21,k:1.25,r:6,m:-6,w:1},{n:'Day and night',a:0,b:24,k:1.45,r:14,m:-14,w:2.2}],
   COST:{t:[{wood:15,stone:10},{wood:20,iron:8},{planks:16,iron:14},{planks:24,steel:9},{steel:20,coins:75}],
     c:[{wood:30,fiber:10},{planks:24,iron:5},{planks:40,iron:14}], h:[{wood:40,stone:20,coins:30}], f:[{coins:40}]},
   CLIP:[null,'Idle_Talking_Loop','Idle_FoldArms_Loop']};
@@ -20,14 +20,14 @@ const tyHr=s=>s.hr===undefined?1:s.hr, tyDef=s=>WORK.find(w=>w.id===s.type), tyF
 const tySlots=s=>{ const n=tyDef(s).slots; return tyFor(s)&&tyIv(s).h?2*n:n; };
 const tyCost=(s,k)=>TY.COST[k][tyIv(s)[k]]||null;
 // what a save or a friend's page tells of a site, held to what there is
-function tyClean(d){ const o={iv:undefined,hr:undefined,ur:undefined,us:undefined}, v=tyIv(d); if(v.t||v.c||v.h||v.f) o.iv=v; if(d.hr!==undefined&&d.hr!==null&&isFinite(+d.hr)&&tyInt(d.hr,3)!==1) o.hr=tyInt(d.hr,3); const u=tyInt(d.ur,3); if(u){ o.ur=u; o.us=isFinite(+d.us)&&d.us!==null?+d.us:time; } return o; }
+function tyClean(d){ const o={iv:undefined,hr:undefined,ur:undefined,us:undefined,td:undefined}, v=tyIv(d), w=+d.td; if(w>0) o.td=Math.min(TY.TIRED,w); if(v.t||v.c||v.h||v.f) o.iv=v; if(d.hr!==undefined&&d.hr!==null&&isFinite(+d.hr)&&tyInt(d.hr,3)!==1) o.hr=tyInt(d.hr,3); const u=tyInt(d.ur,3); if(u){ o.ur=u; o.us=isFinite(+d.us)&&d.us!==null?+d.us:time; } return o; }
 const tySince=(fac,k)=>{ const c=facById[fac]&&facById[fac].cu, d=c&&c[k]!==undefined?time-c[k]:1e9; return d>=0?d:1e9; };   // days since a realm's last feast, rest or tavern night
-const tyResting=fac=>tySince(fac,'rest')<TY.REST;
+const tyResting=fac=>tySince(fac,'rest')<TY.REST, tyFeasting=fac=>tySince(fac,'feast')<TY.FEAST;
 
 // ---- what a site gives ----
 const tyGlad=m=>m>=70?1+(m-70)/150:m<50?1-(50-m)/100:1;   // content people work faster, discontent ones slower
 function tyK(s){ if(!tyFor(s)) return 1; const v=tyIv(s), C=rulesFac(s.fac)&&colony;
-  return tyResting(s.fac)?0:(s.type==='market'?1:1+0.3*v.t)*(1+0.1*v.c)*(v.f&&!(C&&C.fu)?1.15:1)*TY.HOURS[tyHr(s)].k*tyGlad(moodOf(s.fac))*TY.SLOW[s.ur|0]; }
+  return !s.calm&&(tyResting(s.fac)||tyFeasting(s.fac))?0:(s.type==='market'?1:1+0.3*v.t)*(1+0.1*v.c)*(v.f&&!(C&&C.fu)?1.15:1)*TY.HOURS[tyHr(s)].k*tyGlad(moodOf(s.fac))*TY.SLOW[s.ur|0]; }
 // a market's stalls sell what the stores hold far too much of, for less than it is worth: [good, what stays]
 const TY_KEEP={wood:150,stone:150,iron:80,coal:80,clay:120,fiber:80,planks:100,bricks:80,steel:40,ice:20,silver:30,gold:10,grain:200,flour:150,bread:200,milk:60,eggs:60,meat:60,cooked:60};
 function tySell(s,st,n){ const lv=tyIv(s).t; if(!lv||!n) return; let best=null, bv=0; for(const k in TY_KEEP){ const v=((st[k]||0)-TY_KEEP[k])*(VALUE[k]||1); if(v>bv){ bv=v; best=k; } }
@@ -36,15 +36,14 @@ function tySell(s,st,n){ const lv=tyIv(s).t; if(!lv||!n) return; let best=null, 
 // a day of it, tried out on a copy: what it gives (more than 0) and takes (less), as runWork itself would. o: {up: one level more of that, hr: other hours, n: so many hands}
 function tyDay(s,o){
   o=o||{}; const n=o.n===undefined?(s.workers||[]).filter(m=>!m.dead).length:o.n, own=rulesFac(s.fac)&&colony, C=own||{stats:{},tech:{}}; if(!n) return {};
-  const v=tyIv(s); if(o.up) v[o.up]=Math.min(TY.TOP[o.up],v[o.up]+1); const q=Object.assign({},s,{iv:v,acc:{},rp:0,herd:s.herd?Object.assign({},s.herd):undefined,workers:Array.from({length:n},()=>({working:true}))}); if(o.hr!==undefined) q.hr=o.hr;
-  if(tyFor(s)&&tyResting(s.fac)) return {};
+  const v=tyIv(s); if(o.up) v[o.up]=Math.min(TY.TOP[o.up],v[o.up]+1); const q=Object.assign({},s,{iv:v,calm:1,acc:{},rp:0,herd:s.herd?Object.assign({},s.herd):undefined,workers:Array.from({length:n},()=>({working:true}))}); if(o.hr!==undefined) q.hr=o.hr;
   const mk=s.type==='market', st={}, a={}; if(mk) Object.assign(st,own?inv:{}); else { for(const k of ['clay','wood','grain','iron','coal','silver','flour']) st[k]=1e6; if(own){ if(!inv.coal) st.coal=s.type==='kiln'?0:1e6; if(!inv.flour&&inv.grain) st.flour=0; } } Object.assign(a,st);
   for(let i=0;i<25;i++) runWork(q,C.hungry?0.5:1,st,C.stats,C.tech); const r={}; for(const k in q.acc) if(k!=='sale'&&k!=='tk') r[k]=Math.round((st[k]||0)-(a[k]||0)+q.acc[k]+1e-6); for(const k in st) if(r[k]===undefined&&st[k]!==(a[k]||0)) r[k]=st[k]-(a[k]||0);
   if(!mk) for(const k in r) if(!r[k]&&(s.ur|0)<3) delete r[k];
   if((s.ur|0)===3){ const g=tyDay(Object.assign({},s,{ur:0}),o); for(const k in g) r[k]=0; } return r; }
-const tyWorth=d=>{ let v=0; for(const k in d) v+=d[k]*(VALUE[k]||1); return v; };
+const tyWorth=d=>{ let v=0; for(const k in d) v+=d[k]*(VALUE[k]||1); return v; }, tyGain=(s,o)=>{ const d=tyDay(s,o); return s.type==='market'?d.coins||0:tyWorth(d); };   // (a market sells what is over: the coins are the gain)
 // what a level more brings, in minutes until it has paid for itself (null: nothing to reckon by)
-function tyBack(s,k){ const c=tyCost(s,k); if(!c) return null; const n=(s.workers||[]).length||tyDef(s).slots, o=k==='h'?{up:k,n:2*n}:{up:k,n}, g=tyWorth(tyDay(s,o))-tyWorth(tyDay(s,{n}))-(k==='f'?TY.WAGE:0); return g>0.5?Math.max(1,Math.round(tyWorth(c)/g*DAY_SEC/60)):null; }
+function tyBack(s,k){ const c=tyCost(s,k); if(!c) return null; const n=(s.workers||[]).length||tyDef(s).slots, o=k==='h'?{up:k,n:2*n}:{up:k,n}, g=tyGain(s,o)-tyGain(s,{n})-(k==='f'?TY.WAGE:0); return g>0.5?Math.max(1,Math.round(tyWorth(c)/g*DAY_SEC/60)):null; }
 
 // ---- how restless its people are ----
 // what holds for all of a realm's sites
@@ -53,7 +52,7 @@ function tyRealm(fac){ const F=facById[fac], own=rulesFac(fac)&&colony, has={}; 
 // the chance a day, in a hundred, that they grow restless, and what makes it up
 function tyRisk(s,R){ const P=[], add=(n,x)=>{ x=Math.round(x*10)/10; if(x) P.push([n,x]); }; if(!(s.workers||[]).length||!tyFor(s)) return {p:0,parts:P};
   R=R||tyRealm(s.fac); const v=tyIv(s), h=tyHr(s);
-  add('Hours',TY.HOURS[h].r); if(R.hungry) add('Hungry',h>1?25:15); add('No roof',R.roof); if(R.mood<50) add('Low spirits',(50-R.mood)/2.5); if(R.mood>70) add('High spirits',-(R.mood-70)/5);
+  add('Hours',TY.HOURS[h].r); add('Tired',3*(s.td||0)); if(R.hungry) add('Hungry',h>1?25:15); add('No roof',R.roof); if(R.mood<50) add('Low spirits',(50-R.mood)/2.5); if(R.mood>70) add('High spirits',-(R.mood-70)/5);
   if(v.c) add('Carts',-v.c); if(v.f&&!R.idle) add('Foreman',-4); if(R.has.chapel) add('Chapel',-3); if(R.has.library) add('Library',-2); if(R.has.tavern) add('Tavern',-2); add('Feast',-R.feast); add('Rest',-R.rest); add('Tavern night',-R.tav);
   let p=0; for(const q of P) p+=q[1]; return {p:Math.round(clamp(p,0,TY.MAX)*10)/10,parts:P}; }
 const tyP=p=>1-Math.pow(1-Math.min(p,99)/100,0.04);   // that chance for one of a day's twenty-five hours
@@ -65,10 +64,10 @@ function tyTick(){
   if(net.guest()) return;
   for(let i=structs.length-1;i>=0;i--){ const s=structs[i]; if(s.type==='feast'&&!(tySince(s.fac,'feast')<TY.FEAST)) removeStruct(s); }
   for(const F of factions){ if(!humanRealm(F)||F.fallen||!tyHere(F.id)) continue; let R=null;
-    for(const s of structs){ if(s.fac!==F.id||!TY.SITES.has(s.type)) continue; const u=s.ur|0; if(!(s.workers||[]).length){ if(u&&time-s.us>0.5) tyStage(s,0,1); continue; }
-      const p=tyRisk(s,R||(R=tyRealm(F.id))).p;
+    for(const s of structs){ if(s.fac!==F.id||!TY.SITES.has(s.type)) continue; const u=s.ur|0; if(!(s.workers||[]).length){ s.td=undefined; if(u&&time-s.us>0.5) tyStage(s,0,1); continue; }
+      const w=tyResting(F.id)?-8:TY.HOURS[tyHr(s)].w; s.td=clamp((s.td||0)+w*0.04,0,TY.TIRED)||undefined; const p=tyRisk(s,R||(R=tyRealm(F.id))).p;
       if(!u){ if(p>0&&Math.random()<tyP(p)) tyStage(s,1); }
-      else if(p<=0) tyStage(s,u-1);   // what troubled them is put right
+      else if(p<=3*(s.td||0)+0.05) tyStage(s,u-1);   // what troubled them is put right, tired as they may be still
       else if(u===3){ if(time-s.us>1){ const m=s.workers.find(m=>!m.dead&&!m.hiredUntil); if(m) tyLeave(m,s); s.us=time-0.5; } }   // a day with their tools down: one goes for good, then one every half day
       else if(Math.random()<tyP(Math.min(95,4*p))) tyStage(s,u+1); else if(time-s.us>0.5) tyStage(s,u-1); } } }
 // one who has had enough: out of the realm on foot, no longer one of its people
@@ -79,7 +78,7 @@ function tyLeave(m,s){ const t=capitalOf(m.fac)||s; let best=null, bs=-1e9; for(
 function tyAct(fac,d){ const F=facById[fac]; if(!F||!d) return false;
   if(d.op==='site'){ const s=structById.get(+d.id), v=s&&tyIv(s); if(!s||s.fac!==fac||!TY.SITES.has(s.type)||!TY.TOP[d.k]||+d.lv!==v[d.k]+1||+d.lv>TY.TOP[d.k]) return false; v[d.k]=+d.lv; s.iv=v; s.tyT=performance.now(); rebuildStruct(s); return true; }
   if(d.op==='hours'){ const h=tyInt(d.hr,3); for(const s of structs) if(s.fac===fac&&TY.SITES.has(s.type)&&(!d.id||s.id===+d.id)){ s.hr=h===1?undefined:h; s.tyT=performance.now(); } return true; }
-  if(d.op==='cure'&&(d.k==='feast'||d.k==='rest'||d.k==='tav')){ (F.cu||(F.cu={}))[d.k]=time; for(const s of structs) if(s.fac===fac&&s.ur){ tyStage(s,d.k==='tav'?s.ur-1:0,1); s.tyT=performance.now(); } if(d.k==='feast'&&!net.guest()) tyFeast(fac); return true; }
+  if(d.op==='cure'&&(d.k==='feast'||d.k==='rest'||d.k==='tav')){ (F.cu||(F.cu={}))[d.k]=time; for(const s of structs) if(s.fac===fac){ if(s.td) s.td=Math.max(0,s.td-(d.k==='feast'?3:d.k==='tav'?1:0))||undefined; if(s.ur){ tyStage(s,d.k==='tav'?s.ur-1:0,1); s.tyT=performance.now(); } } if(d.k==='feast'&&!net.guest()) tyFeast(fac); return true; }
   return false; }
 const tySend=d=>{ if(net.guest()) net.req(d); return tyAct(player.fac,d); };
 function tyInvest(s,k){ const c=tyCost(s,k); if(!c||!playerRules()||s.fac!==player.fac||!hasCost(c)) return false; const lv=tyIv(s)[k]+1; pay(c); tySend({op:'site',id:s.id,k,lv}); tally('invest'); sfx('build'); return true; }
@@ -94,7 +93,7 @@ function tyCure(k){ const C=playerRules()&&courtState(); if(!C||tyDone(k)||!hasC
 function tyPay(C){ let n=0; for(const s of structs) if(s.fac===player.fac&&s.iv&&s.iv.f&&TY.SITES.has(s.type)) n++; const was=!!C.fu; if(!n){ C.fw=0; C.fu=false; return; }
   C.fw=(C.fw||0)+n*TY.WAGE/25; while(C.fw>=1){ if((inv.coins||0)>=1) inv.coins--; else if((C.bank||0)>=1) C.bank--; else break; C.fw--; } C.fw=Math.min(C.fw,n*TY.WAGE*2+1); C.fu=C.fw>n*TY.WAGE; if(C.fu!==was) note(C.fu?'Your foremen go unpaid':'Your foremen are paid',C.fu?'#e0634f':'#d8ae57'); }
 // what they think of their hours, by how many work them; and how long a feast is spoken of
-function tyMind(fid){ if(!humanRealm(facById[fid])) return [0,0]; let n=0, v=0; for(const s of structs) if(s.fac===fid&&TY.SITES.has(s.type)){ const k=(s.workers||[]).length; n+=k; v+=k*TY.HOURS[tyHr(s)].m; } const f=tySince(fid,'feast'); return [n?Math.round(v/n)||0:0,f<3?Math.round(8*(1-f/3)):0]; }
+function tyMind(fid){ if(!humanRealm(facById[fid])) return [0,0]; let n=0, v=0; for(const s of structs) if(s.fac===fid&&TY.SITES.has(s.type)){ const k=(s.workers||[]).length; n+=k; v+=k*TY.HOURS[tyHr(s)].m*(1+(tyHr(s)>1?(s.td||0)/TY.TIRED:0)); } const f=tySince(fid,'feast'); return [n?Math.round(v/n)||0:0,f<3?Math.round(8*(1-f/3)):0]; }
 
 // ---- in the world: their hours, their rest, their trouble, the feast ----
 function tyNow(){ if(TYR.t===simT) return; TYR.t=simT; TYR.h=(time*24+6)%24; TYR.F=structs.filter(s=>s.type==='feast'); }
@@ -120,26 +119,26 @@ function tyRest(m,s,i){ if(m.trs&&m.trs.s===s&&m.trs.t>simT) return m.trs; const
   q=q||{x:m.x,z:m.z,f:m.face||0}; q.s=s; q.t=simT+90; return m.trs=q; }
 // on foot to a place (through a town by its streets), true once there; standing there, they are left standing
 function tyTo(m,p,spd,dt){ const d=Math.hypot(p.x-m.x,p.z-m.z); if(d<0.35||m.tat===p&&d<1.1){ m.tat=p; m.moving=false; m.cpath=null; m.stuck=0; m.face=angLerp(m.face||0,p.f,Math.min(1,dt*5)); return true; }
-  m.tat=null; m.act=0; if((d>25||m.cpath)&&commute(m,p.x,p.z,spd,dt)) return false; if(m.stuck>5&&d<4){ m.tat=p; m.stuck=0; return true; } moveMob(m,p.x,p.z,spd,dt); return false; }
+  m.tat=null; m.tact=0; if((d>25||m.cpath)&&commute(m,p.x,p.z,spd,dt)) return false; if(m.stuck>5&&d<4){ m.tat=p; m.stuck=0; return true; } moveMob(m,p.x,p.z,spd,dt); return false; }
 // a person of a player's realm, before their work: true when they are about something else
 function tyGo(m,dt){
   tyNow(); let f=null; for(const q of TYR.F) if(q.fac===m.fac) f=q; if(m.fsat&&(!f||f.id!==m.fsat)) tyUp(m);
-  if(m.traffic||m.envoy) return false; if(!humanRealm(facById[m.fac])){ m.sh=0; m.act=0; return false; }
+  if(m.traffic||m.envoy) return false; if(!humanRealm(facById[m.fac])){ m.sh=0; m.tact=0; return false; }
   if(f){ if(!m.fsat){ m.fsat=f.id; m.fq=tyChair(m,f); if(m.tree) woodDrop(m); m.wback=false; m.cpath=null; } m.working=false; m.sh=1; m.tq=null; tyDine(m,f,dt); return true; }
-  const s=m.job, W=s&&s.workers, i=W?W.indexOf(m):-1; if(i<0||!TY.SITES.has(s.type)){ m.act=0; m.sh=0; m.tq=null; return false; }
+  const s=m.job, W=s&&s.workers, i=W?W.indexOf(m):-1; if(i<0||!TY.SITES.has(s.type)){ m.tact=0; m.sh=0; m.tq=null; return false; }
   const u=s.ur|0, talk=u===3||u===2&&i>=Math.floor(W.length/2), away=talk||tyResting(m.fac)||tyOff(s,i);
   if(!talk) m.tq=null;
-  if(!away){ m.act=0; m.tat=null; if(m.sh){ m.duty=(m.duty||0)+dt; if(m.working||m.duty>60){ m.sh=0; m.duty=0; } }
+  if(!away){ m.tact=0; m.tat=null; if(m.sh){ m.duty=(m.duty||0)+dt; if(m.working||m.duty>60){ m.sh=0; m.duty=0; } }
     // slow at it: they stand a while with their arms folded
-    if(u&&m.working|0||m.idl>0){ m.idl=(m.idl===undefined?-6-((m.id||0)%5)*2:m.idl)+(m.idl>0?-dt:dt); if(m.idl>0){ m.working=false; m.moving=false; m.sh=1; m.duty=0; m.act=2; if(m.idl<0.05) m.idl=-14; return true; } if(m.idl>-0.05) m.idl=9; }
+    if(u&&m.working|0||m.idl>0){ m.idl=(m.idl===undefined?-6-((m.id||0)%5)*2:m.idl)+(m.idl>0?-dt:dt); if(m.idl>0){ m.working=false; m.moving=false; m.sh=1; m.duty=0; m.tact=2; if(m.idl<0.05) m.idl=-14; return true; } if(m.idl>-0.05) m.idl=9; }
     return false; }
   if(m.tree) woodDrop(m); m.wback=false; m.working=false; m.sh=1; m.duty=0; m.idl=undefined;
-  if(tyTo(m,talk?tySpot(m):tyRest(m,s,i),talk?2.6:1.9,dt)) m.act=talk?((m.id||0)+Math.floor(simT/7))%3===0?2:1:[0,1,2][(m.id||0)%3];
+  if(tyTo(m,talk?tySpot(m):tyRest(m,s,i),talk?2.6:1.9,dt)) m.tact=talk?((m.id||0)+Math.floor(simT/7))%3===0?2:1:[0,1,2][(m.id||0)%3];
   return true; }
 
 // a friend's page: how the host says they stand or sit; what it says of a site, kept until our own word has been round
-function tyPup(m,bits,ex){ m.act=bits>>11&3; m.sh=bits&8192?1:0; if(bits&1024&&isFinite(+ex[2])){ m.pose='sit'; m.lift=+ex[2]; m.fsat=1; } else if(m.fsat){ m.pose=null; delete m.lift; m.fsat=0; } }
-function tyTake(s,d){ const o=tyClean(d); s.ur=o.ur; s.us=o.us; if(s.tyT&&performance.now()-s.tyT<4000){ s.tyP=d; return; } s.tyP=null; const a=JSON.stringify(tyIv(s)); s.iv=o.iv; s.hr=o.hr; if(JSON.stringify(tyIv(s))!==a) rebuildStruct(s); }
+function tyPup(m,bits,ex){ m.tact=bits>>11&3; m.sh=bits&8192?1:0; if(bits&1024&&isFinite(+ex[2])){ m.pose='sit'; m.lift=+ex[2]; m.fsat=1; } else if(m.fsat){ m.pose=null; delete m.lift; m.fsat=0; } }
+function tyTake(s,d){ const o=tyClean(d); s.ur=o.ur; s.us=o.us; s.td=o.td; if(s.tyT&&performance.now()-s.tyT<4000){ s.tyP=d; return; } s.tyP=null; const a=JSON.stringify(tyIv(s)); s.iv=o.iv; s.hr=o.hr; if(JSON.stringify(tyIv(s))!==a) rebuildStruct(s); }
 // each second: open cards are kept true
 function tyEach(){ if(net.guest()) for(const s of structs) if(s.tyP&&performance.now()-s.tyT>=4000) tyTake(s,s.tyP); if(!$('site').hidden) renderSite(); if(!$('colony').hidden&&ptab==='work') renderColony(); }
 
@@ -150,14 +149,24 @@ function tyChair(m,f){ const S=(f.stations||[]).filter(q=>q.kind==='seat'), used
   if(used.size<S.length-3){ let best=-1, bs=1e9; for(let i=0;i<S.length;i++){ if(used.has(i)||m.fno&&m.fno.has(i)) continue; const v=Math.hypot(S[i].x-f.x,S[i].z-f.z)+hash2(i,m.id||0,7)*2.2; if(v<bs&&!seatTaken(S[i].x,S[i].z,S[i].fy,m)){ bs=v; best=i; } }
     if(best>=0){ const q=S[best]; return {seat:best,q,x:q.x-Math.sin(q.face)*0.72,z:q.z-Math.cos(q.face)*0.72,f:q.face}; } }
   for(let i=0;i<70;i++){ if(st.has(i)) continue; const q=tyRing(f,i,5.5+(i>=20?1.7:0)); q.i=i; if(tyClear(q.x,q.z,m.fac)) return q; } return {x:m.x,z:m.z,f:0,i:99}; }
+// round the tables, the fire and the barrels, not at them: the way to a place, worked out once (again when someone stands in it)
+const tyCross=(a,b,c,k)=>{ let u=0, v=1; for(const i of [0,1]){ const d=b[i]-a[i], p=a[i]-c[i], h=c[i+2]-k; if(Math.abs(d)<1e-6){ if(Math.abs(p)>=h) return false; continue; } const s=(-h-p)/d, t=(h-p)/d; u=Math.max(u,Math.min(s,t)); v=Math.min(v,Math.max(s,t)); } return v-u>1e-4; };
+function tyWay(f,m,p){ const h=(f.lvl||1)>1?2.65:1.35, ry=f.ry||0, bx=h+1.55, C=[[0,2.75,h+0.36,1.18],[0,-2.75,h+0.36,1.18],[0,0,1.48,1.16],[bx,0.05,0.78,1.41]];
+  const N=[rotL(0,0,-ry,m.x-f.x,m.z-f.z),rotL(0,0,-ry,p.x-f.x,p.z-f.z),[bx,1.64],[bx,-1.54]]; for(const i of [-1,1]) for(const j of [-1,1]) N.push([i*(h+0.44),j*3.99],[i*(h+0.47),j*1.38]);
+  const D=N.map(()=>1e9), from=[], done=[]; D[0]=0; for(;;){ let a=-1; for(let i=0;i<N.length;i++) if(!done[i]&&D[i]<1e9&&(a<0||D[i]<D[a])) a=i; if(a<0||a===1) break; done[a]=1;
+    for(let i=1;i<N.length;i++){ if(done[i]) continue; const l=D[a]+Math.hypot(N[i][0]-N[a][0],N[i][1]-N[a][1]); if(l<D[i]&&!C.some(c=>tyCross(N[a],N[i],c,a?0:0.3))){ D[i]=l; from[i]=a; } } }
+  const L=[]; if(D[1]<1e9) for(let i=from[1];i>0;i=from[i]){ const w=rotL(f.x,f.z,ry,N[i][0],N[i][1]); L.unshift({x:w[0],z:w[1]}); } return L; }
+function tyWalk(m,f,p,dt){ if(Math.hypot(m.x-f.x,m.z-f.z)>12){ m.fw=null; return tyTo(m,p,2.4,dt); }
+  if(!m.fw||m.fw.p!==p||m.stuck>1.5&&simT>m.fw.t){ m.fw={p,L:tyWay(f,m,p),t:simT+3}; m.stuck=0; m.nav=null; m.via=null; m.cpath=null; }
+  const L=m.fw.L; while(L.length&&Math.hypot(L[0].x-m.x,L[0].z-m.z)<0.4) L.shift(); if(!L.length) return tyTo(m,p,2.4,dt); m.tat=null; m.tact=0; moveMob(m,L[0].x,L[0].z,2.4,dt); return false; }
 function tyDine(m,f,dt){ const p=m.fq; if(m.pose==='sit'){ m.moving=false; return; }
-  if(p.seat===undefined){ if(tyTo(m,p,2.4,dt)) m.act=((m.id||0)+Math.floor(simT/9))%4?1:2; return; }
+  if(p.seat===undefined){ if(tyWalk(m,f,p,dt)) m.tact=((m.id||0)+Math.floor(simT/9))%4?1:2; return; }
   if(seatTaken(p.q.x,p.q.z,p.q.fy,m)){ (m.fno||(m.fno=new Set())).add(p.seat); m.fq=tyChair(m,f); m.fgl=0; return; }
-  if(!m.fgl){ if(!tyTo(m,p,2.4,dt)) return; m.fgl=0.001; m.fx=m.x; m.fz=m.z; }
+  if(!m.fgl){ if(!tyWalk(m,f,p,dt)) return; m.fgl=0.001; m.fx=m.x; m.fz=m.z; }
   // over the bench and down
   m.fgl+=dt/0.55; const q=sitAt(p.q.x,p.q.z,p.q.y+p.q.top,p.q.fy,p.q.face,1), k=Math.min(1,m.fgl); if(k<1){ m.x=lerp(m.fx,q.x,k); m.z=lerp(m.fz,q.z,k); m.face=q.face; m.moving=true; m.speedNow=1.6; return; }
-  m.fgl=0; m.pose='sit'; m.x=q.x; m.z=q.z; m.lift=q.y; m.face=m.faceS=q.face; m.moving=false; m.act=0; }
-function tyUp(m){ if(m.pose==='sit'&&m.fq){ m.pose=null; delete m.lift; m.x=m.fq.x; m.z=m.fq.z; m.y=groundAt(m.x,m.z); } m.fsat=0; m.fq=null; m.fno=null; m.fgl=0; m.act=0; m.tat=null; }
+  m.fgl=0; m.pose='sit'; m.x=q.x; m.z=q.z; m.lift=q.y; m.face=m.faceS=q.face; m.moving=false; m.tact=0; }
+function tyUp(m){ if(m.pose==='sit'&&m.fq){ m.pose=null; delete m.lift; m.x=m.fq.x; m.z=m.fq.z; m.y=groundAt(m.x,m.z); } m.fsat=0; m.fq=null; m.fno=null; m.fw=null; m.fgl=0; m.tact=0; m.tat=null; }
 // cleared away: everyone stands up, you too
 function tyOver(s){ for(const m of mobs) if(m.fsat===s.id) tyUp(m); if(player&&player.sit&&Math.hypot(player.x-s.x,player.z-s.z)<8){ const q=player.sit; player.sit=null; player.x=q.ox; player.z=q.oz; } }
 
@@ -197,7 +206,7 @@ BUILT.feast=(s,K,g)=>{ const q=K.q, two=(s.lvl||1)>1, L=two?5.3:2.7, wood=BWOOD.
     const on=[], y=(x,zz)=>T-K.gy(x,zz)+0.009, put=(k,x,dz,r,S,m)=>on.push([k,x,z+dz,r,S,Object.assign({sm:1,up:y(x,z+dz)},m)]), n=two?6:3;
     for(const w of [-1,1]) for(let i=0;i<n;i++){ const x=(i-(n-1)/2)*0.84, v=q(); put(v<0.55?'plate':'bowl',x+(q()-0.5)*0.08,w*0.235,q()*6,v<0.55?0.85:1.3); if(v<0.5) put(v<0.25?'loaf':'cheese',x+(q()-0.5)*0.05,w*0.235,q()*6,v<0.25?0.55:0.42,{up:y(x,z)+0.03}); put('goblet',x+0.27,w*0.2+(q()-0.5)*0.04,q()*6,0.62); }
     const M=['ham','loaf','pie','jug','cheese','candle','long','apple','ham','jug','loaf','pie']; for(let i=0,x=-L/2+0.36;x<L/2-0.25;i++,x+=0.42){ const k=M[(i+(e>0?0:5))%12], dz=(q()-0.5)*0.05; if(k==='apple'){ put('bowl',x,dz,0,1.7); for(let j=0;j<4;j++) put('apple',x+Math.cos(j*1.6)*0.05,dz+Math.sin(j*1.6)*0.05,j,0.8,{up:y(x,z)+(j===3?0.1:0.05)}); } else if(k==='ham'){ put('board',x,dz,q()*0.4,0.95); put('ham',x,dz,1.5+q()*0.4,0.62,Object.assign({up:y(x,z)+0.04},LIE)); } else put(k,x,dz,k==='long'?0.5:q()*6,k==='loaf'?1:k==='long'?1.05:k==='jug'?0.72:k==='pie'?1.05:k==='candle'?0.8:0.9); }
-    K.goods(0,0,0,on); }
+    K.goods(0,0,0,on); K.bare(0,z,L/2+0.25,1.15); }
   // the fire between them, and a joint turning over it
   K.thing(); for(let i=0;i<12;i++){ const a=i*0.5236+(q()-0.5)*0.1, r=0.7, x=Math.cos(a)*r, z=Math.sin(a)*r, k=0.14+q()*0.04; K.stone(x,K.low(x,z,0.12)+k*0.42,z,k*1.1,k*0.88,k,undefined,i); } const y0=K.gy(0,0);
   K.P(0,ashBed(0),'#4a4541',0,y0-0.01,0,0.4); K.P(0,ashBed(1),'#211d1b',0,y0+0.012,0,0.4); K.P(8,ashBed(2),'#d9581e',0,y0+0.026,0,0.4); K.thing();
@@ -206,7 +215,7 @@ BUILT.feast=(s,K,g)=>{ const q=K.q, two=(s.lvl||1)>1, L=two?5.3:2.7, wood=BWOOD.
   K.goods(0,0,0,[[ 'ham',-0.24,0,0,1.35,{up:0.93,sm:0}],['ham',0.24,0,1.6,1.25,{up:0.95,sm:0}]]); K.col(0,0,1.12,0.8,0,undefined,y0+0.5);
   const f1=new THREE.Mesh(G.flame,FLAME.outer); f1.position.y=y0+0.5; f1.renderOrder=1; g.add(f1); const f2=new THREE.Mesh(G.flame,FLAME.inner); f2.renderOrder=2; f2.position.y=y0+0.42; f2.scale.set(0.55,0.6,0.55); g.add(f2); s.flames=[f1,f2];
   // barrels on their stand with a jug under the tap; four poles, lanterns on them, strings of pennants between
-  const bx=L/2+1.55, by=K.high(bx,0,0.7); K.goods(bx,0,Math.PI/2,[['barrel',-0.55,0,0.2,1.05],['barrel',0.5,0.05,1.1,1],['crate',0,0.72,0.1,0.8],['jug',0.08,0.7,0.5,0.8,{up:0.56,sm:1}],['goblet',-0.16,0.74,0,0.65,{up:0.56,sm:1}],['goblet',-0.08,0.58,0,0.65,{up:0.56,sm:1}]]); K.col(bx,0.05,0.42,1.05); void by;
+  const bx=L/2+1.55; K.goods(bx,0,Math.PI/2,[['barrel',-0.55,0,0.2,1.05],['barrel',0.5,0.05,1.1,1],['crate',0,0.72,0.1,0.8],['jug',0.08,0.7,0.5,0.8,{up:0.56,sm:1}],['goblet',-0.16,0.74,0,0.65,{up:0.56,sm:1}],['goblet',-0.08,0.58,0,0.65,{up:0.56,sm:1}]]); K.col(bx,0.05,0.42,1.05);
   const X=L/2+0.75, Z=4.35, P=[[-X,-Z],[X,-Z],[X,Z],[-X,Z]], top=P.map(([x,z])=>K.gy(x,z)+3.15); P.forEach(([x,z],i)=>{ K.thing(); K.post(x,z,top[i],0.1,wood); K.lamp(x,z+0.05,top[i]-2.95); K.P(0.3,CGEO.ball,YC.gold,x,top[i]+0.05,z,0,0,0.07); K.col(x,z,0.07,0.07); });
   P.forEach(([x,z],i)=>{ const j=(i+1)%4, b=P[j], l=Math.hypot(b[0]-x,b[1]-z), n=Math.round(l/0.46), r=Math.atan2(b[0]-x,b[1]-z), at=u=>[x+(b[0]-x)*u,top[i]+(top[j]-top[i])*u-0.12-0.09*l*0.5*(4*u*(1-u))*0.5,z+(b[1]-z)*u]; K.thing(); let p=at(0); for(let k=1;k<=8;k++){ const e=at(k/8); K.beam(p,e,0.014,0.014,YC.rope); p=e; } for(let k=1;k<n;k++){ const c=at(k/n); K.P(CLOTH_S,tyFlag(),k%2?K.fc:YC.linen,c[0],c[1],c[2],r+Math.PI/2); } }); };
 
