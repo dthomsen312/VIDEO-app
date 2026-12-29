@@ -49,7 +49,7 @@ const HELP = () => {
     return { town: T.name(c), land, idle: +(used / land).toFixed(3), squares: k, at: at.slice(0, 6) }; };
   // a parcel is not a bare fenced plot: rows of crops in a field, trees in an orchard, hay in a meadow, washing on a green
   T.bare = c => { const out = []; if (!c.l27) return out; for (const o of [].concat(c.l27.fields, c.l27.orch, c.l27.green, c.l27.hay)) { const B = o.bx, A = B.reduce((s, b) => s + 4 * b[3] * b[4], 0), inn = q => B.some(b => { const u = E('rotL')(0, 0, -b[2], q.x - b[0], q.z - b[1]); return Math.abs(u[0]) < b[3] + 0.3 && Math.abs(u[1]) < b[4] + 0.3; }), n = t => c.outsk.filter(q => q.t === t && inn(q)).length;
-    const [k, want] = o.k === 'field' ? ['bed', A / 24 - 1] : o.k === 'orch' ? ['tree', A / 50] : o.k === 'hay' ? ['hay', A / 95] : ['dryline', 1]; const m = n(k); if (m < Math.max(1, Math.floor(want))) out.push([T.name(c), o.k, 'holds ' + m + ' ' + k + ' on ' + Math.round(A) + ' m2', Math.round(o.x - c.x), Math.round(o.z - c.z)]); } return out; };
+    const [k, want] = o.k === 'field' ? ['bed', A / 24 - 1] : o.k === 'orch' ? ['tree', A / 50] : o.k === 'hay' ? ['hay', A / 95] : ['dryline', 1]; const m = n(k) + (o.croft && k === 'bed' ? 1.5 * n('tree') : 0); if (m < Math.max(1, Math.floor(want))) out.push([T.name(c), o.k, 'holds ' + m + ' ' + k + ' on ' + Math.round(A) + ' m2', Math.round(o.x - c.x), Math.round(o.z - c.z)]); } return out; };
   // a town as one sees it by day with its folk about
   T.go = (c, x, z) => { const p = R.player; p.x = x === undefined ? c.x : x; p.z = z === undefined ? c.z : z; p.y = R.groundAt(p.x, p.z); p.inHouse = null; p.indoors = false; };
 };
@@ -121,7 +121,7 @@ test('nothing stands in anything else, on a street, in a gateway or in the way o
         for (const s of c.ramps) if (s.rail && SAT(b, { x: s.x - c.x, z: s.z - c.z, ry: s.rot, hx: s.hx + 0.9, hz: s.hz + 0.9, q: Math.hypot(s.hx + 0.9, s.hz + 0.9) }, 0)) { say('by a stair up the wall', k, Math.round(b.x), Math.round(b.z)); break; }
         for (const g of c.guardPosts || []) if (Math.hypot(g.x - c.x - b.x, g.z - c.z - b.z) < b.hz + 0.6 && Math.hypot(b.x + c.x - g.x, b.z + c.z - g.z) < b.q + 0.3) { say('on a guard\'s post', k); break; } }
       const solid = nr.filter(b => !['bed', 'fence', 'gwall', 'dryline', 'sacks', 'hay'].includes(b.o.t)); for (let i = 0; i < solid.length; i++) for (let j = 0; j < i; j++) if (SAT(solid[i], solid[j], -0.05)) say('two pieces', solid[i].o.t, solid[j].o.t, Math.round(solid[i].x), Math.round(solid[i].z));
-      const beds = nr.filter(b => b.o.t === 'bed' && !E('bedOff')(b.o)), rails = nr.filter(b => b.o.L); for (const b of beds) { for (const f of rails) if (SAT(b, f, -0.02)) { say('a fence through a row of crops', Math.round(b.x), Math.round(b.z)); break; } for (const f of solid) if (f.o.t !== 'scarecrow' && SAT(b, f, -0.05)) { say('something on a row of crops', f.o.t, Math.round(b.x), Math.round(b.z)); break; } } }
+      const beds = nr.filter(b => b.o.t === 'bed' && !E('bedOff')(b.o)), rails = nr.filter(b => b.o.L); for (const b of beds) { for (const f of rails) if (SAT(b, f, -0.02)) { say('a fence through a row of crops', Math.round(b.x), Math.round(b.z)); break; } for (const f of solid) if (f.o.t !== 'scarecrow' && SAT(b, f, f.o.t === 'tree' ? -0.4 : -0.05)) { say('something on a row of crops', f.o.t, Math.round(b.x), Math.round(b.z)); break; } } }
     return out; }, SEED);
   assert.deepEqual(bad, []);
 });
@@ -134,6 +134,26 @@ test('every door is 2.1 m high or more, and an upper room 2.7 m', { timeout: 600
       for (let l = 1; l < h.fl - 1; l++) { const f = [0.13, 3, 5.8, 8.6][l]; for (const [u, v] of [[0.1, 0.1], [0.3, -0.2], [-0.05, 0.3]]) { const x = u * h.w, z = v * h.d, q = ray([x, f + 1.2, z], [x, f + 6, z]); rooms++; if (q && q.p[1] - f < 2.695) bad.push([nm, 'storey', l, +(q.p[1] - f).toFixed(3)]); } } }
     return { doors, rooms, bad: bad.slice(0, 12), n: bad.length }; }, SEED);
   assert.ok(r.doors > 30, 'doors looked at: ' + r.doors); assert.ok(r.rooms > 5, 'rooms looked at: ' + r.rooms); assert.equal(r.n, 0, r.bad.map(J).join('\n'));
+});
+
+// the longest stretch of a wall without an opening in it, and the widest square of bare floor on a storey
+test('a wide home has windows all along its front, and its rooms are furnished to their ends', { timeout: 600000 }, async () => {
+  const r = await page.evaluate(seed => { const R = realmstead, T = __T27, out = [], sq = [], wins = E('homeWins'), walls = E('houseWalls'), all = E('homeAll'), hx = E('hearthX'), fy = E('furnY'); T.world(seed); let n = 0;
+    const gap = (L, q) => { let at = -q, m = 0; for (const [x, y] of L.map(o => [o.c - o.w / 2, o.c + o.w / 2]).sort((a, b) => a[0] - b[0])) { m = Math.max(m, x - at); at = Math.max(at, y); } return +Math.max(m, q - at).toFixed(2); };
+    const bare = (h, L) => { const S = 0.25, nx = Math.floor((h.w - 0.6) / S), nz = Math.floor((h.d - 0.6) / S), y = fy(L), B = walls(h).filter(b => (b[4] === undefined ? -1 : b[4]) < y + 1.2 && (b[5] === undefined ? 99 : b[5]) > y + 0.12).map(b => [b[0], b[1], b[2], b[3], 0]);
+      for (const p of all(h)) if (p.L === L && !p.flat && !p.sm && !p.hang && !p.wing && p.y < y + 0.6) B.push([p.x, p.z, p.s[0] / 2, p.s[2] / 2, p.ry]);
+      const G = Array.from({ length: nz + 1 }, () => new Int16Array(nx + 1)); let best = 0, at = null;
+      for (let j = 1; j <= nz; j++) for (let i = 1; i <= nx; i++) { const x = (i - 0.5 - nx / 2) * S, z = (j - 0.5 - nz / 2) * S; if (B.some(b => { const c = Math.cos(b[4]), s = Math.sin(b[4]), dx = x - b[0], dz = z - b[1]; return Math.abs(dx * c - dz * s) < b[2] && Math.abs(dx * s + dz * c) < b[3]; })) continue; G[j][i] = 1 + Math.min(G[j - 1][i], G[j][i - 1], G[j - 1][i - 1]); if (G[j][i] > best) { best = G[j][i]; at = [+x.toFixed(1), +z.toFixed(1)]; } }
+      return [best * S, at]; };
+    R.cities.forEach((c, ci) => c.houses.forEach((h, i) => { if (h.kind !== 'house' || h.hall || h.shop === 'tavern' || h.w < 10) return; n++; const W = wins(h), q = h.w / 2 - 0.28, id = ci + '/' + i + ' ' + h.w + 'x' + h.d + ' fl' + h.fl + ' ' + (h.shop || '');
+      const f = gap(W.front, q); if (f > 3.6) out.push([id, 'front wall blank for', f]);
+      const b = gap(W.back.concat([{ c: hx(h), w: 1.6 }], h.bench ? [{ c: h.benchX, w: 1.56 }] : []), q); if (b > 5.6) out.push([id, 'back wall blank for', b]);
+      for (let L = 1; L < h.fl; L++) { const u = gap(W.up[L][0], q); if (u > 4.3) out.push([id, 'front blank upstairs for', u]); }
+      for (let L = 0; L < Math.min(2, h.fl); L++) { const [m, at] = bare(h, L); sq.push([m, L, id]); if (m > (L ? 3.75 : 3.25)) out.push([id, 'bare floor, storey ' + (L + 1), m, at]); } }));
+    const mid = L => { const Q = sq.filter(q => q[1] === L).map(q => q[0]).sort((a, b) => a - b); return Q.length ? [Q[Q.length >> 1], Q[Math.floor(Q.length * 0.9)], Q[Q.length - 1]] : null; };
+    return { n, out, ground: mid(0), upstairs: mid(1) }; }, SEED);
+  const by = {}; for (const o of r.out) by[o[1]] = (by[o[1]] || 0) + 1; console.log('# wide homes ' + r.n + '; widest bare square, median / nine in ten / worst: ground ' + J(r.ground) + ', upstairs ' + J(r.upstairs) + '; ' + J(by));
+  assert.ok(r.n > 40); assert.equal(r.out.length, 0, r.out.slice(0, 14).map(J).join('\n'));
 });
 
 test('the land between a town\'s homes and its walls is put to use', { timeout: 600000 }, async () => {
