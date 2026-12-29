@@ -210,12 +210,13 @@ test('the keeper stands behind the bar, day and night, and looks into the room; 
   const r = await page.evaluate(() => {
     const E = __E, T = __T, R = realmstead, out = []; for (const i of [1, 4]) { const { c, h } = T.all()[i], o = { h: T.name(h) }; out.push(o); T.hour(0.25); T.wake(c, h); const K = (c.folk || []).filter(m => m.job === 'keeper' && !m.dead); o.n = K.length; o.bars = T.st(c, h, 'shop').length; if (!K.length) continue; const m = K[0], bar = T.st(c, h, 'shop')[0]; o.at = [];
       for (const t of [0.25, 0.55, 0.8]) { T.hour(t); T.stand(h, bar.lx, bar.lz, 0, Math.PI); for (let k = 0; k < 20; k++) { R.step(6, 1 / 60); T.stand(h, bar.lx, bar.lz, 0, Math.PI); } __pump(2, 16.7); const [x, z] = T.loc(h, m.x, m.z); o.at.push({ t, x: +x.toFixed(2), z: +z.toFixed(2), y: +(m.y - h.y).toFixed(2), looks: +Math.cos(m.face - h.ry).toFixed(2), hid: !!m.hidden || !m.rig.g.visible && !m.ppl, d: +Math.hypot(x - bar.lx, z - bar.lz).toFixed(2) }); }
+      T.stand(h, bar.lx, bar.lz, 0, Math.PI); __pump(2, 16.7); T.stand(h, bar.lx, bar.lz, 0, Math.PI); R.floats.length = 0; E('updateHUD')(); o.says = document.getElementById('target').textContent;   // what is written of them when you look at them
       // a counter between you and them, and nothing of them in it
       const B = E('houseWalls')(h), [kx, kz] = T.loc(h, m.x, m.z); o.between = B.some(b => b[5] > 0.9 && b[5] < 1.4 && Math.abs(b[0] - (kx + bar.lx) / 2) < b[2] && b[1] - b[3] > kz && b[1] + b[3] < bar.lz); o.free = B.every(b => Math.hypot(Math.max(0, Math.abs(kx - b[0]) - b[2]), Math.max(0, Math.abs(kz - b[1]) - b[3])) > 0.24 || (b[4] !== undefined && b[4] > 1.7)); }
     return out;
   });
   console.log(J(r));
-  for (const o of r) { assert.equal(o.n, 1, 'one keeper: ' + J(o)); assert.equal(o.bars, 1, 'one counter: ' + J(o)); assert.ok(o.at.every(a => !a.hid && a.looks > 0.8 && Math.abs(a.y - 0.13) < 0.06 && a.d < 2.0 && Math.hypot(a.x - o.at[0].x, a.z - o.at[0].z) < 0.6), J(o)); assert.ok(o.between && o.free, 'behind the counter: ' + J(o)); }
+  for (const o of r) { assert.equal(o.n, 1, 'one keeper: ' + J(o)); assert.equal(o.bars, 1, 'one counter: ' + J(o)); assert.ok(o.at.every(a => !a.hid && a.looks > 0.8 && Math.abs(a.y - 0.13) < 0.06 && a.d < 2.0 && Math.hypot(a.x - o.at[0].x, a.z - o.at[0].z) < 0.6), J(o)); assert.ok(o.between && o.free, 'behind the counter: ' + J(o)); assert.match(o.says, /^Innkeeper of /, 'who they are: ' + J(o)); }
   assert.deepEqual(errors, []);
 });
 

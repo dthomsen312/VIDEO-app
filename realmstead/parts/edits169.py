@@ -127,3 +127,4 @@ r("const FLC='#a8865a';","const FLC=tavOf(h)?'#876849':'#a8865a';")
 # 13. Seen from your own eyes, whoever came within 1.9 m of you turned see-through, a rule meant for the camera behind you: people across a table, a merchant you
 # talked to, a soldier you fought were ghosts. In your eyes they stay solid, down to a step before the lens
 r("const d=Math.hypot(dx,(m.y||0)+1.1-camera.position.y,dz); k=clamp((d-0.8)/1.1,0,1); }","const d=Math.hypot(dx,(m.y||0)+1.1-camera.position.y,dz); k=clamp((d-0.8+0.25*FPK)/(1.1-0.8*FPK),0,1); }")
+r("child:'Child',townsfolk:'Townsperson',guard:'City watch'}","child:'Child',townsfolk:'Townsperson',guard:'City watch',keeper:'Innkeeper'}")   # (the keeper's trade, where you read who somebody is)
