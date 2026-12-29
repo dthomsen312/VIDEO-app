@@ -1,6 +1,6 @@
 # Houses, parts two and three: larger homes, and the land inside a town's walls put to use (edits188, world version 27)
 
-Branch `claude/realmstead-houses-edits184`, on top of your 46be2b3 (edits190, 183, 185, 191). For build.py: `ed('edits188.py')` after `ed('edits191.py')`, the last one.
+Branch `claude/realmstead-houses-edits184`, on top of your 81e9f69 (the castle, edits186). For build.py: `ed('edits188.py')` as the last one, after everything that is in your list there.
 Files: `parts/edits188.py`, `parts/fields.js`, `parts/long.js`, `tests/play/plots27.test.mjs`, `tests/play/fixtures/world26-seed2024.json.gz`. No existing file is changed; what your tests need is one script, `helpers/done/houses-tests.py` (see "Your tests").
 Pictures from the same spot, before (version 26) and after (27): `houses_before_town.jpg` / `houses_after_town.jpg`, `houses_before_empire.jpg` / `houses_after_empire.jpg`; new: `houses_after_drill.jpg`, `houses_after_field.jpg`.
 
@@ -67,12 +67,12 @@ In worlds of every age
 Against version 26, 32 street spots each, triangles drawn: empire +12 %, city +13 %, town +17 %, square town +9 %, village +11 %, the smallest village +27 % (573k → 729k); the most at one spot 2.09 → 2.32 million; draw calls 287 → 294, 357 → 364, 297 → 329, 319 → 310, 363 → 354, 249 → 262. Work a frame: median 6.2 → 6.2 ms, 95 % 9.7 → 9.0. A new world loads 0.2 to 0.6 s later (3.2 and 3.4 s → 3.4 and 4.0 s, two runs each). Measured before the last mends, which add four triangles a roof window and nothing else to draw.
 
 ## Checks
-Seed 4242, your 46be2b3 with edits188 on top. Where a file of yours is under "Your tests", it ran with `houses-tests.py` applied.
-- Last build (10275027): **plots27 13/13** (seen to fail without edits188; the check on the boxes also seen to fail with their reach cut: 85 of 4469 places). houses 22, doors 15, gates 10, towers 9, garrison 6, tavern 13, wallroad 7, conquest 12, guards 3, raiders 7; alone: townwork 4, townfolk 3, garbage 2, smooth 3, walk 1. All pass.
+Seed 4242. Where a file of yours is under "Your tests", it ran with `houses-tests.py` applied.
+- **With your castle** (your 81e9f69 with edits188 on top, build 10491606): plots27 13/13, castle 9, level 9, cuts 10, nearby 8, aim 12, gates 10, guards 3, garrison 6, conquest 12, siegeladder 9, towers 9, wallroad 7. All pass. `stable` 10/10 and 9/10 (see "Swings").
+- Before the castle was merged in (your 46be2b3 with edits188 on top, build 10275027): **plots27 13/13** (seen to fail without edits188; the check on the boxes also seen to fail with their reach cut: 85 of 4469 places). houses 22, doors 15, gates 10, towers 9, garrison 6, tavern 13, wallroad 7, conquest 12, guards 3, raiders 7; alone: townwork 4, townfolk 3, garbage 2, smooth 3, walk 1. All pass.
 - The build before it (only the boxes' plain numbers came after): level 9, cuts 10, hill 8, beds 11, rafters 10, nearby 8, river 11, quays 8, bridges 1, greatwall 6, wallcull 1, grass 1, ground 4, roadsave 2, spurs 5, newcomers 3, exposed 6, trade 2, crowd 1; alone: hitches 13, firstframes 2, startlevel 4, daily 1; **online**: towns 3, join 10, shops 7. All pass.
 - Before the last mends: yard 13, land 2, windows 9, realm 6, lamps 8, furniture 12, goods 6, shops 12, ladder 2, teach 15, wells 7, climb 7. Before your 46be2b3 was merged in: places 9, grow 3, works 16, inns 12, aim 12, stock 10, start 6, route 5, built 13. All pass.
-- **Fails**: `stable` 10 ("each goes back to its stall", 1 of 2); it fails on your build without mine with the same words.
-- **Swings**: `deadline`, alone: mine 3/3, 3/3 and 2/3 (24 of the 25 squares of ground round you made); your build without mine in the same minutes 3/3 and 1/3.
+- **Swings, on your build without mine too**: `stable`: mine 10/10 and 9/10 (9: no horse was in its box as the check began), before the castle 9/10 (10: "each goes back to its stall", 1 of 2); yours 9/10 (10, the same words), before the castle 8/10 (10, and 2, a time measured with other files running). `deadline`, alone: mine 3/3, 3/3 and 2/3 (24 of the 25 squares of ground round you made); your build without mine in the same minutes 3/3 and 1/3.
 - **Not run**: the other online files; `firstperson`; the timing files walljob, forestlay, mtnlay, roadlay, regions, quality, appear, pupmake, peoplegeo, beasts, landobjs, farland, folk, dots; the play files that touch neither towns nor land. No measure on a real graphics card.
 
 ## Still weak
@@ -80,3 +80,4 @@ Seed 4242, your 46be2b3 with edits188 on top. Where a file of yours is under "Yo
 - More to draw: 9 to 17 % more triangles in a town's streets, 27 % in the smallest village (see Cost). The first thing to thin, if a real card feels it, is the field strips from 32 m on (`THIN27`).
 - Fewer homes in a town, as the streets are the old ones.
 - Fields share the garden beds' crops and strips, so large ones look regular from a wall.
+- Not mine, seen on the way: from a wall or a tower the shadow of a large tree or a wall ends in a straight line across the ground, where the sun's shadow map ends (48 m round you in a town); the pictures `houses_before_empire.jpg` (your build) and `houses_after_empire.jpg` both show it at the lower left.
