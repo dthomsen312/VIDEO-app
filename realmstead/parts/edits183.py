@@ -22,3 +22,73 @@ r("  if(s.lad){ s.lad.live=false;","  if(s.type==='stable') stableDrop(s);\n  if
 # (trodden earth may have an outline of its own: under the stable's roof and before it)
 r("function trod(K,x,z,rx,rz,c){","function trod(K,x,z,rx,rz,c,L){")
 r("out=yFill(0,n-1,n-1,i=>{ const a=i/n*6.283185; return K.W(x+Math.cos(a)*rx*w(a),z+Math.sin(a)*rz*w(a)); })","out=L?L.map(p=>K.W(p[0],p[1])):yFill(0,n-1,n-1,i=>{ const a=i/n*6.283185; return K.W(x+Math.cos(a)*rx*w(a),z+Math.sin(a)*rz*w(a)); })")
+
+# 2. Whose a horse is and what it knows: taming, taking, riding out of its box, buying, saving, the world's friends.
+r("  if(!m.tamed){ if((inv.grain||0)<2) return; inv.grain-=2; renderRes(); m.tamed=true; m.owner=MY_ID; note('The horse takes the grain and lets you climb on. It is yours now.','#d8ae57'); }","  if(!horseMount(m)) return;")
+r("  m.ridden=false; m.x=player.x; m.z=player.z; m.home={x:m.x,z:m.z}; m.moving=false;","  m.ridden=false; m.lv=null; m.x=player.x; m.z=player.z; m.home={x:m.x,z:m.z}; m.moving=false;")
+r("  if(player.riding) return [{key:'E',label:'Dismount',ok:true,run:dismount}];","  if(player.riding) return [{of:player.riding,key:'E',label:'Dismount',say:'Get off',ok:true,run:dismount}];")
+cut("  const hz=mobs.find(m=>m.kind==='horse'&&!m.dead","  const t=nearestTower();","  horseActions(acts);\n")
+r("  cartActions(acts); duelActions(acts); herdActions(acts);","  stableActions(acts); cartActions(acts); duelActions(acts); herdActions(acts);")
+r("  inv.coins-=cost; const m=st.inn?innHire(st.inn):spawnAnimal('horse',st.x+1.5,st.z+1.5); m.tamed=true; m.owner=MY_ID; if(!buy) m.rentedTill=time+1;","  if(buy&&!horseRoom(MY_ID)){ floatText('No stall free'); return; }\n  inv.coins-=cost; if(net.guest()){ horseSent(st,buy); renderRes(); return; } const m=st.inn?innHire(st.inn):spawnAnimal('horse',st.x+1.5,st.z+1.5); m.tamed=true; m.owner=MY_ID; if(!buy) m.rentedTill=time+1; else horseNew(m,MY_ID);")
+r("cargo:m.cargo,dest:m.dest,dg:m.kind==='dragon'","cargo:m.cargo,dest:m.dest,hr:m.kind==='horse'&&m.hr||undefined,rt:m.kind==='horse'&&m.rentedTill||undefined,dg:m.kind==='dragon'")
+r("  for(const m of mobs) if(m.kind==='villager'){ const hut=structs.find(","  horsesLoad(d);\n  for(const m of mobs) if(m.kind==='villager'){ const hut=structs.find(")
+r("lvl:s.lvl,herd:s.herd}))","lvl:s.lvl,herd:s.herd,mem:s.mem}))")
+r("lvl:s.lvl,herd:s.herd&&typeof s.herd==='object'?cleanHerd(s.herd):undefined};","lvl:s.lvl,herd:s.herd&&typeof s.herd==='object'?cleanHerd(s.herd):undefined,mem:memClean(s.mem)};")
+
+# 3. What it does when it is left (its own mind before the animals'), and the thief's before the soldiers'.
+r("    if(m.tamed){ if(!m.home) m.home={x:m.x,z:m.z};","    if(m.tamed){ if(horseMind(m,dt)) return; if(!m.home) m.home={x:m.x,z:m.z};")
+r("  if(m.stayT>0&&!m.goal&&m.think>0){ m.moving=false; return; }","  if(m.stayT>0&&!m.goal&&m.think>0&&!(m.kind==='horse'&&m.tamed)){ m.moving=false; return; }")
+r("function soldierAI(m,dt){","function soldierAI(m,dt){\n  if(m.hm&&thiefMind(m,dt)) return;   // (edits183) after somebody's horse")
+r("  workerFell(m); defenderFell(m); moraleBlow(m); herdFell(m);","  workerFell(m); defenderFell(m); moraleBlow(m); herdFell(m); horseFell(m);")
+r("sndTick(dt); pouchTick(dt);","sndTick(dt); pouchTick(dt); stableTick(dt);")
+
+# 4. Water and height: a horse goes as deep as it has learnt, swims at the water's face, and is where its rider is in a leap.
+r("if(gN<-1.2&&gN<standH-0.01&&!frozen()&&deckAt(nx,nz)<-1e8&&!m.onLad&&waterHere(nx,gN,nz)){","if(gN<-1.2&&gN<standH-0.01&&!frozen()&&!horseSwims(m)&&deckAt(nx,nz)<-1e8&&!m.onLad&&waterHere(nx,gN,nz)){")
+r("if(gN<-0.3&&gN<standH-0.01&&deckAt(nx,nz)<-1e8&&waterHere(nx,gN,nz)){","if(gN<(m.hr&&m.hr.l[0]?m.hr.l[0]>1?-99:-1.15:-0.3)&&gN<standH-0.01&&deckAt(nx,nz)<-1e8&&waterHere(nx,gN,nz)){")
+r("function mobY(m){ return ","function mobY(m){ if(m.kind==='horse'){ const y=m.ridden?rideY(m):null; return y!==null?y:horseFloat(m,Math.max(bodyFloor(m,m.r),!m.pup&&m.standTop>-1e8?m.standTop:-1e9,deckAt(m.x,m.z))); } return ")
+r("  m.y=Math.max(bodyFloor(m,m.r),LADS.length?ladderAt(m,m.y):-1e9);","  m.y=Math.max(bodyFloor(m,m.r),LADS.length?ladderAt(m,m.y):-1e9); if(m.kind==='horse') m.y=mobY(m);")
+
+# 5. In the saddle: how fast, how high, how deep.
+r("  let spd=player.riding?(sprint?17:11.5):","  let spd=player.riding?(sprint?17:11.5)*horseSpd(player.riding):")
+r("  if(swimming){ spd=sprint?6.2:4.5;","  if(swimming){ spd=player.riding?(horseLv(player.riding,'swim')>2?(sprint?8:6.4):(sprint?4.2:3.4)):sprint?6.2:4.5;")
+r("    else if(player.riding&&up&&sl>MAX_RIDE&&!(onBuilt&&g1<=player.y+0.4)){ blocked=true; player.blockedSteep=1.5; }","    else if(player.riding&&up&&sl>MAX_RIDE&&!(onBuilt&&g1<=player.y+0.4)&&!(g0<0.3&&g1<2.4&&horseLv(player.riding,'swim')>0)){ blocked=true; player.blockedSteep=1.5; }\n    else if(player.riding&&horseWet(player.riding,nx,nz)){ if(!horseWet(player.riding,nx,player.z)) nz=player.z; else if(!horseWet(player.riding,player.x,nz)) nx=player.x; else blocked=true; }")
+r("    if(swimming||h.dead){ dismount(); }","    if(h.dead||(swimming&&!horseSwims(h))) horseThrow(h);")
+r("    else { player.r=0.8; h.x=player.x; h.z=player.z;","    else { if(g0>0.2) h.dryAt=[player.x,player.z]; player.r=0.8; h.x=player.x; h.z=player.z;")
+r("const k=swimming?0.75:0.3; player.x+=fl.dx*fl.speed*k*dt; player.z+=fl.dz*fl.speed*k*dt; } }","const k=swimming?0.75:0.3, cx=player.x+fl.dx*fl.speed*k*dt, cz=player.z+fl.dz*fl.speed*k*dt; if(!player.riding||!horseWet(player.riding,cx,cz)){ player.x=cx; player.z=cz; } } }")
+r("ground<-1.3?Math.max(ground,Math.min(-1.05+Math.sin(performance.now()/650)*0.04,player.y+dt*4)):ground;","ground<-1.3?Math.max(ground,Math.min((player.riding?-1.3:-1.05)+Math.sin(performance.now()/650)*0.04,player.y+dt*4)):ground;")
+r("&&!steepHere&&!player.sliding){ player.vy=8.6+0.15*(lvlOf(skills.athletics)-1);","&&!steepHere&&!player.sliding){ player.vy=player.riding&&player.riding.kind==='horse'?Math.sqrt(48*HLEAP[horseLv(player.riding,'jump')])+0.05*(lvlOf(skills.athletics)-1):8.6+0.15*(lvlOf(skills.athletics)-1);")
+r("  player.lpx=player.x; player.lpz=player.z; if(player.grounded) player.lf=player.y;","  player.lpx=player.x; player.lpz=player.z; if(player.grounded) player.lf=player.y; if(player.riding&&player.riding.kind==='horse') player.riding.y=player.y;   // (edits183) under you in a leap and in the water")
+r("  dmg*=(colony&&colony.armor)||1; if(colony&&colony.tech&&colony.tech.armour) dmg*=0.85; player.hp-=dmg;","  if(!drain&&player.riding&&player.riding.kind==='horse'&&!(ctx&&ctx.kind==='fall')&&!/^(Raw|You starved|The cold)/.test(cause||'')) dmg=horseBlow(player.riding,dmg);   // (edits183)\n  dmg*=(colony&&colony.armor)||1; if(colony&&colony.tech&&colony.tech.armour) dmg*=0.85; player.hp-=dmg;")
+r("else { R.mov=!!m.moving||m.swing>0; if(!beastStep(R,m,dt)){ animAnimal(R,m,dt); rigFlash(R,m.hurt>0); }","else { R.mov=!!m.moving||m.swing>0; if(!beastStep(R,m,dt)){ animAnimal(R,m,dt); rigFlash(R,m.hurt>0); } if(m.kind==='horse'&&(m.hr||R.bard)){ horseDress(R,m); horsePose(R,m,dt); }")
+
+# 6. Online: the host keeps every horse; its record goes with it, and friends ask for what they do with theirs.
+r("m.archer?1:0,m.slot|0]);\n  return e;\n}","m.archer?1:0,m.slot|0]);\n  if(m.kind==='horse'&&m.tamed&&(m.hr||m.rentedTill)) e[9]=hrOut(m);   // (edits183)\n  return e;\n}")
+r("    m.seen=now;\n    if(player.riding===m) return;","    m.seen=now;\n    if(kind==='horse') hrRead(m,e[9]);   // (edits183)\n    if(player.riding===m){ if(kind==='horse') m.hp=hp; return; }")
+r("if(player.riding===m){ player.riding=null; }","if(player.riding===m){ if(m.kind==='horse'&&died){ m.dead=true; horseThrow(m); } player.riding=null; }")
+r("      if(d.on){ if(m.tamed&&m.owner&&m.owner!==uid) return; m.tamed=true; m.owner=uid; m.ridden=uid;","      if(d.on){ if(m.tamed&&m.owner&&m.owner!==uid){ if(!horseOpen(m,uid)||!horseRoom(uid)) return; horseTake(m,uid); } else if(!m.tamed||!m.owner){ if(!horseRoom(uid)) return; m.tamed=true; m.owner=uid; m.hr=null; horseNew(m,uid); } m.lv=null; m.ridden=uid;")
+r("      else { m.ridden=false; if(d.x!==undefined){ m.x=+d.x; m.z=+d.z; }","      else { if(m.owner!==uid) return; m.ridden=false; m.lv=null; if(d.x!==undefined){ m.x=+d.x; m.z=+d.z; }")
+r("    case 'penup': {","    case 'hup': case 'hwear': case 'hlet': case 'hcall': case 'hhit': case 'hbuy': case 'stup': horseReq(d,uid); return;   // (edits183)\n    case 'penup': {")
+r("+'|'+(s.lvl||'')+'|'+(s.herd?JSON.stringify(s.herd):''); }","+'|'+(s.lvl||'')+'|'+(s.herd?JSON.stringify(s.herd):'')+(s.mem?JSON.stringify(s.mem):''); }")
+r("lvl:s.lvl||undefined,herd:s.herd||undefined}; }","lvl:s.lvl||undefined,herd:s.herd||undefined,mem:s.mem||undefined}; }")
+r("herd:d.herd&&typeof d.herd==='object'?cleanHerd(d.herd):undefined};","herd:d.herd&&typeof d.herd==='object'?cleanHerd(d.herd):undefined,mem:memClean(d.mem)};")
+r("  if(s.type==='pasture'){ if(d.herd&&typeof d.herd==='object')","  if(s.type==='stable'){ s.mem=memClean(d.mem); const lv=clamp(d.lvl|0||1,1,3); if(lv!==stalls(s)){ s.lvl=lv; rebuildStruct(s); } }\n  if(s.type==='pasture'){ if(d.herd&&typeof d.herd==='object')")
+# (a friend's horse in the saddle goes as fast as it has learnt, and is at its rider's height)
+r("m.speedNow=a.moving?(a.sprint?17:11.5):0; if(a.moving) m.walk+=(a.sprint?17:11.5)*dt*0.55;","m.speedNow=a.moving?(a.sprint?17:11.5)*horseSpd(m):0; if(a.moving) m.walk+=(a.sprint?17:11.5)*dt*0.55;")
+
+# 7. Its page.
+r("""<section id="shop" class="overlay" hidden>""","""<section id="stable" class="overlay" hidden><div class="sheet" style="max-width:820px"><div class="sheet-head"><h2>Stable</h2><button class="btn" data-close="stable">Close <kbd>E</kbd></button></div><div id="stable-body"></div></div></section>\n<section id="shop" class="overlay" hidden>""")
+r("/* a shop's ledger, and your shops on your place in the world (edits144) */","""/* your stable (edits183) */
+#stable .sheet{max-height:calc(100vh - 48px);display:flex;flex-direction:column}#stable-body{overflow:auto;min-height:0;scrollbar-width:thin}
+.sth{font:inherit;color:inherit;text-align:center;justify-content:flex-end}button.sth{cursor:pointer}.sth img{width:100%;display:block;border-radius:10px;aspect-ratio:360/236;object-fit:cover;background:linear-gradient(180deg,#38465a,#221d17 88%)}.sth i{min-height:24px!important}.sth i svg{width:18px;height:18px;border-radius:0;background:none}.ste{display:grid;place-items:center;width:100%;aspect-ratio:360/236;border-radius:10px;background:rgba(255,255,255,.03)}.ste svg{width:38%;background:none;border-radius:0;opacity:.75}
+.stk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}.stc{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:11px;row-gap:3px;align-items:center;padding:11px 12px 12px;border-radius:16px;border:2px solid rgba(255,226,170,.14);background:rgba(255,255,255,.035);height:100%;box-sizing:border-box;align-content:start}.stc.can{border-color:rgba(255,205,95,.45)}.stc.lock .stq{opacity:.45;filter:grayscale(.6)}
+.stq{grid-row:1/3;width:44px;height:44px}.stq svg{width:100%;height:100%;display:block}.stc b{font:800 19px/1.1 var(--display);color:var(--gold)}.stl .pips i{width:15px}.stc>i{grid-column:1/-1;font:700 14px var(--body);color:#d9d2c4;margin-top:3px}.stc .btn{grid-column:1/-1;min-height:40px;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:5px;padding:6px 10px}.stc .btn .cc{margin:0}.stc em{grid-column:1/-1;font:700 13.5px var(--body);color:#a59b88;display:flex;align-items:center;gap:6px;min-height:40px;margin-top:5px}.stc em svg,.sth i svg{width:17px;height:17px;flex:none}
+#stable .shf .btn{font-size:14px;padding:7px 13px}#stable .shf .btn.on{border-color:var(--gold);color:var(--gold)}#stable .shf .stg{margin-left:auto;opacity:.75}
+@media (max-width:640px){.stk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* a shop's ledger, and your shops on your place in the world (edits144) */""")
+r("if(id==='shop') renderShop();","if(id==='shop') renderShop(); if(id==='stable') stableDraw();")
+r("  if(c==='KeyL'){ if(!$('shop').hidden)","  if(c==='KeyE'&&!$('stable').hidden){ if(!e.repeat){ hideOverlay('stable'); requestLock(); } return; }\n  if(c==='KeyL'){ if(!$('shop').hidden)")
+r("for(const id of ['gift','guide','wheel','realm','colony','mapview','town','court','place','shop']) if(!$(id).hidden)","for(const id of ['gift','guide','wheel','realm','colony','mapview','town','court','place','shop','stable']) if(!$(id).hidden)")
+r("for(const id of ['realm','colony','mapview','wheel','town','court','place','shop']) $(id).addEventListener(","for(const id of ['realm','colony','mapview','wheel','town','court','place','shop','stable']) $(id).addEventListener(")
+r("'gift','place','shop'].some(id=>!$(id).hidden); }","'gift','place','shop','stable'].some(id=>!$(id).hidden); }")
+r("const big=['guide','realm','colony','mapview','town','court','wheel','gift','place','shop']","const big=['guide','realm','colony','mapview','town','court','wheel','gift','place','shop','stable']")
+r("for(const o of ['wheel','realm','colony','mapview','place','shop']) $(o).hidden=true;","for(const o of ['wheel','realm','colony','mapview','place','shop','stable']) $(o).hidden=true;")

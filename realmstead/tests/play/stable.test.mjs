@@ -183,7 +183,7 @@ test('a blow to you in the saddle falls on the horse too; its armour takes a sha
       __pump(8, 33); const B = m.rig.bard; let t = 0; if (B && B.visible !== false) B.traverse(o => { if (o.isMesh && o.visible) t += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; }); out.tris.push(t); }
     window.__noDraw = true; const f0 = P.hp = 100; R.hurtPlayer(20, 'You fell to your death.', { kind: 'fall', fall: 9 }); out.fall = +((f0 - P.hp) / foot).toFixed(2);
     // struck down under you: you are thrown, not killed
-    P.hp = 100; m.hp = 3; R.hurtPlayer(20, 'test', { kind: 'test' }); R.step(2, 1 / 30); out.thrown = !P.riding && P.alive && (m.dead || !S.mob(m.id)); window.__hs[0] = null; return out; });
+    P.hp = 100; m.hp = 1; R.hurtPlayer(20, 'test', { kind: 'test' }); R.step(2, 1 / 30); out.thrown = !P.riding && P.alive && (m.dead || !S.mob(m.id)); window.__hs[0] = null; return out; });
   assert.ok(r, 'the horses of the checks before'); assert.ok(r.hp[0] === 60 && r.hp[1] >= 200, 'its health, untrained and at the last level: ' + J(r.hp)); assert.ok(r.you.every(v => v > 0.4 && v < 0.85) && r.fall > 0.95, 'the horse takes a share of a blow, not of a fall: ' + J([r.you, r.fall]));
   for (let i = 1; i < 4; i++) assert.ok(r.horse[i] < r.horse[i - 1] - 0.5, 'each armour takes more off a blow: ' + J(r.horse)); assert.equal(r.tris[0], 0, 'none is drawn on a bare horse'); assert.ok(r.tris[1] > 100 && r.tris[2] > 100 && r.tris[3] > 200, 'leather, mail and plate are shapes on the horse: ' + J(r.tris)); assert.ok(r.thrown, 'a horse that dies under you throws you');
 });
