@@ -1,0 +1,84 @@
+# The owner, 29 December: "I think some of the houses are just really small. ... I want you to make the inside of the houses a little bit larger. And if it has a triangle
+# roof, it doesn't need to be a square house", and "I want you to make sure that things are spaced out well in the kingdoms and that there's extra land, if there is extra
+# land, between the walls and the houses, that land gets used as farmland or training grounds for troops, or whatever else you can think of, maybe stables, so that
+# there's not horses running around the kingdoms randomly."
+# World version 27: a new world's towns have larger homes, some of them long houses, and the land inside their walls is put to use (fields.js). A world saved before that
+# stands as it stood (tests/play/plots27.test.mjs loads one of version 26).
+r("// ---- the plots ----\nconst SAT23=", rd('fields.js')+"\n// ---- the plots ----\nconst SAT23=")
+
+# 1. the version: a new world's, a saved one's
+r("GEN=window.__gen||26; fieldGen();","GEN=window.__gen||27; fieldGen();")
+r("v:GEN>=26?26:GEN>=25?25:","v:GEN>=27?27:GEN>=26?26:GEN>=25?25:")
+r("GEN=(d.v||2)>=26?26:(d.v||2)>=25?25:","GEN=(d.v||2)>=27?27:(d.v||2)>=26?26:(d.v||2)>=25?25:")
+
+# 2. the plan: the training ground and the stable first, then plots for larger homes, one in four a long one
+r("  // then homes, side by side along every front\n","  if(GEN>=27) hold27(c,p,G);   // (world version 27: the training ground and the stable's yard)\n  // then homes, side by side along every front\n")
+r("      const w=r2(zone==='inner'?9+r()*2.2:vil?6+r()*1.8:6.4+r()*2.4), d=r2(zone==='inner'?9+r()*1.4:vil?7+r()*1.4:8+r()*1.8), gap=",
+  "      const Q=GEN>=27?plot27(zone,vil,r):null, w=Q?Q[0]:r2(zone==='inner'?9+r()*2.2:vil?6+r()*1.8:6.4+r()*2.4), d=Q?Q[1]:r2(zone==='inner'?9+r()*1.4:vil?7+r()*1.4:8+r()*1.8), gap=")
+r("      put(b,{zone,fr:f.k}); s+=w+gap; } }\n","      put(b,Q&&Q[2]?{zone,fr:f.k,long:1}:{zone,fr:f.k}); s+=w+gap; } }\n")
+r("else if(!c._tav&&zone!=='inner'&&pl.w>=4.9&&!pl.hall){","else if(!c._tav&&zone!=='inner'&&pl.w>=4.9&&!pl.hall&&!cands[i].long){")
+
+# 3. the land the homes leave: parcelled out once they stand
+r("  for(const h of c.houses) keep23(G,box23(h.x-c.x,h.z-c.z,h.ry,h.w/2,h.d/2));\n","  for(const h of c.houses) keep23(G,box23(h.x-c.x,h.z-c.z,h.ry,h.w/2,h.d/2));\n  if(p.l27) for(const k in p.l27) if(p.l27[k]) keep23(G,p.l27[k]);\n")
+r("  const E=c.grid?c.gS:c.R; for(let k=0,m=Math.round(E*(vil?1.1:1.7));k<m;k++){ const a=r()*6.2832,","  if(GEN>=27){ yield* fill27(c,G,piece,c.kind==='empire'?c.rs23[2]+19:0); if(c.kind==='empire') c._yd27={G,piece}; }\n  const E=c.grid?c.gS:c.R; for(let k=0,m=GEN>=27?0:Math.round(E*(vil?1.1:1.7));k<m;k++){ const a=r()*6.2832,")
+r("  // the walking network: points along the streets, joined where the street runs between them\n","  if(c._yd27){ const Y=c._yd27; delete c._yd27; yield* land27(c,col,Y.G,0); yield* fill27(c,Y.G,Y.piece); }   // (world version 27: a great capital's outer belt, round what stands in it already)\n  // the walking network: points along the streets, joined where the street runs between them\n")
+
+# 4. trodden earth in fields, the training ground and the stable's yard
+r("if(innYard(n,q[0],q[1])){ isPath=2; break; } }   // (edits172)\n","if(innYard(n,q[0],q[1])){ isPath=2; break; } }   // (edits172)\n      let lt=0; if(!isPath) for(const cc of cityNear) if(cc.l27){ lt=lot27(cc,fpx,fpz); if(lt){ if(lt===1) isPath=2; break; } }   // (edits188) a field's turned earth; the good grass of an orchard, a green, a meadow, whatever the country\n")
+r("      terrainColor(th,info[o+1],info[o+2],info[o+3],tmpC,rg,isPath,fpx,fpz);\n","      if(lt===2&&mdwDensity(rg,20)<0.5) rg=B_PLAINS;\n      terrainColor(th,info[o+1],info[o+2],info[o+3],tmpC,rg,isPath,fpx,fpz);\n")
+r("if(cityNear.length&&!isPath&&info[o+1]>0.8) for(const cc of cityNear){ if(cc.kind==='village'||cc.site) continue;","if(cityNear.length&&!isPath&&lt!==2&&info[o+1]>0.8) for(const cc of cityNear){ if(cc.kind==='village'||cc.site) continue;")
+r("if(!hi&&!(CITIES.length&&cityDecorBlocked(x,z))&&!onRoad(x,z,0.35)","if(!hi&&!(CITIES.length&&cityDecorBlocked(x,z,1))&&!onRoad(x,z,0.35)")
+r("if(h<1.9) d*=0.5; const clr=!!town&&!townSnow(town),","if(h<1.9) d*=0.5; if(town&&town.l27&&lot27(town,x,z)===2) d=0.62; const clr=!!town&&!townSnow(town),")
+
+# 5. the pieces: a line of washing; which of a run's lengths sets a post, looked up by place (a town has a thousand lengths of fence now)
+r("'wbutt','dbench','barrels']);","'wbutt','dbench','barrels','dryline']);")
+r("""for(const t in by){ const L=by[t], E=L.map(p=>[end(p,-1),end(p,1)]); L.forEach((p,i)=>{ const r={}; [0,1].forEach(e=>{ let first=1, turn=1; for(let j=0;j<L.length;j++) if(j!==i) for(const f of [0,1]) if(Math.hypot(E[j][f][0]-E[i][e][0],E[j][f][1]-E[i][e][1])<0.6){ if(j<i) first=0; turn=Math.abs(Math.sin(L[j].ry-p.ry))>0.3?1:0; } r[e?'b':'a']=first; r[e?'tb':'ta']=turn; }); T.set(p,r); }); }""",
+  """for(const t in by){ const L=by[t], E=L.map(p=>[end(p,-1),end(p,1)]), D=new Map(), dk=(x,z)=>Math.floor(x)*200003+Math.floor(z); E.forEach((q,j)=>q.forEach((w,f)=>{ const k=dk(w[0],w[1]), l=D.get(k); if(l) l.push(j*2+f); else D.set(k,[j*2+f]); }));
+      L.forEach((p,i)=>{ const r={}; [0,1].forEach(e=>{ let first=1, turn=1, x=E[i][e][0], z=E[i][e][1], J=[]; for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ const l=D.get(dk(x+a,z+b)); if(l) J.push(...l); } J.sort((a,b)=>a-b); for(const q of J){ const j=q>>1, f=q&1; if(j!==i&&Math.hypot(E[j][f][0]-x,E[j][f][1]-z)<0.6){ if(j<i) first=0; turn=Math.abs(Math.sin(L[j].ry-p.ry))>0.3?1:0; } } r[e?'b':'a']=first; r[e?'tb':'ta']=turn; }); T.set(p,r); }); }""")
+r("    case 'trough': P(2,YD.trough(),YC.elm);","    case 'dryline': dry27(o,q,P,gy); return true;\n    case 'trough': P(2,YD.trough(),YC.elm);")
+
+# 6. a strip of a field: the garden beds' own plants, taken as they are, on earth that lies on the land
+r("function bedCrop(o){ const q=hash2(","function bedCrop(o){ if(o.crop) return o.crop; const q=hash2(")
+r("sn:Math.sin(o.ry||0)}; L.push(b);\n","sn:Math.sin(o.ry||0)}; L.push(b); if(o.fd) fd27(b);\n")
+r("function bedTop(x,z){ const b=bedAt(x,z,0); if(!b) return -1e9; const p","function bedTop(x,z){ const b=bedAt(x,z,0); if(!b) return -1e9; if(b.fd) return groundAt(x,z)+0.07; const p")
+r("y:b.y+bedRidge(K,lx,lz)-0.012,ry:b.ry+ry,s,","y:b.fd?groundAt(b.x+lx*b.cs+lz*b.sn,b.z-lx*b.sn+lz*b.cs)+earth27(K,lx,lz)-0.012:b.y+bedRidge(K,lx,lz)-0.012,ry:b.ry+ry,s,")
+r("function bedParts(o,B,put){\n","function bedParts(o,B,put){\n  if(o.fd){ strip27(o,B,put); return; }\n")
+r("  for(const b of L){ const K=CROPS[b.crop], o=P.length/3, h=(i,j)=>hash2(Math.round(b.x*7)+i*3,","  for(const b of L){ if(b.fd){ soil27(b,P,C,I); yield; continue; } const K=CROPS[b.crop], o=P.length/3, h=(i,j)=>hash2(Math.round(b.x*7)+i*3,")
+r("  if(l<2) g=F?F[Math.min(F.length-1,l)]:one(l).geo();\n","  if(l===3) g=loaf27(crop); else if(l<2) g=F?F[Math.min(F.length-1,l)]:one(l).geo();\n")
+r("for(const k in CROPS) for(const l of [0,1,2]) bedGeo(k,l,3);","for(const k in CROPS) for(const l of [0,1,2,3]) bedGeo(k,l,3);")
+r("K=CROPS[B.crop], w=!!K.own&&B.f>=0, m=","K=CROPS[B.crop], w=!!K.own&&B.f>=0&&B.l<3, m=")
+r("dummy.updateMatrix(); b.W=new Float32Array(dummy.matrix.elements); const c=","dummy.updateMatrix(); b.W=new Float32Array(dummy.matrix.elements); if(b.fd){ b.W[1]=b.ax; b.W[9]=b.az; b.W[13]-=0.1; } const c=")
+r("cx<L.x0-115||cx>L.x1+115||cz<L.z0-115||cz>L.z1+115) continue;\n","cx<L.x0-FAR27||cx>L.x1+FAR27||cz<L.z0-FAR27||cz>L.z1+FAR27) continue;\n")
+r("d=lx*lx+lz*lz+dy*dy; if(d>f2) continue;\n","d=lx*lx+lz*lz+dy*dy; if(b.fd){ if(!far27(b,d,W2,D)) continue; } else if(d>f2) continue;\n")
+r("s2=(lo>=3?36:46)**2;\n  for(const c of CITIES){ const L=bedsOf(c);","s2=(lo>=3?36:46)**2, W2=(lo>=3?[3,8,24,92,15]:[3.4,10,32,FAR27,20]).map(v=>v*v);\n  for(const c of CITIES){ const L=bedsOf(c);")
+r("const T=BEDT.m[b.k], K=CROPS[b.crop]; if(d<s2) D.S.add(b); if(d>m2&&!T){","const T=BEDT.m[b.k], K=CROPS[b.crop]; if(d<s2&&!b.fd) D.S.add(b); if(d>m2&&!T){")
+r("l=d<n2&&ex*ex+ez*ez+dy*dy<n2?0:1; let f=3, s=1;","l=d<n2&&ex*ex+ez*ez+dy*dy<(b.fd?W2[0]:n2)?0:1; let f=3, s=1;")
+
+# 7. people: ways in, work and drill there, a stroll now and then
+r("N[c.southIn].adj.push([k,4.5]); }\n  riverFit(c,col); yield* towersFit(c,col);","N[c.southIn].adj.push([k,4.5]); }\n  if(c.l27) net27(c);\n  riverFit(c,col); yield* towersFit(c,col);")
+r("function makeCitizen(c,job,fac,x,z,home){","function makeCitizen(c,job,fac,x,z,home,arm){")
+r("  if(job==='guard') hold('handR','spear');\n","  if(arm==='bow'){ hold('handL','bow'); hold('spine','quiver'); } else if(arm){ hold('handR','sword'); parts.push({bone:'handL',g:uBox(),c:S.a,slot:'shield',m:MX(0,0,0,1)}); } else if(job==='guard') hold('handR','spear');\n")
+r("c.folkQ={i:0,n:c.K.folk,g:0,G:c.guardPosts.slice(0,4),","c.folkQ={i:0,n:c.K.folk,g:0,d:0,D:drillers27(c),G:c.guardPosts.slice(0,4),")
+r("m.post=gp; c.folk.push(m); appearMade(t);\n  }\n","m.post=gp; c.folk.push(m); appearMade(t);\n  }\n  while(Q.d<Q.D.length){ if(!folkOk()){ APPEAR.folk.add(c); return; } const t=performance.now(); c.folk.push(drillMade27(c,fac,Q.D[Q.d++],homes,night)); appearMade(t); }\n")
+r("  if(m.job==='guard'){\n    const p=m.post;\n","  if(m.st27&&m.threat&&!m.hidden){ m.face=Math.atan2(m.threat.x-m.x,m.threat.z-m.z); m.moving=false; m.path=null; m.goal=null; return; }\n  if(m.job==='guard'&&!m.st27){\n    const p=m.post;\n")
+r("if(m.atWork&&(m.job==='smith'||m.job==='farmer'||m.job==='woodcutter')){ m.workT=(m.workT||0)-dt; if(m.workT<=0){ m.workT=rand(0.9,1.7); m.swing=1; } }","if(m.atWork&&(m.job==='smith'||m.job==='farmer'||m.job==='woodcutter'||m.st27)){ m.workT=(m.workT||0)-dt; if(m.workT<=0){ m.workT=m.st27?drillGap27(m):rand(0.9,1.7); m.swing=1; } }")
+r("  if(m.pose) unpose(m);\n  let tgt;\n","  if(m.pose) unpose(m);\n  if(m.st27&&m.atWork&&day27()){ m.waitT=rand(20,50); m.face=m.st27.face; return; }\n  let tgt;\n")
+r("tav=eve&&m.job!=='child'&&tavernOf(c); if(tav&&r<0.45){","tav=eve&&m.job!=='child'&&tavernOf(c); if(m.st27&&day27()){ m.goal='work'; tgt=m.st27; } else if(tav&&r<0.45){")
+r("  const c=m.city, j=m.job, near=(p,s)=>({x:p.x+rand(-s,s),z:p.z+rand(-s,s),face:p.face});\n","  const c=m.city, j=m.job, near=(p,s)=>({x:p.x+rand(-s,s),z:p.z+rand(-s,s),face:p.face}); { const w=work27(m); if(w) return w; }\n")
+r("  const r=Math.random(), sp=shopStroll(c); if(sp) return sp;\n","  const r=Math.random(), sp=shopStroll(c)||stroll27(c); if(sp) return sp;\n")
+
+# 8. horses: the town's own in its stable and paddock; wild ones neither come up in a town nor stay in one (in worlds of any age)
+r("  innBeasts(dt); innFolkStep();\n","  innBeasts(dt); land27Tick(dt); innFolkStep();\n")
+r("if(b===B_PLAINS||b===B_SAVANNA||b===REG_FIELD){ const coat=COATS","if((b===B_PLAINS||b===B_SAVANNA||b===REG_FIELD)&&!cityOf(x,z,30)){ const coat=COATS")
+r("    if(dp<F.shy||m.flee>0){ away(F.run,P); return; }\n  } else if(F.chase){","    if(!m.pup&&stray27(m,dt)) return;\n    if(dp<F.shy||m.flee>0){ away(F.run,P); return; }\n  } else if(F.chase){")
+r("  // behind each home, as far as its plot goes: a garden bed, a tree, a shed, hay, a bench by the wall\n","  if(GEN>=27) yield* land27(c,col,G,c.kind==='empire'?c.rs23[2]+19:0);\n  // behind each home, as far as its plot goes: a garden bed, a tree, a shed, hay, a bench by the wall\n")
+r("  if(!c.v23) cands.sort((p,q)=>p.o-q.o);\n","  if(!c.v23) cands.sort((p,q)=>p.o-q.o); else if(GEN>=27) foot27(c);\n")
+r("function cityDecorBlocked(x,z){","function cityDecorBlocked(x,z,turf){")
+r("  if(c.foot&&footHit(c,x,z,0.3)) return true;\n  return false;\n","  if(c.foot&&footHit(c,x,z,0.3)) return true;\n  const l=lot27(c,x,z); return turf?l===1:l>0;\n")
+r("  if(c.foot&&footHit(c,x,z,0.01,w=>!w.door)) return \"#a0563c\";","  if(c.foot&&footHit(c,x,z,0.01,w=>!w.door&&!w.land)) return \"#a0563c\"; if(tread27(c,x,z)) return \"#8d7650\";")
+r("  for(const lx of [Wg.x0+0.45,Wg.x0+1.3,Wg.x1-0.1]) for(let lz=","  for(const lx of [Wg.x0+0.45,Wg.x0+1.3,Wg.x1-0.1].concat(GEN>=27?[Wg.x1+0.4]:[])) for(let lz=")
+r("function fits23(c,p,G,b,m,st){","function fits23(c,p,G,b,m,st,yard){")
+r("R=c.R, wall=c.K.wallH?WALL23:3, kp=","R=c.R, wall=c.K.wallH?(yard&&GEN>=27?WALL27+0.4:WALL23):3, kp=")
+r("  const clear=(b,m,st)=>fits23(c,p,G,b,m,st);","  const clear=(b,m,st)=>fits23(c,p,G,b,m,st,1);")
+r("function nearNode(c,x,z){ let b=-1,bd=1e12; const N=c.nodes; for(let i=0;i<N.length;i++){ const d=","function nearNode(c,x,z){ if(c.l27){ const k=node27(c,x,z); if(k>=0) return k; } let b=-1,bd=1e12; const N=c.nodes; for(let i=0;i<N.length;i++){ if(N[i].lot) continue; const d=")
+r("const near=c.nodes.filter(n=>{ const d=Math.abs(n.x-m.x)+Math.abs(n.z-m.z); return d>2&&d<14; });","const near=c.nodes.filter(n=>{ const d=Math.abs(n.x-m.x)+Math.abs(n.z-m.z); return d>2&&d<14&&!n.lot; });")

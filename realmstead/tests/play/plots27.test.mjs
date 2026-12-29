@@ -34,7 +34,7 @@ const HELP = () => {
       if (h.ostair) { const o = E('ostairOf')(h), p = E('rotL')(h.x, h.z, h.ry, (o.x0 + o.x1) / 2, (o.zl + o.zb) / 2); B(p[0] - c.x, p[1] - c.z, h.ry, (o.x1 - o.x0) / 2 - 0.02, (o.zb - o.zl) / 2 - 0.02, 'stair'); } }
     return L; };
   // how much ground each piece takes (half sizes)
-  const HALF = { bed: [3.0, 0.7], tree: [1.2, 1.2], shed: [1.6, 1.3], hay: [0.6, 0.6], trough: [1, 0.35], sacks: [0.6, 0.4], cart: [1.2, 0.7], bench: [0.9, 0.3], stable: [7.05, 2.55], butt: [0.6, 0.4], dummy: [0.35, 0.35], rack: [0.95, 0.3], line: [2.6, 0.3], scarecrow: [0.3, 0.3], quintain: [0.4, 0.4], tent: [1.9, 1.9], statue: [1.2, 1.2], mill: [2.3, 2.3], stand: [6.1, 2.1] };
+  const HALF = { bed: [3.0, 0.7], tree: [1.2, 1.2], shed: [1.6, 1.3], hay: [0.6, 0.6], trough: [1, 0.35], sacks: [0.6, 0.4], cart: [1.2, 0.7], bench: [0.9, 0.3], stable: [7.05, 2.55], butt: [0.6, 0.4], dummy: [0.35, 0.35], rack: [0.95, 0.3], dryline: [2.75, 0.4], banner: [0.3, 0.3], scarecrow: [0.3, 0.3], quintain: [0.4, 0.4], tent: [1.9, 1.9], statue: [1.2, 1.2], mill: [2.3, 2.3], stand: [6.1, 2.1] };
   T.half = o => o.L ? [o.L / 2, 0.1] : HALF[o.t] || [o.hx || 0.4, o.hz || 0.3];
   // where no more than a path's breadth of land lies idle: squares of 7 m, none on another, that hold nothing at all (a metre's map of the town)
   T.idle = c => { const p = E('plan23')(c), sd = E('sd23'), n = p.n, L = p.L, F = new Uint8Array(n * n), wall = c.K.wallH ? 5.5 : 5, sq = c.square, kp = c.castle ? c.castle + 12 : 0, rv = c.rv24;
@@ -43,10 +43,13 @@ const HELP = () => {
     let land = 0; for (const v of F) land += v;
     const off = (x, z, ry, hx, hz, m) => { const q = Math.hypot(hx, hz) + m + 1, cs = Math.cos(ry), sn = Math.sin(ry); for (let i = Math.max(0, Math.floor(x + L - q)); i <= Math.min(n - 1, x + L + q); i++) for (let j = Math.max(0, Math.floor(z + L - q)); j <= Math.min(n - 1, z + L + q); j++) { const dx = i - L - x, dz = j - L - z; if (Math.abs(dx * cs - dz * sn) < hx + m && Math.abs(dx * sn + dz * cs) < hz + m) F[j * n + i] = 0; } };
     for (const b of T.boxes(c)) off(b.x, b.z, b.ry, b.hx, b.hz, 0.6); for (const o of c.outsk) { const [a, b] = T.half(o); off(o.x - c.x, o.z - c.z, o.ry || 0, a, b, 0.4); } for (const o of c.decor || []) off(o.x - c.x, o.z - c.z, 0, o.k === 'tree' ? 1.2 : 0.2, o.k === 'tree' ? 1.2 : 0.2, 0.3);
-    for (const s of R.structs) if (Math.hypot(s.x - c.x, s.z - c.z) < c.R + 8) off(s.x - c.x, s.z - c.z, 0, 3, 3, 1); for (const [k, r] of [['drill', 0], ['pad', 0]]) { const a = c.l27 && c.l27[k]; if (a) off(a.x - c.x, a.z - c.z, a.ry, a.hx, a.hz, r); }
+    for (const s of R.structs) if (Math.hypot(s.x - c.x, s.z - c.z) < c.R + 8) off(s.x - c.x, s.z - c.z, 0, 3, 3, 1); if (c.l27) for (const a of [...c.l27.all, c.l27.drill, c.l27.pad, c.l27.stable]) if (a) for (const b of a.bx || [[a.x, a.z, a.ry, a.hx, a.hz]]) off(b[0] - c.x, b[1] - c.z, b[2], b[3], b[4], 0);
     let used = 0; for (const v of F) used += v; const K = 7, S = new Uint8Array(n * n); let k = 0; const at = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * n + i; S[o] = F[o] ? Math.min(255, 1 + Math.min(i ? S[o - 1] : 0, j ? S[o - n] : 0, i && j ? S[o - n - 1] : 0)) : 0; if (S[o] >= K) { k++; at.push([i - L - 3, j - L - 3]); for (let a = 0; a < K; a++) for (let b = 0; b < K; b++) { F[(j - a) * n + i - b] = 0; S[(j - a) * n + i - b] = 0; } } }
     return { town: T.name(c), land, idle: +(used / land).toFixed(3), squares: k, at: at.slice(0, 6) }; };
+  // a parcel is not a bare fenced plot: rows of crops in a field, trees in an orchard, hay in a meadow, washing on a green
+  T.bare = c => { const out = []; if (!c.l27) return out; for (const o of [].concat(c.l27.fields, c.l27.orch, c.l27.green, c.l27.hay)) { const B = o.bx, A = B.reduce((s, b) => s + 4 * b[3] * b[4], 0), inn = q => B.some(b => { const u = E('rotL')(0, 0, -b[2], q.x - b[0], q.z - b[1]); return Math.abs(u[0]) < b[3] + 0.3 && Math.abs(u[1]) < b[4] + 0.3; }), n = t => c.outsk.filter(q => q.t === t && inn(q)).length;
+    const [k, want] = o.k === 'field' ? ['bed', A / 24 - 1] : o.k === 'orch' ? ['tree', A / 50] : o.k === 'hay' ? ['hay', A / 95] : ['dryline', 1]; const m = n(k); if (m < Math.max(1, Math.floor(want))) out.push([T.name(c), o.k, 'holds ' + m + ' ' + k + ' on ' + Math.round(A) + ' m2', Math.round(o.x - c.x), Math.round(o.z - c.z)]); } return out; };
   // a town as one sees it by day with its folk about
   T.go = (c, x, z) => { const p = R.player; p.x = x === undefined ? c.x : x; p.z = z === undefined ? c.z : z; p.y = R.groundAt(p.x, p.z); p.inHouse = null; p.indoors = false; };
 };
@@ -117,7 +120,7 @@ test('nothing stands in anything else, on a street, in a gateway or in the way o
         if (!(k === 'bench' && c.square) && grid(b, (x, z) => sd(p, x, z) < 0)) say('on a street', k, Math.round(b.x), Math.round(b.z)); if (c.K.wallH && grid(b, (x, z) => wl(x, z) < 2.6)) say('against the wall', k, +wl(b.x, b.z).toFixed(1), Math.round(b.x), Math.round(b.z));
         for (const s of c.ramps) if (s.rail && SAT(b, { x: s.x - c.x, z: s.z - c.z, ry: s.rot, hx: s.hx + 0.9, hz: s.hz + 0.9, q: Math.hypot(s.hx + 0.9, s.hz + 0.9) }, 0)) { say('by a stair up the wall', k, Math.round(b.x), Math.round(b.z)); break; }
         for (const g of c.guardPosts || []) if (Math.hypot(g.x - c.x - b.x, g.z - c.z - b.z) < b.hz + 0.6 && Math.hypot(b.x + c.x - g.x, b.z + c.z - g.z) < b.q + 0.3) { say('on a guard\'s post', k); break; } }
-      const solid = nr.filter(b => !['bed', 'fence', 'gwall', 'line', 'sacks', 'hay'].includes(b.o.t)); for (let i = 0; i < solid.length; i++) for (let j = 0; j < i; j++) if (SAT(solid[i], solid[j], -0.05)) say('two pieces', solid[i].o.t, solid[j].o.t, Math.round(solid[i].x), Math.round(solid[i].z));
+      const solid = nr.filter(b => !['bed', 'fence', 'gwall', 'dryline', 'sacks', 'hay'].includes(b.o.t)); for (let i = 0; i < solid.length; i++) for (let j = 0; j < i; j++) if (SAT(solid[i], solid[j], -0.05)) say('two pieces', solid[i].o.t, solid[j].o.t, Math.round(solid[i].x), Math.round(solid[i].z));
       const beds = nr.filter(b => b.o.t === 'bed'), rails = nr.filter(b => b.o.L); for (const b of beds) { for (const f of rails) if (SAT(b, f, -0.02)) { say('a fence through a row of crops', Math.round(b.x), Math.round(b.z)); break; } for (const f of solid) if (f.o.t !== 'scarecrow' && SAT(b, f, -0.05)) { say('something on a row of crops', f.o.t, Math.round(b.x), Math.round(b.z)); break; } } }
     return out; }, SEED);
   assert.deepEqual(bad, []);
@@ -135,8 +138,9 @@ test('every door is 2.1 m high or more, and an upper room 2.7 m', { timeout: 600
 
 test('the land between a town\'s homes and its walls is put to use', { timeout: 600000 }, async () => {
   const r = await page.evaluate(seed => {
-    const R = realmstead, T = __T27, look = () => R.cities.map(c => Object.assign(T.idle(c), { l: c.l27 ? { fields: c.l27.fields.length, orchards: c.l27.orch.length, greens: c.l27.green.length } : null, walls: !!c.K.wallH, tier: c.t && c.t.tier })); T.world(seed, 26); const a = look(); T.world(seed); return { a, b: look() }; }, SEED);
+    const R = realmstead, T = __T27, look = () => R.cities.map(c => Object.assign(T.idle(c), { l: c.l27 ? { fields: c.l27.fields.length, orchards: c.l27.orch.length, greens: c.l27.green.length } : null, walls: !!c.K.wallH, tier: c.t && c.t.tier })); T.world(seed, 26); const a = look(); T.world(seed); return { a, b: look(), bare: R.cities.flatMap(T.bare) }; }, SEED);
   console.log(r.b.map((q, i) => J(q) + ' (was ' + r.a[i].squares + ')').join('\n'));
+  assert.equal(r.bare.length, 0, r.bare.slice(0, 12).map(J).join('\n'));
   r.b.forEach((q, i) => { assert.ok(q.squares <= Math.max(2, r.a[i].squares * 0.2), q.town + ': room for ' + q.squares + ' more squares of 7 m (it had ' + r.a[i].squares + ') at ' + J(q.at)); assert.ok(q.l && q.l.fields >= 2, q.town + ' has no fields'); if (q.walls) assert.ok(q.l.orchards >= 1 && q.l.greens >= 1, q.town + ' has no orchard or drying green'); });
 });
 
@@ -176,8 +180,8 @@ test('by day soldiers drill on the training ground and people work the fields; b
     const R = realmstead, T = __T27, E = __E, out = []; T.world(seed);
     for (const c of R.cities.filter(c => c.K.wallH && c.t && c.t.fac && c.l27).slice(0, 3)) { const l = c.l27, within = (a, o, m) => { const q = E('rotL')(0, 0, -a.ry, o.x - a.x, o.z - a.z); return Math.abs(q[0]) < a.hx + m && Math.abs(q[1]) < a.hz + m; };
       E('time=Math.floor(time)+0.2'); T.go(c, l.drill.x, l.drill.z); R.player.god = 1; E('cityTick')(); for (let i = 0; i < 400 && c.folkQ; i++) E('folkStep')(); const o = { town: T.name(c), drill: 0, hits: 0, field: 0, folk: c.folk.length };
-      for (let i = 0; i < 3000; i++) { for (const m of c.folk) { if (m.dead) continue; const s = m.swing || 0; E('citizenAI')(m, 0.05); if ((m.swing || 0) > s && m.job === 'drill') o.hits++; if (m.swing > 0) m.swing = Math.max(0, m.swing - 0.1); } if (i % 100 === 99) { o.drill = Math.max(o.drill, c.folk.filter(m => m.job === 'drill' && within(l.drill, m, 0)).length); o.field = Math.max(o.field, c.folk.filter(m => m.job !== 'drill' && l.fields.concat(l.orch, l.green, [l.stable, l.pad]).some(a => within(a, m, 0.4))).length); } }
-      E('time=Math.floor(time)+0.75'); for (let i = 0; i < 3600; i++) for (const m of c.folk) if (!m.dead) E('citizenAI')(m, 0.05); o.night = c.folk.filter(m => !m.dead && m.job !== 'guard' && !m.hidden && !m.pose && (within(l.drill, m, 0) || l.fields.some(a => within(a, m, 0)))).length; out.push(o); }
+      for (let i = 0; i < 3000; i++) { for (const m of c.folk) { if (m.dead) continue; const s = m.swing || 0; E('citizenAI')(m, 0.05); if ((m.swing || 0) > s && m.st27) o.hits++; if (m.swing > 0) m.swing = Math.max(0, m.swing - 0.1); } if (i % 100 === 99) { o.drill = Math.max(o.drill, c.folk.filter(m => m.st27 && within(l.drill, m, 0)).length); o.field = Math.max(o.field, c.folk.filter(m => !m.st27 && l.fields.concat(l.orch, l.green, l.hay, [l.stable, l.pad].filter(Boolean)).some(a => within(a, m, 0.4))).length); } }
+      E('time=Math.floor(time)+0.75'); for (let i = 0; i < 3600; i++) for (const m of c.folk) if (!m.dead) E('citizenAI')(m, 0.05); o.night = c.folk.filter(m => !m.dead && !(m.job === 'guard' && !m.st27) && !m.hidden && !m.pose && (within(l.drill, m, 0) || l.fields.some(a => within(a, m, 0)))).length; out.push(o); }
     return out; }, SEED);
   console.log(r.map(J).join('\n')); assert.ok(r.length >= 2, 'walled towns with a training ground: ' + r.length);
   for (const o of r) { assert.ok(o.drill >= 3, o.town + ': ' + o.drill + ' soldiers at drill'); assert.ok(o.hits >= 20, o.town + ': ' + o.hits + ' strokes in two and a half minutes'); assert.ok(o.field >= 1, o.town + ': nobody in the fields'); assert.equal(o.night, 0, o.town + ': ' + o.night + ' still out at night'); }
