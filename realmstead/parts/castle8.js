@@ -3,7 +3,7 @@
 // A player should be able to buy a vault if they want … A player should also be able to have a bedroom that they can customize with their trophies".
 // A castle is always built as its plan has it. What its ruler has made of it since is kept by its fire's number (KEEP.m[id]: u the use of each room given one, v the
 // vault, s which find stands in which place, c the bedchamber's cloth) and laid on top room by room (casFit): furniture, what holds you, stations, shape.
-const KEEP={m:{},sent:'{}'};
+const KEEP={m:{},got:{},sent:'[{},{}]'};
 // the uses a ruler can choose: name, picture, what it gives, how many of them count
 const CASV={library:{n:'Library',i:'books',v:'+10% learning',m:3},oratory:{n:'Chapel',i:'candles',v:'+2 mood',m:2},feast:{n:'Feast hall',i:'bowl',v:'+3 mood',m:1},guest:{n:'Guest room',i:'bed',v:'+8 coins a day',m:6},
   barracks:{n:'Barracks',i:'helm',v:'+8 soldiers',m:5},armoury:{n:'Armoury',i:'swords',v:'+2% blows',m:4},guard:{n:'Guard room',i:'lance',v:'+10% thieves caught',m:3},workshop:{n:'Workshop',i:'guild',v:'Workbench',m:1},

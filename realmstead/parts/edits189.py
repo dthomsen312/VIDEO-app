@@ -4,7 +4,7 @@
 # In your own castle every room that is not fixed is given its use at the sign by its door (parts/castle8.js what it looks like, parts/castle9.js what is
 # kept, shared, paid for and what it gives).
 r("function castleParts(H,fc,tier,style){\n",rd('castle8.js')+"function castleParts(H,fc,tier,style){\n")
-r("function furnTick(dt){\n  castleTick(dt);",rd('castle9.js')+"function furnTick(dt){\n  keepTick(dt); castleTick(dt);")
+r("function furnTick(dt){\n  castleTick(dt);",rd('finds.js')+rd('castle9.js')+"function furnTick(dt){\n  keepTick(dt); castleTick(dt);")
 # a room's lamps apart from its hearth, which stays where it was built
 r("const F=Q.fit={}, R=Q.rooms; for(const id in R){ const r=R[id]; if(r.out||r.round) continue; const u=casUse(r), f=F[id]={hearth:null,hearths:[],lamps:[]}, S=castleSides(Q,r),","const F=Q.fit={}, R=Q.rooms; for(const id in R) if(!R[id].out&&!R[id].round) casFitRoom(Q,id,F); return F; }\nfunction casFitRoom(Q,id,F){ { const r=Q.rooms[id], old=F[id], u=casUse(r), f=F[id]={hearth:old?old.hearth:null,hearths:old?old.hearths:[],lamps:[]}, S=castleSides(Q,r),")
 r("    if(u.h&&!r.well){ // its hearth:","    if(!old&&u.h&&!r.well){ // its hearth:")
@@ -65,9 +65,18 @@ r("""  if(a.myTroop) k*=1+0.05*seatSkill("marshal");""","""  if(a.fac&&a.kind===
 r("(colony.tech.medicine?2:1)*(1+0.6*boon('mend'))","(colony.tech.medicine?2:1)*(1+0.6*boon('mend')+0.15*casCount(player.fac,'herbs'))")
 r("vill.length*0.04*(1-0.15*S.health)","vill.length*0.04*(1-0.15*S.health)*(1-0.04*casCount(player.fac,'larder'))")
 # kept with the world, shared with friends
-r("shops:SHOPS, beds:BEDT.m,","shops:SHOPS, beds:BEDT.m, keep:KEEP.m,")
-r("bedsReset(d.beds);","bedsReset(d.beds); keepReset(d.keep);")
+r("shops:SHOPS, beds:BEDT.m,","shops:SHOPS, beds:BEDT.m, keep:KEEP.m, finds:KEEP.got,")
+r("bedsReset(d.beds);","bedsReset(d.beds); keepReset(d.keep,d.finds);")
 r("bedsReset(null); colony=newColony();","bedsReset(null); keepReset(null); colony=newColony();")
 r("shopSend(full); bedSend(full);","shopSend(full); bedSend(full); keepSend(full);")
-r("    case 'beds': bedsTold(d.m); return;   // (edits178)\n","    case 'beds': bedsTold(d.m); return;   // (edits178)\n    case 'keep': keepTold(d.m); return;   // (edits189)\n")
-r("  if(d.op==='bed'){ if(uid!==MY_ID) bedAsk(d,uid); return; }\n","  if(d.op==='bed'){ if(uid!==MY_ID) bedAsk(d,uid); return; }\n  if(d.op==='keep'){ keepHost(d,uid); return; }   // (edits189)\n")
+r("    case 'beds': bedsTold(d.m); return;   // (edits178)\n","    case 'beds': bedsTold(d.m); return;   // (edits178)\n    case 'keep': keepTold(d.m,d.g); return;   // (edits189)\n    case 'finds': findTold(d.k,d.w); return;   // (edits189)\n")
+r("  if(d.op==='bed'){ if(uid!==MY_ID) bedAsk(d,uid); return; }\n","  if(d.op==='bed'){ if(uid!==MY_ID) bedAsk(d,uid); return; }\n  if(d.op==='keep'){ keepHost(d,uid); return; }   // (edits189)\n  if(d.op==='find'){ if(uid!==MY_ID&&findGive(d.k,uid)) keepSend(); return; }   // (edits189)\n")
+# the vault: soldiers' pay from it, a realm's purse counts it, a thief's own mind
+r("else if((C.bank||0)>=1) C.bank--; else break; C.payDebt--; }","else if(vaultPay()); else if((C.bank||0)>=1) C.bank--; else break; C.payDebt--; }")
+r("const purse=own?(inv.coins||0)+(colony.bank||0):(F.res||0);","const purse=own?(inv.coins||0)+(colony.bank||0)+casCount(fid,'coins'):(F.res||0);")
+r("function soldierAI(m,dt){","function soldierAI(m,dt){\n  if(m.vth&&vaultThief(m,dt)) return;   // (edits189) a thief on his way to a vault")
+r("const foe=!m.duelist&&","const foe=!(o.vth&&vaultHid(o,m))&&!m.duelist&&")
+r("const st=step(ni,nj,y); if(!st) continue;","const st=step(ni,nj,y); if(!st||st.y>o.top) continue;   // (edits189: o.top, a way that keeps below a height)")
+# the rare finds (parts/finds.js): taken where they lie, won by a deed
+r("pouchActions(acts); chestActions(acts);","findActions(acts); pouchActions(acts); chestActions(acts);")
+r("S.jobs=S.jobs.filter(o=>o!==j); tally('jobdone');","S.jobs=S.jobs.filter(o=>o!==j); tally('jobdone'); findDeed(j.kind);")
