@@ -1,8 +1,8 @@
 # edits186 (the owner, 29 December: "I like how big the castle is but the layout should be planned and modeled and walkable throughout the entire
 # thing, the spaces should be connected by rooms and hallways and walkways and ways to walk down the stairs you came up on in the tower.")
 # A capital's castle is one building worked out from one plan (parts/castle.js): what holds you (castle2.js), its outside (castle3.js), its rooms
-# (castle4.js), what stands in them (castle6.js) and how it is drawn and lived in (castle5.js). Worlds from version 23 on have it; older ones keep the castle they were built with.
-r("function castleParts(H,fc,tier,style){\n",rd('castle.js')+rd('castle2.js')+rd('castle3.js')+rd('castle4.js')+rd('castle6.js')+"function castleParts(H,fc,tier,style){\n")
+# (castle4.js), what stands in them (castle6.js), its court and flags (castle7.js) and how it is drawn and lived in (castle5.js). Worlds from version 23 on have it; older ones keep the castle they were built with.
+r("function castleParts(H,fc,tier,style){\n",rd('castle.js')+rd('castle2.js')+rd('castle3.js')+rd('castle4.js')+rd('castle6.js')+rd('castle7.js')+"function castleParts(H,fc,tier,style){\n")
 # what holds you: stairs that wind, round walls; boxes that lie square to the world filed by their own size
 r("function rampOne(e,ey,r){\n","function rampOne(e,ey,r){\n  if(r.coil) return coilOne(e,ey,r);\n")
 r("  for(const w of s.cols||[]){ const b=(w.br||3)+0.2; add(w,'c',w.x-b,w.x+b,w.z-b,w.z+b); }\n","  for(const w of s.cols||[]){ const b=(w.br||3)+0.2, bx=w.ax?w.hx+1:b, bz=w.ax?w.hz+1:b; add(w,'c',w.x-bx,w.x+bx,w.z-bz,w.z+bz); }\n")
@@ -44,3 +44,6 @@ r("  if(m.inKeep) m.lift=c.keepY+(Math.hypot","  if(m.inKeep) m.lift=c.t&&c.t.pl
 # near a castle the box the sun's shadows are cast in stands as high as you do
 r("  if(shFrame) sun.position.set(focusX+lightDir.x*330,Math.max(sunUp?64:110,lightDir.y*285),focusZ+lightDir.z*330+30);","  if(shFrame) sun.position.set(focusX+lightDir.x*330,casRise()+Math.max(sunUp?64:110,lightDir.y*285),focusZ+lightDir.z*330+30);")
 r("  if(shFrame){ sun.target.position.set(focusX,0,focusZ);","  if(shFrame){ sun.target.position.set(focusX,casRise(),focusZ);")
+# a castle's stations: which way a seat looks, and the box of what one sees and touches (aim), turned out into the world
+r("y:t.y+(s.y||0),t,cell:s.cell,pdz:s.pdz}));","y:t.y+(s.y||0),t,cell:s.cell,pdz:s.pdz},s.kind==='seat'&&s.aim?{fy:t.y+s.y}:null,s.face===undefined?null:{face:s.face,two:s.two},s.aim?{aim:Object.assign({},s.aim,{x:t.x+s.aim.x,z:t.z+s.aim.z,y0:t.y+s.aim.y0,y1:t.y+s.aim.y1})}:null));")
+r("t.stations=kp.stations.map(s=>({kind:s.kind,","t.stations=kp.stations.map(s=>Object.assign({kind:s.kind,")
