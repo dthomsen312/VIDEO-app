@@ -68,6 +68,8 @@ r("if(OW.open){ owClose(false); return; }\n    for(const id of ['gift',","if(OW.
 # (looking down at your own feet: a chest, a pouch, an egg before you)
 r("cam.pitch=clamp(cam.pitch+e.movementY*0.0024,FPON?-0.6:-0.25,1.25); }","cam.pitch=clamp(cam.pitch+e.movementY*0.0024,FPON?-0.6:-0.25,FPON?1.58:1.25); }")
 r("lp=clamp(cam.pitch-0.35,-0.95,0.9)+lean*0.5*smooth(0.8,1.25,cam.pitch)","lp=Math.min(1.45,clamp(cam.pitch-0.35,-0.95,1.22)+lean*0.5*smooth(0.8,1.25,cam.pitch))")
+# (the soft shade under your own feet is fainter out of your own eyes: there is no body over it to cast it)
+r("put(player.x,player.y,player.z,1.55,player.indoors?0:shade(player));","put(player.x,player.y,player.z,FPK>0.6?1.1:1.55,FPK>0.6?1:player.indoors?0:shade(player));")
 # 4. the screen: one line under the dot, one menu for all the rest, the tool in your hand
 r("function anyOverlay(){ return ['title',","function anyOverlay(){ return ['menu','title',")
 r("function toggleOverlay(id){ if(!$(id).hidden){ hideOverlay(id); requestLock(); return; } for(const o of ['wheel',","function toggleOverlay(id){ if(!$(id).hidden){ hideOverlay(id); requestLock(); return; } for(const o of ['menu','wheel',")
@@ -95,7 +97,7 @@ r("/* your place in the world (edits143) */","""/* one E for what you look at, o
 #aim.no{animation:aimno .3s}@keyframes aimno{20%,60%{transform:translateX(calc(-50% - 6px))}40%,80%{transform:translateX(calc(-50% + 6px))}}
 #flt{position:absolute;left:50%;bottom:calc(50% + 26px);transform:translateX(-50%);font:800 16px var(--body);color:#f1d48a;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.95)}
 #hotbar .slot{transition:width .22s,opacity .22s,margin .22s}#hotbar.less .slot:not(.sel){width:0;min-width:0;opacity:0;margin-left:-6px;border-width:0;overflow:hidden;pointer-events:none}
-#menubar button{opacity:.82}#menubar button:hover{opacity:1}#menubar.new button::after{content:"";position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px #0c0a07}#stchip::after{display:none!important}#moodchip kbd{display:none}
+#menubar button{opacity:.82}#menubar button:hover{opacity:1}#stchip::after{display:none!important}#moodchip kbd{display:none}
 #menu-body{display:grid;grid-template-columns:repeat(var(--n,4),132px);gap:12px;justify-content:center}#menu-body button{position:relative;height:124px;border-radius:20px;border:2px solid rgba(255,205,95,.28);background:linear-gradient(180deg,#1b1711,#0c0a08);color:#fff;font:800 16px var(--body);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:0;box-shadow:0 12px 30px rgba(0,0,0,.5);animation:rise .18s cubic-bezier(.2,1.2,.4,1)}#menu-body button:hover,#menu-body button:focus-visible{border-color:var(--gold);background:linear-gradient(180deg,#3a2b0d,#1c1507);outline:none}#menu-body svg{width:44px;height:44px;color:var(--gold)}#menu-body kbd{position:absolute;right:9px;top:8px;font:800 11.5px var(--body);color:var(--muted)}#menu-body .hot{border-color:var(--gold)}
 @media (max-width:640px){#menu-body{grid-template-columns:repeat(3,minmax(0,104px))}#menu-body button{height:98px}}
 /* your place in the world (edits143) */""")
