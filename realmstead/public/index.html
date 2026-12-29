@@ -4520,14 +4520,14 @@ function sepPass(){
   const S=SEP, H=S.head, T=S.tail;
   for(let u=0;u<S.nu;u++) H[S.used[u]]=-1; S.nu=0;
   let n=0;
-  for(const a of mobs){ if(a.dead||!a.fac||a.pose||a.onLad) continue;
+  for(const a of mobs){ if(a.dead||!a.fac||a.pose||a.onLad||a.kind==='caravan') continue;
     if(n>=S.next.length){ const c=S.next.length*2, nx=new Int32Array(c), ni=new Int32Array(c), nj=new Int32Array(c); nx.set(S.next); ni.set(S.ci); nj.set(S.cj); S.next=nx; S.ci=ni; S.cj=nj; }
     a.sepI=n; const i=Math.floor(a.x/2), j=Math.floor(a.z/2), h=sepH(i,j); S.ci[n]=i; S.cj[n]=j; S.next[n]=-1; S.m[n]=a;
     if(H[h]<0){ H[h]=n; S.used[S.nu++]=h; } else S.next[T[h]]=n;
     T[h]=n; n++; }
   for(let q=n;q<S.n;q++) S.m[q]=null; S.n=n;
   const NX=S.next, CI=S.ci, CJ=S.cj, M=S.m;
-  for(const a of mobs){ if(a.dead||!a.fac||a.pose||a.onLad) continue; const ci=Math.floor(a.x/2), cj=Math.floor(a.z/2);
+  for(const a of mobs){ if(a.dead||!a.fac||a.pose||a.onLad||a.kind==='caravan') continue; const ci=Math.floor(a.x/2), cj=Math.floor(a.z/2);
     for(let i=ci-1;i<=ci+1;i++) for(let j=cj-1;j<=cj+1;j++) for(let q=H[sepH(i,j)];q>=0;q=NX[q]){ if(CI[q]!==i||CJ[q]!==j) continue; const b=M[q];
       if(b.sepI<=a.sepI) continue; const dx=a.x-b.x,dz=a.z-b.z,d2=dx*dx+dz*dz; if(d2<0.81&&d2>0.0001){ const d=Math.sqrt(d2),p=(0.9-d)/2; a.x+=dx/d*p; a.z+=dz/d*p; b.x-=dx/d*p; b.z-=dz/d*p; } } }
   // (v152, the critic: "two hooded soldiers stand inside the stone ring ... the player's shoulder and the bald
@@ -15441,7 +15441,7 @@ function baseReset(seed){ WAR.known=null; WAR.near=false;
   edits.clear(); editCols.clear(); featCols.clear(); regGen.clear(); regReady.clear(); psCache.clear(); features=[]; NOFEAT=[]; blocks.clear(); blocksDirty=true; roadH.clear(); claimCache.v=-1;
   clearCities(); caves23Clear();
   shopsReset(null); bedsReset(null); stkReset(null); colony=newColony(); skills=newSkills(); terra.clear(); paths.clear(); flowCache.clear(); dryReset();
-  bridgesClear(); roads=[]; trails.clear(); roadQueue=[]; relayJob=null; mtnLay=null; crownFac=null; discReset(); BIGMAP.roadKey=''; caravanQueue=[]; routeCache.clear(); peaks=[]; roadJoinRounds=0; roadSpurs=false; roadsSmoothed=false; smoothJob=null; smoothFull=true; smoothZ=null; roadJoinTried=new Set(); FAR=[]; GREAT=null; UNION=null;
+  wagsClear(); bridgesClear(); roads=[]; trails.clear(); roadQueue=[]; relayJob=null; mtnLay=null; crownFac=null; discReset(); BIGMAP.roadKey=''; caravanQueue=[]; routeCache.clear(); peaks=[]; roadJoinRounds=0; roadSpurs=false; roadsSmoothed=false; smoothJob=null; smoothFull=true; smoothZ=null; roadJoinTried=new Set(); FAR=[]; GREAT=null; UNION=null;
   innsClear(); for(const n of DOCKS) if(n.mesh) scene.remove(n.mesh); INNS=[]; DOCKS=[]; innJob=null; innGrid=new Map(); if(player&&player.boat){ player.boat=null; } if(boatMesh) boatMesh.visible=false; JOBRT.clear();
   time=0.1; timeSpeed=1; SB.key='';
   weather={kind:'clear',until:0.3,amt:0};
@@ -15708,7 +15708,7 @@ function killMob(m,byPlayer){
   if(m.kind==='dragon'&&!m.dead){ if(player.riding===m) dismountDragon(true); if(m.wild&&byPlayer===true){ give('meat',12); give('gold',6); note('The wild dragon falls. Its hoard glitters in the nest.','#d8ae57',true); } else if(m.tamed) noteTo(m.owner||MY_ID,dragonLabel(m)+' has died.','#d0614f',true); }
   if(m.dead) return;
   workerFell(m); defenderFell(m); moraleBlow(m); herdFell(m); horseFell(m); if(byPlayer===true) jobKill(m);
-  beastDie(m); m.dead=true; m.killed=true; scene.remove(m.rig.g);
+  if(m.kind==='caravan') wagRob(m); else beastDie(m); m.dead=true; m.killed=true; scene.remove(m.rig.g);
   burst(m.x,m.y+1,m.z,m.fac&&facById[m.fac]?facById[m.fac].color:'#8a2a2a',14);
   // a robbed caravan's cargo goes to whoever took it
   if(m.kind==='caravan'){
@@ -16960,7 +16960,7 @@ function* bardPiece(S,T,o){
     for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length], x=F(a), y=F(b); if(x>=0) out.push(a); if(x===0) mark(a,tag);
       if((x>0&&y<0)||(x<0&&y>0)){ const q=(a.id<b.id?a.id+'_'+b.id:b.id+'_'+a.id)+'|'+tag; let v=cuts.get(q); if(!v){ v=bardMix(a,b,x/(x-y)); v.id=ids++; v.on=new Set([tag]); const s=a.id<T.n?ons.get(a.id):a.on; if(s) for(const t of s) if(on(b,t)) v.on.add(t); cuts.set(q,v); } out.push(v); } }
     return out; };
-  const base=(v,u)=>Math.max(o.d[0]+(o.d[1]-o.d[0])*u,v.c); S.at=new Map();
+  const base=(v,u)=>Math.max(o.h?o.h(v.p):o.d[0]+(o.d[1]-o.d[0])*u,v.c); S.at=new Map();
   const lay=(P,u,up,c,s,part,rims)=>{ if(P.length<3) return; const off=v=>base(v,u(v))+up, L=P.map(v=>{ const q=part+'#'+v.id; let i=S.at.get(q); if(i===undefined){ i=S.put(v,off(v),c,s,o); S.at.set(q,i); } return i; });
     for(let i=1;i+1<L.length;i++) S.I.push(L[0],L[i],L[i+1]);
     for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length]; for(const [tag,to] of rims) if(on(a,tag)&&on(b,tag)){ const k=S.n, e=[S.P[L[(i+1)%L.length]*3]-S.P[L[i]*3],S.P[L[(i+1)%L.length]*3+1]-S.P[L[i]*3+1],S.P[L[(i+1)%L.length]*3+2]-S.P[L[i]*3+2]], n=a.n, x=[e[1]*n[2]-e[2]*n[1],e[2]*n[0]-e[0]*n[2],e[0]*n[1]-e[1]*n[0]], l=Math.hypot(x[0],x[1],x[2]); if(l<1e-6) break; const N=x.map(v=>v/l), q=typeof to==='function'?to:()=>to; S.put(a,off(a),c,s,o,N); S.put(b,off(b),c,s,o,N); S.put(b,q(b),c,s,o,N); S.put(a,q(a),c,s,o,N); S.I.push(k,k+3,k+2,k,k+2,k+1); break; } } };
@@ -16969,7 +16969,22 @@ function* bardPiece(S,T,o){
     for(const [B,j] of bands){ const u=o.g?v=>clamp(o.g(v.p,v.n)/o.w-j,0,1):()=>0.5, out=o.f.map((f,i)=>['f'+i,-0.012]), step=o.g?[['g'+(j+1),v=>base(v,0)-0.003]]:[]; let R=B;
       if(o.tr) for(let i=0;i<o.f.length&&R.length>2;i++){ if(o.bare&&o.bare.includes(i)) continue; const f=(p,n)=>o.f[i](p,n)-o.tr; lay(cut(R,f,'t'+i,-1),u,o.up,o.tc,o.ts,j+'t',out.concat(o.f.map((q,m)=>['t'+m,v=>base(v,u(v))-0.002]),step)); R=cut(R,f,'t'+i,1); }
       lay(R,u,0,o.c,o.s,j+'m',out.concat(step)); } } }
-// the shapes of one kind of armour, made once for each fineness (l): 1 leather, 2 mail, 3 plate. hp: 8 and its surface, for the page's picture
+// the harness of a horse that draws a wagon (edits193), cut from its hide in the same way: a padded collar at the foot of its neck with two hames of wood and brass, a pad and a
+// girth, the traces along its sides, a strap round its rump held up by another over its back, a bridle, and the reins from its bit back to the hames
+function* harnessCut(S,hide,shell){ const A='#4b3020', B='#2f1f16', q=p=>(p[1]-1.28)*0.48+(p[2]-0.52)*0.88, side=(p,n)=>n[0]*(p[0]<0?-1:1), al=p=>-(p[1]-1.735)*0.859+(p[2]-1.13)*0.512, pp=p=>(p[1]-1.735)*0.512+(p[2]-1.13)*0.859, hd=p=>Math.min(p[2]-0.90,pp(p)+0.24), W=(f,o)=>Object.assign({f,s:0,ts:0,c:A,tc:B,d:[0.012,0.012]},o);
+  yield* bardPiece(S,shell,W([p=>q(p)+0.066,p=>0.066-q(p),p=>p[1]-0.94],{h:p=>0.010+0.046*Math.sqrt(Math.max(0,1-(q(p)/0.070)**2)),g:p=>q(p)+0.066,w:0.033,c:'#3a271c'}));
+  yield* bardPiece(S,shell,W([p=>q(p)+0.004,p=>0.030-q(p),p=>p[1]-1.02],{d:[0.066,0.066],c:'#7a5a38'}));
+  yield* bardPiece(S,shell,W([p=>q(p)-0.006,p=>0.020-q(p),p=>p[1]-1.02],{d:[0.069,0.069],c:'#a88444',s:0.3}));
+  yield* bardPiece(S,shell,W([p=>p[2]-0.005,p=>0.135-p[2],p=>p[1]-1.33],{d:[0.030,0.030],tr:0.014,up:0.003,tc:'#6d4a2e'}));
+  yield* bardPiece(S,shell,W([p=>p[2]-0.045,p=>0.095-p[2],p=>1.335-p[1]],{d:[0.010,0.010]}));
+  const ty=p=>1.045+(p[2]+0.5)*0.075; yield* bardPiece(S,shell,W([p=>p[1]-ty(p)+0.021,p=>ty(p)+0.021-p[1],p=>p[2]+0.56,p=>0.54-p[2],(p,n)=>(side(p,n)-0.25)*0.2],{d:[0.018,0.018],tr:0.006,up:0.001,tc:'#6d4a2e'}));
+  yield* bardPiece(S,shell,W([p=>p[1]-1.018,p=>1.072-p[1],p=>-0.545-p[2],(p,n)=>(side(p,n)+(p[2]<-0.68?0.9:0.1))*0.2],{d:[0.013,0.013]}));
+  yield* bardPiece(S,shell,W([p=>p[2]+0.520,p=>-0.478-p[2],p=>p[1]-1.055],{d:[0.012,0.012]}));
+  yield* bardPiece(S,shell,W([p=>0.019-Math.abs(p[0]),p=>p[1]-1.25,p=>0.02-p[2],p=>p[2]+0.72],{d:[0.014,0.014]}));
+  yield* bardPiece(S,hide,W([p=>al(p)-0.232,p=>0.258-al(p),hd],{d:[0.008,0.008]})); yield* bardPiece(S,hide,W([p=>al(p)-0.034,p=>0.058-al(p),hd],{d:[0.008,0.008]}));
+  yield* bardPiece(S,hide,W([p=>pp(p)+0.082,p=>-0.058-pp(p),p=>al(p)-0.045,p=>0.250-al(p),(p,n)=>(side(p,n)-0.2)*0.2,p=>p[2]-0.9],{d:[0.008,0.008]}));
+  const id=n=>STEED.h.names.indexOf(n), b=k=>new Map(k.filter(e=>e[0]>=0)), H=id('Head'), N2=id('Neck2'), N1=id('Neck1'), BO=id('Body'); for(const s of [-1,1]){ const L=[[s*0.062,1.735-0.27*0.859-0.07*0.512,1.13+0.27*0.512-0.07*0.859,[[H,1]]],[s*0.105,1.49,1.06,[[H,0.6],[N2,0.4]]],[s*0.150,1.475,0.86,[[N2,0.7],[N1,0.3]]],[s*0.175,1.47,0.66,[[N1,0.6],[BO,0.4]]],[s*0.165,1.475,0.47,[[BO,1]]]], R=[]; for(const [x,y,z,w] of L) for(let i=0;i<4;i++){ const a=i*1.5708+0.785, n=[Math.cos(a),Math.sin(a),0]; R.push(S.put({p:[x+n[0]*0.009,y+n[1]*0.013,z],n,m:n,w:b(w)},0,B,0,null,n)); } for(let j=0;j<4;j++) for(let i=0;i<4;i++){ const a=R[j*4+i], c=R[j*4+(i+1)%4], d=R[j*4+4+i], e=R[j*4+4+(i+1)%4]; S.I.push(a,c,d,c,e,d); } } }
+// the shapes of one kind of armour, made once for each fineness (l): 1 leather, 2 mail, 3 plate, 4 a harness. hp: 8 and its surface, for the page's picture
 function* bardCut(l,kind){ const key=l+'|'+kind, had=BARD.get(key); if(had) return had; const {hide,shell}=yield* bardHide(l), C=new THREE.Color(), S={P:[],N:[],M:[],C:[],F:[],U:[],V:[],J:[],W:[],I:[],fix:[],n:0,at:new Map(),put(v,d,c,s,o,n){ const p=v.p, w=[...v.w].sort((a,b)=>b[1]-a[1]).slice(0,4), t=w.reduce((e,x)=>e+x[1],0)||1; S.P.push(p[0]+v.n[0]*d,p[1]+v.n[1]*d,p[2]+v.n[2]*d); if(n) S.N.push(n[0],n[1],n[2]); else S.N.push(0,0,0); const f=v.m; S.M.push(f?f[0]:0,f?f[1]:0,f?f[2]:0); C.set(c); S.C.push(C.r,C.g,C.b); S.F.push(s); const a=Math.atan2(p[0],p[1]-1.12), m=s>0.35&&s<0.45; S.U.push(m?p[2]/0.0125:p[2]*30); S.V.push(m?a*0.34/0.0125:a*0.34*30); for(let i=0;i<4;i++){ S.J.push(w[i]?w[i][0]:0); S.W.push(w[i]?w[i][1]/t:0); } S.fix.push(n?1:0); return S.n++; }};
   const side=(p,n)=>n[0]*(p[0]<0?-1:1), al=p=>-(p[1]-1.735)*0.859+(p[2]-1.13)*0.512;
   // the edges of each piece: rump (behind the blanket, down over the thigh, open for the tail and between the legs), breast (from the strap down over the points of the shoulders), face (between the eyes, wide over the brow)
@@ -16978,6 +16993,7 @@ function* bardCut(l,kind){ const key=l+'|'+kind, had=BARD.get(key); if(had) retu
   const face=(a,b,w)=>[p=>al(p)-a,p=>b-al(p),p=>w*(1-0.16*smooth(0.10,0.19,al(p))-0.26*smooth(0.24,0.42,al(p)))-Math.abs(p[0]),p=>(p[1]-1.735)*0.512+(p[2]-1.13)*0.859+0.02];
   if(kind===1){ const L={c:'#4a2f1e',tc:'#8f6d45',s:0,ts:0,tr:0.016,up:0.003}; yield* bardPiece(S,shell,Object.assign({f:rump(1.10),g:p=>1.75-p[1]+(p[2]+0.34)*0.35,w:0.20,d:[0.012,0.024]},L)); yield* bardPiece(S,shell,Object.assign({f:chest(1.02,1.31),g:p=>1.45-p[1]+(p[2]-0.4)*0.10,w:0.16,d:[0.012,0.022]},L)); yield* bardPiece(S,hide,Object.assign({f:face(0.055,0.36,0.066),d:[0.010,0.010]},L)); }
   else if(kind===2){ const M={c:'#7b8087',tc:'#4a2f1d',s:0.4,ts:0,tr:0.026,up:0.003,d:[0.014,0.014]}; yield* bardPiece(S,shell,Object.assign({f:rump(1.00)},M)); yield* bardPiece(S,shell,Object.assign({f:chest(0.95,1.33)},M)); yield* bardPiece(S,hide,{f:face(0.050,0.40,0.070),d:[0.011,0.011],c:'#9ba1a8',tc:'#777d85',s:0.3,ts:0.3,tr:0.010,up:0.003}); }
+  else if(kind===4) yield* harnessCut(S,hide,shell);
   else { const I={c:'#989ea6',tc:'#a07d42',s:0.3,ts:0.3,tr:0.012,up:0.004}; yield* bardPiece(S,shell,Object.assign({f:rump(0.98),g:p=>1.80-p[1]+(p[2]+0.34)*0.42,w:0.155,d:[0.013,0.027]},I)); yield* bardPiece(S,shell,Object.assign({f:chest(0.93,1.34),g:p=>1.50-p[1]+(p[2]-0.4)*0.12,w:0.125,d:[0.013,0.026]},I)); yield* bardPiece(S,hide,Object.assign({f:face(0.045,0.43,0.074),d:[0.012,0.012]},I,{tr:0.009})); }
   yield;
   // smooth across each piece and lame, sharp at their rims
@@ -16993,13 +17009,13 @@ function bardMat(){ if(bardMt) return bardMt; bardMt=toonMat({skinning:true,vert
 // (what is drawn first in play is made ready before it, as everything is)
 function stableWarm(L,g,tex){ const sg=g.clone(), b=new THREE.Bone(); sg.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Array(12).fill(0),4)); sg.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4)); const k=new THREE.SkinnedMesh(sg,bardMat()); k.add(b); k.bind(new THREE.Skeleton([b])); L.push(k,new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex,transparent:true,depthWrite:false})),new THREE.Mesh(g,hpicMat())); }
 // each frame, for what is drawn of a horse: the armour it wears, a second skin on the same bones, near and far, at the fineness its hide has (made in what a frame has left)
-function horseDress(R,m){ const w=m.tamed&&R.steed?horseArm(m):0, B=R.beast||null; let b=R.bard; if(!w){ if(b){ b.parent&&b.parent.remove(b); R.bard=null; if(!B&&R.mesh&&R.steed) R.mesh.geometry=STEED.far[R.tk]; } return; }
+function horseDress(R,m){ const w=R.hns?R.steed?4:0:m.tamed&&R.steed?horseArm(m):0, B=R.beast||null; let b=R.bard; if(!w){ if(b){ b.parent&&b.parent.remove(b); R.bard=null; if(!B&&R.mesh&&R.steed) R.mesh.geometry=STEED.far[R.tk]; } return; }
   const near=B&&B.k==='steed', l=near?B.lvl:2, on=near?B.mesh:R.mesh, key=l+'|'+w; if(!on) return;
   if(!BARD.has('ask'+w)){ BARD.set('ask'+w,1); if(!BWARM.q) BWARM.q=beastWarmQ(); BWARM.done=false; for(const k of [1,0,2]){ const it=bardCut(k,w), run=()=>{ const t0=performance.now(); let r; do r=it.next(); while(!r.done&&performance.now()-t0<1.1); if(!r.done) BWARM.q.unshift(run); }; BWARM.q.unshift(run); } }
   const g=near?BARD.get(key)||BARD.get('1|'+w)||BARD.get('2|'+w):BARD.has(key)&&bardFar(w);   // (until its own fineness is made, a coarser one)
   if(!g){ if(!b||b.parent!==on){ if(b&&b.parent) b.parent.remove(b); R.bard=null; return; } }
   else { if(!b||b.parent!==on){ if(b&&b.parent) b.parent.remove(b); b=R.bard=new THREE.SkinnedMesh(g,bardMat()); b.bind(on.skeleton,on.bindMatrix); b.castShadow=b.receiveShadow=true; b.frustumCulled=on.frustumCulled; on.add(b); } else if(b.geometry!==g) b.geometry=g; }
-  const o=bardBrow(STEED.geo[l+(R.tk?3:0)]), h=near?o:bardBrow(STEED.far[R.tk]); if(on.geometry!==h) on.geometry=h; }
+  if(w===4) return; const o=bardBrow(STEED.geo[l+(R.tk?3:0)]), h=near?o:bardBrow(STEED.far[R.tk]); if(on.geometry!==h) on.geometry=h; }
 
 // ================= the stable's page =================
 // your boxes with the horse in each as it looks, the next box, and for the horse chosen six cards: what it can, what it would, and what that asks (parts/cards.js)
@@ -17465,6 +17481,7 @@ function pushOut(e,withObjs){
   }
   // building blocks
   if(blocks.size&&ey!==undefined) blockPush(e,ey);
+  if(e===player&&WAG.near.length) wagHold(e);
 }
 const frozen=()=>SB.w>=0.5;
 function mobY(m){ if(m.kind==='horse'){ const y=m.ridden?rideY(m):null; return y!==null?y:horseFloat(m,Math.max(bodyFloor(m,m.r),!m.pup&&m.standTop>-1e8?m.standTop:-1e9,deckAt(m.x,m.z))); } return m.perch!==undefined?m.perch:m.lift!==undefined?m.lift:m.kind==='fish'?Math.max(groundAt(m.x,m.z)+0.3,-0.7):Math.max(bodyFloor(m,m.r),!m.pup&&m.standTop>-1e8?m.standTop:-1e9,deckAt(m.x,m.z)); }
@@ -17949,6 +17966,7 @@ function preyHunt(m,F,sense,dt){
   return true;
 }
 function villagerAI(m,dt){
+  if(m.role==='driver'&&m.seat&&wagDrive(m)) return;
   m.think-=dt;
   if(m.think<=0){ m.think=1; if(!villagerLook(m)){ m.threat=null; for(const o of mobs){ if(o.dead||o===m) continue; if((beast(o)||(o.fac&&atWar(o.fac,m.fac)&&o.kind==='soldier'))&&Math.hypot(o.x-m.x,o.z-m.z)<12){ m.threat=o; break; } } for(const h of humans()) if(hostileTo(h,m.fac)&&Math.hypot(h.x-m.x,h.z-m.z)<10){ m.threat=h; break; } } }
   if(m.threat&&m.fsat) tyUp(m);
@@ -18285,9 +18303,10 @@ function hurtMob(m,dmg,byPlayer){
   if(m.elite) dmg*=0.75;
   if(m.dead) return;
   if(byPlayer===false&&dmg>0&&m.kind==='villager'&&m.exposed===true&&!m.threat&&!lossCool(m.fac)) dmg=Math.max(dmg,m.hp);
+  if(m.kind==='caravan'){ if(m.arm) dmg*=m.arm; wagHit(m); }
   m.hp-=dmg; m.hurt=0.2;
   if(FAUNA[m.kind]){ m.flee=FAUNA[m.kind].chase?8:3; m.calm=0; }
-  if(byPlayer===true){ const a=Math.atan2(m.x-player.x,m.z-player.z); m.x+=Math.sin(a)*0.5; m.z+=Math.cos(a)*0.5; }
+  if(byPlayer===true&&m.kind!=='caravan'){ const a=Math.atan2(m.x-player.x,m.z-player.z); m.x+=Math.sin(a)*0.5; m.z+=Math.cos(a)*0.5; }
   if(m.hp<=0) killMob(m,byPlayer);
 }
 // every hurt is written down with where and how it came: the bots read this and ask of each one "was that fair?"
@@ -20329,12 +20348,12 @@ function doTrade(o){
   pay(o.give);
   const mk=myWorks().find(s=>s.type==='market');
   // in a shared world the host carries out the trade; the goods find you either way
-  if(net.guest()) net.req({op:'trade',fid:o.F.id,give:o.give,get:o.get,hire:!!o.hire,mk:mk?mk.id:0});
-  else tradeHost(o.F,o.give,o.get,!!o.hire,mk,MY_ID,player.fac);
+  if(net.guest()) net.req({op:'trade',fid:o.F.id,give:o.give,get:o.get,hire:!!o.hire,mk:mk?mk.id:0,lv:wagLv()});
+  else tradeHost(o.F,o.give,o.get,!!o.hire,mk,MY_ID,player.fac,wagLv());
   renderRes(); renderColony();
 }
 // goods travel by caravan along the trails between the buyer's market and their capital; coins change hands at once
-function tradeHost(F,give,get,hire,mk,uid,fac){
+function tradeHost(F,give,get,hire,mk,uid,fac,lv){ lv=wagLvOk(lv);
   const st=F.stock||(F.stock={}), cap=capitalOf(F.id), road=!!(mk&&cap);
   const inbound={}, outbound={}, now={}; let anyIn=false, anyOut=false, anyNow=false;
   for(const k in get){ if(k==='coins'||!road){ now[k]=get[k]; anyNow=true; } else { inbound[k]=get[k]; anyIn=true; } }
@@ -20342,8 +20361,8 @@ function tradeHost(F,give,get,hire,mk,uid,fac){
   for(const k in get) if(k!=='coins') st[k]=Math.max(0,(st[k]||0)-get[k]);
   for(const k in give){ if(k==='coins') F.res+=give[k]; else if(road){ outbound[k]=give[k]; anyOut=true; } else st[k]=(st[k]||0)+give[k]; }
   if(get.coins) F.res=Math.max(0,F.res-get.coins);
-  if(anyIn){ sendCaravan(F.id,cap,mk,inbound,{player:uid}); noteTo(uid,'A caravan from '+F.name+' sets out for your market with '+cargoText(inbound)+'. Keep the road safe.',F.color); }
-  if(anyOut) sendCaravan(fac,mk,cap,outbound,{fac:F.id});
+  if(anyIn){ sendCaravan(F.id,cap,mk,inbound,{player:uid},lv); noteTo(uid,'A caravan from '+F.name+' sets out for your market with '+cargoText(inbound)+'. Keep the road safe.',F.color); }
+  if(anyOut) sendCaravan(fac,mk,cap,outbound,{fac:F.id},lv);
   if(hire&&mk){
     const m=spawnUnit('villager',fac,mk.x+rand(-3,3),mk.z+rand(-3,3)); m.hiredUntil=time+3; rigColor(m.rig,"tunic",F.color); m.hiredFrom=F.id;
     noteTo(uid,'A worker from '+F.name+' arrives for three days. They will take an open job.',F.color);
@@ -23519,51 +23538,272 @@ function processRoads(budgetMs){
 }
 // caravans haul real goods along the trails; anyone at war with their owner can rob them
 const CARGO_COL={wood:'#8a6440',stone:'#9a9a96',iron:'#c07a4a',coal:'#3a3a3e',clay:'#b06a48',grain:'#d9b85a',planks:'#c79a62',bricks:'#a8553e',flour:'#efe6d0',steel:'#8ea2b8',silver:'#c9ced6',gold:'#e2b33a',fiber:'#8fb0e8',bread:'#c08a4a',coins:'#e8c45a'};
-function sendCaravan(fac,from,to,cargo,dest){
-  if(mobs.filter(m=>m.kind==='caravan'&&!m.dead).length+caravanQueue.length>=12){ deliverCargo(cargo,dest); return; }
-  caravanQueue.push({fac,from:[from.x,from.z],to:[to.x,to.z],cargo,dest});
+// ================= wagons on the roads (edits193) =================
+// The owner, 29 December: "I also want you to find a better way for the caravans on the horses. They look stupid and I don't want the caravans to go off mountain tops. They'll
+// be traveling between cities or through cities to go to other places or towns where they are giving merchandise, depending on the amount of stuff that they have, they should
+// have more cards on them as well and there should be a good chance for cool items in." A caravan was four boxes on a horse's back bone, gliding over the land and gone at its
+// road's end. Now a cart or a wagon stands on its own wheels, its axles on the ground where they are, drawn along the very line its horses walked (the trail), so it turns as a
+// wagon does and climbs what they climbed; its load is what it carries, and a big load goes in a train of several. Metres; a wagon's own place is on the ground under the middle
+// between its axles, forward is +z
+const WAGN={tr:0.72, rf:0.44, rr:0.55, ax:1.0, D:2.35, floor:0.95, gap:9.2,   // half its track, its wheels, its axles from its middle, front axle to the middle of the team, its floor, wagon to wagon
+  cart:{tr:0.70, r:0.605, D:2.36, floor:0.83}, T:0.5};                       // a cart: one axle; the team stands this far to each side of the pole
+const wgS=(S,a,b,w,h,sd,o)=>S.stick(a,b,w,h,sd&63,o);
+const WAGG={
+  // the bed: two sills on their bolsters, bearers across them, the floor; three boards lapped to a side, stakes outside them, a rail on top; the ends
+  bed:()=>yWood('wgbed',S=>{ let n=1; for(const s of [-1,1]) wgS(S,[s*0.40,0.815,-1.66],[s*0.40,0.815,1.60],0.085,0.115,n++); wgS(S,[-0.62,0.555,-1],[0.62,0.555,-1],0.115,0.115,n++); wgS(S,[-0.60,0.685,-1],[0.60,0.685,-1],0.12,0.145,n++); wgS(S,[-0.58,0.705,1],[0.58,0.705,1],0.12,0.105,n++); wgS(S,[0,0.60,-0.95],[0,0.62,0.95],0.085,0.10,n++);
+    for(const z of [-1.5,-0.62,0.26,1.14]) wgS(S,[-0.63,0.8975,z],[0.63,0.8975,z],0.07,0.05,n++); for(let i=0;i<5;i++) wgS(S,[-0.42+i*0.21,0.9365,-1.70+0.02*(i%2)],[-0.42+i*0.21,0.9365,1.62-0.015*(i%3)],0.204,0.028,20+i*3);
+  }),
+  sides:()=>yWood('wgsides',S=>{ for(const s of [-1,1]){ for(let j=0;j<3;j++) wgS(S,[s*(0.545+j*0.034),1.026+j*0.150,-1.69],[s*(0.545+j*0.034),1.026+j*0.150,1.22],0.024,0.158,31+j*4+s); wgS(S,[s*0.655,1.427,-1.72],[s*0.655,1.427,1.25],0.056,0.05,44+s); for(const z of [-1.5,-0.62,0.26,1.14]) wgS(S,[s*0.592,0.925,z],[s*0.683,1.402,z],0.045,0.055,47+s*2+Math.round(z*3)); }
+    for(let j=0;j<3;j++){ const x=0.523+j*0.034, y=1.026+j*0.150; wgS(S,[-x,y,1.205],[x,y,1.205],0.024,0.152,5+j*7); wgS(S,[-x,y,-1.672],[x,y,-1.672],0.024,0.152,9+j*7); } for(const s of [-1,1]) wgS(S,[s*0.31,0.955,-1.697],[s*0.31,1.40,-1.697],0.06,0.024,52+s); }),
+  // the driver's place: a board on two cheeks, a sloped rest for the feet before it
+  seat:()=>yWood('wgseat',S=>{ for(const s of [-1,1]){ wgS(S,[s*0.50,0.951,1.43],[s*0.50,1.462,1.43],0.034,0.27,3+s); wgS(S,[s*0.36,0.860,1.50],[s*0.36,1.016,2.02],0.06,0.07,7+s); } wgS(S,[-0.64,1.480,1.43],[0.64,1.480,1.43],0.31,0.036,11); wgS(S,[-0.62,1.66,1.262],[0.62,1.66,1.262],0.024,0.13,13); for(const s of [-1,1]) wgS(S,[s*0.52,1.44,1.272],[s*0.52,1.72,1.262],0.05,0.022,15+s); for(let i=0;i<3;i++) wgS(S,[-0.56,0.962+i*0.046,1.70+i*0.13],[0.56,0.962+i*0.046,1.70+i*0.13],0.118,0.026,17+i); }),
+  // what turns under its front: the axle, its bolster, two hounds, the pole between the horses, the bars they pull at
+  fore:()=>yWood('wgfore',S=>{ wgS(S,[-0.62,0.445,0],[0.62,0.445,0],0.115,0.115,3); wgS(S,[-0.54,0.575,0],[0.54,0.575,0],0.12,0.145,5); for(const s of [-1,1]) wgS(S,[s*0.32,0.505,-0.34],[s*0.085,0.60,1.12],0.07,0.08,8+s); wgS(S,[-0.40,0.53,-0.31],[0.40,0.53,-0.31],0.07,0.06,12);
+    yRod(S,[[0,0.60,0.55],[0,0.65,1.3],[0.01,0.76,2.2],[0,0.90,3.24]],[0.045,0.044,0.038,0.030],8,14,{k:[0.9,1.1]}); wgS(S,[-0.66,0.725,1.20],[0.66,0.725,1.20],0.055,0.075,17); for(const s of [-1,1]) yRod(S,[[s*0.5-0.27,0.725,1.36],[s*0.5,0.725,1.35],[s*0.5+0.27,0.725,1.36]],[0.016,0.026,0.016],7,19+s); yRod(S,[[-0.52,0.93,3.13],[0,0.945,3.14],[0.52,0.93,3.13]],[0.017,0.028,0.017],7,23); }),
+  foreiron:()=>yIron('wgforeiron',S=>{ for(const s of [-1,1]){ yRod(S,[[s*0.5,0.725,1.22],[s*0.5,0.725,1.34]],0.009,5,1); for(const e of [-1,1]) yRod(S,[[s*0.5+e*0.262,0.725,1.36],[s*0.5+e*0.30,0.90,1.62],[s*0.5+e*0.322,1.045,1.90]],0.0105,5,2,{no:'az'}); yRod(S,[[s*0.5,0.93,3.13],[s*0.5,1.02,3.00]],0.0095,5,2,{no:'az'}); } yRod(S,[[0,0.945,3.10],[0,0.945,3.18]],[0.045,0.045],8,3); for(const s of [-1,1]) yBand(S,s*0.60-0.02,0.064,s*0.60+0.02,0.064,8,0,1,1,1); }),
+  bediron:()=>yIron('wgbediron',S=>{ for(const s of [-1,1]) S.stick([s*0.40,0.63,-1],[s*0.40,0.875,-1],0.10,0.135,3); }),
+  sideiron:()=>yIron('wgsideiron',S=>{ for(const s of [-1,1]){ for(const z of [-1.5,1.14]) S.stick([s*0.624,1.03,z],[s*0.714,1.40,z],0.008,0.035,1); S.stick([s*0.31,1.30,-1.713],[s*0.31,1.395,-1.713],0.045,0.010,2); } S.stick([-0.60,1.36,-1.690],[0.60,1.36,-1.690],0.010,0.030,4); }),
+  // a closed body of oak for what is worth more than the wagon: boards bound with iron, a barred light in each side, a low arched lid, a door behind with its lock
+  strong:()=>yWood('wgstrong',S=>{ for(const s of [-1,1]){ for(let j=0;j<6;j++) wgS(S,[s*0.585,1.042+j*0.176,-1.62],[s*0.585,1.042+j*0.176,1.20],0.045,0.172,3+j*5+s); for(const z of [-1.61,1.19]) wgS(S,[s*0.590,0.95,z],[s*0.590,2.03,z],0.09,0.09,40+s+Math.round(z)); wgS(S,[s*0.635,2.03,-1.74],[s*0.635,2.03,1.32],0.075,0.085,45+s); } for(let j=0;j<6;j++){ wgS(S,[-0.56,1.042+j*0.176,1.19],[0.56,1.042+j*0.176,1.19],0.045,0.172,6+j*5); wgS(S,[-0.56,1.042+j*0.176,-1.61],[0.56,1.042+j*0.176,-1.61],0.045,0.172,8+j*5); }
+    for(let i=0;i<7;i++){ const x=-0.57+i*0.19, y=2.085+0.105*(1-(x/0.62)*(x/0.62)); wgS(S,[x,y,-1.75],[x,y,1.33],0.196,0.034,21+i*4); } }),
+  bands:()=>yIron('wgbands',S=>{ for(const z of [-1.25,-0.22,0.82]){ for(const s of [-1,1]) S.stick([s*0.613,0.93,z],[s*0.613,2.00,z],0.010,0.085,1); const Y=x=>2.110+0.105*(1-(x/0.62)*(x/0.62)); for(let i=0;i<6;i++){ const a=-0.67+i*0.2233, b=a+0.2233; S.stick([a,Y(a),z],[b,Y(b),z],0.085,0.010,2,'az'); } }
+    for(const s of [-1,1]){ for(const y of [1.02,1.93]) S.stick([s*0.6135,y,-1.655],[s*0.6135,y,1.235],0.012,0.075,3); S.stick([s*0.6105,1.62,0.02],[s*0.6105,1.62,0.58],0.010,0.045,4); S.stick([s*0.6105,1.36,0.02],[s*0.6105,1.36,0.58],0.010,0.045,4); for(let i=0;i<4;i++) yRod(S,[[s*0.622,1.37,0.09+i*0.14],[s*0.622,1.61,0.09+i*0.14]],0.011,6,5,{no:'az'}); }
+    for(const y of [1.12,1.80]) S.stick([-0.52,y,-1.640],[0.52,y,-1.640],0.012,0.075,6); S.stick([-0.09,1.47,-1.647],[0.09,1.47,-1.647],0.022,0.24,7); for(let i=0;i<8;i++){ const q=u=>[0.05*Math.cos(u*0.7854),1.36+0.05*Math.sin(u*0.7854),-1.668]; S.stick(q(i),q(i+1.12),0.014,0.014,9); } }),
+  light:()=>yWood('wglight',S=>{ for(const s of [-1,1]) S.stick([s*0.6085,1.49,0.05],[s*0.6085,1.49,0.55],0.006,0.23,1); }),
+  // the hoops, and the linen over them: sagging between two, drawn in behind, standing out over the driver; its foot dark with the road
+  hoops:()=>yWood('wghoops',S=>{ for(const z of WAGN.hz) yRod(S,yFill(0,1,12,u=>wgArch(u,z,-0.018)),0.015,5,3+Math.round(z*4),{no:'az'}); }),
+  linen:(k)=>ySheet('wglinen'+k,()=>{ const U=k==='low'?null:[0.105,0.895], Z=k==='band'?yFill(-0.42,0.02,2,z=>z):k==='back'?[-1.86,-1.80,-1.70,-1.56,-1.42,-1.24,-1.05,-0.86,-0.72,-0.57,-0.42]:[0.02,0.14,0.34,0.55,0.75,0.95,1.15,1.35,1.50,1.60]; return Z.map(z=>yFill(U[0],U[1],18,u=>wgArch(u,z,wgSag(z,u)))); }),
+  hem:s=>ySheet('wghem'+s,()=>[-1.86,-1.80,-1.70,-1.56,-1.24,-0.86,-0.57,-0.20,0.14,0.55,0.95,1.35,1.50,1.60].map(z=>yFill(s<0?-0.012:0.895,s<0?0.105:1.012,3,u=>wgArch(u,z,wgSag(z,u))))),
+  // a caravan of yours made tougher: a heavy board along each side; iron straps over it; iron plates
+  arm1:()=>yWood('wgarm1',S=>{ for(const s of [-1,1]) wgS(S,[s*0.692,1.225,-1.71],[s*0.692,1.225,1.25],0.032,0.20,23+s); }),
+  arm2:()=>yIron('wgarm2',S=>{ for(const s of [-1,1]){ for(const z of [-1.56,-1.06,-0.18,0.70,1.12]) S.stick([s*0.7135,1.122,z],[s*0.7135,1.328,z],0.010,0.07,1); S.stick([s*0.692,1.3285,-1.71],[s*0.692,1.3285,1.25],0.044,0.008,3); } }),
+  arm3:()=>yIron('wgarm3',S=>{ for(const s of [-1,1]){ for(const [a,b] of [[-1.70,-0.74],[-0.72,0.24],[0.26,1.24]]) S.stick([s*0.7145,1.225,a],[s*0.7145,1.225,b],0.012,0.196,2+Math.round(a*3)); for(let i=0;i<15;i++) for(const y of [1.145,1.305]) S.stick([s*0.7195,y-0.009,-1.64+i*0.20],[s*0.7195,y+0.009,-1.64+i*0.20],0.010,0.018,4); S.stick([s*0.692,1.3285,-1.71],[s*0.692,1.3285,1.25],0.050,0.008,3); } }),
+  // ---- a two-wheeled cart and its shafts ----
+  cart:()=>yWood('wgcart',S=>{ const Y=0.605; S.stick([-0.66,Y,0],[0.66,Y,0],0.10,0.112,3); for(const s of [-1,1]){ S.stick([s*0.43,Y+0.106,-1.15],[s*0.43,Y+0.106,1.05],0.08,0.10,5+s); yRod(S,[[s*0.43,Y+0.106,0.97],[s*0.455,Y+0.15,1.55],[s*0.44,Y+0.30,2.20],[s*0.395,Y+0.45,2.92]],[0.040,0.037,0.032,0.024],8,9+s,{k:[0.85,1.1],no:'a'}); }
+    [-1.09,-0.4,0.34,0.99].forEach((z,i)=>S.stick([-0.53,Y+0.180,z],[0.53,Y+0.180,z],0.07,0.050,13+i)); for(let i=0;i<5;i++) S.stick([-0.4+i*0.2,Y+0.2175,-1.17+0.03*(i%2)],[-0.4+i*0.2,Y+0.2175,1.06-0.02*(i%3)],0.194,0.026,20+i*3);
+    for(const s of [-1,1]){ [-1.02,-0.36,0.3,0.94].forEach((z,i)=>S.stick([s*0.517,Y+0.13,z],[s*0.604,Y+0.63,z],0.045,0.05,31+i+s*4,'a')); S.stick([s*0.604,Y+0.644,-1.16],[s*0.604,Y+0.644,1.08],0.055,0.05,41+s); for(let j=0;j<3;j++) S.stick([s*(0.506+j*0.0235),Y+0.302+j*0.120,-1.12],[s*(0.506+j*0.0235),Y+0.302+j*0.120,1.04],0.022,0.126,45+s+j*3); }
+    for(let j=0;j<3;j++) for(const z of [-1.13,1.05]) S.stick([-0.49-j*0.0235,Y+0.302+j*0.120,z],[0.49+j*0.0235,Y+0.302+j*0.120,z],0.022,0.122,Math.round(52+j*9+z)); S.stick([-0.56,Y+0.680,0.62],[0.56,Y+0.680,0.62],0.27,0.032,57); }),
+  cartiron:()=>yIron('wgcartiron',S=>{ for(const s of [-1,1]){ yRod(S,[[s*0.395,1.055,2.86],[s*0.30,1.085,2.86]],0.010,5,1,{no:'az'}); S.stick([s*0.43,0.60,0],[s*0.43,0.765,0],0.095,0.125,2); yBand(S,s*0.60-0.02,0.062,s*0.60+0.02,0.062,8,0,1,1,1); } })
+};
+WAGN.hz=[-1.70,-1.05,-0.42,0.20,0.86,1.50];
+// the tilt's line over the bed at z, from the left rail (u 0) to the right (1), out by d
+function wgArch(u,z,d){ const a=Math.PI*u, c=Math.cos(a), s=Math.max(0,Math.sin(a)), k=z<-1.70?1-0.55*smooth(-1.70,-1.86,z):z>1.35?1+0.10*smooth(1.35,1.6,z):1, x=-Math.sign(c)*Math.pow(Math.abs(c),0.62)*(0.700+d)*(z<-1.7?0.6+0.4*k:1), y=1.40+Math.pow(s,0.72)*(0.94+d)*k-(u<0?-u*4.5:u>1?(u-1)*4.5:0); return [x,y,z]; }
+const wgSag=(z,u)=>{ const H=WAGN.hz; let i=0; while(i<H.length-2&&z>H[i+1]) i++; const f=clamp((z-H[i])/(H[i+1]-H[i]),0,1), s=Math.sin(Math.PI*clamp(u,0,1)); return -0.055*Math.sin(Math.PI*f)*Math.sin(Math.PI*f)*(0.35+0.65*s)+0.006*Math.sin(z*17+u*9); };
+
+// ---- what it carries, laid on its floor: the game's own sacks, barrels, crates, chests and baskets in one shape; boards, logs, bricks and stones as they are ----
+// each good: how it is packed, its colour, how many units go in a piece
+const WPACK={grain:['sack','#c9b184',2],flour:['sack','#e6dfcd',2],fiber:['sack','#b4bd97',2],clay:['sack','#9a6a4c',2],coal:['sack','#4a443e',2],earth:['sack','#7d6248',2],milk:['barrel',0,2],fish:['barrel',0,2],meat:['barrel',0,2],cooked:['barrel',0,2],
+  iron:['crate',0,3],steel:['crate',0,2],silver:['chest',0,5],gold:['chest',0,3],coins:['chest',0,16],bread:['basket',0,1],berries:['basket',0,1],mushrooms:['basket',0,1],eggs:['basket',0,1],veg:['basket',0,1],ice:['crate',0,3],planks:['plank','#b39467',1],wood:['log',0,1],stone:['stone',0,1],bricks:['brick',0,1]};
+// the bed of a make: its half width, from z to z, its floor, the pieces that may stand in one layer over another
+const WBED={wagon:[0.50,-1.60,1.14,0.951],cart:[0.46,-1.07,0.44,0.836],strong:[0.50,-1.55,1.12,0.951]};
+// the pieces of a load: [kind, x, y, z, turn, how large (x, y, z), colour]; the open goods as [kind, z from, z to, how many]
+function wgPieces(size,cargo){ const [hx,z0,z1,Y]=WBED[size]||WBED.wagon, K=Object.keys(cargo||{}).filter(k=>cargo[k]>0&&WPACK[k]), P=[], O=[], n=K.map(k=>{ const u=WPACK[k]; return Math.max(1,Math.ceil(cargo[k]/u[2])); }), h=(i,j)=>hash2(i+3,j+5,Math.round(z1*40)+K.length)-0.5;
+  const CELL={sack:[0.25,0.43,3,0.215],barrel:[0.25,0.52,2,0.56],crate:[0.25,0.72,2,0.37],chest:[0.25,0.44,2,0.30],basket:[0.23,0.33,3,0.13]}, w=K.map((k,i)=>{ const c=CELL[WPACK[k][0]]; return c?Math.max(1,Math.ceil(n[i]/2/c[2]))*c[1]:0.8; }), all=w.reduce((a,b)=>a+b,0)||1; let z=z0;
+  K.forEach((k,i)=>{ const [t,col]=WPACK[k], len=K.length===1?z1-z0:(z1-z0)*w[i]/all, c=CELL[t]; if(!c){ O.push([t,z,z+len,n[i]]); z+=len; return; }
+    const rows=Math.max(1,Math.floor(len/c[1]+0.02)), step=len/rows; let left=n[i]; for(let l=0;l<c[2]&&left>0;l++) for(let r=0;r<rows&&left>0;r++) for(const s of [-1,1]){ if(left<=0) break; left--; const j=P.length, x=s*c[0]*hx/0.5+h(j,1)*0.02, zz=z+(r+0.5)*step+(l%2&&rows>1&&t==='sack'?(r+0.75<rows?step*0.25:-step*0.25):0)+h(j,2)*0.03, y=Y+l*c[3];
+      if(t==='sack') P.push(['sack',x,y,zz,1.5708*(j%2)+h(j,3)*0.5,[0.92,0.86,0.92],col]); else if(t==='barrel') P.push(['barrel',x,y,zz,h(j,3)*6,[0.62,0.64,0.62],col]); else if(t==='crate') P.push(['crate',x,y,zz,h(j,3)*0.06,[0.86,0.80,0.56],col]); else if(t==='chest') P.push(['chest',x,y,zz,s>0?1.5708:-1.5708,[0.40,0.70,0.86],col],['lid',x,y,zz,s>0?1.5708:-1.5708,[0.40,0.70,0.86],col]); else P.push(['basket',x,y,zz,h(j,3)*0.3,[1.14,1.06,1.06],col]); }
+    z+=len; });
+  return {P,O}; }
+// furniture's shapes in one, of one dye: laid out as furnGeo has them
+function wgFurn(L){ let nv=0, ni=0; const S=L.map(q=>furnShape(q[0])); for(const s of S){ nv+=s.p.length/3; ni+=s.ix.length; } const p=new Float32Array(nv*3), nk=new Int8Array(nv*4), uv=new Float32Array(nv*2), ix=nv>65535?new Uint32Array(ni):new Uint16Array(ni); let v=0, k=0;
+  L.forEach((q,i)=>{ const s=S[i], [sx,sy,sz]=q[5], c=Math.cos(q[4]), n=Math.sin(q[4]), m=s.p.length/3; for(let j=0;j<m;j++){ const x=s.p[j*3]*sx, y=s.p[j*3+1]*sy, z=s.p[j*3+2]*sz, a=(v+j)*3, b=(v+j)*4; p[a]=q[1]+x*c+z*n; p[a+1]=q[2]+y; p[a+2]=q[3]-x*n+z*c; let nx=s.nk[j*4]/sx, ny=s.nk[j*4+1]/sy, nz=s.nk[j*4+2]/sz; const l=127/(Math.hypot(nx,ny,nz)||1); nx*=l; ny*=l; nz*=l; nk[b]=Math.round(nx*c+nz*n); nk[b+1]=Math.round(ny); nk[b+2]=Math.round(-nx*n+nz*c); nk[b+3]=s.nk[j*4+3]; uv[(v+j)*2]=s.uv[j*2]; uv[(v+j)*2+1]=s.uv[j*2+1]; } for(let j=0;j<s.ix.length;j++) ix[k+j]=s.ix[j]+v; k+=s.ix.length; v+=m; });
+  const g=new THREE.BufferGeometry(), ib=new THREE.InterleavedBuffer(nk,4); g.setAttribute('position',new THREE.BufferAttribute(p,3)); g.setAttribute('normal',new THREE.InterleavedBufferAttribute(ib,3,0,true)); g.setAttribute('cutV',new THREE.InterleavedBufferAttribute(ib,1,3,true)); g.setAttribute('uv',new THREE.BufferAttribute(uv,2)); g.setIndex(new THREE.BufferAttribute(ix,1)); g.computeBoundingSphere(); return g; }
+let furnMovM=null; function furnMov(){ if(furnMovM) return furnMovM; furnMats(); const m=furnMovM=toonMat({map:FURN.col.value,opacity:0}); m.onBeforeCompile=FURN.mat.onBeforeCompile; m.customProgramCacheKey=FURN.mat.customProgramCacheKey; return m; }
+// boards, logs, bricks and stones between z and z
+function wgOpen(O,size){ const [hx,,,Y]=WBED[size]||WBED.wagon, P=[], I=new THREE.Matrix4(), v=(i,j)=>hash2(i+1,j+1,641); for(const [t,a,b,n] of O){ const m=(a+b)/2, L=b-a;
+    if(t==='plank') P.push({g:yWood('wgplank'+n+'|'+a.toFixed(2)+b.toFixed(2)+size,S=>{ const c=Math.max(3,Math.round(hx/0.115)); for(let i=0;i<Math.min(n*3,c*13);i++){ const l=Math.floor(i/c), q=i%c; S.stick([(q-(c-1)/2)*hx*2/c,Y+0.024+l*0.048,a+0.03+0.06*v(i,1)],[(q-(c-1)/2)*hx*2/c+0.01*(v(i,2)-0.5),Y+0.024+l*0.048,b-0.03-0.06*v(i,3)],hx*2/c-0.014,0.042,i*5+3); } }),m:I,c:'#b39467',surf:2});
+    else if(t==='log'){ const r=hx/4.05, key=n+'|'+a.toFixed(2)+b.toFixed(2)+size, G=yg('wglog'+key,()=>{ const B=roofShell(), E=roofShell(); let i=0; for(let l=0;l<4&&i<n;l++) for(let q=0;q<4-l&&i<n;q++,i++) logInto(B,E,(q-(3-l)/2)*r*2.02,Y+r*(1+l*1.76),a+0.02+0.09*v(i,2),b-0.02-0.09*v(i,3),r*(0.90+0.1*v(i,5)),10,(i*7+2)&63,v(i,7)*6.28,true); return [B.geo('ywglogb'+key,true),E.geo('ywglogp'+key,true)]; }); P.push({g:G[0],m:I,c:LOG_C.bark[0],surf:2},{g:G[1],m:I,c:LOG_C.pale,surf:2}); }
+    else if(t==='brick'){ const c=4, rows=Math.max(1,Math.floor(L/0.25)); for(let i=0;i<Math.min(n*14,c*rows*6);i++){ const l=Math.floor(i/(c*rows)), q=i%c, z=Math.floor(i/c)%rows; P.push({g:CGEO.fbox,m:MX((q-1.5)*hx*0.49+(v(i,1)-0.5)*0.012,Y+0.05+l*0.099,a+(z+0.5)*L/rows+(v(i,2)-0.5)*0.01,hx*0.46,0.095,L/rows-0.012,0,(v(i,3)-0.5)*0.05,0),c:['#9a5241','#8b4737','#a55f49','#93503c'][Math.floor(v(i,4)*4)],surf:0}); } }
+    else { const R=Math.max(1,Math.round(L/0.36)), N=[3*R,3*Math.max(1,R-1),2*Math.max(1,R-1),2*Math.max(1,R-2)]; let l=0, k=0; for(let i=0;i<Math.min(Math.round(n*2.3),N[0]+N[1]+N[2]+N[3]);i++,k++){ while(k>=N[l]){ k=0; l++; } const c=l>1?2:3, rz=N[l]/c, q=k%c, z=Math.floor(k/c), r=0.150+v(i,1)*0.045; P.push({g:brokenStone(Math.floor(v(i,2)*6)),m:MX((q-(c-1)/2)*hx*0.62+(v(i,3)-0.5)*0.05,Y+0.105+l*0.172,m+(z-(rz-1)/2)*Math.min(0.36,L/R)+(v(i,4)-0.5)*0.06,r,r*0.82,r,0,v(i,5)*6.28,0),c:['#77716a','#6a6660','#7f7668'][Math.floor(v(i,6)*3)],surf:0}); } } }
+  return P; }
+
+// ---- one wagon's shapes, kept by make, colours and load ----
+const WGEO=new Map(), wgKept=(key,make)=>{ let g=WGEO.get(key); if(!g) WGEO.set(key,g=make()); return g; };
+const wgWheel=()=>wgKept('wheel',()=>{ const m=new THREE.Matrix4(); return mergeIdx([{g:YD.wheel(),m,c:'#7a6650',surf:2},{g:YD.tyre(),m,c:YC.iron,surf:0.3}]); });
+const wgFore=()=>wgKept('fore',()=>{ const m=new THREE.Matrix4(); return mergeIdx([{g:WAGG.fore(),m,c:'#7d6a52',surf:2},{g:WAGG.foreiron(),m,c:'#413b36',surf:0.3}]); });
+const wgBody=(size,col,open,arm)=>wgKept('body|'+size+'|'+col+'|'+(open?1:0)+(arm||0),()=>{ const m=new THREE.Matrix4(), C=new THREE.Color(col), P=[], add=(g,c,s)=>P.push({g,m,c,surf:s}), dye=(k,b)=>'#'+C.clone().lerp(new THREE.Color(b),k).getHexString();
+  if(size==='cart'){ add(WAGG.cart(),YC.oak,2); add(WAGG.cartiron(),YC.iron,0.3); return mergeIdx(P); }
+  add(WAGG.bed(),'#7d6a52',2); add(WAGG.bediron(),YC.iron,0.3); add(WAGG.seat(),dye(0.62,'#6f5c46'),2);
+  if(size==='strong'){ add(WAGG.strong(),'#5f4b37',2); add(WAGG.bands(),'#4b4640',0.3); add(WAGG.light(),'#15110e',0); }
+  else { add(WAGG.sides(),'#86725a',2); add(WAGG.sideiron(),YC.iron,0.3); if(arm) add(WAGG.arm1(),'#6a553f',2); if(arm===2) add(WAGG.arm2(),'#4b4640',0.3); if(arm>2) add(WAGG.arm3(),'#5c5a57',0.35); if(!open){ add(WAGG.hoops(),'#9c8464',2); add(WAGG.linen('front'),'#ddd3be',0); add(WAGG.linen('back'),'#d8ceb8',0); add(WAGG.linen('band'),dye(0.22,'#d8ceb8'),0); for(const s of [-1,1]) add(WAGG.hem(s),'#bfb196',0); } }
+  return mergeIdx(P); });
+// is this load carried open to the sky?
+// (made behind the loading card, so that the first wagon you meet costs no long frame)
+function wagWarm(){ for(const s of ['wagon','strong','cart']) wgBody(s,'#8a7d6a',false,0); wgFore(); wgReins(false); wgReins(true); wgPair(WAGN.rf/0.55,WAGN.tr); wgPair(1,WAGN.tr); wgPair(WAGN.cart.r/0.55,WAGN.cart.tr); }
+const WOPEN=new Set(['wood','planks','stone','bricks']), wgBare=cargo=>{ const K=Object.keys(cargo||{}).filter(k=>cargo[k]>0); return K.length>0&&WOPEN.has(K.reduce((a,b)=>cargo[b]>cargo[a]?b:a)); };
+// two wheels on one axle: the whole pair turns as one
+const wgPair=(k,tr)=>wgKept('pair'+k+tr,()=>{ const P=[]; for(const s of [1,-1]) for(const [g,c,u] of [[YD.wheel(),'#7a6650',2],[YD.tyre(),YC.iron,0.3]]) P.push({g,m:MX(s*tr,0,0,k,k,k,0,s>0?0:Math.PI,0),c,surf:u}); return mergeIdx(P); });
+// the reins, from the hames of both horses to the driver's hands (in the place of what turns under the front)
+const wgReins=c=>wgKept('reins'+(c?1:0),()=>{ const m=new THREE.Matrix4(), S=roofShell(), z0=c?1.28:0.76, y0=1.34; for(const s of [-1,1]) for(const o of c?[0]:[-1,1]){ const x1=c?s*0.17:o*WAGN.T+s*0.17, z1=(c?WAGN.cart.D:WAGN.D)+0.45, x0=s*0.07+o*0.012; yRod(S,yFill(0,1,7,u=>[x0+(x1-x0)*u,y0+(1.475-y0)*u-0.13*Math.sin(Math.PI*u),z0+(z1-z0)*u]),0.0065,4,3,{no:'az'}); } return mergeIdx([{g:S.geo('wgreins'+(c?1:0)),m,c:'#2f1f16',surf:0}]); });
+
+// ================= the ways: from one town's market to another's =================
+const WAG={list:new Set(),mobs:new Set(),near:[],q:[],trips:null,next:null,pairs:[],gen:null,p:null,key:''};
+// points a metre apart along a line; and a line drawn softer (a mean of w metres to either side, the ends kept)
+function wagEven(X,Z,n){ let L=0; for(let i=1;i<n;i++) L+=Math.hypot(X[i]-X[i-1],Z[i]-Z[i-1]); const m=Math.max(2,Math.round(L)+1), x=new Float32Array(m), z=new Float32Array(m); let j=0, at=0, g=Math.hypot(X[1]-X[0],Z[1]-Z[0]); for(let k=0;k<m;k++){ const d=L*k/(m-1); while(j<n-2&&at+g<d){ at+=g; j++; g=Math.hypot(X[j+1]-X[j],Z[j+1]-Z[j]); } const f=g>1e-6?Math.min(1,(d-at)/g):0; x[k]=X[j]+(X[j+1]-X[j])*f; z[k]=Z[j]+(Z[j+1]-Z[j])*f; } return [x,z,m]; }
+function wagSoft(A,n,w,I){ const S=new Float64Array(n+1), O=I?A.slice():null; for(let i=0;i<n;i++) S[i+1]=S[i]+A[i]; for(let i=0;i<n;i++){ const k=Math.min(w,i,n-1-i); A[i]=I&&!I[i]?O[i]:(S[i+k+1]-S[i-k])/(2*k+1); } }
+// where two roads meet in a sharp fork a wagon cuts across between them: the line made rounder there till no turn is tighter than a wagon can take
+function wagRound(X,Z,n,lim){ const M=new Uint8Array(n); for(let k=0;k<24;k++){ let any=false; M.fill(0); for(let i=3;i<n-3;i++){ const ax=X[i]-X[i-3], az=Z[i]-Z[i-3], bx=X[i+3]-X[i], bz=Z[i+3]-Z[i]; if(Math.abs(Math.atan2(ax*bz-az*bx,ax*bx+az*bz))>lim){ any=true; for(let j=Math.max(1,i-10);j<=Math.min(n-2,i+10);j++) M[j]=1; } } if(!any) return; wagSoft(X,n,4,M); wagSoft(Z,n,4,M); } }
+// the way a team takes along a route: corners rounded, on its own side of the road, in the middle on bridges and near it in streets, clear of every wall and post there,
+// and wide enough round each corner that the wagon behind it clears it too. Worked out in small steps (wagJobs); wagLine does it at once
+function wagLine(route,fac){ const g=wagLineG(route,fac); let r=g.next(); while(!r.done) r=g.next(); return r.value; }
+function* wagLineG(route,fac){ let X=Float32Array.from(route,p=>p[0]), Z=Float32Array.from(route,p=>p[1]), n=route.length; if(n<2){ X=new Float32Array([X[0],X[0]+0.01]); Z=new Float32Array([Z[0],Z[0]+0.01]); n=2; } [X,Z,n]=wagEven(X,Z,n); for(let k=0;k<3;k++){ wagSoft(X,n,3); wagSoft(Z,n,3); } wagRound(X,Z,n,0.8); [X,Z,n]=wagEven(X,Z,n);
+  const town=(x,z)=>{ for(const c of CITIES){ const r=(c.grid?c.gS*1.42:c.R)+9, dx=x-c.x, dz=z-c.z; if(dx*dx+dz*dz<r*r) return c; } return null; }; let I=new Uint8Array(n), O=new Float32Array(n); for(let i=0;i<n;i++){ const c=town(X[i],Z[i]); I[i]=c||i<18||i>n-19?1:0; O[i]=deckAt(X[i],Z[i])>-1e8?0.45:c?0.6:1.5; if(i%256===255) yield; } wagSoft(O,n,7); wagSoft(O,n,7);
+  let x=new Float32Array(n), z=new Float32Array(n); for(let i=0;i<n;i++){ const a=Math.max(0,i-3), b=Math.min(n-1,i+3), dx=X[b]-X[a], dz=Z[b]-Z[a], l=Math.hypot(dx,dz)||1; x[i]=X[i]-dz/l*O[i]; z[i]=Z[i]+dx/l*O[i]; } wagRound(x,z,n,0.9); yield;
+  const clear=function*(R){ let q=0; for(let i=0;i<n;i++) if(I[i]){ const c=town(x[i],z[i]), e={x:x[i],z:z[i],y:Math.max(groundAt(x[i],z[i]),deckAt(x[i],z[i]))+0.1,r:R,kind:'wagon',fac:c&&c.t&&c.t.fac||fac}; pushOut(e,false); if(Math.hypot(e.x-x[i],e.z-z[i])<4){ x[i]=e.x; z[i]=e.z; } if(++q%16===0) yield; } };
+  const soft=w=>{ wagSoft(x,n,w,I); wagSoft(z,n,w,I); };
+  for(let k=0;k<4;k++){ yield* clear(k<3?1.45:1.3); if(k<3){ soft(3-k); soft(3-k); } yield; }
+  // the wagon in its track: where a corner of it would brush a wall, the team swings out a little before it
+  for(let k=0;k<6;k++){ let hit=0, q=0, F=null, Q=null; const px=new Float32Array(n), pz=new Float32Array(n), D=WAGN.D; for(let i=1;i<n;i++){ if(!I[i]){ F=null; continue; } const hx=x[i], hz=z[i]; if(!F){ const l=Math.hypot(hx-x[i-1],hz-z[i-1])||1, ux=(hx-x[i-1])/l, uz=(hz-z[i-1])/l; F=[hx-ux*D,hz-uz*D]; Q=[F[0]-ux*2,F[1]-uz*2]; continue; }
+      let l=Math.hypot(F[0]-hx,F[1]-hz)||1; F[0]=hx+(F[0]-hx)/l*D; F[1]=hz+(F[1]-hz)/l*D; l=Math.hypot(Q[0]-F[0],Q[1]-F[1])||1; Q[0]=F[0]+(Q[0]-F[0])/l*2; Q[1]=F[1]+(Q[1]-F[1])/l*2; const ux=(F[0]-Q[0])/2, uz=(F[1]-Q[1])/2, mx=(F[0]+Q[0])/2, mz=(F[1]+Q[1])/2; let side=0;
+      for(const lz of [-1.7,0,1.7]) for(const s of [-1,1]) if(colsHit(mx+uz*s*0.8+ux*lz,mz-ux*s*0.8+uz*lz,0.06)) side-=s; if(side){ hit++; const d=0.26*Math.sign(side); for(let u=Math.max(1,i-9);u<=Math.min(n-2,i-1);u++) if(I[u]){ const v=d*(0.5+0.5*Math.cos((u-(i-5))/5*Math.PI)); if(Math.abs(v)>Math.hypot(px[u],pz[u])){ px[u]=uz*v; pz[u]=-ux*v; } } } if(++q%24===0) yield; }
+    if(!hit) break; for(let i=0;i<n;i++){ x[i]+=px[i]; z[i]+=pz[i]; } soft(1); yield* clear(1.2); }
+  [x,z,n]=wagEven(x,z,n); wagSoft(x,n,1); wagSoft(z,n,1); wagRound(x,z,n,1.05); [x,z,n]=wagEven(x,z,n); I=new Uint8Array(n); for(let i=0;i<n;i++) I[i]=town(x[i],z[i])?1:0; yield;
+  // where each point of the route lies along it
+  const k=new Int32Array(route.length); let j=0; for(let i=1;i<route.length;i++){ const p=route[i], g=Math.hypot(p[0]-route[i-1][0],p[1]-route[i-1][1]), e=Math.min(n-1,j+Math.ceil(g*1.5)+6); let b=j, bd=1e18; for(let q=j;q<=e;q++){ const d=(x[q]-p[0])**2+(z[q]-p[1])**2; if(d<bd){ bd=d; b=q; } } k[i]=j=b; } k[route.length-1]=n-1;
+  return {x,z,n,I,k}; }
+// what waits to be worked out: [steps, what to do with the outcome]; true when nothing is left
+function wagJobs(ms){ const t0=performance.now(), Q=WAG.q; while(Q.length){ if(performance.now()-t0>ms) return false; const r=Q[0][0].next(); if(r.done){ const d=Q.shift()[1]; d(r.value); } } return true; }
+// the place `s` metres along it, and which way it goes there (before its start, straight back from there)
+function wagAt(L,s,o){ const n=L.n-1, g=(u,q)=>{ const v=clamp(u,0,n), i=Math.min(n-1,v|0), f=v-i; o.a=q[i]+(q[i+1]-q[i])*f; return o.a; }, ax=g(s-0.8,L.x), az=g(s-0.8,L.z), bx=g(s+0.8,L.x), bz=g(s+0.8,L.z); o.f=Math.atan2(bx-ax,bz-az); o.x=g(s,L.x); o.z=g(s,L.z); if(s<0){ o.x+=Math.sin(o.f)*s; o.z+=Math.cos(o.f)*s; } return o; }
+// every two towns near enough and the road between them, found a little a frame once all the roads lie; true when they are all known
+function wagTrips(ms){ const W=WAG; if(roadQueue.length||!roadsSmoothed||!CITIES.length) return false; const key=roads.length+'|'+CITIES.length; if(W.key!==key){ W.key=key; W.pairs=[]; W.next=[]; W.gen=null; if(GEN>=23) for(let i=0;i<CITIES.length;i++) for(let j=i+1;j<CITIES.length;j++) if(Math.hypot(CITIES[i].x-CITIES[j].x,CITIES[i].z-CITIES[j].z)<1500&&CITIES[i].anchor&&CITIES[j].anchor) W.pairs.push([i,j]); }
+  const t0=performance.now(), add=(r,a,b)=>W.next.push({a,b,route:r},{a:b,b:a,route:r.slice().reverse()}); while(W.next&&(W.gen||W.pairs.length)){ if(!W.gen){ const p=W.p=W.pairs.pop(), a=CITIES[p[0]].anchor, b=CITIES[p[1]].anchor; W.gen=byRoad23Gen(a.x,a.z,b.x,b.z,false); } const r=W.gen.next(); if(r.done){ W.gen=null; if(r.value&&r.value.length>24) add(r.value,W.p[0],W.p[1]); } if(performance.now()-t0>ms) break; }
+  if(W.next&&!W.gen&&!W.pairs.length){ if(!W.next.length) for(const r of roads) if(!r.mtn&&r.pts.length>24) add(r.pts,-1,-1); W.trips=W.next; W.next=null; const v=wagV(), near=t=>{ let b=1e9; if(player) for(let i=0;i<t.route.length;i+=12) b=Math.min(b,Math.hypot(t.route[i][0]-player.x,t.route[i][1]-player.z)); return b; }; for(const [,t] of W.trips.map(t=>[near(t),t]).sort((a,b)=>a[0]-b[0])) W.q.push([wagLineG(t.route),L=>{ t.L=L; t.v=v; }]); } return !W.next; }
+// a way as the team takes it, kept as long as no town on it has grown
+function wagLineOf(t){ const v=wagV(); if(!t.L){ t.v=v; t.L=wagLine(t.route); } else if(t.v!==v){ t.v=v; WAG.q.push([wagLineG(t.route),L=>{ t.L=L; }]); } return t.L; }
+const wagV=()=>{ let v=0; for(const c of CITIES) v+=c.houses.length; return v; };
+
+// ================= what they do =================
+// goods shared out over as many wagons as they need, no more than five
+function wagSplit(cargo,cap){ const Q=Object.keys(cargo).filter(k=>cargo[k]>0).map(k=>[k,cargo[k]]); let left=Q.reduce((a,q)=>a+q[1],0); const n=clamp(Math.ceil(left/cap),1,5), out=[]; for(let i=0;i<n;i++){ let room=Math.ceil(left/(n-i)); const c={}; while(room>0&&Q.length){ const q=Q[0], u=Math.min(room,q[1]); c[q[0]]=(c[q[0]]||0)+u; q[1]-=u; room-=u; left-=u; if(q[1]<=0) Q.shift(); } out.push(c); } return out; }
+// a train of wagons on its way, `s` metres along it: the first leads, the others follow in its track
+function wagTrain(fac,L,s,cargo,x){ x=x||{}; const loads=Array.isArray(cargo)?cargo:x.size==='cart'?[cargo]:wagSplit(cargo,14), n=loads.length, out=[], route=x.trip?x.trip.route:x.route||[]; s=Math.max(s,(n-1)*WAGN.gap+3);
+  loads.forEach((c,i)=>{ const m=spawnCaravan(fac,route,0,c,x.dest||null,Object.assign({},x,{path:L,s:s-i*WAGN.gap,escorts:0,trafficLead:i?false:x.trafficLead,follow:i?out[0]:null,gap:i*WAGN.gap})); out.push(m); });
+  for(let i=0;i<(x.escorts||0);i++) escortFor(out[i%n],(i/n)|0); return out; }
+const WAG_COAT=id=>COATS[Math.floor(gFr(id*0.618034+0.21)*COATS.length)%COATS.length];
+function spawnCaravan(fac,route,idx,cargo,dest,extra){ extra=extra||{}; const size=extra.size||'wagon', id=extra.id||mobSeq+1, coat=WAG_COAT(id), R=makeAnimal('horse',coat); R.cart=true; R.hns=true;
+  const lv=extra.lv||null, hp=Math.round((extra.hp||(size==='strong'?260:size==='cart'?60:110))*(lv?[1,1.5,2.1,3][lv[2]|0]||1:1)), L=extra.path, p=L?wagAt(L,extra.s||0,{}):(q=>({x:q[0],z:q[1],f:0}))(route[Math.min(idx,route.length-1)]);
+  const m=Object.assign({kind:'caravan',fac,x:p.x,z:p.z,y:groundAt(p.x,p.z),face:p.f,r:0.9,route,idx,cargo:cargo||{},dest,rig:R,walk:0,hurt:0,stuck:0,roll:Math.random(),think:0,size,coat,v:0},extra,{hp,maxHp:hp}); if(!L&&route.length>idx+1){ const q=route[idx+1]; m.face=Math.atan2(q[0]-p.x,q[1]-p.z); }
+  if(lv){ m.sp=1+0.2*(lv[0]|0); m.arm=[1,0.8,0.65,0.5][lv[1]|0]||1; } m.id=++mobSeq; mobs.push(m); WAG.mobs.add(m); if(fac&&facById[fac]&&!extra.pup){ wagDriver(m); for(let i=0;i<(extra.escorts||0);i++) escortFor(m,i); } return m; }
+// the driver, on the bench of the wagon (or the cart's), its feet on the board before it
+const WAG_SEAT={wagon:[1.43+0.28,1.498-0.475],strong:[1.43+0.28,1.498-0.475],cart:[0.62+0.28,1.301-0.475]};
+function wagDriver(m){ const d=m.drv=spawnUnit('villager',m.fac,m.x,m.z,'driver',{seat:m,traffic:true,pose:'sit',fsat:-1,face:m.face}); wagSeat(d,m); return d; }
+function wagSeat(d,m){ const w=m.rig.wag, S=WAG_SEAT[m.size]||WAG_SEAT.wagon; if(w&&w.on){ const g=w.g, a=g.rotation.y, p=g.rotation.x; d.x=g.position.x+Math.sin(a)*S[0]; d.z=g.position.z+Math.cos(a)*S[0]; d.lift=g.position.y+S[1]-Math.sin(p)*S[0]; d.face=a; } else { const b=(m.size==='cart'?WAGN.cart.D:WAGN.D+1)-S[0]; d.x=m.x-Math.sin(m.face)*b; d.z=m.z-Math.cos(m.face)*b; d.lift=Math.max(groundAt(d.x,d.z),deckAt(d.x,d.z))+S[1]; d.face=m.face; } d.y=d.lift; }
+// true while the driver keeps the bench; struck at, or the wagon taken, it gets down and runs
+function wagDrive(d){ const m=d.seat; if(m&&!m.dead&&!(d.hurt>0)&&!(m.fell>0)){ d.moving=false; d.threat=null; wagSeat(d,m); return true; } const a=d.face||0; d.role='patrol'; d.pose=null; d.fsat=0; delete d.lift; d.wid0=m?m.id:0; if(m){ if(m.drv===d) m.drv=null; d.seat=null; } d.x+=Math.cos(a)*1.5; d.z-=Math.sin(a)*1.5; d.y=undefined; d.y=groundAt(d.x,d.z); const h=nearestHuman(d.x,d.z); if(h.h&&h.d<20) d.threat=h.h; d.think=6; return false; }
+// what stands before it: a person in its way, or another party's wagon it has caught up with (looked for near players only)
+function wagBar(m){ const f=m.face, c=Math.cos(f), s=Math.sin(f), at=(q)=>{ const dx=q.x-m.x, dz=q.z-m.z; return [dx*c-dz*s,dx*s+dz*c]; }; for(const h of humans()){ if(h.riding&&h.riding.kind==='dragon') continue; const [x,z]=at(h); if(z>1.2&&z<4.2&&Math.abs(x)<1.15) return true; }
+  for(const q of WAG.mobs){ if(q===m||q.dead||q.follow===m||q.follow&&q.follow===m.follow) continue; const e=(q.size==='cart'?WAGN.cart.D+1.2:WAGN.D+2.75), [x,z]=at({x:q.x-Math.sin(q.face)*e,z:q.z-Math.cos(q.face)*e}); if(z>0&&z<4.5&&Math.abs(x)<1.3&&Math.cos(q.face-f)>0.2) return true; } return false; }
+const wagO={}, wagIdle=m=>{ if(!m.drv&&m.fac&&facById[m.fac]) return true; for(const q of WAG.mobs) if(q.follow===m&&!q.dead&&!q.drv&&q.fac&&facById[q.fac]) return true; return false; };
+function caravanAI(m,dt){ if(!m.path){ m.path=wagLine(m.route,m.fac); m.s=m.path.k[Math.min(m.idx,m.path.k.length-1)]; m._i=m.idx; }
+  if(m.drv&&m.drv.dead) m.drv=null; if(m.fell>0) m.fell-=dt; wagMan(m,dt); let F=m.follow; if(F&&(F.dead||F.follow)){ const N=[...WAG.mobs].filter(q=>q.follow===F&&!q.dead).sort((a,b)=>a.gap-b.gap)[0]; if(N===m||!N){ m.follow=F=null; m.gap=0; m.trafficLead=m.traffic; m.v=0; for(const q of WAG.mobs) if(q!==m&&!q.dead&&q.follow&&q.follow.dead){ q.follow=m; q.gap=Math.max(WAGN.gap,m.s-q.s); } } else { m.moving=false; return; } }
+  if(m._i!==undefined&&m.idx!==m._i){ m.s=m.path.k[Math.min(m.idx,m.path.k.length-1)]; } // (helped on along its route)
+  const L=m.path; if(F){ m.path=F.path; m.route=F.route; const s=F.s-m.gap; m.v=F.v; m.s=s; }
+  else { let v=m.escortJob?4.2:3.2*(m.sp||1); const i=clamp(Math.round(m.s+3),0,L.n-1); if(L.I[i]&&!m.escortJob) v=Math.min(v,2.1*(m.sp||1)); if(m.stop>0){ m.stop-=dt; v=0; } if(m.parked||m.fell>0||!m.escortJob&&wagIdle(m)) v=0; if(m.escortJob&&player.alive&&Math.hypot(player.x-m.x,player.z-m.z)>40) v=0;
+    if((m.look=(m.look||0)-dt)<0){ m.look=0.2; m.bar=nearestHuman(m.x,m.z).d<70&&wagBar(m); m.wait=m.bar?(m.wait||0)+0.2:0; if(m.wait>1.4&&m.drv&&nearestHuman(m.x,m.z).d<6&&!(m.said>time)){ m.said=time+0.03; say23(m.drv,'Make way!'); } } if(m.bar) v=0; m.v=v>m.v?Math.min(v,m.v+dt*1.8):Math.max(v,m.v-dt*4.5); m.s+=m.v*dt; if(m.s>=L.n-1.5&&!m.parked){ m.s=L.n-1.5; m.v=0; arriveCaravan(m); if(m.dead) return; } }
+  wagAt(m.path,m.s,wagO); m.x=wagO.x; m.z=wagO.z; if(m.ox||m.oz){ const k=Math.exp(-dt*0.8); m.ox*=k; m.oz*=k; if(Math.abs(m.ox)+Math.abs(m.oz)<0.01) m.ox=m.oz=0; m.x+=m.ox; m.z+=m.oz; } m.face=wagO.f; m.moving=m.v>0.12; m.walk+=m.v*dt; const K=m.path.k; if(m.idx>=K.length) m.idx=K.length-1; while(m.idx<K.length-1&&K[m.idx+1]<=m.s) m.idx++; while(m.idx>0&&K[m.idx]>m.s) m.idx--; m._i=m.idx;
+  if(m.parked){ m.rest=(m.rest||0)+dt; if((m.rest>38||m.nx)&&!m.stay&&m.traffic&&!m.follow){ m.rest=m.nq?37:0; if(!wagNext(m)) m.stay=true; } } }
+// there: the goods of the whole train are handed over, and it stands at the market
+function arriveCaravan(m){ if(m.dead||m.arrived) return; m.arrived=true; m.parked=true; m.v=0; m.rest=0; const T=[m]; for(const q of WAG.mobs) if(q.follow===m&&!q.dead) T.push(q); if(m.trip) return; const all={}; for(const q of T){ for(const k in q.cargo) all[k]=(all[k]||0)+q.cargo[k]; q.cargo={}; q.traffic=true; } deliverCargo(all,m.dest); for(const q of T) q.dest=null; m.stay=true; }
+// other goods taken on, and away to the next town, if a way leads on from here without turning about
+const WAG_GOODS={cart:['grain','wood','fiber','berries','bread','clay','mushrooms'],wagon:['planks','iron','bricks','flour','stone','coal','steel','grain','wood']};
+function wagLoad(n){ const L=WAG_GOODS.wagon, c={}; let left=n; while(left>0){ const k=L[(Math.random()*L.length)|0], u=Math.min(left,8+((Math.random()*7)|0)); c[k]=(c[k]||0)+u; left-=u; } return c; }
+function wagNext(m){ const t=m.trip, T=WAG.trips; if(m.nx) return wagGo(m); if(m.nq) return true; if(!t||!(t.b>=0)||!T) return false; const L=m.path, n=L.n-1, a=Math.atan2(L.x[n]-L.x[Math.max(0,n-7)],L.z[n]-L.z[Math.max(0,n-7)]), C=T.filter(q=>q.a===t.b&&q.b!==t.a&&!wagFull(q.b)&&(r=>{ const j=Math.min(r.length-1,3), d=Math.atan2(r[j][0]-r[0][0],r[j][1]-r[0][1])-a; return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))<1.7; })(q.route)); if(!C.length) return false;
+  const q=C[(Math.random()*C.length)|0], R=m.route.slice(-18).concat(q.route.slice(1)); m.nq=true; WAG.q.push([wagLineG(R,m.fac),N=>{ m.nx={N,R,q}; }]); return true; }
+function wagGo(m){ const {N,R,q}=m.nx; m.nx=null; m.nq=false; let b=0, bd=1e18; for(let i=0;i<Math.min(N.n,120);i++){ const d=(N.x[i]-m.x)**2+(N.z[i]-m.z)**2; if(d<bd){ bd=d; b=i; } }
+  const W=[m]; for(const f of WAG.mobs) if(f.follow===m&&!f.dead) W.push(f); if(b<(W.length-1)*WAGN.gap) return false; const load=wagSplit(wagLoad(W.length*11),11); W.forEach((f,i)=>{ const s=b-(f.gap||0), p=wagAt(N,s,{}); f.ox=f.x-p.x; f.oz=f.z-p.z; f.path=N; f.route=R; f.trip=q; f.s=s; f.idx=0; f._i=0; f.arrived=f.parked=false; if(m.size!=='strong') f.cargo=load[i]||{}; }); return true; }
+const wagFull=c=>{ let n=0; for(const m of WAG.mobs) if(!m.dead&&!m.follow&&m.trip&&m.trip.b===c) n++; return n>1; };
+
+// ---- goods sent by one realm to another, or by you: found a way by road and set out as a train ----
+function* wagWay(a,b){ if(GEN>=23){ let p=yield* byRoad23Gen(a[0],a[1],b[0],b[1],false); if(p) return p; p=yield* byRoad23Gen(b[0],b[1],a[0],a[1],false); if(p) return p.reverse(); p=yield* byRoad23Gen(a[0],a[1],b[0],b[1],true); if(p) return p; } return yield* astarGen(a[0],a[1],b[0],b[1],'caravan',45000,undefined,new Map()); }
+const wagAt0=t=>t.city&&t.city.anchor?[t.city.anchor.x,t.city.anchor.z]:[t.x,t.z], wagSum=c=>{ let n=0; for(const k in c) n+=c[k]; return n; };
+// your own caravans' levels: how fast, how well armoured, how strong (bought where a town keeps its horses and carts)
+const wagLv=()=>[kit('wgspeed'),kit('wgarm'),kit('wgstr')], wagCards=()=>['wgspeed','wgarm','wgstr'].flatMap(k=>kitCards(k)), wagLvOk=l=>Array.isArray(l)?[0,1,2].map(i=>clamp(l[i]|0,0,3)):null;
+function sendCaravan(fac,from,to,cargo,dest,lv){ let n=caravanQueue.length+(WAG.out||0); for(const m of WAG.mobs) if(!m.dead&&!m.traffic&&!m.follow&&!m.parked) n++; if(n>=12){ deliverCargo(cargo,dest); return; } caravanQueue.push({fac,from:wagAt0(from),to:wagAt0(to),cargo,dest,lv}); }
+function processCaravans(ms){ const t0=performance.now(); if(!wagTrips(ms)||!wagJobs(ms)) return;
+  while(caravanQueue.length&&performance.now()-t0<ms){ const j=caravanQueue[0]; if(!j.pts){ if(!j.gen){ j.key=j.from.map(Math.round)+'>'+j.to.map(Math.round); if(routeCache.has(j.key)) j.pts=routeCache.get(j.key)||[]; else j.gen=wagWay(j.from,j.to); }
+      while(j.gen){ const r=j.gen.next(); if(r.done){ j.gen=null; j.pts=r.value||[]; if(routeCache.size>200) routeCache.clear(); routeCache.set(j.key,j.pts); break; } if(performance.now()-t0>ms) return; } }
+    caravanQueue.shift(); if(j.pts.length<2||!facById[j.fac]){ deliverCargo(j.cargo,j.dest); continue; } WAG.out=(WAG.out||0)+1; WAG.q.push([wagLineG(j.pts,j.fac),L=>{ WAG.out--; wagTrain(j.fac,L,0,j.cargo,{route:j.pts,dest:j.dest||null,escorts:2+Math.min(3,Math.floor(wagSum(j.cargo)/28)),lv:j.lv||null}); },j]); } }
+// kept in a save: a party's leader with the goods of the whole train, and what waits to set out
+function wagAll(m){ const c=Object.assign({},m.cargo); for(const q of WAG.mobs) if(q.follow===m&&!q.dead) for(const k in q.cargo) c[k]=(c[k]||0)+q.cargo[k]; return c; }
+function wagSave(){ const o=[]; for(const m of WAG.mobs) if(!m.dead&&!m.pup&&!m.traffic&&!m.follow&&!m.arrived&&!m.escortJob&&m.fac) o.push({f:m.fac,r:m.route.slice(m.idx).flat().map(v=>Math.round(v)),c:wagAll(m),d:m.dest||undefined,l:m.lv||undefined}); for(const j of caravanQueue.concat(WAG.q.filter(q=>q[2]).map(q=>q[2]))) o.push({f:j.fac,r:j.pts?j.pts.flat().map(v=>Math.round(v)):undefined,q:j.from?[j.from,j.to]:undefined,c:j.cargo,d:j.dest||undefined,l:j.lv||undefined}); return o.length?o:undefined; }
+function wagLoadAll(L){ for(const w of L||[]) if(w&&w.c&&(w.q||w.r&&w.r.length>=4)) caravanQueue.push({fac:w.f,from:w.q&&w.q[0],to:w.q&&w.q[1],pts:w.r&&w.r.length>=4?w.r.reduce((a,v,i)=>(i%2?a[a.length-1].push(v):a.push([v]),a),[]):undefined,cargo:w.c,dest:w.d||null,lv:w.l||null}); }
+
+// ================= who is on the roads =================
+// where on its way a party is when it comes near: out of anyone's sight, and more often than not on its way toward you
+function wagSeen(x,z){ const f=camFwd(), dx=x-player.x, dz=z-player.z, d=Math.hypot(dx,dz)||1; if((dx*f.x+dz*f.z)/d<0.25) return false; const y0=player.y+2, y1=groundAt(x,z)+1.5; for(let i=1;i<9;i++){ const k=i/9; if(groundAt(player.x+dx*k,player.z+dz*k)>y0+(y1-y0)*k+0.3) return false; } return true; }
+function wagStart(t,h,tail){ const R=t.route, H=humans(), C=[], q=Math.ceil(tail/4), far=(x,z,r)=>H.every(p=>Math.hypot(p.x-x,p.z-z)>r); for(let i=3+q;i<R.length-14;i+=3){ const x=R[i][0], z=R[i][1], d=Math.hypot(x-h.x,z-h.z); if(d<114||d>262||!far(x,z,114)||q&&!far(R[i-q][0],R[i-q][1],108)) continue; if(h===player&&d<205&&wagSeen(x,z)) continue; let b=d; for(let j=i+6;j<Math.min(R.length,i+90);j+=5) b=Math.min(b,Math.hypot(R[j][0]-h.x,R[j][1]-h.z)); C.push([i,b<d*0.6]); } const G=C.filter(c=>c[1]), L=G.length&&Math.random()<0.8?G:C; return L.length?L[(Math.random()*L.length)|0][0]:-1; }
+function spawnTraffic(h){ const T=WAG.trips; if(!T||!T.length) return; const roll=Math.random(), strong=roll<0.045, foot=!strong&&roll<0.44, cart=!strong&&!foot&&roll<0.62, pick=a=>a[(Math.random()*a.length)|0], n=strong?2:cart||foot?1:pick([1,1,1,2,2,2,3,3,4]);
+  for(let q=0;q<14;q++){ const t=pick(T); if(!foot&&(!t.L||wagFull(t.b))) continue; const i=wagStart(t,h,(n-1)*WAGN.gap); if(i<0) continue; const p=t.route[i], fac=trafficFac(p[0],p[1]); if(!fac) continue;
+    if(foot){ const k=2+((Math.random()*2)|0), r=t.route.slice(i); let lead=null; for(let j=0;j<k;j++){ const v=spawnUnit('villager',fac,p[0]+(j-1)*0.9,p[1]+rand(-0.6,0.6),'traveler',{route:r,idx:0,traffic:true,trafficLead:j===0,lane:2.9+(j-(k-1)/2)*1.05,pack:true}); if(!j) lead=v; } if(Math.random()<0.6) escortFor(lead,0); return; }
+    const L=wagLineOf(t), x={traffic:true,trafficLead:true,trip:t,size:strong?'strong':cart?'cart':'wagon'};
+    if(strong){ wagTrain(fac,L,L.k[i],[{gold:4+((Math.random()*8)|0),silver:8+((Math.random()*14)|0),coins:20+((Math.random()*40)|0)},{silver:6+((Math.random()*10)|0),steel:4}],Object.assign(x,{escorts:11})); if(Math.hypot(p[0]-player.x,p[1]-player.z)<270&&!net.active) note('💰 Treasure convoy of '+facById[fac].name+' nearby · heavily guarded',facById[fac].color); return; }
+    wagTrain(fac,L,L.k[i],cart?{[pick(WAG_GOODS.cart)]:2+((Math.random()*4)|0)}:wagLoad(n*(8+((Math.random()*6)|0))),Object.assign(x,{escorts:cart?1+((Math.random()*2)|0):1+n+((Math.random()*2)|0)})); return; } }
+const TRAF={max:9,r:320};
+function trafficTick(){
+  if(net.guest()||!roads.length) return; const hs=humans(); if(!hs.length) return;
+  for(const m of mobs){ if(!m.traffic||m.dead||m.kg||m.role==='garrison'||m.role==='army'||m.myTroop||m.troop||m.role==='driver') continue; const d=nearestHuman(m.x,m.z).d; if(d>300||m.kind==='caravan'&&!m.follow&&m.parked&&m.stay&&d>125) wagGone(m); }
+  const leaders=mobs.filter(m=>m.trafficLead&&!m.dead&&!m.parked);
+  for(const h of hs) if(leaders.filter(m=>Math.abs(m.x-h.x)+Math.abs(m.z-h.z)<TRAF.r).length<TRAF.max&&Math.random()<0.85) spawnTraffic(h);
 }
-function processCaravans(budgetMs){
-  const t0=performance.now();
-  while(caravanQueue.length&&performance.now()-t0<budgetMs){
-    const j=caravanQueue.shift();
-    // remember routes (and dead ends) between places so the search runs once
-    const rk=Math.round(j.from[0])+','+Math.round(j.from[1])+'>'+Math.round(j.to[0])+','+Math.round(j.to[1]);
-    let pts=routeCache.get(rk);
-    if(pts===undefined){ pts=astar(j.from[0],j.from[1],j.to[0],j.to[1],'caravan',45000); routeCache.set(rk,pts); if(routeCache.size>200) routeCache.clear(); }
-    if(!pts||pts.length<2){ deliverCargo(j.cargo,j.dest); continue; }
-    spawnCaravan(j.fac,pts,0,j.cargo,j.dest,{escorts:2});
-  }
-}
-function spawnCaravan(fac,route,idx,cargo,dest,extra){
-  const size=(extra&&extra.size)||'wagon', small=size==='cart', strong=size==='strong';
-  const R=makeAnimal('horse',small?'#8a8580':strong?COATS[2]:COATS[1]), cart=new THREE.Group(); cart.position.set(0,0,small?-2.1:-2.6); R.inner.add(cart); R.cart=cart;
-  if(small) cart.scale.setScalar(0.78);
-  addMesh(cart,G.box,strong?matOf('#4a3a2c'):plankMat,0,0.75,0,1.4,0.6,2.1);
-  if(strong) for(const z of [-0.8,0,0.8]) addMesh(cart,G.box,matOf('#3a3a40'),0,0.78,z,1.46,0.66,0.1);
-  addMesh(cart,G.pole,woodMat,0,0.75,1.7,1.3,1.6,1.3).rotation.x=Math.PI/2;
-  R.wheels=[];
-  for(const [x,z] of [[0.8,0.6],[-0.8,0.6],[0.8,-0.6],[-0.8,-0.6]]){ const w=addMesh(cart,G.cyl8,woodMat,x,0.44,z,0.44,0.12,0.44); w.rotation.z=Math.PI/2; R.wheels.push(w); }
-  if(strong){
-    // iron-bound strongboxes under a canvas tilt
-    for(const [x,z] of [[-0.35,-0.5],[0.35,-0.5],[0,0.45]]){ addMesh(cart,G.box,matOf('#5a3a24'),x,1.3,z,0.6,0.5,0.7); addMesh(cart,G.box,matOf('#e2b33a'),x,1.3,z,0.64,0.08,0.74); }
-    for(const z of [-0.9,0,0.9]){ const h=addMesh(cart,G.cyl8,matOf('#d9cfb0'),0,1.55,z,0.75,0.08,0.75); h.rotation.x=Math.PI/2; h.scale.set(0.75,0.1,0.75); }
-    addMesh(cart,G.box,matOf('#d9cfb0'),0,2.25,0,1.3,0.06,2.0);
-  } else {
-    let k=0; for(const r in cargo){ const c=CARGO_COL[r]||'#9a7b52'; for(let n=0;n<2;n++){ addMesh(cart,G.box,matOf(c),-0.35+(k%2)*0.7,1.25+Math.floor(k/2)*0.4,-0.5+n*0.9,0.55,0.38,0.6); } k++; }
-  }
-  const f=facById[fac]; if(f){ const fl=addMesh(cart,G.flag,matOf(f.color),0.55,2.3,-0.9,0.55,0.42,1); fl.material.side=THREE.DoubleSide; addMesh(cart,G.pole,woodMat,0.55,1.7,-0.9,1,1.4,1); }
-  if(small) R.g.scale.setScalar(0.82);
-  const p=route[Math.min(idx,route.length-1)];
-  const m=Object.assign({kind:'caravan',fac,x:p[0],z:p[1],y:groundAt(p[0],p[1]),face:0,hp:strong?260:small?50:90,maxHp:strong?260:small?50:90,r:0.9,route,idx,cargo,dest,rig:R,walk:0,hurt:0,stuck:0,roll:Math.random(),think:0},extra||{});
-  if(route.length>idx+1){ const q=route[idx+1]; m.face=Math.atan2(q[0]-p[0],q[1]-p[1]); }
-  m.id=++mobSeq; mobs.push(m);
-  // a caravan never travels alone
-  const n=extra&&extra.escorts!==undefined?extra.escorts:0;
-  if(fac&&facById[fac]) for(let i=0;i<n;i++) escortFor(m,i);
-  return m;
-}
-const ESC_SLOTS=[[-1.9,1.2],[1.9,1.2],[-1.9,-3.2],[1.9,-3.2],[0,3.4],[0,-5],[-2.7,-1],[2.7,-1],[-1.4,-6.2],[1.4,-6.2]];
+// gone, out of everyone's sight: a party's leader takes its train, drivers and guards with it
+function wagGone(m){ m.dead=true; scene.remove(m.rig.g); if(m.kind!=='caravan') return; for(const q of mobs) if(!q.dead&&(q.follow===m||q.seat===m||q.role==='escort'&&q.escort===m)) wagGone(q); }
+
+// ================= attacked and robbed =================
+// a blow on a wagon stops its whole train; the drivers get down and run, and come back when those who struck are away
+function wagHit(m){ if(m.escortJob) return; const F=m.follow||m; for(const q of WAG.mobs) if(!q.dead&&(q===F||q.follow===F)) q.fell=Math.max(q.fell||0,q===m?14:11); }
+// left without a driver a train waits; its own driver walks back from a little way off, another comes only when nobody sees
+function wagMan(m,dt){ if(m.drv||m.escortJob||!m.fac||!facById[m.fac]) return; m.man=(m.man||0)-dt; if(m.man>0||m.fell>0) return; m.man=1.2; if(nearestHuman(m.x,m.z).d<48) return; for(const q of mobs) if(q.wid0===m.id&&q.dead!==true){ q.dead=true; scene.remove(q.rig.g); } wagDriver(m); }
+// robbed: its horses break loose, the wagon stands where it was
+function wagRob(m){ if(m.drv&&!m.drv.dead) wagDrive(m.drv); if(net.guest()) return; const a=m.face||0, n=m.size==='cart'?1:2, sd=m.id||0; for(let i=0;i<n;i++){ const s=n<2?0:i?-WAGN.T:WAGN.T, h=spawnAnimal('horse',m.x+Math.cos(a)*s,m.z-Math.sin(a)*s,{coat:m.coat,hn:wagHn(m,i),face:a}); if(h){ h.flee=9; h.calm=0; } } }
+const wagHn=(m,i)=>Math.floor(gFr((m.id||0)*0.618034+i*0.37)*65535);
+
+// ================= drawn: on its own wheels, in the track its horses left =================
+const wagLow=(x,z)=>Math.max(groundAt(x,z),deckAt(x,z)), wagGrp=()=>{ const g=new THREE.Group(); g.rotation.order='YXZ'; g.visible=false; scene.add(g); return g; };
+function wagNew(m){ const c=m.size==='cart', w=m.rig.wag={m,cart:c,bare:c||wgBare(m.cargo),on:false,i:0,g:wagGrp(),fg:c?null:wagGrp(),F:null,R:null,turn:[0,0],parts:[],load:[],lc:null,mov:null,H:[]}; WAG.list.add(w); return w; }
+// its shapes, one a frame while the frame has room: shown when all of them are there
+function wagMake(w){ if(!appearOk()) return; const t=performance.now(), m=w.m, F=m.fac&&facById[m.fac], col=F?F.color:'#8a7d6a', K=WAGN.cart, put=(g,p,y,z)=>{ const q=new THREE.Mesh(g,vcMat); q.castShadow=q.receiveShadow=true; q.position.set(0,y||0,z||0); p.add(q); w.parts.push(q); return q; };
+  const L=w.cart?[()=>put(wgBody('cart',col),w.g),()=>w.wr=put(wgPair(K.r/0.55,K.tr),w.g,K.r),()=>w.reins=put(wgReins(true),w.g)]:[()=>put(wgBody(m.size,col,w.bare,m.lv?m.lv[1]|0:m.pl|0),w.g),()=>put(wgFore(),w.fg),()=>w.wf=put(wgPair(WAGN.rf/0.55,WAGN.tr),w.fg,WAGN.rf),()=>w.wr=put(wgPair(1,WAGN.tr),w.g,WAGN.rr,-WAGN.ax),()=>w.reins=put(wgReins(false),w.fg)];
+  L[w.i++](); w.on=w.i>=L.length; appearMade(t); }
+// what lies in it: the game's own sacks, casks and crates, a kind in one draw; boards, logs and stones one shape
+function wagFill(w){ const m=w.m; if(w.lc===m.cargo||!appearOk()) return; const t=performance.now(); w.lc=m.cargo; for(const q of w.load){ w.g.remove(q); q.isInstancedMesh?q.dispose():q.geometry.dispose(); } w.load=[]; if(m.size==='strong'||m.dead){ appearMade(t); return; } const {P,O}=wgPieces(m.size,m.cargo), K=new Map(); for(const p of P){ if(!K.has(p[0])) K.set(p[0],[]); K.get(p[0]).push(p); }
+  for(const [k,L] of K){ const q=new THREE.InstancedMesh(furnGeo(k),FURN.mat,L.length), c=new Float32Array(L.length*3); L.forEach((p,i)=>{ q.setMatrixAt(i,MX(p[1],p[2],p[3],p[5][0],p[5][1],p[5][2],0,p[4],0)); FURN.c.set(p[6]||'#ffffff'); c[i*3]=FURN.c.r+2; c[i*3+1]=FURN.c.g+2; c[i*3+2]=FURN.c.b+2; }); q.instanceColor=new THREE.InstancedBufferAttribute(c,3); q.frustumCulled=false; q.castShadow=q.receiveShadow=true; q.top=Math.max(...L.map(p=>p[2]+(FSZ[k]?FSZ[k][1]:0.35)*p[5][1])); w.g.add(q); w.load.push(q); }
+  if(O.length){ const g=mergeIdx(wgOpen(O,m.size)); g.computeBoundingBox(); g.computeBoundingSphere(); const q=new THREE.Mesh(g,vcMat); q.castShadow=q.receiveShadow=true; q.top=g.boundingBox.max.y; w.g.add(q); w.load.push(q); } w.mov=null; appearMade(t); }
+// a wagon of the page's own, once a frame: its axles follow the team, every wheel on the ground under it; then its horses and whoever drives
+function wagPose(m,dt){ const R=m.rig, w=R.wag||wagNew(m), c=w.cart, D=c?WAGN.cart.D:WAGN.D, tr=c?WAGN.cart.tr:WAGN.tr, hx=m.x, hz=m.z, d=Math.hypot(hx-camera.position.x,hz-camera.position.z), a=m.faceS=angLerp(m.faceS===undefined?m.face:m.faceS,m.face,Math.min(1,dt*9)), see=d<420;
+  let F=w.F, Q=w.R; if(!F||Math.hypot(hx-F[0],hz-F[1])>D+3||Math.hypot(hx-F[0],hz-F[1])<0.3){ F=w.F=[hx-Math.sin(m.face)*D,hz-Math.cos(m.face)*D]; Q=w.R=c?F:[F[0]-Math.sin(m.face)*2*WAGN.ax,F[1]-Math.cos(m.face)*2*WAGN.ax]; }
+  { const x=F[0], z=F[1], l=Math.hypot(x-hx,z-hz); F[0]=hx+(x-hx)/l*D; F[1]=hz+(z-hz)/l*D; const ux=(hx-F[0])/D, uz=(hz-F[1])/D; w.turn[c?1:0]+=((F[0]-x)*ux+(F[1]-z)*uz)/(c?WAGN.cart.r:WAGN.rf); if(!c){ const X=Q[0], Z=Q[1], L=Math.hypot(X-F[0],Z-F[1])||1, B=2*WAGN.ax; Q[0]=F[0]+(X-F[0])/L*B; Q[1]=F[1]+(Z-F[1])/L*B; w.turn[1]+=((Q[0]-X)*(F[0]-Q[0])+(Q[1]-Z)*(F[1]-Q[1]))/B/WAGN.rr; } }
+  if(!w.on){ if(see) wagMake(w); } else if(d<150) wagFill(w);
+  const on=w.on&&see; w.g.visible=on; if(w.fg) w.fg.visible=on;
+  if(on){ const af=Math.atan2(hx-F[0],hz-F[1]), pair=(p,y)=>{ const cx=Math.cos(y)*tr, sz=Math.sin(y)*tr; if(d>170){ const h=wagLow(p[0],p[1]); return [h,0]; } const l=wagLow(p[0]+cx,p[1]-sz), r=wagLow(p[0]-cx,p[1]+sz); return [(l+r)/2,Math.asin(clamp((l-r)/(2*tr),-0.5,0.5))]; }, f=pair(F,af), hh=wagLow(hx,hz), pf=-Math.asin(clamp((hh-f[0])/D,-0.6,0.6));
+    if(c){ w.g.position.set(F[0],f[0],F[1]); w.g.rotation.set(pf,af,f[1]); } else { const ab=Math.atan2(F[0]-Q[0],F[1]-Q[1]), r=pair(Q,ab); w.g.position.set((F[0]+Q[0])/2,(f[0]+r[0])/2,(F[1]+Q[1])/2); w.g.rotation.set(-Math.asin(clamp((f[0]-r[0])/(2*WAGN.ax),-0.6,0.6)),ab,r[1]); w.fg.position.set(F[0],f[0],F[1]); w.fg.rotation.set(pf,af,f[1]); w.wf.rotation.x=w.turn[0]; }
+    w.wr.rotation.x=w.turn[1]; wagLook(w,d,!!m.moving); }
+  // the team: two abreast, a pair of one coat; before a cart one
+  const n=c?1:2, y0=m.y; for(let i=0;i<n;i++){ let h=w.H[i]; if(!h){ if(i&&(!see||!appearOk())) continue; const t=performance.now(), r=i?makeAnimal('horse',m.coat):R; r.cart=r.hns=true; h=w.H[i]={R:r,m:{kind:'horse',id:(m.id||0)*2+i,coat:m.coat,hn:wagHn(m,i),hurt:0,swing:0,stuck:0,roll:0}}; if(i) appearMade(t); } const r=h.R, q=h.m, s=n<2?0:i?-WAGN.T:WAGN.T; q.x=hx+Math.cos(a)*s; q.z=hz-Math.sin(a)*s; q.face=q.faceS=a; q.y=see?wagLow(q.x,q.z):y0; q.moving=!!m.moving; q.walk=(m.walk||0)+i*0.31; r.g.visible=see; r.g.position.set(q.x,q.y,q.z); r.g.rotation.y=a; if(!see) continue; r.mov=q.moving; if(!beastStep(r,q,dt)) animAnimal(r,q,dt); horseDress(r,q); }
+  if(m.pup) wagPup(m,dt); if(m.drv&&m.drv.seat===m) wagSeat(m.drv,m); }
+function wagLook(w,d,mov){ const far=d>130, rein=!far&&!!(w.m.drv&&w.m.drv.seat===w.m&&w.m.drv.pose==='sit'); w.reins.visible=rein; for(const q of w.load) q.visible=!far&&!w.left; if(w.mov!==mov){ w.mov=mov; for(const q of w.parts) q.material=mov?vcMov:vcMat; for(const q of w.load) q.material=q.isInstancedMesh?mov?furnMov():FURN.mat:mov?vcMov:vcMat; } }
+// a friend's page: who sits up there is told only as somebody sitting so high; the one nearest the bench is its driver
+function wagPup(m,dt){ const d=m.drv; if(d){ if(d.dead||!d.fsat){ d.seat=null; m.drv=null; } return; } m.man=(m.man||0)-dt; if(m.man>0) return; m.man=0.4; const S=WAG_SEAT[m.size]||WAG_SEAT.wagon, b=(m.size==='cart'?WAGN.cart.D:WAGN.D+1)-S[0], x=m.x-Math.sin(m.face)*b, z=m.z-Math.cos(m.face)*b; for(const q of mobs) if(q.kind==='villager'&&q.pup&&q.fsat&&!q.seat&&!q.dead&&Math.hypot(q.x-x,q.z-z)<2.2){ q.seat=m; m.drv=q; break; } }
+// after everyone is placed: wagons whose people are gone go too; a robbed one stands a while, till nobody is by
+function wagsTick(dt){ const L=WAG.near; L.length=0; for(const m of WAG.mobs) if(m.dead) WAG.mobs.delete(m); for(const w of WAG.list){ const m=w.m; if(m.dead||!mobs.includes(m)){ if(!w.left){ if(m.killed&&w.on&&running){ w.left=true; w.t=0; m.moving=false; wagLook(w,0,false); const h=w.H[1]; if(h) scene.remove(h.R.g); } else { wagDrop(w); continue; } } else { w.t+=dt; const h=nearestHuman(w.g.position.x,w.g.position.z).d; if(h>160||w.t>110&&h>70){ wagDrop(w); continue; } } }
+    const p=w.g.position; if(w.on&&player&&Math.abs(p.x-player.x)+Math.abs(p.z-player.z)<120) L.push(w); } }
+function wagDrop(w){ WAG.list.delete(w); scene.remove(w.g); if(w.fg) scene.remove(w.fg); for(const q of w.load) q.isInstancedMesh?q.dispose():q.geometry.dispose(); const h=w.H[1]; if(h) scene.remove(h.R.g); if(w.m.drv&&w.m.drv.seat===w.m&&w.m.dead) w.m.drv.seat=null; w.m.rig.wag=null; }
+function wagsClear(){ for(const w of [...WAG.list]) wagDrop(w); WAG.mobs.clear(); WAG.near.length=0; WAG.q=[]; WAG.out=0; WAG.trips=null; WAG.key=''; WAG.pairs=[]; WAG.gen=null; WAG.next=null; }
+// where each wheel touches the ground
+function wagFeet(w){ const o=[]; for(const [q,r] of w.cart?[[w.wr,WAGN.cart.r]]:[[w.wf,WAGN.rf],[w.wr,WAGN.rr]]){ const g=q.parent; g.updateMatrixWorld(true); const tr=w.cart?WAGN.cart.tr:WAGN.tr; for(const s of [-1,1]){ const v=new THREE.Vector3(s*tr,q.position.y-r,q.position.z).applyMatrix4(g.matrixWorld); o.push([v.x,v.y,v.z]); } } return o; }
+
+// ================= it holds you =================
+// round the bed, and round the horses before it: whoever stands in it is put out at the nearest side; from above one stands on it
+const WHOLD={wagon:[0.80,-1.82,1.72],strong:[0.80,-1.82,1.72],cart:[0.78,-1.22,1.14]};
+function wagBox(e,x,z,a,hx,z0,z1,top){ const c=Math.cos(a), s=Math.sin(a), dx=e.x-x, dz=e.z-z, r=e.r||0.42; let lx=dx*c-dz*s, lz=dx*s+dz*c; if(Math.abs(lx)>=hx+r||lz<=z0-r||lz>=z1+r) return; if(e.y!==undefined&&top!==undefined&&e.y>=top-0.35){ if(Math.abs(lx)<hx+0.1&&lz>z0-0.1&&lz<z1+0.1) e.standTop=Math.max(e.standTop,top); return; }
+  const L=[lx+hx+r,hx+r-lx,lz-z0+r,z1+r-lz], m=Math.min(...L); if(m===L[0]) lx=-hx-r; else if(m===L[1]) lx=hx+r; else if(m===L[2]) lz=z0-r; else lz=z1+r; e.x=x+lx*c+lz*s; e.z=z-lx*s+lz*c; }
+function wagHold(e){ for(const w of WAG.near){ const g=w.g.position, dx=e.x-g.x, dz=e.z-g.z; if(dx*dx+dz*dz>49||e.y!==undefined&&Math.abs(e.y-g.y)>4) continue; if(e.seat===w.m) return; const B=WHOLD[w.m.size]||WHOLD.wagon; wagBox(e,g.x,g.z,w.g.rotation.y,B[0],B[1],B[2],g.y+(w.m.size==='wagon'&&!w.bare?2.3:w.m.size==='strong'?2.2:1.42)); if(!w.left) wagBox(e,w.m.x,w.m.z,w.m.faceS||0,w.cart?0.42:0.92,-1.0,1.35); } }
+// the nearest place of a wagon to somebody: for a blow
+function wagNear(m,x,z){ const w=m.rig.wag; if(!w||!w.on) return [m.x,m.z]; const g=w.g.position, a=w.g.rotation.y, B=WHOLD[m.size]||WHOLD.wagon, c=Math.cos(a), s=Math.sin(a), dx=x-g.x, dz=z-g.z, lx=clamp(dx*c-dz*s,-B[0],B[0]), lz=clamp(dx*s+dz*c,B[1],B[2]), X=g.x+lx*c+lz*s, Z=g.z-lx*s+lz*c; return Math.hypot(X-x,Z-z)<Math.hypot(m.x-x,m.z-z)?[X,Z]:[m.x,m.z]; }
+// what a blow on it looks like: at the board that is struck
+function wagStrike(m,p,S,done){ if(S.heavy||S.crit){ nudge(S.crit&&S.heavy?0.16:0.11,0.075); sfx('crit'); } else nudge(0.045,0.035); sfx('chop',0.7); flyBits(p[0],m.y+1.15,p[1],m.size==='strong'?'#6a5238':'#8f795c',S.heavy||S.crit?9:5); if(done>0) popNum(p[0],m.y+1.9,p[1],Math.max(1,Math.round(done)),S.crit?'crit':S.heavy?'heavy':''); if(!m.dead) HPB.set(m,performance.now()); }
+
+const ESC_SLOTS=[[-1.05,4.1],[1.9,-3.4],[-1.9,-3.4],[1.05,4.1],[-1.0,-6.7],[1.0,-6.7],[-1.95,-0.3],[1.95,-0.3],[-1.95,-5.3],[1.95,-5.3]];
 function escortFor(L,i){
   const sl=ESC_SLOTS[i%ESC_SLOTS.length], a=L.face||0, p=rotL(L.x,L.z,a,sl[0],sl[1]);
   return spawnUnit('soldier',L.fac,p[0],p[1],'escort',{escort:L,slot:i,traffic:true,elite:L.size==='strong'&&i<4});
@@ -23572,62 +23812,13 @@ function escortFor(L,i){
 // townsfolk, peddlers and merchants travel the roads between the kingdoms, each party with guards watching over it;
 // now and then a treasure convoy goes by under heavy escort
 let trafficT=3;
-function trafficTick(){
-  if(net.guest()||!roads.length) return;
-  const hs=humans(); if(!hs.length) return;
-  for(const m of mobs){ if(!m.traffic||m.dead||m.kg||m.role==="garrison"||m.role==="army"||m.myTroop||m.troop) continue; if(nearestHuman(m.x,m.z).d>300){ m.dead=true; scene.remove(m.rig.g); } }
-  const leaders=mobs.filter(m=>m.trafficLead&&!m.dead);
-  for(const h of hs){
-    const near=leaders.filter(m=>Math.abs(m.x-h.x)+Math.abs(m.z-h.z)<320).length;
-    if(near<9&&Math.random()<0.85) spawnTraffic(h);
-  }
-}
 // whose road this is: the nearest kingdom with a fire within reach
 function trafficFac(x,z){ let best=null,bd=900; for(const t of towers){ if(!t.fac||t.r<=0) continue; const F=facById[t.fac]; if(!F||F.fallen||isFounded(F)) continue; const d=Math.hypot(t.x-x,t.z-z); if(d<bd){bd=d;best=t.fac;} } return best; }
-function spawnTraffic(h){
-  for(let tries=0;tries<10;tries++){
-    const r=roads[(Math.random()*roads.length)|0]; if(!r||r.mtn||r.pts.length<6) continue;
-    const k=(Math.random()*r.pts.length)|0, p=r.pts[k], d=Math.hypot(p[0]-h.x,p[1]-h.z);
-    if(d<35||d>170) continue;
-    const route=Math.random()<0.5?r.pts.slice(k):r.pts.slice(0,k+1).reverse();
-    if(route.length<6) continue;
-    const fac=trafficFac(p[0],p[1]); if(!fac) continue;
-    const roll=Math.random(), pick=a=>a[(Math.random()*a.length)|0];
-    if(roll<0.08){
-      // the treasure convoy: strongboxes of gold and silver, and a wall of guards round them
-      const lead=spawnCaravan(fac,route,0,{gold:4+((Math.random()*8)|0),silver:8+((Math.random()*14)|0),coins:20+((Math.random()*40)|0)},null,{traffic:true,trafficLead:true,size:'strong',escorts:8});
-      if(route.length>4){ const tail=spawnCaravan(fac,route,0,{silver:6+((Math.random()*10)|0),steel:4},null,{traffic:true,size:'strong',escorts:0,follow:lead}); tail.x-=Math.sin(lead.face)*7; tail.z-=Math.cos(lead.face)*7; for(let i=0;i<3;i++) escortFor(tail,i+5); }
-      if(Math.hypot(p[0]-player.x,p[1]-player.z)<200&&!net.active) note('💰 Treasure convoy of '+facById[fac].name+' nearby · heavily guarded',facById[fac].color);
-      return;
-    }
-    if(roll<0.5){
-      // travellers on foot, with a guard now and then
-      const n=2+((Math.random()*2)|0); let lead=null;
-      for(let i=0;i<n;i++){ const v=spawnUnit('villager',fac,p[0]+(i-1)*0.9,p[1]+rand(-0.6,0.6),'traveler',{route,idx:0,traffic:true,trafficLead:i===0,lane:(i-(n-1)/2)*1.1,pack:true}); if(i===0) lead=v; }
-      if(Math.random()<0.6) escortFor(lead,0);
-      return;
-    }
-    // a peddler's cart (a guard or two) or a merchant's wagon (two or three)
-    const cart=roll<0.72, goods=cart?['grain','wood','fiber','berries','bread','clay','mushrooms']:['planks','iron','bricks','flour','stone','coal','steel'];
-    const cargo={}; cargo[pick(goods)]=cart?2+((Math.random()*4)|0):5+((Math.random()*8)|0); if(!cart&&Math.random()<0.5) cargo[pick(goods)]=(cargo[pick(goods)]||0)+3;
-    spawnCaravan(fac,route,0,cargo,null,{traffic:true,trafficLead:true,size:cart?'cart':'wagon',escorts:cart?1+((Math.random()*2)|0):2+((Math.random()*2)|0)});
-    return;
-  }
-}
-function caravanAI(m,dt){
-  // a cart you are escorting waits for you if you fall behind
-  if(m.escortJob&&player.alive&&Math.hypot(player.x-m.x,player.z-m.z)>40){ m.moving=false; return; }
-  const p=m.route[m.idx];
-  if(!p){ arriveCaravan(m); return; }
-  if(Math.hypot(p[0]-m.x,p[1]-m.z)<1.4||m.stuck>5){ m.idx++; m.stuck=0; return; }
-  moveMob(m,p[0],p[1],m.escortJob?4.2:3.2,dt);
-}
 function cargoText(cargo){ return Object.keys(cargo).map(k=>cargo[k]+' '+RES_NAME[k].toLowerCase()).join(', '); }
 function deliverCargo(cargo,dest){
   if(dest&&dest.player){ deliverTo(dest.player,cargo); }
   else if(dest&&dest.fac&&facById[dest.fac]){ const F=facById[dest.fac], st=F.stock||(F.stock={}); for(const k in cargo) st[k]=(st[k]||0)+cargo[k]; }
 }
-function arriveCaravan(m){ if(m.dead) return; m.arrived=true; m.dead=true; scene.remove(m.rig.g); deliverCargo(m.cargo,m.dest); }
 // kingdoms at peace ship their surplus to neighbours who are short of it
 function aiCaravans(F){
   if(!F.stock||Math.random()>0.12) return;
@@ -23679,7 +23870,7 @@ function pickTarget(){
     if(score<bs){ bs=score; best={kind,obj,d}; }
   };
   // (v131) a bystander is struck only when no one else stands in the swing: guards, soldiers and beasts come first
-  for(const m of mobs){ if(m.dead||m.ridden||m.hidden) continue; if(m.fac&&m.fac===player.fac&&!(duel&&duel.king===m)) continue; consider(m.x,m.z,m.kind==='horse'?0.9:Math.max(0.6,m.r||0.6),m,'mob',civilian(m)?0.8:0); }
+  for(const m of mobs){ if(m.dead||m.ridden||m.hidden) continue; if(m.fac&&m.fac===player.fac&&!(duel&&duel.king===m)) continue; { const P=m.kind==='caravan'&&Math.abs(m.x-player.x)+Math.abs(m.z-player.z)<16?wagNear(m,player.x,player.z):null; consider(P?P[0]:m.x,P?P[1]:m.z,m.kind==='horse'?0.9:Math.max(0.6,m.r||0.6),m,'mob',m.role==='driver'?1.2:civilian(m)?0.8:0); } }
   // other players can be struck only when your realms are at war
   for(const a of net.avatars){ if(a.alive&&canStrike(a)) consider(a.x,a.z,0.6,a,'avatar'); }
   for(const s of structs){ if(s.type==='vent'||s.type==='ruin') continue; if(s.type==='tower'&&!s.fac) continue; consider(s.x,s.z,s.type==='tower'?TIERS[s.tier].col:s.type==='cave'?2.2:s.type==='farm'?3:WORK_IDS.has(s.type)?1.8:1.0,s,'struct'); }
@@ -26426,7 +26617,7 @@ function serialize(){
     rel:Object.keys(rel), pacts:Object.keys(pacts), embargo:Object.keys(embargo), shops:SHOPS, beds:BEDT.m, stk:STK.m, chron:chronicle.slice(-120),
     structs:structs.filter(s=>s.type!=='feast').map(s=>({iv:s.iv,hr:s.hr,ur:s.ur,us:s.us,td:s.td&&r2(s.td),id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs,lvl:s.lvl,herd:s.herd,mem:s.mem})),
     cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,rv:c.rv24?1:undefined,hl:c.hl25?[c.hl25.gx,c.hl25.gz]:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
-    mobs:mobs.filter(m=>!m.dead&&!m.traffic&&!m.jailed&&!m.captive&&!m.yielded&&m.kind!=='citizen'&&(m.fac||m.tamed)).map(m=>({coat:m.coat,hn:m.kind==='horse'?horseNum(m):undefined,tamed:m.tamed,owner:m.owner,kind:m.kind,fac:m.fac,x:r2(m.x),z:r2(m.z),hp:r2(m.hp),role:m.role,swayed:!!m.swayed,roll:r2(m.roll),hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom,route:m.kind==='caravan'?m.route.slice(m.idx).flat().map(v=>Math.round(v)):undefined,cargo:m.cargo,dest:m.dest,hr:m.kind==='horse'&&m.hr||undefined,rt:m.kind==='horse'&&m.rentedTill||undefined,dg:m.kind==='dragon'?{col:m.col,age:r2(m.age),sex:m.sex,name:m.name,hunger:r2(m.hunger),roost:m.roost,lastLay:r2(m.lastLay),hp:r2(m.hp)}:undefined})),
+    wagons:wagSave(), mobs:mobs.filter(m=>!m.dead&&!m.traffic&&m.kind!=='caravan'&&!m.jailed&&!m.captive&&!m.yielded&&m.kind!=='citizen'&&(m.fac||m.tamed)).map(m=>({coat:m.coat,hn:m.kind==='horse'?horseNum(m):undefined,tamed:m.tamed,owner:m.owner,kind:m.kind,fac:m.fac,x:r2(m.x),z:r2(m.z),hp:r2(m.hp),role:m.role,swayed:!!m.swayed,roll:r2(m.roll),hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom,route:m.kind==='caravan'?m.route.slice(m.idx).flat().map(v=>Math.round(v)):undefined,cargo:m.cargo,dest:m.dest,hr:m.kind==='horse'&&m.hr||undefined,rt:m.kind==='horse'&&m.rentedTill||undefined,dg:m.kind==='dragon'?{col:m.col,age:r2(m.age),sex:m.sex,name:m.name,hunger:r2(m.hunger),roost:m.roost,lastLay:r2(m.lastLay),hp:r2(m.hp)}:undefined})),
     harvested, clear:clearZones.map(c=>[c.x,c.z,c.r]),
   };
 }
@@ -26483,8 +26674,8 @@ function loadGame(d){
   roadSpurs=d.spurs!==undefined?!!d.spurs:true;   // (v130) whether the gates have had their roads; a world saved before then never lays them later
   queueMountainPaths();
   if(!(d.roads&&d.roads.length)){ for(const t of towers) t.linked=false; for(const t of towers) if(t.isCapital) linkTown(t); for(const t of towers) if((t.fac&&t.tier>=1)||t.ruinName) linkTown(t); }
-  for(const m of d.mobs){ if(m.kind==='dragon'&&m.dg){ const g=m.dg; spawnDragon(m.x,m.z,undefined,{col:g.col,age:g.age,sex:g.sex,name:g.name,hunger:g.hunger,roost:g.roost,lastLay:g.lastLay,hp:g.hp,tamed:true,owner:m.owner}); continue; } if(m.kind==='horse'){ spawnAnimal('horse',m.x,m.z,{coat:m.coat,tamed:m.tamed,owner:m.owner,hn:m.hn!==undefined?m.hn:Math.floor(hash2(Math.round(m.x),Math.round(m.z),71)*65535)}); continue; } if(m.kind==="caravan"){ if(m.route&&m.route.length>=4) spawnCaravan(m.fac,pairs(m.route),0,m.cargo||{},m.dest||null,{escorts:2}); continue; } if(!facById[m.fac]) continue; const u=spawnUnit(m.kind,m.fac,m.x,m.z,m.role,{roll:m.roll,swayed:m.swayed,hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom}); u.hp=Math.min(u.maxHp,m.hp); }
-  horsesLoad(d);
+  for(const m of d.mobs){ if(m.kind==='dragon'&&m.dg){ const g=m.dg; spawnDragon(m.x,m.z,undefined,{col:g.col,age:g.age,sex:g.sex,name:g.name,hunger:g.hunger,roost:g.roost,lastLay:g.lastLay,hp:g.hp,tamed:true,owner:m.owner}); continue; } if(m.kind==='horse'){ spawnAnimal('horse',m.x,m.z,{coat:m.coat,tamed:m.tamed,owner:m.owner,hn:m.hn!==undefined?m.hn:Math.floor(hash2(Math.round(m.x),Math.round(m.z),71)*65535)}); continue; } if(m.kind==="caravan"){ wagLoadAll([{f:m.fac,r:m.route,c:m.cargo||{},d:m.dest}]); continue; } if(!facById[m.fac]) continue; const u=spawnUnit(m.kind,m.fac,m.x,m.z,m.role,{roll:m.roll,swayed:m.swayed,hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom}); u.hp=Math.min(u.maxHp,m.hp); }
+  horsesLoad(d); wagLoadAll(d.wagons);
   for(const m of mobs) if(m.kind==='villager'){ const hut=structs.find(s=>s.type==='hut'&&s.fac===m.fac&&Math.hypot(s.x-m.x,s.z-m.z)<12); if(hut) m.hut=hut; }
   for(const f of factions){ initMilitary(f); ensureKingsguard(f,true); }
   FAR=d.far||genFar(); GREAT=d.great||null; UNION=d.union||null;
@@ -27328,6 +27519,7 @@ function render(dt){ rtMark(); introTick(dt);
   vculFrame(); const cwOn=crowdBegin(); RIGW.n=0;
   for(const m of mobs){
     if(m.dead) continue;
+    if(m.kind==='caravan'){ wagPose(m,dt); continue; }
     const R=m.rig; R.g.position.set(m.x,m.y,m.z);
     m.faceS=angLerp(m.faceS===undefined?m.face:m.faceS,m.face,dt*(m.kind==='rabbit'?14:7)); R.g.rotation.y=m.faceS;
     if(m.pose==='sleep'){ R.g.rotation.order='YXZ'; R.g.rotation.x=BED_TILT-Math.PI/2; bedRig(R,true); } else if(R.g.rotation.x!==0){ R.g.rotation.x=0; bedRig(R,false); }
@@ -27348,7 +27540,7 @@ function render(dt){ rtMark(); introTick(dt);
     else { R.mov=!!m.moving||m.swing>0; if(!beastStep(R,m,dt)){ animAnimal(R,m,dt); rigFlash(R,m.hurt>0); } if(m.kind==='horse'&&(m.hr||R.bard)){ horseDress(R,m); horsePose(R,m,dt); } if(R.wheels) for(const w of R.wheels) w.rotation.x=-m.walk*2.4; }
   }
   if(cwOn) crowdSend();
-  beastsTick(dt); rtMark('characters'); mpRender(dt); rideTick(); tracksTick(dt);
+  wagsTick(dt); beastsTick(dt); rtMark('characters'); mpRender(dt); rideTick(); tracksTick(dt);
   updateBirds(running&&!paused?dt:dt*0.3,t);
   // placement preview
   for(const k in ghostPlace) ghostPlace[k].visible=false;
@@ -27909,7 +28101,7 @@ function encMob(m){
   const e=[m.id,MOB_KINDS.indexOf(m.kind),m.fac||0,Math.round(m.x*10),Math.round(m.z*10),Math.round((m.face||0)*100),Math.round(m.hp),bits];
   if(m.kind==='villager') e.push(m.fsat&&m.pose==='sit'?[m.job?m.job.id:0,m.hiredFrom||0,r2(m.lift)]:[m.job?m.job.id:0,m.hiredFrom||0]);
   else if(m.kind==='horse') e.push([Math.max(0,COATS.indexOf(m.coat)),m.owner||0,horseNum(m)]);
-  else if(m.kind==='caravan') e.push(m.cargo||{});
+  else if(m.kind==='caravan') e.push([m.cargo||{},m.size==='cart'?1:m.size==='strong'?2:0,m.lv?m.lv[1]:0]);
   else if(FAUNA[m.kind]) e.push([m.v|0,m.pen||0,m.led||0]);
   else if(m.kind==='dragon') e.push([m.col,Math.round(m.y*10),Math.round((m.age||0)*10),m.flying?1:0]);
   else if(m.kind==='soldier'&&m.troop) e.push([m.lord||'',m.archer?1:0,m.slot|0]);
@@ -28064,7 +28256,7 @@ function hostReq(d,uid){
       if(MP.offers.includes(B.id+'>'+A.id)) setWar(A.id,B.id,false);
       else if(!MP.offers.includes(A.id+'>'+B.id)){ MP.offers.push(A.id+'>'+B.id); noteFac(B.id,A.name+' offers peace. Open Kingdoms (R) to accept.',A.color,true); }
       return; }
-    case 'trade': { const T=facById[d.fid]; if(!T||!mine||T.fallen||humanRealm(T)||atWar(T.id,fac)) return; tradeHost(T,d.give||{},d.get||{},!!d.hire,S(d.mk),uid,fac); return; }
+    case 'trade': { const T=facById[d.fid]; if(!T||!mine||T.fallen||humanRealm(T)||atWar(T.id,fac)) return; tradeHost(T,d.give||{},d.get||{},!!d.hire,S(d.mk),uid,fac,d.lv); return; }
     case 'ride': { const m=M(d.id); if(!m||m.kind!=='horse') return;
       if(d.on){ if(m.tamed&&m.owner&&m.owner!==uid){ if(!horseOpen(m,uid)||!horseRoom(uid)) return; horseTake(m,uid); } else if(!m.tamed||!m.owner){ if(!horseRoom(uid)) return; m.tamed=true; m.owner=uid; m.hr=null; horseNew(m,uid); } m.lv=null; m.onT=performance.now()+3000; m.offT=0; m.ridden=uid; m.home=null; if(m.rig.saddle) m.rig.saddle.visible=true; }
       else { if(m.owner!==uid) return; m.ridden=false; m.lv=null; m.onT=0; m.offT=performance.now()+2000; if(d.x!==undefined){ m.x=+d.x; m.z=+d.z; } m.home={x:m.x,z:m.z}; m.moving=false; }
@@ -28199,7 +28391,7 @@ function makePuppet(id,kind,fac,x,z,ex){
     if(kind==='villager'&&ex&&ex[1]&&facById[ex[1]]){ rigColor(m.rig,"tunic",facById[ex[1]].color); m.hiredFrom=ex[1]; }
   }
   else if(kind==='dragon') m=spawnDragon(x,z,ex&&ex[1]!==undefined?ex[1]/10:undefined,{col:ex&&ex[0]|0,age:ex&&ex[2]/10||0});
-  else if(kind==='caravan') m=spawnCaravan(fac&&facById[fac]?fac:null,[[x,z]],0,ex&&typeof ex==='object'&&!Array.isArray(ex)?ex:{},null);
+  else if(kind==='caravan') m=spawnCaravan(fac&&facById[fac]?fac:null,[[x,z]],0,Array.isArray(ex)?ex[0]||{}:ex||{},null,{pup:true,id,size:['wagon','cart','strong'][Array.isArray(ex)?ex[1]|0:0]||'wagon',pl:Array.isArray(ex)?ex[2]|0:0});
   else if(kind) m=spawnAnimal(kind,x,z,kind==='horse'?{coat:COATS[(ex&&ex[0])|0],hn:(ex&&ex[2])|0}:{v:(ex&&ex[0])|0});
   else return null;
   m.id=id; m.pup=true; m.tx=x; m.tz=z; m.tface=m.face; m.seen=performance.now();
@@ -28215,7 +28407,7 @@ function applyMobs(list,gone,ts){
     let off=Infinity; for(const o of O) if(o[1]<off) off=o[1];
     MP.mobOff=off; if(MP.mobOffS===undefined) MP.mobOffS=off;
   }
-  for(const [id,died] of gone){ MP.pupQ.delete(id); const m=MP.pups.get(id); if(!m) continue; MP.pups.delete(id); if(player.riding===m){ if(m.kind==='horse'&&died){ m.dead=true; horseThrow(m); } player.riding=null; } if(died) burst(m.x,m.y+1,m.z,m.fac&&facById[m.fac]?facById[m.fac].color:'#8a2a2a',14); m.dead=true; scene.remove(m.rig.g); }
+  for(const [id,died] of gone){ MP.pupQ.delete(id); const m=MP.pups.get(id); if(!m) continue; MP.pups.delete(id); if(player.riding===m){ if(m.kind==='horse'&&died){ m.dead=true; horseThrow(m); } player.riding=null; } if(died) burst(m.x,m.y+1,m.z,m.fac&&facById[m.fac]?facById[m.fac].color:'#8a2a2a',14); if(died&&m.kind==='caravan'){ m.killed=true; wagRob(m); } m.dead=true; scene.remove(m.rig.g); }
   for(const e of list) pupEntry(e,ts,hasTs,now,false);
 }
 // (edits95) one entry of the host's message taken up: a new one waits in the queue with the newest sent of it, made by pupMake
@@ -28235,6 +28427,7 @@ function pupEntry(e,ts,hasTs,now,make){
     m.working=!!(bits&4); m.hidden=!!(bits&8); m.speedNow=bits&16?6:2; m.tamed=!!(bits&32); m.ridden=!!(bits&64); m.swayed=!!(bits&128); m.managed=!!(bits&256); m.armed=!!(bits&512);
     if(fac&&m.fac!==fac&&facById[fac]&&(kind==='soldier'||kind==='king'||kind==='villager')) setUnitFaction(m,fac);
     if(kind==='villager'&&ex){ m.jobId=ex[0]||0; tyPup(m,bits,ex); }
+    if(kind==='caravan'&&Array.isArray(ex)){ const j=JSON.stringify(ex[0]); if(j!==m.cj){ m.cj=j; m.cargo=ex[0]||{}; } }
     if(kind==='horse'&&ex){ m.owner=ex[1]||undefined; if(m.rig.saddle) m.rig.saddle.visible=m.tamed; }
     if(kind==='dragon'&&ex){ m.ty=ex[1]/10; m.age=ex[2]/10; m.flying=!!ex[3]; }
     if(kind!=='horse'&&FAUNA[kind]&&Array.isArray(ex)){ m.pen=ex[1]||0; m.led=ex[2]||0; }   // (edits135)
@@ -28921,7 +29114,7 @@ function chestActions(acts){ const c=near(chestsNear(4)); if(c&&Math.hypot(c.x-p
 
 // ---- blows: every third in a row lands heavy, some strike true, and the number flies up ----
 function strike(){ const now=performance.now(), C=player.combo&&now-player.combo.t<1300?player.combo:{n:0}; C.n++; C.t=now; player.combo=C; const heavy=C.n%3===0, crit=Math.random()<0.08+0.08*gift('crit'); return {k:(heavy?1.6:1)*(crit?2:1),heavy,crit}; }
-function strikeFeel(m,S,done){ if(S.heavy||S.crit){ nudge(S.crit&&S.heavy?0.16:0.11,0.075); burst(m.x,m.y+1.2,m.z,S.crit?'#ffd24d':'#ffffff',9); sfx('crit'); if(!m.pup&&!m.dead&&m.kind!=='dragon'){ const a=Math.atan2(m.x-player.x,m.z-player.z); m.x+=Math.sin(a)*0.7; m.z+=Math.cos(a)*0.7; } } else nudge(0.045,0.035);
+function strikeFeel(m,S,done){ if(m.kind==='caravan'){ const p=wagNear(m,player.x,player.z); wagStrike(m,p,S,done); return; } if(S.heavy||S.crit){ nudge(S.crit&&S.heavy?0.16:0.11,0.075); burst(m.x,m.y+1.2,m.z,S.crit?'#ffd24d':'#ffffff',9); sfx('crit'); if(!m.pup&&!m.dead&&m.kind!=='dragon'){ const a=Math.atan2(m.x-player.x,m.z-player.z); m.x+=Math.sin(a)*0.7; m.z+=Math.cos(a)*0.7; } } else nudge(0.045,0.035);
   if(done>0) popNum(m.x,m.y+(m.kind==='dragon'?3:1.9),m.z,Math.max(1,Math.round(done)),S.crit?'crit':S.heavy?'heavy':''); if(!m.dead) HPB.set(m,performance.now()); }
 function onKill(kind,fac){ tally('kill'); tally('kill_'+kind); const h=gift('leech')*6; if(h&&player.hp<100){ player.hp=Math.min(100,player.hp+h); popNum(player.x,player.y+2.1,player.z,'+'+h,'heal'); } renown(FAUNA[kind]?(FAUNA[kind].chase?8:3):12); }
 // a quick step aside (the right button, or X when nothing else wants it): nothing touches you while it lasts
@@ -29184,7 +29377,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:191,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:193,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -29504,6 +29697,7 @@ const CIC={
   pie:'<path d="M8.500 6c0-1.800 1.500-1.800 1.500-3.800M13 6c0-1.800 1.500-1.800 1.500-3.800" stroke="#d8cbb0" stroke-width="1.500" fill="none" stroke-linecap="round"/><path d="M2 13c.5-4 5-6 10-6s9.500 2 10 6z" fill="#d9953f"/><path d="M4.500 11.500C6.500 9 9 8.300 12 8.300" stroke="#f3c47a" stroke-width="1.500" fill="none" stroke-linecap="round"/><path d="M9.500 9.500l1.500 2.500M14.500 9.500 13 12" stroke="#8a4f1e" stroke-width="1.300" stroke-linecap="round"/><path d="M1.500 13h21l-3 7.500h-15z" fill="#b9743a"/><path d="M1.500 13h21v2h-21z" fill="#e6ab5a"/><path d="M7 15.500l.9 4.500M12 15.500V20M17 15.500 16.100 20" stroke="#8a5226" stroke-width="1.200"/>',
   bed:'<path d="M2.500 5v15M21.500 11v9" stroke="#7d5836" stroke-width="2.200" stroke-linecap="round"/><path d="M2.500 14h19v4h-19z" fill="#9a6d42"/><path d="M8.500 9.500h9a4 4 0 0 1 4 4v1h-13z" fill="#b0433a"/><path d="M3.500 10.500h5v3.800h-5z" fill="#fff3dc"/>',
   dice:'<rect x="2.500" y="8.500" width="11.500" height="11.500" rx="2.400" fill="#fff3dc" transform="rotate(-10 8 14)"/><g fill="#8a2f24"><circle cx="5.600" cy="12" r="1.200"/><circle cx="8.300" cy="14.300" r="1.200"/><circle cx="11" cy="16.600" r="1.200"/></g><rect x="13" y="3" width="8.500" height="8.500" rx="2" fill="#e6cf9e" transform="rotate(14 17 7)"/><g fill="#8a2f24"><circle cx="15.800" cy="5.600" r="1"/><circle cx="18.700" cy="8.900" r="1"/></g>',
+  shield:'<path d="M12 2.500c3 1.700 6 2.200 8.500 2.300 0 8-2 13.500-8.500 16.700C5.500 18.300 3.500 12.800 3.500 4.800 6 4.700 9 4.200 12 2.500z" fill="#9a9da2"/><path d="M12 2.500v19C5.500 18.300 3.500 12.800 3.500 4.800 6 4.700 9 4.200 12 2.500z" fill="#74777d"/><path d="M4.500 11h15M12 4v16" stroke="#4d4f54" stroke-width="1.300"/><circle cx="12" cy="11" r="2" fill="#d9b45a"/>',
   horse:'<path d="M5 22c-.5-6 1-9 4.500-11.500L8.800 6.500 12 8c4.500.3 8.300 3.800 9.200 8.200-.4 1.700-1.700 2.300-3 1.900L14.700 16c-1.200 1.600-1 3.500.3 6z" fill="#9a6238"/><path d="M8.800 6.500 9 3l3 5c-4 2-6.500 5.500-6.800 10-1.700-5.500-.2-9.500 3.600-11.500z" fill="#5a3720"/><circle cx="14.300" cy="11.800" r="1" fill="#1c120a"/>',
   saddle:'<path d="M3 8c2-2.500 4 1.500 8 1.300C15.500 9 18 4.500 21 6c-.3 5-2 7-4.500 7.800L15.800 17H8.500L8 13.800C5 13 3.300 11 3 8z" fill="#a3582f"/><path d="M8.500 14h7" stroke="#6d3a1d" stroke-width="1.400"/><path d="M12 17v2.500M9.500 22v-1a2.500 2.500 0 0 1 5 0v1z" stroke="#d9d2c2" stroke-width="1.500" fill="none"/>',
   cart:'<path d="M2 6h3l2.200 9h11.300L21 8H6" fill="none" stroke="#7d5836" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M6 8h15l-2.400 6.500H7.400z" fill="#c08a4e"/><path d="M8.300 4h5v4h-5zM13.800 5h4.500v3h-4.500z" fill="#e2b878"/><circle cx="9" cy="19" r="2.700" fill="#5a3b22"/><circle cx="17" cy="19" r="2.700" fill="#5a3b22"/><circle cx="9" cy="19" r="1" fill="#e2b878"/><circle cx="17" cy="19" r="1" fill="#e2b878"/>',
@@ -29615,6 +29809,9 @@ const KIT={
   eye:{at:'chandler',ic:'lamp',n:['Horn lantern','Glass lantern','Mirror lantern'],fx:n=>'+'+n*15+'%',w:'map seen',c:[{coins:12,coal:6},{coins:38,coal:14},{coins:120,silver:6}]},
   build:{at:'potter',ic:'mould',n:['Clay moulds','Brick moulds','Fine moulds'],fx:n=>'−'+n*4+'%',w:'building cost',c:[{coins:15,clay:15},{coins:50,clay:40},{coins:150,bricks:40}]},
   luck:{at:'jeweller',ic:'ring',n:['Silver ring','Gold ring','Ruby ring'],fx:n=>'+'+n*15+'%',w:'treasure',c:[{coins:20,silver:4},{coins:60,gold:2},{coins:180,gold:6}]},
+  wgspeed:{at:'wgspeed',ic:'cart',n:['Greased axles','Iron tyres','Oak springs'],fx:n=>'+'+n*20+'%',w:'caravan speed',c:[{coins:20,iron:4},{coins:60,iron:10},{coins:160,steel:6}]},
+  wgarm:{at:'wgarm',ic:'shield',n:['Heavy boards','Iron straps','Iron plates'],fx:n=>'−'+[0,20,35,50][n]+'%',w:'harm to caravans',c:[{coins:20,planks:10},{coins:60,iron:14},{coins:170,steel:10}]},
+  wgstr:{at:'wgstr',ic:'crate',n:['Stout frame','Braced frame','Great frame'],fx:n=>'×'+[1,1.5,2.1,3][n],w:'caravan strength',c:[{coins:18,wood:24},{coins:55,planks:16},{coins:150,planks:30,iron:10}]},
   ride:{at:'stable',ic:'saddle',n:['Good saddle','Racing saddle','Royal saddle'],fx:n=>'+'+n*4+'%',w:'riding speed',c:[{coins:14},{coins:46},{coins:140}]}};
 const KIT_STEP=[0,2,4], KIT_OF={}; for(const k in KIT) KIT_OF[KIT[k].at]=k;
 function kit(id){ const k=skills&&skills.path&&skills.path.kit; return k&&k[id]||0; }
@@ -29696,7 +29893,7 @@ function townDo(d,c){
   else if(d.buy) marketDo(c,d.buy,1,true); else if(d.buy5) marketDo(c,d.buy5,5,true); else if(d.sell) marketDo(c,d.sell,1,false); else if(d.sellall) marketDo(c,d.sellall,inv[d.sellall]||0,false);
   else if(d.bank){ const v=d.bank; if(v==='in10') bankDo('in',10); else if(v==='inall') bankDo('in',inv.coins||0); else if(v==='out10') bankDo('out',10); else if(v==='outall') bankDo('out',S.bank); else bankDo('repay'); }
   else if(d.loan) bankDo('loan',+d.loan); else if(d.crate) crateDo(c,d.crate,true); else if(d.crsell!==undefined) crateDo(c,+d.crsell,false);
-  else if(d.cart){ const p=st(); if(d.cart==='buy') buyCart(p.x+1.5,p.z-1.5); else if(d.cart==='grow') cartGrow(); else { const f=fetchCartFee(); if((inv.coins||0)>=f){ inv.coins-=f; S.cart.x=p.x+1.5; S.cart.z=p.z-1.5; S.cart.hitched=false; note('🛒 Your cart waits by the stable','#d8ae57'); renderRes(); } } }
+  else if(d.cart){ const p=st(); if(d.cart==='buy') buyCart(p.x+1.5,p.z-1.5); else if(d.cart==='grow') cartGrow(); else if(KIT[d.cart]) kitUp(d.cart); else { const f=fetchCartFee(); if((inv.coins||0)>=f){ inv.coins-=f; S.cart.x=p.x+1.5; S.cart.z=p.z-1.5; S.cart.hitched=false; note('🛒 Your cart waits by the stable','#d8ae57'); renderRes(); } } }
   else if(d.coach!==undefined) coachTo(CITIES[+d.coach]); else if(d.horse){ hideOverlay('town'); requestLock(); rentHorse(st(),d.horse==='buy'); }
   else if(d.learn) learn(d.learn); else if(d.hire) hireDo(c); else if(d.shopbuy){ const s=shopBy(d.shopbuy); if(s&&shopBuy(s)){ pth().wp={x:r2(s.cx),z:r2(s.cz)}; BIGMAP.key=''; } }
   renderTown(); }
@@ -29752,6 +29949,7 @@ function stableCards(c){
   if(!S.cart) out.push(tcard({id:'cart1',ic:cic('cart'),n:'Trade cart',v:'6 crates',c:{coins:CART_COST},b:'Buy',st:st(CART_COST),a:{'data-cart':'buy'}}));
   else { const f=fetchCartFee(), away=Math.hypot(S.cart.x-player.x,S.cart.z-player.z)>40; out.push(tcard(away?{id:'cart1',ic:cic('cart'),n:'Your cart',v:farTxt(Math.hypot(S.cart.x-player.x,S.cart.z-player.z))+' off',c:{coins:f},b:'Fetch',st:st(f),a:{'data-cart':'fetch'}}:{id:'cart1',ic:cic('cart'),n:'Your cart',v:cartMax()+' crates',s:'It is here',st:'own'})); }
   { const n=Math.max(1,cartLv()), me=myStep(); let q=0; for(let i=n+1;i<=3&&q<2;i++,q++){ const U=CART_UP[i]; if(me.i<U.i||i>n+1||!S.cart) out.push(tcard({id:'cart'+i,ic:cic('cart'),st:'lock',why:!S.cart||(i>n+1&&me.i>=U.i)?['Cart',i===2?'Yours first':'9 crates first']:['Rank',STEPS[U.i].n],bar:S.cart&&me.i<U.i?me.pts/STEPS[U.i].at:undefined})); else out.push(tcard({id:'cart'+i,ic:cic('cart'),n:i===2?'Long cart':'Great wagon',v:cartMax()+' → '+(3+3*i),s:'crates',c:U.c,b:'Buy',st:hasCost(U.c)?'can':'dear',a:{'data-cart':'grow'}})); if(!S.cart) break; } }
+  out.push(tcHead('wagons','Your caravans')); if(!player.fac||!playerRules()||!hasWork('market')) out.push(tcard({id:'wg',ic:cic('cart'),st:'lock',why:!player.fac||!playerRules()?['Fire','Torch']:['Market','Yours first']})); else for(const q of wagCards()) out.push(tcard(q.up?Object.assign(q,{a:{'data-cart':q.up}}):q));
   const known=S.visited.map(i=>CITIES[i]).filter(o=>o&&o!==c), D=o=>Math.hypot(o.anchor.x-player.x,o.anchor.z-player.z); out.push(tcHead('coach','Coach'));
   for(const o of known.sort((a,b)=>D(a)-D(b))){ const f=coachFare(o); out.push(tcard({id:'to'+cityIdx(o),ic:cic('coach'),n:esc(cityName(o)),v:farTxt(D(o)),c:{coins:f},b:'Go',st:st(f),a:{'data-coach':cityIdx(o)}})); }
   const next=CITIES.filter(o=>o!==c&&!known.includes(o)).sort((a,b)=>D(a)-D(b)).slice(0,known.length?1:2); for(const o of next) out.push(tcard({id:'to'+cityIdx(o),ic:cic('coach'),st:'lock',why:['First on foot',o.found?cityName(o):farTxt(D(o))]}));
@@ -29895,7 +30093,7 @@ function warmKinds(){
 // (edits67) three.js unmakes a shader once every material drawn with it is thrown away, and the next thing of that kind makes it
 // again: every shader made is kept now, for the whole visit (a few dozen; each is small)
 function pinShaders(){ const P=renderer.info.programs; for(let i=0;i<P.length;i++){ const p=P[i]; if(!p._pin){ p._pin=1; p.usedTimes++; } } }
-function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.now(); try{ pilePrep(); }catch(e){ console.error(e); }
+function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.now(); try{ pilePrep(); wagWarm(); }catch(e){ console.error(e); }
   const kinds=warmKinds(); for(const o of kinds){ o.position.copy(camera.position); scene.add(o); }
   try{ if(POST.on) postTargets(); const rt=renderer.getRenderTarget(); renderer.setRenderTarget(POST.on?POST.rt:null); renderer.compile(scene,camera);
     for(const m of [fxCopy,fxAO,fxAOB,fxTAA,fxSum,fxGather,fxShow,fxDown,fxUp,fxAir,fxAirB,postFinal]){ postQuad.material=m; renderer.compile(postScene,postCam); }   // (edits67) every pass of the picture's development, whichever the drawing size uses now

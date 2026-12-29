@@ -61,7 +61,8 @@ test("the host's people and animals walking a steady line are drawn walking stea
   await rt(A); await rt(B);
   await sleep(3000);
   const id = await ev(B, () => { const P = realmstead.player; let best = null, bd = 1e9;
-    for (const [id, m] of realmstead.mp.MP.pups) { if (m.dead || m.kind === 'dragon' || m.kind === 'fish' || m.kind === 'caravan' || m.kind === 'horse') continue; const d = Math.hypot(m.x - P.x, m.z - P.z); if (d < bd) { bd = d; best = id; } }
+    for (const [id, m] of realmstead.mp.MP.pups) { if (m.dead || m.kind === 'dragon' || m.kind === 'fish' || m.kind === 'caravan' || m.kind === 'horse' || m.fsat || m.seat) continue;   // (nor whoever drives a wagon: they go where it goes)
+      const d = Math.hypot(m.x - P.x, m.z - P.z); if (d < bd) { bd = d; best = id; } }
     return best; });
   assert.ok(id, 'the guest mirrors someone of the host\'s');
   await go(A, id => { const m = realmstead.mobs.find(m => m.id === id); const x0 = m.x, z0 = m.z, t0 = performance.now();

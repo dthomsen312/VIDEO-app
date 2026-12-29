@@ -88,6 +88,8 @@ const wgBody=(size,col,open,arm)=>wgKept('body|'+size+'|'+col+'|'+(open?1:0)+(ar
   else { add(WAGG.sides(),'#86725a',2); add(WAGG.sideiron(),YC.iron,0.3); if(arm) add(WAGG.arm1(),'#6a553f',2); if(arm===2) add(WAGG.arm2(),'#4b4640',0.3); if(arm>2) add(WAGG.arm3(),'#5c5a57',0.35); if(!open){ add(WAGG.hoops(),'#9c8464',2); add(WAGG.linen('front'),'#ddd3be',0); add(WAGG.linen('back'),'#d8ceb8',0); add(WAGG.linen('band'),dye(0.22,'#d8ceb8'),0); for(const s of [-1,1]) add(WAGG.hem(s),'#bfb196',0); } }
   return mergeIdx(P); });
 // is this load carried open to the sky?
+// (made behind the loading card, so that the first wagon you meet costs no long frame)
+function wagWarm(){ for(const s of ['wagon','strong','cart']) wgBody(s,'#8a7d6a',false,0); wgFore(); wgReins(false); wgReins(true); wgPair(WAGN.rf/0.55,WAGN.tr); wgPair(1,WAGN.tr); wgPair(WAGN.cart.r/0.55,WAGN.cart.tr); }
 const WOPEN=new Set(['wood','planks','stone','bricks']), wgBare=cargo=>{ const K=Object.keys(cargo||{}).filter(k=>cargo[k]>0); return K.length>0&&WOPEN.has(K.reduce((a,b)=>cargo[b]>cargo[a]?b:a)); };
 // two wheels on one axle: the whole pair turns as one
 const wgPair=(k,tr)=>wgKept('pair'+k+tr,()=>{ const P=[]; for(const s of [1,-1]) for(const [g,c,u] of [[YD.wheel(),'#7a6650',2],[YD.tyre(),YC.iron,0.3]]) P.push({g,m:MX(s*tr,0,0,k,k,k,0,s>0?0:Math.PI,0),c,surf:u}); return mergeIdx(P); });

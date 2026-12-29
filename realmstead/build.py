@@ -195,6 +195,7 @@ ed('edits183.py')   # your own stable: up to three horses, their levels and armo
 ed('edits185.py')   # the tycoon side: investing in work sites and their people, hours, restlessness, feasts, the market
 ed('edits191.py')   # caravans keep to the roads between towns (first slice)
 ed('edits186.py')   # the castle as one building to walk through: rooms, galleries, towers with stairs up and down, walks on the walls
+ed('edits193.py')   # real wagons on the roads: teams, drivers, loads one sees, guarded treasure, upgrades for your own caravans
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)

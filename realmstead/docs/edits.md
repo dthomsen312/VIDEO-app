@@ -2028,3 +2028,18 @@ of the code you are about to touch; add one for each new edits file.
   saved the game where a wall stands now wakes up in the court (`casSafe`).
   A castle that grows in play is worked out in steps (`castleMaking`, `castleHolding`, `castleSetting`, `castleLaying`, each a generator run by `towerPrep`): in one go it held the frame
   the day turns on for 50 to 107 ms (tests/play/daily). `castleMade`, `castleHold`, `castleSets` run the same to the end at once.
+- **edits193** (the real wagons) and `parts/caravan.js`; the owner, 29 December: "I also want you to find a better way for the caravans on the horses. They look stupid … They'll be traveling between cities or through cities to go
+  to other places or towns where they are giving merchandise, depending on the amount of stuff that they have, they should have more cards on them as well", rich ones "surrounded by a lot of guards", and "you can upgrade how fast
+  are caravans move through the land how much armor they have and how much it takes to take it down". A caravan was one horse with a box behind it that slid along a list of road points. *The wagon*: a farm wagon with four real
+  wheels on two axles, seat, pole and linen on hoops, a two-wheeled cart for small loads, an iron-bound strong wagon for treasure (`WAGN` its measures, `WAGG.*` its pieces by the yard's own tools, `wgBody(size,colour,open,arm)`);
+  two horses in harness and reins (`horseDress`, armour kind 4 in stable.js), a driver on the bench (`wagDriver`, `wagSeat`). What it carries is what you see (`wgPieces`, `wgOpen`): logs, planks, stone and bricks lie open, the
+  rest stands in the game's own crates, sacks and barrels under the linen; 14 a wagon, up to five in a train (`wagSplit`). *The way* (`wagLineG`, a generator worked in small steps by `wagJobs`): from one town's market to another's
+  by the roads for carts, corners rounded, on the right of the road, on bridges in the middle, clear of every wall; where a corner of the wagon behind would brush a wall the team swings out; no turn tighter than a wagon takes
+  (`wagRound`: two roads meet at a fork, it cuts across). `WAG.trips` holds the ways between all towns within 1500 m (`wagTrips`), `wagLineOf(t)` one of them. *Driving* (`caravanAI`): 3.2 m a second, 2.1 in towns, the followers a
+  wagon's length and a half behind; it stops for whoever stands in the way ("Make way!"), waits without a driver, unloads at the market for 38 seconds and goes on to another town (`wagNext`). Parties start and end out of sight
+  (`trafficTick`, `TRAF`); 4.5 in a hundred are treasure: two strong wagons and eleven guards. *Drawn* (`wagPose`): the axles follow the team over the ground, wheels turn as far as it rolls, horses step by their own gait, one
+  shape made a frame. *Stopping one* (`wagHit`, `wagRob`, `wagStrike`): any blow halts the train, its drivers climb down and run, chips fly where you hit; the robbed one stands empty on the road till nobody is by. It holds you
+  (`wagHold`), not the townsfolk. *Your own*: at a town's stable, next to the carts, three lines of three steps (`KIT.wgspeed`, `wgarm`, `wgstr`: +20, 40, 60% speed; a fifth, a third, half less harm; ×1.5, 2.1, 3 strength), the
+  next one shut behind your rank; they go with every trade (`wagLv`, checked by the host: `wagLvOk`) and the armour shows: boards, iron straps, iron plates along the sides. Goods sent wait till all roads and ways are known
+  (`processCaravans`), then set out. Saves keep them in `wagons` (`wagSave`, `wagLoadAll`; caravans of older saves are taken up). In online play the host drives; a friend's page gets load, size and armour (`encMob`) and finds the
+  driver by the bench (`wagPup`).

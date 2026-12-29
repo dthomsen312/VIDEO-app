@@ -40,6 +40,7 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `rooms.js` the inside of a home's roof: `roofIn(h)`, `loftHead(q,x,z)`, `loftGeo`, `loftPut`, `dormPut`; `PK` 9 and 10.
 - `stock.js` what is taken from shelves, stalls and homes is gone till it is laid out again; stumps, bare bushes (`STK`, `stkSee`, `STK_LOOT`, `STK_SALE`). `stable.js` your own stable, its page, your horses' levels and armour, what a
   horse does when you leave it, horse thieves (`STAB`, `HUP`, `horseRec`, `horseMind`, `horseDress`). `tycoon.js`, `tycoon2.js` investing in work sites and their people: hours, restlessness, feasts, the market (`TY`, `tyK`, `tyDay`, `tyRisk`, `openSite`; `docs/tycoon.md`).
+- `caravan.js` the wagons on the roads: their shapes (`WAGN`, `WAGG`, `wgBody`), what they carry, the ways between the towns (`WAG.trips`, `wagLineG`), driving (`caravanAI`), robbing, your own ones' levels (`wagLv`, `KIT.wg*`).
 - `castle.js` … `castle7.js` the castle as one building (worlds since version 23): `castle.js` its plan `castlePlan(H,style)` (`t.plan`; a room by its id, `Q.rooms.R0b` the vault), `castle2.js` what holds you, stations, `castleRoomAt`, `castleMade`,
   `castle3.js` the outside, `castle4.js` the rooms (`CASR`), `castle5.js` drawing, light, doors (`castleTick`), `castle6.js` furniture (`castleLay`), `castle7.js` the court and the flags.
 - `online.js` the connection to a world on the site. `server/` the Worker (`src/index.js`) and the world (`src/world.js`).
@@ -83,7 +84,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
     timespeed, pasture, bakery, content, shops, nowait, tycoon; online pasture, content, shops, tycoon.
   - your own stable, your horses, what they do when left: stable, creatures, pasture, stations, inns; online stable, pasture.
   - what can be taken from shelves, stalls, homes: stock, goods, furniture, beds, shops; online stock.
-  - caravans, travellers on the roads, trade: caravans, trade, content, raiders, route; online content.
+  - caravans, wagons, travellers on the roads, trade: wagons, caravans, trade, content, raiders, route; online wagons, content.
   - what E does, prompts, menus on the screen: aim, places, doors, stations, teach, nowait, ladder, shops.
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
   - fires, lamps, wells, barrels, hay, garden beds, horses and feet, caves' stone, counters and cards: logs, lamps, wells, beds, hooves, rocks, places; with them smoke, fire, yard, works, built, creatures, animalgeo, goods, tavern, inns, shops, ladder, teach.
@@ -98,7 +99,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - teaching, menus, the path: teach, ladder, nowait, solo, stations; `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,
-  `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `doors`, `stock`, `stable`, `tycoon`).
+  `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `doors`, `stock`, `stable`, `tycoon`, `wagons`).
 - Server alone: `cd server && npm test`. The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.
 
