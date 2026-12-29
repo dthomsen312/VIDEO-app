@@ -58,6 +58,8 @@ r("if(y+b.max.y*Math.abs(sy)<=HOUSE_G+0.25){ if(Math.abs(x)+ex<H.w/2-0.3","if(y+
 r("      const h=Object.assign({x:p[0],z:p[1],ry:hr,kind:'house',style:'plain',","      const h=o&&o.rec||Object.assign({x:p[0],z:p[1],ry:hr,kind:'house',style:'plain',")
 r("      h.y=Math.min(Math.max(at(0,0),hi-FT+0.03),at(D.dx,d/2+0.4)+2.4); mini.houses.push(h);","      if(!o||!o.rec) h.y=Math.min(Math.max(at(0,0),hi-FT+0.03),at(D.dx,d/2+0.4)+2.4); mini.houses.push(h);")
 r("h._chim=null; HGLOW=glow; houseParts(h,HM,put,fc); HGLOW=null; H=null;","h._chim=null; if(!o||!o.dry){ HGLOW=glow; houseParts(h,HM,put,fc); HGLOW=null; } H=null;")
+# (a floor lies no lower than the ground one steps out on: under a bank by the road one could walk in, and not out again)
+r("FT=FLOOR_TOP(), hs=Math.min(2.2,Math.max(0.92,D.dw/2+0.22));\n","FT=FLOOR_TOP(), hs=Math.min(2.2,Math.max(0.92,D.dw/2+0.22)); for(let b=0.1;b<1.2;b+=0.25) for(const a of [-0.7,0,0.7]) hi=Math.max(hi,at(D.dx+a,d/2+b));   // (edits172)\n")
 r("      if(Math.min(at(D.dx-hs+0.12,d/2+0.3),at(D.dx+hs-0.12,d/2+0.3),at(D.dx,d/2+0.35)-0.1)<h.y-0.04){","      if(!(h.steps&&h.steps(K,h,dy))&&Math.min(at(D.dx-hs+0.12,d/2+0.3),at(D.dx+hs-0.12,d/2+0.3),at(D.dx,d/2+0.35)-0.1)<h.y-0.04){")
 r("    done(){ flush(); const big=P.filter(p=>!p.sm)","""    // (edits172) its parts as they are, for one who joins them a slice at a time
     bits(){ flush(); return {big:P.filter(p=>!p.sm),sm:P.filter(p=>p.sm),soil,glow}; },
@@ -110,3 +112,5 @@ r("""if(n){ const st=n.stations[0]; const w=await goTo(st.x,st.z,{label:'Walking
 ""","""if(n){ const st=n.nodes[0]; const w=await goTo(st.x,st.z,{label:'Walking to '+n.name,r:1.4,timeout:200}); if(!w.ok){ bad.push('could not reach '+n.name+': '+w.why); place(st.x,st.z); }
       give('coins',20); player.food=30; const q=n.stations.find(s=>s.kind==='shop'); place(q.x,q.z); player.y=q.y+0.15; await tick(3); const a=getActions().find(a=>/hot meal/.test(a.label)); if(!a) bad.push('no meal at the inn'); else { a.run(); if(player.food<90) bad.push('the meal did not feed'); }
 """)
+# (the steps before a home you build are of the stone of the wall they stand by, their treads worn, not whiter than all round them by lamplight)
+r("as(RUBBLE_S,()=>put(M,S.geo('steps'),0,0,0,0,1,1,1,'#8a857b')); as(STONE_S,()=>put(M,T2.geo('treads'),0,0,0,0,1,1,1,'#97917f'));","as(1,()=>put(M,S.geo('steps'),0,0,0,0,1,1,1,'#8a857b')); as(STONE_S,()=>put(M,T2.geo('treads'),0,0,0,0,1,1,1,'#7f796d'));")

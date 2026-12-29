@@ -36,7 +36,7 @@ function innSteps(K,h,dy){
   const S=wallShape(), T2=wallShape(), zm=(a0+z1)/2, x1=D.dx+hs, xr=D.dx-hs, low=(p,q)=>Math.min(G(p,a0),G(q,a0),G(p,z1),G(q,z1),G((p+q)/2,zm))-0.3;
   const step=(y,p,q,o)=>{ S.box(p,q,Math.min(low(p,q),y-0.4),y-0.06,a0,z1,'k'+o); T2.box(p-0.03,q+(o?0:0.03),y-0.06,y,a0,z1+0.03,'k'+o); if(y-G((p+q)/2,z1)>0.62) K.col((p+q)/2,zm,(q-p)/2,(z1-a0)/2,0,undefined,y-0.5); };
   step(top,xr,x1,''); let m=0, x=xr; while(m<14){ const y=top-(m+1)*0.19; if(y<G(x-0.15,zm)+0.05) break; step(y,x-0.29,x,'r'); x-=0.29; m++; }
-  K.P(RUBBLE_S,S.geo('innsteps'),'#8a857b'); K.P(STONE_S,T2.geo('inntreads'),'#97917f');
+  K.P(1,S.geo('innsteps'),'#8a857b'); K.P(STONE_S,T2.geo('inntreads'),'#7f796d');
   const flat=(p,q,z0,y0,y1)=>{ const u=K.W((p+q)/2,(z0+z1)/2); K.ramps.push({x:u[0],z:u[1],rot:h.ry,hx:(q-p)/2,hz:(z1-z0)/2,y0:n.y+y0,y1:n.y+y1}); };
   flat(xr,x1,h.d/2-0.05,top,top); if(m) flat(x,xr,a0,top-m*0.19,top);
   // the rail: along the landing's edge and down the flight, let into the treads

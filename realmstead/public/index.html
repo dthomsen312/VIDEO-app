@@ -3172,7 +3172,7 @@ function mkObj(t,x,z,h,gx,gz,c,extra){
   if(big){ o.hj=hash2(gx,gz,87)-0.5; o.sj=hash2(gx,gz,88)-0.5; o.lj=hash2(gx,gz,89)-0.5; }
   if(giant){ o.giant=true; o.hp=OBJ[t].hp*4; }
   if(extra) Object.assign(o,extra);
-  if(inClear(x,z,crownR(t,s))||thClear(x,z)||fieldClear(x,z)||(CITIES.length&&cityClearOf(x,z,GEN>=14&&isWoody(t)?Math.max(0,OBJ[t].col*s*1.2-0.5):0))||onRoad(x,z,o.t===BOULDER?2.2:GEN>=14&&isWoody(t)?Math.max(0.9,OBJ[t].col*s*1.2+0.7):0.9)||(extra&&extra.ore?false:hiddenSurface(x,z,h))){ o.alive=false; o.cleared=true; }
+  if(inClear(x,z,crownR(t,s))||INNS.length&&innWays(x,z,Math.max(crownR(t,s),objWide(o)))||thClear(x,z)||fieldClear(x,z)||(CITIES.length&&cityClearOf(x,z,GEN>=14&&isWoody(t)?Math.max(0,OBJ[t].col*s*1.2-0.5):0))||onRoad(x,z,o.t===BOULDER?2.2:GEN>=14&&isWoody(t)?Math.max(0.9,OBJ[t].col*s*1.2+0.7):0.9)||(extra&&extra.ore?false:hiddenSurface(x,z,h))){ o.alive=false; o.cleared=true; }
   return o;
 }
 function genObjs(c){
@@ -3476,6 +3476,7 @@ function* colorGen(c,T){
   const cityNear=CITIES.filter(cc=>{ const r=cc.R+14; return cc.x+r>x0&&cc.x-r<x0+CHUNK&&cc.z+r>z0&&cc.z-r<z0+CHUNK; });
   // (v124) the houses that stand on or beside this piece of land, for the trodden earth at their walls
   const hsNear=[]; for(const cc of cityNear) for(const hh of cc.houses||[]) if(hh.x+12>x0&&hh.x-12<x0+CHUNK&&hh.z+12>z0&&hh.z-12<z0+CHUNK) hsNear.push(hh);
+  const innN=INNS.filter(n=>n.houses&&Math.abs(n.x-x0-CHUNK/2)<CHUNK/2+16&&Math.abs(n.z-z0-CHUNK/2)<CHUNK/2+16); for(const n of innN) hsNear.push(n.houses[0]);   // (edits172)
   const N=T.nf, trailF=new Uint8Array(N);
   for(let f=0;f<N;f++){
     if((f&255)===255) yield;
@@ -3493,6 +3494,7 @@ function* colorGen(c,T){
         for(const cc of cityNear){ const v=py<-0.5?0:paveOne(cc,px,pz); if(v){ isPath=v+2; break; } if(isPath===2&&(GEN>=18&&cc.grid&&cc.gS?Math.max(Math.abs(px-cc.x),Math.abs(pz-cc.z))<cc.gS+1:(px-cc.x)*(px-cc.x)+(pz-cc.z)*(pz-cc.z)<(cc.R+1)*(cc.R+1))) isPath=0; }   // (world version 18: a square-walled town's worn road runs right up to its gate)
       }
       const fpx=(pos[f*9]+pos[f*9+3]+pos[f*9+6])/3, fpz=(pos[f*9+2]+pos[f*9+5]+pos[f*9+8])/3;
+      if(innN.length&&!isPath) for(const n of innN){ const q=innLoc(n,fpx,fpz); if(innYard(n,q[0],q[1])){ isPath=2; break; } }   // (edits172)
       trailF[f]=isPath===1||isPath===2?1:0;   // (v157) a dirt road or worn path, for the ground shader (see the 'pave' below)
       // (v124) a town keeps green lawns however high it stands: Merryburg, at 47 m, had the pale scree of the heights between its houses
       let th=info[o], clr=false, rg=info[o+4]; if(cityNear.length) for(const cc of cityNear) if((fpx-cc.x)*(fpx-cc.x)+(fpz-cc.z)*(fpz-cc.z)<cc.R*cc.R){ if(GEN>=5) rg=townBio(cc); th=Math.min(th,34); if(!townSnow(cc)){ th=Math.min(th,snowLn(rg)-0.01); clr=true; } break; }   // (edits32) a town's ground its own country's, no snow on it while its roofs are bare
@@ -4665,11 +4667,9 @@ function updateInteriors(){
     if(inside) player.indoors=true;
     for(const r of s.roofs) if(r.visible===inside) r.visible=!inside;
   }
-  // a roadside inn's roof lifts off while you are in its common room
-  for(const n of INNS){ if(!n.roof) continue; const inside=Math.abs(n.x-px)+Math.abs(n.z-pz)<16&&Math.abs(py-n.y)<3&&insideBox(px,pz,n.x,n.z,n.face,INN_W/2-0.1,INN_D/2-0.1); if(inside) player.indoors=true; if(n.roof.visible===inside) n.roof.visible=!inside; }
   let hid=-1, roof=-1;
   if(CITIES.length){ const c=cityOf(px,pz,2); if(c) for(const h of c.houses){ if(Math.abs(h.x-px)+Math.abs(h.z-pz)>(h.w+h.d)*0.72+4||!h.hid) continue; if(h.wing&&py-h.y>-1&&py-h.y<2.6){ const Wg=wingOf(h), q=rotL(h.x,h.z,h.ry,(Wg.x0+Wg.x1)/2,(Wg.z0+Wg.z1)/2); if(insideBox(px,pz,q[0],q[1],h.ry,1.2,(Wg.z1-Wg.z0)/2-0.1)){ hid=h.hid; roof=h.hid+0.45; player.indoors=true; player.inHouse=h; player.inWing=true; break; } } if(py-h.y>-1&&py-h.y<(h.fl===4?11.2:h.fl===3?8.4:5.2)&&insideBox(px,pz,h.x,h.z,h.ry,h.w/2-0.1,h.d/2-0.1)){ if(h.fl===4&&py-h.y>8) roof=h.hid+0.25; else if(h.fl===4&&py-h.y>5.2) hid=h.hid+0.2; else if(h.fl===3&&py-h.y>5.2) roof=h.hid+0.25; else if(h.fl>=3&&py-h.y>HOUSE_G-0.6) hid=h.hid+0.12; else if(h.fl===2&&py-h.y>HOUSE_G-0.6) roof=h.hid+0.25; else hid=h.hid; player.indoors=true; player.inHouse=cutKind(h)?h:null; break; } } }
-  if(!player.inHouse) for(const h of builtHomes(px,pz,2)) if(py-h.y>-1&&py-h.y<5.2&&insideBox(px,pz,h.x,h.z,h.ry,h.w/2-0.1,h.d/2-0.1)){ hid=h.hid; player.indoors=true; player.inHouse=h; break; }   // (edits162)
+  if(!player.inHouse) for(const h of builtHomes(px,pz,2)) if(py-h.y>-1&&py-h.y<5.2&&insideBox(px,pz,h.x,h.z,h.ry,h.w/2-0.1,h.d/2-0.1)){ if(h.fl===2&&py-h.y>HOUSE_G-0.6) roof=h.hid+0.25; else hid=h.hid; player.indoors=true; player.inHouse=h; break; }   // (edits162, edits172)
   hidU.value=hid; roofU.value=roof;
   // inside a palace keep the camera keeps close, so the walls don't come between you and it
   player.inKeep=null; for(const t of towers){ if(!t.rooms) continue; for(const r of t.rooms) if(Math.abs(px-r.x)<r.hx&&Math.abs(pz-r.z)<r.hz&&py>r.y-1){ player.inKeep=r; player.indoors=true; break; } if(player.inKeep) break; }
@@ -4680,7 +4680,7 @@ function updateInteriors(){
   const fpIn=player.indoors||performance.now()<FPHOLD;
   FPON=(fpIn||((CAMV.fp||CAMV.always)&&!INTRO.on&&player.alive!==false&&!(player.riding&&player.riding.kind==='dragon')))&&!BM.open&&running;   // (edits121: by choice too, but not while the camera comes down at the start)
   if(!FPON&&cam.pitch<-0.25) cam.pitch=-0.25;   // (behind you, the camera's own limit)
-  if(FPON&&fpIn){ hidU.value=-1; roofU.value=-1; for(const s of structs) if(s.roofs&&Math.abs(s.x-px)+Math.abs(s.z-pz)<16) for(const r of s.roofs) r.visible=true; for(const n of INNS) if(n.roof&&Math.abs(n.x-px)+Math.abs(n.z-pz)<16) n.roof.visible=true; }
+  if(FPON&&fpIn){ hidU.value=-1; roofU.value=-1; for(const s of structs) if(s.roofs&&Math.abs(s.x-px)+Math.abs(s.z-pz)<16) for(const r of s.roofs) r.visible=true;}
 }
 let FPON=false, FPHOLD=0;   // (v163) the camera is your eyes (indoors)
 // (edits121) or by your choice: the wheel turned in past the closest view (fp), or always (a setting)
@@ -4739,7 +4739,7 @@ const PLATE_OF={saw:['Saw bench','planks'],anvil:['Anvil','iron pickaxe · iron 
 const PLATES={pool:[],on:[],t:0,px:1e9,pz:1e9,tex:new Map(),fw:new THREE.Vector3()};
 // what a station is called and where its plate floats: {a name, b what it is for, x, y, z, far (m), big (a shop)}
 function plateOf(s){
-  if(s.kind==='shop'||s.kind==='sign'){ const a=SHOP_NAME[s.shop]; if(!a||(s.of&&player&&player.inHouse===s.of)) return null; const b=s.sk?shopPlate(s):'', up=s.sk?shopRaise(s):0; if(s.pl) return {a,b,x:s.pl[0]+(up?(s.x-s.pl[0])*1.6:0),z:s.pl[1]+(up?(s.z-s.pl[1])*1.6:0),y:s.pl[2]+up,far:16,big:1}; return s.stall?{a,b,x:s.x,z:s.z,y:(s.y||0)+2.6+up,far:12,big:1}:null; }
+  if(s.kind==='shop'||s.kind==='sign'){ const a=s.name||SHOP_NAME[s.shop]; if(!a||(s.of&&player&&player.inHouse===s.of)) return null; const b=s.what||(s.sk?shopPlate(s):''), up=s.sk?shopRaise(s):0; if(s.pl) return {a,b,x:s.pl[0]+(up?(s.x-s.pl[0])*1.6:0),z:s.pl[1]+(up?(s.z-s.pl[1])*1.6:0),y:s.pl[2]+up,far:16,big:1}; return s.stall?{a,b,x:s.x,z:s.z,y:(s.y||0)+2.6+up,far:12,big:1}:null; }
   const L=PLATE_OF[s.kind==='craft'?s.craft:s.kind]; if(!L) return null;
   const town=s.kind==='market'||s.kind==='coach'||s.kind==='board'||s.kind==='bank'||s.kind==='guild';
   return {a:L[0],b:L[1],x:s.x,z:s.z,y:(s.y||0)+(town?2.6:s.kind==='furnace'||s.kind==='hearth'||s.kind==='oven'||s.craft==='loom'||s.craft==='larder'?2.05:1.65),far:town?12:7};
@@ -4790,6 +4790,7 @@ function stationsNear(x,z,r){
   const out=[];
   for(const s of structs) if(s.stations&&Math.abs(s.x-x)+Math.abs(s.z-z)<r+(s.type==='tower'?90:14)) for(const st of s.stations) if(Math.hypot(st.x-x,st.z-z)<r&&(!st.in||inHome(st.in,x,z))) out.push(st);
   const c=CITIES.length?cityOf(x,z,4):null; if(c) for(const st of cityStations(c)) if(Math.hypot(st.x-x,st.z-z)<r&&(!st.in||inHome(st.in,x,z))) out.push(st);
+  for(const n of INNS) if(n.houses&&Math.abs(n.x-x)+Math.abs(n.z-z)<r+22) for(const st of n.stations) if(st.kind!=='inn'&&st.kind!=='stable'&&Math.hypot(st.x-x,st.z-z)<r&&(!st.in||inHome(st.in,x,z))) out.push(st);   // (edits172)
   return out;
 }
 function nearStation(kind){ return !!player&&stationsNear(player.x,player.z,2.4).some(s=>s.kind===kind&&Math.abs(s.y-player.y)<2.2); }
@@ -8722,7 +8723,10 @@ function houseFloors(e,ey){
   const c=cityOf(e.x,e.z,2); if(!c) return;
   // homes filed by 8 m square (refiled when the city grows): every floor holds you up, and two-storey homes their stairs and upper floor too
   if(!c._hf||c._hfN!==c.houses.length){ c._hfN=c.houses.length; c._hf=new Map(); for(const h of c.houses){ const r=Math.hypot(h.w,h.d)/2+(h.ostair||h.wing?3.0:0.2); for(let i=Math.floor((h.x-r)/CG);i<=Math.floor((h.x+r)/CG);i++) for(let j=Math.floor((h.z-r)/CG);j<=Math.floor((h.z+r)/CG);j++){ const k=cgKey(i,j); let L=c._hf.get(k); if(!L){ L=[]; c._hf.set(k,L); } L.push(h); } } }
-  const HL=c._hf.get(cgKey(Math.floor(e.x/CG),Math.floor(e.z/CG))); if(!HL) return;
+  const HL=c._hf.get(cgKey(Math.floor(e.x/CG),Math.floor(e.z/CG))); if(HL) homeFloors(HL,e,ey);
+}
+// (edits172) the floors and stairs of these homes
+function homeFloors(HL,e,ey){
   for(const h of HL){
     if(Math.abs(h.x-e.x)+Math.abs(h.z-e.z)>(h.w+h.d)*0.72+4) continue;
     const dx=e.x-h.x, dz=e.z-h.z, cs=Math.cos(h.ry), sn=Math.sin(h.ry), lx=dx*cs-dz*sn, lz=dx*sn+dz*cs;
@@ -9298,7 +9302,7 @@ function meshJobsTick(){
     if(c.bare){ if(d<0&&(hop||!running)){ townNow(c); continue; } if(d>T.m+T.gone){ if(meshJobs.has(c)) townBare(c); } else if(d<T.m&&!meshJobs.has(c)) cityMeshLater(c); }
     else if(c.mesh&&d>T.m+T.gone) townBare(c);
     if(meshJobs.has(c)){ const q=d-(c._hurry?1e6:0); if(q<bd){ bd=q; b=c; } } }
-  if(!b) return;
+  innLook(hop); if(!b){ innWork(); return; }   // (edits172)
   // (in sight and not there yet: sooner; a gate broken before your eyes: within half a second)
   MJOB.ms=b.bare&&townFar(b)<0?9:b._hurry?6:jobMs(4,0.6); const t=MJOB.t0=performance.now(); const r=b._mjob.next(); MJOB.step=performance.now()-t; if(r.done){ meshJobs.delete(b); b._mjob=null; b._mnew=null; b._hurry=false; }
 }
@@ -9791,7 +9795,7 @@ void main(){
 // logs with their bark on, stalls with goods, the yard's fences, hay and carts. A building keeps its homes, stalls and sacks in s.mini, so
 // the furniture, the windows and the thieves' eyes find them as they find a town's; none of it is saved, it is all worked out again.
 const BUILT={}, FITS={}, MINI={ver:-1,L:[]};
-const minis=()=>{ if(MINI.ver!==structVer){ MINI.ver=structVer; MINI.L=structs.filter(s=>s.mini); } return MINI.L; };
+const minis=()=>{ if(MINI.ver!==structVer||MINI.inn!==INNS||MINI.n!==INNS.length){ MINI.ver=structVer; MINI.inn=INNS; MINI.n=INNS.length; MINI.L=structs.filter(s=>s.mini).concat(INNS.filter(n=>n.mini)); } return MINI.L; };   // (edits172: the inns by the roads too)
 const builtHomes=(x,z,r)=>{ const L=[]; for(const s of minis()) if(Math.abs(s.x-x)<r+22&&Math.abs(s.z-z)<r+22) for(const h of s.mini.houses) L.push(h); return L; };
 // the bumps of a built home that stand at a place (a town's are asked of cityColsAt)
 function builtColsAt(x,z){ const h=homeUnder(x,z,0.3); return h&&h.own?h.own.cols.filter(w=>w.own===h):null; }
@@ -9820,13 +9824,13 @@ function builtKit(s,g,ry){
   // a part, as a town takes it (cityMeshGen): which home it is of and which wall of it, what is small or inside
   const put=(B,G,x,y,z,r,sx,sy,sz,c,hid,rx)=>{
     const m=TRS(x,y,z,r,sx,sy,sz,rx); if(B) m.premultiply(B); if(!G.boundingBox) G.computeBoundingBox(); const b=G.boundingBox, e=m.elements, X=b.max.x-b.min.x, Y=b.max.y-b.min.y, Z=b.max.z-b.min.z;
-    const p={g:G,m,c,surf:PSURF,pn:PANE,th,hid:hid||(H&&H.hid?-H.hid:0),k:H?PK:PK===8?8:7}; P.push(p); if(H){ p.by=HY; p.ty=HY+HOUSE_G; }
+    const p={g:G,m,c,surf:PSURF,pn:PANE,th,hid:hid||(H&&H.hid?-H.hid:0),k:H?PK:PK===8?8:7}; P.push(p); if(H){ p.by=HY; p.ty=HY+homeEaves(H); }
     if(H&&B===HM&&!rx){ let ex=X/2*Math.abs(sx), ez=Z/2*Math.abs(sz); const t=Math.abs(Math.sin(r||0)); if(t>0.9){ const u=ex; ex=ez; ez=u; } else if(t>0.1) ex=ez=Math.hypot(ex,ez);
-      if(y+b.max.y*Math.abs(sy)<=HOUSE_G+0.25){ if(Math.abs(x)+ex<H.w/2-0.3&&Math.abs(z)+ez<H.d/2-0.3) p.det=1; else if(Math.abs(x)+ex<H.w/2-0.02&&Math.abs(z)+ez<H.d/2-0.02) p.det=2; if(Math.abs(x)-ex>H.w/2-HT-0.03||Math.abs(z)-ez>H.d/2-HT-0.03) p.inw=1; if(PANE) p.det=0; } }
+      if(y+b.max.y*Math.abs(sy)<=homeEaves(H)+0.25){ if(Math.abs(x)+ex<H.w/2-0.3&&Math.abs(z)+ez<H.d/2-0.3) p.det=1; else if(Math.abs(x)+ex<H.w/2-0.02&&Math.abs(z)+ez<H.d/2-0.02) p.det=2; if(Math.abs(x)-ex>H.w/2-HT-0.03||Math.abs(z)-ez>H.d/2-HT-0.03) p.inw=1; if(PANE) p.det=0; } }
     p.sm=!PANE&&(p.det===1||!!G.userData.near||Math.max(X*Math.hypot(e[0],e[1],e[2]),Y*Math.hypot(e[4],e[5],e[6]),Z*Math.hypot(e[8],e[9],e[10]))<0.62); return p; };
   const as=(sf,f)=>{ const p0=PSURF; PSURF=sf; f(); PSURF=p0; };
   const flush=()=>{ for(const [k,S] of shells) if(S.I.length){ const G=S.geo('built'), fe=k[0]==='!'; if(fe) G.userData.wd=undefined; as(fe?0.3:2,()=>put(null,G,0,0,0,0,1,1,1,fe?k.slice(1):k)); } shells.clear(); };
-  const K={put,gy,W,q,fc,mini,ramps,soil,
+  const K={put,gy,W,q,fc,mini,ramps,soil,cols,st,glow,
     // what follows belongs to one thing (a shed, a pile, a cart): its parts are jointed into each other, and touch no other thing's
     thing(){ flush(); return ++th; },
     // the lowest ground within r of a place, the highest
@@ -9882,21 +9886,23 @@ function builtKit(s,g,ry){
       for(const a of [xs[0],xs[xs.length-1]]) { K.beam([x+a,h+0.05,z],[x+a,ry0+R.Y(a,0)-ridgeOf(!!o.straw,1)+0.01,z],0.11,0.11,c,'az'); } },
     // a home like the towns' homes at (x,z), turned r: its floor over the highest ground under it, steps up to its door where that stands high
     house(x,z,r,o){ flush(); const p=W(x,z), hr=ry+(r||0), c=Math.cos(hr), n=Math.sin(hr), i=mini.houses.length, ids=s._hid||(s._hid=[]), D2=k=>hash2(Math.round(p[0]*3),Math.round(p[1]*3),k), at=(a,b)=>groundAt(p[0]+a*c+b*n,p[1]-a*n+b*c);
-      const h=Object.assign({x:p[0],z:p[1],ry:hr,kind:'house',style:'plain',fl:1,doorX:0,chim:1,banner:false,flowers:false,bench:false,wallC:['#a8916a','#a08a62','#b49c74'][Math.floor(D2(21)*3)],roofC:['#c4a45a','#bfa060','#b8955a'][Math.floor(D2(22)*3)],beamC:['#4a3a2c','#5a4434'][Math.floor(D2(23)*2)],shutC:['#3a5a7a','#8a6a3a','#6b4f37','#7a3a2a','#5a7a4a'][Math.floor(D2(24)*5)],hid:ids[i]||(ids[i]=++houseSeq),own:s,_craft:null},o), w=h.w, d=h.d;
-      let hi=-1e9; for(let a=-w/2+0.2;a<=w/2-0.19;a+=0.4) for(let b=-d/2+0.2;b<=d/2-0.19;b+=0.4) hi=Math.max(hi,at(a,b)); const D=houseDoor(h)||{dx:0,dw:h.w-1,dh:2.6}, FT=FLOOR_TOP(), hs=Math.min(2.2,Math.max(0.92,D.dw/2+0.22));
-      h.y=Math.min(Math.max(at(0,0),hi-FT+0.03),at(D.dx,d/2+0.4)+2.4); mini.houses.push(h); if(h.fit) FITS[h.fit](h);
-      const dy=h.y-s.y; K.thing(); H=h; HY=dy; HM=TRS(x,dy,z,r||0,1,1,1); h._chim=null; HGLOW=glow; houseParts(h,HM,put,fc); HGLOW=null; H=null;
+      const h=o&&o.rec||Object.assign({x:p[0],z:p[1],ry:hr,kind:'house',style:'plain',fl:1,doorX:0,chim:1,banner:false,flowers:false,bench:false,wallC:['#a8916a','#a08a62','#b49c74'][Math.floor(D2(21)*3)],roofC:['#c4a45a','#bfa060','#b8955a'][Math.floor(D2(22)*3)],beamC:['#4a3a2c','#5a4434'][Math.floor(D2(23)*2)],shutC:['#3a5a7a','#8a6a3a','#6b4f37','#7a3a2a','#5a7a4a'][Math.floor(D2(24)*5)],hid:ids[i]||(ids[i]=++houseSeq),own:s,_craft:null},o), w=h.w, d=h.d;
+      let hi=-1e9; for(let a=-w/2+0.2;a<=w/2-0.19;a+=0.4) for(let b=-d/2+0.2;b<=d/2-0.19;b+=0.4) hi=Math.max(hi,at(a,b)); const D=houseDoor(h)||{dx:0,dw:h.w-1,dh:2.6}, FT=FLOOR_TOP(), hs=Math.min(2.2,Math.max(0.92,D.dw/2+0.22)); for(let b=0.1;b<1.2;b+=0.25) for(const a of [-0.7,0,0.7]) hi=Math.max(hi,at(D.dx+a,d/2+b));   // (edits172)
+      if(!o||!o.rec) h.y=Math.min(Math.max(at(0,0),hi-FT+0.03),at(D.dx,d/2+0.4)+2.4); mini.houses.push(h); if(h.fit) FITS[h.fit](h);
+      const dy=h.y-s.y; K.thing(); H=h; HY=dy; HM=TRS(x,dy,z,r||0,1,1,1); h._chim=null; if(!o||!o.dry){ HGLOW=glow; houseParts(h,HM,put,fc); HGLOW=null; } H=null;
       for(const b of houseWalls(h)){ const u=rotL(h.x,h.z,hr,b[0],b[1]); cols.push({x:u[0],z:u[1],rot:hr,hx:b[2],hz:b[3],br:Math.hypot(b[2],b[3])+1.2,house:true,own:h,lo:b[4]===undefined?undefined:h.y+b[4],hi:b[5]===undefined?undefined:h.y+b[5]}); }
       ramps.push({x:h.x,z:h.z,rot:hr,hx:w/2-HT+0.05,hz:d/2+0.05,y0:h.y+FT,y1:h.y+FT});
       if(h._chim){ const u=h._chim, v=rotL(h.x,h.z,hr,u[0],u[2]); s.plume={x:v[0],y:h.y+u[1],z:v[1],s:((s.id||1)*0.618)%1,h}; }
       // the steps: a landing at the door, then down by a hand's breadth at a time until the ground is met
-      if(Math.min(at(D.dx-hs+0.12,d/2+0.3),at(D.dx+hs-0.12,d/2+0.3),at(D.dx,d/2+0.35)-0.1)<h.y-0.04){ const S=wallShape(), T2=wallShape(), top=dy+FT-0.012, x0=D.dx-hs, x1=D.dx+hs; let a=d/2+0.115, j=0; const step=(y,b)=>{ const f=Math.min(at(x0,a),at(x1,a),at(x0,b),at(x1,b))-s.y-0.3; S.box(x0,x1,Math.min(f,y-0.4),y-0.06,a,b,'k'); T2.box(x0-0.03,x1+0.03,y-0.06,y,a,b+0.03,'k'); const m=rotL(x,z,r||0,D.dx,(a+b)/2); if(y-(at(D.dx,b)-s.y)>0.62) K.col(m[0],m[1],hs-0.02,(b-a)/2,r||0,undefined,y-0.5); a=b; };
+      if(!(h.steps&&h.steps(K,h,dy))&&Math.min(at(D.dx-hs+0.12,d/2+0.3),at(D.dx+hs-0.12,d/2+0.3),at(D.dx,d/2+0.35)-0.1)<h.y-0.04){ const S=wallShape(), T2=wallShape(), top=dy+FT-0.012, x0=D.dx-hs, x1=D.dx+hs; let a=d/2+0.115, j=0; const step=(y,b)=>{ const f=Math.min(at(x0,a),at(x1,a),at(x0,b),at(x1,b))-s.y-0.3; S.box(x0,x1,Math.min(f,y-0.4),y-0.06,a,b,'k'); T2.box(x0-0.03,x1+0.03,y-0.06,y,a,b+0.03,'k'); const m=rotL(x,z,r||0,D.dx,(a+b)/2); if(y-(at(D.dx,b)-s.y)>0.62) K.col(m[0],m[1],hs-0.02,(b-a)/2,r||0,undefined,y-0.5); a=b; };
         step(top,a+0.55); const a0=a; while(j<13){ j++; const y=top-j*0.19; if(y<at(D.dx,a+0.15)-s.y+0.05) break; step(y,a+0.29); }
-        const M=TRS(x,0,z,r||0,1,1,1); as(RUBBLE_S,()=>put(M,S.geo('steps'),0,0,0,0,1,1,1,'#8a857b')); as(STONE_S,()=>put(M,T2.geo('treads'),0,0,0,0,1,1,1,'#97917f'));
+        const M=TRS(x,0,z,r||0,1,1,1); as(1,()=>put(M,S.geo('steps'),0,0,0,0,1,1,1,'#8a857b')); as(STONE_S,()=>put(M,T2.geo('treads'),0,0,0,0,1,1,1,'#7f796d'));
         const flat=(b0,b1,y0,y1)=>{ const u=rotL(h.x,h.z,hr,D.dx,(b0+b1)/2); ramps.push({x:u[0],z:u[1],rot:hr-Math.PI/2,hx:(b1-b0)/2,hz:hs,y0:s.y+y0,y1:s.y+y1}); }; flat(d/2-0.05,a0,top,top); if(a>a0) flat(a0,a,top,top-(j-1)*0.19); }
       return h; },
     // where a thing in a home stands, in the building's own frame; the places by its hearth, bed, bench and chest
     inHouse(h,kind,x,z,o){ const p=rotL(h.x,h.z,h.ry,x,z); st.push(Object.assign({kind,x:p[0],z:p[1],y:h.y,in:h,s},kind==='seat'?{fy:h.y+FLOOR_TOP()}:null,o)); },
+    // (edits172) its parts as they are, for one who joins them a slice at a time
+    bits(){ flush(); return {big:P.filter(p=>!p.sm),sm:P.filter(p=>p.sm),soil,glow}; },
     done(){ flush(); const big=P.filter(p=>!p.sm), sm=P.filter(p=>p.sm), near=Math.hypot(s.x-camera.position.x,s.z-camera.position.z)<58; s.small=null;
       if(big.length){ const m=new THREE.Mesh(mergeIdx(big),cityMat); m.castShadow=m.receiveShadow=true; m.customDepthMaterial=cityDepthMat; g.add(m); }
       if(sm.length){ const m=new THREE.Mesh(mergeIdx(sm),cityMat); m.receiveShadow=true; m.userData={detail:true,dr:58,f:near?1:0,ft:near?1:0}; m.visible=near; g.add(m); s.small=m; }
@@ -9905,7 +9911,7 @@ function builtKit(s,g,ry){
       let far=10.95, up=0; for(const c of cols) far=Math.max(far,Math.hypot(c.x-s.x,c.z-s.z)+(c.br||3)+0.5); for(const h of mini.houses) up=Math.max(up,Math.abs(h.y-s.y)); s.big=cols.length?far*far:undefined; s.tall=5+up; s.cols=cols.length?cols:null; s.stations=st.length?st:null; if(ramps.length){ s.floors=[]; s.ramps=ramps; } s.mini=mini.houses.length||mini.stalls.length||mini.outsk.length?mini:null; if(mini.houses.length) roomsPut(mini); } };
   return K; }
 // the small pieces of what stands within 58 m of the camera come in, those farther off go (as a town's: cityDetailTick)
-function builtNear(cx,cz){ for(const s of structs){ const m=s.small; if(!m) continue; const U=m.userData, d=Math.hypot(s.x-cx,s.z-cz), t=d<U.dr?1:d>U.dr+4?0:U.ft; if(t!==U.ft){ U.ft=t; if(!U.fm) U.fm=detailMat(U.f); m.material=U.fm; DFADE.add(m); } } }
+function builtNear(cx,cz){ for(const Q of [structs,INNS]) for(const s of Q){ const m=s.small; if(!m) continue; const U=m.userData, d=Math.hypot(s.x-cx,s.z-cz), t=d<U.dr?1:d>U.dr+4?0:U.ft; if(t!==U.ft){ U.ft=t; if(!U.fm) U.fm=detailMat(U.f); m.material=U.fm; DFADE.add(m); } } }
 
 // ---- the rooms of what you build ----
 // windows by hand, then pieces with a workshop's kit whose middle is the room's: S.at stands a thing on the floor (it is in your way), S.pure
@@ -10394,6 +10400,7 @@ function smokePick(cx,cz,inH){ const S=SMOKE, L=[];
   for(const c of CITIES){ if(!c.smoke||!c.smoke.length||Math.hypot(c.x-cx,c.z-cz)-(c.R||60)>S.RANGE) continue;
     for(const s of c.smoke){ if(s.h===inH) continue; const d=Math.hypot(s.x-cx,s.z-cz); if(d<S.RANGE) L.push([d,s]); } }
   for(const st of structs){ const p=st.plume||firePlume(st); if(!p||!plumeLit(st)) continue; const d=Math.hypot(p.x-cx,p.z-cz); if(d<S.RANGE) L.push([d,p]); }   // (edits136)
+  for(const n of INNS){ const p=n.plume; if(!p||p.h===inH) continue; const d=Math.hypot(p.x-cx,p.z-cz); if(d<S.RANGE) L.push([d,p]); }   // (edits172)
   if(L.length>S.MAXS){ L.sort((a,b)=>a[0]-b[0]); L.length=S.MAXS; }
   let same=L.length===S.list.length; if(same) for(let i=0;i<L.length;i++) if(L[i][1]!==S.list[i]){ same=false; break; }
   if(same) return;
@@ -11298,6 +11305,7 @@ function citizenAI(m,dt){
     return;
   }
   if(m.threat&&!m.hidden){ if(m.pose) unpose(m); const a=Math.atan2(m.x-m.threat.x,m.z-m.threat.z); moveMob(m,m.x+Math.sin(a)*5,m.z+Math.cos(a)*5,4.6,dt); m.path=null; return; }
+  if(m.city.inn){ innAI(m,dt); return; }   // (edits172)
   const night=nightAmount()>0.55;
   if(m.hidden){ if(night) return; m.hidden=false; m.rig.g.visible=true; m.path=null; m.waitT=rand(0,8); if(m.pose) unpose(m); }
   if(night&&m.goal!=='home'&&!(m.goal==='tavern'&&time-Math.floor(time)<0.68)){ m.goal='home'; m.path=null; m.waitT=0; }
@@ -13382,7 +13390,8 @@ const WORTH23={coins:1,bread:2,berries:1,cooked:3,wood:1,stone:1,fiber:1,grain:1
 // what a home keeps: a little in a cottage, a good deal by the castle; filled again a few days after it was emptied
 function homeGoods(stn){
   const p=pth(), hm=p.hm||(p.hm={}), k=homeKey(stn), d=theftDay(); if(hm[k]!==undefined&&d-hm[k]<4) return null;
-  const r=mulberry((Math.round(stn.x*13)*73856093^Math.round(stn.z*17)*19349663^Math.floor(d/4)*83492791^SEED)>>>0), R=(a,b)=>Math.round(a+r()*(b-a)), pick=a=>a[(r()*a.length)|0], h=stn.h, c=stn.city, rich=c&&c.kind==='village'?0:h&&h.zone==='inner'?2:h&&(h.zone==='middle'||h.shop)?1:0, L={};
+  const let_=stn.room!==undefined; if(let_&&hash2(Math.round(stn.x*2)+Math.floor(d/4)*7,Math.round(stn.z*2),177)<0.55) return null;   // (edits172) a room to let: nobody in it as often as not, else what a traveller has with them
+  const r=mulberry((Math.round(stn.x*13)*73856093^Math.round(stn.z*17)*19349663^Math.floor(d/4)*83492791^SEED)>>>0), R=(a,b)=>Math.round(a+r()*(b-a)), pick=a=>a[(r()*a.length)|0], h=stn.h, c=stn.city, rich=let_||c&&c.kind==='village'?0:h&&h.zone==='inner'?2:h&&(h.zone==='middle'||h.shop)?1:0, L={};
   if(stn.kind==='cupboard'){ L.bread=R(1,2+rich); if(r()<0.6) L[pick(['berries','cooked','grain','flour'])]=R(1,3); return L; }
   L.coins=rich===2?R(26,64):rich===1?R(12,30):R(4,13); L[pick(rich===2?['silver','steel','gold','silver']:rich===1?['iron','planks','coal','bricks']:['fiber','grain','wood','bread'])]=rich===2?R(1,3):R(2,6); if(r()<0.35+rich*0.2) L[pick(['bread','cooked','iron','silver'].slice(0,2+rich))]=R(1,2+rich); return L; }
 const goodsText=L=>Object.keys(L).map(k=>resIc(k)+L[k]).join(' '), goodsWorth=L=>Object.keys(L).reduce((s,k)=>s+L[k]*(WORTH23[k]||2),0);
@@ -13451,7 +13460,7 @@ function theftTick(dt){
   else if(!HEAT.tell&&HEAT.worth&&HEAT.c===null&&!home&&!(CITIES.length&&cityOf(player.x,player.z,20))){ HEAT.hot={}; HEAT.worth=0; }
   for(let i=SAY23.length-1;i>=0;i--){ const s=SAY23[i]; s.t+=dt; if(s.t>2.4||s.m.dead){ s.e.remove(); SAY23.splice(i,1); continue; } const p=onGlass(s.m.x,(s.m.pose?s.m.lift+1.4:s.m.y+2.15),s.m.z); s.e.style.cssText=p?'opacity:'+Math.min(1,(2.4-s.t)*3).toFixed(2)+';transform:translate('+p[0].toFixed(1)+'px,'+p[1].toFixed(1)+'px) translate(-50%,-100%)':'opacity:0'; }
   homeBoxTick(dt); }
-const homeMine=()=>{ const h=player.inHouse; if(h&&h.own) return h.own.owner===MY_ID||(!!player.fac&&h.own.fac===player.fac); const c=h&&cityOf(h.x,h.z,2); return !!(c&&c.t&&rulesFac(c.t.fac)); };
+const homeMine=()=>{ const h=player.inHouse; if(h&&h.own) return h.own.inn?rulesFac(h.own.fac):h.own.owner===MY_ID||(!!player.fac&&h.own.fac===player.fac); const c=h&&cityOf(h.x,h.z,2); return !!(c&&c.t&&rulesFac(c.t.fac)); };
 function theftActions(acts,stn){ const L=homeGoods(stn); if(!L){ acts.push({key:'',label:'Empty',ok:false}); return; } acts.push({key:'E',label:'Steal '+goodsText(L),ok:true,html:1,bad:1,run:()=>stealFrom(stn)}); }
 function giveBackAction(acts){ if(!HEAT.on) return; const g=mobs.find(m=>m.kind==='soldier'&&!m.dead&&m.fac===HEAT.fac&&Math.hypot(m.x-player.x,m.z-player.z)<4.5); if(g) acts.push({key:'G',label:'Give it back · −'+fine23()+' 🪙',ok:true,run:()=>{ takeBack(); heatOff('Let go'); }}); }
 
@@ -13587,7 +13596,7 @@ function baseReset(seed){ WAR.known=null; WAR.near=false;
   clearCities(); caves23Clear();
   shopsReset(null); colony=newColony(); skills=newSkills(); terra.clear(); paths.clear(); flowCache.clear(); dryReset();
   bridgesClear(); roads=[]; trails.clear(); roadQueue=[]; relayJob=null; mtnLay=null; crownFac=null; discReset(); BIGMAP.roadKey=''; caravanQueue=[]; routeCache.clear(); peaks=[]; roadJoinRounds=0; roadSpurs=false; roadsSmoothed=false; smoothJob=null; smoothFull=true; smoothZ=null; roadJoinTried=new Set(); FAR=[]; GREAT=null; UNION=null;
-  for(const n of [...INNS,...DOCKS]) if(n.mesh) scene.remove(n.mesh); INNS=[]; DOCKS=[]; innJob=null; innGrid=new Map(); if(player&&player.boat){ player.boat=null; } if(boatMesh) boatMesh.visible=false; JOBRT.clear();
+  innsClear(); for(const n of DOCKS) if(n.mesh) scene.remove(n.mesh); INNS=[]; DOCKS=[]; innJob=null; innGrid=new Map(); if(player&&player.boat){ player.boat=null; } if(boatMesh) boatMesh.visible=false; JOBRT.clear();
   time=0.1; timeSpeed=1; SB.key='';
   weather={kind:'clear',until:0.3,amt:0};
   for(const r of RES) inv[r]=0; for(const k in stash) delete stash[k];
@@ -13922,7 +13931,7 @@ function pushOut(e,withObjs){
   if(e===player&&DOORS.by.length) doorHold(e);
   if(innGrid.size){ const L=innGrid.get((Math.floor(e.x/WG)+5000)*10007+(Math.floor(e.z/WG)+5000)); if(L) for(const w of L) collideW(e,w); }
   // stairs, ramps, upper floors and wall walks lift whoever stands on them
-  if(ey!==undefined){ if(rampGrid.size) rampAt(e,ey); if(CITIES.length) houseFloors(e,ey); if(LADS.length){ const h=ladderAt(e,ey); if(h>e.standTop) e.standTop=h; } }
+  if(ey!==undefined){ if(rampGrid.size) rampAt(e,ey); if(CITIES.length) houseFloors(e,ey); { const n=innAt(e.x,e.z); if(n&&n.ramps){ for(const w of n.ramps) rampOne(e,ey,w); homeFloors(n.houses,e,ey); } } if(LADS.length){ const h=ladderAt(e,ey); if(h>e.standTop) e.standTop=h; } }
   // (the mover's own place read once, and again only after a building near enough to push them: people are objects of
   // many shapes too, and each reading was boxed)
   const SPq=structPos(), SX=SPq.x, SZ=SPq.z, SR=SPq.r, SL=SPq.list; let ex=e.x, ez=e.z, near=false;
@@ -17236,15 +17245,8 @@ function* innScanGen(){
         if(!ok) continue;
         const face=Math.atan2(bx-x,bz-z), i=INNS.length, y=groundAt(x,z);
         const n={x,z,y,face,name:'The '+INN_A[Math.floor(hash2(Math.round(x),Math.round(z),5)*INN_A.length)]+' '+INN_B[Math.floor(hash2(Math.round(z),Math.round(x),6)*INN_B.length)],stations:[],cols:[]};
-        // a two-storey inn facing the road, a stable beside it
-        const P=(lx,lz)=>{ const p=rotL(x,z,face,lx,lz); return {x:p[0],z:p[1]}; };
-        // a walk-in common room (its walls, bar, hearth and beds are what you bump into), the stable's posts beside it
-        const bb=innParts(); n.bb=bb;
-        for(const c of bb.cols){ const p=rotL(x,z,face,c.x,c.z); n.cols.push({x:p[0],z:p[1],hx:c.hx,hz:c.hz,rot:face+(c.rot||0),br:Math.hypot(c.hx,c.hz)+0.6}); }
-        for(const [px,pz] of INN_POSTS) n.cols.push(Object.assign(P(px,pz),{post:true,pr:0.25,br:1}));
-        n.stations.push(Object.assign(P(-2.6,-1.5),{kind:'inn',y,inn:n}),Object.assign(P(9.6,1.6),{kind:'stable',y,inn:n}));
-        for(const [tx,tz] of [[2.4,-1.8],[2.4,1.2]]) for(const sd of [-1,1]) n.stations.push(Object.assign(P(tx,tz+sd*0.85),{kind:'seat',y,face:sd>0?face+Math.PI:face}));
-        INNS.push(n); acc=0; break;
+        yield* innLay(n,r,k);   // (edits172) the house, its steps, its stable and yard: inns.js
+        INNS.push(n); innGround(n); acc=0; break;
       }
     }
   }
@@ -17267,47 +17269,179 @@ function* innScanGen(){
 }
 let innGrid=new Map();
 function innGridBuild(){ innGrid=new Map(); for(const n of INNS) for(const w of n.cols) gridAdd(innGrid,w,(w.br||3)+0.5); }
-// a roadside inn you walk into: one long common room (12 x 8 m) with a bar and its barrels, tables and benches, a great
-// hearth, and guest beds behind a screen at the far end; the stable stands beside it. Built once as plain parts: what
-// you see (P), the roof that lifts off when you are inside (R) and what you bump into (cols)
-const INN_W=12, INN_D=8, INN_H=3.6, INN_POSTS=[[7.4,0.4],[7.4,-3.4],[11.4,-3.4],[11.4,0.4]];
-function innParts(){
-  const b=BB(), B=CGEO.box;
-  bbRoom(b,INN_W,INN_D,INN_H,'#d8cdb8',{roof:'#8a5a3e',beams:'#4a3a2c',dw:2.0,dh:2.7,floor:'#8a6a4a',ceil:'#6b4f37'});
-  // an upper band of dark timber and a second row of windows make it read as a tall house from the road
-  b.put(B,0,INN_H-0.5,INN_D/2+0.03,INN_W+0.1,0.22,0.08,0,'#4a3a2c'); for(const sx of [-4.2,-2.2,2.2,4.2]){ b.put(B,sx,1.7,INN_D/2+0.05,1.0,1.0,0.07,0,'#2c313a'); b.put(B,sx,1.14,INN_D/2+0.07,1.2,0.09,0.14,0,'#4a3a2c'); for(const s of [-1,1]) b.put(B,sx+s*0.62,1.7,INN_D/2+0.07,0.2,1.05,0.06,0,'#5f7a4a'); }
-  // the bar along the back wall on the left, kegs racked behind it, mugs on the counter
-  b.put(B,-2.6,0.55,-2.3,4.2,1.1,0.6,0,'#7a5a3a'); b.put(B,-2.6,1.13,-2.3,4.4,0.08,0.78,0,'#a07a4a'); b.col(-2.6,-2.3,2.1,0.32);
-  for(const x of [-4.4,-3.5,-2.6,-1.7,-0.8]){ b.put(CGEO.cyl,x,1.75,-3.55,0.34,0.7,0.34,0,'#7a5a3a'); b.put(B,x,1.3,-3.55,0.8,0.08,0.7,0,'#5a4434'); }
-  for(const x of [-3.9,-2.9,-1.4]) b.put(CGEO.cyl,x,1.27,-2.25,0.07,0.16,0.07,0,'#c9b48a');
-  bbBarrel(b,-5.2,-3.2); bbBarrel(b,-5.2,-2.3,'#6b4f37');
-  // tables with their benches
-  bbTable(b,2.4,-1.8,0); bbTable(b,2.4,1.2,0); bbTable(b,-1.6,1.6,Math.PI/2);
-  // the great hearth on the right-hand wall, a rug before it
-  bbHearth(b,INN_W/2-0.62,-0.3,INN_H,-Math.PI/2); b.put(B,3.9,0.15,-0.3,1.6,0.03,2.2,0,'#8a3a32');
-  // guest beds behind a screen at the left end
-  b.put(B,-3.4,1.1,1.2,0.1,2.2,2.6,0,'#6b4f37'); b.col(-3.4,1.2,0.08,1.3);
-  bbBed(b,-5.1,2.2,0,'#a84a3a'); bbBed(b,-5.1,-0.2,0,'#4a6a8a');
-  // a ring of candles hung over the middle of the room
-  b.put(CGEO.cyl,0.6,INN_H-0.75,0,0.9,0.06,0.9,0,'#4a3a2c'); for(let i=0;i<6;i++){ const a=i*1.047; b.put(CGEO.cyl,0.6+Math.cos(a)*0.8,INN_H-0.62,Math.sin(a)*0.8,0.05,0.2,0.05,0,'#f1e2a8'); } b.put(B,0.6,INN_H-0.38,0,0.05,0.7,0.05,0,'#2e2e32');
-  // outside: the sign on its bracket, a bench by the door, the chimney
-  b.put(B,-3.6,3.3,INN_D/2+0.9,0.08,0.08,1.7,0,'#2e2e32'); b.put(B,-3.6,2.75,INN_D/2+1.5,0.08,0.85,0.95,0,'#d9b040');
-  b.put(B,2.8,0.45,INN_D/2+0.5,2.0,0.12,0.45,0,'#8a6744'); for(const s of [-0.8,0.8]) b.put(B,2.8+s,0.22,INN_D/2+0.5,0.12,0.44,0.4,0,'#6b4f37');
-  b.roof(B,INN_W/2-0.62,INN_H+3.2,-0.3,0.9,3.4,0.8,0,'#7d786f');
-  // the stable: posts, a sloping roof, hay and a trough
-  for(const [px,pz] of INN_POSTS) b.put(B,px,1.4,pz,0.25,2.8,0.25,0,'#5a4430');
-  b.put(B,9.4,2.95,-1.5,4.6,0.2,4.6,0,'#7a5a3e'); b.put(B,10.2,0.5,-2.6,1.6,1,1.2,0,'#d9c070'); b.put(B,9.4,0.9,1.6,3.6,0.12,0.12,0,'#5a4430'); b.put(B,8.4,0.35,-2.6,1.4,0.5,0.6,0,'#6b4f37');
-  return b;
-}
-// inside an inn's walls or under its stable: no grass or flowers grow through the floor
-function innFoot(x,z){ for(const n of INNS){ if(Math.abs(n.x-x)+Math.abs(n.z-z)>22) continue; if(insideBox(x,z,n.x,n.z,n.face,INN_W/2+0.4,INN_D/2+0.4)||insideBox(x,z,n.x,n.z,n.face,2.4,2.4,9.4,-1.5)) return true; } return false; }
-function innMesh(n){
-  if(n.mesh) return; const b=n.bb||(n.bb=innParts());
-  for(const c of chunks.values()) if((c.decor||dJob&&dJob.c===c)&&Math.abs(c.cx*CHUNK+CHUNK/2-n.x)<CHUNK/2+12&&Math.abs(c.cz*CHUNK+CHUNK/2-n.z)<CHUNK/2+12) disposeDecor(c);
-  const mesh=new THREE.Mesh(merge(b.P),vcMat); mesh.position.set(n.x,n.y,n.z); mesh.rotation.y=n.face; mesh.castShadow=mesh.receiveShadow=true; scene.add(mesh); n.mesh=mesh;
-  const roof=new THREE.Mesh(merge(b.R),vcMat); roof.castShadow=roof.receiveShadow=true; mesh.add(roof); n.roof=roof;
-  for(const o of objsNear(n.x,n.z,11)) if(o.alive&&!o.cleared){ if(o.faded) unfade(o); o.alive=false; o.cleared=true; writeObj(o); }
-}
+// ================= the inns along the roads (edits172) =================
+// (the owner, 28 Dec: "The taverns still look outdated, the windows don't work, the layout doesn't make sense. I want there to be 2 floors. And
+// you're able to rent a room for the night on the 2nd floor", "the player should be able to close and open all doors in the game") An inn by a road
+// was one room of boxes under a lid. It is a tavern now as a town has them (tavern.js), built with the kit of what you build (build.js), its
+// stable beside it, a yard of trodden earth between the two and the road.
+// An inn n is two things at once to the rest of the game: the building the kit makes a home for (h.own: its stations, ramps, plume, small pieces),
+// and a town of one house (its folk's city: nodes, houses, folk, and a realm, that of the nearest town).
+// It is laid out where the scan finds its place (innLay): the house and its walls, steps, stable and stations, without a shape. The shape is made as
+// you come near, a slice a frame, and let go when you are far. None of it is saved: it is worked out again from the roads.
+const INNL={near:260,now:80,gone:560,folk:95,away:150}, STB={x:9.4,z:-1.7,w:4.8,d:3.8};
+const innV=(n,k)=>hash2(Math.round(n.x*3),Math.round(n.z*3),k);
+// the nearest town that a realm holds: whose land's people keep the inn, and whose watch comes for a thief
+function innTown(n){ let b=null, bd=1e12; for(const c of CITIES){ const t=c.t, F=t&&t.fac&&facById[t.fac]; if(!F||F.fallen) continue; const d=(c.x-n.x)**2+(c.z-n.z)**2; if(d<bd){ bd=d; b=t; } } return b; }
+// which inn's ground a place may lie on (they stand 228 m apart at least)
+const INNAT={L:null,n:-1,m:new Map()};
+function innAt(x,z){ const A=INNAT; if(A.L!==INNS||A.n!==INNS.length){ A.L=INNS; A.n=INNS.length; A.m=new Map(); for(const n of INNS) for(let i=Math.floor((n.x-28)/32);i<=Math.floor((n.x+28)/32);i++) for(let j=Math.floor((n.z-28)/32);j<=Math.floor((n.z+28)/32);j++) A.m.set(i*65536+j,n); }
+  return A.m.size?A.m.get(Math.floor(x/32)*65536+Math.floor(z/32))||null:null; }
+const innLoc=(n,x,z)=>{ const dx=x-n.x, dz=z-n.z, c=Math.cos(n.face), s=Math.sin(n.face); return [dx*c-dz*s,dx*s+dz*c]; };
+// its ground in its own frame, each as [from x, to x, from z, to z]: the house, the stable, the yard before both, what stands to the left
+const innRects=n=>n._rc||(n._rc=(h=>[[-h.w/2,h.w/2,-h.d/2,h.d/2],[6.7,12.1,-4,0.6],[-3.6,12.1,h.d/2,8.2],[h.w/2,12.1,0.6,h.d/2],[-h.w/2-3.7,-h.w/2,-3.1,4.4],[-7,-3.6,4.4,6.7]])(n.houses[0]));
+const innClose=(n,x,z,r)=>{ const [a,b]=innLoc(n,x,z); return innRects(n).some(q=>a>q[0]-r&&a<q[1]+r&&b>q[2]-r&&b<q[3]+r); };
+// the earth of its yard: trodden bare, from its walls out to the road, its edge uneven
+function innYard(n,a,b){ const h=n.houses[0], e=1.5*(vnoise((n.x+a)/2.6,(n.z+b)/2.6,171)-0.5); return b<10.6&&(b>h.d/2-0.4?a>-3.4+e&&a<11.9+e:a>h.w/2-0.2&&a<12.3+e&&b>-3.9); }
+// no grass grows in its house, its stable or its yard
+function innFoot(x,z){ const n=innAt(x,z); if(!n) return false; const [a,b]=innLoc(n,x,z); if(Math.abs(a)>14||Math.abs(b)>12) return false; const h=n.houses[0]; return Math.abs(a)<h.w/2+0.4&&Math.abs(b)<h.d/2+0.4||a>6.6&&a<12.2&&b>-4&&b<0.6||innYard(n,a,b); }
+// would a plant so broad stand in its way
+function innWays(x,z,w){ const n=innAt(x,z); return !!n&&innClose(n,x,z,w+0.9); }
+
+// ---- the steps to its door ----
+// Down to the yard as they come where four will do. Where the ground lies lower they would reach the road: there a landing is built before the door,
+// and a flight down along the front to the left, with a rail. (n.foot: where one stands before the lowest step)
+function innSteps(K,h,dy){
+  const n=h.own, D=houseDoor(h), hs=0.92, G=K.gy, top=dy+FLOOR_TOP()-0.012, a0=h.d/2+0.115, z1=h.d/2+1.45;
+  let j=0, a=a0+0.55; while(j<6&&top-(j+1)*0.19>=G(D.dx,a+0.15)+0.05){ j++; a+=0.29; }
+  if(j<=4){ n.foot=[D.dx,a+0.55]; return false; }
+  const S=wallShape(), T2=wallShape(), zm=(a0+z1)/2, x1=D.dx+hs, xr=D.dx-hs, low=(p,q)=>Math.min(G(p,a0),G(q,a0),G(p,z1),G(q,z1),G((p+q)/2,zm))-0.3;
+  const step=(y,p,q,o)=>{ S.box(p,q,Math.min(low(p,q),y-0.4),y-0.06,a0,z1,'k'+o); T2.box(p-0.03,q+(o?0:0.03),y-0.06,y,a0,z1+0.03,'k'+o); if(y-G((p+q)/2,z1)>0.62) K.col((p+q)/2,zm,(q-p)/2,(z1-a0)/2,0,undefined,y-0.5); };
+  step(top,xr,x1,''); let m=0, x=xr; while(m<14){ const y=top-(m+1)*0.19; if(y<G(x-0.15,zm)+0.05) break; step(y,x-0.29,x,'r'); x-=0.29; m++; }
+  K.P(1,S.geo('innsteps'),'#8a857b'); K.P(STONE_S,T2.geo('inntreads'),'#7f796d');
+  const flat=(p,q,z0,y0,y1)=>{ const u=K.W((p+q)/2,(z0+z1)/2); K.ramps.push({x:u[0],z:u[1],rot:h.ry,hx:(q-p)/2,hz:(z1-z0)/2,y0:n.y+y0,y1:n.y+y1}); };
+  flat(xr,x1,h.d/2-0.05,top,top); if(m) flat(x,xr,a0,top-m*0.19,top);
+  // the rail: along the landing's edge and down the flight, let into the treads
+  const zr=z1-0.07, yE=top-m*0.19, c=BWOOD.oak, post=(px,pz,y,t)=>K.beam([px,y-0.05,pz],[px,t||y+0.98,pz],0.085,0.085,c,'a'), rail=(p,q)=>{ for(const [u,w,t] of [[0.95,0.1,0.06],[0.52,0.05,0.07]]) K.beam([p[0],p[1]+u,p[2]],[q[0],q[1]+u,q[2]],w,t,c); };
+  post(x1-0.07,zr,top); post(xr+0.04,zr,top); post(x1-0.07,a0+0.1,top); rail([x1-0.02,top,zr],[xr-0.02,top,zr]); rail([x1-0.07,top,a0+0.05],[x1-0.07,top,zr-0.05]);
+  if(m){ const e=x+0.2, f=x+m*0.145+0.05, ln=u=>yE+(u-e)*0.19/0.29; post(e,zr,yE,ln(e+0.03)+0.98); if(m>6) post(f,zr,top-Math.ceil(m/2)*0.19,ln(f)+0.96); rail([e-0.09,ln(e-0.09),zr],[xr,ln(xr),zr]); K.col((x+xr)/2,zr,(xr-x)/2,0.05,0,yE-0.2,top+0.9); }
+  K.col(D.dx,zr,hs,0.05,0,top-0.3,top+1); K.col(x1-0.07,zm,0.05,(z1-a0)/2,0,top-0.3,top+1);
+  n.foot=[x-0.45,zm,1]; return true; }
+
+// ---- the stable ----
+// Two stalls under one roof: posts, walls of upright boards behind and at the sides, a boarded partition, poles across the front, straw underfoot
+const innTop=(n,K)=>{ let v=-9; for(let x=-2.4;x<2.5;x+=0.8) for(let z=-1.9;z<2;z+=0.95) v=Math.max(v,K.gy(STB.x+x,STB.z+z)); return v+2.5; };
+function innStable(n,K,draw){
+  const {x,z,w,d}=STB, G=K.gy, X=w/2, Z=d/2, H=n.stH===undefined?n.stH=innTop(n,K):n.stH, q=mulberry(Math.floor(innV(n,31)*1e6));
+  K.col(x,z-Z-0.11,X+0.13,0.1,0,undefined,H); for(const s of [-1,1]) K.col(x+s*(X+0.11),z,0.1,Z+0.09,0,undefined,H); K.col(x,z,0.07,Z,0,undefined,H); K.col(x,z+Z,X,0.08,0,undefined,H);
+  if(!draw) return;
+  K.shed(x,z,w,d,H,{xs:[-X,0,X],rh:1.2,c:BWOOD.oak,rc:n.stC});
+  const B=K.timber(YC.old), up=(px,pz,top,wx,wz,s)=>B.stick([px,G(px,pz)-0.25,pz],[px,top,pz],wx,wz,s,'a'), run=(L,f)=>{ const m=Math.round(L/0.245), s=L/m; for(let i=0;i<m;i++) f(-L/2+(i+0.5)*s,s-0.012,i); };
+  run(w+0.26,(t,s,i)=>up(x+t,z-Z-0.112,H-0.04-(i*7%5)*0.006,s,0.034,i*5)); for(const e of [-1,1]) run(d+0.2,(t,s,i)=>up(x+e*(X+0.11),z+t,H-0.1-(i*3%4)*0.007,0.034,s,i*5+20+e));
+  // (rails behind the boards: what they are nailed to)
+  const rl=(a,b,u,o)=>B.stick([a[0],G(a[0],a[1])+u,a[1]],[b[0],G(b[0],b[1])+u,b[1]],0.05,0.11,Math.floor(q()*60),o);
+  for(const u of [0.55,1.6]){ for(const [a,b] of [[-X+0.09,-0.09],[0.09,X-0.09]]) rl([x+a,z-Z-0.07],[x+b,z-Z-0.07],u,'az'); for(const e of [-1,1]) rl([x+e*(X+0.068),z-Z+0.09],[x+e*(X+0.068),z+Z-0.09],u,'az'); }
+  { const L=d-0.2, m=Math.round(L/0.245), s=L/m; for(let i=0;i<m;i++){ const pz=z-L/2+(i+0.5)*s; up(x,pz,G(x,pz)+1.3,0.034,s-0.012,i*7+3); } B.stick([x,G(x,z-L/2)+1.33,z-L/2],[x,G(x,z+L/2)+1.33,z+L/2],0.09,0.06,51,'az'); }
+  // two poles across each stall, let into the posts
+  for(const [a,b] of [[-X,0],[0,X]]) for(const u of [0.6,1.06]) K.log([x+a+0.05,G(x+a,z+Z)+u,z+Z],[x+b-0.05,G(x+b,z+Z)+u+(q()-0.5)*0.04,z+Z],0.042,BWOOD.pale,2.25);
+  // straw trodden into the ground, spilling out before the poles
+  { const N=11, M=11, P=[], Nn=[], I=[], x0=x-X-0.05, x9=x+X+0.05, z0=z-Z-0.08, z9=z+Z+0.55; for(let j=0;j<=M;j++) for(let i=0;i<=N;i++){ const e=j===M, px=x0+(x9-x0)*i/N, pz=z0+(z9-z0)*j/M+(e?(q()-0.5)*0.5:j===M-1?(q()-0.5)*0.15:0), g=G(px,pz), s=0.3, nx=G(px-s,pz)-G(px+s,pz), nz=G(px,pz-s)-G(px,pz+s), l=Math.hypot(nx,2*s,nz); P.push(px,g+(e?-0.03:0.03+q()*0.03),pz); Nn.push(nx/l,2*s/l,nz/l); }
+    for(let j=0;j<M;j++) for(let i=0;i<N;i++){ const k=j*(N+1)+i; I.push(k,k+N+1,k+1,k+1,k+N+1,k+N+2); } K.P(5,lumpGeo(P,Nn,I,'innstraw'+Math.round(n.x)+'_'+Math.round(n.z)),'#b39a63'); }
+  // hay for the night, thrown down at the back of the stall that is let the less
+  { const hx=x+X*0.5+0.55, hz=z-Z+0.62; K.P(5,hayHeap(2),YC.hay,hx,K.low(hx,hz,0.5),hz,q()*6,0,0.5,0.7,0.5); }
+  K.lamp(x,z+Z+0.09,H-3.02); }
+
+// ---- its yard: a trough by the stable, a rail to tie a horse to, firewood by the wall, a cart where the ground is level ----
+function innYardParts(n,K,h,draw){
+  const G=K.gy, W2=h.w/2, flat=(x,z,r)=>K.high(x,z,r)-K.low(x,z,r);
+  K.col(6.3,1.95,0.38,1.02); if(draw) K.yard('trough',6.3,1.95,Math.PI/2);
+  { const a=[-6.7,6.35], b=[-4.5,6.35], ya=G(a[0],a[1]), yb=G(b[0],b[1]); K.col((a[0]+b[0])/2,a[1],1.25,0.09,0,undefined,Math.max(ya,yb)+1.1);
+    if(draw){ K.thing(); K.log([a[0],ya-0.4,a[1]],[a[0],ya+1.02,a[1]],0.075); K.log([b[0],yb-0.4,b[1]],[b[0],yb+1.02,b[1]],0.075); K.log([a[0]-0.22,ya+0.93,a[1]],[b[0]+0.22,yb+0.93,b[1]],0.05,BWOOD.pale); } }
+  { const x=-W2-0.78, z=-2.3; K.col(x,z,0.56,0.68); if(draw) K.pile(x,z,0.95,7,0.078,5); }
+  if(n.cart===undefined) n.cart=innV(n,33)<0.62&&flat(-W2-2.7,1.2,1.7)<0.42&&!onRoad(...K.W(-W2-2.7,3.6),0.6);
+  if(n.cart){ K.col(-W2-2.7,1.0,0.8,1.3); K.col(-W2-2.7,3.0,0.5,0.8); if(draw) K.yard('cart',-W2-2.7,1.0,-Math.PI/2); }
+  K.goods(W2+0.5,h.d/2-1.5,Math.PI/2,[['barrel',0,0,0.4,0.98],['barrel',0.66,0.05,2.1,0.86],['bucket',-0.62,0.02,1,1]]); K.col(W2+0.5,h.d/2-1.72,0.33,0.72); }
+
+// ---- an inn laid out, a step at a time: k is the point of its road it stands beside ----
+const INN_LOOK={walls:['#d8cdb8','#e3d6ba','#cfc4ae','#e8dfc8'],stone:['#a39e94','#9a958b','#b0aa9e','#8f8a80'],beams:['#4a3a2c','#3e3226','#5a4434'],shut:['#5a7a4a','#7a3a2a','#3a5a7a','#6b4f37','#8a6a3a'],flower:['#d0614f','#e9b9c9','#e0a52e','#9b7be0'],roof:['#8a5a46','#7c5748','#94694f','#7e7b77','#85705f']};
+function* innLay(n,r,k){
+  const of=(L,i)=>L[Math.floor(innV(n,i)*L.length)], Q=INN_LOOK, w=8.35+0.4*innV(n,1), d=9.15+0.4*innV(n,2), style=of(['timber','timber','stone','plain'],3);
+  const far=(e)=>{ let l=0; for(let i=k;r.pts[i+e];i+=e){ l+=Math.hypot(r.pts[i+e][0]-r.pts[i][0],r.pts[i+e][1]-r.pts[i][1]); if(l>24) return {x:r.pts[i+e][0],z:r.pts[i+e][1]}; } return null; };
+  Object.assign(n,{inn:true,kind:'inn',id:INNS.length+1,R:2,angles:[Math.PI/2-n.face],gates:[],stalls:[],outsk:[],guardPosts:[far(1),far(-1)].filter(Boolean),folk:[],folkQ:null,horses:[],awake:false,mesh:null,small:null,plume:null,stC:of(['#6f5844','#66543f','#75614c'],8)});
+  Object.defineProperty(n,'t',{get:()=>innTown(n)}); Object.defineProperty(n,'fac',{get:()=>{ const t=innTown(n); return t?t.fac:null; }});
+  yield;
+  const K=builtKit(n,null,n.face), h=K.house(0,0,0,{dry:1,steps:innSteps,shop:'tavern',fl:2,w,d,doorX:w/2-1.1,style,wallC:of(style==='stone'?Q.stone:Q.walls,4),roofC:of(Q.roof,5),beamC:of(Q.beams,6),shutC:of(Q.shut,7),flowerC:of(Q.flower,9),flowers:true});
+  if(!n.foot) n.foot=[houseDoor(h).dx,h.d/2+1.2]; n.houses=[h]; yield; innStable(n,K,0); innYardParts(n,K,h,0); n.cols=K.cols; n.ramps=K.ramps; n.mini=K.mini;
+  // the ways its people walk: the road, the yard, the steps' foot, the stable, the trough, the bench; each with the ways out of it
+  const F=n.foot, at=(x,z)=>{ const p=K.W(x,z); return {x:p[0],z:p[1],adj:[]}; }, N=n.nodes=[[1,10.8],[2.6,8.3],F[2]?[F[0]-0.2,7.4]:[F[0],Math.max(F[1],7)],F,[6.8,6.9],[9.6,2.7],[7.4,2.5],[-3.2,6.0]].map(p=>at(p[0],p[1]));
+  for(const [a,b] of [[0,1],[1,2],[2,3],[1,4],[4,5],[4,6],[5,6],[2,7]]){ const l=Math.hypot(N[a].x-N[b].x,N[a].z-N[b].z); N[a].adj.push([b,l]); N[b].adj.push([a,l]); }
+  h.door={x:N[3].x,z:N[3].z};
+  yield;
+  const L=[], put=(q,kind,lx,lz)=>{ const p=rotL(q.x,q.z,q.ry,lx,lz); L.push({kind,x:p[0],z:p[1],y:q.y,in:Math.abs(lz)<q.d/2?q:null}); }, seat=(q,s)=>{ put(q,'seat',s.x,s.z); const e=L[L.length-1]; e.face=q.ry+s.f; e.top=s.top; e.fy=q.y+FLOOR_TOP(); };
+  tavStations(h,n,L,put,seat); for(const s of L) if(s.kind==='sign'){ s.name=n.name; s.what='a meal · a room · news'; }
+  const P=(lx,lz,o)=>{ const p=K.W(lx,lz); return Object.assign({x:p[0],z:p[1]},o); }, p=K.W(STB.x,1.0);
+  n.stations=[P(tavPlan(h).bar.c,-d/2+2.6,{kind:'inn',y:n.y,inn:n}),P(9.6,1.6,{kind:'stable',y:n.y,inn:n}),{kind:'sign',name:'Stable',what:'hire · buy a horse',x:p[0],z:p[1],y:n.y,pl:[p[0],p[1],n.y+n.stH+0.12]},...L]; }
+// the land it stands on, where that is there already: its earth coloured again, grass and flowers taken up, the trees and stones in its way cleared
+function innGround(n){
+  const T=[]; for(const c of chunks.values()){ if(Math.abs((c.cx+0.5)*CHUNK-n.x)>CHUNK/2+15||Math.abs((c.cz+0.5)*CHUNK-n.z)>CHUNK/2+15) continue; c.colorKey=''; if(c.decor||dJob&&dJob.c===c) disposeDecor(c);
+    let cut=false; if(c.objs) for(const q of c.objs) if(!q.cleared&&innClose(n,q.x,q.z,Math.max(crownR(q.t,q.s),objWide(q))+0.9)){ objOff(q); cut=true; } if(cut&&c.farM) T.push(c); }
+  // (a wood too far off to walk in yet is kept as its trees' places: those squares are worked out again)
+  for(const c of T){ c.farM=null; FARM.at=''; FOREST.dirty=true; } mdwRedo(n.x,n.z,16); }
+
+// ---- its shape ----
+// what it is made of, a slice at a time: {big: what is seen from afar, sm: what only near, soil, glow}
+function* innShape(n){ const h=n.houses[0], K=builtKit(n,null,n.face); yield; K.house(0,0,0,{rec:h}); yield; innStable(n,K,1); yield; innYardParts(n,K,h,1); yield; return K.bits(); }
+function* innMake(n){
+  const G=innShape(n), made=n._mnew=[]; let r; while(!(r=G.next()).done) yield; const b=r.value, near=Math.hypot(n.x-camera.position.x,n.z-camera.position.z)<58, g=new THREE.Group(); g.position.set(n.x,n.y,n.z); g.rotation.y=n.face; g.updateMatrix(); g.matrixAutoUpdate=false;
+  const add=(geo,mat)=>{ const m=new THREE.Mesh(geo,mat); m.receiveShadow=true; m.updateMatrix(); m.matrixAutoUpdate=false; g.add(m); made.push(m); return m; };
+  { const m=add(yield* castleGeo(b.big),cityMat); m.castShadow=true; m.customDepthMaterial=cityDepthMat; } yield;
+  let sm=null; if(b.sm.length){ sm=add(yield* castleGeo(b.sm),cityMat); sm.userData={detail:true,dr:58,f:near?1:0,ft:near?1:0}; sm.visible=near; } yield;
+  if(b.glow.length) add(merge(b.glow),streetLampMat);
+  // its points go to the card before it is seen
+  if(running&&!window.__noDraw&&!n._now) for(const m of made){ m.userData.ahead=true; sendMesh(m); for(let k=0;k<40&&!onCard(m.geometry);k++) yield; }
+  scene.add(g); g.updateMatrixWorld(true); n.mesh=g; n.small=sm; n._mnew=null; roomsPut(n.mini); SMOKE.dirty=true; }
+// all at once, for whoever is set down beside one
+function innNow(n){ if(n.mesh) return; innStop(n); n._now=true; const G=innMake(n); while(!G.next().done); n._now=false; }
+const INNJ={n:null,g:null};
+const innFree=m=>{ m.geometry.gone=true; m.geometry.dispose(); DFADE.delete(m); };
+function innStop(n){ if(INNJ.n===n) INNJ.n=INNJ.g=null; if(n._mnew){ n._mnew.forEach(innFree); n._mnew=null; } }
+function innDrop(n){ innStop(n); if(n.mesh){ scene.remove(n.mesh); n.mesh.children.forEach(innFree); } n.mesh=n.small=n.plume=null; SMOKE.dirty=true; }
+const innDist=n=>Math.min(Math.hypot(n.x-player.x,n.z-player.z),Math.hypot(n.x-camera.position.x,n.z-camera.position.z));
+// every frame: one you are set down beside is there at once, one far behind is let go
+function innLook(hop){ if(!running||!player) return; for(const n of INNS){ const d=innDist(n); if(!n.mesh){ if(d<(hop?150:INNL.now)) innNow(n); else if(INNJ.n===n&&d>INNL.near+40) innStop(n); } else if(d>INNL.gone) innDrop(n); } }
+// the nearest that has none yet, a slice in what the frame has left when no town is being made
+function innWork(){ const J=INNJ; if(!running||!player) return; if(!J.n){ let bd=INNL.near; for(const n of INNS){ if(n.mesh) continue; const d=innDist(n); if(d<bd){ bd=d; J.n=n; } } if(!J.n) return; J.g=innMake(J.n); }
+  const t=performance.now(), ms=jobMs(3,0.6); do{ if(J.g.next().done){ J.n=J.g=null; return; } } while(performance.now()-t<ms*0.5); }
+
+// ---- who is there ----
+// A keeper, by day two or three travellers, in the evening up to five, of lands that are at peace with you; and one or two horses in the stable. They
+// are made as you come near, a few a frame, and each page has its own (as a town's townsfolk are)
+const INN_JOBS=['merchant','townsfolk','farmer','merchant','woodcutter','townsfolk','noble','farmer'];
+const innHour=()=>((time-Math.floor(time))*24+6)%24, innLate=()=>{ const t=innHour(); return t>0.7&&t<5.6; };
+function innWake(n){
+  const own=n.fac; n.awake=true; const Q=n.folkQ=[], h=n.houses[0]; if(own&&facById[own]) Q.push(()=>tavKeeper(n,own));
+  const F=factions.filter(f=>!f.fallen&&!f.outlaw&&f.id!=='outlaws'&&!hostileToPlayer(f.id)), t=innHour(), m=F.length?t>16.5||t<1?3+Math.floor(Math.random()*3):2+Math.floor(Math.random()*2):0, j0=Math.floor(Math.random()*8);
+  for(let i=0;i<m;i++) Q.push(()=>{ const f=own&&i%2===0&&F.some(f=>f.id===own)?own:F[Math.floor(Math.random()*F.length)].id, m=makeCitizen(n,INN_JOBS[(j0+i*3)%8],f,h.door.x,h.door.z,h); n.folk.push(m); if(innLate()||!tavSit(m,h)) innAbed(m); else m.waitT=rand(30,90); });
+  const two=innV(n,41)<0.55, side=innV(n,43)<0.5?-1:1; for(const s of two?[-side,side]:[-1]) Q.push(()=>innHorse(n,s)); }
+function innSleep(n){ for(const m of n.folk){ m.dead=true; scene.remove(m.rig.g); } n.folk=[]; n.folkQ=null; n.awake=false; for(const m of n.horses.slice()) innHorseOff(n,m); }
+function innFolkStep(){ for(const n of INNS){ const Q=n.folkQ; if(!Q) continue; while(Q.length){ if(!folkOk()) return; const t=performance.now(); Q.shift()(); appearMade(t); } n.folkQ=null; } }
+function innTick(){ for(const n of INNS){ const d=Math.hypot(n.x-player.x,n.z-player.z); if(n.awake){ if(d>INNL.away) innSleep(n); else if(n.folk.some(m=>m.dead)) n.folk=n.folk.filter(m=>!m.dead); } else if(d<INNL.folk) innWake(n); } }
+// gone up to bed: nobody sees them till the morning
+function innAbed(m){ const h=m.city.houses[0]; m.pose=null; delete m.lift; m.poseH=null; m.seat=undefined; m.hidden=true; m.moving=false; m.path=null; m.rig.g.visible=false; m.x=h.door.x; m.z=h.door.z; }
+// a traveller's hours: at a table most of the time; by day one at a time looks to the horses, or stands in the yard a while; late at night all sleep.
+// While you are in the house nobody comes, goes, or changes place before your eyes
+function innAI(m,dt){
+  const n=m.city, h=n.houses[0], within=player.inHouse===h, late=innLate();
+  if(m.hidden){ if(late||within||(m.waitT-=dt)>0) return; if(tavSit(m,h)){ m.hidden=false; m.rig.g.visible=true; m.waitT=rand(30,90); } else m.waitT=5; return; }
+  if(m.pose==='sit'){ if((m.waitT-=dt)>0||within) return; if(late){ innAbed(m); m.waitT=rand(0,4); return; }
+    const t=innHour(); if(t>7.5&&t<19&&Math.random()<0.6&&!n.folk.some(o=>o!==m&&!o.dead&&!o.hidden&&!o.pose&&o.job!=='keeper')){ unpose(m); innWalk(m,n.nodes[[5,6,7,0,5][Math.floor(Math.random()*5)]],true); } else m.waitT=rand(30,90); return; }
+  if(m.path){ const p=m.path[m.pi]; if(Math.hypot(p.x-m.x,p.z-m.z)<0.6||m.stuck>2.5){ m.pi++; m.stuck=0; if(m.pi>=m.path.length){ m.path=null; m.moving=false; if(m.out){ m.waitT=rand(9,26); const s=n.nodes[5]; if(Math.hypot(s.x-m.x,s.z-m.z)<1.5) m.face=n.face+Math.PI; } } return; } moveMob(m,p.x,p.z,1.7,dt); return; }
+  m.moving=false; m.waitT-=dt; if(m.waitT>0&&!late) return;
+  if(Math.hypot(h.door.x-m.x,h.door.z-m.z)<1.4){ if(!within&&tavSit(m,h)) m.waitT=rand(30,90); else m.waitT=3; } else innWalk(m,h.door,false); }
+function innWalk(m,to,out){ m.out=out; m.path=cityRoute(m.city,m.x,m.z,to.x+(out?rand(-0.4,0.4):0),to.z+(out?rand(-0.4,0.4):0)); m.pi=0; m.stuck=0; }
+
+// ---- its horses ----
+// They are the stable's, no beasts of the wild: nobody else's page knows them until one is hired, when it steps out of its stall as the horse you ride
+function innHorse(n,s){ const h=innV(n,45+s), p=rotL(n.x,n.z,n.face,STB.x+s*STB.w/4,STB.z-0.1), coat=COATS[Math.floor(h*COATS.length)], v=Math.floor(h*97)%((VARIANTS.horse||[0]).length), R=makeAnimal('horse',coat,v), y=groundAt(p[0],p[1]);
+  R.g.position.set(p[0],y,p[1]); R.g.rotation.y=n.face; n.horses.push({kind:'horse',x:p[0],z:p[1],y,face:n.face,faceS:n.face,coat,v,rig:R,roll:h,swing:0,hurt:0,walk:0,moving:false,s}); }
+function innHorseOff(n,m){ const i=n.horses.indexOf(m); if(i>=0) n.horses.splice(i,1); if(m.rig.beast) beastDrop(m.rig); scene.remove(m.rig.g); }
+function innBeasts(dt){ for(const n of INNS) for(const m of n.horses){ m.rig.mov=false; if(!beastStep(m.rig,m,dt)) animAnimal(m.rig,m,dt); } }
+// the horse that stands nearest its gate; nothing where the stable is empty (one not awake yet is never empty)
+const innHas=n=>!n||!n.awake||!!n.folkQ||n.horses.length>0;
+function innHire(n){ const m=n.horses[0]; if(m) innHorseOff(n,m); const p=rotL(n.x,n.z,n.face,m?STB.x+m.s*0.5:9.6,3.0); return spawnAnimal('horse',p[0],p[1],Object.assign({face:n.face},m?{coat:m.coat,v:m.v}:null)); }
+
+// a new world: every inn of the old one goes
+function innsClear(){ for(const n of INNS){ if(n.houses) innSleep(n); innDrop(n); } INNJ.n=INNJ.g=null; INNAT.L=null; }
+
 function dockMesh(d){
   if(d.mesh) return; const P=[]; const M=(lx,ly,lz,sx,sy,sz)=>new THREE.Matrix4().setPosition(lx,ly,lz).scale(new THREE.Vector3(sx,sy,sz));
   for(let i=0;i<5;i++) P.push({g:CGEO.box,m:M(0,0.25-d.y,1+i*1.2,2.2,0.12,1.1),c:i%2?'#8a6744':'#7a5a3e'});
@@ -17320,25 +17454,15 @@ function travelTick(dt){
   // inns are raised once the roads are all laid and eased: a road laid later beside one would move the ground under it
   const innOK=net.guest()||(!roadQueue.length&&roadsSmoothed);
   if(innJob&&innOK) innStep(3);
+  innBeasts(dt); innFolkStep();
   travelT+=dt; if(travelT<1) return; travelT=0;
   if(!innJob&&innOK) innStep(3);
-  for(const n of INNS) if(!n.mesh&&Math.abs(n.x-player.x)+Math.abs(n.z-player.z)<260) innMesh(n);
+  innTick();
   for(const d of DOCKS) if(!d.mesh&&Math.abs(d.x-player.x)+Math.abs(d.z-player.z)<220) dockMesh(d);
   // a hired horse goes home when its day is up and you are off it
   for(const m of mobs) if(m.rentedTill&&time>m.rentedTill&&player.riding!==m&&!m.dead){ m.dead=true; scene.remove(m.rig.g); }
 }
-function travelStations(x,z,r){ const out=[]; for(const n of INNS) if(Math.abs(n.x-x)+Math.abs(n.z-z)<r+16) for(const st of n.stations) if(Math.hypot(st.x-x,st.z-z)<r) out.push(st); for(const d of DOCKS) if(Math.abs(d.x-x)+Math.abs(d.z-z)<r+4) for(const st of d.stations) if(Math.hypot(st.x-x,st.z-z)<r) out.push(st); return out; }
-// ---- rest at an inn: health, a meal, the night passes, and a rumour of work ----
-function innRest(n){
-  if((inv.coins||0)<3){ floatText('A bed and a meal cost 3 🪙'); return; }
-  inv.coins-=3; player.hp=100; player.food=Math.min(100,player.food+50); player.warm=100;
-  const h=time-Math.floor(time); if(h>0.7||h<0.22) time=Math.floor(time)+(h>0.7?1:0)+0.25;
-  // the rumour: work from the nearest town's board
-  const c=[...CITIES].sort((a,b)=>Math.hypot(a.x-n.x,a.z-n.z)-Math.hypot(b.x-n.x,b.z-n.z))[0]; const j=c&&jobsFor(c).find(j=>j.kind==='bandits'||j.kind==='bounty')||c&&jobsFor(c)[0];
-  note('🍺 You rest at '+n.name+'. '+(j?'Talk at the bar: '+j.icon+' '+j.title+' ('+j.reward+' 🪙).':'The road is quiet.')+farRumour(),'#d8ae57',true);
-  if(j&&jobsState().jobs.length<3) takeJob(c,j);
-  renderRes();
-}
+function travelStations(x,z,r){ const out=[]; for(const n of INNS) if(Math.abs(n.x-x)+Math.abs(n.z-z)<r+16){ const st=n.stations[1]; if(Math.hypot(st.x-x,st.z-z)<r) out.push(st); } for(const d of DOCKS) if(Math.abs(d.x-x)+Math.abs(d.z-z)<r+4) for(const st of d.stations) if(Math.hypot(st.x-x,st.z-z)<r) out.push(st); return out; }
 // the nearest dry ground you could walk away from: above the water, gentle, open on every side
 function dryLandNear(x,z){
   for(let r=4;r<=240;r+=4){ const n=Math.max(8,Math.round(r*0.8));
@@ -17577,6 +17701,7 @@ function tavernTalk(){
   const lines=[];
   const j=c&&jobsFor(c).find(j=>j.kind==='bandits'||j.kind==='bounty'||j.kind==='tourney')||c&&jobsFor(c)[0];
   if(j) lines.push('Word is, '+j.icon+' '+j.title+' pays '+j.reward+' 🪙.');
+  if(j&&player.inHouse&&player.inHouse.own&&player.inHouse.own.inn&&jobsState().jobs.length<3) takeJob(c,j);   // (edits172) far from the town's board
   const wars=[]; for(const a of factions) for(const b of factions) if(a.id<b.id&&!a.fallen&&!b.fallen&&atWar(a.id,b.id)) wars.push(a.name+' and '+b.name);
   if(wars.length) lines.push('⚔ '+wars[(Math.random()*wars.length)|0]+' are at war.');
   if(typeof GREAT!=='undefined'&&GREAT) lines.push('A great host is marching on the near lands!');
@@ -17594,7 +17719,7 @@ function useBed(){
 }
 function rentHorse(st,buy){
   const cost=buy?30:5; if((inv.coins||0)<cost){ floatText((buy?'A horse costs ':'Hire costs ')+cost+' 🪙'); return; }
-  inv.coins-=cost; spawnAnimal('horse',st.x+1.5,st.z+1.5); const m=mobs[mobs.length-1]; m.tamed=true; m.owner=MY_ID; if(!buy) m.rentedTill=time+1;
+  inv.coins-=cost; const m=st.inn?innHire(st.inn):spawnAnimal('horse',st.x+1.5,st.z+1.5); m.tamed=true; m.owner=MY_ID; if(!buy) m.rentedTill=time+1;
   mountHorse(m); floatText(buy?'🐴 Your own horse':'🐴 Hired until tomorrow'); renderRes();
 }
 // ---- your trade cart: bought at a stable or coach house, it rolls behind you or your horse and carries up to six
@@ -17709,8 +17834,7 @@ function leaveBoat(){ const s=shoreNear(); if(!s){ floatText('Row up to the shor
 function travelActions(acts){
   if(player.boat){ acts.push({key:'E',label:'⛵ Step ashore',ok:!!shoreNear(),run:leaveBoat}); return true; }
   const st=travelStations(player.x,player.z,2.6).find(s=>Math.abs(s.y-player.y)<2.4||Math.abs(groundAt(s.x,s.z)-player.y)<2.4); if(!st) return false;
-  if(st.kind==='inn'){ acts.push({key:'E',label:'🍺 '+st.inn.name+' · rest, eat, hear rumours · 3 🪙',ok:(inv.coins||0)>=3,run:()=>innRest(st.inn)}); }
-  else if(st.kind==='stable'){ acts.push({key:'E',label:'🐴 Hire a horse until tomorrow · 5 🪙',ok:(inv.coins||0)>=5&&!player.riding,run:()=>rentHorse(st,false)}); acts.push({key:'G',label:'Buy a horse · 30 🪙',ok:(inv.coins||0)>=30&&!player.riding,run:()=>rentHorse(st,true)});
+  if(st.kind==='stable'){ if(!innHas(st.inn)) acts.push({key:'',label:'🐴 The stable is empty today',ok:false}); else { acts.push({key:'E',label:'🐴 Hire a horse until tomorrow · 5 🪙',ok:(inv.coins||0)>=5&&!player.riding,run:()=>rentHorse(st,false)}); acts.push({key:'G',label:'Buy a horse · 30 🪙',ok:(inv.coins||0)>=30&&!player.riding,run:()=>rentHorse(st,true)}); }
     if(colony&&!colony.cart) acts.push({key:'X',label:'🛒 Buy a trade cart · '+CART_COST+' 🪙',ok:(inv.coins||0)>=CART_COST,run:()=>buyCart()}); }
   else if(st.kind==='dock'){ acts.push({key:'E',label:'⛵ Hire a boat · 4 🪙',ok:(inv.coins||0)>=4,run:()=>takeBoat(st)}); }
   return acts.length>0;
@@ -18672,7 +18796,7 @@ function doorFit(h,W,HW){ const O=doorBlocks(h,W,HW), cr=Math.cos(W.r), sr=Math.
   return {g:0,s:W.S[0],max:W.pair?1.44:0,pair:true}; }
 // the hours a door stands open, by itself (the end past 24: into the night); null: it is kept shut
 function doorHours(d){ const h=d.h, v=hash2(Math.round(d.wx*3),Math.round(d.wz*3),1201+d.L), j=(v-0.5)*0.8, s=h.shop; if(d.k==='side') return null; if(d.k==='room') return tavOf(h)?null:v<0.4?[0,24]:v<0.8?[6.5+j,21.5+j]:null; if(d.k==='wing') return v<0.33?[8+j,18+j]:null;
-  if(h.kind!=='house') return [7+j,19.5+j]; if(h.own) return [6.5,20]; if(h.hall) return [6,20]; if(s==='tavern') return [7,25.5]; if(s) return [7+j,19.5+j]; return v<0.25?[8+j*4,18.5+j*4]:null; }
+  if(h.kind!=='house') return [7+j,19.5+j]; if(h.own&&!h.own.inn) return [6.5,20]; if(h.hall) return [6,20]; if(s==='tavern') return [7,25.5]; if(s) return [7+j,19.5+j]; return v<0.25?[8+j*4,18.5+j*4]:null; }
 function doorRest(d,t){ const H=d.hrs, o=t===undefined?hourNow():(t*24+6)%24; return H&&((o>=H[0]&&o<H[1])||o<H[1]-24)?1:0; }
 // the doors of a building
 function doorsOf(h){ let L=DOORL.get(h); const sig=(h.wing?1:0)+(h.ostair?2:0)+(h.rooms?4:0)+(h.fl||0)*8; if(L&&L.sig===sig) return L; L=[]; L.sig=sig; DOORL.set(h,L); const ch=Math.cos(h.ry), sh=Math.sin(h.ry);
@@ -20114,6 +20238,7 @@ function digAllowed(x,y,z){
   const own=ownerAt(x,z);
   if(own&&own!==player.fac) return 'This land belongs to '+facById[own].name;
   if(CITIES.length&&cityOf(x,z,4)) return 'The city’s streets and walls are not yours to dig';
+  if(innFoot(x,z)) return 'Too close to a building';
   for(const s of structs){ if(s.type==='vent'||s.type==='ruin'||s.type==='cave') continue; const d=Math.hypot(s.x-x,s.z-z), r=s.type==='tower'?TOWER_CLEAR[s.tier]+1.5:BSIZE[s.type]?footR(s.type)*0.85+1:2.4; if(d<r&&Math.abs((s.y||0)-y)<8) return 'Too close to a building'; }
   return '';
 }
@@ -20442,6 +20567,7 @@ function placementSpot(id){
   const isWork=WORK_IDS.has(id), foot=BSIZE[id]?footR(id)*0.8:1.2;
   if(ok&&CITIES.length&&cityBlocks(x,z,foot)){ok=false;why='There is no room here among the city’s streets and houses';}
   if(ok&&onRoad(x,z,Math.min(foot,4))){ok=false;why='Keep the road clear';}
+  if(ok){ const n=innAt(x,z); if(n&&innClose(n,x,z,foot)){ok=false;why='Something is in the way';} }   // (edits172)
   if(ok&&featAt(x,z)&&id!=='cavemine'){ok=false;why='Not here: the rock is broken and hollow';}
   if(ok&&id!=='gaswell'&&!isWork&&objsNear(x,z,foot+0.6).some(o=>OBJ[o.t].col>0||o.t===BUSH)){ok=false;why='Something is in the way';}
   if(ok&&structs.some(s=>s.type!=='vent'&&s!==cave&&Math.hypot(s.x-x,s.z-z)<(s.type==='tower'?TOWER_CLEAR[s.tier]+foot*0.7:BSIZE[s.type]?footR(s.type)*0.75+foot*0.75:s.type==='cave'?3+foot*0.5:foot))){ok=false;why='Something is in the way';}
@@ -21705,7 +21831,7 @@ function updateHUD(dt){
       let name='',hp=null;
       if(t.kind==='avatar'){ const a=t.obj, F=facById[a.fac]; name=nameOf(a.uid)+(F?' of '+F.name:'')+' · at war with you'; hp=a.hp/100; }
       else if(t.kind==='mob'&&t.obj.kind==='caravan'){ const m=t.obj, F=facById[m.fac]; name='Caravan'+(F?' of '+F.name:'')+' · '+cargoText(m.cargo)+(F&&player.fac&&atWar(player.fac,m.fac)?' · enemy goods':''); hp=m.hp/m.maxHp; }
-      else if(t.kind==='mob'){ const m=t.obj; name=m.kind==='soldier'?facById[m.fac].name+' soldier'+(m.swayed?' · loyal to you':hostileToPlayer(m.fac,m)?' · hostile':''):m.kind==='villager'?'Villager of '+facById[m.fac].name:m.kind==='citizen'?JOB_NAME[m.job]+' of '+facById[m.fac].name:m.kind==='king'?'Ruler of '+facById[m.fac].name+(m.act&&KING_ACT[m.act]?' · '+KING_ACT[m.act]:''):FAUNA[m.kind]?animalName(m)+(beast(m)?' · dangerous':m.farmed?' · livestock':''):m.kind[0].toUpperCase()+m.kind.slice(1); hp=m.hp/m.maxHp; }
+      else if(t.kind==='mob'){ const m=t.obj; name=m.kind==='soldier'?facById[m.fac].name+' soldier'+(m.swayed?' · loyal to you':hostileToPlayer(m.fac,m)?' · hostile':''):m.kind==='villager'?'Villager of '+facById[m.fac].name:m.kind==='citizen'?JOB_NAME[m.job]+' of '+(m.job==='keeper'&&m.city&&m.city.inn?m.city.name:facById[m.fac].name):m.kind==='king'?'Ruler of '+facById[m.fac].name+(m.act&&KING_ACT[m.act]?' · '+KING_ACT[m.act]:''):FAUNA[m.kind]?animalName(m)+(beast(m)?' · dangerous':m.farmed?' · livestock':''):m.kind[0].toUpperCase()+m.kind.slice(1); hp=m.hp/m.maxHp; }
       else if(t.kind==='struct'){ const s=t.obj; name=s.type==='tower'?TIERS[s.tier].name+' of '+facById[s.fac].name:s.type==='cave'?'Cave'+(s.rich<1?' · worked out for now':curTool()==='pickaxe'?' · silver and gold within':' · needs a pickaxe'):STRUCT[s.type].name+(s.fac&&s.fac!==player.fac&&facById[s.fac]?' of '+facById[s.fac].name:'')+(WORK_IDS.has(s.type)?' · '+(s.workers||[]).length+' workers'+(s.status?' · '+s.status:''):''); hp=s.type==='cave'?null:s.hp/s.maxHp; }
       else { const ob=t.obj; name=OBJ[ob.t].name; if((ob.t===IRON||ob.t===BOULDER||ob.t===COAL)&&curTool()!=='pickaxe') name+=' · needs a pickaxe'; hp=ob.hp/OBJ[ob.t].hp; }
       tg.innerHTML=esc(name)+(hp!==null&&hp<1?'<span class="hp"><i style="width:'+(hp*100).toFixed(0)+'%"></i></span>':'');
@@ -23239,6 +23365,7 @@ function camWall(x,y,z,skip){
   const inBox=w=>{ if(w.post) return (x-w.x)**2+(z-w.z)**2<((w.pr||0.55)+0.15)**2; const dx=x-w.x, dz=z-w.z, c=Math.cos(w.rot||0), s=Math.sin(w.rot||0), lx=dx*c-dz*s, lz=dx*s+dz*c; return Math.abs(lx)<(w.hx||1.25)+0.15&&Math.abs(lz)<(w.hz||0.42)+0.15; };
   const tall=w=>{ const g=groundAt(x,z); if(w.lo!==undefined&&y<w.lo) return false; return y<(w.hi!==undefined?w.hi:g+(w.wall?12:6.5)); };
   if(CITIES.length){ const L=cityColsAt(x,z); if(L) for(const w of L) if(!w.gate&&!w.animal&&!w.chain&&(!skip||w.own!==skip)&&inBox(w)&&tall(w)) return true; }
+  if(innGrid.size){ const L=innGrid.get((Math.floor(x/WG)+5000)*10007+(Math.floor(z/WG)+5000)); if(L) for(const w of L) if((!skip||w.own!==skip)&&inBox(w)&&tall(w)) return true; }   // (edits172)
   for(const s of structs){ if(!s.cols||Math.abs(s.x-x)+Math.abs(s.z-z)>(s.big?Math.sqrt(s.big)+10:16)) continue;
     const L=s.cols.length>24?(structGrid(s).get((Math.floor(x/WG)+5000)*10007+(Math.floor(z/WG)+5000))||{c:[]}).c:s.cols;
     for(const w of L) if(inBox(w)&&tall(w)) return true; }
@@ -25278,7 +25405,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:171,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:172,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -26113,8 +26240,8 @@ const BOTS=(()=>{
     innScan(); innGridBuild();
     if(!INNS.length) bad.push('no inns on the roads');
     const n=[...INNS].sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0];
-    if(n){ const st=n.stations[0]; const w=await goTo(st.x,st.z,{label:'Walking to '+n.name,r:1.4,timeout:200}); if(!w.ok){ bad.push('could not reach '+n.name+': '+w.why); place(st.x,st.z); }
-      give('coins',20); player.hp=50; const a=getActions().find(a=>/rest/.test(a.label)); if(!a) bad.push('no rest at the inn'); else { a.run(); if(player.hp<100) bad.push('rest did not heal'); }
+    if(n){ const st=n.nodes[0]; const w=await goTo(st.x,st.z,{label:'Walking to '+n.name,r:1.4,timeout:200}); if(!w.ok){ bad.push('could not reach '+n.name+': '+w.why); place(st.x,st.z); }
+      give('coins',20); player.food=30; const q=n.stations.find(s=>s.kind==='shop'); place(q.x,q.z); player.y=q.y+0.15; await tick(3); const a=getActions().find(a=>/hot meal/.test(a.label)); if(!a) bad.push('no meal at the inn'); else { a.run(); if(player.food<90) bad.push('the meal did not feed'); }
       const sb=n.stations[1]; place(sb.x,sb.z); await tick(2); give('coins',10); const h=getActions().find(a=>/Hire a horse/.test(a.label)); if(!h) bad.push('no horse at the stable'); else { h.run(); if(!player.riding) bad.push('did not mount the hired horse'); else dismount(); } }
     const S=jobsState(), cs=CITIES.slice(0,2); for(const c of cs) if(!S.visited.includes(cityIdx(c))) S.visited.push(cityIdx(c));
     place(cs[0].anchor.x+2,cs[0].anchor.z+2); give('coins',100); coachTo(cs[1]); await new Promise(r=>setTimeout(r,900)); await tick(5); if(cityOf(player.x,player.z,2)!==cs[1]) bad.push('the coach did not arrive');

@@ -173,6 +173,7 @@ exec(rd('edits168.py'))   # doors that open and close
 exec(rd('edits169.py'))   # taverns of two floors, rooms to rent for the night; everyone sits on their seat
 exec(rd('edits170.py'))   # the picture's size chosen by whether the screen has its pictures in time, not by the card's own clock
 exec(rd('edits171.py'))   # what you hold is gripped (parts/hands.js); E on a beast that follows you: it stays
+exec(rd('edits172.py'))   # the inns along the roads are real houses of two floors: a bar with its keeper and travellers, rooms to let, a stable with its horses
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: exec(rd(f))

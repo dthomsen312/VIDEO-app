@@ -40,7 +40,7 @@ test('a long walk from the heart of a great city leaves by a gate, through no ho
     for (let k = 0; k < 400 && (R.roadQueue.length || !R.roadsSmoothed); k++) R.processRoads(60);
     R.innScan && R.innScan();
     const inn = R.INNS.find(n => /Golden Fox/.test(n.name)); if (!inn) return { err: 'no Golden Fox in this world' };
-    const st = inn.stations[0];
+    const st = (inn.nodes ? inn.nodes[0] : inn.stations[0]);
     const c = R.cities.filter(c => c.kind === 'empire').sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0];
     if (!c) return { err: 'no great city in this world' };
     P.x = c.anchor.x; P.z = c.anchor.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; R.step(3, 1 / 30);
@@ -103,7 +103,7 @@ test('a long walk past a great city whose gates are shut on you goes round it, n
     for (let k = 0; k < 6000 && (R.roadQueue.length || !R.roadsSmoothed || !R.roads.length); k++) { R.processRoads(60); __pump(1); if (k % 30 === 0) await new Promise(r => setTimeout(r, 0)); }
     R.innScan && R.innScan();
     const inn = R.INNS.find(n => /Golden Fox/.test(n.name)); if (!inn) return { err: 'no Golden Fox in this world' };
-    const st = inn.stations[0];
+    const st = (inn.nodes ? inn.nodes[0] : inn.stations[0]);
     const c = R.cities.find(c => c.kind === 'empire' && c.t && c.t.fac === 'dom'); if (!c) return { err: 'no great city of the Dominion' };
     if (!P.fac || P.fac === 'dom') return { err: 'the bot has no realm of its own: ' + P.fac };
     // (edits119: being sworn to a realm of its own no longer shuts another's gates on the bot; at peace they are open) the
@@ -143,7 +143,7 @@ test('a short walk the roads would take kilometres round goes across the open la
     // the metre and a new world's roads differ a little from run to run
     const inn = R.INNS.find(n => Math.hypot(n.x - (c.x - 44), n.z - (c.z + 529)) < 80);
     if (!inn) return { err: 'no inn north of the city: ' + R.INNS.filter(n => Math.hypot(n.x - c.x, n.z - c.z) < 1400).map(n => n.name + ' at ' + Math.round(n.x) + ',' + Math.round(n.z)).join('; ') };
-    const st = inn.stations[0];
+    const st = (inn.nodes ? inn.nodes[0] : inn.stations[0]);
     if (!P.fac || P.fac === 'dom') return { err: 'the bot has no realm of its own: ' + P.fac };
     // (edits119) the Dominion's gates shut on the bot for the walk, as in the walk past its city above
     const Dm = R.factions.find(f => f.id === 'dom'); Dm.affront = { t: R.time + 5, x: c.x, z: c.z, r: 1, c: -1 };
@@ -180,7 +180,7 @@ test('a walk along the outside of a great city keeps off its wall: it never stal
     // the metre and a new world's roads differ a little from run to run
     const inn = R.INNS.find(n => Math.hypot(n.x - (c.x - 44), n.z - (c.z + 529)) < 80);
     if (!inn) return { err: 'no inn north of the city: ' + R.INNS.filter(n => Math.hypot(n.x - c.x, n.z - c.z) < 1400).map(n => n.name + ' at ' + Math.round(n.x) + ',' + Math.round(n.z)).join('; ') };
-    const st = inn.stations[0];
+    const st = (inn.nodes ? inn.nodes[0] : inn.stations[0]);
     // set off east of the city, beyond its realm wall
     P.x = c.x + c.R + 50; P.z = c.z; P.y = R.groundAt(P.x, P.z) + 0.1; P.vx = P.vz = P.vy = 0; R.step(3, 1 / 30);
     const from = [Math.round(P.x), Math.round(P.z)], ev0 = (B.last.events || []).length;
