@@ -67,7 +67,8 @@ test('its hours too, one site or all of them; and nobody may set them for anothe
 });
 
 test('trouble at the guest\'s site is told to it, and while its tools are down it gets nothing; its hunger counts on the host', T, async () => {
-  await go(A, id => __E('tyStage')(realmstead.structById.get(id), 3), SB); await seen(B, SB, { ur: 3 });
+  // (held there on the host until the guest has it: the host's own reckoning may ease it any moment)
+  await go(A, id => { const E = __E, s = realmstead.structById.get(id); E('tyStage')(s, 3); window.__hold = setInterval(() => { if ((s.ur | 0) !== 3) E('tyStage')(s, 3, 1); }, 100); }, SB); await seen(B, SB, { ur: 3 }); await go(A, () => clearInterval(window.__hold));
   const n = await ev(B, id => { const E = __E, s = realmstead.structById.get(id), st = {}; s.acc = null; for (let i = 0; i < 25; i++) E('runWork')(s, 1, st, E('colony').stats, E('colony').tech); return [st, s.status]; }, SB); assert.deepEqual(n[0], {}); assert.match(n[1], /down|feast|way|workers/i);
   await go(B, () => { __E('colony').hungry = true; __E('colony').foodDebt = 6; for (const k of ['bread', 'berries', 'grain', 'cooked', 'mushrooms']) __E('inv')[k] = 0; }); await until(A, f => __E('tyRealm')(f).hungry === true, { arg: RB, timeout: 15000 });
   await go(B, () => { __E('colony').hungry = false; __E('colony').foodDebt = 0; __E('inv').bread = 300; }); await until(A, f => __E('tyRealm')(f).hungry === false, { arg: RB, timeout: 15000 });

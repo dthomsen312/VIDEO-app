@@ -88,7 +88,7 @@ const tyPrice=k=>k==='feast'?{coins:Math.max(40,2*tyFolk())}:k==='tav'?{coins:Ma
 const tyDone=k=>{ const c=facById[player.fac]&&facById[player.fac].cu, K=colony&&colony.court; return !!(c&&c[k]!==undefined&&Math.floor(c[k])===Math.floor(time))||k==='feast'&&!!K&&K.feastDay===Math.floor(time); };   // each once a day
 function tyCure(k){ const C=playerRules()&&courtState(); if(!C||tyDone(k)||!hasCost(tyPrice(k))) return false; pay(tyPrice(k));
   if(k==='feast'){ C.feastDay=Math.floor(time); C.houses.forEach(o=>{ if(!o.jail) o.loyal=clamp(o.loyal+(o.trait==='proud'?14:8),0,100); }); C.mood=clamp(C.mood+5,0,100); } else C.mood=clamp(C.mood+2,0,100);
-  tySend({op:'cure',k}); sfx('chime'); floatText(k==='feast'?'🍗 A feast in the square':k==='rest'?'A day of rest':'🍺 The first round is yours'); return true; }
+  tySend({op:'cure',k}); sfx('chime'); floatText(k==='feast'?'A feast in the square':k==='rest'?'A day of rest':'The first round is yours'); return true; }
 // the foremen's wages, a little every hour; a day behind, and they do nothing until they are paid
 function tyPay(C){ let n=0; for(const s of structs) if(s.fac===player.fac&&s.iv&&s.iv.f&&TY.SITES.has(s.type)) n++; const was=!!C.fu; if(!n){ C.fw=0; C.fu=false; return; }
   C.fw=(C.fw||0)+n*TY.WAGE/25; while(C.fw>=1){ if((inv.coins||0)>=1) inv.coins--; else if((C.bank||0)>=1) C.bank--; else break; C.fw--; } C.fw=Math.min(C.fw,n*TY.WAGE*2+1); C.fu=C.fw>n*TY.WAGE; if(C.fu!==was) note(C.fu?'Your foremen go unpaid':'Your foremen are paid',C.fu?'#e0634f':'#d8ae57'); }
@@ -229,7 +229,7 @@ BUILT.feast=(s,K,g)=>{ const q=K.q, two=(s.lvl||1)>1, L=two?5.3:2.7, wood=BWOOD.
   K.thing(); for(let i=0;i<12;i++){ const a=i*0.5236+(q()-0.5)*0.1, r=0.7, x=Math.cos(a)*r, z=Math.sin(a)*r, k=0.14+q()*0.04; K.stone(x,K.low(x,z,0.12)+k*0.42,z,k*1.1,k*0.88,k,undefined,i); } const y0=K.gy(0,0);
   K.thing(); for(const e of [-1,1]){ const x=e*1.08; K.post(x,0,y0+1.2,0.075,BWOOD.dark); for(const t of [-1,1]) K.beam([x,y0+1.14,0],[x,y0+1.34,t*0.13],0.05,0.05,BWOOD.dark); } K.iron([-1.35,y0+1.24,0],[1.35,y0+1.24,0],0.03,0.03); K.iron([1.35,y0+1.24,0],[1.35,y0+1.02,0],0.03,0.03); K.iron([1.35,y0+1.02,0],[1.53,y0+1.02,0],0.03,0.03);
   K.goods(0,0,0,[[ 'ham',-0.24,0,0,1.35,{up:0.93,sm:0}],['ham',0.24,0,1.6,1.25,{up:0.95,sm:0}]]); K.col(0,0,1.12,0.8,0,undefined,y0+0.5);
-  s.flames=woodFlames(g,pileGeo(0.62,2,true),0.62,2,0,y0+0.012,0);
+  s.flames=woodFlames(g,pileGeo(0.62,3,true),0.62,3,0,y0+0.012,0);
   // barrels on their stand with a jug under the tap; four poles, lanterns on them, strings of pennants between
   const bx=L/2+1.55; K.goods(bx,0,Math.PI/2,[['barrel',-0.55,0,0.2,1.05],['barrel',0.5,0.05,1.1,1],['crate',0,0.72,0.1,0.8],['jug',0.08,0.7,0.5,0.8,{up:0.56,sm:1}],['goblet',-0.16,0.74,0,0.65,{up:0.56,sm:1}],['goblet',-0.08,0.58,0,0.65,{up:0.56,sm:1}]]); K.col(bx,0.05,0.42,1.05);
   const X=L/2+0.75, Z=4.35, P=[[-X,-Z],[X,-Z],[X,Z],[-X,Z]], top=P.map(([x,z])=>K.gy(x,z)+3.15); P.forEach(([x,z],i)=>{ K.thing(); K.post(x,z,top[i],0.1,wood); K.lamp(x,z+(z<0?-0.05:0.05),top[i]-2.95,z<0?Math.PI:0);   // (their arms point out, clear of the strings)
