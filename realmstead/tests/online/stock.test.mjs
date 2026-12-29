@@ -29,7 +29,7 @@ async function openDoor(url, { uid, name, path = '/' }) {
   return openPlayer(browser, url, { context: ctx, path });
 }
 // (on either page) one baker's stall of the nearest town that has one: where it is, its name in the list, how many loaves lie on it and how many are gone
-const stall = p => ev(p, () => { const E = __E; for (const c of E('CITIES')) for (const s of c.stalls || []) { if (s.kind !== 'baker') continue; const L = E('stallSet')(s).L, k = E('stkKey')('s', s); E('stkSet')(s, () => L);
+const stall = p => ev(p, () => { const E = __E; for (const c of E('CITIES')) for (const s of c.stalls || []) { if (s.kind !== 'baker') continue; const L = E('stkSet')(s, E('stallSet')), k = E('stkKey')('s', s);
   const loaves = L.map((q, i) => [q, i]).filter(([q]) => E('stkLoot')(q, 'baker')); return { k, x: s.x, z: s.z, ry: s.ry, all: loaves.length, gone: loaves.filter(([q]) => q.off).length, first: loaves.filter(([q]) => !q.off)[0][1] }; } return null; });
 const stand = (p, s) => ev(p, s => { const P = realmstead.player; P.x = s.x + Math.sin(s.ry) * 2.2; P.z = s.z + Math.cos(s.ry) * 2.2; P.y = realmstead.groundAt(P.x, P.z) + 0.1; P.vx = P.vy = P.vz = 0; P.peakY = P.y; P.lpx = undefined; }, s);
 
