@@ -306,3 +306,12 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   2 minutes.
 - Rock, ore and dripstone in caves and in the open: `rocks.test.mjs` (no beams, crystals or cones; every ore its own stone, its back to the rock, smaller with each blow and broken stone left behind; dripstone only where there is
   water; the tall flowers gone, the small ones kept).
+- Shelves and stalls: `stock.test.mjs` (10 checks, about 3 minutes: a stolen loaf is gone from the stall till morning; buying takes the goods away and the last one says "Sold out"; small things in a home by the one E; the food shelf shows
+  what the cupboard holds, bare once robbed, full four days later; nothing left hanging in the air; seen at it you are warned, nothing to steal on your own land; your own counter shows its stock; stumps, a boulder's bits, a bush picked
+  bare; saved and shared, bad data refused) and `online/stock.test.mjs` (port 8809: a friend's theft empties the stall for the host and the other way round; not from far away, not with nonsense).
+- Your own stable: `stable.test.mjs` (10 checks: raising it and its second and third box; nothing in it floats, sinks, cuts or shares a face, level and on a slope; a tamed horse takes a box and a fourth is refused; the page's prices
+  and gates; gallop, leap, wading and swimming by level; blows, armour seen within 60 frames, bare in its box; straying, the walk home in under 30 minutes, staying near, coming when called; the thief; one E; saves, old and new). About
+  5 minutes in one go; checks 1 and 3 make the stable and the horses for the later ones; check 2 counts milliseconds: nothing beside it. `online/stable.test.mjs` (4 checks, port 8807 or `STABLE_PORT`: a friend's horse takes a box on
+  both pages; levels are the owner's to buy; on its way home another player can take it; a hired horse is the one that stood at the inn; no horse, no pay).
+- The tycoon side: `tycoon.test.mjs` (18 checks, about a minute: what a card says a day gives is what a day gives; prices, hours, shifts, the restless chance and its parts, trouble and its cures, the feast with people at its tables, the
+  market, both panels, saving and old saves, nothing through anything else, yards close together) and `online/tycoon.test.mjs` (5: a guest's investments, hours, trouble, hunger and feast, on both pages and in the host's save).
