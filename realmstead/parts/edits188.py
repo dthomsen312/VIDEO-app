@@ -116,3 +116,6 @@ r("const l=[], q=[], S=two&&stairOf(h), S2=stairOf2(h), run=(A,B)=>[(A+B)/2,Math
 r("home=homes[(i*5)%homes.length], n=c.nodes","home=homes[(i*(homes.length%5?5:homes.length%7?7:11))%homes.length], n=c.nodes")
 # (a door has you step out of its way from where you stood a moment ago: come from afar in between, by a journey or waking at home, that was the place you had left, and it drew you back there)
 r("X.last=null; X.t=0; } X.t-=dt; if(X.t<=0||","X.last=null; X.t=0; } if(!((P.x-X.px)**2+(P.z-X.pz)**2<9)){ X.px=P.x; X.pz=P.z; } X.t-=dt; if(X.t<=0||")
+# (rafters.test on the larger homes: a tall stack's foot leaned out through the chimney breast in front of it; in a home less than 8 m deep the sill hid a roof window from below: it sits a little further down the slope)
+r("lean=0.025*(hv<0.5?1:-1)","lean=Math.min(0.025,0.09/H1)*(hv<0.5?1:-1)")
+r("y=homeEaves(h)+(od*0.55+0.4)*0.32, z=od/4+0.25;","k=GEN>=27&&od<8?0.25:0, y=homeEaves(h)+(od*0.55+0.4)*(0.32-2*k/od), z=od/4+0.25+k;")
