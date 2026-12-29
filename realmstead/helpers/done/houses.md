@@ -1,6 +1,6 @@
 # Houses, parts two and three: larger homes, and the land inside a town's walls put to use (edits188, world version 27)
 
-Branch `claude/realmstead-houses-edits184`, on top of your 81e9f69 (the castle, edits186). For build.py: `ed('edits188.py')` as the last one, after everything that is in your list there.
+Branch `claude/realmstead-houses-edits184`, on top of your 7d3ec2e (the castle in the build, edits193 not yet). For build.py: `ed('edits188.py')` as the last one, after everything that is in your list there.
 Files: `parts/edits188.py`, `parts/fields.js`, `parts/long.js`, `tests/play/plots27.test.mjs`, `tests/play/fixtures/world26-seed2024.json.gz`. No existing file is changed; what your tests need is one script, `helpers/done/houses-tests.py` (see "Your tests").
 Pictures from the same spot, before (version 26) and after (27): `houses_before_town.jpg` / `houses_after_town.jpg`, `houses_before_empire.jpg` / `houses_after_empire.jpg`; new: `houses_after_drill.jpg`, `houses_after_field.jpg`.
 
@@ -68,11 +68,12 @@ Against version 26, 32 street spots each, triangles drawn: empire +12 %, city +1
 
 ## Checks
 Seed 4242. Where a file of yours is under "Your tests", it ran with `houses-tests.py` applied.
-- **With your castle** (your 81e9f69 with edits188 on top, build 10491606): plots27 13/13, castle 9, level 9, cuts 10, nearby 8, aim 12, gates 10, guards 3, garrison 6, conquest 12, siegeladder 9, towers 9, wallroad 7. All pass. `stable` 10/10 and 9/10 (see "Swings").
+- **On your newest** (7d3ec2e with edits188 on top, build 10494975): plots27 13, caravans 2, route 5, level 9, cuts 10, stable 10. All pass. (`wagons` 1/11: edits193 is not in the build yet; mine and it apply together in either order, not played.)
+- **With your castle** (your 81e9f69 with edits188 on top, build 10491606): plots27 13/13, castle 9, level 9, cuts 10, nearby 8, aim 12, gates 10, guards 3, garrison 6, conquest 12, siegeladder 9, towers 9, wallroad 7. All pass. `stable`: see "Swings".
 - Before the castle was merged in (your 46be2b3 with edits188 on top, build 10275027): **plots27 13/13** (seen to fail without edits188; the check on the boxes also seen to fail with their reach cut: 85 of 4469 places). houses 22, doors 15, gates 10, towers 9, garrison 6, tavern 13, wallroad 7, conquest 12, guards 3, raiders 7; alone: townwork 4, townfolk 3, garbage 2, smooth 3, walk 1. All pass.
 - The build before it (only the boxes' plain numbers came after): level 9, cuts 10, hill 8, beds 11, rafters 10, nearby 8, river 11, quays 8, bridges 1, greatwall 6, wallcull 1, grass 1, ground 4, roadsave 2, spurs 5, newcomers 3, exposed 6, trade 2, crowd 1; alone: hitches 13, firstframes 2, startlevel 4, daily 1; **online**: towns 3, join 10, shops 7. All pass.
 - Before the last mends: yard 13, land 2, windows 9, realm 6, lamps 8, furniture 12, goods 6, shops 12, ladder 2, teach 15, wells 7, climb 7. Before your 46be2b3 was merged in: places 9, grow 3, works 16, inns 12, aim 12, stock 10, start 6, route 5, built 13. All pass.
-- **Swings, on your build without mine too**: `stable`: mine 10/10 and 9/10 (9: no horse was in its box as the check began), before the castle 9/10 (10: "each goes back to its stall", 1 of 2); yours 9/10 (10, the same words), before the castle 8/10 (10, and 2, a time measured with other files running). `deadline`, alone: mine 3/3, 3/3 and 2/3 (24 of the 25 squares of ground round you made); your build without mine in the same minutes 3/3 and 1/3.
+- **Swings, on your build without mine too**: `stable`: mine 10/10 twice and 9/10 once (9: no horse was in its box as the check began), before the castle 9/10 (10: "each goes back to its stall", 1 of 2); yours 9/10 (10, the same words), before the castle 8/10 (10, and 2, a time measured with other files running). `deadline`, alone: mine 3/3, 3/3 and 2/3 (24 of the 25 squares of ground round you made); your build without mine in the same minutes 3/3 and 1/3.
 - **Not run**: the other online files; `firstperson`; the timing files walljob, forestlay, mtnlay, roadlay, regions, quality, appear, pupmake, peoplegeo, beasts, landobjs, farland, folk, dots; the play files that touch neither towns nor land. No measure on a real graphics card.
 
 ## Still weak
