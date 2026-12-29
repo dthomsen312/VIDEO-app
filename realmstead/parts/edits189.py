@@ -92,8 +92,9 @@ r("if((beast(o)||(o.fac&&atWar(o.fac,m.fac)&&o.kind==='soldier'))&&Math.hypot(o.
 r("if((beast(o)||(o.kind==='soldier'&&atWar(o.fac,m.fac)))&&Math.abs(o.x-m.x)<10","if(workerFoe(o,m)&&Math.abs(o.x-m.x)<10")
 # (nothing grows through a shrine, nobody digs under it or builds on it)
 r("function innFoot(x,z){ const n=innAt(x,z); if(!n) return false;","function innFoot(x,z){ if(FIN.P.length&&findFoot(x,z)) return true; const n=innAt(x,z); if(!n) return false;")
+r("  if(k+1<=c.minG) return 'In the ground';\n","  if(k+1<=c.minG) return 'In the ground';\n  if(FIN.P.some(p=>findCells(p,i,k,j))) return 'Something is in the way';\n")
 r("  if(innFoot(x,z)) return 'Too close to a building';","  if(innFoot(x,z)||findFoot(x,z,1.5)) return 'Too close to a building';")
-r("  if(ok){ const n=innAt(x,z); if(n&&innClose(n,x,z,foot)){ok=false;why='Something is in the way';} }","  if(ok&&findFoot(x,z,foot)){ok=false;why='Something is in the way';}\n  if(ok){ const n=innAt(x,z); if(n&&innClose(n,x,z,foot)){ok=false;why='Something is in the way';} }")
+r("  if(ok){ const n=innAt(x,z); if(n&&innClose(n,x,z,foot)){ok=false;why='Something is in the way';} }","  if(ok&&findFoot(x,z,id==='torch'?12:foot)){ok=false;why='Something is in the way';}\n  if(ok){ const n=innAt(x,z); if(n&&innClose(n,x,z,foot)){ok=false;why='Something is in the way';} }")
 r("  if(innGrid.size){ const L=innGrid.get((Math.floor(e.x/WG)+5000)*10007+(Math.floor(e.z/WG)+5000)); if(L) for(const w of L) collideW(e,w); }\n","  if(innGrid.size){ const L=innGrid.get((Math.floor(e.x/WG)+5000)*10007+(Math.floor(e.z/WG)+5000)); if(L) for(const w of L) collideW(e,w); }\n  if(FIN.C.length) for(const w of FIN.C) collideW(e,w);   // (edits189) an old shrine and what stands on it\n")
 # ---- a town that grows leaves its castle standing ---- (each time a city with a castle grew, anywhere, its castle was planned and shaped anew though nothing about it had changed:
 # a tenth of a second of work, by now in small steps (edits186), and whoever stood inside saw the rooms go and come). Now: the same castle, no work at all; a castle in new colours
