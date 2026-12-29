@@ -3,7 +3,7 @@
 // A work site takes tools, carts, a second shift and a foreman, and what its card says a day will give is what a day then gives; its people have
 // hours; the restless chance a day is made of parts one can read; restless people work slowly, stand talking in the square, then down tools and at
 // last go away; a feast (tables, food, people sitting, music), a day of rest or shorter hours bring them back; the market sells what is too much;
-// two panels of cards (L at a site, Work under K); all of it saved, with old saves loading; realms the game runs are as they were.
+// two panels of cards (E at a site, Work under K); all of it saved, with old saves loading; realms the game runs are as they were.
 // Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then
 //      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 realmstead/tests/play/tycoon.test.mjs
 import { test, before, after } from 'node:test';

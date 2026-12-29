@@ -41,6 +41,7 @@ function renderSite(){ const el=$('site-body'); if($('site').hidden) return; con
   const L=[{k:'top',t:'div',c:'tyh',a:{},h:'<div class="tyd">'+(tyGive(d)||'<span class="tyq neg">'+(n?'Nothing':'No hands')+'</span>')+(Object.keys(d).length?'<small>a day</small>':'')+tyIdle(s.fac)+'</div>'+tyWho(n,tySlots(s))+'<div class="tyx"><div><b style="color:'+(u?TY_COL[u]:tyHue(K.p))+'">'+(u?TY_SAY[u]:tyPc(K.p))+'</b><small>'+(u?tyPc(K.p)+' a day':'restless a day')+'</small></div><span class="tcb" style="--c:'+tyHue(K.p)+'"><i style="width:'+Math.min(100,K.p/TY.MAX*100).toFixed(1)+'%"></i></span><div class="typ">'+K.parts.map(([a,x])=>'<span'+(x<0?' class="good"':'')+'>'+a+' '+(x>0?'+':'−')+Math.abs(Math.round(x))+'</span>').join('')+'</div></div>'}];
   if(u) L.push(...['feast','rest','tav'].map(k=>tcard(tyCureCard(k))));
   L.push(...TY.HOURS.map((q,i)=>tyHourCard(q,i,i===H,tyGive(tyDay(s,{hr:i,n:full}),1),tyRisk(Object.assign({},s,{hr:i},seen),R).p)),...['t','c','h','f'].map(k=>tcard(tyNext(s,k)))); tcDraw(el,L); tcMark('site'); }
+$('site').addEventListener('mousedown',e=>{ if(e.target===$('site')){ hideOverlay('site'); requestLock(); } });
 const tyPress=(el,f)=>el.addEventListener('click',e=>{ const b=e.target.closest('[data-ty]'); if(b&&!b.disabled&&f(b.dataset.ty)!==false) renderRes(); });
 tyPress($('site-body'),k=>{ const s=structById.get(SITE.id); if(!s) return false; if(TYIC[k]&&k.length>1) tyCure(k); else if(k.length===2){ tyHours(s,+k[1]); sfx('click'); } else tyInvest(s,k); renderSite(); });
 
@@ -63,5 +64,4 @@ tyPress($('colony-body'),k=>{ if(ptab!=='work') return false; if(k.startsWith('g
 
 // ---- at the site: one thing to do, its cards ----
 function tyActs(acts){ if(!playerRules()) return; let b=null, bd=1e9; for(const s of structs){ if(s.fac!==player.fac||!TY.SITES.has(s.type)) continue; if(Math.abs(s.x-player.x)+Math.abs(s.z-player.z)>50) continue; const z=BSIZE[s.type], p=rotL(0,0,-(s.ry||0),player.x-s.x,player.z-s.z), d=Math.hypot(Math.max(0,Math.abs(p[0])-z[0]/2),Math.max(0,Math.abs(p[1])-z[1]/2)); if(d<2.6&&d<bd){ bd=d; b=s; } } if(!b) return;
-  const z=BSIZE[b.type]; b.aim={x:b.x,z:b.z,y0:b.y,y1:b.y+(b.type==='farm'?1.4:3),hx:z[0]*0.45,hz:z[1]*0.45,ry:b.ry||0};
-  acts.push({of:b,key:acts.some(a=>a.key==='E')?'L':'E',say:'Invest',label:tyDef(b).name+(b.ur?' · '+TY_NOW[b.ur].toLowerCase():''),ok:true,run:()=>openSite(b)}); }
+  acts.push({of:b,key:acts.some(a=>a.key==='E')||bedReach()?'L':'E',say:'Invest',label:tyDef(b).name+(b.ur?' · '+TY_NOW[b.ur].toLowerCase():''),ok:true,run:()=>openSite(b)}); }
