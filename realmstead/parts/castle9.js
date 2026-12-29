@@ -1,8 +1,9 @@
 // ================= the castle: its ruler's choices, kept, shared and laid on the building =================
 // Kept with the world by each castle's fire (KEEP.m), told to friends whole when it changes; the host decides, a friend asks (keepAsk).
+const casUsed=u=>typeof u==='string'&&Object.prototype.hasOwnProperty.call(CASV,u);
 const keepRec=(id,make)=>KEEP.m[id]||(make?KEEP.m[id]={}:null);
 function keepClean(d){ const M={}; if(!d||typeof d!=='object') return M; const RM=/^[A-Za-z]{1,5}\d?[a-c]?$/;
-  for(const id in d){ const k=d[id], o={}; if(!/^\d+$/.test(id)||!k||typeof k!=='object') continue; if(k.u&&typeof k.u==='object'){ const U={}; for(const r in k.u) if(RM.test(r)&&CASV[k.u[r]]) U[r]=k.u[r]; if(Object.keys(U).length) o.u=U; }
+  for(const id in d){ const k=d[id], o={}; if(!/^\d+$/.test(id)||!k||typeof k!=='object') continue; if(k.u&&typeof k.u==='object'){ const U={}; for(const r in k.u) if(RM.test(r)&&casUsed(k.u[r])) U[r]=k.u[r]; if(Object.keys(U).length) o.u=U; }
     if(k.v&&typeof k.v==='object'){ const v=k.v, w=o.v={n:clamp(v.n|0,0,4),d:clamp(v.d|0,0,2),g:clamp(v.g|0,0,2),c:clamp(Math.floor(+v.c||0),0,1e6)}; if(+v.t>0) w.t=Math.floor(+v.t); }
     if(k.s&&typeof k.s==='object'){ const S={}, had=new Set(); for(const p in k.s) if(/^[A-Za-z]{1,5}\d?[a-c]?\.[pbh]\d$/.test(p)&&typeof k.s[p]==='string'&&casFind(k.s[p])&&!had.has(k.s[p])){ S[p]=k.s[p]; had.add(k.s[p]); } if(Object.keys(S).length) o.s=S; }
     if(k.c) o.c=clamp(k.c|0,0,CASCLOTH.length-1); if(typeof k.f==='string'&&k.f.length<60) o.f=k.f; if(Object.keys(o).length) M[id]=o; } return M; }
@@ -21,7 +22,7 @@ function keepAsk(d,cost){ if(cost&&!hasCost(cost)) return false; if(net.guest())
 function keepHost(d,uid){ if(uid===MY_ID) return; const ok=keepDo(d,uid); if(!ok&&d.a==='up'&&findHas(d.k,uid)) net.toPeer(uid,{t:'finds',k:[d.k]}); if(!ok&&d.cost&&typeof d.cost==='object'){ const c={}; for(const k in d.cost) if(RES.includes(k)&&+d.cost[k]>0) c[k]=Math.min(1e5,+d.cost[k]); net.toPeer(uid,{t:'give',cargo:c,why:'quiet'}); } keepSend(); }
 // the acts themselves: true when done
 const KEEPDO={
-  use(t,d){ const r=t.plan.rooms[d.r]; if(!casCan(r)||!CASV[d.u]||!casFits(t.plan,d.r,d.u)) return false; const K=keepRec(t.id,1), U=K.u||(K.u={}); if(U[d.r]===d.u) return false; U[d.r]=d.u; return true; },
+  use(t,d){ const r=typeof d.r==='string'&&Object.prototype.hasOwnProperty.call(t.plan.rooms,d.r)?t.plan.rooms[d.r]:null; if(!r||!casCan(r)||!casUsed(d.u)||!casFits(t.plan,d.r,d.u)) return false; const K=keepRec(t.id,1), U=K.u||(K.u={}); if(U[d.r]===d.u) return false; U[d.r]=d.u; return true; },
   cloth(t,d){ const c=d.c|0; if(c<1||c>=CASCLOTH.length||(keepRec(t.id)||{}).c===c) return false; keepRec(t.id,1).c=c; return true; },
   // a find given its place, and taken down again
   up(t,d,uid){ const F=casFind(d.k)&&FINDS[d.k], [id,pl]=String(d.p).split('.'), p=F&&pl&&(castleLay(t.plan)[id]||[]).find(q=>q.pl===pl), S=(keepRec(t.id)||{}).s||{}; if(!p||pl[0]!==F.k||S[d.p]||!findHas(d.k,uid)) return false; if(uid===MY_ID){ colony.finds=findsMine().filter(k=>k!==d.k); } S[d.p]=d.k; keepRec(t.id,1).s=S; FIN.t=0; return true; },
@@ -34,7 +35,7 @@ const VCAP=[0,2000,6000,20000,60000], VBUY={n:[{coins:150,iron:10},{coins:400,pl
 const keepV=t=>(keepRec(t.id)||{}).v||{n:0,d:0,g:0,c:0}, coinsTo=(uid,n)=>{ if(n<=0) return; if(uid===undefined||uid===MY_ID) give('coins',n); else net.toPeer(uid,{t:'give',cargo:{coins:n},why:'quiet'}); };
 // soldiers are paid from the purse, then from here, then from the bank (a friend's page fetches a batch from the host)
 function vaultPay(){ for(const id in KEEP.m){ const k=KEEP.m[id], t=k.v&&k.v.c>=1&&structById.get(+id); if(!t||!keepMine(t)) continue; if(!net.guest()){ k.v.c--; return true; } const now=performance.now(); if(!(now-KEEP.pq<8000)){ KEEP.pq=now; net.req({op:'keep',id:t.id,a:'vout',n:Math.ceil(jobsState().payDebt||0)+20}); } return false; } return false; }
-function keepDo(d,uid){ const t=structById.get(+d.id); if(!t||!t.plan||!keepMine(t,uid)||!KEEPDO[d.a]) return false; if(!KEEPDO[d.a](t,d,uid)) return false; KEEP.cn=null; casApply(t); casHome(t,uid); return true; }
+function keepDo(d,uid){ const t=structById.get(+d.id); if(!t||!t.plan||!keepMine(t,uid)||!Object.prototype.hasOwnProperty.call(KEEPDO,String(d.a))) return false; if(!KEEPDO[d.a](t,d,uid)) return false; KEEP.cn=null; casApply(t); casHome(t,uid); return true; }
 // ---- what is chosen, laid on the building ---- each room whose use, cloth or coins changed is furnished anew; its shape is made again while the old one still stands
 function casApply(t){ const Q=t.plan; if(!Q||!Q.signs) return; const K=KEEP.m[t.id]||{}, U=K.u||{}, F=t.fac&&facById[t.fac], own=!!F&&(rulesFac(F.id)||humanRealm(F)), ch=[], near=new Set(); for(const id in Q.rooms){ const r=Q.rooms[id]; if(!casCan(r)) continue; if(r.use0===undefined) r.use0=r.use; const w=CASV[U[id]]?U[id]:r.use0; if(r.use!==w){ r.use=w; ch.push(id); for(const g of Q.signs) if(g.id===id) near.add(g.at); } }
   const vl=own?casVaultLook(K.v||{}):undefined, bed=Object.keys(Q.rooms).find(i=>Q.rooms[i].use==='bed'); if(JSON.stringify(vl)!==JSON.stringify(Q.vl)){ Q.vl=vl; if(Q.rooms.R0b) ch.push('R0b'); } if((K.c||0)!==(Q.bc||0)){ Q.bc=K.c||0; if(bed) ch.push(bed); }
