@@ -25,7 +25,7 @@
 
 ## For whoever joins the pieces
 
-- It applies before or after edits187 (both orders built). With edits187 I looked at eight kinds of site from the front and the side: "E Invest" shows, E opens the cards, looking away takes the line off; at a kiln's front its cooking place comes first.
+- It applies before or after edits187, with edits184 in front (both orders built). With edits187 I looked at eight kinds of site from the front and the side: "E Invest" shows, E opens the cards, looking away takes the line off; at a kiln's front its cooking place comes first.
 - **One word to add in edits187:** the menu's own list of open panels (`parts/aim.js`, `for(const id of ['guide','wheel',…,'place','shop'])`) should have `'site'` too; without it the menu button does not shut an open site panel.
 - `workSpot` in the base is changed for the fourth and later worker of every site, also in towns the game runs: watch `works` and `garrison` in the joined run.
 
@@ -41,17 +41,17 @@ The eleven about the rules stand in docs/tycoon.md, section 5. The rest:
 
 ## Checks
 
-On the merged build (the lead's branch up to d192186, plus edits185):
+On the merged build (the lead's branch up to 6f07501, plus edits185):
 
-- `play/tycoon`: 18 of 18 on the final build; joined with edits187 18 of 18 (one line of mine was taken out after that run; the look at eight sites came after it). `online/tycoon`: 5 of 5 (before that same line went).
-- **One online failure I could not explain:** "trouble at the guest's site is told to it" ran out of time once in ten runs. The other nine passed (measured in six of them, the guest had it after 0.3 to 1.9 seconds). The test now holds the trouble in place on the host while it waits, which
+- `play/tycoon`: 18 of 18 on the final build, and 18 of 18 with edits184, 185 and 187 joined in that order (184, 187, 185 builds too; its tests were not run). `online/tycoon`: 5 of 5 on the final build; not run with 184 and 187 joined.
+- **One online failure I could not explain:** "trouble at the guest's site is told to it" ran out of time once in eleven runs, the first one on the merged build. The other ten passed (measured in six of them, the guest had it after 0.3 to 1.9 seconds). The test now holds the trouble in place on the host while it waits, which
   takes out one possible race (the host easing it first); a lost message would still fail it.
 - Three tests failed on the way and were real: things standing inside the mine's little house, two shifts sharing the same spots, everyone standing about at the same moment. Fixed.
 - Shader and page errors after a start: none. Balance: four rulers, two game hours each, table in docs/tycoon.md.
 - Panels looked at on a desktop and on a phone (390 wide): nothing runs over. Pictures of the feast by day and night, the mine, the square looked at.
 
 Before that merge, on the old base (not run again since, as asked): solo 4/4, content 19/19, shops 12/12, woodcut 4/4, climb 7/7, timespeed 2/2, built 13/13, newcomers 3/3, trade 2/2, lumbersite 1/1, bakery 6/6, nowait 17/17, ladder 2/2, teach 15/15,
-prewarm 1/1, meter 4/4, garrison 6/6, war 14/14, conquest 12/12; **works 15 of 16**: things cut through each other at the barracks' bench, on the old base without my file as well.
+prewarm 1/1, meter 4/4, garrison 6/6, war 14/14, conquest 12/12, sawbench 4/4; **works 15 of 16**: things cut through each other at the barracks' bench, on the old base without my file as well.
 
 **Not run:** every other test file on the merged build (the lead runs them on the joined one); online `content` and `shops`; the look at quality level 3; frame times on the merged build.
 
