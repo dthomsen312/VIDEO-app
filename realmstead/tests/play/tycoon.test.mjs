@@ -9,6 +9,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, ARGS, waitReady, sleep } from '../online/harness.mjs';
+import { openBuilt } from './builthelp.mjs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
@@ -192,6 +193,15 @@ test('one action at a site opens its cards, and Work under K the whole realm\'s;
 test('what is invested stands at the site: a cart, tools, lamps, a bell, clear of what is there', { timeout: 200000 }, async () => {
   const r = await ev(() => { const E = __E, o = { few: [], out: [] }; for (const type of Object.keys(__S)) { const s = __S[type]; s.iv = undefined; E('rebuildStruct')(s); const a = (s.cols || []).length, n0 = s.dress ? s.dress.length : 0; s.iv = { t: 5, c: 3, h: 1, f: 1 }; E('rebuildStruct')(s); const D = s.dress || [], K = D.map(d => d.k); for (const k of ['cart', 'tools', 'lamp', 'bell']) if (!K.includes(k)) o.few.push(type + ' ' + k); o[type] = [n0, K.join(), a, (s.cols || []).length]; for (const d of D) if (Math.hypot(d.x, d.z) > 16) o.out.push(type + ' ' + d.k); s.iv = undefined; E('rebuildStruct')(s); } return o; });
   assert.deepEqual(r.few, [], J(r)); assert.deepEqual(r.out, []); for (const k of T.S) assert.ok(r[k][0] === 0 && r[k][3] > r[k][2], k + ': ' + J(r));
+});
+
+test('nothing at the tables or at a site with everything in it goes through anything else, and you can walk up to it all', { timeout: 300000 }, async () => {
+  const kinds = ['lumber', 'mine', 'claypit', 'icecut', 'farm', 'pasture', 'sawmill', 'windmill', 'kiln', 'forge', 'bakery', 'market'], iv = { t: 5, c: 3, h: 1, f: 1 };
+  const { page: p, browser: b, errors: e } = await openBuilt({ list: [...kinds.map(k => [k, k, { iv }]), ['feast', 'feast', {}], ['feast2', 'feast', { lvl: 2 }]], lot: 34, nx: 4, nz: 4 });
+  try { const r = await p.evaluate(() => { const B = __B, E = __E, out = { far: [], dressed: 0 }, c = B.cuts(), q = B.plain(); for (const k in B.s) { const s = B.s[k], L = (s.dress || []).map(d => [d.k, d.x, d.z]); out.dressed += L.length;
+      for (const t of s.type === 'feast' ? s.stations : []) { const n = Math.cos(s.ry || 0), m = Math.sin(s.ry || 0), dx = t.x - s.x, dz = t.z - s.z; L.push([t.kind, dx * n - dz * m, dx * m + dz * n]); }
+      if (!L.length) continue; const w = B.walk(s, [0, (s.type === 'feast' ? 6.5 : 13)], 15, 0.3); for (const [n, x, z] of L) { const d = w.to(x, z); if (d > (n === 'seat' ? 0.9 : 2.1)) out.far.push(k + ' ' + n + ' ' + d); } } return Object.assign(out, { cuts: c.out, n: c.n, plain: q.out }); });
+    assert.ok(r.dressed >= 90 && r.n.things > 100, J([r.dressed, r.n])); assert.deepEqual([r.cuts, r.plain, r.far], [[], {}, []], 'cuts, plain shapes, what cannot be reached'); assert.deepEqual(e, []); } finally { await b.close(); }
 });
 
 test('saved and loaded: levels, hours, trouble, the feast\'s day; a world saved before loads as it was', { timeout: 200000 }, async () => {

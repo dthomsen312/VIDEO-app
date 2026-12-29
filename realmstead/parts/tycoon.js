@@ -12,7 +12,7 @@ const TY={SITES:new Set(['lumber','mine','cavemine','claypit','farm','pasture','
   TIRED:10, HOURS:[{n:'Short',a:8,b:16,k:0.75,r:0,m:3,w:-3},{n:'Usual',a:6,b:18,k:1,r:0,m:0,w:-1.5},{n:'Long',a:5,b:21,k:1.25,r:6,m:-6,w:1},{n:'Day and night',a:0,b:24,k:1.45,r:14,m:-14,w:2.2}],
   COST:{t:[{wood:15,stone:10},{wood:20,iron:8},{planks:16,iron:14},{planks:24,steel:9},{steel:20,coins:75}],
     c:[{wood:30,fiber:10},{planks:24,iron:5},{planks:40,iron:14}], h:[{wood:40,stone:20,coins:30}], f:[{coins:40}]},
-  CLIP:[null,'Idle_Talking_Loop','Idle_FoldArms_Loop']};
+  LOAD:{lumber:0.6,farm:0,pasture:0,mine:'stone',cavemine:'stone',claypit:'clay',icecut:'ice',sawmill:'plank',kiln:'brick'}, CLIP:[null,'Idle_Talking_Loop','Idle_FoldArms_Loop']};
 const TYR={t:-1,h:0,F:[],sq:{},day:new Map(),spots:new Map()};   // worked out as it is needed, never saved
 const tyInt=(v,hi)=>{ v=Math.floor(+v); return v>0?Math.min(v,hi):0; };
 const tyIv=s=>{ const q=s&&s.iv||{}; return {t:tyInt(q.t,5),c:tyInt(q.c,3),h:tyInt(q.h,1),f:tyInt(q.f,1)}; };
@@ -171,13 +171,22 @@ function tyUp(m){ if(m.pose==='sit'&&m.fq){ m.pose=null; delete m.lift; m.x=m.fq
 function tyOver(s){ for(const m of mobs) if(m.fsat===s.id) tyUp(m); if(player&&player.sit&&Math.hypot(player.x-s.x,player.z-s.z)<8){ const q=player.sit; player.sit=null; player.x=q.ox; player.z=q.oz; } }
 
 // ---- what stands at a site for what was put into it ----
+// a cart's load, in the cart's own frame (its bed from -1.1 to 1, half a metre to either side): stones, clay, ice, boards, bricks
+function tyLoad(k,put,C,q){ const L=(sf,g,c,x,y,z,ry,a,b,d)=>{ const p0=PSURF; PSURF=sf; put(C,g,x,y,z,ry,a,b,d,c,0,0); PSURF=p0; };
+  if(k==='plank'){ L(2,yWood('tyboards',S=>{ for(let j=0;j<9;j++) for(let i=0;i<4;i++) S.stick([-0.35+i*0.232+0.01*((i+j)%2),0.243+j*0.044,-1.02+0.05*((i*3+j)%4)],[-0.35+i*0.232-0.008*(j%2),0.243+j*0.044,0.86+0.06*((i+j*2)%3)],0.216,0.036,60+i+j*4); }),'#b39467',0,0,0,0,1,1,1); return; }
+  if(k==='brick'){ for(let j=0;j<4;j++) for(let i=0;i<4;i++) for(let n=0;n<(j===3?4:7);n++) L(STONE_S,CGEO.fbox,['#9a5241','#8b4737','#a55f49','#93503c'][Math.floor(q()*4)],-0.345+i*0.23+(q()-0.5)*0.012,0.272+j*0.1,-0.92+n*0.27+(q()-0.5)*0.012,(q()-0.5)*0.05,0.215,0.095,0.25); return; }
+  const col=k==='clay'?['#8d6246','#7f563c','#99704f']:k==='ice'?['#d3e6ec','#c4dbe4','#deedf0']:['#77716a','#6a6660','#7f7668']; for(let j=0;j<3;j++) for(let i=0;i<3-j;i++) for(let n=0;n<6-j;n++){ const r=0.155+q()*0.05; L(STONE_S,(k==='ice'?fieldStone:brokenStone)(Math.floor(q()*6)),col[Math.floor(q()*3)],(i-(2-j)/2)*0.32+(q()-0.5)*0.05,0.3+j*0.19,-0.93+j*0.17+n*0.34+(q()-0.5)*0.06,q()*6.28,r,r*0.82,r); } }
+// or sacks, laid on its sloping bed
+function tySacks(K,x,z,r,i){ const c=Math.cos(r), n=Math.sin(r), g=K.gy(x,z), f=Math.asin(clamp((0.585-(K.gy(x+2.5*n,z+2.5*c)-g))/2.45,-0.05,0.42)), L=[]; for(let j=0;j<(i%2?8:6);j++) L.push([(j%2?1:-1)*0.235+0.02*Math.sin(j*7),-0.86+(j>>1)*0.42+0.02*Math.cos(j*5)]);
+  K.goods(x,z,r,L.map(([a,b],j)=>['sack',a,b,(j%4)*1.5708+0.2*Math.sin(j*3),0.92,{up:0.55+0.215*Math.cos(f)-b*Math.sin(f)-(K.gy(x+a*c+b*n,z-a*n+b*c)-g),sm:0}])); }
 // free spots round the building's own things: a tool rack and more, one to three carts, a bell on its frame, lamp posts for the night shift
 function tyDress(s,K){
   s.dress=null; if(!s.iv||!TY.SITES.has(s.type)) return; const v=tyIv(s), D=[], n0=K.cols.length, b=BSIZE[s.type], hx=b[0]/2, hz=b[1]/2, ry=s.ry; const inFrame=(x,z)=>rotL(0,0,-ry,x-s.x,z-s.z);
   const boxes=K.cols.map(c=>{ const p=inFrame(c.x,c.z), a=c.rot-ry, ca=Math.abs(Math.cos(a)), sa=Math.abs(Math.sin(a)); return [p[0],p[1],ca*c.hx+sa*c.hz,sa*c.hx+ca*c.hz]; });
   for(const h of K.mini.houses){ const D0=houseDoor(h)||{dx:0}, p=rotL(h.x,h.z,h.ry,D0.dx,h.d/2+1.3), q=inFrame(p[0],p[1]); boxes.push([q[0],q[1],1.1,1.4]); }
   for(const o of K.mini.outsk) if(o._go){ const p=inFrame(o.x,o.z); boxes.push([p[0],p[1],0.8,0.8]); } for(const o of K.mini.stalls){ const p=inFrame(o.x,o.z); boxes.push([p[0],p[1]+1.1,1.3,1.6]); }
-  if(s.type==='pasture') boxes.push([0,0,pastureR(s)+0.4,pastureR(s)+0.4]); if(s.type==='farm') boxes.push([0,0,hx-0.6,hz-0.6]); if(s.type==='mine'&&s.adit) boxes.push([0,1,1.5,6.5]);
+  if(s.type==='pasture') boxes.push([0,0,pastureR(s)+0.4,pastureR(s)+0.4]); if(s.type==='farm') boxes.push([0,0,hx,hz],[0,hz,1.5,2.4]);   // (its rails, and the way in at its gateway)
+  if(s.type==='mine'&&s.adit) boxes.push([0,1,1.5,6.5]);
   const free=(x,z,ex,ez)=>boxes.every(q=>Math.abs(q[0]-x)>=q[2]+ex||Math.abs(q[1]-z)>=q[3]+ez)&&Math.abs(K.high(x,z,Math.max(ex,ez))-K.low(x,z,Math.max(ex,ez)))<1.3;
   // out from the building's edge, its front first, until there is room for a thing of that size
   const find=(ex,ez,side)=>{ for(let o=0;o<6;o+=0.6){ const X=hx+ex*0.4+o, Z=hz+ez*0.4+o, L=[]; for(let u=0;u<=1.001;u+=0.125) for(const e of [1,-1]){ L.push([e*u*X,Z]); L.push([side*X,e*u*Z]); L.push([-side*X,e*u*Z]); } for(const [x,z] of L) if(Math.hypot(x,z)<15&&free(x,z,ex,ez)&&!onRoad(...K.W(x,z),0.8)&&(groundAt(...K.W(x,z))>0.3)) return [x,z]; } return null; };
@@ -187,7 +196,7 @@ function tyDress(s,K){
     if(v.t>2){ const q=find(1,0.7,-1); if(q){ K.goods(q[0],q[1],0,[['bench',0,0,0,WBEN],['hammer',-0.37,0.07,0.95,1.08,Object.assign({up:0.91,sm:1},LIE)],['plane',0.05,0.1,0.1,1,{up:0.91,sm:1}],['mallet',-0.45,-0.2,1.63,1,Object.assign({up:0.858,sm:1},LIE)]]); K.col(q[0],q[1],0.77,0.35); take('tools',q,1,0.7); } }
     if(v.t>3){ const q=find(1.05,0.7,1); if(q){ K.goods(q[0],q[1],0,[['crate',-0.5,0,0.1,1.1],['crate',0.35,-0.08,1.45,1],['crate',-0.42,0.02,0.5,0.8,{up:0.72*0.9}],['hammer',0.33,0,0.7,1.2,Object.assign({up:0.66,sm:1},LIE)]]); K.col(q[0]-0.08,q[1],0.85,0.4); take('tools',q,1.05,0.7); } }
     if(v.t>4){ const q=find(0.7,0.7,-1); if(q){ K.goods(q[0],q[1],0.2,[['barrel',0,0,0,1],['spade',0.11,0.05,0.3,1,{up:0.5}],['fork',-0.1,0.08,1.2,0.8,{up:0.45}],['maul',0.02,-0.13,2,1.1,{up:0.62}]]); K.col(q[0],q[1],0.4,0.4); take('tools',q,0.7,0.7); } } } }
-  for(let i=0;i<v.c;i++){ const p=find(2.05,1.1,i%2?-1:1); if(!p) break; K.yard('cart',p[0]-0.75,p[1],(hash2(Math.round(s.x),Math.round(s.z),i)-0.5)*0.14); K.col(p[0]-0.6,p[1],1.35,0.85); take('cart',p,2.05,1.1); }
+  for(let i=0;i<v.c;i++){ const p=find(2.05,1.1,i%2?-1:1); if(!p) break; const r=(hash2(Math.round(s.x),Math.round(s.z),i)-0.5)*0.14, w=TY.LOAD[s.type]; K.yard('cart',p[0]-0.75,p[1],r,{load:w===undefined?1:w}); if(w===undefined) tySacks(K,p[0]-0.75,p[1],r,i); K.col(p[0]-0.6,p[1],1.35,0.85); take('cart',p,2.05,1.1); }
   if(v.f){ const p=find(0.85,0.6,1); if(p){ bellFrame(K,p[0],p[1]); take('bell',p,0.85,0.6); } }
   if(v.h) for(const e of [1,-1]){ const p=find(0.3,0.45,e); if(!p) break; K.thing(); const y=K.high(p[0],p[1],0.2); K.post(p[0],p[1]-0.06,y+2.9,0.13,BWOOD.old); K.beam([p[0]-0.2,y+2.92,p[1]-0.06],[p[0]+0.2,y+2.92,p[1]-0.06],0.16,0.05,BWOOD.dark); K.lamp(p[0],p[1],y); K.col(p[0],p[1]-0.06,0.09,0.09); take('lamp',p,0.3,0.45); }
   if(D.length) s.dress=D; }
@@ -210,14 +219,14 @@ BUILT.feast=(s,K,g)=>{ const q=K.q, two=(s.lvl||1)>1, L=two?5.3:2.7, wood=BWOOD.
   // the fire between them, and a joint turning over it
   K.thing(); for(let i=0;i<12;i++){ const a=i*0.5236+(q()-0.5)*0.1, r=0.7, x=Math.cos(a)*r, z=Math.sin(a)*r, k=0.14+q()*0.04; K.stone(x,K.low(x,z,0.12)+k*0.42,z,k*1.1,k*0.88,k,undefined,i); } const y0=K.gy(0,0);
   K.P(0,ashBed(0),'#4a4541',0,y0-0.01,0,0.4); K.P(0,ashBed(1),'#211d1b',0,y0+0.012,0,0.4); K.P(8,ashBed(2),'#d9581e',0,y0+0.026,0,0.4); K.thing();
-  for(let i=0;i<6;i++){ const a=0.4+i*1.047, c=Math.cos(a), n=Math.sin(a), r=0.055, f=[c*0.46,K.gy(c*0.46,n*0.46)+r+0.02,n*0.46], e=[c*0.06,y0+0.3+0.02*i,n*0.06], m=f.map((v,j)=>v+(e[j]-v)*0.55); K.log(f,m,r); K.log(m,e,r*0.93,'#1d1917',0); }
+  for(let i=0;i<6;i++){ const a=0.4+i*1.047, c=Math.cos(a), n=Math.sin(a), r=0.055, f=[c*0.46,Math.max(y0,K.gy(c*0.46,n*0.46))+r+0.05,n*0.46], e=[c*0.06,y0+0.3+0.02*i,n*0.06], m=f.map((v,j)=>v+(e[j]-v)*0.55); K.log(f,m,r); K.log(m,e,r*0.93,'#1d1917',0); }
   K.thing(); for(const e of [-1,1]){ const x=e*1.08; K.post(x,0,y0+1.2,0.075,BWOOD.dark); for(const t of [-1,1]) K.beam([x,y0+1.14,0],[x,y0+1.34,t*0.13],0.05,0.05,BWOOD.dark); } K.iron([-1.35,y0+1.24,0],[1.35,y0+1.24,0],0.03,0.03); K.iron([1.35,y0+1.24,0],[1.35,y0+1.02,0],0.03,0.03); K.iron([1.35,y0+1.02,0],[1.53,y0+1.02,0],0.03,0.03);
   K.goods(0,0,0,[[ 'ham',-0.24,0,0,1.35,{up:0.93,sm:0}],['ham',0.24,0,1.6,1.25,{up:0.95,sm:0}]]); K.col(0,0,1.12,0.8,0,undefined,y0+0.5);
   const f1=new THREE.Mesh(G.flame,FLAME.outer); f1.position.y=y0+0.5; f1.renderOrder=1; g.add(f1); const f2=new THREE.Mesh(G.flame,FLAME.inner); f2.renderOrder=2; f2.position.y=y0+0.42; f2.scale.set(0.55,0.6,0.55); g.add(f2); s.flames=[f1,f2];
   // barrels on their stand with a jug under the tap; four poles, lanterns on them, strings of pennants between
   const bx=L/2+1.55; K.goods(bx,0,Math.PI/2,[['barrel',-0.55,0,0.2,1.05],['barrel',0.5,0.05,1.1,1],['crate',0,0.72,0.1,0.8],['jug',0.08,0.7,0.5,0.8,{up:0.56,sm:1}],['goblet',-0.16,0.74,0,0.65,{up:0.56,sm:1}],['goblet',-0.08,0.58,0,0.65,{up:0.56,sm:1}]]); K.col(bx,0.05,0.42,1.05);
   const X=L/2+0.75, Z=4.35, P=[[-X,-Z],[X,-Z],[X,Z],[-X,Z]], top=P.map(([x,z])=>K.gy(x,z)+3.15); P.forEach(([x,z],i)=>{ K.thing(); K.post(x,z,top[i],0.1,wood); K.lamp(x,z+0.05,top[i]-2.95); K.P(0.3,CGEO.ball,YC.gold,x,top[i]+0.05,z,0,0,0.07); K.col(x,z,0.07,0.07); });
-  P.forEach(([x,z],i)=>{ const j=(i+1)%4, b=P[j], l=Math.hypot(b[0]-x,b[1]-z), n=Math.round(l/0.46), r=Math.atan2(b[0]-x,b[1]-z), at=u=>[x+(b[0]-x)*u,top[i]+(top[j]-top[i])*u-0.12-0.09*l*0.5*(4*u*(1-u))*0.5,z+(b[1]-z)*u]; K.thing(); let p=at(0); for(let k=1;k<=8;k++){ const e=at(k/8); K.beam(p,e,0.014,0.014,YC.rope); p=e; } for(let k=1;k<n;k++){ const c=at(k/n); K.P(CLOTH_S,tyFlag(),k%2?K.fc:YC.linen,c[0],c[1],c[2],r+Math.PI/2); } }); };
+  P.forEach(([x,z],i)=>{ const j=(i+1)%4, b=P[j], l=Math.hypot(b[0]-x,b[1]-z), n=Math.round(l/0.46), r=Math.atan2(b[0]-x,b[1]-z), at=u=>[x+(b[0]-x)*u,top[i]+(top[j]-top[i])*u-0.12-0.09*l*0.5*(4*u*(1-u))*0.5,z+(b[1]-z)*u]; K.thing(); let p=at(0); for(let k=1;k<=8;k++){ const e=at(k/8); K.beam(p,e,0.014,0.014,YC.rope); p=e; } for(let k=1;k<n;k++){ const c=at(k/n); if(i%2&&c[2]<0.75-Z) continue; K.P(CLOTH_S,tyFlag(),k%2?K.fc:YC.linen,c[0],c[1],c[2],r+Math.PI/2); } }); };
 
 // ---- music for it: a jig on the lute with a drum under it, as loud as you are near ----
 function tyTune(){ const C=SND.ctx, now=C.currentTime; if(!TYR.mt||now>TYR.mt){ TYR.mt=now+0.5; let d=1e9; for(const s of structs) if(s.type==='feast'&&player) d=Math.min(d,Math.hypot(s.x-player.x,s.z-player.z)); TYR.near=d<48?1-Math.max(0,d-14)/34:0; if(TYR.near&&!TYR.on){ TYR.on=1; TYR.next=now+0.15; TYR.i=0; } if(!TYR.near) TYR.on=0; }
