@@ -136,7 +136,7 @@ test('people treat you by it: a Stranger goes ungreeted and is moved along by a 
     __noon(); __put(c.anchor.x, c.anchor.z); R.cam.dist = 6; R.cam.pitch = 0.25; await __run(420);
     const mobs = () => __E('mobs'), day = () => Math.floor(R.time);
     // one of the town's people before you, on their feet by day, wearing a lent figure, set walking your way each time
-    const one = kind => mobs().filter(m => m.kind === kind && !m.dead && !m.hidden && !m.pose && m.ppl && m.job !== 'child' && m.job !== 'guard' && m.fac === c.t.fac).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+    const one = kind => mobs().filter(m => m.kind === kind && !m.dead && !m.hidden && !m.pose && !m.kp && !m.tk && m.ppl && m.job !== 'child' && m.job !== 'guard' && m.fac === c.t.fac).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
     const meet = async (kind, pts, at) => { __noon(); __pts(pts); __E('myStep(1)'); let m = one(kind);
       if (!m && kind === 'soldier') { const n = R.spawnUnit('soldier', c.t.fac, P.x + 3, P.z + 3, 'patrol'); await __run(90); m = n && n.ppl ? n : one(kind); }
       if (!m) return { nobody: true };

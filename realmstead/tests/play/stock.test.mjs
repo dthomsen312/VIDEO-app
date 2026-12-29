@@ -24,7 +24,7 @@ const MINE = `(() => {
   S.put = (x, y, z) => { for (const k in R.keys) R.keys[k] = false; if (P.riding) E('dismount()'); Object.assign(P, { x, y, z, vx: 0, vy: 0, vz: 0, peakY: y, lpx: undefined, lpz: undefined, grounded: true, jumped: false, hp: 100, food: 100, warm: 100, sit: null, rung: null, alive: true, build: null, boat: null, dead: false }); };
   S.own = () => { const C = E('CAMV'); C.fp = true; C.always = false; R.cam.dist = 0.01; S.pump(50); };
   S.look = (x, y, z) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); R.cam.yaw = Math.atan2(dx, dz); R.cam.pitch = Math.atan2(P.y + 1.82 - y, d) + 0.35; };
-  S.alone = () => { for (const m of R.mobs) if (Math.hypot(m.x - P.x, m.z - P.z) < 60) { m.x += 400; m.z += 400; m.pose = null; m.goal = null; m.path = null; m.waitT = 999; m.home = null; } };
+  S.alone = () => { try { E('KPR').on = false; } catch (e) { /* no traders in this build */ } for (const m of R.mobs) if (Math.hypot(m.x - P.x, m.z - P.z) < 60) { m.x += 400; m.z += 400; m.pose = null; m.goal = null; m.path = null; m.waitT = 999; m.home = null; } };
   S.line = () => { const e = document.getElementById('aim'); return !e || e.hidden ? '' : e.innerText.replace(/\\s+/g, ' ').trim(); };
   S.rows = () => [...document.querySelectorAll('#aim.list .a')].map(e => e.innerText.replace(/\\s+/g, ' ').trim() + (e.classList.contains('on') ? ' *' : ''));
   S.down = c => window.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c, bubbles: true, cancelable: true })); S.up = c => window.dispatchEvent(new KeyboardEvent('keyup', { code: c, key: c, bubbles: true }));
