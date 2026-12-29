@@ -4,11 +4,14 @@
 # Homes open to their roofs (rooms.js): every one-storey home and the top room of the taller ones, in worlds of any age (nothing of it is saved, no collider is moved).
 r("function homeParts(h,B,put,fc){\n", rd('rooms.js')+"\nfunction homeParts(h,B,put,fc){\n")
 
+# a timber may leave out the side that lies against a wall (p, m: the one towards, away from, its own left)
+r("Q(at(0,1,1),at(1,1,1),at(0,1,-1),at(1,1,-1),gh); Q(at(0,-1,1),at(1,-1,1),at(0,-1,-1),at(1,-1,-1),gh);","if(!/p/.test(o)) Q(at(0,1,1),at(1,1,1),at(0,1,-1),at(1,1,-1),gh); if(!/m/.test(o)) Q(at(0,-1,1),at(1,-1,1),at(0,-1,-1),at(1,-1,-1),gh);")
+
 # 1. the two flat lids go, wherever there is a roof to look up into
 r("  if(!two) put(B,box,0,g-0.06,0,0,w-0.1,0.12,d-0.1,'#6b4f37',H);\n","  const RI=roofIn(h); if(!two&&!RI) put(B,box,0,g-0.06,0,0,w-0.1,0.12,d-0.1,'#6b4f37',H);   // (edits184: only a tavern's bedrooms have a ceiling)\n")
 r("    put(B,box,0,wh-0.06,0,0,ow-0.1,0.12,od-0.1,'#6b4f37',HR);\n","    if(!RI) put(B,box,0,wh-0.06,0,0,ow-0.1,0.12,od-0.1,'#6b4f37',HR);\n")
 r("    for(const s of [-1,1]){ put(B,G,s*(ow/2-t/2),wh,0,Math.PI/2,1,1,t,wc,HR);","    if(RI) loftPut(h,B,put,RI,wh,HR,bc,wc); const pk0=PK; if(RI) PK=10;\n    for(const s of [-1,1]){ put(B,G,s*(ow/2-t/2),wh,0,Math.PI/2,1,1,t,wc,HR);")
-r("put(B,box,0,wh+he/2,s*(od/2-t/2),0,ow-2*t,he,t,wc,HR); } }\n","put(B,box,0,wh+he/2,s*(od/2-t/2),0,ow-2*t,he,t,wc,HR); } PK=pk0; }\n",1)
+r("put(B,box,0,wh+he/2,s*(od/2-t/2),0,ow-2*t,he,t,wc,HR); } }\n","put(B,RI?wallBand():box,0,wh+he/2,s*(od/2-t/2),0,ow-2*t,he,t,wc,HR); } PK=pk0; }\n",1)
 
 # 2. a window in the roof: its walls and its little roof end where they meet the big one (dormGeo), its pane is like any window's near you
 r("""  { for(const {x,y,z:zf} of dormersOf(h)){ put(B,box,x,y+0.45,zf,0,1.2,1.1,1.2,wc,HR); loftWin(B,put,x,y+0.5,zf+0.6,bc,winLit(h,Math.min(3,h.fl)),HR); putRoof(B,put,roofPieces(ridgeRoof(1.2,1.2,0.7,{f:0.2,b:0.2,l:0.04,r:0.16,S:0.834,L:1.5}),straw,0.5),x,y+1.0,zf,-Math.PI/2,straw,rc,oak,HR); for(const e of [-1,1]) put(B,gableGeo(0.6,1.45,0.7,0.012,0.98),x,y+1.0,zf+e*0.54,0,1,1,0.12,wc,HR); } }

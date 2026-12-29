@@ -33,36 +33,40 @@ function roofIn(h){ if(h._ri!==undefined) return h._ri; if(h.kind!=='house'||tav
 function loftHead(q,x,z){ const a=q.Y(x,z)-q.u-0.5; let n=9; for(const t of q.ties) n=Math.min(n,Math.abs(x-t)-LOFT.tieW/2); for(const [b,x0,x1,w] of q.bars) if(x>x0-0.2&&x<x1+0.2) n=Math.min(n,Math.abs(z-b)-w/2); if(q.wall&&x>q.wall[1]-0.2) n=Math.min(n,Math.abs(z-q.wall[0])-HT/2);
   return n<0.2?LOFT.lo:Math.max(LOFT.lo,Math.min(a,LOFT.lo+(n-0.2)*9)); }
 // the shapes: lin (boards or straw), lath, wood, stone (the chimney), flue (one each), bay (the windows in the roof, from inside)
+const wallBand=()=>{ let g=LOFTS.get('band'); if(!g){ const S=roofShell(); for(const s of [1,-1]) S.quad([-s/2,0.5,s/2],[s/2,0.5,s/2],[-s/2,-0.5,s/2],[s/2,-0.5,s/2]); LOFTS.set('band',g=S.geo('wallband')); } return g; };   // a strip of wall whose top, foot and ends are never seen
 function loftGeo(q){ const key=[q.w,q.d,q.rh,q.zp,...q.ties,77,...q.bars.flat(),77,...q.flues.flatMap(f=>f.slice(0,4)),77,...q.dorm.flatMap(o=>[o.x,o.y,o.z]),77,...(q.shaft?[q.shaft.x,q.shaft.zb,q.shaft.zf,q.shaft.free?1:0]:[]),77,...(q.wall||[])].map(v=>Math.round(v*100)).join()+(q.straw?'s':''); let g=LOFTS.get(key); if(g) return g; if(LOFTS.size>140) LOFTS.clear(); LOFTS.set(key,g={flue:[]});
-  const {W,D,Y,u}=q, RT=LOFT.raft, x0=-q.w/2+0.1, x1=-x0, ze=q.d/2-0.1, lat=q.straw?0.03:0, sd=Math.round(q.w*41+q.d*17)&63, by=v=>1+Math.round(clamp(v,0,254)), uniq=L=>L.sort((a,b)=>a-b).filter((v,i)=>!i||v-L[i-1]>1e-4);
+  const {W,D,u}=q, RT=LOFT.raft, x0=-q.w/2+0.1, x1=-x0, ze=q.d/2-0.1, lat=q.straw?0.018:0, sd=Math.round(q.w*41+q.d*17)&63, by=v=>1+Math.round(clamp(v,0,254)), uniq=L=>L.sort((a,b)=>a-b).filter((v,i)=>!i||v-L[i-1]>1e-4);
+  // (straight pieces over the bends of the roof, as many as leave them no more than 3 cm inside the covering: nX along it, nZ down the boards, nR down a rafter)
+  const nX=q.dorm.length||q.w>9.2?4:q.w<6.7?2:3, nZ=q.d<5.6?3:q.d<9?4:6, nR=q.d<5.6?2:3, X4=Array.from({length:nX+1},(_,i)=>x0+(x1-x0)*i/nX), Y=nX>3?q.Y:(x,z)=>{ const f=clamp((x-x0)/(x1-x0),0,1)*nX, i=Math.min(nX-1,Math.floor(f)); return q.Y(X4[i],z)*(i+1-f)+q.Y(X4[i+1],z)*(f-i); };
   const slope=(x,z)=>{ const a=Math.max(0,z-0.1), b=z+0.1; return (Y(x,a)-Y(x,b))/(b-a); }, low=(x,z,k)=>Y(x,z)-u-lat-k*Math.hypot(1,slope(x,z));   // k under the covering, square to it
-  const X4=[0,1,2,3,4].map(i=>x0+(x1-x0)*i/4), hole=(x,z)=>q.dorm.some(o=>Math.abs(x-o.x)<0.5&&z>o.zi&&z<o.zo);
+  const hole=(x,z)=>q.dorm.some(o=>Math.abs(x-o.x)<0.5&&z>o.zi&&z<o.zo);
   // ---- the covering from below: boards along the roof, or straw; left open where a window's bay goes out
   { const S=roofShell(), X=uniq(X4.concat(q.dorm.flatMap(o=>[o.x-0.5,o.x+0.5]))), lay=q.straw?roofLay((x,z)=>Y(x,z)-u,[x0,x1],[-ze,ze],5,sd):null;
-    for(const s of [1,-1]){ const Z=uniq([0,1,2,3,4,5,6].map(i=>ze*i/6).concat(s>0?q.dorm.flatMap(o=>[o.zi,o.zo]):[]));
+    for(const s of [1,-1]){ const Z=uniq(Array.from({length:nZ+1},(_,i)=>ze*i/nZ).concat(s>0?q.dorm.flatMap(o=>[o.zi,o.zo]):[]));
       for(let r=0;r+1<Z.length;r++){ const za=Z[r], zb=Z[r+1], zm=(za+zb)/2, gr=q.straw?null:grain(0,x1-x0,Math.max(1,Math.round((zb-za)*Math.hypot(1,slope(0,zm))/0.19)),sd+r*3+(s>0?0:29)); let run=[X[0]];
         const flush=()=>{ if(run.length>1){ const L=s>0?run.slice().reverse():run, at=z=>L.map(x=>[x,Y(x,z)-u,s*z]); S.strip(at(za),at(zb),m=>q.straw?[lay(L[m],s*za,0,0,s<0),lay(L[m],s*zb,0,0,s<0)]:[[gr[0],by((L[m]-x0)/(x1-x0)*gr[1]),1],[gr[0],by((L[m]-x0)/(x1-x0)*gr[1]),by(gr[2])]]); } run=[]; };
         for(let i=0;i+1<X.length;i++){ if(s>0&&hole((X[i]+X[i+1])/2,zm)){ flush(); run=[X[i+1]]; } else run.push(X[i+1]); } flush(); } }
     g.lin=S.geo('loftlin'+key,true); }
-  // ---- under straw: split rods along the roof, tied over the rafters
-  if(q.straw){ const S=roofShell(); for(const s of [1,-1]){ let z=0.16; while(z<ze-0.12){ let run=[X4[0]]; const X=uniq(X4.concat(s>0?q.dorm.flatMap(o=>[o.x-0.5,o.x+0.5]):[])), e=0.022, flush=()=>{ if(run.length>1){ const L=s>0?run.slice().reverse():run, k=grain(1,x1-x0,0.05,sd+Math.round(z*31)), row=(dz,dy)=>L.map(x=>[x,Y(x,z+dz)-u-dy,s*(z+dz)]), t=m=>{ const a=by((L[m]-x0)/(x1-x0)*k[1]); return [[k[0],a,1],[k[0],a,by(k[2])]]; }; S.strip(row(-e,-0.01),row(0,lat+0.006),t); S.strip(row(0,lat+0.006),row(e,-0.01),t); } run=[]; };
-        for(let i=0;i+1<X.length;i++){ if(s>0&&hole((X[i]+X[i+1])/2,z)){ flush(); run=[X[i+1]]; } else run.push(X[i+1]); } flush(); z+=0.34/Math.hypot(1,slope(0,z)); } } g.lath=S.geo('loftlath'+key,true); }
+  // ---- under straw: split rods along the roof, tied over the rafters (each a whole narrow board of the timber's picture: as a strip of it some rods fell into its cracks and were black)
+  if(q.straw){ const S=roofShell(); for(const s of [1,-1]){ let z=0.16; while(z<ze-0.12){ let run=[X4[0]]; const X=uniq(X4.concat(s>0?q.dorm.flatMap(o=>[o.x-0.5,o.x+0.5]):[])), e=0.024, flush=()=>{ if(run.length>1){ const L=s>0?run.slice().reverse():run, k=grain(0,x1-x0,1,sd+Math.round(z*31)), row=(dz,dy)=>L.map(x=>[x,Y(x,z+dz)-u-dy,s*(z+dz)]), t=m=>{ const a=by((L[m]-x0)/(x1-x0)*k[1]); return [[k[0],a,1],[k[0],a,by(k[2])]]; }; S.strip(row(-e,lat),row(e,lat),t); } run=[]; };
+        for(let i=0;i+1<X.length;i++){ if(s>0&&hole((X[i]+X[i+1])/2,z)){ flush(); run=[X[i+1]]; } else run.push(X[i+1]); } flush(); z+=0.37/Math.hypot(1,slope(0,z)); } } g.lath=S.geo('loftlath'+key,true); }
   // ---- the timber
   { const S=roofShell(); let c=0; const V=()=>{ const v=Math.sin((sd+1)*12.9898+(++c)*78.233)*43758.5453; return v-Math.floor(v); };
     // a rafter at x on side s from za to zb down the slope, wd wide, dp deep: straight lengths that follow the roof's bend
-    const raft=(x,s,za,zb,wd,dp,n)=>{ if(zb-za<0.12) return; const m=Math.max(1,Math.round((zb-za)/(q.d*0.5)*n)), P=[]; for(let i=0;i<=m;i++) P.push(za+(zb-za)*i/m); const n0=c; for(let i=0;i<m;i++){ const a=P[i], b=P[i+1], h=u+lat+dp/2*Math.hypot(1,(Y(x,a)-Y(x,b))/(b-a))-0.004; S.stick([x,Y(x,a)-h,s*a],[x,Y(x,b)-h,s*b],wd,dp,(sd+n0*5+i)&63,'taz'); } c++; };
-    const n=Math.max(3,Math.round(2*W/0.6)), at=[]; for(let i=0;i<=n;i++){ let x=-(W-0.05)+2*(W-0.05)*i/n; for(const [a,,sx] of q.flues) if(Math.abs(x-a)<sx/2+0.07) x=a+(x<a?-1:1)*(sx/2+0.07); at.push(x); }
+    const raft=(x,s,za,zb,wd,dp,o)=>{ if(zb-za<0.12) return; const m=Math.max(1,Math.round((zb-za)/(q.d*0.5)*nR)), P=[]; for(let i=0;i<=m;i++) P.push(za+(zb-za)*i/m); const n0=c; for(let i=0;i<m;i++){ const a=P[i], b=P[i+1], h=u+lat+dp/2*Math.hypot(1,(Y(x,a)-Y(x,b))/(b-a))-0.004; S.stick([x,Y(x,a)-h,s*a],[x,Y(x,b)-h,s*b],wd,dp,(sd+n0*5+i)&63,'taz'+(o||'')); } c++; };
+    const st=[-(W-0.05),...q.ties,W-0.05], at=[]; for(let i=0;i+1<st.length;i++){ const l=st[i+1]-st[i], m=Math.max(1,Math.round(l/0.62)); for(let k=i?1:0;k<m;k++) at.push(st[i]+l*k/m); } at.push(W-0.05);   // (evenly from one stout pair to the next)
+    for(let i=0;i<at.length;i++) for(const [a,,sx] of q.flues) if(Math.abs(at[i]-a)<sx/2+0.07) at[i]=a+(at[i]<a?-1:1)*(sx/2+0.07);
     for(const s of [1,-1]){ const L=at.filter((x,i)=>!q.ties.some(t=>Math.abs(t-x)<0.24)&&!(s>0&&q.dorm.some(o=>Math.abs(Math.abs(x-o.x)-0.55)<0.2))).concat(s>0?q.dorm.flatMap(o=>[o.x-0.55,o.x+0.55]):[]);
-      for(const x of L){ const w=0.074+V()*0.016, o=s>0&&q.dorm.find(o=>Math.abs(x-o.x)<0.5), k=s<0&&q.shaft&&Math.abs(x-q.shaft.x)<0.47; if(o){ raft(x,s,0.03,o.zi-0.05,w,RT,3); raft(x,s,o.zo+0.1,D+0.1,w,RT,3); } else raft(x,s,0.03,k?-q.shaft.zf-0.12:D+0.1,w,RT,3); }
+      for(const x of L){ const w=0.074+V()*0.016, o=s>0&&q.dorm.find(o=>Math.abs(x-o.x)<0.5), k=s<0&&q.shaft&&Math.abs(x-q.shaft.x)<0.47, e=Math.abs(x)>W-0.06?(x*s<0?'p':'m'):''; if(o){ raft(x,s,0.03,o.zi-0.05,w,RT); raft(x,s,o.zo+0.1,D+0.1,w,RT); } else raft(x,s,0.03,k?-q.shaft.zf-0.12:D+0.1,w,RT,e); }   // (e: its side against the gable)
       // a piece across where rafters are cut short: before the chimney, over and under a window's bay
       const head=(xa,xb,z)=>{ const y=low((xa+xb)/2,z,RT/2); S.stick([xa,y,s*z],[xb,y,s*z],0.09,RT+0.03,(sd+(++c)*7)&63,'taz'); }; if(s<0&&q.shaft){ const a=Math.max(-W,...L.filter(x=>x<q.shaft.x-0.47),...q.ties.filter(x=>x<q.shaft.x-0.47)), b=Math.min(W,...L.filter(x=>x>q.shaft.x+0.47),...q.ties.filter(x=>x>q.shaft.x+0.47)); if(-q.shaft.zf-0.08>0.3) head(a,b,-q.shaft.zf-0.08); } if(s>0) for(const o of q.dorm){ head(o.x-0.52,o.x+0.52,o.zi-0.03); head(o.x-0.52,o.x+0.52,o.zo+0.06); }
       // the purlin, the plate on the wall
-      for(let i=0;i<4;i++){ const p=x=>[x,low(x,q.zp,RT)-0.066,s*q.zp]; S.stick(p(X4[i]),p(X4[i+1]),0.13,0.16,(sd+i*3+(s>0?11:23))&63,'taz'); }
-      { const z=D-0.02, y=low(0,z,RT)-0.085; S.stick([x0,y,s*z],[x1,y,s*z],0.17,0.19,(sd+(s>0?37:41))&63,'az'); } }
-    for(let i=0;i<4;i++){ const p=x=>[x,Y(x,0)-u-lat-0.2,0]; S.stick(p(X4[i]),p(X4[i+1]),0.14,0.2,(sd+i*5+3)&63,'taz'); }
+      for(let i=0;i<nX;i++){ const p=x=>[x,low(x,q.zp,RT)-0.066,s*q.zp]; S.stick(p(X4[i]),p(X4[i+1]),0.13,0.16,(sd+i*3+(s>0?11:23))&63,'taz'); }
+      { const z=D-0.02, y=low(0,z,RT)-0.085; S.stick([x0,y,s*z],[x1,y,s*z],0.17,0.19,(sd+(s>0?37:41))&63,s>0?'azp':'azm'); } }
+    for(let i=0;i<nX;i++){ const p=x=>[x,Y(x,0)-u-lat-0.2,0]; S.stick(p(X4[i]),p(X4[i+1]),0.14,0.2,(sd+i*5+3)&63,'taz'); }
     // each beam across, its post, its struts and the pair of rafters over it
     q.ties.forEach((x,i)=>{ const a=(sd+i*13)&63; S.stick([x,LOFT.lo+LOFT.tie/2,-D-0.1],[x,LOFT.lo+LOFT.tie/2,D+0.1],LOFT.tieW,LOFT.tie,a,'az'); const top=Y(x,0)-u-lat-0.28; S.stick([x,LOFT.lo+LOFT.tie-0.02,0],[x,top,0],0.15,0.15,a+1,'az');
-      for(const s of [1,-1]){ raft(x,s,0.03,D+0.08,0.15,0.23,3); const zs=Math.min(q.zp*1.05,D-0.5), y1=low(x,zs,0.23)+0.03, y0=Math.max(0.16,Math.min(0.42,y1-0.5)); if(y1>y0+0.25) S.stick([x,y0,s*0.05],[x,y1,s*zs],0.1,0.12,(a+7+s*2)&63,'az'); } });
+      for(const s of [1,-1]){ raft(x,s,0.03,D+0.08,0.15,0.23); const zs=Math.min(q.zp*1.05,D-0.5), y1=low(x,zs,0.23)+0.03, y0=Math.max(0.16,Math.min(0.42,y1-0.5)); if(y1>y0+0.25) S.stick([x,y0,s*0.05],[x,y1,s*zs],0.1,0.12,(a+7+s*2)&63,'az'); } });
     // the bars things hang from, and the head of a wall between two rooms
     q.bars.forEach(([z,a,b,w],i)=>S.stick([a-(a<=-W?0.1:0),-0.047,z],[b+(b>=W?0.1:0),-0.047,z],w,0.14,(sd+i*9+17)&63,'az'));
     if(q.wall) S.stick([q.wall[1]-0.02,0.032,q.wall[0]],[q.wall[2]+0.05,0.032,q.wall[0]],HT+0.06,0.11,(sd+51)&63,'z');
