@@ -503,7 +503,7 @@ test('a home in a new world has things by its walls: woodpiles, water butts, ben
         const L = R.cityColsAt(o.x, o.z); if (!(L && L.some(w => R.colHit(w, o.x, o.z, 0.01)))) why.push('not solid');
         // drawn: a ray at it from 60 cm before its face, toward its wall, meets it at its face
         const g = R.groundAt(o.x, o.z), sn = Math.sin(o.ry), cs = Math.cos(o.ry), y = g + (o.t === 'dbench' ? 0.44 : 0.5);
-        ray.set(new THREE.Vector3(o.x + sn * (o.hz + 0.6), y, o.z + cs * (o.hz + 0.6)), new THREE.Vector3(-sn, 0, -cs)); ray.far = 3; const q = ray.intersectObjects(T, false)[0];
+        let q = null; for (const e of [0, 0.03]) { ray.set(new THREE.Vector3(o.x + sn * (o.hz + 0.6) + cs * e, y, o.z + cs * (o.hz + 0.6) - sn * e), new THREE.Vector3(-sn, 0, -cs)); ray.far = 3; const h = ray.intersectObjects(T, false)[0]; if (h && (!q || h.distance < q.distance)) q = h; }   // (two, 3 cm apart: a barrel has joints between its staves, and one ray can go through)
         if (!q || Math.abs(q.distance - 0.6) > 0.25) why.push('drawn ' + (q ? q.distance.toFixed(2) : 'none'));
         if (why.length) out.bad.push({ t: o.t, town: c.name, at: [o.x, o.z], why: [...new Set(why)] }); }
       out.owners += homes.filter(h => own.has(h)).length; }

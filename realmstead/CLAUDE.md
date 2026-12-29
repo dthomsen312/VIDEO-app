@@ -33,6 +33,9 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
   close to, `wood.js`, `wood.glsl` timber laid by the piece, `fire.js` flames and sparks, `bits.js` the chips, sparks and dust a blow throws up. `clouds.glsl`, `clouds.js` the clouds,
   a map of the sky drawn a strip a frame. `air.js` the haze, `beams.js` the sun's light in the air. `nearby.js` towns' shapes made near you and let go when far, and shapes handed to the graphics
   card a little a frame before they are seen.
+- `logs.js` fires of real logs and coals, by the wood that is left (`woodFire`, `pileSet`, `s.pile`). `lamps.js`, `lamps.glsl` lanterns and the light they throw, a map round the camera, no point lights (`lampPut`, `lampOn`, `LMP`). `yard2.js` the well one looks down, barrels, stacked wood,
+  haystacks, thatch from below. `beds.js` garden beds: what grows, stealing from it, warned once and then barred (`CROPS`, `lawOf`, `barred`; a new theft needs `HEAT.hot`/`HEAT.worth` and `crime23`). `horse.js` the horse, its coats and tack, `gait.js` when each foot comes down, `rider.js` people's strides and the
+  rider's seat, `tracks.js` prints, `fur.js` hides. `rocks.js` scanned rock, ore, clay and dripstone, and the caves' dress. `cards.js` the panels of cards for all that can be bought, built, raised and learned (`tcard`, `counterList`, `PLACES`, `KIT`): one line on E at a counter opens one.
 - `online.js` the connection to a world on the site. `server/` the Worker (`src/index.js`) and the world (`src/world.js`).
   The frames between page and server are listed under Task 1 in the plan (Interfaces).
 
@@ -73,6 +76,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - economy, workers, settlers, building: built, works, grounded, newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
     timespeed, pasture, bakery, content, shops, nowait; online pasture, content, shops.
   - your step, how people treat you, shops: climb, shops, nowait, teach, ladder, stations, trade; online shops.
+  - fires, lamps, wells, barrels, hay, garden beds, horses and feet, caves' stone, counters and cards: logs, lamps, wells, beds, hooves, rocks, places; with them smoke, fire, yard, works, built, creatures, animalgeo, goods, tavern, inns, shops, ladder, teach.
   - towns, houses, walls, gates: houses, doors, tavern (also: who sits where), inns (route), furniture, goods, windows, yard, cuts (no two things through each other), level (no two faces in one plane), nearby, realm, gates, grow, start, route, wallroad; towers (ladders, decks, flags), quays and river (a river's stonework, about 8 minutes the two), greatwall, walljob and wallcull for the walls; online towns.
   - land, roads, rivers, a new world version: land, river, hill, bridges, roadsave, spurs, start, regions.
   - digging, water and what lies or grows on the ground: boulders, dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
