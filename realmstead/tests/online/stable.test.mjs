@@ -114,3 +114,11 @@ test("in its stall a friend's horse is safe; left behind it walks home, and ther
   const b = await ev(B, id => ({ mine: __E('horsesOf')(__E('MY_ID')).length, told: __E('notesList').some(n => /taken|took/i.test(n.text)), kept: (realmstead.structById.get(id).mem || [])[0] || null }), ST); assert.deepEqual(b, { mine: 0, told: true, kept: [0, 0, 1, 0, 0, 1] }, "the friend's page has lost it, the friend is told, and the stall keeps what it knew");
   assert.deepEqual(errs(A), []); assert.deepEqual(errs(B), []);
 });
+
+test('the horse a friend hires at an inn is the one that stood there, coat and markings, on both pages', T, async () => {
+  const r = await ev(B, () => { const E = __E, P = realmstead.player; if (P.riding) return null; const G = new (E('THREE').Group)(), st = { x: P.x, z: P.z, inn: { x: P.x, z: P.z, face: 0, horses: [{ coat: E('COATS')[3], hn: 4321, s: 1, rig: { g: G } }] } }; E('inv').coins = 500; E('rentHorse')(st, false); return { left: st.inn.horses.length, coat: E('COATS')[3] }; });
+  assert.ok(r && r.left === 0, 'it leaves its place at the inn: ' + J(r)); await until(B, () => !!realmstead.player.riding, { timeout: 20000 });
+  const b = await ev(B, () => { const m = realmstead.player.riding; return { id: m.id, hn: __E('horseNum')(m), coat: m.coat }; }), a = await ev(A, id => { const m = __E('mobs').find(m => m.id === id); return m && { id, hn: __E('horseNum')(m), coat: m.coat, hired: !!m.rentedTill, owner: m.owner }; }, b.id);
+  assert.deepEqual(b, { id: b.id, hn: 4321, coat: r.coat }, "on the friend's page"); assert.deepEqual(a, { id: b.id, hn: 4321, coat: r.coat, hired: true, owner: uB }, "on the host's");
+  assert.deepEqual(errs(A), []); assert.deepEqual(errs(B), []);
+});

@@ -176,16 +176,20 @@ test('in the saddle you feel them: a faster gallop, a higher leap with the horse
 
 test('a blow to you in the saddle falls on the horse too; its armour takes a share and is seen on it', { timeout: 120000 }, async () => {
   const r = await page.evaluate(() => {
-    const R = realmstead, P = R.player, E = __E, S = __S, out = { hp: [], you: [], horse: [], tris: [], cost: [] }; if (!window.__hs) return null; const m = S.mob(__hs[0]); if (P.riding) S.off(); S.go(R.spawn.x, R.spawn.z); m.x = P.x + 1; m.z = P.z; m.lv = null; E('mountHorse')(m); window.__noDraw = false;
+    const R = realmstead, P = R.player, E = __E, S = __S, out = { hp: [], you: [], horse: [], tris: [], late: [], tack: [] }; if (!window.__hs) return null; const m = S.mob(__hs[0]); if (P.riding) S.off(); S.go(R.spawn.x, R.spawn.z); m.x = P.x + 1; m.z = P.z; m.lv = null; E('mountHorse')(m); window.__noDraw = false;
     for (const n of [0, 5]) { S.all([0, 0, 0, n]); out.hp.push(m.maxHp); }
     P.hp = 100; const foot = (() => { const h = P.riding; P.riding = null; P.hurt = 0; const a = P.hp; R.hurtPlayer(20, 'test', { kind: 'test' }); P.riding = h; return a - P.hp; })();
     for (const n of [0, 1, 2, 3]) { S.all([0, 0, 0, 5, n]); m.hp = m.maxHp; P.hp = 100; P.hurt = 0; const h0 = m.hp; R.hurtPlayer(20, 'test', { kind: 'test' }); out.you.push(+((100 - P.hp) / foot).toFixed(2)); out.horse.push(+(h0 - m.hp).toFixed(1));
-      __pump(8, 33); const B = m.rig.bard; let t = 0; if (B && B.visible !== false) B.traverse(o => { if (o.isMesh && o.visible) t += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; }); out.tris.push(t); }
+      const tris = () => { const B = m.rig.bard; let t = 0; if (B && B.visible !== false) B.traverse(o => { if (o.isMesh && o.visible) t += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; }); return t; };
+      let f = 0; __pump(8, 33); while (n && !tris() && f < 200) { __pump(1, 33); f++; } out.tris.push(tris()); out.late.push(f + 8); }
+    // its saddle hangs on the pegs while it stands in its own box, unless it stands there in armour
+    { const s = window.__st, h = E('horseRec')(m), w = E('stallSpot')(s, h.i); S.off(); S.go(w.fx, w.fz); S.h = m; for (const [n, away] of [[0, 0], [1, 0], [0, 6]]) { S.all([0, 0, 0, 5, n]); m.lv = null; m.stayT = 9; m.x = w.x + Math.sin(w.face) * away; m.z = w.z + Math.cos(w.face) * away; m.face = w.face; __pump(2, 5); out.tack.push([E('horseIn')(m), m.rig.tk]); } S.go(R.spawn.x, R.spawn.z); m.x = P.x + 1; m.z = P.z; m.lv = null; E('mountHorse')(m); S.all([0, 0, 0, 5, 3]); }
     window.__noDraw = true; const f0 = P.hp = 100; R.hurtPlayer(20, 'You fell to your death.', { kind: 'fall', fall: 9 }); out.fall = +((f0 - P.hp) / foot).toFixed(2);
     // struck down under you: you are thrown, not killed
     P.hp = 100; m.hp = 1; R.hurtPlayer(20, 'test', { kind: 'test' }); R.step(2, 1 / 30); out.thrown = !P.riding && P.alive && (m.dead || !S.mob(m.id)); window.__hs[0] = null; return out; });
   assert.ok(r, 'the horses of the checks before'); assert.ok(r.hp[0] === 60 && r.hp[1] >= 200, 'its health, untrained and at the last level: ' + J(r.hp)); assert.ok(r.you.every(v => v > 0.4 && v < 0.85) && r.fall > 0.95, 'the horse takes a share of a blow, not of a fall: ' + J([r.you, r.fall]));
-  for (let i = 1; i < 4; i++) assert.ok(r.horse[i] < r.horse[i - 1] - 0.5, 'each armour takes more off a blow: ' + J(r.horse)); assert.equal(r.tris[0], 0, 'none is drawn on a bare horse'); assert.ok(r.tris[1] > 100 && r.tris[2] > 100 && r.tris[3] > 200, 'leather, mail and plate are shapes on the horse: ' + J(r.tris)); assert.ok(r.thrown, 'a horse that dies under you throws you');
+  for (let i = 1; i < 4; i++) assert.ok(r.horse[i] < r.horse[i - 1] - 0.5, 'each armour takes more off a blow: ' + J(r.horse)); assert.equal(r.tris[0], 0, 'none is drawn on a bare horse'); assert.ok(r.tris[1] > 100 && r.tris[2] > 100 && r.tris[3] > 200, 'leather, mail and plate are shapes on the horse: ' + J(r.tris)); assert.ok(r.late.every(f => f <= 60), 'seen on it within two seconds, the first time each is made (frames): ' + J(r.late));
+  assert.deepEqual(r.tack, [[true, 0], [true, 1], [false, 1]], 'bare in its box, saddled there only under armour, and saddled outside: ' + J(r.tack)); assert.ok(r.thrown, 'a horse that dies under you throws you');
 });
 
 test('left behind, a horse wanders off; taught, it walks home within half an hour, then stays near you, then comes when called', { timeout: 500000 }, async () => {

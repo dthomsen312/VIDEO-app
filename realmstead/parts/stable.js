@@ -111,12 +111,12 @@ function stableDrop(s){ if(s._st) s._st.dispose(); if(s._smat) s._smat.dispose()
 // ---- what a horse knows ----
 // six kinds of level, each behind your own level (l) or your step in the world (r) and paid for; v: what it is worth at each, in few words
 const HUP=[
-  {id:'swim',n:'Swim',max:3,v:['Knee deep','Chest deep','Swims','Swims fast'],c:[{grain:10,coins:8},{grain:25,fiber:8,coins:35},{grain:45,fiber:16,coins:110}],need:[{l:2},{l:6,r:2},{l:12,r:3}]},
-  {id:'jump',n:'Leap',max:4,v:['1.5 m','1.8 m','2.1 m','2.4 m','2.8 m'],c:[{wood:20,grain:8},{wood:40,grain:16,coins:15},{planks:24,grain:28,coins:45},{planks:45,grain:45,coins:110}],need:[{l:2},{l:5,r:1},{l:9,r:2},{l:15,r:4}]},
-  {id:'speed',n:'Speed',max:5,v:['61 km/h','64 km/h','67 km/h','70 km/h','73 km/h','76 km/h'],c:[{grain:12},{grain:20,iron:4},{grain:30,iron:8,coins:30},{grain:45,steel:4,coins:70},{grain:60,steel:8,coins:140}],need:[{l:1},{l:3},{l:7,r:2},{l:11,r:3},{l:16,r:5}]},
-  {id:'health',n:'Health',max:5,v:['60','85','115','150','190','240'],c:[{grain:15},{grain:25,coins:12},{grain:40,coins:35},{grain:60,coins:75},{grain:85,coins:140}],need:[{l:1},{l:4},{l:8,r:2},{l:12,r:3},{l:16,r:4}]},
-  {id:'armour',n:'Armour',max:3,v:['None','Leather','Mail','Plate'],c:[{fiber:12,coins:30},{iron:24,fiber:8,coins:60},{steel:16,fiber:10,coins:170}],need:[{l:5,r:2},{l:10,r:3},{l:16,r:5}]},
-  {id:'bond',n:'Bond',max:3,v:['Strays','Walks home','Stays near','Comes'],s:{3:'Hold E'},c:[{grain:15,coins:5},{grain:30,coins:35},{grain:50,coins:100}],need:[{l:2},{l:6,r:2},{l:11,r:3}]}];
+  {id:'swim',n:'Swim',b:'Teach',max:3,v:['Knee deep','Chest deep','Swims','Swims fast'],c:[{grain:10,coins:8},{grain:25,fiber:8,coins:35},{grain:45,fiber:16,coins:110}],need:[{l:2},{l:6,r:2},{l:12,r:3}]},
+  {id:'jump',n:'Leap',b:'Teach',max:4,v:['1.5 m','1.8 m','2.1 m','2.4 m','2.8 m'],c:[{wood:20,grain:8},{wood:40,grain:16,coins:15},{planks:24,grain:28,coins:45},{planks:45,grain:45,coins:110}],need:[{l:2},{l:5,r:1},{l:9,r:2},{l:15,r:4}]},
+  {id:'speed',n:'Speed',b:'Train',max:5,v:['61 km/h','64 km/h','67 km/h','70 km/h','73 km/h','76 km/h'],c:[{grain:12},{grain:20,iron:4},{grain:30,iron:8,coins:30},{grain:45,steel:4,coins:70},{grain:60,steel:8,coins:140}],need:[{l:1},{l:3},{l:7,r:2},{l:11,r:3},{l:16,r:5}]},
+  {id:'health',n:'Health',b:'Feed',max:5,v:['60','85','115','150','190','240'],c:[{grain:15},{grain:25,coins:12},{grain:40,coins:35},{grain:60,coins:75},{grain:85,coins:140}],need:[{l:1},{l:4},{l:8,r:2},{l:12,r:3},{l:16,r:4}]},
+  {id:'armour',n:'Armour',b:'Fit',max:3,v:['None','Leather','Mail','Plate'],c:[{fiber:12,coins:30},{iron:24,fiber:8,coins:60},{steel:16,fiber:10,coins:170}],need:[{l:5,r:2},{l:10,r:3},{l:16,r:5}]},
+  {id:'bond',n:'Bond',b:'Teach',max:3,v:['Strays','Walks home','Stays near','Comes'],s:{3:'Hold E'},c:[{grain:15,coins:5},{grain:30,coins:35},{grain:50,coins:100}],need:[{l:2},{l:6,r:2},{l:11,r:3}]}];
 const HI={}; HUP.forEach((k,i)=>HI[k.id]=i);
 const HHP=[60,85,115,150,190,240], HLEAP=[1.5,1.8,2.1,2.4,2.8], HGUARD=[0,0.25,0.45,0.65], HWADE=[0.75,1.28];
 const HNAME='Bramble,Ash,Rowan,Sorrel,Thistle,Juniper,Flint,Hazel,Barley,Clover,Ember,Fern,Heath,Linden,Maple,Nettle,Pepper,Quill,Sable,Tansy,Umber,Vetch,Willow,Yarrow,Acorn,Birch,Cobble,Dapple,Elder,Finch,Gorse,Harrow,Jasper,Kestrel,Larch,Moss,Otter,Plum,Raven,Smoke,Teasel,Wren,Cricket,Marrow,Copper,Dusk,Pippin,Saffron'.split(',');
@@ -125,6 +125,8 @@ const horseRec=m=>m.hr||(m.hr={n:-1,l:[0,0,0,0,0,0],w:0,s:0,i:0});
 const horseClean=o=>{ const L=o&&Array.isArray(o.l)?o.l:[]; return {n:clamp(o&&o.n===undefined?-1:o.n|0,-1,HNAME.length-1),l:HUP.map((k,i)=>clamp(L[i]|0,0,k.max)),w:clamp(o&&o.w|0,0,4),s:Math.max(0,o&&o.s|0),i:clamp(o&&o.i|0,0,2)}; };
 const horseName=m=>{ const n=horseRec(m).n; return HNAME[n<0?((m.id|0)*7+3)%HNAME.length:n]; };
 const horseLv=(m,k)=>m&&m.kind==='horse'&&m.hr?m.hr.l[HI[k]]|0:0;
+// (in its own box its saddle hangs on the pegs, unless it stands there in armour)
+const horseBare=m=>horseIn(m)&&!horseArm(m);
 const horseArm=m=>{ const h=m.hr; return !h?0:h.w?Math.min(h.w-1,h.l[4]):h.l[4]; };
 const horseSpd=m=>1+0.05*horseLv(m,'speed');
 const horsesOf=uid=>mobs.filter(m=>m.kind==='horse'&&m.tamed&&!m.dead&&m.owner===uid&&!m.rentedTill);
@@ -134,7 +136,7 @@ const horseCap=uid=>clamp(stablesOf(uid).reduce((n,s)=>n+stalls(s),0),1,3);
 const horseRoom=uid=>!stablesOf(uid).length||horsesOf(uid).length<horseCap(uid);
 const ownerAtHand=m=>m.owner===MY_ID?(player&&player.alive?player:null):avByUid(m.owner);
 // its health is what its level gives, and it wears what it has
-function horseFit(m){ const h=horseRec(m), was=m.maxHp||60; m.maxHp=HHP[h.l[3]]; m.hp=clamp(m.hp+Math.max(0,m.maxHp-was),0,m.maxHp); m.bardK=undefined; }
+function horseFit(m){ const h=horseRec(m), was=m.maxHp||60; m.maxHp=HHP[h.l[3]]; m.hp=clamp(m.hp+Math.max(0,m.maxHp-was),0,m.maxHp); }
 // one that has just become somebody's: a name none of theirs has yet
 function horseNew(m,uid){ const h=horseRec(m), had=new Set(horsesOf(uid).filter(o=>o!==m).map(o=>horseName(o))); if(h.n<0||had.has(HNAME[h.n])){ let n=((m.id|0)*7+3)%HNAME.length; for(let k=0;k<HNAME.length&&had.has(HNAME[n]);k++) n=(n+5)%HNAME.length; h.n=n; }
   if(!stablesOf(uid).length){ const L=horsesOf(uid).filter(o=>o!==m); if(L.length) horseLoose(L[0]); } horseFit(m); }
@@ -156,14 +158,14 @@ function horseReg(m,s,i){ const h=horseRec(m), L=s.mem&&s.mem[i]; h.s=s.id; h.i=
 
 // ---- prices ----
 const needOk=n=>pth().l>=(n.l||0)&&myStep().i>=(n.r||0), needTxt=n=>'Level '+n.l+(n.r?' · '+STEPS[n.r].n:'');
-function priced(c,need){ return {st:!needOk(need)?'lock':hasCost(c)?'can':'dear',c,need:needTxt(need)}; }
+function priced(c,need){ const l=pth().l, i=myStep().i, low=l<(need.l||0); return {st:!needOk(need)?'lock':hasCost(c)?'can':'dear',c,need:needTxt(need),why:low?['Level',need.l]:['Rank',STEPS[need.r||0].n],bar:needOk(need)?undefined:low?l/need.l:i/need.r}; }
 function horseNext(m,k){ const u=HUP[HI[k]], l=horseRec(m).l[HI[k]]; return l>=u.max?{st:'off',c:null,need:''}:priced(u.c[l],u.need[l]); }
 const stallNext=s=>stalls(s)>=3?null:priced(STAB.up[stalls(s)-1],STAB.need[stalls(s)-1]);
 function horseTeach(m,k){ const h=horseRec(m), i=HI[k]; if(h.l[i]>=HUP[i].max) return; h.l[i]++; if(k==='armour') h.w=0; horseFit(m); }
 function horseUp(m,k){ if(m.owner!==MY_ID) return false; const e=horseNext(m,k); if(e.st!=='can') return false; pay(e.c); const l=horseRec(m).l[HI[k]]+1; if(net.guest()){ net.req({op:'hup',id:m.id,k,l}); m.hrT=performance.now()+1600; } horseTeach(m,k); addXp('building',2); tally('horseup'); sfx('quest'); burst(m.x,(m.y||0)+1.5,m.z,'#ffd98a',10); renderRes(); return true; }
 function stableGrow(s){ if(stalls(s)>=3) return; s.lvl=stalls(s)+1; rebuildStruct(s); }
 function stableUp(s){ const e=stallNext(s); if(!e||e.st!=='can') return false; pay(e.c); if(net.guest()) net.req({op:'stup',id:s.id,l:stalls(s)+1}); else stableGrow(s); addXp('building',5); sfx('build'); sfx('quest'); renderRes(); return true; }
-function horseWear(m,w){ if(m.owner!==MY_ID) return; horseRec(m).w=w; m.bardK=undefined; if(net.guest()){ net.req({op:'hwear',id:m.id,w}); m.hrT=performance.now()+1600; } sfx('clash',0.3); }
+function horseWear(m,w){ if(m.owner!==MY_ID) return; horseRec(m).w=w; if(net.guest()){ net.req({op:'hwear',id:m.id,w}); m.hrT=performance.now()+1600; } sfx('clash',0.3); }
 function horseLet(m){ if(m.owner!==MY_ID||m.ridden) return; if(net.guest()) net.req({op:'hlet',id:m.id}); else horseLoose(m); }
 
 // ---- in the saddle ----
@@ -270,67 +272,87 @@ function horseMount(m){ if(!(m.tamed&&m.owner===MY_ID)){ if(!horseRoom(MY_ID)){ 
   m.onT=performance.now()+3000;
   const a=horseIn(m)&&stallOf(m); if(a){ const P=stallSpot(a.s,a.i); m.x=P.fx; m.z=P.fz; m.face=player.face=P.face; if(a.s._bars&&a.s._bars[a.i]) a.s._bars[a.i].off=true; } if(!m.rentedTill) HCALL.last=m.id; m.lv=null; return true; }
 // at the board in the tack bay of a stable of yours: its page
-function stableActions(acts){ const s=structs.find(s=>s.type==='stable'&&s.owner===MY_ID&&s.desk&&Math.abs(s.x-player.x)+Math.abs(s.z-player.z)<14&&Math.hypot(s.desk.x-player.x,s.desk.z-player.z)<2.7); if(!s) return; s.desk.aim=s.desk; for(let i=acts.length-1;i>=0;i--) if(acts[i].key==='E') acts.splice(i,1); acts.push({of:s.desk,key:'E',label:'🐴 Stable',say:'Stable',ok:true,run:()=>stableOpen(s)}); }
+function stableActions(acts){ const s=structs.find(s=>s.type==='stable'&&s.owner===MY_ID&&s.desk&&Math.abs(s.x-player.x)+Math.abs(s.z-player.z)<14&&Math.hypot(s.desk.x-player.x,s.desk.z-player.z)<2.7); if(!s) return; s.desk.aim=s.desk; for(let i=acts.length-1;i>=0;i--) if(acts[i].key==='E') acts.splice(i,1); acts.push({of:s.desk,key:'E',label:'Stable',say:'Stable',ok:true,run:()=>stableOpen(s)}); }
 
 // ================= a horse's armour =================
-// Cut from the horse's own shape, so that it fits whatever horse wears it and moves with it: a piece covers a part of the skin, clipped to a clean edge and lifted off
-// it by a finger's breadth, its rim turned in to the hide. Leather: hides lapped over breast and rump. Mail: rings on neck, breast and rump, a steel face. Plate: lames of
-// steel, each lapping the next, from the ears to the tail. In metres of the model at rest: forward +z, up +y
+// Cut from the horse's own hide (STEED, parts/horse.js) in each of its three finenesses, so that it fits and moves with it: a piece covers a part of the hide, clipped to a
+// clean edge and lifted off it by a finger's breadth, higher where the breast strap or the bridle lies under it, its rim turned in to the hide. A face plate, a breast piece
+// hung from the breast strap, a rump piece behind the saddle (none on the neck: the mane and the reins lie there). Leather: hides lapped over each other. Mail: rings with a
+// leather border. Plate: lames of steel edged with brass. In metres of the horse at rest: forward +z, up +y
 const BARD=new Map();
-// the model's skin with its points welded, without its hair, hooves and eyes, each face cut in four and rounded (its bones and weights kept)
-function bardSkin(k,size){ const key='skin'+k, had=BARD.get(key); if(had) return had; const b=beastBase(k), h=BEASTS.meta[k], A=b.attributes, P=A.position.array, N=A.normal.array, J=A.skinIndex.array, W=A.skinWeight.array, I=b.index.array, at=new Map(), V=[], id=new Int32Array(h.nv), ws=W instanceof Uint8Array?1/255:1;
-  for(let i=0;i<h.nv;i++){ const q=Math.round(P[i*3]*1500)+','+Math.round(P[i*3+1]*1500)+','+Math.round(P[i*3+2]*1500); let v=at.get(q); if(v===undefined){ v=V.length; at.set(q,v); const w=new Map(); for(let j=0;j<4;j++) if(W[i*4+j]) w.set(J[i*4+j],(w.get(J[i*4+j])||0)+W[i*4+j]*ws); V.push({p:[P[i*3]*size,P[i*3+1]*size,P[i*3+2]*size],n:[0,0,0],w,id:v}); } for(let j=0;j<3;j++) V[v].n[j]+=N[i*3+j]; id[i]=v; }
-  for(const v of V){ const l=Math.hypot(v.n[0],v.n[1],v.n[2])||1; v.n=v.n.map(e=>e/l); }
-  const mid=new Map(), half=(a,b)=>{ const q=a.id<b.id?a.id+'_'+b.id:b.id+'_'+a.id; let v=mid.get(q); if(v) return v; v=bardMix(a,b,0.5); const m=v.p.slice(), pr=o=>{ const e=(m[0]-o.p[0])*o.n[0]+(m[1]-o.p[1])*o.n[1]+(m[2]-o.p[2])*o.n[2]; return [e*o.n[0],e*o.n[1],e*o.n[2]]; }, x=pr(a), y=pr(b); v.p=m.map((e,i)=>e-(x[i]+y[i])*0.5*0.7); v.id=V.length; V.push(v); mid.set(q,v); return v; };
-  const T=[]; for(let t=0;t<h.ni;t+=3){ if(/Hair|Hoo|Eye|Muzzle/.test(h.mats[b.sl[I[t]]][0])) continue; const a=V[id[I[t]]], c=V[id[I[t+1]]], d=V[id[I[t+2]]]; if(a===c||c===d||a===d||Math.max(a.p[1],c.p[1],d.p[1])<0.7) continue; const ac=half(a,c), cd=half(c,d), da=half(d,a); T.push([a,ac,da],[ac,c,cd],[da,cd,d],[ac,cd,da]); }
-  T.n=V.length; BARD.set(key,T); return T; }
-function bardMix(a,b,t){ const u=1-t, w=new Map(), n=[0,1,2].map(i=>a.n[i]*u+b.n[i]*t), l=Math.hypot(n[0],n[1],n[2])||1; for(const [k,v] of a.w) w.set(k,v*u); for(const [k,v] of b.w) w.set(k,(w.get(k)||0)+v*t); return {p:[0,1,2].map(i=>a.p[i]*u+b.p[i]*t),n:n.map(e=>e/l),w,id:-1}; }
+// the hide of one fineness, its points welded, each with how high the tack stands over it (c)
+const bardDo=it=>{ let r; do r=it.next(); while(!r.done); return r.value; }, bardSkin=l=>BARD.get('skin'+l)||bardDo(bardHide(l)), bardGeo=(l,w)=>BARD.get(l+'|'+w)||bardDo(bardCut(l,w));
+function* bardHide(l){ const key='skin'+l, had=BARD.get(key); if(had) return had; const A=STEED.geo[l].attributes, P=A.position.array, N=A.normal.array, H=A.hp.array, J=A.skinIndex.array, W=A.skinWeight.array, I=STEED.geo[l].index.array, at=new Map(), V=[], id=new Int32Array(H.length).fill(-1);
+  for(let i=0;i<H.length;i++){ if(H[i]>0.5) continue; const q=Math.round(P[i*3]*3000)+','+Math.round(P[i*3+1]*3000)+','+Math.round(P[i*3+2]*3000); let v=at.get(q); if(v===undefined){ v=V.length; at.set(q,v); const w=new Map(); for(let j=0;j<4;j++) if(W[i*4+j]) w.set(J[i*4+j],(w.get(J[i*4+j])||0)+W[i*4+j]/255); V.push({p:[P[i*3],P[i*3+1],P[i*3+2]],n:[0,0,0],w,id:v,c:0}); } for(let j=0;j<3;j++) V[v].n[j]+=N[i*3+j]; id[i]=v; }
+  yield; for(const v of V){ const l=Math.hypot(v.n[0],v.n[1],v.n[2])||1; v.n=v.n.map(e=>e/l); }
+  const T=[], E=[]; for(let t=0;t<I.length;t+=3){ const x=id[I[t]], y=id[I[t+1]], z=id[I[t+2]]; if(x<0||y<0||z<0) continue; const a=V[x], c=V[y], d=V[z]; if(a===c||c===d||a===d||Math.max(a.p[1],c.p[1],d.p[1])<0.5) continue; T.push([a,c,d]); E.push([a,c],[c,d],[d,a]); }
+  // (the strap and the bridle, not the reins, by the points of their faces, in cells of 5 cm)
+  const K=STEED.geo[l+3], Q=K.attributes.position.array, G=K.attributes.hp.array, KJ=K.attributes.skinIndex.array, KW=K.attributes.skinWeight.array, KI=K.index.array, rn=STEED.h.names.indexOf('Rein'), C=new Map(), ck=(x,y,z)=>(Math.round(x*20)+50)*1e6+(Math.round(y*20)+50)*1e3+Math.round(z*20)+50, put=p=>{ const k=ck(p[0],p[1],p[2]), L=C.get(k); if(L) L.push(p); else C.set(k,[p]); }, held=i=>{ for(let j=0;j<4;j++) if(KJ[i*4+j]===rn&&KW[i*4+j]>4) return true; return false; };
+  for(let t=0;t<KI.length;t+=3){ const f=[KI[t],KI[t+1],KI[t+2]]; if(!f.every(i=>G[i]>3.5&&G[i]<6.5&&Q[i*3+2]>0.36&&!held(i))) continue; const q=f.map(i=>[Q[i*3],Q[i*3+1],Q[i*3+2]]), s=[1,2,4][l]; for(let u=0;u<=s;u++) for(let v=0;v+u<=s;v++) put([0,1,2].map(i=>(q[0][i]*u+q[1][i]*v+q[2][i]*(s-u-v))/s)); if(t%300<3) yield; }
+  for(const v of V){ if(v.p[2]<0.30||v.p[1]<0.8) continue; if(v.id%16<1) yield; for(let x=-1;x<2;x++) for(let y=-1;y<2;y++) for(let z=-1;z<2;z++){ const L=C.get(ck(v.p[0]+x*0.05,v.p[1]+y*0.05,v.p[2]+z*0.05)); if(L) for(const q of L){ const d=[q[0]-v.p[0],q[1]-v.p[1],q[2]-v.p[2]], h=d[0]*v.n[0]+d[1]*v.n[1]+d[2]*v.n[2], e=Math.sqrt(Math.max(0,d[0]*d[0]+d[1]*d[1]+d[2]*d[2]-h*h)); if(h>-0.01&&h<0.06&&e<0.045) v.c=Math.max(v.c,h+0.006-Math.max(0,e-0.02)*0.3); } } }
+  for(let k=0;k<4;k++){ yield; for(const [a,c] of E){ const d=Math.hypot(a.p[0]-c.p[0],a.p[1]-c.p[1],a.p[2]-c.p[2])*0.3; if(c.c-d>a.c) a.c=c.c-d; if(a.c-d>c.c) c.c=a.c-d; } }
+  // (a plate does not follow each muscle, nor does mail: the body's pieces are cut from a smooth shell over the hide, pushed out until no part of it, nor of the tack, is through it)
+  const n=V.length, X=V.map(v=>v.p.slice()), D=new Uint16Array(n), R=V.map(()=>[0,0,0]), F=T.map(t=>t.map(v=>v.id)); for(const [a,c] of E){ D[a.id]++; D[c.id]++; }
+  for(let k=[30,14,5][l];k--;){ const Y=X.map(()=>[0,0,0]); for(const [a,c] of E) for(let i=0;i<3;i++){ Y[a.id][i]+=X[c.id][i]; Y[c.id][i]+=X[a.id][i]; } for(let i=0;i<n;i++) if(D[i]) for(let j=0;j<3;j++) X[i][j]+=(Y[i][j]/D[i]-X[i][j])*0.6; yield; }
+  for(const [a,b,c] of F){ const p=X[a], q=X[b], r=X[c], u=[q[0]-p[0],q[1]-p[1],q[2]-p[2]], v=[r[0]-p[0],r[1]-p[1],r[2]-p[2]], m=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]; for(const i of [a,b,c]) for(let j=0;j<3;j++) R[i][j]+=m[j]; }
+  yield; let M=V.map((v,i)=>{ const m=R[i], s=Math.hypot(m[0],m[1],m[2])||1; for(let j=0;j<3;j++) m[j]/=s; return v.p[2]<-0.77&&Math.abs(v.p[0])<0.09?0:Math.max(0,(v.p[0]-X[i][0])*m[0]+(v.p[1]-X[i][1])*m[1]+(v.p[2]-X[i][2])*m[2]+v.c); });
+  for(let k=[12,7,3][l];k--;){ yield; for(const [a,c] of E){ const d=Math.hypot(a.p[0]-c.p[0],a.p[1]-c.p[1],a.p[2]-c.p[2])*0.12; M[a.id]=Math.max(M[a.id],M[c.id]-d); M[c.id]=Math.max(M[c.id],M[a.id]-d); } }
+  for(let k=[8,4,2][l];k--;){ const Y=new Float32Array(n); for(const [a,c] of E){ Y[a.id]+=M[c.id]; Y[c.id]+=M[a.id]; } M=M.map((m,i)=>D[i]?Math.max(m,Y[i]/D[i]):m); }
+  const Z=V.map((v,i)=>({p:X[i].map((x,j)=>x+R[i][j]*M[i]),n:R[i],m:R[i],w:v.w,id:i,c:0})), out={hide:T,shell:F.map(t=>t.map(i=>Z[i]))}; out.hide.n=out.shell.n=n; BARD.set(key,out); return out; }
+function bardMix(a,b,t){ const u=1-t, w=new Map(), n=[0,1,2].map(i=>a.n[i]*u+b.n[i]*t), l=Math.hypot(n[0],n[1],n[2])||1, N=n.map(e=>e/l); for(const [k,v] of a.w) w.set(k,v*u); for(const [k,v] of b.w) w.set(k,(w.get(k)||0)+v*t); return {c:a.c*u+b.c*t,p:[0,1,2].map(i=>a.p[i]*u+b.p[i]*t),n:N,m:a.m&&N,w,id:-1}; }
 // one piece of it, added to S: o.f the edges it is cut to (each a measure in metres, inside where it is over 0), o.g and o.w its lames (what they are counted along, how
 // wide), o.d how far off the hide a lame begins and ends, o.tr the width of its border, o.c, o.tc, o.s, o.ts the colours and surfaces of both
-function bardPiece(S,T,o){
-  let ids=T.n; const cuts=new Map(), val=new Map();
-  const cut=(P,fn,tag)=>{ if(P.length<3) return P; const m=val.get(tag)||(val.set(tag,new Map()),val.get(tag)), F=v=>{ let e=m.get(v.id); if(e===undefined){ e=v.on&&v.on.has(tag)?0:fn(v.p,v.n); if(Math.abs(e)<2e-4) e=0; m.set(v.id,e); } return e; }, out=[];
-    for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length], x=F(a), y=F(b); if(x>=0) out.push(a); if(x===0&&!(a.on&&a.on.has(tag))) (a.on=a.on||new Set()).add(tag);
-      if((x>0&&y<0)||(x<0&&y>0)){ const q=(a.id<b.id?a.id+'_'+b.id:b.id+'_'+a.id)+'|'+tag; let v=cuts.get(q); if(!v){ v=bardMix(a,b,x/(x-y)); v.id=ids++; v.on=new Set([tag]); if(a.on&&b.on) for(const t of a.on) if(b.on.has(t)) v.on.add(t); cuts.set(q,v); } out.push(v); } }
+function* bardPiece(S,T,o){
+  // (a cut's measure is worked out once for each point and edge, whichever side of the edge is kept: sg)
+  let ids=T.n; const cuts=new Map(), val=new Map(), ons=new Map(), on=(v,tag)=>{ const s=v.id<T.n?ons.get(v.id):v.on; return !!s&&s.has(tag); }, mark=(v,tag)=>{ if(v.id<T.n){ let s=ons.get(v.id); if(!s) ons.set(v.id,s=new Set()); s.add(tag); } else v.on.add(tag); };
+  const cut=(P,fn,tag,sg)=>{ if(P.length<3) return P; const m=val.get(tag)||(val.set(tag,new Map()),val.get(tag)), F=v=>{ let e=m.get(v.id); if(e===undefined){ e=on(v,tag)?0:fn(v.p,v.n); if(Math.abs(e)<2e-4) e=0; m.set(v.id,e); } return e*sg; }, out=[];
+    for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length], x=F(a), y=F(b); if(x>=0) out.push(a); if(x===0) mark(a,tag);
+      if((x>0&&y<0)||(x<0&&y>0)){ const q=(a.id<b.id?a.id+'_'+b.id:b.id+'_'+a.id)+'|'+tag; let v=cuts.get(q); if(!v){ v=bardMix(a,b,x/(x-y)); v.id=ids++; v.on=new Set([tag]); const s=a.id<T.n?ons.get(a.id):a.on; if(s) for(const t of s) if(on(b,t)) v.on.add(t); cuts.set(q,v); } out.push(v); } }
     return out; };
-  const neg=fn=>(p,n)=>-fn(p,n), lay=(P,u,up,c,s,part,rims)=>{ if(P.length<3) return; const off=v=>(o.d[0]+(o.d[1]-o.d[0])*u(v)+up)*(o.k?o.k(v.p):1), L=P.map(v=>{ const q=part+'#'+v.id; let i=S.at.get(q); if(i===undefined){ const d=off(v); i=S.put(v,d,c,s,o); S.at.set(q,i); } return i; });
+  const base=(v,u)=>Math.max(o.d[0]+(o.d[1]-o.d[0])*u,v.c); S.at=new Map();
+  const lay=(P,u,up,c,s,part,rims)=>{ if(P.length<3) return; const off=v=>base(v,u(v))+up, L=P.map(v=>{ const q=part+'#'+v.id; let i=S.at.get(q); if(i===undefined){ i=S.put(v,off(v),c,s,o); S.at.set(q,i); } return i; });
     for(let i=1;i+1<L.length;i++) S.I.push(L[0],L[i],L[i+1]);
-    for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length]; if(!a.on||!b.on) continue; for(const [tag,to] of rims) if(a.on.has(tag)&&b.on.has(tag)){ const k=S.n, e=[S.P[L[(i+1)%L.length]*3]-S.P[L[i]*3],S.P[L[(i+1)%L.length]*3+1]-S.P[L[i]*3+1],S.P[L[(i+1)%L.length]*3+2]-S.P[L[i]*3+2]], n=a.n, x=[e[1]*n[2]-e[2]*n[1],e[2]*n[0]-e[0]*n[2],e[0]*n[1]-e[1]*n[0]], l=Math.hypot(x[0],x[1],x[2]); if(l<1e-6) break; const N=x.map(v=>v/l), q=typeof to==='function'?to:()=>to; S.put(a,off(a),c,s,o,N); S.put(b,off(b),c,s,o,N); S.put(b,q(b),c,s,o,N); S.put(a,q(a),c,s,o,N); S.I.push(k,k+3,k+2,k,k+2,k+1); break; } } };
-  for(const t of T){ let P=t; for(let i=0;i<o.f.length&&P.length>2;i++) P=cut(P,o.f[i],'f'+i); if(P.length<3) continue;
-    let bands=[[P,-1]]; if(o.g){ bands=[]; let lo=1e9, hi=-1e9; for(const v of P){ const e=o.g(v.p,v.n); lo=Math.min(lo,e); hi=Math.max(hi,e); } for(let j=Math.floor(lo/o.w-1e-6);j<=Math.floor(hi/o.w+1e-6);j++){ let Q=cut(P,(p,n)=>o.g(p,n)-j*o.w,'g'+j); Q=cut(Q,(p,n)=>(j+1)*o.w-o.g(p,n),'g'+(j+1)); if(Q.length>2) bands.push([Q,j]); } }
-    for(const [B,j] of bands){ const u=o.g?v=>clamp(o.g(v.p,v.n)/o.w-j,0,1):()=>0.5, out=o.f.map((f,i)=>['f'+i,-0.012]), step=o.g?[['g'+(j+1),v=>o.d[0]*(o.k?o.k(v.p):1)-0.003]]:[]; let R=B;
-      if(o.tr) for(let i=0;i<o.f.length&&R.length>2;i++){ if(o.bare&&o.bare.includes(i)) continue; const f=(p,n)=>o.f[i](p,n)-o.tr; lay(cut(R,neg(f),'t'+i),u,o.up===undefined?0.005:o.up,o.tc,o.ts,j+'t',out.concat(o.f.map((q,m)=>['t'+m,v=>(o.d[0]+(o.d[1]-o.d[0])*u(v))*(o.k?o.k(v.p):1)-0.002]),step)); R=cut(R,f,'t'+i); }
+    for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length]; for(const [tag,to] of rims) if(on(a,tag)&&on(b,tag)){ const k=S.n, e=[S.P[L[(i+1)%L.length]*3]-S.P[L[i]*3],S.P[L[(i+1)%L.length]*3+1]-S.P[L[i]*3+1],S.P[L[(i+1)%L.length]*3+2]-S.P[L[i]*3+2]], n=a.n, x=[e[1]*n[2]-e[2]*n[1],e[2]*n[0]-e[0]*n[2],e[0]*n[1]-e[1]*n[0]], l=Math.hypot(x[0],x[1],x[2]); if(l<1e-6) break; const N=x.map(v=>v/l), q=typeof to==='function'?to:()=>to; S.put(a,off(a),c,s,o,N); S.put(b,off(b),c,s,o,N); S.put(b,q(b),c,s,o,N); S.put(a,q(a),c,s,o,N); S.I.push(k,k+3,k+2,k,k+2,k+1); break; } } };
+  let nt=0; for(const t of T){ if(++nt%60<1) yield; let P=t; for(let i=0;i<o.f.length&&P.length>2;i++) P=cut(P,o.f[i],'f'+i,1); if(P.length<3) continue;
+    let bands=[[P,-1]]; if(o.g){ bands=[]; let lo=1e9, hi=-1e9; const G=j=>(p,n)=>o.g(p,n)-j*o.w; for(const v of P){ const e=o.g(v.p,v.n); lo=Math.min(lo,e); hi=Math.max(hi,e); } for(let j=Math.floor(lo/o.w-1e-6);j<=Math.floor(hi/o.w+1e-6);j++){ const Q=cut(cut(P,G(j),'g'+j,1),G(j+1),'g'+(j+1),-1); if(Q.length>2) bands.push([Q,j]); } }
+    for(const [B,j] of bands){ const u=o.g?v=>clamp(o.g(v.p,v.n)/o.w-j,0,1):()=>0.5, out=o.f.map((f,i)=>['f'+i,-0.012]), step=o.g?[['g'+(j+1),v=>base(v,0)-0.003]]:[]; let R=B;
+      if(o.tr) for(let i=0;i<o.f.length&&R.length>2;i++){ if(o.bare&&o.bare.includes(i)) continue; const f=(p,n)=>o.f[i](p,n)-o.tr; lay(cut(R,f,'t'+i,-1),u,o.up,o.tc,o.ts,j+'t',out.concat(o.f.map((q,m)=>['t'+m,v=>base(v,u(v))-0.002]),step)); R=cut(R,f,'t'+i,1); }
       lay(R,u,0,o.c,o.s,j+'m',out.concat(step)); } } }
-// the shapes of one kind of armour for a model, made once: 1 leather, 2 mail, 3 plate
-function bardGeo(k,size,kind){ const key=k+'|'+kind, had=BARD.get(key); if(had) return had; const T=bardSkin(k,size), C=new THREE.Color(), S={P:[],N:[],C:[],F:[],U:[],V:[],J:[],W:[],I:[],n:0,at:new Map(),put(v,d,c,s,o,n){ const p=v.p, w=[...v.w].sort((a,b)=>b[1]-a[1]).slice(0,4), t=w.reduce((e,x)=>e+x[1],0)||1; S.P.push((p[0]+v.n[0]*d)/size,(p[1]+v.n[1]*d)/size,(p[2]+v.n[2]*d)/size); if(n) S.N.push(n[0],n[1],n[2]); else S.N.push(0,0,0); C.set(c); S.C.push(C.r,C.g,C.b); S.F.push(s); const a=Math.atan2(p[0],p[1]-1.35), r=Math.hypot(p[0],p[1]-1.35)*0.5+0.16; S.U.push((s>0.35&&s<0.45?p[2]/0.0125:p[2]*30)); S.V.push(s>0.35&&s<0.45?a*r/0.0125:a*r*30); for(let i=0;i<4;i++){ S.J.push(w[i]?w[i][0]:0); S.W.push(w[i]?w[i][1]/t:0); } S.fix=S.fix||[]; S.fix.push(n?1:0); return S.n++; }};
-  const side=(p,n)=>n[0]*(p[0]<0?-1:1), line=(p,z,y,dz,dy)=>-((p[2]-z)*dz+(p[1]-y)*dy)/Math.hypot(dz,dy);
-  // the edges of each piece: rump (behind the saddle, over the stifle, a slit for the tail), breast (before the saddle, under the neck), neck (its crest and throat bare), face
-  const rump=o=>[p=>-0.36-0.10*smooth(1.7,1.2,p[1])-p[2],p=>p[1]-(o-0.05*smooth(-0.5,-0.72,p[2])+0.10*smooth(-0.78,-0.93,p[2])),p=>p[2]>-0.72?0.2:Math.abs(p[0])-0.075+Math.max(0,p[1]-1.70)*3,(p,n)=>(side(p,n)+0.15)*0.2];
-  const chest=o=>[p=>p[2]-(0.40+0.12*smooth(1.25,1.7,p[1])),p=>p[1]-(o+0.07*smooth(0.72,0.45,p[2])),p=>line(p,0.60,1.80,0.40,0.40),(p,n)=>(n[1]+0.62)*0.2];
-  const neck=(a,b)=>[p=>-line(p,0.60,1.80,0.40,0.40)-a,p=>b-((p[2]-0.75)*0.6+(p[1]-1.55)*0.8),(p,n)=>(0.60-(n[2]*0.8-n[1]*0.6))*0.16,p=>Math.abs(p[0])-0.036];
-  const face=(a,b,w)=>[p=>((p[2]-1.28)*0.70-(p[1]-2.20)*0.715)-a,p=>b-((p[2]-1.28)*0.70-(p[1]-2.20)*0.715),p=>{ const t=clamp(((p[2]-1.28)*0.70-(p[1]-2.20)*0.715)/0.6,0,1); return w*(1-0.42*t)-Math.abs(p[0]); },(p,n)=>(n[2]*0.71+n[1]*0.70-0.05)*0.1,p=>p[2]+p[1]-3.28];
-  const fk=p=>1+1.6*smooth(0.30,0.05,(p[2]-1.28)*0.70-(p[1]-2.20)*0.715), ring=p=>Math.hypot(p[1]-1.62,(p[2]+0.86)*0.9)-0.02;
-  if(kind===1){ const L={c:'#5b3a22',tc:'#33200f',s:0,ts:0,tr:0.024}; bardPiece(S,T,Object.assign({f:rump(1.13),g:p=>-(p[2]+0.36)+(1.7-p[1])*0.18+2,w:0.19,d:[0.014,0.026]},L)); bardPiece(S,T,Object.assign({f:chest(1.12),g:p=>1.8-p[1]+(p[2]-0.4)*0.22,w:0.17,d:[0.014,0.026]},L)); bardPiece(S,T,Object.assign({f:face(0.05,0.36,0.078),d:[0.012,0.012],k:fk},L)); }
-  else if(kind===2){ const M={c:'#8b9096',tc:'#4a2f1d',s:0.4,ts:0,tr:0.026,d:[0.016,0.016]}; bardPiece(S,T,Object.assign({f:rump(1.04)},M)); bardPiece(S,T,Object.assign({f:chest(1.06)},M)); bardPiece(S,T,Object.assign({f:neck(-0.02,0.66)},M,{d:[0.021,0.021]})); bardPiece(S,T,{f:face(0.04,0.42,0.082),d:[0.012,0.012],k:fk,c:'#a4a9af',tc:'#8d9298',s:0.3,ts:0.3,tr:0.012,up:0.004}); }
-  else { const I={c:'#a9aeb5',tc:'#a98545',s:0.3,ts:0.3,tr:0.017,up:0.006}; bardPiece(S,T,Object.assign({f:rump(1.02),g:p=>1.2-ring(p),w:0.135,d:[0.03,0.016]},I)); bardPiece(S,T,Object.assign({f:chest(1.04),g:p=>2-p[1]+(p[2]-0.4)*0.30,w:0.13,d:[0.016,0.030]},I)); bardPiece(S,T,Object.assign({f:neck(-0.03,0.68),g:p=>1-((p[2]-0.75)*0.6+(p[1]-1.55)*0.8),w:0.085,d:[0.016,0.029]},I)); bardPiece(S,T,Object.assign({f:face(0.03,0.46,0.092),d:[0.013,0.013],k:fk},I,{tr:0.011})); }
+// the shapes of one kind of armour, made once for each fineness (l): 1 leather, 2 mail, 3 plate. hp: 8 and its surface, for the page's picture
+function* bardCut(l,kind){ const key=l+'|'+kind, had=BARD.get(key); if(had) return had; const {hide,shell}=yield* bardHide(l), C=new THREE.Color(), S={P:[],N:[],M:[],C:[],F:[],U:[],V:[],J:[],W:[],I:[],fix:[],n:0,at:new Map(),put(v,d,c,s,o,n){ const p=v.p, w=[...v.w].sort((a,b)=>b[1]-a[1]).slice(0,4), t=w.reduce((e,x)=>e+x[1],0)||1; S.P.push(p[0]+v.n[0]*d,p[1]+v.n[1]*d,p[2]+v.n[2]*d); if(n) S.N.push(n[0],n[1],n[2]); else S.N.push(0,0,0); const f=v.m; S.M.push(f?f[0]:0,f?f[1]:0,f?f[2]:0); C.set(c); S.C.push(C.r,C.g,C.b); S.F.push(s); const a=Math.atan2(p[0],p[1]-1.12), m=s>0.35&&s<0.45; S.U.push(m?p[2]/0.0125:p[2]*30); S.V.push(m?a*0.34/0.0125:a*0.34*30); for(let i=0;i<4;i++){ S.J.push(w[i]?w[i][0]:0); S.W.push(w[i]?w[i][1]/t:0); } S.fix.push(n?1:0); return S.n++; }};
+  const side=(p,n)=>n[0]*(p[0]<0?-1:1), al=p=>-(p[1]-1.735)*0.859+(p[2]-1.13)*0.512;
+  // the edges of each piece: rump (behind the blanket, down over the thigh, open for the tail and between the legs), breast (from the strap down over the points of the shoulders), face (between the eyes, wide over the brow)
+  const rump=o=>[p=>-0.335-p[2],p=>p[1]-(o+0.07*smooth(-0.62,-0.36,p[2])+0.05*smooth(-0.62,-0.76,p[2])),p=>p[2]>-0.70?0.2:Math.hypot(p[0]*0.9,Math.max(0,p[1]-1.40))-0.066+Math.max(0,p[1]-1.47)*3,(p,n)=>(side(p,n)+0.10)*0.2];
+  const chest=(o,t)=>[p=>p[2]-0.415,p=>p[1]-(o-0.035*smooth(0.56,0.72,p[2])),p=>t+0.045*smooth(0.56,0.76,p[2])-p[1],p=>1.0-p[2]];
+  const face=(a,b,w)=>[p=>al(p)-a,p=>b-al(p),p=>w*(1-0.16*smooth(0.10,0.19,al(p))-0.26*smooth(0.24,0.42,al(p)))-Math.abs(p[0]),p=>(p[1]-1.735)*0.512+(p[2]-1.13)*0.859+0.02];
+  if(kind===1){ const L={c:'#4a2f1e',tc:'#8f6d45',s:0,ts:0,tr:0.016,up:0.003}; yield* bardPiece(S,shell,Object.assign({f:rump(1.10),g:p=>1.75-p[1]+(p[2]+0.34)*0.35,w:0.20,d:[0.012,0.024]},L)); yield* bardPiece(S,shell,Object.assign({f:chest(1.02,1.31),g:p=>1.45-p[1]+(p[2]-0.4)*0.10,w:0.16,d:[0.012,0.022]},L)); yield* bardPiece(S,hide,Object.assign({f:face(0.055,0.36,0.066),d:[0.010,0.010]},L)); }
+  else if(kind===2){ const M={c:'#7b8087',tc:'#4a2f1d',s:0.4,ts:0,tr:0.026,up:0.003,d:[0.014,0.014]}; yield* bardPiece(S,shell,Object.assign({f:rump(1.00)},M)); yield* bardPiece(S,shell,Object.assign({f:chest(0.95,1.33)},M)); yield* bardPiece(S,hide,{f:face(0.050,0.40,0.070),d:[0.011,0.011],c:'#9ba1a8',tc:'#777d85',s:0.3,ts:0.3,tr:0.010,up:0.003}); }
+  else { const I={c:'#989ea6',tc:'#a07d42',s:0.3,ts:0.3,tr:0.012,up:0.004}; yield* bardPiece(S,shell,Object.assign({f:rump(0.98),g:p=>1.80-p[1]+(p[2]+0.34)*0.42,w:0.155,d:[0.013,0.027]},I)); yield* bardPiece(S,shell,Object.assign({f:chest(0.93,1.34),g:p=>1.50-p[1]+(p[2]-0.4)*0.12,w:0.125,d:[0.013,0.026]},I)); yield* bardPiece(S,hide,Object.assign({f:face(0.045,0.43,0.074),d:[0.012,0.012]},I,{tr:0.009})); }
+  yield;
   // smooth across each piece and lame, sharp at their rims
   const P=S.P, N=S.N, I=S.I; for(let t=0;t<I.length;t+=3){ const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3, ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2], vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2], x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx; for(const q of [a,b,c]) if(!S.fix[q/3]){ N[q]+=x; N[q+1]+=y; N[q+2]+=z; } }
-  for(let i=0;i<N.length;i+=3){ const l=Math.hypot(N[i],N[i+1],N[i+2])||1; N[i]/=l; N[i+1]/=l; N[i+2]/=l; }
-  const g=new THREE.BufferGeometry(), F=(n,a,s)=>g.setAttribute(n,new THREE.BufferAttribute(new Float32Array(a),s)); F('position',P,3); F('normal',N,3); F('color',S.C,3); F('surf',S.F,1); F('cutU',S.U,1); F('cutV',S.V,1); F('skinWeight',S.W,4); g.setAttribute('skinIndex',new THREE.BufferAttribute(new Uint8Array(S.J),4)); g.setIndex(new THREE.BufferAttribute(S.n>65535?new Uint32Array(I):new Uint16Array(I),1)); g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,2,0),9); BARD.set(key,g); return g; }
+  for(let i=0;i<N.length;i+=3){ let l=Math.hypot(N[i],N[i+1],N[i+2])||1; for(let j=0;j<3;j++) N[i+j]=N[i+j]/l*(S.fix[i/3]?1:0.22)+(S.fix[i/3]?0:S.M[i+j]); l=Math.hypot(N[i],N[i+1],N[i+2])||1; for(let j=0;j<3;j++) N[i+j]/=l; }
+  const g=new THREE.BufferGeometry(), F=(n,a,s)=>g.setAttribute(n,new THREE.BufferAttribute(new Float32Array(a),s)); F('position',P,3); F('normal',N,3); F('color',S.C,3); F('surf',S.F,1); F('hp',S.F.map(v=>8+v),1); F('cutU',S.U,1); F('cutV',S.V,1); F('skinWeight',S.W,4); g.setAttribute('skinIndex',new THREE.BufferAttribute(new Uint8Array(S.J),4)); g.setIndex(new THREE.BufferAttribute(S.n>65535?new Uint32Array(I):new Uint16Array(I),1)); g.boundingSphere=STEED.geo[l].boundingSphere; BARD.set(key,g); return g; }
+// the same on the far figure's thirteen bones
+function bardFar(kind){ const key='far'+kind; let g=BARD.get(key); if(g) return g; const s=bardGeo(2,kind), map=STEED.h.names.map(sfarOf); g=new THREE.BufferGeometry(); for(const a in s.attributes) if(a!=='skinIndex') g.setAttribute(a,s.attributes[a]); g.setAttribute('skinIndex',new THREE.BufferAttribute(Uint8Array.from(s.attributes.skinIndex.array,b=>map[b]),4)); g.setIndex(s.index); g.boundingSphere=s.boundingSphere; BARD.set(key,g); return g; }
+// the horse without its forelock, which would stand through the plate over its brow
+function bardBrow(g){ if(g._brow) return g._brow; const P=g.attributes.position.array, H=g.attributes.hp.array, I=g.index.array, L=[]; for(let t=0;t<I.length;t+=3){ const a=I[t], b=I[t+1], c=I[t+2]; if(H[a]>1.5&&H[a]<2.5&&P[a*3+2]+P[b*3+2]+P[c*3+2]>3.42) continue; L.push(a,b,c); } const o=new THREE.BufferGeometry(); for(const k in g.attributes) o.setAttribute(k,g.attributes[k]); o.setIndex(new THREE.BufferAttribute(new Uint16Array(L),1)); o.boundingSphere=g.boundingSphere; return g._brow=o; }
 let bardMt=null;
 function bardMat(){ if(bardMt) return bardMt; bardMt=toonMat({skinning:true,vertexColors:true}); bardMt.extensions={derivatives:true}; bardMt.onBeforeCompile=sh=>{ clayShader(sh); metalShader(sh); }; bardMt.customProgramCacheKey=()=>'bardMetal'; return bardMt; }
-// on the model near you: a second skin on the same bones
-function bardOn(B,w){ const g=bardGeo(B.k,B.size,w), m=new THREE.SkinnedMesh(g,bardMat()); m.bind(B.mesh.skeleton,B.mesh.bindMatrix); m.castShadow=m.receiveShadow=true; m.frustumCulled=B.mesh.frustumCulled; B.mesh.add(m); return m; }
-// on the plain figure a horse has farther off, and on a friend's page: three rounded shells and a face plate
-function bardPlain(R,w){ const key='plain'+w; let g=BARD.get(key); if(!g){ const c=['','#5b3a22','#8b9096','#a9aeb5'][w], s=w===1?0:w===2?0.4:0.3, L=[], cap=(a,b,d,y,z,t0,t1,f)=>{ const V=[],N=[],I=[],n=10,m=5; for(let j=0;j<=m;j++) for(let i=0;i<=n;i++){ const t=lerp(t0,t1,j/m), e=(i/n-0.5)*4.3, q=[Math.sin(t)*Math.sin(e),Math.sin(t)*Math.cos(e),Math.cos(t)*f]; V.push(q[0]*a,y+q[1]*b,z+q[2]*d); const l=Math.hypot(q[0]/a,q[1]/b,q[2]/d); N.push(q[0]/a/l,q[1]/b/l,q[2]/d/l); } for(let j=0;j<m;j++) for(let i=0;i<n;i++){ const k=j*(n+1)+i; if(f>0) I.push(k,k+n+1,k+1,k+1,k+n+1,k+n+2); else I.push(k,k+1,k+n+1,k+1,k+n+2,k+n+1); } const G=new THREE.BufferGeometry(); G.setAttribute('position',new THREE.Float32BufferAttribute(V,3)); G.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); G.setIndex(I); return G; };
-    L.push({g:cap(0.39,0.41,0.87,1.28,0,0.35,1.12,-1),m:new THREE.Matrix4(),c},{g:cap(0.385,0.41,0.86,1.29,0,0.25,1.02,1),m:new THREE.Matrix4(),c}); g=merge(L.map(e=>({g:e.g,m:e.m,c:e.c}))); const n=g.attributes.position.count; if(!g.attributes.surf||s) g.setAttribute('surf',new THREE.BufferAttribute(new Float32Array(n).fill(s),1)); BARD.set(key,g); }
-  const m=new THREE.Mesh(g,vcMat), G2=new THREE.Group(); m.castShadow=true; G2.add(m); (R.saddle?R.saddle.parent:R.inner).add(G2); return G2; }
-// each frame, for what is drawn of a horse: the armour it wears, on whichever figure it has
-function horseDress(R,m){ const w=m.tamed?horseArm(m):0, B=R.beast||null; if(w!==m.bardK||B!==m.bardB){ if(R.bard&&R.bard.parent) R.bard.parent.remove(R.bard); R.bard=null; m.bardK=w; m.bardB=B; if(w) R.bard=B?bardOn(B,w):bardPlain(R,w); } }
+// (what is drawn first in play is made ready before it, as everything is)
+function stableWarm(L,g,tex){ const sg=g.clone(), b=new THREE.Bone(); sg.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Array(12).fill(0),4)); sg.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4)); const k=new THREE.SkinnedMesh(sg,bardMat()); k.add(b); k.bind(new THREE.Skeleton([b])); L.push(k,new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex,transparent:true,depthWrite:false})),new THREE.Mesh(g,hpicMat())); }
+// each frame, for what is drawn of a horse: the armour it wears, a second skin on the same bones, near and far, at the fineness its hide has (made in what a frame has left)
+function horseDress(R,m){ const w=m.tamed&&R.steed?horseArm(m):0, B=R.beast||null; let b=R.bard; if(!w){ if(b){ b.parent&&b.parent.remove(b); R.bard=null; if(!B&&R.mesh&&R.steed) R.mesh.geometry=STEED.far[R.tk]; } return; }
+  const near=B&&B.k==='steed', l=near?B.lvl:2, on=near?B.mesh:R.mesh, key=l+'|'+w; if(!on) return;
+  if(!BARD.has('ask'+w)){ BARD.set('ask'+w,1); if(!BWARM.q) BWARM.q=beastWarmQ(); BWARM.done=false; for(const k of [1,0,2]){ const it=bardCut(k,w), run=()=>{ const t0=performance.now(); let r; do r=it.next(); while(!r.done&&performance.now()-t0<1.1); if(!r.done) BWARM.q.unshift(run); }; BWARM.q.unshift(run); } }
+  const g=near?BARD.get(key)||BARD.get('1|'+w)||BARD.get('2|'+w):BARD.has(key)&&bardFar(w);   // (until its own fineness is made, a coarser one)
+  if(!g){ if(!b||b.parent!==on){ if(b&&b.parent) b.parent.remove(b); R.bard=null; return; } }
+  else { if(!b||b.parent!==on){ if(b&&b.parent) b.parent.remove(b); b=R.bard=new THREE.SkinnedMesh(g,bardMat()); b.bind(on.skeleton,on.bindMatrix); b.castShadow=b.receiveShadow=true; b.frustumCulled=on.frustumCulled; on.add(b); } else if(b.geometry!==g) b.geometry=g; }
+  const o=bardBrow(STEED.geo[l+(R.tk?3:0)]), h=near?o:bardBrow(STEED.far[R.tk]); if(on.geometry!==h) on.geometry=h; }
 
 // ================= the stable's page =================
-// each box's horse in its own coat, the next box, and for the horse chosen six cards: what it can, what it could, and what that asks
-const STP={id:0,m:0,sure:0,html:'',t:0}, HPIC=new Map(), stSvg=(b,w)=>'<svg viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round"'+(w?' stroke-width="'+w+'"':'')+'>'+b+'</svg>';
+// your boxes with the horse in each as it looks, the next box, and for the horse chosen six cards: what it can, what it would, and what that asks (parts/cards.js)
+const STP={id:0,m:0,sure:0,head:'',more:false}, stSvg=(b,w)=>'<svg viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round"'+(w?' stroke-width="'+w+'"':'')+'>'+b+'</svg>';
 const STI={
   swim:stSvg('<path d="M9.500 15.500c-.700-4.500.600-8 3.900-9.900l-.200-2.600 2.600 1.700c3.700.800 5.700 3.300 6.500 6.400l-1.900 1.700-3.200-1.300c-.800 1.400-.500 2.600.200 4z" fill="#b98350"/><path d="M3 18.500c2.700-2.400 4.700-2.400 7.300 0s4.700 2.400 7.300 0 4.700-2.400 7.300 0c1.300 1.200 2.500 1.800 4.100 1.800M3 25c2.700-2.400 4.700-2.400 7.300 0s4.700 2.400 7.300 0 4.700-2.400 7.300 0c1.300 1.200 2.500 1.800 4.100 1.800" stroke="#7fb6cf"/>',2.4),
   jump:stSvg('<path d="M9 28V17M23 28V17" stroke="#8a6744"/><path d="M7 20h18M7 25h18" stroke="#b98350"/><path d="M4 14C8 4.500 21 3 27 11.500" stroke="#ffcd5f"/><path d="M27.800 6.300l-.500 5.700-5.500-.900" stroke="#ffcd5f"/>',2.4),
@@ -338,36 +360,58 @@ const STI={
   health:stSvg('<path d="M16 27C8 21.500 4 17 4 11.800 4 8 6.800 5.500 10 5.500c2.500 0 4.700 1.400 6 3.800 1.300-2.400 3.500-3.800 6-3.800 3.200 0 6 2.500 6 6.300C28 17 24 21.500 16 27z" fill="#c4503e"/><path d="M9.300 9.300c-1.400.5-2.100 1.700-2 3.200" stroke="#f0a596" stroke-width="2"/>'),
   armour:stSvg('<path d="M10 4l3 2.500h6L22 4l1 6c0 6-1.500 13-4.500 18.500h-5C10.500 23 9 16 9 10z" fill="#a9b0b8"/><path d="M16 6.500V28" stroke="#7b828b" stroke-width="1.600"/><path d="M9.300 12.500l4 1.500M22.700 12.500l-4 1.500" stroke="#3c4148" stroke-width="2.600"/><path d="M12 22h8" stroke="#b98d45" stroke-width="2"/>'),
   bond:stSvg('<path d="M5 28V16.500L16 7l11 9.500V28" stroke="#8a6744" stroke-width="2.600"/><path d="M12.300 27.500c-.6-4 .3-7 2.900-8.500l-.200-2 2.100 1.300c2.900.700 4.500 2.700 5 5.200l-1.500 1.300-2.500-1c-.6 1.100-.4 2.200 0 3.700z" fill="#b98350"/>'),
-  lock:stSvg('<rect x="7" y="14" width="18" height="13" rx="2.500" fill="#8d8674"/><path d="M11 14v-3.500a5 5 0 0 1 10 0V14" stroke="#8d8674" stroke-width="3"/>'),
   stall:stSvg('<path d="M3 15L16 5l13 10" stroke="#b3965a" stroke-width="2.600"/><path d="M6 14v14M26 14v14M16 14v14" stroke="#8a6744" stroke-width="2.200"/><path d="M6 20h20M6 25h20" stroke="#6b5138" stroke-width="2"/>')};
-// the horse as it is, its own model in its own coat with what it wears: drawn once, on a small picture
-function horsePic(m){ if(!BEASTS.ready) return ''; const p=beastPick('horse',m.v|0,m.coat), arm=horseArm(m), key=p.key+'|'+arm; let u=HPIC.get(key); if(u!==undefined) return u;
-  const w=360, h=236, cv=document.createElement('canvas'), c=cv.getContext('2d'), L=[], ca=Math.cos(0.62), sa=Math.sin(0.62), lx=-0.42, ly=0.80, lz=0.43; cv.width=w; cv.height=h;
-  const add=(g,k,up)=>{ const P=g.attributes.position.array, C=g.attributes.color.array, F=g.attributes.surf, I=g.index.array; for(let t=0;t<I.length;t+=3){ const v=[I[t],I[t+1],I[t+2]].map(i=>{ const x=P[i*3]*k,y=P[i*3+1]*k,z=P[i*3+2]*k; return [z*ca-x*sa,y,z*sa+x*ca]; }), ax=v[1][0]-v[0][0], ay=v[1][1]-v[0][1], az=v[1][2]-v[0][2], bx=v[2][0]-v[0][0], by=v[2][1]-v[0][1], bz=v[2][2]-v[0][2]; let nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx; const l=Math.hypot(nx,ny,nz); if(l<1e-9||nz<=0) continue; nx/=l; ny/=l; nz/=l; const met=F&&F.array[I[t]]>0.2, d=Math.max(0,nx*lx+ny*ly+nz*lz), e=met?0.42+0.5*d+0.75*Math.pow(Math.max(0,nx*-0.25+ny*0.72+nz*0.65),14):0.40+0.72*d, q=I[t]*3; L.push([v[0][2]+v[1][2]+v[2][2]+up,v,'rgb('+[0,1,2].map(i=>Math.round(clamp(C[q+i]*e*255,0,255))).join()+')']); } };
-  add(beastGeo(p.b.k,p.key,p.c,p.b.f),p.b.s,0); if(arm) add(bardGeo(p.b.k,p.b.s,arm),p.b.s,0.02);
-  L.sort((a,b)=>a[0]-b[0]); const S=88, ox=w*0.44, oy=h-10; c.lineWidth=0.8; c.lineJoin='round'; { const g=c.createRadialGradient(ox,oy-6,4,ox,oy-6,130); g.addColorStop(0,'rgba(0,0,0,.42)'); g.addColorStop(1,'rgba(0,0,0,0)'); c.save(); c.translate(0,(oy-6)*0.86); c.scale(1,0.14); c.fillStyle=g; c.fillRect(0,-400,w,h+2400); c.restore(); }
-  for(const [,v,col] of L){ c.beginPath(); v.forEach((q,i)=>{ const X=ox+q[0]*S, Y=oy-4-q[1]*S; if(i) c.lineTo(X,Y); else c.moveTo(X,Y); }); c.closePath(); c.fillStyle=c.strokeStyle=col; c.fill(); c.stroke(); }
-  u=cv.toDataURL(); HPIC.set(key,u); return u; }
-// a card (the shape the market's cards have, parts/cards.js; this one stands in for them where they are not)
-const stCard=e=>'<div class="stc '+e.st+'"><span class="stq">'+e.ic+'</span><b>'+e.n+'</b><span class="stl">'+e.p+'</span><i>'+e.v+'</i>'+(e.st==='off'?'':e.st==='lock'?'<em>'+STI.lock+e.s+'</em>':'<button class="btn"'+(e.st==='can'?'':' disabled')+'>'+e.b+costChips(e.c)+'</button>')+'</div>';
-function stableOpen(s){ STP.id=s.id; STP.sure=0; STP.html=''; showOverlay('stable'); stableDraw(); }
-function stableDraw(){ const el=$('stable-body'); if(!el||$('stable').hidden) return; const s=structById.get(STP.id); if(!s||s.type!=='stable'||s.owner!==MY_ID||!player.alive){ hideOverlay('stable'); return; }
-  const n=stalls(s), H=[0,1,2].map(i=>i<n?stallOwner(s,i):null), m=H.find(o=>o&&o.id===STP.m)||H.find(o=>o)||null; STP.m=m?m.id:0; let h='<div class="shs">';
-  for(let i=0;i<Math.min(3,n+1);i++){ const o=H[i], e=i===n&&stallNext(s);
-    if(o) h+='<button class="shc sth'+(o===m?' on':' nx')+'" data-horse="'+o.id+'"><img alt="" src="'+horsePic(o)+'"><b>'+esc(horseName(o))+'</b><i>'+(o.thf?'Stolen':horseIn(o)?'Here':'Out')+'</i></button>';
-    else if(i<n) h+='<div class="shc sth"><span class="ste">'+STI.stall+'</span><b>&nbsp;</b><i>Empty</i></div>';
-    else h+='<div class="shc sth nx"><span class="ste">'+STI.stall+'</span><b>+1</b>'+(e.st==='lock'?'<i>'+STI.lock+e.need+'</i>':'<button class="btn" data-grow="1"'+(e.st==='can'?'':' disabled')+'>'+costChips(e.c)+'</button>')+'</div>'; }
-  h+='</div>'; if(m){ const R=horseRec(m); h+='<div class="stk">'+HUP.map((k,i)=>{ const l=R.l[i], e=horseNext(m,k.id), E={id:'hup-'+k.id,ic:STI[k.id],n:k.n,v:e.st==='off'?k.v[l]:k.v[l]+' → '+k.v[l+1],s:e.st==='lock'?e.need:'',c:e.c,b:'',st:e.st,p:'<span class="pips">'+k.c.map((c,j)=>'<i'+(j<l?' class="on"':'')+'></i>').join('')+'</span>'}; return '<div data-hup="'+k.id+'">'+(typeof tcard==='function'?tcard(E):stCard(E))+'</div>'; }).join('')+'</div>';
-    const a=R.l[4]; h+='<div class="shf">'+(a?HUP[4].v.slice(0,a+1).map((v,j)=>'<button class="btn'+(horseArm(m)===j?' on':'')+'" data-wear="'+j+'">'+v+'</button>').join(''):'')+'<button class="btn stg" data-let="1">'+(STP.sure===m.id?'Sure?':'Let go')+'</button></div>'; }
-  if(h===STP.html) return; STP.html=h; el.innerHTML=h; const on=(q,f)=>el.querySelectorAll(q).forEach(b=>b.onclick=ev=>{ f(b,ev); STP.html=''; stableDraw(); });
-  on('[data-horse]',b=>{ STP.m=+b.dataset.horse; STP.sure=0; sfx('click'); }); on('[data-hup]',b=>{ if(m) horseUp(m,b.dataset.hup); }); on('[data-grow]',()=>stableUp(s)); on('[data-wear]',b=>{ const j=+b.dataset.wear; horseWear(m,j===horseRec(m).l[4]?0:j+1); }); on('[data-let]',()=>{ if(STP.sure===m.id){ STP.sure=0; horseLet(m); } else STP.sure=m.id; }); }
+// ---- a horse's picture: its own shape, tack and armour in its own coat, by a painter's light, drawn once for each look and kept ----
+const HPIC={map:new Map(),s:null,cam:null,rt:null,W:1200,H:590,f:0}, HPIC_GL=`precision highp float;
+#define varying in
+#define texture2D texture
+out vec4 oC; varying vec3 vClayN,vCol; uniform highp sampler2D tZ; uniform vec3 uEye; uniform vec2 uPx;
+float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float vnz(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); return textureLod(tZ,fract(i*0.00390625)+(f+0.5)*0.00390625,0.0).r; }
+float sOn=0.0, sAO=1.0, sRough=0.6, sSpec=0.04; vec3 sWN=vec3(0.0,1.0,0.0);
+`;
+let hpicM=null;
+function hpicMat(){ return hpicM||(hpicM=new THREE.RawShaderMaterial({glslVersion:THREE.GLSL3,side:THREE.DoubleSide,uniforms:{tZ:TEXU.tZ,uEye:{value:new THREE.Vector3()},tHide:STEED.tex,hA:{value:new THREE.Vector3()},hB:{value:new THREE.Vector3()},hP:{value:new THREE.Vector3()},hM:{value:new THREE.Vector3()},hL:{value:new THREE.Vector3()},hC1:{value:new THREE.Vector3()},hC2:{value:new THREE.Vector3()},hS:{value:new THREE.Vector4()},hK:{value:new THREE.Vector4()},hZ:{value:new THREE.Vector4()},hF:{value:new THREE.Vector2()}},
+  vertexShader:`precision highp float; uniform mat4 projectionMatrix,modelViewMatrix; in vec3 position,normal,color; in vec2 uv; in float hp; out vec3 vR,vClayN,vCol; out vec2 vHu; out float vHp;
+void main(){ vR=position; vHu=uv; vHp=hp; vCol=color; vClayN=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader:HPIC_GL+STEED_PARS+`
+void main(){ vec3 c=vCol, v=normalize(uEye-vR), n; float me=0.0;
+  if(vHp<7.5) steedSurface(c); else { sWN=normalize(vClayN); if(!gl_FrontFacing) sWN=-sWN; me=step(8.25,vHp); sRough=me>0.5?0.32:0.5; sSpec=0.06; if(vHp>8.35&&vHp<8.45){ me=0.55; float a=atan(vR.x,vR.y-1.12)*0.34; vec2 q=vec2(vR.z+0.006*step(0.5,fract(a/0.026)),a)/vec2(0.013,0.013); c*=0.55+0.75*smoothstep(0.12,0.42,length(fract(q)-0.5)); } }
+  n=sWN; float key=max(0.0,dot(n,normalize(vec3(0.55,0.75,0.45)))), sky=n.y*0.5+0.5, back=pow(max(0.0,1.0-dot(n,v)),3.0)*max(0.0,dot(n,normalize(vec3(-0.6,0.5,-0.65)))+0.3), sp=pow(max(0.0,dot(n,normalize(v+normalize(vec3(0.55,0.75,0.45))))),mix(60.0,12.0,sRough));
+  vec3 A=c*c, r=reflect(-v,n); vec3 env=mix(mix(vec3(0.03,0.025,0.02),vec3(0.20,0.16,0.12),smoothstep(-0.9,-0.05,r.y)),mix(vec3(0.55,0.56,0.58),vec3(0.16,0.19,0.25),smoothstep(0.10,0.95,r.y)),smoothstep(-0.06,0.10,r.y))+vec3(1.0,0.84,0.58)*smoothstep(0.86,0.985,dot(r,normalize(vec3(0.75,0.42,0.50))))*1.9;
+  vec3 col=mix(A*(vec3(1.55,1.42,1.2)*key+mix(vec3(0.16,0.13,0.10),vec3(0.42,0.48,0.58),sky)),A*(0.10+0.40*key)+A*env*2.1,me)+vec3(1.0,0.92,0.78)*sp*(me>0.5?0.35:sSpec*3.0)+vec3(0.55,0.62,0.75)*back*0.35;
+  oC=vec4(sqrt(col/(1.0+col*0.35)),1.0); }`})); }
+// (one a frame at most: the page shows the others as they are done)
+function horsePic(m,opt){ if(!steedOn()) return ''; const arm=horseArm(m), hn=horseNum(m), key=m.coat+'|'+hn+'|'+arm+(opt?JSON.stringify(opt):''); let u=HPIC.map.get(key); if(u!==undefined) return u; if(!opt&&performance.now()-HPIC.f<12){ STP.more=true; return ''; }
+  const H=HPIC, W=H.W, h=H.H, sh={uniforms:{},vertexShader:'',fragmentShader:''}, mt=hpicMat(); steedMat(m.coat,hn).onBeforeCompile(sh); for(const k in mt.uniforms) if(/^h[A-Z]/.test(k)) mt.uniforms[k].value=sh.uniforms[k].value;
+  if(!H.s){ H.s=new THREE.Scene(); H.cam=new THREE.PerspectiveCamera(20,W/h,1,30); H.rt=new THREE.WebGLRenderTarget(W,h,{depthBuffer:true}); H.a=new THREE.Mesh(STEED.geo[3],mt); H.b=new THREE.Mesh(STEED.geo[3],mt); H.a.frustumCulled=H.b.frustumCulled=false; H.s.add(H.a,H.b); }
+  const o=Object.assign({a:0.62,d:6.9,y:0.98,z:0.17,up:0.55},opt||{}); H.cam.position.set(Math.cos(o.a)*o.d,o.y+o.up,o.z+Math.sin(o.a)*o.d); H.cam.lookAt(0,o.y-0.04,o.z); H.cam.updateMatrixWorld(); mt.uniforms.uEye.value.copy(H.cam.position); H.a.geometry=arm?bardBrow(STEED.geo[o.bare?0:3]):STEED.geo[o.bare?0:3]; H.b.visible=arm>0; if(arm) H.b.geometry=bardGeo(0,arm);
+  const rt=renderer.getRenderTarget(), ac=renderer.autoClear, al=renderer.getClearAlpha(), cc=renderer.getClearColor(new THREE.Color()), px=new Uint8Array(W*h*4); try{ renderer.autoClear=true; renderer.setClearColor(0,0); renderer.setRenderTarget(H.rt); renderer.clear(); renderer.render(H.s,H.cam); renderer.readRenderTargetPixels(H.rt,0,0,W,h,px); } finally { renderer.setRenderTarget(rt); renderer.autoClear=ac; renderer.setClearColor(cc,al); }
+  const big=document.createElement('canvas'), cv=document.createElement('canvas'), q=big.getContext('2d'), c=cv.getContext('2d'), im=q.createImageData(W,h); big.width=W; big.height=h; for(let y=0;y<h;y++) im.data.set(px.subarray((h-1-y)*W*4,(h-y)*W*4),y*W*4); q.putImageData(im,0,0);
+  cv.width=W/2; cv.height=h/2; { const f=c.createRadialGradient(W*0.25,h*0.20,10,W*0.25,h*0.24,W*0.36); f.addColorStop(0,'#5a4a37'); f.addColorStop(0.55,'#2f271e'); f.addColorStop(1,'#17130e'); c.fillStyle=f; c.fillRect(0,0,W/2,h/2); const g=c.createRadialGradient(0,0,2,0,0,W*0.21); g.addColorStop(0,'rgba(0,0,0,.6)'); g.addColorStop(1,'rgba(0,0,0,0)'); c.save(); c.translate(W*0.25,h*0.452); c.scale(1,0.10); c.fillStyle=g; c.fillRect(-W/2,-W/2,W,W); c.restore(); }
+  c.imageSmoothingQuality='high'; c.drawImage(big,0,0,W/2,h/2); u=cv.toDataURL('image/webp',0.9); HPIC.map.set(key,u); HPIC.f=performance.now(); return u; }
+function stableOpen(s){ STP.id=s.id; STP.sure=0; STP.head=''; showOverlay('stable'); $('stable-body').scrollTop=0; tcFirst('stable'); }
+// a kind of level as a card: what it is worth now and would be next; the fastest it goes with the saddle you own
+const hupV=(k,l)=>k.id==='speed'?Math.round(61.2*(1+0.05*l)*(1+0.04*kit('ride')))+' km/h':k.v[l];
+function hupCard(m,k,i){ const l=horseRec(m).l[i], e=horseNext(m,k.id), end=e.st==='off'; return tcard({id:'hup-'+k.id+(end?'':'-'+(l+1)),ic:STI[k.id],n:k.n,v:end?hupV(k,l):'<small>'+hupV(k,l)+' →</small> '+hupV(k,l+1),pip:[l,k.max],c:e.c,b:end?'':k.b,st:end?'own':e.st,why:e.why,bar:e.bar,a:{'data-hup':k.id}}); }
+function stableDraw(){ const el=$('stable-body'); if(!el||$('stable').hidden) return; const s=structById.get(STP.id); if(!s||s.type!=='stable'||s.owner!==MY_ID||!player.alive){ hideOverlay('stable'); return; } STP.more=false;
+  const n=stalls(s), H=[0,1,2].map(i=>i<n?stallOwner(s,i):null), m=H.find(o=>o&&o.id===STP.m)||H.find(o=>o)||null, L=[]; if(STP.m!==(m?m.id:0)){ STP.m=m?m.id:0; STP.sure=0; }
+  const hd=STI.stall+'<span>Stable</span><em>'+resIc('grain')+Math.floor(inv.grain||0)+' '+resIc('coins')+Math.floor(inv.coins||0)+'</em>'; if(hd!==STP.head) $('stable-title').innerHTML=STP.head=hd;
+  for(let i=0;i<Math.min(3,n+1);i++){ const o=H[i], e=i===n&&stallNext(s), u=o?horsePic(o):'';
+    if(o) L.push({k:'box'+i+'|'+o.id,t:'button',c:'tc w2 sth '+(o===m?'mine':'own'),a:{'data-horse':o.id},h:'<span class="hpc">'+(u?'<img alt="" src="'+u+'">':'')+'</span><b class="n">'+esc(horseName(o))+'<small>'+(o.thf?'Stolen':horseIn(o)?'':o.ridden?'':'Out')+'</small></b>'});
+    else if(i<n) L.push({k:'box'+i,t:'div',c:'tc off w2 sth',a:{},h:'<span class="hpc">'+STI.stall+'</span><b class="n">Empty</b>'});
+    else L.push(tcard({id:'stall-'+(n+1),ic:STI.stall,n:'Another stall',c:e.c,b:'Build',st:e.st,why:e.why,bar:e.bar,cl:'w2 sth nxt',a:{'data-grow':n+1}})); }
+  if(m){ HUP.forEach((k,i)=>L.push(hupCard(m,k,i))); const a=horseRec(m).l[4]; L.push({k:'keep',t:'div',c:'stw big',a:{},h:(a?HUP[4].v.slice(0,a+1).map((v,j)=>'<button data-wear="'+j+'"'+(horseArm(m)===j?' class="on"':'')+'>'+v+'</button>').join(''):'')+'<button class="lg" data-let="1">'+(STP.sure>performance.now()?'Sure?':'Let go')+'</button>'}); }
+  tcDraw(el,tcFlow(el,L)); tcMark('stable'); }
+function stableClick(e){ const b=e.target.closest('button'), s=structById.get(STP.id), m=mobs.find(o=>o.id===STP.m&&!o.dead); if(!b||b.disabled||!s) return; const d=b.dataset;
+  if(d.horse){ STP.m=+d.horse; STP.sure=0; sfx('click'); } else if(d.grow) stableUp(s); else if(m&&d.hup) horseUp(m,d.hup); else if(m&&d.wear!==undefined){ const j=+d.wear; horseWear(m,j===horseRec(m).l[4]?0:j+1); } else if(m&&d.let){ if(STP.sure>performance.now()){ STP.sure=0; horseLet(m); } else STP.sure=performance.now()+4000; } stableDraw(); }
 
 // a horse hired or bought by a friend is the host's to make: it is asked for where it stands, and you sit up on it as soon as it is there
-function horseSent(st,buy){ const n=st.inn, o=n&&n.horses[0], p=n?rotL(n.x,n.z,n.face,o?STB.x+o.s*0.5:9.6,3.0):[st.x+1.5,st.z+1.5]; if(o) innHorseOff(n,o); net.req({op:'hbuy',x:r2(p[0]),z:r2(p[1]),f:n?r2(n.face):0,c:Math.max(0,COATS.indexOf(o?o.coat:COATS[(Math.random()*COATS.length)|0])),buy:buy?1:0}); HTK.want={t:performance.now()+6000,x:p[0],z:p[1]}; }
+function horseSent(st,buy){ const n=st.inn, o=n&&n.horses[0], p=n?rotL(n.x,n.z,n.face,o?STB.x+o.s*0.5:9.6,3.0):[st.x+1.5,st.z+1.5]; if(o) innHorseOff(n,o); net.req({op:'hbuy',x:r2(p[0]),z:r2(p[1]),f:n?r2(n.face):0,c:Math.max(0,COATS.indexOf(o?o.coat:COATS[(Math.random()*COATS.length)|0])),n:o?horseNum(o):-1,buy:buy?1:0}); HTK.want={t:performance.now()+6000,x:p[0],z:p[1]}; }
 
 // ---- each frame ----
 const HTK={t:0,want:null};
-function stableTick(dt){ HBUD=1.2; horseKey(dt); if((HTK.t-=dt)>0) return; HTK.t=0.5;
+function stableTick(dt){ HBUD=1.2; horseKey(dt); if(STP.more) stableDraw(); if((HTK.t-=dt)>0) return; HTK.t=0.5;
   for(const s of structs) if(s.type==='stable'&&s.group&&Math.abs(s.x-player.x)+Math.abs(s.z-player.z)<130){ stableBars(s); stableSigns(s); }
   if(!$('stable').hidden) stableDraw();
   if(HTK.want){ const w=HTK.want, m=mobs.find(m=>m.kind==='horse'&&!m.dead&&!m.ridden&&m.tamed&&m.owner===MY_ID&&Math.hypot(m.x-w.x,m.z-w.z)<5); if(m&&!player.riding&&Math.hypot(player.x-w.x,player.z-w.z)<12){ HTK.want=null; mountHorse(m); } else if(performance.now()>w.t) HTK.want=null; }
@@ -382,9 +426,9 @@ function horsesLoad(d){ const S=(d.mobs||[]).filter(m=>m.kind==='horse'&&!m.dg),
 // what friends ask of the host for their horses and stables
 function horseReq(d,uid){ const m=mobs.find(m=>m.id===d.id&&!m.dead&&m.kind==='horse'), mine=m&&m.tamed&&m.owner===uid;
   if(d.op==='hup'){ if(mine&&HI[d.k]!==undefined&&(d.l===undefined||horseRec(m).l[HI[d.k]]===d.l-1)) horseTeach(m,d.k); }
-  else if(d.op==='hwear'){ if(mine){ horseRec(m).w=clamp(d.w|0,0,4); m.bardK=undefined; } }
+  else if(d.op==='hwear'){ if(mine){ horseRec(m).w=clamp(d.w|0,0,4); } }
   else if(d.op==='hlet'){ if(mine&&!m.ridden) horseLoose(m); }
   else if(d.op==='hcall'){ if(mine) horseCome(m); }
-  else if(d.op==='hbuy'){ const A=avByUid(uid); if(!A||Math.hypot(A.x-d.x,A.z-d.z)>40||(d.buy&&!horseRoom(uid))) return; const b=spawnAnimal('horse',+d.x,+d.z,{coat:COATS[d.c|0],face:+d.f||0}); b.tamed=true; b.owner=uid; b.home={x:b.x,z:b.z}; if(b.rig.saddle) b.rig.saddle.visible=true; if(d.buy) horseNew(b,uid); else b.rentedTill=time+1; }
+  else if(d.op==='hbuy'){ const A=avByUid(uid); if(!A||Math.hypot(A.x-d.x,A.z-d.z)>40||(d.buy&&!horseRoom(uid))) return; const b=spawnAnimal('horse',+d.x,+d.z,Object.assign({coat:COATS[d.c|0],face:+d.f||0},d.n>=0?{hn:Math.min(65535,d.n|0)}:null)); b.tamed=true; b.owner=uid; b.home={x:b.x,z:b.z}; if(b.rig.saddle) b.rig.saddle.visible=true; if(d.buy) horseNew(b,uid); else b.rentedTill=time+1; }
   else if(d.op==='hhit'){ if(m&&m.ridden===uid) horseHurt(m,clamp(+d.dmg||0,0,80)); }
   else if(d.op==='stup'){ const s=structById.get(+d.id); if(s&&s.type==='stable'&&s.owner===uid&&d.l===stalls(s)+1) stableGrow(s); } }
