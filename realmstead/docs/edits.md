@@ -1980,7 +1980,8 @@ of the code you are about to touch; add one for each new edits file.
   (warnings, guards), never on your own land nor in a player's shop. *Buying* takes the goods off the counter (`STK_SALE`, `stkBuy`); with the last one the card says "Sold out, Till morning". Your own shop's counter
   shows its stock (`stkFill`). *Homes:* a food shelf holds just what its cupboard gives (`stkShelf`, `homeStock`: a seed that no longer changes under your eyes), bare once robbed, the chest's lid stands open. *Outdoors:* a
   felled tree leaves its stump (`stumpTick`, one shape a tree, 60 within 95 m; you can stand on it), a boulder its bits, a berry bush stays without its berries (`FLORA.bushb`, `o.bi`), all until they grow or ripen again; what is
-  built over them takes them away. The grocer sells eggs, berries, mushrooms and vegetables, made here (`stkShape`), instead of pears.
+  built over them takes them away. The grocer sells eggs, berries, mushrooms and vegetables, made here (`stkShape`), instead of pears. What grows in garden
+  beds is made ready behind the loading card (`bedsWarm`): with no bed near the start, the first one near a town had cost a shader.
 - **edits183** (29 Dec, the owner: "The player should be able to create their own stable ... upgrade, depending on their level and resources, their horse's") your own stable and your horses' levels (parts/stable.js). *Stable*
   (B, 40 wood and 10 stone, `BUILT.stable`, `STAB`): one loose box, two, then three (`stalls(s)` = `s.lvl`), under thatch, shingle, then tiles, in timber, with a bay for the tack between them: manger, hay rack, bucket, straw, a
   name on each front, saddles on rails, bridles on pegs, a lantern, and a slate with every horse's name and a stroke of chalk for each level (`stableSigns`, one painted picture a stable). Two poles close a box while its horse is
@@ -2006,3 +2007,6 @@ of the code you are about to touch; add one for each new edits file.
   down and eats for a quarter of a day; you may sit too. *The market* with stalls sells what lies above a fixed stock (`TY_KEEP`) for coins. *Two panels* in the one card layout: a site's (E at the site: `openSite`, `renderSite`)
   and Work under K (`tyWork`). Online the host decides and guests ask (`net.req`: `site`, `hours`, `cure`); saved with the world, older saves load as they were. Also new for all: the fourth to sixth worker of any site has a
   place of their own (`workSpot`); before, every third stood in the same spot.
+- **edits191** (first slice: caravans keep to the roads; the owner, 29 December: "I don't want the caravans to go off mountain tops"). `spawnTraffic(h)` picked any way out of `trails` for a party of traders, travellers or a
+  treasure wagon, and 16 of seed 4242's 53 ways are footpaths up mountains (`r.mtn`, slopes up to 1.36, up to 201 m high): 48 of 71 parties went up one. Now only roads between towns are asked. The wagons themselves, their trips
+  from town to town and what they carry come with the rest of this file.

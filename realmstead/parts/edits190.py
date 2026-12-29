@@ -11,7 +11,10 @@ r("'ham','sack']);","'ham','sack','egg','berry','mush']);")
 r("'mallet','chisel','curls']);   // (too low","'mallet','chisel','curls','egg','berry','mush']);   // (too low")
 r("if(COVER[k]) return FURN.shape[k]=coverShape(k);","if(COVER[k]) return FURN.shape[k]=coverShape(k); if(k==='egg'||k==='berry'||k==='mush') return FURN.shape[k]=stkShape(k);")
 # the grocer lays out what he sells: apples, cabbages and onions, eggs, berries, mushrooms
-r("S.fruit(B[0],'apple',0.8,3,3); S.fruit(B[1],'onion',0.95,4,3); S.fruit(B[2],'pears',0.86,2,2);","S.fruit(B[0],'apple',0.8,3,3); S.fruit(B[1],'mush',1.25,4,3); S.fruit(B[2],'egg',1,5,4); for(const z of [-0.13,0.13]){ const b=S.on('bowl',-0.03,z,0,[0.17,0.075,0.17]); S.over(b,'berry',0.036,0,0,z*9,0.66); }")
+r("S.fruit(B[0],'apple',0.8,3,3); S.fruit(B[1],'onion',0.95,4,3); S.fruit(B[2],'pears',0.86,2,2);","S.fruit(B[0],'apple',0.8,3,3); S.fruit(B[1],'mush',1.25,4,3); S.fruit(B[2],'egg',1,5,4); for(const x of [-1,1]){ const b=S.on('bowl',-0.21+x*0.089,0.205,0,[0.17,0.075,0.17]); S.over(b,'berry',0.036,0,0,x*1.2,0.66); }")
+# (the cabbages a little farther back, the two bowls of berries before them; and vegetables are sold at the trading post only where the town has no grocer)
+r("S.on('cabbage',-0.21+(i%2?0.088:-0.088),i<2?-0.09:0.09,S.V(1240+i)*6.28,0.92); S.on('cabbage',-0.21,0,2.2,0.9,","S.on('cabbage',-0.21+(i%2?0.088:-0.088),i<2?-0.165:0.015,S.V(1240+i)*6.28,0.92); S.on('cabbage',-0.21,-0.075,2.2,0.9,")
+r("MAKER={bread:'baker',fish:'fishmonger',flour:'miller'};","MAKER={bread:'baker',fish:'fishmonger',flour:'miller',veg:'grocer'};")
 r("give:{coins:8},get:{eggs:4}}],","give:{coins:8},get:{eggs:4}},{id:'veg',ic:'veg',n:'3 vegetables',v:'+8 <small>food each</small>',label:'Buy 3 vegetables for 4 coins',give:{coins:4},get:{veg:3}}],")
 
 # a piece knows what it lies on

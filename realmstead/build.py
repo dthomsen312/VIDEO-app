@@ -190,6 +190,10 @@ ed('edits180.py')   # scanned rock, ore, clay and dripstone; no beams, crystals 
 ed('edits181.py')   # one place for each thing in a town, one line on E, panels of cards (cards.js)
 ed('edits184.py')   # homes open to their roofs: rafters, tie beams, boards or straw, roof windows (rooms.js)
 ed('edits187.py')   # one E for what you look straight at, a soft light on it, one menu on Tab (aim.js)
+ed('edits190.py')   # shelves and stalls that empty: what you steal or buy is gone from where it lay, till it is laid out again; stumps, bare bushes
+ed('edits183.py')   # your own stable: up to three horses, their levels and armour, their coats, what a horse does when you leave it
+ed('edits185.py')   # the tycoon side: investing in work sites and their people, hours, restlessness, feasts, the market
+ed('edits191.py')   # caravans keep to the roads between towns (first slice)
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)

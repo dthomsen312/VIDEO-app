@@ -31,7 +31,7 @@ function stkSee(o,q,L,f){
 function stkSet(o,make){ const S=make(o), q=make===boardSet?'b':make===stallSet?'s':''; return q?stkSee(o,q,S.L,stkFill(o,S)):S.L; }
 
 // ---- a home's shelves: two boards of what there is to eat, the others of the family's pots ----
-const STK_FOOD={bread:['loaf',1],cooked:['ham',0.62,LIE],veg:['cabbage',0.86],grain:['sack',[0.23,0.27,0.2]],flour:['sack',[0.23,0.27,0.2]]};
+const STK_FOOD={bread:['loaf',1],cooked:['ham',0.58,LIE],veg:['cabbage',0.86],grain:['sack',[0.23,0.27,0.2]],flour:['sack',[0.23,0.27,0.2]]};
 function stkShelf(h,out,cup,plain){
   const c=h.own?null:cityOf(h.x,h.z,2), i0=out.indexOf(cup); let G=[]; if(c&&h.rooms){ const p=rotL(h.x,h.z,h.ry,h.w/2-1.3,cupZ(h)), L=homeStock({kind:'cupboard',x:p[0],z:p[1],h,city:c}); G=Object.keys(L).filter(k=>STK_FOOD[k]); cup.shelf0=i0+1; }
   for(let i=1;i<6;i++){ const g=i===4?G[0]:i===5?G[1]:null; if(!g){ plain(i); continue; }
