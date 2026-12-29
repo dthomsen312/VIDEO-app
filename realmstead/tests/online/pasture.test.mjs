@@ -84,6 +84,14 @@ test("a friend's farmhouse reaches the friend; a sheep the friend leads follows 
   }
   assert.equal(led.offered, true, 'near the sheep, before it shies, the friend is offered to lead it: ' + JSON.stringify(led));
   await until(A, ([id, u]) => { const m = __E('mobs').find(m => m.id === id); return !!m && m.led === u; }, { arg: [sheep, uB], timeout: 20000 });
+  // (edits171) pressed again on the sheep that follows them, it stays where it is, on the host's page too; and once more, it follows
+  const press = re => ev(B, ([id, src]) => { const R = realmstead, P = R.player, m = R.mp.MP.pups.get(id), d = Math.hypot(m.x - P.x, m.z - P.z); if (d > 4.4) { const s = (d - 3.4) / d; P.x += (m.x - P.x) * s; P.z += (m.z - P.z) * s; P.y = R.groundAt(P.x, P.z); P.vx = P.vz = P.vy = 0; } R.cam.yaw = Math.atan2(m.x - P.x, m.z - P.z);
+    const a = __E('getActions')().find(a => new RegExp(src).test(a.label)); if (a && a.ok) a.run(); return !!(a && a.ok); }, [sheep, re]);
+  const pressed = async re => { for (let k = 0; k < 20; k++) { if (await press(re)) return true; await sleep(300); } return false; };
+  assert.ok(await pressed('^Let the sheep stay'), 'the friend can tell the sheep that follows them to stay');
+  await until(A, id => { const m = __E('mobs').find(m => m.id === id); return !!m && !m.led; }, { arg: sheep, timeout: 20000 }); await sleep(1500);
+  assert.equal(await ev(A, id => !!__E('mobs').find(m => m.id === id).led, sheep), false, "it stays let go on the host's page"); assert.equal(await ev(B, id => !!realmstead.mp.MP.pups.get(id).led, sheep), false, "and on the friend's");
+  assert.ok(await pressed('^Lead the sheep'), 'and to follow again'); await until(A, ([id, u]) => { const m = __E('mobs').find(m => m.id === id); return !!m && m.led === u; }, { arg: [sheep, uB], timeout: 20000 });
   // the friend walks into the paddock; the sheep follows on the host's page and joins the friend's herd there
   await walkTo(B, { x: at.x, z: at.z });
   await until(A, id => { const s = realmstead.structById.get(id); return !!s.herd && s.herd.sheep === 1; }, { arg: PEN, timeout: 60000 }).catch(() => {});

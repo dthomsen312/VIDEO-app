@@ -204,11 +204,12 @@ function keeperAI(m){
 // Paid for at the bar. It is yours till the next noon: its bed, its chest, its door standing open. Kept in your own record (pth().inn): which
 // tavern, which room, till when. The others are told, so nobody is given a room that is taken (TAVF: tavern and room -> till when)
 const TAV_FEE=5, TAVF=new Map();
+const rentFee=h=>h.own&&h.own.inn?3:TAV_FEE;   // (edits172) by a road a night costs what it always did
 function rentMine(k){ const r=pth().inn; return r&&r.k===k&&time<r.t?r.i:-1; }
 const rentOk=s=>s.room!==undefined&&!!s.h&&rentMine(shopKey(s.h.x,s.h.z))===s.room;
 function rentAct(stn,acts){
   const h=stn.in; if(!h||!tavOf(h)||rentMine(stn.sk)>=0) return; const k=['E','G','X','U','Y'].find(k=>!acts.some(a=>a.key===k)); if(!k) return;
-  const o=SHOPS[stn.sk], own=!!(o&&o.o===MY_ID), i=tavPlan(h).rooms.findIndex(r=>!(time<(TAVF.get(stn.sk+'/'+r.i)||0))), fee=own?0:TAV_FEE;
+  const o=SHOPS[stn.sk], own=!!(o&&o.o===MY_ID), i=tavPlan(h).rooms.findIndex(r=>!(time<(TAVF.get(stn.sk+'/'+r.i)||0))), fee=own?0:rentFee(h);
   acts.push({key:k,label:i<0?'🛏 A room for the night · all taken':'🛏 A room for the night'+(fee?' · '+fee+' 🪙':''),ok:i>=0&&(inv.coins||0)>=fee,run:()=>{ if(i<0||(inv.coins||0)<fee) return; if(fee) inv.coins-=fee; const t=Math.floor(time)+1.25; pth().inn={k:stn.sk,i,t}; net.ev({t:'room',k:stn.sk,i,till:t}); sfx('coin'); const d=doorsOf(h).find(d=>d.W.room===i); if(d) doorSet(d,1); floatText('🛏 Yours till noon'); renderRes(); }});
 }
 function rentWord(d){ if(typeof d.k==='string'&&SHOP_KEY.test(d.k)&&d.i>=0&&d.i<3&&+d.till<time+2.5) TAVF.set(d.k+'/'+(d.i|0),+d.till); }

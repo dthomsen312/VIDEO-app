@@ -146,6 +146,30 @@ test('you can call a sheep before it shies; led, it keeps up as you walk it home
   assert.equal(r.sprinted.led, false, 'run off at a sprint, it is let go');
 });
 
+// (the owner, 29 December: "I want you to be able to get animals to stop following you by clicking E again on each one")
+test('E on a sheep that follows you and it stays there, grazing, while the other still follows; E again and it follows you', { timeout: 120000 }, async () => {
+  const r = await page.evaluate(() => {
+    const E = __E, R = realmstead, P = R.player, s = window.__pen, slope = E('slopeAt'), me = E('MY_ID'), put = (x, z) => { Object.assign(P, { x, z, y: R.groundAt(x, z), vx: 0, vy: 0, vz: 0, hp: 100, food: 85 }); };
+    let at = null; for (let k = 0; k < 300 && !at; k++) { const a = k * 2.399, d = 34 + k * 0.4, x = s.x + Math.sin(a) * d, z = s.z + Math.cos(a) * d; let ok = true; for (let u = -8; u <= 34 && ok; u += 3) for (const v of [-7, 0, 7]) if (R.groundAt(x + u, z + v) < 1 || slope(x + u, z + v) > 0.5 || R.structs.some(o => Math.hypot(o.x - x - u, o.z - z - v) < 12)) ok = false; if (ok) at = { x, z }; } if (!at) return { nowhere: true };
+    for (let u = -8; u <= 34; u += 4) E('clearArea')(at.x + u, at.z, 9); put(at.x, at.z);
+    const look = m => { R.cam.yaw = Math.atan2(m.x - P.x, m.z - P.z); }, act = m => { look(m); const a = E('getActions')().find(a => a.key === 'E' && /sheep/.test(a.label)); return a || { label: 'none', run() {} }; }, off = (m, q) => +Math.hypot(m.x - q.x, m.z - q.z).toFixed(1), o = { said: [] };
+    const A = E('spawnAnimal')('sheep', P.x + 4.6, P.z + 1), B = E('spawnAnimal')('sheep', P.x + 4.6, P.z - 1); A.x = P.x + 4.6; A.z = P.z + 1; B.x = P.x + 4.6; B.z = P.z - 1.6;
+    for (const m of [A, B]) { const a = act(m); o.said.push(a.label); a.run(); } o.led = [A.led === me, B.led === me];
+    const walk = (n, v) => { for (let i = 0; i < n; i++) { put(P.x + v / 30, P.z); R.step(1, 1 / 30); } }, stand = n => { for (let i = 0; i < n; i++) { put(P.x, P.z); R.step(1, 1 / 30); } };
+    walk(60, 4); stand(60); o.near = [off(A, P), off(B, P)];
+    // your back to them, nothing is offered: no words on the screen all the way home
+    R.cam.yaw = Math.atan2(P.x - A.x, P.z - A.z); o.back = E('getActions')().filter(a => /sheep/.test(a.label)).length;
+    const a = act(A); o.said.push(a.label); a.run(); o.told = [!!A.led, B.led === me]; const was = { x: A.x, z: A.z }; stand(120); o.stood = off(A, was); walk(120, 4); stand(60); o.left = off(A, was); o.gap = [off(A, P), off(B, P)]; o.still = [!!A.led, B.led === me];
+    // back to it: it knows you, and comes when called again
+    for (let i = 0; i < 400 && off(A, P) > 3; i++) { const d = Math.hypot(A.x - P.x, A.z - P.z); put(P.x + (A.x - P.x) / d * 0.13, P.z + (A.z - P.z) / d * 0.13); R.step(1, 1 / 30); } o.met = off(A, P); const b = act(A); o.said.push(b.label); b.run(); o.again = A.led === me;
+    // struck, it runs from you, let go or not
+    act(A).run(); stand(5); const hit = { x: A.x, z: A.z }; A.hp = 25; R.hurtMob(A, 3, P.x, P.z); stand(90); o.ran = off(A, hit); for (const m of [A, B]) { m.dead = true; R.scene.remove(m.rig.g); } return o;
+  });
+  console.log('stay:', JSON.stringify(r)); assert.ok(!r.nowhere, 'open land for it'); assert.deepEqual(r.led, [true, true], 'both follow: ' + JSON.stringify(r)); assert.ok(r.near[0] < 4 && r.near[1] < 4, 'close behind you: ' + JSON.stringify(r)); assert.equal(r.back, 0, 'nothing said while you walk on: ' + JSON.stringify(r));
+  assert.deepEqual(r.said, ['Lead the sheep', 'Lead the sheep', 'Let the sheep stay', 'Lead the sheep'], 'one key, by turns: ' + JSON.stringify(r)); assert.deepEqual(r.told, [false, true], 'the one you looked at is let go, not the other: ' + JSON.stringify(r));
+  assert.ok(r.stood < 3.5, 'it does not run from you as you stand by it: ' + JSON.stringify(r)); assert.ok(r.left < 9 && r.gap[0] > 9 && r.gap[1] < 5, 'you go on with the other; it stays about where you left it: ' + JSON.stringify(r)); assert.deepEqual(r.still, [false, true]); assert.ok(r.met < 3.1 && r.again, 'you walk up to it and it follows again: ' + JSON.stringify(r)); assert.ok(r.ran > 5, 'struck, it runs: ' + JSON.stringify(r));
+});
+
 test('a farmhouse is not set where its house, behind the paddock, would sink into rising ground; on level ground it is', { timeout: 60000 }, async () => {
   const r = await page.evaluate(() => {
     const R = realmstead, P = R.player, slope = __E('slopeAt'), spot = __E('placementSpot'), ahead = __E('footR')('pasture') * 0.75 + 1.6;

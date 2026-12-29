@@ -1,4 +1,4 @@
-// The inns along the roads (edits171). The owner, 28 December: "The taverns still look outdated, the windows don't work, the layout doesn't make
+// The inns along the roads (edits172). The owner, 28 December: "The taverns still look outdated, the windows don't work, the layout doesn't make
 // sense. I want there to be 2 floors. And you're able to rent a room for the night on the 2nd floor. If you pay for it.", "The player should be
 // able to close and open all doors in the game", "I want all windows in the game to be see-through". The towns' taverns had it (edits169); the
 // inns by the roads were still one room of boxes: painted windows, a gap for a door, two beds in the bar, nobody there, and a roof on four posts
@@ -61,7 +61,7 @@ before(async () => {
         const ix = i % nx, iz = Math.floor(i / nx); for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const jx = ix + u, jz = iz + w; if (jx < 0 || jz < 0 || jx >= nx || jz >= nz) continue; const j = jz * nx + jx; if (prev[j] !== -2) continue; const y = N.free(n, X(j), Z(j), Y[i]); if (y === null) continue; if (Y[i] - y > 1) continue; prev[j] = i; Y[j] = y; Q.push(j); } }
       return null; };
     // everything an inn is made of, as it goes into its shape: {g, m, c, surf, th: which of its things, house: of the house itself}
-    N.parts = n => { const G = E('innShape')(n); let r; do r = G.next(); while (!r.done); return r.value.big.concat(r.value.sm); };
+    N.parts = n => { const G = E('innShape')(n); let r; do r = G.next(); while (!r.done); return r.value.big.concat(r.value.sm).map(p => Object.assign(p, { house: p.by !== undefined })); };
   });
 });
 after(async () => { if (browser) await browser.close(); });

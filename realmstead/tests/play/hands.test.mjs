@@ -25,6 +25,19 @@ const HELP = `(() => { const R = realmstead, E = __E, rd = R.renderer, W = {}, w
   W.head = () => { const H = E('HANDS'), m = H.tool; if (!m || !H.g.visible) return null; m.updateWorldMatrix(true, false); m.geometry.boundingBox || m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, v = new THREE.Vector3(0, 0, b.max.z).applyMatrix4(m.matrixWorld).project(R.camera); return [+v.x.toFixed(3), +v.y.toFixed(3)]; };
   // how near the middle of the view what you hold comes: its far end, or, of a sword, any of its blade
   W.near = t => { const H = E('HANDS'), m = H.tool, q = W.head(); if (!q) return 9; if (t !== 'sword') return Math.hypot(q[0] * 1.78, q[1]); let d = 9; const b = m.geometry.boundingBox; for (let i = 3; i <= 20; i++) { const v = new THREE.Vector3(0, 0, b.max.z * i / 20).applyMatrix4(m.matrixWorld).project(R.camera); d = Math.min(d, Math.hypot(v.x * 1.78, v.y)); } return d; };
+  // a hand against what it holds (arm 0 the right, 1 the left; \`at\`: how far out along the haft), in the frame of what is held, millimetres: how deep any of it lies
+  // in the handle, how near each finger comes to it, and the widest way round the handle (degrees) with nothing of the hand within 15 mm
+  W.fist = (j, at) => { const H = E('HANDS'), m = H.meshes[j], g = m.geometry, sk = m.skeleton, nm = E('PEOPLE').bodies.ranger_m.names, P = g.attributes.position, J = g.attributes.skinIndex.array, G = g.attributes.skinWeight.array, ix = g.index.array, V = THREE.Vector3, t = H.tool.geometry, tp = t.attributes.position, ti = t.index ? t.index.array : null, DN = 36, sup = {};
+    H.g.updateMatrixWorld(true); sk.update(); const inv = new THREE.Matrix4().copy(H.tool.matrixWorld).invert(), mm = new THREE.Matrix4(), q = new V(), dir = Array.from({ length: DN }, (_, i) => [Math.cos(i * 2 * Math.PI / DN), Math.sin(i * 2 * Math.PI / DN)]);
+    // how far the handle reaches to every side, cut across each 5 mm of its length
+    const cut = k => { if (sup[k]) return sup[k]; const c = k * 0.005 + 0.0001, s = new Float32Array(DN).fill(-9), n = ti ? ti.length : tp.count; for (let i = 0; i < n; i += 3) { const L = [0, 1, 2].map(o => { const v = ti ? ti[i + o] : i + o; return [tp.getX(v), tp.getY(v), tp.getZ(v)]; }); for (let o = 0; o < 3; o++) { const a = L[o], b = L[(o + 1) % 3]; if ((a[2] - c) * (b[2] - c) >= 0) continue; const u = (c - a[2]) / (b[2] - a[2]), x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; for (let d = 0; d < DN; d++) s[d] = Math.max(s[d], x * dir[d][0] + y * dir[d][1]); } } return sup[k] = s; };
+    const off = p => { const s = cut(Math.round(p.z / 0.005)); let f = -9; for (let d = 0; d < DN; d++) f = Math.max(f, p.x * dir[d][0] + p.y * dir[d][1] - s[d]); return f * 1000; };
+    const skin = v => { const o = new V(); for (let k = 0; k < 4; k++) { const w = G[v * 4 + k] / 255; if (w) o.addScaledVector(q.set(P.getX(v), P.getY(v), P.getZ(v)).applyMatrix4(mm.fromArray(sk.boneMatrices, J[v * 4 + k] * 16)), w); } return o.applyMatrix4(inv); }, main = v => { let b = 0; for (let k = 1; k < 4; k++) if (G[v * 4 + k] > G[v * 4 + b]) b = k; return nm[J[v * 4 + b]]; };
+    const memo = {}, pt = v => memo[v] || (memo[v] = skin(v)), r = { deep: 99, near: {}, open: 0 }, seen = new Uint8Array(72), p = new V();
+    for (let i = 0; i < ix.length; i += 3) { const T = [ix[i], ix[i + 1], ix[i + 2]], n = T.map(main); if (!n.every(w => /^(hand|index|middle|ring|pinky|thumb)/.test(w))) continue; const L = T.map(pt); for (const b of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [0.34, 0.33, 0.33]]) { p.set(0, 0, 0); for (let k = 0; k < 3; k++) p.addScaledVector(L[k], b[k]); const z = p.z - at; if (z < -0.045 || z > 0.03) continue; const d = off(p), f = n[0].split('_')[0]; r.deep = Math.min(r.deep, d); r.near[f] = Math.min(r.near[f] === undefined ? 99 : r.near[f], d); if (d < 15 && z > -0.035 && z < 0.02) seen[((Math.round(Math.atan2(p.y, p.x) / Math.PI * 36) % 72) + 72) % 72] = 1; } }
+    let run = 0; for (let i = 0; i < 144; i++) { run = seen[i % 72] ? 0 : run + 1; r.open = Math.max(r.open, Math.min(run, 72) * 5); } r.deep = +(-r.deep).toFixed(1); for (const f in r.near) r.near[f] = +r.near[f].toFixed(1); return r; };
+  // how far the wrist of an arm is bent, degrees: the way from the elbow to the wrist against the way from the wrist to the middle knuckle
+  W.wrist = j => { const A = E('HANDS').arms[j], sk = E('HANDS').meshes[j].skeleton, nm = E('PEOPLE').bodies.ranger_m.names, at = n => new THREE.Vector3().setFromMatrixPosition(sk.bones[nm.indexOf(n + (j ? '_l' : '_r'))].matrixWorld); E('HANDS').g.updateMatrixWorld(true); const e = at('lowerarm'), w = at('hand'), k = at('middle_01'); return w.clone().sub(e).angleTo(k.sub(w)) * 57.3; };
   return W; })()`;
 
 before(async () => {
@@ -44,6 +57,19 @@ test('through your own eyes you see your hand and what it holds, low on the righ
   const r = await page.evaluate(async () => { const o = {}; await __W.eyes(true); for (const t of ['hatchet', 'pickaxe', 'sword', 'shovel']) { await __W.hold(t); window.__noDraw = false; o[t] = { ...__W.mask(), head: __W.head() }; window.__noDraw = true; } return o; });
   for (const t in r) { const q = r[t]; console.log(t, J(q)); assert.ok(q.n > 0, t + ': seen: ' + J(q)); assert.ok(q.share > 0.012 && q.share < 0.17, t + ': large enough to see, small enough to see past: ' + J(q));
     assert.ok(q.x[1] > 0.45 && q.y[0] < -0.9, t + ': your arm comes in from below, on the right: ' + J(q)); assert.equal(q.mid, 0, t + ': nothing before what you aim at: ' + J(q)); }
+});
+
+// (the owner, 29 December: "When I'm holding the sword in my hand, it doesn't actually look like my hand is holding the sword": the handle ran through the
+// palm behind the thumb, and the fingers were curled round nothing beside it)
+test('your hand is closed round the handle of what it holds: nothing of it in the handle, every finger against it, all the way round', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(async () => { const o = {}; await __W.eyes(true); for (const t of ['sword', 'hatchet', 'pickaxe', 'shovel']) { await __W.hold(t); o[t] = __W.fist(0, 0); if (t === 'shovel') o['shovel, the other hand'] = __W.fist(1, 0.3); } return o; });
+  for (const t in r) { const q = r[t]; console.log(t, J(q)); assert.ok(q.deep < 3, t + ': the handle does not run through the hand: ' + J(q)); for (const f of ['index', 'middle', 'ring', 'pinky', 'hand']) assert.ok(q.near[f] < 3.5, t + ': ' + f + ' lies against the handle: ' + J(q)); assert.ok(q.open < 100, t + ': the hand goes all the way round it: ' + J(q)); }
+});
+
+test('your wrist bends no further than a wrist does: at rest, at a run, and all through a blow', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(async () => { const E = __E, H = E('HANDS'), A = H.arms[0], o = {}, at = (p, q) => { A.p.copy(p); A.q.copy(q); E('handReach')(A); return Math.round(__W.wrist(0)); }; await __W.eyes(true); await __W.hold('sword'); for (const k in H.rest) if (k !== 'hand') o['rest ' + k] = at(H.rest[k].p, H.rest[k].q); for (const k in H.fast) o['run ' + k] = at(H.fast[k].p, H.fast[k].q);
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(); for (const k in H.blow) { const K = H.blow[k], rest = H.rest[k === 'back' ? 'sword' : k] || H.rest.sword; let w = 0, when = 0; for (let t = 0; t < K[K.length - 1].t; t += 0.01) { E('handKey')(K, t, rest, p, q); const d = at(p, q); if (d > w) { w = d; when = t; } } o['blow ' + k] = w; o['at ' + k] = +when.toFixed(2); } return o; });
+  console.log(J(r)); for (const k in r) if (!k.startsWith('at ')) assert.ok(r[k] < (k.startsWith('blow') ? 65 : 40), k + ': ' + r[k] + ' degrees: ' + J(r));
 });
 
 test('with empty hands nothing is in the way, nor with the camera behind you, nor swimming, climbing, riding or building', { timeout: 300000 }, async () => {

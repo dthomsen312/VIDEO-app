@@ -1792,3 +1792,11 @@ of the code you are about to touch; add one for each new edits file.
   one that tells of time to spare while one frame in four is late is not believed any more. `base` (the size timed at the start) no longer holds the picture down. `qualMeasure`: one picture, then several on end, what each more of
   them took. Key `realmstead.qual4`. *Reports*: `ups` [larger sizes tried, undone, the wait now], `bm` (what each size timed at the start took), `pa` (one timed picture in five part by part: water, glow, air, film, gathering,
   showing).
+- **edits171** what you hold is held, and a beast stays when told (the owner, 29 December: "When I'm holding the sword in my hand, it doesn't actually look like my hand is holding the sword", "get animals to stop following you by
+  clicking E again on each one"). *The hand* (`parts/hands.js`): the frame a tool hangs in lay in the palm's flesh, so its handle came up behind the thumb and the fingers were curled round nothing 2.4 cm beside it. `HAND_GRIP` now
+  says where the middle of a handle lies from the wrist, how it is turned (slantwise over the palm) and how every joint of the fingers is bent: solved from the hand's own skin round a haft of 26 by 31 mm (each finger and the palm
+  against it, no finger through its neighbour, the thumb over them); every tool's handle is that thick within 2 mm. The left hand is its mirror. Bare hands keep their fist (`qe`; `A.grip`). `handReach`: the forearm swings toward
+  where the hand points (`A.nat`, at most `HAND_ELBOW`), so that the wrist bends little, but never so far that its elbow comes up into view. `HAND_BLOW`: the blows of hatchet, pickaxe and sword come through places a wrist can reach
+  (it was bent by up to 112 degrees, now 49). Others' hands (`pplHands`, `armClips`, the crowd's `S.hold`) still hang what they carry at the old place: not seen from more than a metre. *Beasts*: `herdActions` takes the one you look
+  at (`(1-cos)*12` and a third of its distance); one that follows you is offered 'Let the … stay' only within 60 degrees of your view, so nothing is said all the way home. `leadOff`: it stands a moment, then grazes round that place
+  (`lair`), and does not shy from you while you are near nor for 20 s after (`stayT`), unless struck. A guest asks with `{op:'lead',id,off:1}`.
