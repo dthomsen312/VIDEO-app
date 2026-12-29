@@ -188,6 +188,8 @@ ed('edits178.py')   # garden beds with real plants to steal from; a warning, the
 ed('edits179.py')   # real horses with saddle and bridle, feet on the ground, riders in the saddle, prints (horse.js, gait.js, rider.js, tracks.js, fur.js)
 ed('edits180.py')   # scanned rock, ore, clay and dripstone; no beams, crystals or tall flowers (rocks.js)
 ed('edits181.py')   # one place for each thing in a town, one line on E, panels of cards (cards.js)
+ed('edits184.py')   # homes open to their roofs: rafters, tie beams, boards or straw, roof windows (rooms.js)
+ed('edits187.py')   # one E for what you look straight at, a soft light on it, one menu on Tab (aim.js)
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)
