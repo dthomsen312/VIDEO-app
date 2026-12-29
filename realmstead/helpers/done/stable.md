@@ -1,7 +1,7 @@
 # Your own stable, and what your horses learn (edits183)
 
 Files: `parts/edits183.py`, `parts/stable.js`, `tests/play/stable.test.mjs`, `tests/online/stable.test.mjs`. In `build.py` the line `ed('edits183.py')` goes after edits181,
-and **after edits187** once that is listed: it builds with or without edits187 before it, but edits187 cannot come after it (both rewrite the line that offers a horse). Pictures beside this
+and **after edits187** once that is listed (edits184 before or after 187): it builds with or without edits187 before it, but edits187 cannot come after it (both rewrite the line that offers a horse). Pictures beside this
 file: `stable_after_day`, `_dusk`, `_night`, `_armour`, `_page`, `_eye` (there was no stable before, so there is no picture of before).
 
 ## For docs/edits.md
@@ -49,7 +49,7 @@ E held 0.45 s on nothing calls your horse: edits183 puts `HCALL.go=1` where `aim
 - Ruling: the portraits are drawn by one fixed light whatever the hour — they must compare — costs nothing.
 
 ## Checks
-Two builds, 29 December: this branch as it is, and "joined" (edits187, then edits183).
+Two builds, 29 December: this branch as it is, and "joined" (edits187, edits184, then edits183; it builds in the order 184, 187, 183 too).
 - play `stable.test.mjs`: joined 10 of 10; branch 9 of 9, the one-E check skipped (no edits187 there). On the build of before (8625) the first nine fail, as they should; the one-E check fails on a page with my lines for it taken out.
 - online `stable.test.mjs`: 4 of 4 on both.
 - shader errors: none on both; both start.
@@ -61,7 +61,7 @@ Two builds, 29 December: this branch as it is, and "joined" (edits187, then edit
 - The game's own haystack (edits177, `hayG`): in one of its kinds two straws at the very tip lie 0.2 mm apart, one over the other, facing the same way. Same colour, about a hand's breadth; I left it and leave the haystack out of my own face check.
 
 ## Still weak
-- NOT run, on your word that you run them on the joined build: creatures, pasture (play and online), built, works, grounded, cuts, level, stations, inns, climb, shops, nowait, prewarm, shaders, meter, hooves, places, content, and your new aim. Look at these first: aim (I take over your line
+- NOT run, on your word that you run them on the joined build: creatures, pasture (play and online), built, works, grounded, cuts, level, stations, inns, climb, shops, nowait, prewarm, shaders, meter, hooves, places, content, rafters, and your new aim. Look at these first: aim (I take over your line
   for the horse and add to `aimDown`), built, works, content (a new kind of building in B), stations and inns (Ride, Take, Tame are now `horseActions`; hiring as a guest goes by the host), shops (the saddler's 4 % a step stays, the horse's own speed comes on top), prewarm and shaders (three new materials, warmed in `stableWarm`).
 - Frame times were not measured.
 - The page is a line taller than a 1280 x 720 window when a price needs two rows; it scrolls.
