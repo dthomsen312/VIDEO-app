@@ -219,4 +219,17 @@ test('you stay where you have come to, though a door opens beside you there', { 
   console.log(J(r)); assert.ok(r.length >= 3 && r.every(o => o.from > 100 && o.open > 0.2), 'doors that opened: ' + J(r)); assert.deepEqual(r.filter(o => o.far > 3), [], 'carried off by a door');
 });
 
+test('whoever walks in a town is held by the same boxes, though their places are kept as plain numbers', { timeout: 600000 }, async () => {
+  // Each square of a town keeps where its boxes stand and how far each reaches as plain numbers, so that a person's push out of them reads
+  // no box out of reach. Kept wrong, a wall would let people through: so everywhere in three towns the push is the one all the boxes give.
+  const r = await page.evaluate(() => { const E = __E, R = realmstead, out = []; let k = 7; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647;
+    for (const c of [R.cities[0], ...R.cities.filter(c => c !== R.cities[0] && c.K.wallH).slice(0, 2)]) { const o = { town: c.x + ',' + c.z, at: 0, pushed: 0, wrong: 0, kept: 0, stale: 0 }, cells = new Set();
+      for (let i = 0; i < 6000; i++) { const x = c.x + (rnd() * 2 - 1) * c.R, z = c.z + (rnd() * 2 - 1) * c.R, L = E('cityColsAt')(x, z); if (!L) continue; cells.add(L); const y = R.groundAt(x, z) + (i % 3) * 1.6;
+        const who = () => ({ x, z, y, r: 0.42, kind: 'nav', standTop: -1e9, blockedBy: null, blockedWall: null, blockedGate: null }), a = who(), b = who(); for (const w of L) E('collideW')(a, w); E('cellPush27')(b, L); o.at++;
+        if (a.x !== x || a.z !== z) o.pushed++; if (a.x !== b.x || a.z !== b.z || a.standTop !== b.standTop || a.blockedWall !== b.blockedWall || a.blockedGate !== b.blockedGate) o.wrong++; }
+      for (const L of cells) { if (L.qv !== E('COLV27')) continue; o.kept++; if (L.some((w, i) => L.q[i * 3] !== w.x || L.q[i * 3 + 1] !== w.z || L.q[i * 3 + 2] !== (w.br || 3) ** 2)) o.stale++; } out.push(o); }
+    return out; });
+  console.log(J(r)); for (const o of r) { assert.ok(o.at > 1500 && o.pushed > 150 && o.kept > 100, 'places asked, pushes and squares: ' + J(o)); assert.equal(o.wrong, 0, 'pushed otherwise: ' + J(o)); assert.equal(o.stale, 0, 'squares with old numbers: ' + J(o)); }
+});
+
 test('no errors', () => { assert.deepEqual(errors, []); });

@@ -27,6 +27,9 @@ r('furniture.test.mjs', "for (const m of c.folk || []) if (m.home === h) m.home 
 r('furniture.test.mjs', "'townsfolk']) { const m = E('makeCitizen')", "'townsfolk']) { alone(); const m = E('makeCitizen')")
 r('furniture.test.mjs', "if (E('FURN').q[cv.k].includes(cv)) bad('the quilt left');",
   "if (E('FURN').q[cv.k].includes(cv)) { if (!c.folk.some(o => o.home === h && o.pose === 'sleep')) bad('the quilt left'); }")
+# the soldiers at drill are the town's folk too, made after its guards, each with a home of their own
+r('townfolk.test.mjs', "guards: Math.min(4, c.guardPosts.length), keeper", "guards: Math.min(4, c.guardPosts.length) + __E('drillers27')(c).length, keeper")
+r('townfolk.test.mjs', ": s.home === null);", ": s.home === null || !!s.m.st27);")
 # fewer and larger homes stand near
 r('doors.test.mjs', "assert.ok(r.near > 20, ", "assert.ok(r.near >= 15, ")
 r('realm.test.mjs', "assert.ok(T.homes >= 30, ", "assert.ok(T.homes >= 20, ")
