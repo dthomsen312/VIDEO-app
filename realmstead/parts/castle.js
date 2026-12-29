@@ -16,9 +16,11 @@ function castlePlan(H,style){
   const fairy=style==='fairy', big=H>=40?2:H>=30?1:0, pick=(a,b,c)=>big===2?c:big?b:a;
   const s=H/15, W=8*s+1, gw=3*s+0.6, Y0=CASW.Y0, nh=pick(2,3,4), p=(W-Y0)/nh, SL=CASW.slab, th=CASW.th;
   // the palace: as broad and as deep, and where it always stood
-  const K=Math.min(13.2*s,2*(H-th-11.2)), KZ=-H+th+1.8+K/2, Z0=KZ-K/2, Z1=KZ+K/2, X=K/2, TF=Z1+5, SF=TF+8.4, SW=Math.min(12,K/2), KH=17*s+2+Y0;
+  const K=Math.min(13.2*s,2*(H-th-11.2)), KZ=-H+th+1.8+K/2, Z0=KZ-K/2, Z1=KZ+K/2, X=K/2, TF=Z1+5, SF=TF+8.4, SW=Math.min(12,K/2);
   const to=pick(1.3,1.4,1.5), ti=pick(0.6,0.75,0.85), X1=X-to, ww=pick(3.7,5.2,7.6), Xh=X1-ww-ti, g=pick(2.3,2.6,3.2), bd=pick(3.8,4.8,6), Zb=Z0+to+bd+ti, Zf=Z1-to;
   const lv=k=>k<=0?0.12:Y0+p*(k-1), top=nh+2, RF=lv(nh+3);
+  // the great tower: so many storeys above the roof that the castle stands as high as it always did
+  const nt=pick(3,4,6), pt=pick(5,5.1,5.5), KH=RF+nt*pt;
   const Q={H,style,fairy,big,s,W,gw,Y0,nh,p,K,KZ,Z0,Z1,X,X1,Xh,ww,g,bd,Zb,Zf,TF,SF,SW,KH,to,ti,th,lv,top,RF,wing:Zf-Zb,rooms:{},doors:[],wins:[],coils:[],towers:[],blocks:[],walks:[],decks:[]};
   const R=Q.rooms;
   const room=(id,use,x0,x1,z0,z1,k,n,o)=>R[id]=Object.assign({id,use,x0,x1,z0,z1,k,n:n||1,y0:lv(k),y1:lv(k+(n||1))-SL,holes:[]},o);
@@ -77,11 +79,11 @@ function castlePlan(H,style){
     for(const q of [-1,1]){ door(a,b,q*Xh*0.55,{k,w:1.6,h:2.8}); door('back'+k,a,q*Xh*0.62,{k,w:1.4,h:2.6,leaf:false}); }
     for(const q of ['L','R']){ const ids=wing(k,q,WL[k][q]); for(const id of ids) if(id){ const A=R[id], m=(A.z0+A.z1)/2, to2=m>zc?b:a, B=R[to2]; door(id,to2,Math.min(Math.max(m,Math.max(A.z0,B.z0)+1),Math.min(A.z1,B.z1)-1),{k}); } } }
   // the open stair: from the great chamber's floor up through the ruler's floor and the roof to the top of the great tower
-  const nt=Math.max(1,Math.round((KH-RF)/5.2)), pt=(KH-RF)/nt; Q.nt=nt; Q.pt=pt; const lt=j=>RF+pt*j;   // storeys of the great tower
+  Q.nt=nt; Q.pt=pt; const lt=j=>RF+pt*j;   // storeys of the great tower
   { const wC=room('wellC','stair',-cq/2,cq/2,Zb+0.001,Zb+cq,nh+1,1,{well:true,open:true,y1:KH+3.2}); wC.levels=[]; Q.coils.push({id:'wellC',x:0,z:Zb+cq/2,hx:cq/2,hz:cq/2,sw:pick(1.4,1.6,1.95),k0:nh+1,k1:nh+3,at:Math.PI/2,turn:1,more:nt,lands:[]});
     const wl=0.4, hole={x0:-cq/2-wl,x1:cq/2+wl,z0:Zb-0.01,z1:Zb+cq+wl}; for(const k of [nh+1,nh+2]){ R['mid'+k].holes.push(hole); door('wellC','mid'+k,0,{k,ax:'z',w:pick(1.3,1.5,1.7),h:2.5,leaf:false,p0:Zb+cq,p1:Zb+cq+wl,a:'wellC',b:'mid'+k}); }
     // ---- the great tower: a room on every storey round that stair ----
-    const uses=['landing','solar','trophy','observatory'], tx=gt-gtw; for(let j=0;j<nt;j++){ const id='T'+j; room(id,j===0?'landing':j===nt-1?'observatory':uses[j]||'solar',-tx,tx,Zb+0.002,tz1-gtw,nh+3,1,{y0:lt(j),y1:lt(j+1)-SL,k:nh+3+j,tower:true}); R[id].holes.push(hole);
+    const uses=['landing','solar','trophy','study','guest'], tx=gt-gtw; for(let j=0;j<nt;j++){ const id='T'+j; room(id,j===0?'landing':j===nt-1?'observatory':uses[j]||'solar',-tx,tx,Zb+0.002,tz1-gtw,nh+3,1,{y0:lt(j),y1:lt(j+1)-SL,k:nh+3+j,tower:true}); R[id].holes.push(hole);
       door('wellC',id,0,{ax:'z',w:pick(1.3,1.5,1.7),h:2.5,leaf:false,p0:Zb+cq,p1:Zb+cq+wl,y:lt(j),k:nh+3+j,a:'wellC',b:id}); }
     place('top',KH,{x0:-gt,x1:gt,z0:tz0,z1:tz1}); doorOut('wellC','f','top',0,Zb+cq+wl,{y:KH,w:1.2,h:2.3}); Q.decks.push({id:'top',x0:-gt,x1:gt,z0:tz0,z1:tz1,y:KH});
     blk('great',-gt,gt,tz0,tz1,RF,KH); for(const side of ['l','r','f']) doorOut('T0',side,'roof',side==='f'?0:(Zb+cq+tz1-gtw)/2,side==='l'?-gt:side==='r'?gt:tz1,{w:1.3});

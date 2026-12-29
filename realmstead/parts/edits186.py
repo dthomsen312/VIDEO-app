@@ -23,7 +23,7 @@ r("  player.inKeep=null; for(const t of towers){ if(!t.rooms) continue;","  play
 r("function furnTick(dt){\n  hearthFires(dt);",rd('castle5.js')+"function furnTick(dt){\n  castleTick(dt); hearthFires(dt);")
 r("  const late=goodsTick(P);\n","  const late=goodsTick(P); casGoods(P,late);\n")
 r("N.sort(winNear); let k=0; const v=WINL.v;","N.sort(winNear); let k=casRows(); const v=WINL.v;")
-r("&&r>-0.1&&r<B.w){ float f=roomFloor(r); return vec2(1.0,","&&r>-0.1&&r<B.w){ if(uRoomC[i].w>0.0) return vec2(1.0,uRoomC[i].w*(0.95+0.3*n.y)); float f=roomFloor(r); return vec2(1.0,")
+r("&&r>-0.1&&r<B.w){ float f=roomFloor(r); return vec2(1.0,","&&r>-0.1&&r<B.w){ if(uRoomC[i].w>0.0) return vec2(uRoomC[i].z>0.5?1.02:1.0,uRoomC[i].w*(0.95+0.3*n.y)); float f=roomFloor(r); return vec2(1.0,")
 r("q[4]=player&&player.inHouse?1:0;","q[4]=player&&(player.inHouse||(player.inKeep&&player.inKeep.q))?1:0;")
 # its doors are the game's own (parts/doors.js)
 r("G=HOUSE_G-0.13; if(!D) return L;","G=HOUSE_G-0.13; if(k==='castle') return [h.W]; if(!D) return L;")
@@ -51,3 +51,7 @@ r("t.stations=kp.stations.map(s=>({kind:s.kind,","t.stations=kp.stations.map(s=>
 r("mesh(streetLampMat); inst(WIN_MAT);","mesh(streetLampMat); mesh(casMat); inst(casGlassMat); inst(WIN_MAT);")
 # the guide's words on castles
 upto("  <p>A great city's castle grows with its kingdom's rank.","stair down into the <b>dungeon</b> inside the terrace.</p>","  <p>A great city's castle grows with its kingdom's rank. Behind the gatehouse lies the <b>court</b>: stable, smithy, well and fountains. The <b>great stair</b> climbs to the <b>great hall</b>, where the ruler holds court under the galleries. Round it and over it lie the chapel, armoury, barracks, library, guest rooms and the royal <b>bedchamber</b>; below it the kitchen, the cellars, the <b>vault</b> and the <b>dungeon</b>. Every tower has its own stair, up to the <b>wall walks</b> and down again.</p>")
+# a world saved in the castle as it was: nobody wakes up in a wall
+r('  Object.assign(player,{y:P.y,hp:P.hp,food:P.food,warm:P.warm,fac:P.fac,sel:P.sel||0});\n',"  Object.assign(player,{y:P.y,hp:P.hp,food:P.food,warm:P.warm,fac:P.fac,sel:P.sel||0});\n  casSafe(player); for(const m of mobs) if(m.kind==='horse'||m.kind==='dragon') casSafe(m);\n")
+# (vRoom.x a little over one: in a castle's room without windows, where no sun comes to things and people either)
+r("+other+'>0.5?0.0:'+mine+'>0.5?uPtIn[ i ]:1.0-uPtIn[ i ];')); }","+other+'>0.5?0.0:'+mine+'>0.5?uPtIn[ i ]:1.0-uPtIn[ i ];').replace('getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );',m=>other==='vRoom.x'?m+' if(vRoom.x>1.01) directLight.color*=0.0;':m)); }")
