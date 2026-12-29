@@ -63,7 +63,7 @@ function castlePlan(H,style){
   // the chapel's upper half looks out of the gallery through open arches
   { const C=R.L1b, n=big?2:1; for(let j=0;j<n;j++) Q.wins.push({a:'L1b',b:'hall',side:'r',ax:'x',p0:C.x1,p1:-Xh,u:C.z0+(C.z1-C.z0)*(n===1?0.5:j?0.72:0.28),w:1.9,h:2.5,y:lv(2)+0.95,arch:true,open:true,lights:1}); }
   // ---- the great door, two behind the dais, and out to the terrace at the sides ----
-  const gd=pick(2.6,3,3.4); doorOut('hall','f','terrace',0,Z1,{w:gd,h:pick(4,4.4,4.8),y:lv(1),pair:true,great:true});
+  const gd=pick(2.6,3,3.4); doorOut('hall','f','terrace',0,Z1,{w:gd,h:pick(3.9,4.1,4.4),lh:pick(3.0,3.15,3.3),hm:p-0.62,y:lv(1),pair:true,great:true});
   for(const q of [-1,1]) door('back1','hall',q*(Xh-g/2),{k:1,w:1.5,h:2.8});
   for(let k=2;k<=nh;k++) for(const q of [-1,1]) door('back'+k,'hall',q*(Xh-g/2),{k,w:Math.min(1.8,g-0.4),h:2.8,leaf:false});
   { const a='L1a', b='R1'+(big?'c':'b'); doorOut(a,'l','terrace',(R[a].z0+R[a].z1)/2,-X,{w:1.3}); doorOut(b,'r','terrace',(R[b].z0+R[b].z1)/2,X,{w:1.3}); }

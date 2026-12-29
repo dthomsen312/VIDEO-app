@@ -49,6 +49,10 @@ function roundHold(e,w,dx,dz){ const R=w.rd, er=e.r||0.4, d=Math.hypot(dx,dz)||1
   const to=!R.full&&d<(R.ri+R.r)/2?R.ri-er:R.r+er; if(!R.full&&d<R.ri-er) return; e.x=w.x+dx/d*to; e.z=w.z+dz/d*to; }
 
 // ---- boxes, floors, ramps ----
+// where a leaf hangs in a tower's wall, from the tower's middle along the way out
+const casMid=(t,d)=>(Math.sqrt(t.r*t.r-d.off*d.off)+Math.sqrt(t.ri*t.ri-d.off*d.off))/2;
+// the way out of a tower through whatever stands beyond its own wall, to the room it leads to: its rectangle, how one walks it (ax, sg), where the room's wall is (at), its middle (u)
+function castlePass(Q,t,d){ const G=Q.gate, c=Math.round(Math.cos(d.dir)), s=Math.round(Math.sin(d.dir)), T=d.to==='gateway'?{x0:-G.pw,x1:G.pw,z0:G.z0,z1:G.z1}:Q.rooms[d.to]; if(!T||(Math.abs(c)+Math.abs(s))!==1) return null; const e=c>0?T.x0:c<0?T.x1:s>0?T.z0:T.z1, m=t[c?'z':'x']+(c?-c:s)*d.off, a=t[c?'x':'z']; if(e===undefined) return null; const lo=Math.min(a,e)-0.02, hi=Math.max(a,e)+0.02, q=c?{x0:lo,x1:hi,z0:m-d.w/2,z1:m+d.w/2}:{x0:m-d.w/2,x1:m+d.w/2,z0:lo,z1:hi}; return Object.assign(q,{ax:c?'x':'z',sg:c||s,at:e,u:m}); }
 function castleHold(Q){
   const boxes=[], floors=[], ramps=[], S=CASW.slab, H=Q.H, th=Q.th, R=Q.rooms, lv=Q.lv, W=Q.W, G=Q.gate, U=v=>[...new Set(v.map(x=>Math.round(x*1e4)/1e4))].sort((a,b)=>a-b);
   const box=(x0,x1,z0,z1,lo,hi,o)=>{ if(x1-x0>0.01&&z1-z0>0.01) boxes.push(Object.assign({x:(x0+x1)/2,z:(z0+z1)/2,hx:(x1-x0)/2,hz:(z1-z0)/2,lo,hi},o)); }, floor=(x0,x1,z0,z1,y)=>{ if(x1-x0>0.01&&z1-z0>0.01) floors.push({x0,x1,z0,z1,y}); };
@@ -59,7 +63,7 @@ function castleHold(Q){
     for(const r of runs) put(r.x0,r.x1,r.z0,r.z1); };
   const doorR=d=>d.ax==='x'?{x0:d.p0-0.02,x1:d.p1+0.02,z0:d.u-d.w/2,z1:d.u+d.w/2}:{x0:d.u-d.w/2,x1:d.u+d.w/2,z0:d.p0-0.02,z1:d.p1+0.02};
   // the way out of a tower through whatever stands beyond its own wall, to the room it leads to
-  const pass=(t,d)=>{ const c=Math.round(Math.cos(d.dir)), s=Math.round(Math.sin(d.dir)), T=d.to==='gateway'?{x0:-G.pw,x1:G.pw,z0:G.z0,z1:G.z1}:R[d.to]; if(!T||(Math.abs(c)+Math.abs(s))!==1) return null; const e=c>0?T.x0:c<0?T.x1:s>0?T.z0:T.z1, m=t[c?'z':'x']+(c?-c:s)*d.off, a=t[c?'x':'z']; if(e===undefined) return null; const lo=Math.min(a,e)-0.02, hi=Math.max(a,e)+0.02; return c?{x0:lo,x1:hi,z0:m-d.w/2,z1:m+d.w/2}:{x0:m-d.w/2,x1:m+d.w/2,z0:lo,z1:hi}; };
+  const pass=(t,d)=>castlePass(Q,t,d);
   const passes=[]; for(const t of Q.towers) for(const d of t.doors){ const T=R[d.to]; if(d.to!=='gateway'&&(!T||T.out)) continue; const r=pass(t,d); if(r) passes.push(Object.assign(r,{k:d.k,y:d.y,t,d})); }
   const RL=Object.values(R).filter(r=>!r.out&&!r.round), at=k=>RL.filter(r=>!r.tower&&r.k<=k&&(k<r.k+r.n||r.id==='wellC')).concat(Q.doors.filter(d=>d.k===k&&d.a.slice(0,1)!=='T'&&d.b.slice(0,1)!=='T'&&!(d.a==='wellC'&&d.b==='top')).map(doorR),passes.filter(p=>p.k===k));
   // ---- the palace, storey by storey; under it and round it the terrace is solid, but for the undercroft and the dungeon ----
@@ -89,7 +93,7 @@ function castleHold(Q){
     if(t.base>0) wall(undefined,lv(t.base)-S,{full:true});
     t.ks.forEach((k,i)=>{ const last=k===t.last, y0=lv(k), y1=last?t.h:lv(k+1), da=last?castleSpire(t,y1-y0):t.fd, ga=da-Math.min(2.5,(y1-y0)*0.52)/(y1-y0)*da; wall(k?lv(k)-S:undefined,last?t.h-0.3:y1-S,{doors:D(k)});
       const c={x:t.x,z:t.z,rot:0,hx:t.r*0.72,hz:t.r*0.72}, r0=t.ri-t.sw, fl=Object.assign({coil:2,r0,r1:t.ri,a0:t.fa,da,y0,y1,ga,gs:last?(t.ks[i-1]===undefined?2.6/(y1-y0)*da:t.gp):ga,deck:last},c); (t.fl||(t.fl={}))[k]=fl; ramps.push(fl);
-      const below=t.ks[i-1]===undefined?null:{a0:t.fa,ga:t.gp,gb:t.fd};
+      const below=t.ks[i-1]===undefined?null:{a0:t.fa,ga:t.gp,gb:t.fd}; (t.gap||(t.gap={}))[k]=below;
       ramps.push(Object.assign({coil:3,r:t.ri+0.05,y0,y1:y0,r0,r1:t.ri},c,below||{a0:0})); if(!last) t.gp=ga; else ramps.push(Object.assign({coil:3,r:t.r+0.1,y0:t.h,y1:t.h,r0,r1:t.ri},c,{a0:t.fa+ga,ga:1e-6,gb:da-ga}));
       for(const d of t.doors) if(d.k===k){ const T2=R[d.to], p=passes.find(p=>p.d===d); if(p) floor(p.x0-0.05,p.x1+0.05,p.z0,p.z1,y0); else { const m=(t.ri+t.r)/2, cx=t.x+Math.cos(d.dir)*m+Math.sin(d.dir)*d.off, cz=t.z+Math.sin(d.dir)*m-Math.cos(d.dir)*d.off; ramps.push({x:cx,z:cz,rot:-d.dir,hx:t.tw/2+0.75,hz:d.w/2+0.05,y0,y1:d.to==='court'?0.12:y0}); } } });
     boxes.push({x:t.x,z:t.z,hx:t.r*0.7,hz:t.r*0.7,lo:t.h-0.3,hi:t.h+1.35,rd:{ri:t.r-0.1,r:t.r+0.24,doors:[]},br:t.r+1.2}); }
@@ -104,17 +108,24 @@ function castleHold(Q){
   for(const d of Q.decks) if(d.id==='balcony'){ floor(d.x0,d.x1,d.z0-0.05,d.z1,d.y); box(d.x0,d.x0+0.22,d.z0,d.z1,d.y-0.3,d.y+1.05); box(d.x1-0.22,d.x1,d.z0,d.z1,d.y-0.3,d.y+1.05); box(d.x0,d.x1,d.z1-0.22,d.z1,d.y-0.3,d.y+1.05); } else if(d.id==='gate'){ floor(d.x0,d.x1,d.z0,d.z1,d.y); box(d.x0,d.x1,d.z0,d.z0+0.26,d.y-0.3,d.y+1.05); box(d.x0,d.x1,d.z1-0.5,d.z1,d.y-0.3,d.y+1.35); for(const q of [-1,1]) box(q>0?gx-0.26:-gx,q>0?gx:-gx+0.26,G.z0,wb,d.y-0.3,d.y+1.05); }
   { const e=0.5, P=(x0,x1,z0,z1,y)=>{ box(x0,x1,z0,z0+e,y-0.3,y+1.35); box(x0,x1,z1-e,z1,y-0.3,y+1.35); box(x0,x0+e,z0,z1,y-0.3,y+1.35); box(x1-e,x1,z0,z1,y-0.3,y+1.35); }; P(-Q.X,Q.X,Q.Z0,Q.Z1,Q.RF); P(Q.gt.x0,Q.gt.x1,Q.gt.z0,Q.gt.z1,Q.KH); }
   // ---- stairs ---- first the great one before the palace
-  { const L=Q.SF-Q.TF; ramps.unshift({x:0,z:Q.TF+L/2,rot:Math.PI/2,hx:L/2,hz:Q.SW/2,y0:0.12,y1:Q.Y0}); for(const q of [-1,1]){ box(q>0?Q.SW/2:-Q.SW/2-0.8,q>0?Q.SW/2+0.8:-Q.SW/2,Q.TF-0.3,Q.SF+0.6,undefined,Q.Y0+1.0); box(q>0?Q.SW/2+0.8:-H,q>0?H:-Q.SW/2-0.8,Q.TF-0.42,Q.TF,Q.Y0-0.4,Q.Y0+1.0); } }
-  for(const c of Q.coils){ const lev=[]; for(let k=c.k0;k<=c.k1;k++) lev.push(lv(k)); if(c.more) for(let j=1;j<=c.more;j++) lev.push(Q.RF+Q.pt*j); c.lev=lev; ramps.push(coilMake({coil:1,x:c.x,z:c.z,rot:0,hx:c.hx,hz:c.hz,sw:c.sw,at:c.at,turn:c.turn,land:Math.max(1.5,c.sw),lev,y0:lev[0],y1:lev[lev.length-1]})); }
+  { const L=Q.SF-Q.TF; ramps.unshift({x:0,z:Q.TF+L/2,rot:Math.PI/2,hx:L/2,hz:Q.SW/2,y0:0.12,y1:Q.Y0}); for(const q of [-1,1]){ for(const f of castleFlank(Q)) box(q>0?Q.SW/2:-Q.SW/2-0.8,q>0?Q.SW/2+0.8:-Q.SW/2,f.z0,f.z1,undefined,f.y); box(q>0?Q.SW/2+0.8:-H,q>0?H:-Q.SW/2-0.8,Q.TF-0.42,Q.TF,Q.Y0-0.4,Q.Y0+1.0); } }
+  for(const c of Q.coils){ const lev=[]; for(let k=c.k0;k<=c.k1;k++) lev.push(lv(k)); if(c.more) for(let j=1;j<=c.more;j++) lev.push(Q.RF+Q.pt*j); c.lev=lev; ramps.push(c.rp=coilMake({coil:1,x:c.x,z:c.z,rot:0,hx:c.hx,hz:c.hz,sw:c.sw,at:c.at,turn:c.turn,land:Math.max(1.5,c.sw),lev,y0:lev[0],y1:lev[lev.length-1]})); }
+  // the porch's piers, the walls' pilasters
+  { const P=castlePorchB(Q); for(const q of [-1,1]) for(const [a,b] of [[P.z1-P.p,P.z1],[Q.Z1,Q.Z1+0.35]]) box(q>0?P.w-P.p:-P.w,q>0?P.w:-P.w+P.p,a,b,Q.Y0-0.4,Q.lv(2)-0.35);
+    for(const p of castlePils(Q)){ const o=p.side==='f'?[p.u-p.w,p.u+p.w,Q.Z1,Q.Z1+p.d]:p.side==='l'?[-Q.X-p.d,-Q.X,p.u-p.w,p.u+p.w]:[Q.X,Q.X+p.d,p.u-p.w,p.u+p.w]; box(...o,Q.Y0-0.4,Q.RF-1); } }
+  if(Q.style==='concentric'){ const O=castleRingAt(Q); for(const e of O.E) for(const [p,q] of e.segs){ const m=(p+q)/2, c=Math.cos(e.dir), s=Math.sin(e.dir); boxes.push({x:e.mx-s*m,z:e.mz+c*m,hx:(q-p)/2,hz:th/2,hi:O.wo,walk:true,rot:e.rot}); } for(const t of O.T) boxes.push({x:t.x,z:t.z,hx:t.r*0.7,hz:t.r*0.7,hi:t.h,rd:{ri:0,r:t.r,doors:[],full:true},br:t.r+1.2}); }
+  if(Q.style==='water') for(const q of [-1,1]) box(q*(Q.gw+1.6)-0.26,q*(Q.gw+1.6)+0.26,H+2.4,H+10.3,-2.4,0.94);
   // the hall's galleries stand on pillars
   Q.pillars=castlePillars(Q); for(const p of Q.pillars) boxes.push({x:p.x,z:p.z,hx:p.r,hz:p.r,post:true,pr:p.r,lo:p.y0-0.3,hi:p.y1});
+  // and the hearths stand out from the walls
+  { const F=castleFit(Q); for(const id in F) for(const h of F[id].hearths){ const w=h.w/2+0.3, a=h.at, b=h.at+h.sg*h.d; h.ax==='x'?box(Math.min(a,b),Math.max(a,b),h.u-w,h.u+w,h.y-0.3,h.y+2.6):box(h.u-w,h.u+w,Math.min(a,b),Math.max(a,b),h.y-0.3,h.y+2.6); } }
   return {boxes,floors,ramps}; }
 // how far round a tower's last stair winds, from the wall walk to its top: as steep as the others
 const castleSpire=(t,rise)=>rise*1.12/(t.ri-t.sw/2);
 // the pillars of the hall's arcades, and of the vaults of the undercroft: where they stand, from what height to what
 function castlePillars(Q){ const L=[], R=Q.rooms, h=R.hall, g=h.gal, n=Math.max(3,Math.round((h.z1-h.z0-g)/(Q.big?4.6:4.1))), xs=[h.x0+g-0.08,h.x1-g+0.08], r=Q.big?0.34:0.27; Q.bays={n,z0:h.z0,z1:h.z1-g};
   for(let k=1;k<=Q.nh;k++){ const y0=Q.lv(k), y1=k<Q.nh?Q.lv(k+1)-CASW.slab:h.y1; for(let i=1;i<=n;i++){ const z=h.z0+(h.z1-g-h.z0)*i/n+(i===n?0.08:0); for(const x of xs) L.push({x,z,r,y0,y1,k,hall:true}); } const m=Q.big===2?3:Q.big?3:1; for(let i=1;i<=m;i++){ if(m%2&&i===(m+1)/2) continue; L.push({x:xs[0]+(xs[1]-xs[0])*i/(m+1),z:h.z1-g+0.08,r,y0,y1,k,hall:true}); } }
-  for(const id of ['kitchen','cellar']){ const A=R[id], nx=Math.max(1,Math.round((A.x1-A.x0)/4.4)), nz=Math.max(1,Math.round((A.z1-A.z0)/4.4)); A.vx=nx; A.vz=nz; for(let i=1;i<nx;i++) for(let j=1;j<nz;j++) L.push({x:A.x0+(A.x1-A.x0)*i/nx,z:A.z0+(A.z1-A.z0)*j/nz,r:0.33,y0:A.y0,y1:A.y1,k:0,room:id}); }
+  for(const id of ['kitchen','cellar']){ const A=R[id], B=casBays(Q,A); for(let i=1;i+1<B.x.length;i++) for(let j=1;j+1<B.z.length;j++) L.push({x:B.x[i],z:B.z[j],r:0.33,y0:A.y0,y1:A.y1,k:0,room:id}); }
   return L; }
 // ---- the places the realm's life knows by name ---- (the ruler's day, guards, prisoners, sieges, the bots: all of them read keep.*)
 // the dais: how deep it is and half its breadth
