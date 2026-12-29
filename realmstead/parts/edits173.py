@@ -1,4 +1,4 @@
-# (29 Dec) The owner's laptop (an Apple M1) drew half its play at the sixth of seven sizes, 960x541 stretched over a screen of 2880x1624, though its card has the third
+# (29 Dec) The owner's laptop (an Apple M1) drew half its play at the sixth of seven sizes, 960x541 stretched over a screen of 2880x1624, though its card has the fourth
 # (1320x744, gathered to 2240x1263) ready in 11 ms of 16.7. "I just want to see the game look more realistic": all that was made finer came out blurred there. Three faults.
 
 # 1. What made the picture smaller was not the picture: a road laid, a town's shapes sent to the card, the browser tidying up. Each gives a handful of late frames, and
@@ -42,3 +42,36 @@ r("const fxDown=qmat({t:{value:null},px:{value:new THREE.Vector2()},th:{value:0}
 r("POST.ldr=g?mk(W,H,THREE.UnsignedByteType):null; }","POST.ldr=g?mk(W,H,THREE.UnsignedByteType):null; POST.s=gatherTarget(W,H); }")
 upto("clkFi('t'); { const T=fxTAA.uniforms;","fxPass(fxTAA,POST.h1); const q=POST.h0;","clkFi('t'); { gatherPass(); const q=POST.h0;")
 r("for(const m of [fxCopy,fxAO,fxAOB,fxTAA,fxShow,","for(const m of [fxCopy,fxAO,fxAOB,fxTAA,fxSum,fxGather,fxShow,")
+
+# 4. At the fourth size the canvas was 1.4 dots to one, which the browser stretches softly over a screen of 1.8 or 2: it is the screen's own now, and larger at the smaller sizes
+# (paid for by 3)
+r("outK=[2,2,2,1.4,1.25,1.1,1][QUAL.lvl]||1; texSharp(QUAL.lvl<2?6:QUAL.lvl<3?4:2); resize();","outK=[2,2,2,2,1.5,1.25,1.1][QUAL.lvl]||1; texSharp(QUAL.lvl<2?6:QUAL.lvl<5?4:2); resize();")
+
+# 5. Stone, tiles, boards, bark, leaves, cloth and faces were read from their pictures as coarsely as the small drawn picture needs, so what thirty-two frames gathered was
+# blurred before it was gathered. They are read as finely as the canvas can show (uFine: the drawn picture's dots to the canvas's), lines and joints worked out in the shader too
+r("const TEXU={tA:{value:null},","const TEXU={uFine:{value:1},tA:{value:null},")
+r("function surfUniforms(sh){ Object.assign(sh.uniforms,{uCloud:PAINTU.cloud,","function surfUniforms(sh){ Object.assign(sh.uniforms,{uFine:TEXU.uFine,uCloud:PAINTU.cloud,")
+r("uniform sampler2DArray tA; uniform sampler2DArray tN; uniform vec3 tMean[17];","uniform float uFine; uniform sampler2DArray tA; uniform sampler2DArray tN; uniform vec3 tMean[17];")
+r("  sRough=0.9; float px=max(length(gr.xy),length(gr.zw)); bool lime=false, tile=false;","  sRough=0.9; gr*=uFine; float px=max(length(gr.xy),length(gr.zw)); bool lime=false, tile=false;")
+r("vec2 s0=dFdx(q), s1=dFdy(q), hs=vec2(h21(vec2(sd,3.0)),h21(vec2(sd,8.0)));","vec2 s0=dFdx(q)*uFine, s1=dFdy(q)*uFine, hs=vec2(h21(vec2(sd,3.0)),h21(vec2(sd,8.0)));")
+r("  float px=max(length(p0),length(p1)), L=12.0, keep=0.14,","  float px=max(length(p0),length(p1))*uFine, L=12.0, keep=0.14,")
+r("vec3 N=normalize(vClayN), p=vClayP, dx=dFdx(p), dy=dFdy(p); float dist=1.0/gl_FragCoord.w,","vec3 N=normalize(vClayN), p=vClayP, dx=dFdx(p)*uFine, dy=dFdy(p)*uFine; float dist=1.0/gl_FragCoord.w,")
+# (leaves are cut out in the shadows' picture as well, which has dots of its own: uFineL is 1 there)
+r("const LEAF_CUT=`precision highp sampler2DArray; uniform sampler2DArray tL;","const LEAF_CUT=`precision highp sampler2DArray; uniform float uFineL; uniform sampler2DArray tL;")
+r("vec2 u=vec2(vFu.x,1.0-vFu.y), a=dFdx(u), b=dFdy(u), f=u;","vec2 u=vec2(vFu.x,1.0-vFu.y), a=dFdx(u)*uFineL, b=dFdy(u)*uFineL, f=u;")
+r("m.onBeforeCompile=sh=>{ clayShader(sh); Object.assign(sh.uniforms,{uTime:windU.time,","m.onBeforeCompile=sh=>{ clayShader(sh); Object.assign(sh.uniforms,{uFineL:TEXU.uFine,uTime:windU.time,")
+r("floraDepth.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,{uTime:windU.time,","floraDepth.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,{uFineL:{value:1},uTime:windU.time,")
+r("vec4 t=texture(tL,vec3(f,k)); t.a*=rim?","vec4 t=textureGrad(tL,vec3(f,k),a*m,b*m); t.a*=rim?")
+r("vec2 lu=dFdx(vFu)*512.0, lw=dFdy(vFu)*512.0;","vec2 lu=dFdx(vFu)*512.0*uFine, lw=dFdy(vFu)*512.0*uFine;")
+r("vec3 t=texture(tB,uu).rgb, n=texture(tBn,uu).rgb*2.0-1.0;","float bi=log2(uFine); vec3 t=texture(tB,uu,bi).rgb, n=texture(tBn,uu,bi).rgb*2.0-1.0;")
+r("t=textureGrad(tA,lv,dFdx(e)*0.5,dFdy(e)*0.5).rgb;","t=textureGrad(tA,lv,dFdx(e)*0.5*uFine,dFdy(e)*0.5*uFine).rgb;")
+r("vec3 p=vClayP*S1, dx=dFdx(vClayP)*S1, dy=dFdy(vClayP)*S1,","vec3 p=vClayP*S1, dx=dFdx(vClayP)*S1*uFine, dy=dFdy(vClayP)*S1*uFine,")
+r("vec4 tc=texture(uArr,vec3(vUv,max(L,0.0)));","vec4 tc=texture(uArr,vec3(vUv,max(L,0.0)),log2(uFine));")
+r("vec4 tc=texture(uArr,vec3(vCwUv,max(vCwMark.x,0.0)));","vec4 tc=texture(uArr,vec3(vCwUv,max(vCwMark.x,0.0)),log2(uFine));")
+r("vec3 q=texture2D(uFurnN,vUv).xyz, N=normalize(vClayN);","vec3 q=texture2D(uFurnN,vUv,log2(uFine)).xyz, N=normalize(vClayN);")
+r("'vec4 t=texture(tL,vec3(vMu.x,1.0-vMu.y,12.0)); vec2 ts=vMu*512.0, q1=dFdx(ts), q2=dFdy(ts);","'vec4 t=texture(tL,vec3(vMu.x,1.0-vMu.y,12.0),log2(uFine)); vec2 ts=vMu*512.0*uFine, q1=dFdx(ts), q2=dFdy(ts);")
+r("  C.lights_fragment_begin='#ifdef CLAY\\n#define LIT(v)","  C.map_fragment=C.map_fragment.replace('texture2D( map, vUv )','\\n#ifdef CLAY\\ntexture2D( map, vUv, log2(uFine) )\\n#else\\ntexture2D( map, vUv )\\n#endif\\n');   // (edits173)\n  C.lights_fragment_begin='#ifdef CLAY\\n#define LIT(v)")
+r("  POST.W=W; POST.H=H; POST.reset=true;\n}","  POST.W=W; POST.H=H; POST.reset=true; TEXU.uFine.value=POST.gather?clamp(W/el.width,0.4,1):1;\n}")
+
+# 6. A lawn at the third and fourth size had fewer than half its tufts and stood in clumps on bare ground: three quarters of them close it, for a thirtieth more work
+r("U.uK.value=QUAL.lvl>=5?0.25:QUAL.lvl>=4?0.33:QUAL.lvl>=2?0.45:QUAL.lvl===1?0.72:1;","U.uK.value=QUAL.lvl>=5?0.25:QUAL.lvl>=4?0.45:QUAL.lvl>=1?0.72:1;")

@@ -49,7 +49,7 @@ test('with no level remembered, a machine whose full-size picture takes long sta
 
 test('a remembered level is taken as it is, unmeasured', { timeout: 300000 }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await timed(ctx);
-  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual4', '2,1'); } catch (e) { } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual5', '2,1'); } catch (e) { } });
   const page = await world(ctx);
   const r = await page.evaluate(() => ({ lvl: realmstead.QUAL.lvl, base: realmstead.QUAL.base, bench: realmstead.QUAL.bench || null }));
   assert.equal(r.lvl, 2, 'the remembered level'); assert.equal(r.base, 1, 'and the level the card was timed at');

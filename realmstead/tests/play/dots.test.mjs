@@ -119,7 +119,8 @@ test('on the coarser pictures only the tufts that show are drawn, as evenly spre
   for (const k in r) { const q = r[k]; console.log(k, J(q)); assert.ok(q.sent <= q.K + 0.01, 'no more sent than show: ' + k + J(q)); assert.ok(Math.abs(q.shown - q.K) < 0.05, 'the share asked for: ' + k + J(q)); assert.ok(q.patches > 40 && q.sd < 0.075, 'spread evenly over every four metres: ' + k + J(q)); assert.equal(q.kept, 1, 'none goes when more come: ' + k + J(q)); }
 });
 
-test('one picture in twenty is timed on the card itself, its shadows, its scene and what is laid over them apart', { timeout: 240000 }, async () => {
+// (edits173) in one span from first to last: an Apple card has the next span under way before the last is done, and three added up counted that twice
+test('one picture in twenty is timed on the card itself, whole, in one span; every fifth of them part by part', { timeout: 240000 }, async () => {
   await stand('meadow');
   // software drawing has no clock of its own, so one is put in its place: as strict as the real one (one span at a time, begun and ended in turn, read only when done), each span timed by waiting for its drawing
   const r = await page.evaluate(async () => {
@@ -129,14 +130,15 @@ test('one picture in twenty is timed on the card itself, its shadows, its scene 
       createQuery: () => { const q = { n: ++made }; live.add(q); return q; }, deleteQuery: q => { if (!live.delete(q)) bad.push('let go twice'); }, beginQuery: (t, q) => { if (t !== T || open) bad.push('begun inside another'); if (q.t0 !== undefined) bad.push('begun twice'); done(); open = q; q.t0 = performance.now(); },
       endQuery: t => { if (!open) return bad.push('ended without a beginning'); done(); open.ms = performance.now() - open.t0; open.at = ++wait; open = null; }, getQueryParameter: (q, p) => { if (p === gl.QUERY_RESULT_AVAILABLE) { q.asked = (q.asked || 0) + 1; return q.ms !== undefined && q.asked > 2; } if (!(q.ms !== undefined)) bad.push('read before it was done'); return Math.round(q.ms * 1e6); } };
     for (const k in mock) { was[k] = gl[k].bind(gl); gl[k] = mock[k]; }
-    const nb = window.__noBench; window.__noBench = false; window.__noDraw = false; C.e = undefined; C.on = false; C.seen = C.n = 0; C.f = C.live = C.cur = null; C.sh = C.ma = C.af = 0; C.pa = null; C.fn = 0; Q.lvl = 4; R.applyQuality(); let n = 0, atOnce = 0, fine = null;
-    try { for (; n < 130 && C.seen < 4; n++) { Q.slow = Q.easy = Q.clock = 0; R.renderer.shadowMap.needsUpdate = true; __pump(1, 16.7); atOnce = Math.max(atOnce, live.size); }
-      // (edits170) every fifth of them part by part: water, glow, air, film, gathering, showing
+    const nb = window.__noBench; window.__noBench = false; window.__noDraw = false; C.e = undefined; C.on = false; C.seen = C.n = 0; C.f = C.live = C.cur = null; C.pa = null; C.fn = 0; Q.lvl = 4; R.applyQuality(); let n = 0, atOnce = 0, fine = null, spans = 0;
+    try { for (; n < 130 && C.seen < 4; n++) { Q.slow = Q.easy = Q.clock = 0; R.renderer.shadowMap.needsUpdate = n % 42 < 21; __pump(1, 16.7); atOnce = Math.max(atOnce, live.size); } spans = made;
+      // (edits170) the fifth part by part: shadows, scene, water, glow, air, film, gathering, showing
       for (let k = 0; k < 40 && !C.pa; k++) { Q.slow = Q.easy = Q.clock = 0; __pump(1, 16.7); } fine = { pa: C.pa && C.pa.map(v => +v.toFixed(1)), seen: C.seen }; } finally { window.__noBench = nb; window.__noDraw = true; for (const k in mock) delete gl[k]; }
-    const o = { n, seen: C.seen, sh: +C.sh.toFixed(1), ma: +C.ma.toFixed(1), af: +C.af.toFixed(1), ms: +C.ms.toFixed(1), on: C.on, made, left: live.size, atOnce, open: !!open, bad: bad.slice(0, 4), scene: R.POST.on, fine }; C.on = false; C.e = undefined; C.live = C.f = C.cur = null; C.ms = 0; return o; });
+    const o = { n, seen: C.seen, m: C.m.map(v => +v.toFixed(1)), s: C.s.map(v => +v.toFixed(1)), ms: +C.ms.toFixed(1), on: C.on, spans, made, left: live.size, atOnce, open: !!open, bad: bad.slice(0, 4), scene: R.POST.on, fine }; C.on = false; C.e = undefined; C.live = C.f = C.cur = null; C.ms = 0; return o; });
   console.log(J(r)); assert.deepEqual(r.bad, [], 'spans begun, ended and read in their turn'); assert.ok(!r.open && r.left <= 4 && r.atOnce <= 4, 'one picture at a time, none left over: ' + J(r));
-  assert.ok(r.on && r.seen >= 4 && r.n >= 60 && r.n <= 110, 'one picture in twenty: ' + J(r)); assert.ok(r.sh > 0 && r.ma > 0 && r.af > 0, 'each part of it: ' + J(r)); assert.ok(r.ms > r.ma * 0.5, 'and a picture\'s time in all: ' + J(r));
-  assert.ok(r.fine.pa && r.fine.pa.length === 6 && r.fine.pa.every(v => v >= 0) && r.fine.pa[3] > 0 && r.fine.pa[4] > 0 && r.fine.pa[5] > 0, 'every fifth of them part by part: ' + J(r)); assert.equal(r.fine.seen, r.seen, 'which says nothing of a whole picture (it is slowed by being cut up)');
+  assert.ok(r.on && r.seen >= 4 && r.n >= 60 && r.n <= 110, 'one picture in twenty: ' + J(r)); assert.equal(r.spans, r.seen, 'in one span each: ' + J(r));
+  assert.ok(r.m.length + r.s.length === r.seen && r.m.concat(r.s).every(v => v > 0) && r.ms >= Math.min(...r.m, ...r.s) && r.ms <= Math.max(...r.m, ...r.s), 'and a picture\'s time from them: ' + J(r));
+  assert.ok(r.fine.pa && r.fine.pa.length === 8 && r.fine.pa.every(v => v >= 0) && r.fine.pa[1] > 0 && r.fine.pa[5] > 0 && r.fine.pa[6] > 0 && r.fine.pa[7] > 0, 'every fifth of them part by part: ' + J(r)); assert.equal(r.fine.seen, r.seen, 'which says nothing of a whole picture (it is slowed by being cut up)');
 });
 
 test('no errors', () => { assert.deepEqual(errors, []); });

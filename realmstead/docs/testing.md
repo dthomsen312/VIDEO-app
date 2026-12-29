@@ -237,10 +237,13 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `quality.test.mjs` (edits170: a card that slows its own clock when it has little to do, as the owner's laptop does, in the wild and in a town; one that tells no time, one that tells nonsense, one with time to spare;
   from a light place into a heavy one and back. The drawing size against made-up frames: late ones that are the game's own work leave it be, late ones that are
   the card's bring it down, a trial that brings nothing is given back, and a replay of the owner's own frames keeps it at the timed
-  size; where the card tells its own time, made up there: as sharp as it can draw, one step down within seconds when a picture grows too heavy, ever fewer tries at a size that is too much),
+  size; where the card tells its own time, made up there: as sharp as it can draw, one step down within seconds when a picture grows too heavy, ever fewer tries at a size that is too much;
+  edits173: hold-ups while a world is built and after leave the size be, from a small size it is back within a minute, a smaller one is remembered only once the next larger failed, old remembered sizes are dropped),
+  `gather.test.mjs` (the picture on a laptop's screen, 1.8 dots to a point: the canvas's dots at each size, a street at the fourth size nearly as fine as in full and no more shimmer standing, turning or walking, the two
+  passes of the gathering the same picture as the one on the very same frames at under 0.8 of the work; about four minutes),
   `startlevel.test.mjs` (the size timed behind the loading card, remembered; a picture timed as play draws it, page and card side by side), `perf.test.mjs` (the frame report's fields), `dots.test.mjs` (what a dot costs: things painted in order and near to far with the picture the same, a picture under 0.875 of the
-  time three.js's own order takes, lamps and shadow only where they matter with the picture the same, the grain's picture, grass's clear dots let go first and only the tufts that show, evenly spread, the card's clock read apart for shadows, scene and
-  what is laid over; run its fourth alone).
+  time three.js's own order takes, lamps and shadow only where they matter with the picture the same, the grain's picture, grass's clear dots let go first and only the tufts that show, evenly spread, the card's clock read whole in
+  one span, every fifth picture in its eight parts; run its fourth alone).
 - Moving the clock (`realmstead.setTime`) rolls the weather again: a test that needs clear air sets `realmstead.weather`
   as well (`smoke.test.mjs`), for rain and snow rightly lay the smoke low and thicken the haze.
 - Art arriving after a failed fetch: `node --test tests/play/art.test.mjs` (serves `public/` itself, each art file failing once).

@@ -27,7 +27,7 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `climb.js` your place in the world: points, seven steps, how people greet you. `shops.js` shops you buy, stock and grow.
 - `build.js`, `build2.js` what you build yourself, of the towns' own parts (`BUILT`, `FITS`, the kit `builtKit`); the towns' smithies and chapels too.
 - `furn.js` a home's furniture: what stands where, how it is drawn, the hearth, someone asleep. `goods.js` what shops and stalls set out, their signs and workshops. `yard.js` what stands round a town: hay, carts, fences, tents, the lists, the mill, statues. `roofs.js` roofs, eaves and their boards, door hoods, windows in roofs; how far each roof reaches past its neighbours. `crowd.js` everyone past the nearest twelve as real figures, a body in one draw. `arms.js` crowns, helms, shields, weapons, tools and how soldiers hold them (`necks.js`: collars). `hands.js` your own hands in first person. `windows.js` glass you see through, the light in others' rooms, who sees you through a window. `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
-  `flow.js` the rivers' current round the camera, for the water's ripples. `ground.glsl` what the ground looks like, near and far, `leaf.glsl` leaves,
+  `quality.js` the picture's size, chosen in play; `gather.js` the frames gathered on the canvas. `flow.js` the rivers' current round the camera, for the water's ripples. `ground.glsl` what the ground looks like, near and far, `leaf.glsl` leaves,
   `farland.js` the land past the loaded squares, out to the horizon. `surface.glsl` what walls, tiles, brick and timber look like
   close to, `wood.js`, `wood.glsl` timber laid by the piece, `fire.js` flames and sparks, `bits.js` the chips, sparks and dust a blow throws up. `clouds.glsl`, `clouds.js` the clouds,
   a map of the sky drawn a strip a frame. `air.js` the haze, `beams.js` the sun's light in the air. `nearby.js` towns' shapes made near you and let go when far, and shapes handed to the graphics
@@ -77,7 +77,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - digging, water and what grows on the ground: dry, dig, death, teach, water, flow, land, river, hill, grass, ground; online dig.
   - people and what they carry: helmets (soldiers' helms in their land's colour, what of a garrison shows), figures, arms, hands, folk, crowd, unseen, peoplegear, peoplelod, peopleshadow, instances, guards; appear, townfolk and peoplegeo alone.
   - drawing and frames: the timing-sensitive files of the area, alone, and the picture tests (folk, boot, blur, flow, reflect,
-    sharp, glthin, peoplegear, surfaces, photos, air, landlook, sky, furniture, dots, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md);
+    sharp, gather, glthin, peoplegear, surfaces, photos, air, landlook, sky, furniture, dots, ...). A thing that moves by itself needs its material marked so (edits142 in docs/edits.md);
     one that covers much and is mostly hidden needs its place in the painting order (`zo`, edits167).
   - teaching, menus, the path: teach, ladder, nowait, solo, stations; `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
