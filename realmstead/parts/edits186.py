@@ -9,7 +9,8 @@ r("  for(const w of s.cols||[]){ const b=(w.br||3)+0.2; add(w,'c',w.x-b,w.x+b,w.
 r("  if(w.gate){ const g=w.city.gates[w.gi]; if(!g||g.broken||!gateHostile(w.city,e)) return;","  if(w.rd){ roundHold(e,w,dx,dz); return; }\n  if(w.gate){ const g=w.city.gates[w.gi]; if(!g||g.broken||!gateHostile(w.city,e)) return;")
 r("  const inBox=w=>{ if(w.post) return","  const inBox=w=>{ if(w.rd){ const d=Math.hypot(x-w.x,z-w.z); return d<w.rd.r+0.15&&(w.rd.full||d>w.rd.ri-0.15); } if(w.post) return")
 # the castle of a town: from its plan, or as it was in a world of before version 23
-r("  const co=castleOf(t.city,t), cp=castleParts(co.H,t.fac?facById[t.fac].color:'#4a4744',t.tier,co.style); yield;","  const co=castleOf(t.city,t), cp=castleMade(t,co); yield;")
+r("  const co=castleOf(t.city,t), cp=castleParts(co.H,t.fac?facById[t.fac].color:'#4a4744',t.tier,co.style); yield;","  const co=castleOf(t.city,t), key=castleKey(t,co), cp=yield* castleMaking(t,co); yield;")
+r("CASTLE_PRE.set(t,{key:castleKey(t,co),cp,geo});","CASTLE_PRE.set(t,{key,cp,geo});")
 r("cp=hit?pre.cp:castleParts(co.H,t.fac?facById[t.fac].color:'#4a4744',t.tier,co.style);","cp=hit?pre.cp:castleMade(t,co);")
 # (in a few shapes, not one: the largest castle's was more than a frame may send to the card, and drawn whole wherever one looked)
 r("  const geo=yield* castleGeo(cp.parts); if(!towers.includes(t)){ geo.dispose(); return; }","  const geo=yield* castleShapes(cp); if(!towers.includes(t)){ geo.dispose(); return; }")

@@ -318,3 +318,6 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Caravans: `caravans.test.mjs` (2 checks, half a minute: 71 parties made round the world's roads, none of them on a mountain footpath or higher than the roads between towns go; no error in the page).
 `tests/init.js` also stands in for the captured mouse (`requestPointerLock`): this headless browser floods a page that really holds the pointer
 with mouse events, gigabytes of them while a check keeps the page busy (found 29 Dec: the stable's file grew to 14 GB and was killed; now 1.3).
+- The castle: `castle.test.mjs` with `castlehelp.mjs` (9 checks, about 2 minutes 20: a body flooded through the game's own collision from the gate reaches every room, tower floor, roof and wall walk of the smallest and the largest
+  castle and can come back from everywhere; two ways to most rooms and widths; the player walks it with the keys, gate to throne, up a tower and down, along the wall, to the roof and the cellars; a drawn floor under foot and room for
+  the head at every place; all doors by hand, away from you; ruler, guards, feast, prisoners, siege; place and size of all five makes, a world from before keeps its own; a save made in the old castle; only what one sees is drawn).

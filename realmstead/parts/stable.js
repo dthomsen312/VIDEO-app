@@ -311,7 +311,7 @@ function* bardPiece(S,T,o){
     for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length], x=F(a), y=F(b); if(x>=0) out.push(a); if(x===0) mark(a,tag);
       if((x>0&&y<0)||(x<0&&y>0)){ const q=(a.id<b.id?a.id+'_'+b.id:b.id+'_'+a.id)+'|'+tag; let v=cuts.get(q); if(!v){ v=bardMix(a,b,x/(x-y)); v.id=ids++; v.on=new Set([tag]); const s=a.id<T.n?ons.get(a.id):a.on; if(s) for(const t of s) if(on(b,t)) v.on.add(t); cuts.set(q,v); } out.push(v); } }
     return out; };
-  const base=(v,u)=>Math.max(o.d[0]+(o.d[1]-o.d[0])*u,v.c); S.at=new Map();
+  const base=(v,u)=>Math.max(o.h?o.h(v.p):o.d[0]+(o.d[1]-o.d[0])*u,v.c); S.at=new Map();
   const lay=(P,u,up,c,s,part,rims)=>{ if(P.length<3) return; const off=v=>base(v,u(v))+up, L=P.map(v=>{ const q=part+'#'+v.id; let i=S.at.get(q); if(i===undefined){ i=S.put(v,off(v),c,s,o); S.at.set(q,i); } return i; });
     for(let i=1;i+1<L.length;i++) S.I.push(L[0],L[i],L[i+1]);
     for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length]; for(const [tag,to] of rims) if(on(a,tag)&&on(b,tag)){ const k=S.n, e=[S.P[L[(i+1)%L.length]*3]-S.P[L[i]*3],S.P[L[(i+1)%L.length]*3+1]-S.P[L[i]*3+1],S.P[L[(i+1)%L.length]*3+2]-S.P[L[i]*3+2]], n=a.n, x=[e[1]*n[2]-e[2]*n[1],e[2]*n[0]-e[0]*n[2],e[0]*n[1]-e[1]*n[0]], l=Math.hypot(x[0],x[1],x[2]); if(l<1e-6) break; const N=x.map(v=>v/l), q=typeof to==='function'?to:()=>to; S.put(a,off(a),c,s,o,N); S.put(b,off(b),c,s,o,N); S.put(b,q(b),c,s,o,N); S.put(a,q(a),c,s,o,N); S.I.push(k,k+3,k+2,k,k+2,k+1); break; } } };
@@ -320,7 +320,22 @@ function* bardPiece(S,T,o){
     for(const [B,j] of bands){ const u=o.g?v=>clamp(o.g(v.p,v.n)/o.w-j,0,1):()=>0.5, out=o.f.map((f,i)=>['f'+i,-0.012]), step=o.g?[['g'+(j+1),v=>base(v,0)-0.003]]:[]; let R=B;
       if(o.tr) for(let i=0;i<o.f.length&&R.length>2;i++){ if(o.bare&&o.bare.includes(i)) continue; const f=(p,n)=>o.f[i](p,n)-o.tr; lay(cut(R,f,'t'+i,-1),u,o.up,o.tc,o.ts,j+'t',out.concat(o.f.map((q,m)=>['t'+m,v=>base(v,u(v))-0.002]),step)); R=cut(R,f,'t'+i,1); }
       lay(R,u,0,o.c,o.s,j+'m',out.concat(step)); } } }
-// the shapes of one kind of armour, made once for each fineness (l): 1 leather, 2 mail, 3 plate. hp: 8 and its surface, for the page's picture
+// the harness of a horse that draws a wagon (edits193), cut from its hide in the same way: a padded collar at the foot of its neck with two hames of wood and brass, a pad and a
+// girth, the traces along its sides, a strap round its rump held up by another over its back, a bridle, and the reins from its bit back to the hames
+function* harnessCut(S,hide,shell){ const A='#4b3020', B='#2f1f16', q=p=>(p[1]-1.28)*0.48+(p[2]-0.52)*0.88, side=(p,n)=>n[0]*(p[0]<0?-1:1), al=p=>-(p[1]-1.735)*0.859+(p[2]-1.13)*0.512, pp=p=>(p[1]-1.735)*0.512+(p[2]-1.13)*0.859, hd=p=>Math.min(p[2]-0.90,pp(p)+0.24), W=(f,o)=>Object.assign({f,s:0,ts:0,c:A,tc:B,d:[0.012,0.012]},o);
+  yield* bardPiece(S,shell,W([p=>q(p)+0.066,p=>0.066-q(p),p=>p[1]-0.94],{h:p=>0.010+0.046*Math.sqrt(Math.max(0,1-(q(p)/0.070)**2)),g:p=>q(p)+0.066,w:0.033,c:'#3a271c'}));
+  yield* bardPiece(S,shell,W([p=>q(p)+0.004,p=>0.030-q(p),p=>p[1]-1.02],{d:[0.066,0.066],c:'#7a5a38'}));
+  yield* bardPiece(S,shell,W([p=>q(p)-0.006,p=>0.020-q(p),p=>p[1]-1.02],{d:[0.069,0.069],c:'#a88444',s:0.3}));
+  yield* bardPiece(S,shell,W([p=>p[2]-0.005,p=>0.135-p[2],p=>p[1]-1.33],{d:[0.030,0.030],tr:0.014,up:0.003,tc:'#6d4a2e'}));
+  yield* bardPiece(S,shell,W([p=>p[2]-0.045,p=>0.095-p[2],p=>1.335-p[1]],{d:[0.010,0.010]}));
+  const ty=p=>1.045+(p[2]+0.5)*0.075; yield* bardPiece(S,shell,W([p=>p[1]-ty(p)+0.021,p=>ty(p)+0.021-p[1],p=>p[2]+0.56,p=>0.54-p[2],(p,n)=>(side(p,n)-0.25)*0.2],{d:[0.018,0.018],tr:0.006,up:0.001,tc:'#6d4a2e'}));
+  yield* bardPiece(S,shell,W([p=>p[1]-1.018,p=>1.072-p[1],p=>-0.545-p[2],(p,n)=>(side(p,n)+(p[2]<-0.68?0.9:0.1))*0.2],{d:[0.013,0.013]}));
+  yield* bardPiece(S,shell,W([p=>p[2]+0.520,p=>-0.478-p[2],p=>p[1]-1.055],{d:[0.012,0.012]}));
+  yield* bardPiece(S,shell,W([p=>0.019-Math.abs(p[0]),p=>p[1]-1.25,p=>0.02-p[2],p=>p[2]+0.72],{d:[0.014,0.014]}));
+  yield* bardPiece(S,hide,W([p=>al(p)-0.232,p=>0.258-al(p),hd],{d:[0.008,0.008]})); yield* bardPiece(S,hide,W([p=>al(p)-0.034,p=>0.058-al(p),hd],{d:[0.008,0.008]}));
+  yield* bardPiece(S,hide,W([p=>pp(p)+0.082,p=>-0.058-pp(p),p=>al(p)-0.045,p=>0.250-al(p),(p,n)=>(side(p,n)-0.2)*0.2,p=>p[2]-0.9],{d:[0.008,0.008]}));
+  const id=n=>STEED.h.names.indexOf(n), b=k=>new Map(k.filter(e=>e[0]>=0)), H=id('Head'), N2=id('Neck2'), N1=id('Neck1'), BO=id('Body'); for(const s of [-1,1]){ const L=[[s*0.062,1.735-0.27*0.859-0.07*0.512,1.13+0.27*0.512-0.07*0.859,[[H,1]]],[s*0.105,1.49,1.06,[[H,0.6],[N2,0.4]]],[s*0.150,1.475,0.86,[[N2,0.7],[N1,0.3]]],[s*0.175,1.47,0.66,[[N1,0.6],[BO,0.4]]],[s*0.165,1.475,0.47,[[BO,1]]]], R=[]; for(const [x,y,z,w] of L) for(let i=0;i<4;i++){ const a=i*1.5708+0.785, n=[Math.cos(a),Math.sin(a),0]; R.push(S.put({p:[x+n[0]*0.009,y+n[1]*0.013,z],n,m:n,w:b(w)},0,B,0,null,n)); } for(let j=0;j<4;j++) for(let i=0;i<4;i++){ const a=R[j*4+i], c=R[j*4+(i+1)%4], d=R[j*4+4+i], e=R[j*4+4+(i+1)%4]; S.I.push(a,c,d,c,e,d); } } }
+// the shapes of one kind of armour, made once for each fineness (l): 1 leather, 2 mail, 3 plate, 4 a harness. hp: 8 and its surface, for the page's picture
 function* bardCut(l,kind){ const key=l+'|'+kind, had=BARD.get(key); if(had) return had; const {hide,shell}=yield* bardHide(l), C=new THREE.Color(), S={P:[],N:[],M:[],C:[],F:[],U:[],V:[],J:[],W:[],I:[],fix:[],n:0,at:new Map(),put(v,d,c,s,o,n){ const p=v.p, w=[...v.w].sort((a,b)=>b[1]-a[1]).slice(0,4), t=w.reduce((e,x)=>e+x[1],0)||1; S.P.push(p[0]+v.n[0]*d,p[1]+v.n[1]*d,p[2]+v.n[2]*d); if(n) S.N.push(n[0],n[1],n[2]); else S.N.push(0,0,0); const f=v.m; S.M.push(f?f[0]:0,f?f[1]:0,f?f[2]:0); C.set(c); S.C.push(C.r,C.g,C.b); S.F.push(s); const a=Math.atan2(p[0],p[1]-1.12), m=s>0.35&&s<0.45; S.U.push(m?p[2]/0.0125:p[2]*30); S.V.push(m?a*0.34/0.0125:a*0.34*30); for(let i=0;i<4;i++){ S.J.push(w[i]?w[i][0]:0); S.W.push(w[i]?w[i][1]/t:0); } S.fix.push(n?1:0); return S.n++; }};
   const side=(p,n)=>n[0]*(p[0]<0?-1:1), al=p=>-(p[1]-1.735)*0.859+(p[2]-1.13)*0.512;
   // the edges of each piece: rump (behind the blanket, down over the thigh, open for the tail and between the legs), breast (from the strap down over the points of the shoulders), face (between the eyes, wide over the brow)
@@ -329,6 +344,7 @@ function* bardCut(l,kind){ const key=l+'|'+kind, had=BARD.get(key); if(had) retu
   const face=(a,b,w)=>[p=>al(p)-a,p=>b-al(p),p=>w*(1-0.16*smooth(0.10,0.19,al(p))-0.26*smooth(0.24,0.42,al(p)))-Math.abs(p[0]),p=>(p[1]-1.735)*0.512+(p[2]-1.13)*0.859+0.02];
   if(kind===1){ const L={c:'#4a2f1e',tc:'#8f6d45',s:0,ts:0,tr:0.016,up:0.003}; yield* bardPiece(S,shell,Object.assign({f:rump(1.10),g:p=>1.75-p[1]+(p[2]+0.34)*0.35,w:0.20,d:[0.012,0.024]},L)); yield* bardPiece(S,shell,Object.assign({f:chest(1.02,1.31),g:p=>1.45-p[1]+(p[2]-0.4)*0.10,w:0.16,d:[0.012,0.022]},L)); yield* bardPiece(S,hide,Object.assign({f:face(0.055,0.36,0.066),d:[0.010,0.010]},L)); }
   else if(kind===2){ const M={c:'#7b8087',tc:'#4a2f1d',s:0.4,ts:0,tr:0.026,up:0.003,d:[0.014,0.014]}; yield* bardPiece(S,shell,Object.assign({f:rump(1.00)},M)); yield* bardPiece(S,shell,Object.assign({f:chest(0.95,1.33)},M)); yield* bardPiece(S,hide,{f:face(0.050,0.40,0.070),d:[0.011,0.011],c:'#9ba1a8',tc:'#777d85',s:0.3,ts:0.3,tr:0.010,up:0.003}); }
+  else if(kind===4) yield* harnessCut(S,hide,shell);
   else { const I={c:'#989ea6',tc:'#a07d42',s:0.3,ts:0.3,tr:0.012,up:0.004}; yield* bardPiece(S,shell,Object.assign({f:rump(0.98),g:p=>1.80-p[1]+(p[2]+0.34)*0.42,w:0.155,d:[0.013,0.027]},I)); yield* bardPiece(S,shell,Object.assign({f:chest(0.93,1.34),g:p=>1.50-p[1]+(p[2]-0.4)*0.12,w:0.125,d:[0.013,0.026]},I)); yield* bardPiece(S,hide,Object.assign({f:face(0.045,0.43,0.074),d:[0.012,0.012]},I,{tr:0.009})); }
   yield;
   // smooth across each piece and lame, sharp at their rims
@@ -344,13 +360,13 @@ function bardMat(){ if(bardMt) return bardMt; bardMt=toonMat({skinning:true,vert
 // (what is drawn first in play is made ready before it, as everything is)
 function stableWarm(L,g,tex){ const sg=g.clone(), b=new THREE.Bone(); sg.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Array(12).fill(0),4)); sg.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4)); const k=new THREE.SkinnedMesh(sg,bardMat()); k.add(b); k.bind(new THREE.Skeleton([b])); L.push(k,new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex,transparent:true,depthWrite:false})),new THREE.Mesh(g,hpicMat())); }
 // each frame, for what is drawn of a horse: the armour it wears, a second skin on the same bones, near and far, at the fineness its hide has (made in what a frame has left)
-function horseDress(R,m){ const w=m.tamed&&R.steed?horseArm(m):0, B=R.beast||null; let b=R.bard; if(!w){ if(b){ b.parent&&b.parent.remove(b); R.bard=null; if(!B&&R.mesh&&R.steed) R.mesh.geometry=STEED.far[R.tk]; } return; }
+function horseDress(R,m){ const w=R.hns?R.steed?4:0:m.tamed&&R.steed?horseArm(m):0, B=R.beast||null; let b=R.bard; if(!w){ if(b){ b.parent&&b.parent.remove(b); R.bard=null; if(!B&&R.mesh&&R.steed) R.mesh.geometry=STEED.far[R.tk]; } return; }
   const near=B&&B.k==='steed', l=near?B.lvl:2, on=near?B.mesh:R.mesh, key=l+'|'+w; if(!on) return;
   if(!BARD.has('ask'+w)){ BARD.set('ask'+w,1); if(!BWARM.q) BWARM.q=beastWarmQ(); BWARM.done=false; for(const k of [1,0,2]){ const it=bardCut(k,w), run=()=>{ const t0=performance.now(); let r; do r=it.next(); while(!r.done&&performance.now()-t0<1.1); if(!r.done) BWARM.q.unshift(run); }; BWARM.q.unshift(run); } }
   const g=near?BARD.get(key)||BARD.get('1|'+w)||BARD.get('2|'+w):BARD.has(key)&&bardFar(w);   // (until its own fineness is made, a coarser one)
   if(!g){ if(!b||b.parent!==on){ if(b&&b.parent) b.parent.remove(b); R.bard=null; return; } }
   else { if(!b||b.parent!==on){ if(b&&b.parent) b.parent.remove(b); b=R.bard=new THREE.SkinnedMesh(g,bardMat()); b.bind(on.skeleton,on.bindMatrix); b.castShadow=b.receiveShadow=true; b.frustumCulled=on.frustumCulled; on.add(b); } else if(b.geometry!==g) b.geometry=g; }
-  const o=bardBrow(STEED.geo[l+(R.tk?3:0)]), h=near?o:bardBrow(STEED.far[R.tk]); if(on.geometry!==h) on.geometry=h; }
+  if(w===4) return; const o=bardBrow(STEED.geo[l+(R.tk?3:0)]), h=near?o:bardBrow(STEED.far[R.tk]); if(on.geometry!==h) on.geometry=h; }
 
 // ================= the stable's page =================
 // your boxes with the horse in each as it looks, the next box, and for the horse chosen six cards: what it can, what it would, and what that asks (parts/cards.js)

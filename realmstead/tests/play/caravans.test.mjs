@@ -30,7 +30,8 @@ before(async () => {
     C.wipe = () => { for (const m of R.mobs) if (m.kind === 'caravan' || m.traffic || m.role === 'escort') { m.dead = true; R.scene.remove(m.rig.g); } for (let i = R.mobs.length - 1; i >= 0; i--) if (R.mobs[i].dead) R.mobs.splice(i, 1); };
     C.stand = (x, z) => Object.assign(R.player, { x, z, y: R.groundAt(x, z) + 0.1, peakY: R.groundAt(x, z), vx: 0, vy: 0, vz: 0, lpx: undefined, hp: 100, food: 100, warm: 100 });
     // how far a place is from the nearest road between towns
-    C.off = (x, z) => { let b = 1e9; for (const r of E('roads')) if (!r.mtn) for (const p of r.pts) b = Math.min(b, Math.hypot(p[0] - x, p[1] - z)); return b; }; });
+    C.off = (x, z) => { let b = 1e9; if (R.cityOf(x, z, 14)) return 0; for (const r of E('roads')) if (!r.mtn) for (const p of r.pts) b = Math.min(b, Math.hypot(p[0] - x, p[1] - z)); return b; };
+    k = 0; while (E('typeof wagTrips') === 'function' && !(E('wagTrips')(50) && E('wagJobs')(50)) && k++ < 900); });
 });
 after(async () => { if (browser) await browser.close(); });
 

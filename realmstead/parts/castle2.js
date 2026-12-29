@@ -53,12 +53,14 @@ function roundHold(e,w,dx,dz){ const R=w.rd, er=e.r||0.4, d=Math.hypot(dx,dz)||1
 const casMid=(t,d)=>(Math.sqrt(t.r*t.r-d.off*d.off)+Math.sqrt(t.ri*t.ri-d.off*d.off))/2;
 // the way out of a tower through whatever stands beyond its own wall, to the room it leads to: its rectangle, how one walks it (ax, sg), where the room's wall is (at), its middle (u)
 function castlePass(Q,t,d){ const G=Q.gate, c=Math.round(Math.cos(d.dir)), s=Math.round(Math.sin(d.dir)), T=d.to==='gateway'?{x0:-G.pw,x1:G.pw,z0:G.z0,z1:G.z1}:Q.rooms[d.to]; if(!T||(Math.abs(c)+Math.abs(s))!==1) return null; const e=c>0?T.x0:c<0?T.x1:s>0?T.z0:T.z1, m=t[c?'z':'x']+(c?-c:s)*d.off, a=t[c?'x':'z']; if(e===undefined) return null; const lo=Math.min(a,e)-0.02, hi=Math.max(a,e)+0.02, q=c?{x0:lo,x1:hi,z0:m-d.w/2,z1:m+d.w/2}:{x0:m-d.w/2,x1:m+d.w/2,z0:lo,z1:hi}; return Object.assign(q,{ax:c?'x':'z',sg:c||s,at:e,u:m}); }
-function castleHold(Q){
+function castleHold(Q){ return castleRun(castleHolding(Q)); }
+function* castleHolding(Q){
   const boxes=[], floors=[], ramps=[], S=CASW.slab, H=Q.H, th=Q.th, R=Q.rooms, lv=Q.lv, W=Q.W, G=Q.gate, U=v=>[...new Set(v.map(x=>Math.round(x*1e4)/1e4))].sort((a,b)=>a-b);
   const box=(x0,x1,z0,z1,lo,hi,o)=>{ if(x1-x0>0.01&&z1-z0>0.01) boxes.push(Object.assign({x:(x0+x1)/2,z:(z0+z1)/2,hx:(x1-x0)/2,hz:(z1-z0)/2,lo,hi},o)); }, floor=(x0,x1,z0,z1,y)=>{ if(x1-x0>0.01&&z1-z0>0.01) floors.push({x0,x1,z0,z1,y}); };
   // what is left of some rectangles when others are taken out of them, in as few pieces as will do
-  const left=(rects,voids,put)=>{ const E=[...rects,...voids,...voids.flatMap(v=>v.holes||[])], X=U(E.flatMap(r=>[r.x0,r.x1])), Z=U(E.flatMap(r=>[r.z0,r.z1])), inn=(r,x,z)=>x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1, runs=[]; let open=[];
-    for(let j=0;j+1<Z.length;j++){ const z=(Z[j]+Z[j+1])/2, row=[]; let a=null; for(let i=0;i<X.length;i++){ const x=(X[i]+X[i+1])/2, on=i+1<X.length&&rects.some(r=>inn(r,x,z))&&!voids.some(v=>inn(v,x,z)&&!(v.holes&&v.holes.some(h=>inn(h,x,z)))); if(on&&a===null) a=X[i]; if(!on&&a!==null){ row.push([a,X[i]]); a=null; } }
+  const rd=x=>Math.round(x*1e4)/1e4, left=(rects,voids,put)=>{ const E=[...rects,...voids,...voids.flatMap(v=>v.holes||[])], X=U(E.flatMap(r=>[r.x0,r.x1])), Z=U(E.flatMap(r=>[r.z0,r.z1])), nx=X.length-1, ix=new Map(X.map((x,i)=>[x,i])), iz=new Map(Z.map((z,i)=>[z,i])), C=new Uint8Array(nx*Z.length), runs=[]; let open=[];
+    const at=r=>[ix.get(rd(r.x0)),ix.get(rd(r.x1)),iz.get(rd(r.z0)),iz.get(rd(r.z1))], fill=(r,v,h)=>{ const [a,b,c,d]=at(r), H=h&&h.map(at); for(let j=c;j<d;j++) for(let i=a;i<b;i++) if(!H||!H.some(q=>i>=q[0]&&i<q[1]&&j>=q[2]&&j<q[3])) C[j*nx+i]=v; }; for(const r of rects) fill(r,1); for(const v of voids) fill(v,0,v.holes);
+    for(let j=0;j+1<Z.length;j++){ const row=[]; let a=null; for(let i=0;i<X.length;i++){ const on=i<nx&&C[j*nx+i]===1; if(on&&a===null) a=X[i]; if(!on&&a!==null){ row.push([a,X[i]]); a=null; } }
       const next=[]; for(const [p,q] of row){ const o=open.find(o=>o.x0===p&&o.x1===q&&o.z1===Z[j]); if(o){ o.z1=Z[j+1]; next.push(o); } else { const n={x0:p,x1:q,z0:Z[j],z1:Z[j+1]}; runs.push(n); next.push(n); } } open=next; }
     for(const r of runs) put(r.x0,r.x1,r.z0,r.z1); };
   const doorR=d=>d.ax==='x'?{x0:d.p0-0.02,x1:d.p1+0.02,z0:d.u-d.w/2,z1:d.u+d.w/2}:{x0:d.u-d.w/2,x1:d.u+d.w/2,z0:d.p0-0.02,z1:d.p1+0.02};
@@ -69,15 +71,18 @@ function castleHold(Q){
   // ---- the palace, storey by storey; under it and round it the terrace is solid, but for the undercroft and the dungeon ----
   { const pal={x0:-Q.X,x1:Q.X,z0:Q.Z0,z1:Q.Z1}, ter={x0:-H,x1:H,z0:-H+th/2,z1:Q.TF}, B=Q.towers.find(t=>t.id==='BK'), hole={x0:-B.r,x1:B.r,z0:-H,z1:-H+B.r};
     left([ter],at(0).concat(hole),(a,b,c,d)=>box(a,b,c,d,undefined,Q.Y0-0.35));
-    for(let k=1;k<=Q.top;k++) left([pal],at(k),(a,b,c,d)=>box(a,b,c,d,lv(k)-S,k===Q.top?Q.RF-0.3:lv(k+1)-S)); }
+    for(let k=1;k<=Q.top;k++) left([pal],at(k),(a,b,c,d)=>box(a,b,c,d,lv(k)-S,k===Q.top?Q.RF-0.3:lv(k+1)-S)),yield; }
+  yield;
   // ---- the great tower and the stair heads on the roof ----
   { const g=Q.gt, big={x0:g.x0,x1:g.x1,z0:g.z0,z1:g.z1}, wl=0.4, wc=R.wellC;
     for(let j=0;j<Q.nt;j++){ const T=R['T'+j]; left([big],[T,wc].concat(Q.doors.filter(d=>d.a==='T'+j||d.b==='T'+j).map(doorR)),(a,b,c,d)=>box(a,b,c,d,T.y0-S,j===Q.nt-1?Q.KH-0.3:T.y1)); }
     left([{x0:wc.x0-wl,x1:wc.x1+wl,z0:wc.z0-wl,z1:wc.z1+wl}],[wc,doorR(Q.doors.find(d=>d.b==='top'))],(a,b,c,d)=>box(a,b,c,d,Q.KH-S,Q.KH+3.6));
     for(const q of ['wellL','wellR']){ const b=Q.blocks.find(b=>b.id===q+'T'); left([b],[R[q],doorR(Q.doors.find(d=>(d.a===q||d.b===q)&&(d.a==='roof'||d.b==='roof')))],(x0,x1,z0,z1)=>box(x0,x1,z0,z1,Q.RF-S,b.y1)); } }
+  yield;
   // ---- the gatehouse ----
   { const g={x0:G.x0,x1:G.x1,z0:G.z0,z1:G.z1}, way={x0:-G.pw,x1:G.pw,z0:G.z0-0.1,z1:G.z1+0.1};
     for(let k=0;k<=Q.nh;k++) left([g],at(k).concat(k<2?way:[]),(a,b,c,d)=>box(a,b,c,d,k?lv(k)-S:undefined,k===Q.nh?W-0.3:lv(k+1)-S)); }
+  yield;
   // ---- the curtain wall, ending in the towers' own walls; its parapet and the rail on the court's side ----
   const T=Object.fromEntries(Q.towers.map(t=>[t.id,t])), end=(t,o)=>(Math.sqrt(t.ri*t.ri-o*o)+Math.sqrt(t.r*t.r-o*o))/2, a=th/2, wa=Q.wk.a, wb=Q.wk.b, gx=Q.gw+0.35;
   const runs=[['z',-1,-H,'BL','SL',-H,0],['z',-1,-H,'SL','FL',0,H],['z',1,H,'BR','SR',-H,0],['z',1,H,'SR','FR',0,H],['x',-1,-H,'BL','BK',-H,0],['x',-1,-H,'BK','BR',0,H],['x',1,H,'FL','GL',-H,T.GL.x],['x',1,H,'GR','FR',T.GR.x,H]];
@@ -88,6 +93,7 @@ function castleHold(Q){
   for(const w of Q.walks) if(w.side!=='b2') floor(w.x0,w.x1,w.z0,w.z1,W); else floor(w.x0,w.x1,w.z0-0.05,w.z1+0.05,W);
   // where the walk is broad, behind the palace: a rail at its two ends, over the ground beside
   for(const q of [-1,1]) box(q>0?Q.X-0.3:-Q.X,q>0?Q.X:-Q.X+0.3,-wb+0.3,Q.Z0-0.02,W-0.3,W+1.0);
+  yield;
   // ---- the towers ----
   for(const t of Q.towers){ const D=k=>t.doors.filter(d=>d.k===k).map(d=>({c:Math.cos(d.dir),s:Math.sin(d.dir),off:d.off,hw:d.w/2,y:d.y})), wall=(lo,hi,o)=>boxes.push({x:t.x,z:t.z,hx:t.r*0.7,hz:t.r*0.7,lo,hi,rd:Object.assign({ri:t.ri,r:t.r,doors:[]},o,o&&o.doors?{doors:o.doors.map(d=>Object.assign(d,{dn:hi-d.y}))}:null),br:t.r+1.2});
     if(t.base>0) wall(undefined,lv(t.base)-S,{full:true});
@@ -97,6 +103,7 @@ function castleHold(Q){
       ramps.push(Object.assign({coil:3,r:t.ri+0.05,y0,y1:y0,r0,r1:t.ri},c,below||{a0:0})); if(!last) t.gp=ga; else ramps.push(Object.assign({coil:3,r:t.r+0.1,y0:t.h,y1:t.h,r0,r1:t.ri},c,{a0:t.fa+ga,ga:1e-6,gb:da-ga}));
       for(const d of t.doors) if(d.k===k){ const T2=R[d.to], p=passes.find(p=>p.d===d); if(p) floor(p.x0-0.05,p.x1+0.05,p.z0,p.z1,y0); else { const m=(t.ri+t.r)/2, cx=t.x+Math.cos(d.dir)*m+Math.sin(d.dir)*d.off, cz=t.z+Math.sin(d.dir)*m-Math.cos(d.dir)*d.off; ramps.push({x:cx,z:cz,rot:-d.dir,hx:t.tw/2+0.75,hz:d.w/2+0.05,y0,y1:d.to==='court'?0.12:y0}); } } });
     boxes.push({x:t.x,z:t.z,hx:t.r*0.7,hz:t.r*0.7,lo:t.h-0.3,hi:t.h+1.35,rd:{ri:t.r-0.1,r:t.r+0.24,doors:[]},br:t.r+1.2}); }
+  yield;
   // ---- floors ----
   floor(-H,H,Q.TF,H,0.12); floor(-G.pw-0.1,G.pw+0.1,G.z0,G.z1,0.12); left([{x0:-H,x1:H,z0:-H,z1:Q.TF}],[R.wellL,R.wellR],(a,b,c,d)=>floor(a,b,c,d,Q.Y0));
   for(const r of RL){ const gal=r.gal; if(r.well){ if(r.k===0||r.id==='wellC') floor(r.x0,r.x1,r.z0,r.z1,r.y0); continue; } left([r],r.holes,(x0,x1,z0,z1)=>floor(x0-0.05,x1+0.05,z0-0.05,z1+0.05,r.y0));
@@ -107,6 +114,7 @@ function castleHold(Q){
   const wells=['wellL','wellR','wellC'].map(k=>R[k]); left([{x0:-Q.X,x1:Q.X,z0:Q.Z0,z1:Q.Z1}],wells,(a,b,c,d)=>floor(a,b,c,d,Q.RF)); left([Q.gt],[R.wellC],(a,b,c,d)=>floor(a,b,c,d,Q.KH));
   for(const d of Q.decks) if(d.id==='balcony'){ floor(d.x0,d.x1,d.z0-0.05,d.z1,d.y); box(d.x0,d.x0+0.22,d.z0,d.z1,d.y-0.3,d.y+1.05); box(d.x1-0.22,d.x1,d.z0,d.z1,d.y-0.3,d.y+1.05); box(d.x0,d.x1,d.z1-0.22,d.z1,d.y-0.3,d.y+1.05); } else if(d.id==='gate'){ floor(d.x0,d.x1,d.z0,d.z1,d.y); box(d.x0,d.x1,d.z0,d.z0+0.26,d.y-0.3,d.y+1.05); box(d.x0,d.x1,d.z1-0.5,d.z1,d.y-0.3,d.y+1.35); for(const q of [-1,1]) box(q>0?gx-0.26:-gx,q>0?gx:-gx+0.26,G.z0,wb,d.y-0.3,d.y+1.05); }
   { const e=0.5, P=(x0,x1,z0,z1,y)=>{ box(x0,x1,z0,z0+e,y-0.3,y+1.35); box(x0,x1,z1-e,z1,y-0.3,y+1.35); box(x0,x0+e,z0,z1,y-0.3,y+1.35); box(x1-e,x1,z0,z1,y-0.3,y+1.35); }; P(-Q.X,Q.X,Q.Z0,Q.Z1,Q.RF); P(Q.gt.x0,Q.gt.x1,Q.gt.z0,Q.gt.z1,Q.KH); }
+  yield;
   // ---- stairs ---- first the great one before the palace
   { const L=Q.SF-Q.TF; ramps.unshift({x:0,z:Q.TF+L/2,rot:Math.PI/2,hx:L/2,hz:Q.SW/2,y0:0.12,y1:Q.Y0}); for(const q of [-1,1]){ for(const f of castleFlank(Q)) box(q>0?Q.SW/2:-Q.SW/2-0.8,q>0?Q.SW/2+0.8:-Q.SW/2,f.z0,f.z1,undefined,f.y); box(q>0?Q.SW/2+0.8:-H,q>0?H:-Q.SW/2-0.8,Q.TF-0.42,Q.TF,Q.Y0-0.4,Q.Y0+1.0); } }
   for(const c of Q.coils){ const lev=[]; for(let k=c.k0;k<=c.k1;k++) lev.push(lv(k)); if(c.more) for(let j=1;j<=c.more;j++) lev.push(Q.RF+Q.pt*j); c.lev=lev; ramps.push(c.rp=coilMake({coil:1,x:c.x,z:c.z,rot:0,hx:c.hx,hz:c.hz,sw:c.sw,at:c.at,turn:c.turn,land:Math.max(1.5,c.sw),lev,y0:lev[0],y1:lev[lev.length-1]})); }
@@ -115,11 +123,14 @@ function castleHold(Q){
     for(const p of castlePils(Q)){ const o=p.side==='f'?[p.u-p.w,p.u+p.w,Q.Z1,Q.Z1+p.d]:p.side==='l'?[-Q.X-p.d,-Q.X,p.u-p.w,p.u+p.w]:[Q.X,Q.X+p.d,p.u-p.w,p.u+p.w]; box(...o,Q.Y0-0.4,Q.RF-1); } }
   if(Q.style==='concentric'){ const O=castleRingAt(Q); for(const e of O.E) for(const [p,q] of e.segs){ const m=(p+q)/2, c=Math.cos(e.dir), s=Math.sin(e.dir); boxes.push({x:e.mx-s*m,z:e.mz+c*m,hx:(q-p)/2,hz:th/2,hi:O.wo,walk:true,rot:e.rot}); } for(const t of O.T) boxes.push({x:t.x,z:t.z,hx:t.r*0.7,hz:t.r*0.7,hi:t.h,rd:{ri:0,r:t.r,doors:[],full:true},br:t.r+1.2}); }
   if(Q.style==='water') for(const q of [-1,1]) box(q*(Q.gw+1.6)-0.26,q*(Q.gw+1.6)+0.26,H+2.4,H+10.3,-2.4,0.94);
+  yield;
   // the hall's galleries stand on pillars
   Q.pillars=castlePillars(Q); for(const p of Q.pillars) boxes.push({x:p.x,z:p.z,hx:p.r,hz:p.r,post:true,pr:p.r,lo:p.y0-0.3,hi:p.y1});
   // and the hearths stand out from the walls
   { const F=castleFit(Q); for(const id in F) for(const h of F[id].hearths){ const w=h.w/2+0.3, a=h.at, b=h.at+h.sg*h.d; h.ax==='x'?box(Math.min(a,b),Math.max(a,b),h.u-w,h.u+w,h.y-0.3,h.y+2.6):box(h.u-w,h.u+w,Math.min(a,b),Math.max(a,b),h.y-0.3,h.y+2.6); } }
+  yield;
   // furniture: what stands along the walls square to them, tables, casks and stools round
+  yield* castleLaying(Q);
   { const L=castleLay(Q); for(const id in L) for(const p of L[id]){ if(p.no||p.h<0.3) continue; const o={lo:p.y-0.1,hi:p.y+p.h}, sq=Math.abs(Math.sin(p.ry*2))<0.02; if(p.k==='round'||p.k==='stool'||p.k==='barrel'||p.k==='vat'||(!sq&&p.k==='chair')){ const q=p.w/2-0.02; boxes.push(Object.assign({x:p.x,z:p.z,hx:q,hz:q,post:true,pr:q},o)); } else if(sq){ const c=Math.abs(Math.sin(p.ry))>0.5; boxes.push(Object.assign({x:p.x,z:p.z,hx:(c?p.d:p.w)/2,hz:(c?p.w:p.d)/2},o)); } else boxes.push(Object.assign({x:p.x,z:p.z,hx:p.w/2,hz:p.d/2,rot:p.ry},o)); } }
   for(const b of castleYard(Q).boxes) boxes.push(b);
   return {boxes,floors,ramps}; }
@@ -150,8 +161,11 @@ function castleRoomAt(Q,x,y,z,e){ let best=null; for(const r of Q.list||(Q.list=
 // the room one stands in, as the rest of the game knows a keep's room (its middle, half its size, how high its ceiling is)
 const castleIn=(t,q)=>q._in&&q._in.t===t?q._in:(q._in={t,q,x:t.x+(q.x0+q.x1)/2,z:t.z+(q.z0+q.z1)/2,hx:(q.x1-q.x0)/2,hz:(q.z1-q.z0)/2,y:t.y,lv:[[1e9,q.y1-0.2]],close:2.6});
 // the castle of a town, from its plan (or as it was, in a world of before version 23)
-function castleMade(t,co){ const fc=t.fac?facById[t.fac].color:'#4a4744'; if(!(t.city&&t.city.v23)) return castleParts(co.H,fc,t.tier,co.style); const Q=castlePlan(co.H,co.style), hold=castleHold(Q), keep=castleKeep(Q,hold);
-  const sets=castleSets(Q,fc); sets.push(castleCourt(Q,fc,t));
+// (in steps, so that a castle grown in play is worked out a little a frame: towerPrep)
+const castleRun=G=>{ let r; do r=G.next(); while(!r.done); return r.value; };
+function castleMade(t,co){ return castleRun(castleMaking(t,co)); }
+function* castleMaking(t,co){ const fc=t.fac?facById[t.fac].color:'#4a4744'; if(!(t.city&&t.city.v23)) return castleParts(co.H,fc,t.tier,co.style); const Q=castlePlan(co.H,co.style); yield; const hold=yield* castleHolding(Q); yield; const keep=castleKeep(Q,hold); yield;
+  const sets=yield* castleSetting(Q,fc); yield; sets.push(castleCourt(Q,fc,t)); yield;
   return {plan:Q,parts:sets.flat(),sets,top:Q.KH+4.0,boxes:hold.boxes,flags:castleFlags(Q),keep}; }
 // its shapes, each a mesh of its own: the last of a new castle is what stands in its court, drawn while one can see it (casYardLook)
 function* castleShapes(cp){ const G=[]; G.dispose=()=>{ for(const g of G) g.dispose(); }; for(const P of cp.sets||[cp.parts]) G.push(yield* castleGeo(P)); return G; }

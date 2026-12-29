@@ -5,6 +5,8 @@
 const CASB={long:[2.6,0.84,0.78],form:[2.4,0.3,0.46],case:[1.55,0.4,2.55],rack:[1.7,0.36,2.15],vat:[1.6,1.6,1.35],altar:[2.3,0.86,1.02],pew:[1.72,0.6,1.0],tub:[1.75,0.98,0.66],map:[3.0,1.7,0.82],winch:[2.7,1.0,1.5],straw:[1.0,1.9,0.16],plank:[0.85,1.95,0.42],butt:[1.25,1.35,1.42],tap:[2.4,0.06,2.6],banner:[1.15,0.06,3.4],stand:[0.9,0.9,1.05]};
 const CASS={round:[1.1,0.78,1.1],press:[1.34,2.0,0.63],settle:[1.5,0.86,0.5],shelves:[1.3,1.95,0.42],bed:[1.111,0.9,1.95],gbed:[1.62,1.5,2.1],desk:[1.3,0.8,0.74],drawers:[0.98,0.98,0.48],chair:[0.59,1.06,0.62],stool:[0.46,0.47,0.48],barrel:[0.74,0.85,0.74],crate:[0.62,0.55,1.05],chest:[0.98,0.44,0.52],table:[1.8,0.77,0.8],throne:[0.86,2.72,0.82]};
 const casDice=(id,n)=>{ const v=Math.sin((strHash(id)%997)*12.9898+n*78.233)*43758.5453; return v-Math.floor(v); };
+// (the same a few rooms at a time, for a castle that grows in play)
+function* castleLaying(Q){ if(Q.lay) return; const L={}, F=castleFit(Q); let n=0; yield; for(const id in Q.rooms){ const r=Q.rooms[id]; if(!r.out) L[id]=casFill(Q,r,F[id]||{hearths:[],lamps:[]}); if((++n%6)===0) yield; } Q.lay=L; yield; }
 function castleLay(Q){ if(Q.lay) return Q.lay; const L=Q.lay={}, F=castleFit(Q); for(const id in Q.rooms){ const r=Q.rooms[id]; if(!r.out) L[id]=casFill(Q,r,F[id]||{hearths:[],lamps:[]}); } return L; }
 function casFill(Q,r,f){ const P=[], O=[], y=r.y0, u=casUse(r), cx=(r.x0+r.x1)/2, cz=(r.z0+r.z1)/2, lx=r.x1-r.x0, lz=r.z1-r.z0, V=n=>casDice(r.id,n), S=r.round?[]:castleSides(Q,r).filter(s=>s.k.length===1), rail=u.d?0.13:0.075, big=Q.big;
   const hit=(x,z,hx,hz)=>O.some(o=>x+hx>o[0]-o[2]&&x-hx<o[0]+o[2]&&z+hz>o[1]-o[3]&&z-hz<o[1]+o[3])||x-hx<r.x0+0.02||x+hx>r.x1-0.02||z-hz<r.z0+0.02||z+hz>r.z1-0.02;
