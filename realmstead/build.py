@@ -200,6 +200,7 @@ ed('edits188.py')   # larger homes, long houses, the land inside the walls put t
 ed('edits189.py')   # the castle's second step: rooms given a use, the vault in steps, trophies, rare finds in the world
 ed('edits194.py')   # rare finds on treasure wagons, lanterns on wagons, people jog without sliding
 ed('edits195.py')   # the market square made real: notice board, trading post, bank, stable stand, stalls
+ed('edits196.py')   # the market hall made real: posts, trusses, flagstones, lanterns; its stands are shops
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)

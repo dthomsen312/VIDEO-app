@@ -97,7 +97,8 @@ const SQ={
   girth:()=>yIron('sqgirth',S=>{ for(const s of [-1,1]){ const z=-0.27+s*0.205; S.stick([-0.09,1.0,z],[-0.085,0.62,z],0.032,0.005,3+s); S.stick([-0.12,0.61,z],[-0.05,0.61,z],0.012,0.012,5); S.stick([-0.12,0.5,z],[-0.05,0.5,z],0.05,0.012,6); for(const e of [-0.12,-0.05]) S.stick([e,0.5,z],[e,0.61,z],0.01,0.01,7); } }),
 
   // ---- a market stall ----
-  pads:()=>yWall('stpads',W=>{ for(const x of [-1,1]) for(const z of [-0.5,0.5]){ W.box(x-0.105,x+0.105,-0.1,0.06,z-0.105,z+0.105,'tb'); const c=[[-1,1],[1,1],[1,-1],[-1,-1]]; for(let i=0;i<4;i++){ const a=c[i], b=c[(i+1)%4], P=(q,r,y)=>[x+q[0]*r,y,z+q[1]*r]; W.face([P(a,0.105,0.06),P(b,0.105,0.06),P(b,0.078,0.082),P(a,0.078,0.082)],[(a[0]+b[0])*0.33,0.75,(a[1]+b[1])*0.33]); } W.face([[x-0.078,0.082,z+0.078],[x+0.078,0.082,z+0.078],[x+0.078,0.082,z-0.078],[x-0.078,0.082,z-0.078]],[0,1,0]); } }),
+  // (in: on a hall's flagstones they stand, out of doors they are let into the ground)
+  pads:inn=>yWall('stpads'+(inn?'i':''),W=>{ for(const x of [-1,1]) for(const z of [-0.5,0.5]){ W.box(x-0.105,x+0.105,inn?0.0005:-0.1,0.06,z-0.105,z+0.105,'tb'); const c=[[-1,1],[1,1],[1,-1],[-1,-1]]; for(let i=0;i<4;i++){ const a=c[i], b=c[(i+1)%4], P=(q,r,y)=>[x+q[0]*r,y,z+q[1]*r]; W.face([P(a,0.105,0.06),P(b,0.105,0.06),P(b,0.078,0.082),P(a,0.078,0.082)],[(a[0]+b[0])*0.33,0.75,(a[1]+b[1])*0.33]); } W.face([[x-0.078,0.082,z+0.078],[x+0.078,0.082,z+0.078],[x+0.078,0.082,z-0.078],[x-0.078,0.082,z-0.078]],[0,1,0]); } }),
   stall:()=>yWood('ststall',S=>{ for(const s of [-1,1]){ S.stick([s,0.08,0.5],[s,2.06,0.5],0.095,0.095,3+s,'a'); S.stick([s,0.08,-0.5],[s,2.33,-0.5],0.095,0.095,7+s,'a'); S.stick([s,2.385,-0.6],[s,2.075,0.69],0.07,0.07,11+s); S.stick([s*0.98,1.734,0.5],[s*0.72,2.0,0.5],0.04,0.05,15+s,'a'); S.stick([s*0.98,2.016,-0.5],[s*0.72,2.27,-0.5],0.04,0.05,17+s,'a'); }
     S.stick([-1.04,2.05,0.5],[1.04,2.05,0.5],0.05,0.05,19); S.stick([-0.9535,2.3,-0.5],[0.9535,2.3,-0.5],0.05,0.06,21,'az');
     for(let i=0;i<10;i++) S.stick([-0.864+i*0.192,0.05,0.533],[-0.864+i*0.192,0.86,0.533],0.186,0.026,30+i*3,'z'); for(const s of [-1,1]) for(let i=0;i<2;i++) S.stick([s*0.975,0.05,0.105+i*0.21],[s*0.975,0.86,0.105+i*0.21],0.026,0.2,60+i*3+s,'z'); S.stick([-0.963,0.36,0.24],[0.963,0.36,0.24],0.44,0.028,66);
@@ -164,8 +165,8 @@ function buildTownProps(c){
 // sags over it, its apron with the realm's hem, the rail its goods hang from
 function stallLegs(ft){ const n=Math.ceil(ft*10-1e-6), d=n/10; return yWood('stlegs'+n,S=>{ for(const x of [-1,1]) for(const z of [-0.5,0.5]) S.stick([x,-d,z],[x,0.08,z],0.095,0.095,(z>0?3:7)+x,'az'); for(let i=0;i<10;i++) S.stick([-0.864+i*0.192,-d,0.533],[-0.864+i*0.192,0.05,0.533],0.186,0.026,30+i*3,'az'); for(const x of [-1,1]) for(let i=0;i<2;i++) S.stick([x*0.975,-d,0.105+i*0.21],[x*0.975,0.05,0.105+i*0.21],0.026,0.2,60+i*3+x,'az'); }); }
 function stallParts(s,B,put){ const ac=sqDye(s.fc||s.col), ft=s.foot||0, p0=PSURF, p=(g,c,sf)=>{ PSURF=sf; put(B,g,0,0,0,0,1,1,1,c); };
-  p(SQ.stall(),SQC.oak,2); if(ft>0) p(stallLegs(ft),SQC.oak,2); else p(SQ.pads(),SQC.stone,STONE_S);
+  p(SQ.stall(),SQC.oak,2); if(ft>0) p(stallLegs(ft),SQC.oak,2); else p(SQ.pads(!!s.hall),SQC.stone,STONE_S);
   for(const o of [0,1]){ const c=o?ac:YC.linen; p(SQ.awning(o),c,CLOTH_S); p(SQ.flap(o),c,CLOTH_S); } p(SQ.apron(),YC.linen,CLOTH_S); p(SQ.apronHem(),ac,CLOTH_S); PSURF=p0;
   goodsBits(stallSet(s),B,put); }
 // their shapes made behind the loading card
-function squareWarm(){ for(const kind of ['board','market','bank','coach']) squareParts({kind,x:0,y:0,z:0,face:0},'#777777'); SQ.stall(); SQ.pads(); SQ.apron(); SQ.apronHem(); for(const o of [0,1]){ SQ.awning(o); SQ.flap(o); } }
+function squareWarm(){ for(const kind of ['board','market','bank','coach']) squareParts({kind,x:0,y:0,z:0,face:0},'#777777'); SQ.stall(); SQ.pads(); SQ.pads(true); SQ.apron(); SQ.apronHem(); for(const o of [0,1]){ SQ.awning(o); SQ.flap(o); } }

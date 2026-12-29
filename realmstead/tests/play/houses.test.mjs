@@ -284,9 +284,9 @@ test('a market hall\'s ridge lantern is louvred under a roof with a finial, and 
       const T = []; R.scene.updateMatrixWorld(true); R.scene.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.hid) T.push(o); });
       const hit = (o, dir) => { ray.set(o, dir); ray.far = 6; const q = ray.intersectObjects(T, false)[0]; if (!q) return null; const C = q.object.geometry.attributes.color;
         const c3 = C ? [C.getX(q.face.a), C.getY(q.face.a), C.getZ(q.face.a)] : [1, 1, 1]; return { y: q.point.y - h.y, lum: Math.max(...c3) }; };
-      const y0 = 4.2 + 3.4;   // the ridge, over the hall's floor
+      const y0 = __E('hallRidge')(h);   // the ridge, over the hall's floor (edits196: worked out from its roof)
       // from the side at the lantern's middle: dark within, between light slats
-      const seq = []; for (let yy = y0 + 0.3; yy <= y0 + 0.96; yy += 0.03) { const [ox, oz] = W(0, 3); const m = hit(new THREE.Vector3(ox, h.y + yy, oz), new THREE.Vector3(-sn, 0, -cs)); seq.push(m ? (m.lum < 0.3 ? 'd' : m.lum > 0.6 ? 'l' : 'm') : '-'); }
+      const seq = []; for (let yy = y0 + 0.4; yy <= y0 + 1.06; yy += 0.03) { const [ox, oz] = W(0, 3); const m = hit(new THREE.Vector3(ox, h.y + yy, oz), new THREE.Vector3(-sn, 0, -cs)); seq.push(m ? (m.lum < 0.3 ? 'd' : m.lum > 0.6 ? 'l' : 'm') : '-'); }
       const s = seq.join(''), flips = (s.match(/dl|ld/g) || []).length;
       // from above at its middle: a finial standing over the roof's point
       const [tx, tz] = W(0, 0), top = hit(new THREE.Vector3(tx, h.y + y0 + 5, tz), new THREE.Vector3(0, -1, 0));
@@ -294,20 +294,20 @@ test('a market hall\'s ridge lantern is louvred under a roof with a finial, and 
       let lamp = null; const glow = c.mesh && c.mesh.children.find(o => o.isMesh && o.material && o.material.type === 'MeshBasicMaterial');
       if (glow) { glow.updateMatrixWorld(true); const pa = glow.geometry.attributes.position; let n = 0, sx = 0, sz = 0, ty = -1e9;
         for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(glow.matrixWorld); const dx = v.x - h.x, dz = v.z - h.z, lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, ly = v.y - h.y;
-          if (Math.abs(lx) < h.w / 2 - 0.5 && Math.abs(lz) < h.d / 2 - 0.5 && ly > 1.8 && ly < 3.6) { n++; sx += lx; sz += lz; ty = Math.max(ty, ly); } }
+          if (Math.abs(lx) < h.w / 2 - 0.5 && Math.abs(lz) < h.d / 2 - 0.5 && ly > 1.8 && ly < 3.6 && !(n && Math.hypot(lx - sx / n, lz - sz / n) > 0.5)) { n++; sx += lx; sz += lz; ty = Math.max(ty, ly); } }
         if (n) lamp = { lx: +(sx / n).toFixed(2), lz: +(sz / n).toFixed(2), top: +ty.toFixed(2) }; }
       let hung = null; if (lamp) { const [ax, az] = W(lamp.lx, lamp.lz); const m = hit(new THREE.Vector3(ax, h.y + lamp.top + 0.3, az), new THREE.Vector3(0, 1, 0)); hung = m && +m.y.toFixed(2); }
       // (edits164) the finial stands on the roof's point: neither over it in the air nor sunk in it (the hall's own parts, before they are gathered)
-      let tip = -1e9, ball = null, rod = null; { const K = __E('CGEO'), put = (B, g, x, y, z, ry, sx, sy, sz, col) => { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, lo = y + b.min.y * sy, hi = y + b.max.y * sy; if (Math.abs(x) < 0.01 && Math.abs(z) < 0.01 && y > y0) { if (g === K.cone4) tip = Math.max(tip, hi); else if (g === K.ball) ball = [lo, hi]; else if (sx < 0.05) rod = [lo, hi]; } return {}; };
+      let tip = -1e9, ball = null, rod = null; { const K = __E('CGEO'), put = (B, g, x, y, z, ry, sx, sy, sz, col) => { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, lo = y + b.min.y * sy, hi = y + b.max.y * sy; if (Math.abs(x) < 0.01 && Math.abs(z) < 0.01 && y > y0 - 0.01) { if (g === __E('HALLG').cap()) tip = Math.max(tip, hi); else if (g === K.ball) ball = [lo, hi]; else if (g === __E('HALLG').vane()) rod = [lo, hi]; } return {}; };
         __E('marketHallParts')(h, null, put, '#aa3333'); }
       const fin = ball && rod ? [+(ball[0] - tip).toFixed(2), +(rod[0] - ball[1]).toFixed(2), +(rod[1] - tip).toFixed(2)] : null;
-      out.push({ at: [Math.round(h.x), Math.round(h.z)], s, flips, top: top && +top.y.toFixed(2), fin, lamp, hung });
+      out.push({ at: [Math.round(h.x), Math.round(h.z)], s, flips, top: top && +(top.y - y0).toFixed(2), fin, lamp, hung });
     }
     return out; });
   console.log('# market halls', JSON.stringify(r).slice(0, 3000));
   assert.ok(r.length >= 1, 'a market hall to look at');
   assert.deepEqual(r.filter(o => o.flips < 3), [], 'market halls whose ridge lantern is not louvred, dark within between light slats');
-  assert.deepEqual(r.filter(o => !(o.top > 7.6 + 1.5)), [], 'market halls whose ridge lantern has no roof');
+  assert.deepEqual(r.filter(o => !(o.top > 1.5)), [], 'market halls whose ridge lantern has no roof');
   assert.deepEqual(r.filter(o => !(o.fin && o.fin[0] < 0.005 && o.fin[0] > -0.1 && o.fin[1] < 0.005 && o.fin[2] > 0.3)), [], 'market halls whose ridge lantern has no finial standing on its roof (gap under the ball, gap under the rod, height over the roof)');
   assert.deepEqual(r.filter(o => !o.lamp || !(o.hung > 3.9 && o.hung < 4.4)), [], 'market halls with no lit lantern hung from a beam');
 });

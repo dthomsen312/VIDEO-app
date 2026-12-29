@@ -8164,7 +8164,7 @@ function* cityLayoutGen(c){
   } }
   llap("nodes"); if(c.court&&c.southIn!==undefined){ const k=N.length; N.push({x:c.court.x,z:c.court.z,adj:[[c.southIn,4.5]]}); N[c.southIn].adj.push([k,4.5]); }
   if(c.l27) net27(c);
-  riverFit(c,col); yield* towersFit(c,col);   // (edits165, 164)
+  hallStands(c); riverFit(c,col); yield* towersFit(c,col);   // (edits165, 164)
 }
 // ---- city meshes: every house, stall and wall of a city merged into one ----
 // houses are hollow: walls, a doorway and a furnished room; the roof and upper floor lift away while you are inside
@@ -8859,7 +8859,7 @@ function goodsTick(P){
     for(const p of L){ if(p.off) continue; const m=furnM(fr,p), ax=m[12]-P.x, ay=m[13]-P.y, az=m[14]-P.z, q=ax*ax+ay*ay+az*az; if(q>p.fr||ax*f.x+ay*f.y+az*f.z<-0.4) continue; furnTint(o,p); (q<196&&!p.sm&&!FURN_LOW.has(p.k)?F.q[p.k]:late).push(p); } };
   const all=g=>{ for(const h of g.houses) if(h.shop){ const lx=shopX(h), lz=h.d/2+0.33, c=Math.cos(h.ry), n=Math.sin(h.ry); see(h,h.x+lx*c+lz*n,h.y+1.4,h.z-lx*n+lz*c,boardSet); }
     for(const h of g.houses) if(h.kind==='smithy'||h.kind==='chapel') see(h,h.x,h.y+1.2,h.z,h.kind==='smithy'?smithSet:chapelSet);   // (edits163)
-    for(const s of g.stalls) if(s.kind) see(s,s.x,s.y+1.4,s.z,stallSet); if(g.townMesh) for(const s of townSpots(g)) if(s.kind!=='board'&&s.kind!=='guild') see(s,s.x,s.y+1.2,s.z,squareSet);
+    g.stalls.forEach((s,i)=>{ if(s.kind) see(s,s.x,s.y+1.4,s.z,stallSet); if(s.hall) see(backOf(s,i),s.x,s.y+0.6,s.z,hallBack); }); if(g.townMesh) for(const s of townSpots(g)) if(s.kind!=='board'&&s.kind!=='guild') see(s,s.x,s.y+1.2,s.z,squareSet);
     if(g.outsk) for(const o of g.outsk) if(o.t==='sacks') see(o,o.x,P.y-1.5,o.z,sackSet); if(g.well&&g.well.y!==undefined) see(g.well,g.well.x,g.well.y+0.9,g.well.z,wellSet); if(g.bwell) see(g.bwell,g.bwell.x,g.bwell.y+0.9,g.bwell.z,wellSet);
     if(g.outsk) for(const o of g.outsk) if(o.t==='barrels') see(o,o.x,P.y-1.5,o.z,tunSet); for(const h of g.houses) if(h.wing){ const o=wingTun(h); see(o,o.x,o.y+0.4,o.z,tunSet); } };
   if(g) all(g); for(const s of S0) if(Math.abs(s.x-P.x)<72&&Math.abs(s.z-P.z)<72) all(s.mini);
@@ -9308,7 +9308,7 @@ function hallStalls(h){ const S=[], n=Math.max(2,Math.floor((h.w-3)/3.2)); for(l
 // main: only the pieces every home has (what a craft or an extra piece is fitted round)
 const standsOn=b=>b[5]!==undefined&&Math.min(b[2],b[3])>=0.2&&[0.13,3,5.8,8.6].some(f=>b[5]-f>0.3&&b[5]-f<1.3&&(b[4]===undefined?f<1:b[4]>f-0.6&&b[4]<f+0.3))||undefined;
 function houseWalls(h,main){
-  if(h.kind==='markethall'){ const out=hallPosts(h).map(([x,z])=>[x,z,0.2,0.2]); for(const [x,z] of hallStalls(h)) out.push([x,z,0.95,0.42,undefined,1.0]); return out; }
+  if(h.kind==='markethall'){ const out=hallPosts(h).map(([x,z])=>[x,z,0.2,0.2]); for(const [x,z] of hallStalls(h)) out.push([x,z,0.95,0.42,undefined,1.0],[x,z+(z<0?-0.7:0.7),1.02,0.44,undefined,1.0,1]); return out; }
   if(h.kind==='guild'){ const w=h.w, d=h.d, t=HT, D=houseDoor(h), out=[[0,-d/2+t/2,w/2,t/2],[-(w/2-t/2),0,t/2,d/2],[w/2-t/2,0,t/2,d/2]];
     const L=D.dx-D.dw/2+w/2, R=w/2-D.dx-D.dw/2; out.push([-w/2+L/2,d/2-t/2,L/2,t/2],[w/2-R/2,d/2-t/2,R/2,t/2]);
     // the master's counter at the back, two long tables (knee-high), the great fireplace on the left wall
@@ -9497,7 +9497,7 @@ function* roofTrims(c,pause){
       B.push({x0:-w/2,x1:w/2,z0:-d/2,z1:d/2,k:['l','r','b','f'],lo:(x,z)=>y0+R.Y(x,z)-0.3,hi:(x,z)=>y0+R.Y(x,z)+0.04});
       if(h.wing){ const W=wingOf(h), Y=(x)=>wingY(W,x); B.push({x0:W.x0,x1:W.x1,z0:W.z0,z1:W.z1,lo:()=>-3,hi:Y}); B.push({x0:W.x0,x1:W.x1,z0:W.z0,z1:W.z1,k:[null,'wo','wb','wf'],lo:x=>Y(x)-0.22,hi:x=>Y(x)+0.03}); }
       add(h,h.x,h.z,h.ry,h.y,t,B); }
-    else if(h.kind==='markethall'){ const X=0.538*(h.w+1.4), Z=0.575*(h.d+1.4); add(h,h.x,h.z,h.ry,h.y,{},[{x0:-X,x1:X,z0:-Z,z1:Z,lo:()=>3.9,hi:(x,z)=>4.6+3.3*Math.max(0,1-Math.abs(z)/Z)}]); }
+    else if(h.kind==='markethall'){ const X=h.w/2+0.68, Z=h.d/2+0.7; add(h,h.x,h.z,h.ry,h.y,{},[{x0:-X,x1:X,z0:-Z,z1:Z,lo:()=>3.7,hi:(x,z)=>4.6+3.3*Math.max(0,1-Math.abs(z)/Z)}]); }
     else if(h.kind==='guild') add(h,h.x,h.z,h.ry,h.y,{},[{x0:-h.w/2-1.4,x1:h.w/2+1.4,z0:-h.d/2-0.1,z1:h.d/2+0.35,lo:()=>4.6,hi:()=>8}]);
     else if(h.kind==='cathedral') add(h,h.x,h.z,h.ry,h.y,{ap:2.4},[{x0:-h.w/2-1,x1:h.w/2+1,z0:-h.d/2,z1:h.d/2,lo:()=>-3,hi:()=>24},{x0:-3.2,x1:3.2,z0:-h.d/2,z1:0,k:[null,null,'ap',null],lo:()=>-3,hi:()=>14}]); }
   for(const o of c.outsk||[]) if(o.t==='shed') add(o,o.x,o.z,o.ry,groundAt(o.x,o.z),shedFull(),[{x0:-1.6,x1:1.6,z0:-1.3,z1:1.3,lo:()=>-1,hi:()=>2.4},{x0:-1.5,x1:1.5,z0:-1.2,z1:1.2,k:['l','r','b','f'],lo:(x,z)=>2.3+shedY(x,z)-0.2,hi:(x,z)=>2.3+shedY(x,z)+0.03}]);
@@ -9995,7 +9995,7 @@ function cityStations(c){
       const C=homeCraft(h); if(C){ at(h,'craft',C.x-C.s*1.0,C.z); L[L.length-1].y+=C.y; L[L.length-1].craft=C.k; } }
   }
   // the market stalls on the square: a farmer's stall, a meat stall and a bread stall in turn
-  c.stalls.forEach((s,i)=>{ if(s.work) L.push({kind:'shop',shop:STALL_KINDS[i%8],x:s.work.x,z:s.work.z,y:s.y,stall:true,sk:shopKey(s.x,s.z)}); });
+  c.stalls.forEach((s,i)=>{ if(s.work) L.push({kind:'shop',shop:stallKind(s,i),x:s.work.x,z:s.work.z,y:s.y,stall:true,sk:shopKey(s.x,s.z)}); });
   // the notice board, the trading post and the bank on the square
   for(const s of townSpots(c)) L.push({kind:s.kind,x:s.x,z:s.z,y:s.y,city:c}); guildAim(c,L);
   if(c.well) L.push({kind:'well',x:c.well.x,z:c.well.z,y:groundAt(c.well.x,c.well.z)});
@@ -10060,32 +10060,74 @@ function cathedralParts(h,B,put,fc){
 }
 // a market hall in the old English way: a great hipped roof on stout timber posts over a cobbled floor, open on
 // every side, with stall counters of produce down two rows and a lantern hanging in the middle
+// ================= the market hall and the guild hall (edits196) =================
+// The market hall was a box for a floor, two plain prisms for a roof and coloured balls on blocks. It is a hall as carpenters build one: posts
+// on stone, plates and beams braced both ways, a post on every beam up to the ridge, purlins under the rafters, tiles on boards, a louvred
+// lantern on the ridge. Its stands are the market stalls of the four trades (in a city six) that no stall on the square has: shops like those.
+// Heights are over the ground at its middle; x runs along the ridge.
+const HLC={post:'#6e5b46',beam:'#63503d',board:'#84725c',slat:'#d6cab4',lead:'#6d7277',stone:'#a39a8b',flag:['#9c9385','#90887b','#a89f90'],bed:'#575046'};
+const HLG=4.35, HLT=0.3, HLIN=0.3;   // the top of its plates, how deep plates and beams are, how far in from its edge its posts stand
+// what a hall's trades are: those the stalls of a square do not come to, then two more
+const HLK=['potter','weaver','chandler','pieshop','cobbler','tailor'];
+const hallAxes=h=>{ const X=h.w/2-HLIN, Z=h.d/2-HLIN, nx=Math.max(2,Math.round(h.w/HALL_POST)), nz=Math.max(2,Math.round(h.d/HALL_POST)); return {X,Z,xs:Array.from({length:nx+1},(_,i)=>-X+2*X*i/nx),zs:Array.from({length:nz+1},(_,i)=>-Z+2*Z*i/nz)}; };
+// its roof, let down so that its rafters rest on the plates: {R, y}
+function hallRoof(h){ const {X,Z}=hallAxes(h), rh=0.41*(h.d-2*HLIN), R=ridgeRoof(2*X,2*Z,rh,{f:0.98,b:0.98,l:0.95,r:0.95,open:true}); return {R,y:HLG-seatOf(R,false,1)}; }
+const hallRidge=h=>{ const {R,y}=hallRoof(h); return y+R.Y(0,0); };
+const HALLG={
+  // the stones the posts stand on, their upper edge taken off
+  feet:h=>yWall('hlfeet'+h.w+'.'+h.d,W=>{ const a=0.25, b=0.19, y0=0.02, y1=0.4, y2=0.47; for(const [x,z] of hallPosts(h)){ W.box(x-a,x+a,y0,y1,z-a,z+a,'tb'); const c=[[-1,1],[1,1],[1,-1],[-1,-1]]; for(let i=0;i<4;i++){ const p=c[i], q=c[(i+1)%4], P=(e,r,y)=>[x+e[0]*r,y,z+e[1]*r]; W.face([P(p,a,y1),P(q,a,y1),P(q,b,y2),P(p,b,y2)],[(p[0]+q[0])*0.33,0.75,(p[1]+q[1])*0.33]); } W.face([[x-b,y2,z+b],[x+b,y2,z+b],[x+b,y2,z-b],[x-b,y2,z-b]],[0,1,0]); } }),
+  bed:h=>yWall('hlbed'+h.w+'.'+h.d,W=>{ W.box(-h.w/2+0.03,h.w/2-0.03,-0.1,FLOOR_TOP()-0.024,-h.d/2+0.03,h.d/2-0.03,'b'); }),
+  // flagstones in courses, no two joints in a line, a kerb of longer ones round them; k: which of the three shades
+  flags:(h,k)=>yWall('hlflags'+h.w+'.'+h.d+'.'+k,W=>{ const T=FLOOR_TOP(), B=T-0.024, X=h.w/2, Z=h.d/2, g=0.007, e=0.013, K=0.34; let n=0;
+    const slab=(x0,x1,z0,z1,o)=>{ if(Math.floor(hash2(n++,h.w,411)*2.999)!==k) return; x0+=g; x1-=g; z0+=g; z1-=g; const y=T-0.004*hash2(n,7,413), P=(x,h2,z)=>[x,h2,z]; W.face([P(x0+e,y,z1-e),P(x1-e,y,z1-e),P(x1-e,y,z0+e),P(x0+e,y,z0+e)],[0,1,0]);
+      const s=(a,b,m,f)=>{ const d=o&&o.includes(f)?0:B-0.02; W.face([P(a[0],d,a[1]),P(b[0],d,b[1]),P(b[2],y,b[3]),P(a[2],y,a[3])],m); }; s([x0,z1,x0+e,z1-e],[x1,z1,x1-e,z1-e],[0,0.5,0.86],'f'); s([x1,z1,x1-e,z1-e],[x1,z0,x1-e,z0+e],[0.86,0.5,0],'r'); s([x1,z0,x1-e,z0+e],[x0,z0,x0+e,z0+e],[0,0.5,-0.86],'b'); s([x0,z0,x0+e,z0+e],[x0,z1,x0+e,z1-e],[-0.86,0.5,0],'l'); };
+    // (a row cut into pieces about `s` long, a different first one each time)
+    const cut=(a,b,s,q)=>{ const L=[a]; let x=a+s*(0.45+0.6*hash2(q,h.d,415)); while(x<b-s*0.45){ L.push(x); x+=s*(0.8+0.42*hash2(L.length,q,417)); } L.push(b); return L; };
+    for(const s of [-1,1]){ const L=cut(-X,X,0.95,s+5); for(let i=0;i+1<L.length;i++) slab(L[i],L[i+1],s>0?Z-K:-Z,s>0?Z:-Z+K,(s>0?'f':'b')+(i===0?'l':'')+(i+2===L.length?'r':'')); const M=cut(-Z+K,Z-K,0.95,s+9); for(let i=0;i+1<M.length;i++) slab(s>0?X-K:-X,s>0?X:-X+K,M[i],M[i+1],s>0?'r':'l'); }
+    const V=cut(-Z+K,Z-K,0.68,3); for(let j=0;j+1<V.length;j++){ const L=cut(-X+K,X-K,0.86,20+j); for(let i=0;i+1<L.length;i++) slab(L[i],L[i+1],V[j],V[j+1]); } }),
+  // posts, plates all round, a beam across from each pair of posts, and their braces
+  frame:h=>yWood('hlframe'+h.w+'.'+h.d,S=>{ const {X,Z,xs,zs}=hallAxes(h), y=HLG-HLT/2, n=xs.length-1, m=zs.length-1; let c=3; const sd=()=>(c=(c*7+5)%61);
+    for(const [x,z] of hallPosts(h)) S.stick([x,0.46,z],[x,HLG-HLT+0.02,z],0.27,0.27,sd(),'az');
+    for(const s of [-1,1]){ S.stick([-h.w/2-0.06,y,s*Z],[h.w/2+0.06,y,s*Z],0.27,HLT,sd()); S.stick([s*X,y,-Z+0.13],[s*X,y,Z-0.13],0.26,HLT,sd(),'az'); }
+    for(let i=1;i<n;i++) S.stick([xs[i],y,-Z+0.13],[xs[i],y,Z-0.13],0.24,HLT,sd(),'az');
+    const br=(x,z,dx,dz)=>S.stick([x+dx*0.12,3.22,z+dz*0.12],[x+dx*0.86,HLG-HLT+0.05,z+dz*0.86],0.1,0.12,sd(),'az');
+    for(const s of [-1,1]){ xs.forEach((x,i)=>{ if(i<n) br(x,s*Z,1,0); if(i>0) br(x,s*Z,-1,0); br(x,s*Z,0,-s); }); for(let j=1;j<m;j++){ br(s*X,zs[j],0,1); br(s*X,zs[j],0,-1); } } }),
+  // over the plates: on every beam a post to the ridge, two struts from it to the purlins, and the purlins, out to the verge at either end
+  truss:h=>yWood('hltruss'+h.w+'.'+h.d,S=>{ const {X,Z,xs}=hallAxes(h), {R,y}=hallRoof(h), u=ROOF_T.board, zp=Z*0.52, m=(R.Y(0,zp-0.1)-R.Y(0,zp+0.1))/0.2, top=x=>y+R.Y(x,0)-u-0.15, pu=x=>y+R.Y(x,zp)-u-RAFT*Math.hypot(1,m)-0.045; let c=11; const sd=()=>(c=(c*7+5)%61);
+    for(const x of xs){ S.stick([x,HLG-0.02,0],[x,top(x),0],0.17,0.17,sd(),'az'); for(const s of [-1,1]) S.stick([x,HLG+0.42,s*0.05],[x,pu(x),s*zp],0.11,0.13,sd(),'az'); }
+    const L=[-X-0.8,...xs,X+0.8]; for(const s of [-1,1]) for(let i=0;i+1<L.length;i++) S.stick([L[i],pu(L[i]),s*zp],[L[i+1],pu(L[i+1]),s*zp],0.14,0.15,sd(),(i?'a':'')+(i+2<L.length?'z':'')); }),
+  // each end closed by upright boards from the plate to the roof
+  gable:h=>yWood('hlgable'+h.w+'.'+h.d,S=>{ const {X,Z}=hallAxes(h), {R,y}=hallRoof(h), lo=HLG-0.03, n=Math.round(2*Z/0.23), w=2*Z/n, T=(x,z)=>y+R.Y(x,z)-ROOF_T.board+0.012; for(const s of [-1,1]) for(let i=0;i<n;i++){ const z0=-Z+i*w, z1=z0+w, g=grain(1,2.6,w,(i*11+s*5+70)&63); if(Math.min(T(s*X,z0),T(s*X,z1))<lo+0.05) continue;
+      for(const f of [1,-1]){ const x=s*X+f*0.02, a=f>0?z1:z0, b=f>0?z0:z1; S.quad([x,lo,a],[x,T(x,a),a],[x,lo,b],[x,T(x,b),b],g); } } }),
+  // the lantern on the ridge: a skirt of boards, four posts, slats that let the air out and keep the rain off
+  lantern:()=>yWood('hllantern',S=>{ for(const a of [-1,1]){ S.stick([-0.56,0,a*0.545],[0.56,0,a*0.545],0.03,0.74,5+a); S.stick([a*0.545,0,-0.53],[a*0.545,0,0.53],0.03,0.74,9+a,'az'); for(const b of [-1,1]) S.stick([a*0.46,0.28,b*0.46],[a*0.46,1.18,b*0.46],0.12,0.12,13+a+b*3,'az'); }
+    for(const a of [-1,1]){ S.stick([-0.62,0.395,a*0.58],[0.62,0.395,a*0.58],0.13,0.05,21+a); S.stick([a*0.58,0.395,-0.515],[a*0.58,0.395,0.515],0.13,0.05,25+a,'az'); S.stick([-0.6,1.2,a*0.53],[0.6,1.2,a*0.53],0.17,0.1,29+a); S.stick([a*0.53,1.2,-0.445],[a*0.53,1.2,0.445],0.17,0.1,33+a,'az'); } }),
+  slats:()=>yWood('hlslats',S=>{ const n=5, L=0.4, t=0.016; for(let k=0;k<4;k++){ const c=Math.cos(k*Math.PI/2), s=Math.sin(k*Math.PI/2), P=(u,y,o)=>[u*c+o*s,y,-u*s+o*c]; for(let i=0;i<n;i++){ const y=0.46+i*0.146, a=0.405, b=0.505, dy=-0.075, g=grain(1,0.8,0.12,i*5+k), q=(p,r,v,w)=>S.quad(p,r,v,w,g); q(P(-L,y+t,a),P(L,y+t,a),P(-L,y+dy+t,b),P(L,y+dy+t,b)); q(P(-L,y+dy+t,b),P(L,y+dy+t,b),P(-L,y+dy,b),P(L,y+dy,b)); q(P(L,y,a),P(-L,y,a),P(L,y+dy,b),P(-L,y+dy,b)); q(P(L,y+t,a),P(-L,y+t,a),P(L,y,a),P(-L,y,a)); } } }),
+  dark:()=>yWall('hldark',W=>{ W.box(-0.385,0.385,0.2,1.22,-0.385,0.385,'tb'); W.face([[-0.42,1.152,-0.42],[0.42,1.152,-0.42],[0.42,1.152,0.42],[-0.42,1.152,0.42]],[0,-1,0]); }),
+  // its cap of lead, bent out at the foot, and the vane on it
+  cap:()=>yg('hlcap',()=>yWeld(armLoft([[0.7,1.215],[0.7,1.25],[0.56,1.33],[0.4,1.47],[0.25,1.66],[0.1,1.93],[0.05,2.02]].map(([r,y])=>[[-r,y,r],[r,y,r],[r,y,-r],[-r,y,-r]]),{hard:true,cap:3}),'hlcap')),
+  vane:()=>yIron('hlvane',S=>{ S.stick([0,2.0,0],[0,2.78,0],0.022,0.022,3,'a'); S.stick([-0.3,2.6,0],[0.24,2.6,0],0.012,0.016,5); for(const [a,b] of [[[0.24,2.655],[0.36,2.6]],[[0.24,2.545],[0.36,2.6]]]) S.stick([...a,0],[...b,0],0.012,0.02,7); for(const y of [2.655,2.545]) S.stick([-0.3,2.6,0],[-0.38,y,0],0.012,0.02,9); }),
+  // the iron a lantern hangs by: a strap round the beam, a rod down from it
+  hook:l=>yIron('hlhook'+Math.round(l*100),S=>{ for(const s of [-1,1]) S.stick([s*0.127,HLG-HLT-0.012,0],[s*0.127,HLG-0.12,0],0.012,0.05,3+s,'a'); S.stick([-0.133,HLG-HLT-0.008,0],[0.133,HLG-HLT-0.008,0],0.05,0.014,7); S.stick([0,HLG-HLT-0.012,0],[0,HLG-HLT-l,0],0.018,0.018,9,'a'); })
+};
 function marketHallParts(h,B,put,fc){
-  const box=CGEO.box, fb=CGEO.fbox, w=h.w, d=h.d, H=h.hid, post='#6b4f37', beam='#5a4434', g=4.2;
-  put(B,box,0,0.1,0,0,w,0.16,d,'#a99f8c');
-  for(const [x,z] of hallPosts(h)){ put(B,fb,x,g/2,z,0,0.36,g,0.36,post); put(B,fb,x,0.15,z,0,0.56,0.3,0.56,'#8f8a80'); put(B,fb,x,g-0.35,z,0,0.9,0.18,0.18,beam); }
-  for(const sz of [-1,1]) put(B,fb,0,g,sz*(d/2-0.3),0,w,0.3,0.3,beam);
-  for(const sx of [-1,1]) put(B,fb,sx*(w/2-0.3),g,0,0,0.3,0.3,d,beam);
-  for(let x=-w/2+1.4;x<w/2-1;x+=2.2) put(B,fb,x,g+0.05,0,0,0.22,0.22,d-0.6,beam);
-  // the roof: a long ridge with sloping ends, in the kingdom's colour, lifted when you step under it
-  put(B,CGEO.prism,0,g+0.2,0,Math.PI/2,d+1.4,3.2,w+1.4,roofColor(h,fc),H);   // (v116) tiled or slated like the houses; its lantern keeps the realm colour
-  for(const sx of [-1,1]) put(B,CGEO.prism,sx*(w/2+0.2),g+0.2,0,0,1.6,2.0,d+1.0,roofColor(h,fc),H);
-  { const L='#e8e2d6', y0=g+3.4;   // (edits26) the lantern on the ridge
-    put(B,box,0,y0-0.2,0,0,1.15,0.8,1.15,beam,H); put(B,box,0,y0+0.6,0,0,0.78,0.8,0.78,'#2a2622',H);
-    PANE=true;
-    for(const sx of [-1,1]) for(const sz of [-1,1]) put(B,fb,sx*0.45,y0+0.62,sz*0.45,0,0.12,0.84,0.12,L,H);
-    for(let k=0;k<4;k++){ const a=k*Math.PI/2; for(let j=0;j<3;j++) put(B,fb,Math.sin(a)*0.42,y0+0.36+j*0.22,Math.cos(a)*0.42,a,0.8,0.05,0.12,L,H,0.6); }
-    PANE=false;
-    put(B,box,0,y0+1.06,0,0,1.2,0.12,1.2,L,H); put(B,CGEO.cone4,0,y0+1.45,0,Math.PI/4,0.9,0.66,0.9,'#5d6268',H);
-    put(B,CGEO.ball,0,y0+1.84,0,0,0.08,0.08,0.08,'#c9a43a',H); put(B,fb,0,y0+2.1,0,0,0.025,0.44,0.025,'#33302b',H); }
-  // stalls with their goods
-  const goods=['#d9b85a','#c8383a','#7d9a4a','#c08a4a','#e0802e','#9b7be0','#efe6d0'];
-  hallStalls(h).forEach(([x,z],i)=>{ put(B,box,x,0.5,z,0,1.9,0.9,0.85,'#8a6744'); put(B,box,x,0.98,z,0,2.0,0.08,0.95,'#a07a4a');
-    for(let k=0;k<4;k++) put(B,SHOP_BALL,x-0.7+k*0.45,1.12,z+(k%2?0.15:-0.15),0,0.16,0.14,0.16,goods[(i*3+k)%goods.length]);
-    put(B,fb,x,1.9,z,0,0.06,1.8,0.06,post); put(B,fb,x,2.75,z,0,2.0,0.06,1.0,i%2?'#e6d8b8':'#c9563f'); });
-  { const I='#33302b', xb=-w/2+1.4+2.2*Math.round((w/2-1.4)/2.2), yl=g-1.55;   // (edits26) the lantern hung in the hall
-    put(B,fb,xb,(g-0.06+yl+0.40)/2,0,0,0.025,g-0.06-yl-0.40,0.025,I); lampPut(B,put,'street',xb,yl,0,HGLOW); }
-}
+  const H=h.hid, {xs}=hallAxes(h), {R,y}=hallRoof(h), ry=hallRidge(h), on=(sf,g,c,x,yy,z,hid)=>{ PSURF=sf; put(B,g,x||0,yy||0,z||0,0,1,1,1,c,hid); PSURF=undefined; };
+  on(0,HALLG.bed(h),HLC.bed); for(let k=0;k<3;k++) on(STONE_S,HALLG.flags(h,k),HLC.flag[k]);
+  on(STONE_S,HALLG.feet(h),HLC.stone); on(2,HALLG.frame(h),HLC.post); on(2,HALLG.truss(h),HLC.beam,0,0,0,H); on(2,HALLG.gable(h),HLC.board,0,0,0,H);
+  putRoof(B,put,roofPieces(R,false),0,y,0,0,false,roofColor(h,fc),HLC.board,H);
+  on(2,HALLG.lantern(),HLC.beam,0,ry,0,H); on(2,HALLG.slats(),HLC.slat,0,ry,0,H); on(0,HALLG.dark(),'#1d1a16',0,ry,0,H); on(0.25,HALLG.cap(),HLC.lead,0,ry,0,H); on(0.3,HALLG.vane(),SQC.iron,0,ry,0,H); PSURF=0.3; put(B,CGEO.ball,0,ry+2.09,0,0,0.075,0.075,0.075,SQC.gold,H); PSURF=undefined;
+  // a lantern under the first and the last beam across
+  const l=0.66, yl=HLG-HLT-l-0.4; for(const x of [xs[1],xs[xs.length-2]]){ on(0.3,HALLG.hook(l),SQC.iron,x); lampPut(B,put,'street',x,yl,0,HGLOW); } }
+// ---- its stands: the town's own stalls, each facing the way through the middle ----
+function hallStands(c){ const h=c.markethall; if(!h||!c.houses.includes(h)) return; hallStalls(h).forEach(([x,z],i)=>{ const s=z<0?1:-1, p=rotL(h.x,h.z,h.ry,x,z-s*0.255), ry=h.ry+(s>0?0:Math.PI); c.stalls.push({x:p[0],z:p[1],ry,y:h.y+FLOOR_TOP(),col:'#8c7a62',hk:HLK[i%HLK.length],hall:h,work:{x:p[0]+Math.sin(ry)*1.5,z:p[1]+Math.cos(ry)*1.5,face:ry+Math.PI}}); }); }
+const stallKind=(s,i)=>s.hk||STALL_KINDS[i%8];
+// what a trader keeps behind the stand: sacks, a cask or a crate, a basket; in a deep hall a second row (o: the stand's own frame)
+const backOf=(s,i)=>s._bk||(s._bk={x:s.x,y:s.y,z:s.z,ry:s.ry,i,deep:s.hall.d>8});
+function hallBack(o){ if(o._go) return o._go; const S=goodsKit(o,[0,0,-0.765],[2,0],true), v=n=>furnDice(o,1400+n), i=o.i;
+  S.on('sack',-0.7,0,v(1)*0.5-0.25,0.94,{c:HEMP}); if(i%2) S.on('barrel',-0.05,-0.06,v(2)*6,0.62); else S.on('crate',0,-0.02,QT+0.05*(v(2)-0.5),0.62); if(i%3===1) S.on('basket',0.6,0.04,v(3)*0.4-0.2,1.0); else S.on('sack',0.7,0,v(3)*0.4-0.2,0.86,{c:HEMP});
+  if(o.deep){ S.on('sack',-0.44,-0.46,v(4)*0.7,0.9,{c:HEMP}); if(i%2) S.on('crate',0.3,-0.5,QT+0.12,0.6); else S.on('barrel',0.36,-0.56,v(5)*6,0.66); }
+  for(const p of S.L) p.fr=clamp(Math.max(...p.s)*130,24,58)**2; return o._go=S; }
+function hallWarm(){ const h={w:14,d:9,hid:0,x:0,y:0,z:0,ry:0}, q=PSURF; for(const s of [h,{...h,w:10,d:7}]) for(const k in HALLG) if(k==='flags') for(let i=0;i<3;i++) HALLG.flags(s,i); else HALLG[k](k==='hook'?0.66:s); PSURF=q; }
 // a guild hall in the Flemish way: a tall timber-framed hall with a stepped gable to the street, the guild's banner
 // over the door; inside, long tables, a great fireplace, the guild's arms on the wall and the master at his counter
 // (edits26) a guild hall's tall window in a long wall (sx its side, z along it), on both faces of the wall
@@ -10141,7 +10183,7 @@ function houseParts(h,B,put,fc){
   // (v118 laid low patches of trodden earth round the footing; v124: the critic saw them twice as "evenly spaced salmon
   // polygons", so the earth is now painted into the ground itself: see colorChunk, APRON_C)
   // (v126: the floor you see and stand on, in the stone the footing showed before; it reaches a finger past the walls, so a building lowered whole by the cut-away leaves a clean slab, and outside it shows as a low course at the foot of the wall)
-  if(GEN>=8){ PK=8; put(B,box,0,0.07,0,0,w+0.04,0.12,d+0.04,h.kind==='chapel'?'#a39a8a':'#8a857b'); PK=0; } else put(B,box,0,0.07,0,0,w-0.2,0.12,d-0.2,h.kind==='chapel'?'#a39a8a':'#7d6248');
+  if(h.kind==='markethall'){} else if(GEN>=8){ PK=8; put(B,box,0,0.07,0,0,w+0.04,0.12,d+0.04,h.kind==='chapel'?'#a39a8a':'#8a857b'); PK=0; } else put(B,box,0,0.07,0,0,w-0.2,0.12,d-0.2,h.kind==='chapel'?'#a39a8a':'#7d6248');
   if(h.kind==='house'){ homeParts(h,B,put,fc); return; }
   if(h.kind==='cathedral'){ cathedralParts(h,B,put,fc); return; }
   if(h.kind==='markethall'){ marketHallParts(h,B,put,fc); return; }
@@ -10177,11 +10219,11 @@ const STALL_KINDS=['grocer','butcher','baker','fishmonger','potter','weaver','ch
 // sags over it, its apron with the realm's hem, the rail its goods hang from
 function stallLegs(ft){ const n=Math.ceil(ft*10-1e-6), d=n/10; return yWood('stlegs'+n,S=>{ for(const x of [-1,1]) for(const z of [-0.5,0.5]) S.stick([x,-d,z],[x,0.08,z],0.095,0.095,(z>0?3:7)+x,'az'); for(let i=0;i<10;i++) S.stick([-0.864+i*0.192,-d,0.533],[-0.864+i*0.192,0.05,0.533],0.186,0.026,30+i*3,'az'); for(const x of [-1,1]) for(let i=0;i<2;i++) S.stick([x*0.975,-d,0.105+i*0.21],[x*0.975,0.05,0.105+i*0.21],0.026,0.2,60+i*3+x,'az'); }); }
 function stallParts(s,B,put){ const ac=sqDye(s.fc||s.col), ft=s.foot||0, p0=PSURF, p=(g,c,sf)=>{ PSURF=sf; put(B,g,0,0,0,0,1,1,1,c); };
-  p(SQ.stall(),SQC.oak,2); if(ft>0) p(stallLegs(ft),SQC.oak,2); else p(SQ.pads(),SQC.stone,STONE_S);
+  p(SQ.stall(),SQC.oak,2); if(ft>0) p(stallLegs(ft),SQC.oak,2); else p(SQ.pads(!!s.hall),SQC.stone,STONE_S);
   for(const o of [0,1]){ const c=o?ac:YC.linen; p(SQ.awning(o),c,CLOTH_S); p(SQ.flap(o),c,CLOTH_S); } p(SQ.apron(),YC.linen,CLOTH_S); p(SQ.apronHem(),ac,CLOTH_S); PSURF=p0;
   goodsBits(stallSet(s),B,put); }
 // their shapes made behind the loading card
-function squareWarm(){ for(const kind of ['board','market','bank','coach']) squareParts({kind,x:0,y:0,z:0,face:0},'#777777'); SQ.stall(); SQ.pads(); SQ.apron(); SQ.apronHem(); for(const o of [0,1]){ SQ.awning(o); SQ.flap(o); } }
+function squareWarm(){ for(const kind of ['board','market','bank','coach']) squareParts({kind,x:0,y:0,z:0,face:0},'#777777'); SQ.stall(); SQ.pads(); SQ.pads(true); SQ.apron(); SQ.apronHem(); for(const o of [0,1]){ SQ.awning(o); SQ.flap(o); } }
 // ================= a town's walls (edits158) =================
 // Every stretch, tower and gatehouse was a stack of plain blocks that ran into its neighbours: stretches 15 cm into the next one, each
 // with its own shade of stone; towers with flat slabs standing out past their round foot; tops and floors in one plane. Now each
@@ -10478,7 +10520,7 @@ const TOWNR={m:300,gone:260,x:1e9,z:1e9,L:null}, MJOB={ms:4,t0:0,step:0};
 // how many metres beyond being seen it is (0 or less: in sight), from the camera or from you, whichever is nearer
 function townFar(c){ const x=running&&player?player.x:TV.fx, z=running&&player?player.z:TV.fz; return Math.min(Math.hypot(c.x-camera.position.x,c.z-camera.position.z),Math.hypot(c.x-x,c.z-z))-Math.min(scene.fog.far,520)-c.R-20; }
 // whose it is, and its stalls' colours and trades
-function townNamed(c){ const f=c.t&&c.t.fac||null, col=f&&facById[f]?facById[f].color:'#6a6560'; c.builtFac=f; c.stalls.forEach((s,i)=>{ s.fc=col; s.kind=STALL_KINDS[i%8]; }); }
+function townNamed(c){ const f=c.t&&c.t.fac||null, col=f&&facById[f]?facById[f].color:'#6a6560'; c.builtFac=f; c.stalls.forEach((s,i)=>{ s.fc=col; s.kind=stallKind(s,i); }); }
 function townStop(c){ meshJobs.delete(c); c._mjob=null; c._hurry=false; if(c._mnew){ for(const m of c._mnew) if(!m.parent||m.parent!==c.mesh){ m.geometry.gone=true; m.geometry.dispose(); } c._mnew=null; } }
 function townDrop(c){ if(!c.mesh) return; scene.remove(c.mesh); for(const m of c.mesh.children){ m.geometry.gone=true; m.geometry.dispose(); DFADE.delete(m); } c.mesh=null; }
 function townBare(c){ townStop(c); townDrop(c); c.bare=true; c.smoke=[]; SMOKE.dirty=true; }
@@ -11855,7 +11897,7 @@ function* cityMeshGen(c,slice){
     if(h._chim){ const e=HBM.elements, q=h._chim; SMc.push({x:e[0]*q[0]+e[4]*q[1]+e[8]*q[2]+e[12],y:e[1]*q[0]+e[5]*q[1]+e[9]*q[2]+e[13],z:e[2]*q[0]+e[6]*q[1]+e[10]*q[2]+e[14],h,s:hash2(Math.round(h.x*7),Math.round(h.z*7),433)}); }
     if(pause()){ yield; t0=performance.now(); } }
   HB=null;
-  for(const s of c.stalls){ tile=tileOf(s.x,s.z); s.fc=fc; s.kind=STALL_KINDS[c.stalls.indexOf(s)%8]; stallParts(s,at(s.x,s.y,s.z,s.ry),put); if(pause()){ yield; t0=performance.now(); } }
+  for(const s of c.stalls){ tile=tileOf(s.x,s.z); s.fc=fc; s.kind=stallKind(s,c.stalls.indexOf(s)); stallParts(s,at(s.x,s.y,s.z,s.ry),put); if(pause()){ yield; t0=performance.now(); } }
   if(c.well){ tile=tileOf(c.well.x,c.well.z); wellParts(at(c.well.x,c.well.y,c.well.z,0),put); }
   // (world version 20) the great capital's outskirts: orchards, gardens, the lists, the mill, the graveyard and their statues
   // (one tile per parcel, so a parcel is a few meshes; the low things in it, fences, graves, beds, carts, are drawn within
@@ -13409,7 +13451,7 @@ function strollPick(c){
   // (world version 9) strollers sometimes browse the covered market too
   const mh=GEN>=9&&c.markethall&&c.houses.includes(c.markethall)?c.markethall:null;
   if(mh&&r>=0.3&&r<0.55) return marketPoint(c);
-  if(c.stalls.length&&r<0.65){ const s=c.stalls[(Math.random()*c.stalls.length)|0]; return {x:s.work.x+rand(-0.6,0.6),z:s.work.z+rand(-0.6,0.6),face:s.work.face}; }
+  if(c.stalls.length&&r<0.65){ const s=c.stalls[(Math.random()*c.stalls.filter(s=>!s.hall).length)|0]; return {x:s.work.x+rand(-0.6,0.6),z:s.work.z+rand(-0.6,0.6),face:s.work.face}; }
   const n0=c.nodes[(Math.random()*c.nodes.length)|0], n=n0.at||n0; return {x:n.x,z:n.z};
 }
 function workPoint(m){
@@ -21408,7 +21450,8 @@ const SQ={
   girth:()=>yIron('sqgirth',S=>{ for(const s of [-1,1]){ const z=-0.27+s*0.205; S.stick([-0.09,1.0,z],[-0.085,0.62,z],0.032,0.005,3+s); S.stick([-0.12,0.61,z],[-0.05,0.61,z],0.012,0.012,5); S.stick([-0.12,0.5,z],[-0.05,0.5,z],0.05,0.012,6); for(const e of [-0.12,-0.05]) S.stick([e,0.5,z],[e,0.61,z],0.01,0.01,7); } }),
 
   // ---- a market stall ----
-  pads:()=>yWall('stpads',W=>{ for(const x of [-1,1]) for(const z of [-0.5,0.5]){ W.box(x-0.105,x+0.105,-0.1,0.06,z-0.105,z+0.105,'tb'); const c=[[-1,1],[1,1],[1,-1],[-1,-1]]; for(let i=0;i<4;i++){ const a=c[i], b=c[(i+1)%4], P=(q,r,y)=>[x+q[0]*r,y,z+q[1]*r]; W.face([P(a,0.105,0.06),P(b,0.105,0.06),P(b,0.078,0.082),P(a,0.078,0.082)],[(a[0]+b[0])*0.33,0.75,(a[1]+b[1])*0.33]); } W.face([[x-0.078,0.082,z+0.078],[x+0.078,0.082,z+0.078],[x+0.078,0.082,z-0.078],[x-0.078,0.082,z-0.078]],[0,1,0]); } }),
+  // (in: on a hall's flagstones they stand, out of doors they are let into the ground)
+  pads:inn=>yWall('stpads'+(inn?'i':''),W=>{ for(const x of [-1,1]) for(const z of [-0.5,0.5]){ W.box(x-0.105,x+0.105,inn?0.0005:-0.1,0.06,z-0.105,z+0.105,'tb'); const c=[[-1,1],[1,1],[1,-1],[-1,-1]]; for(let i=0;i<4;i++){ const a=c[i], b=c[(i+1)%4], P=(q,r,y)=>[x+q[0]*r,y,z+q[1]*r]; W.face([P(a,0.105,0.06),P(b,0.105,0.06),P(b,0.078,0.082),P(a,0.078,0.082)],[(a[0]+b[0])*0.33,0.75,(a[1]+b[1])*0.33]); } W.face([[x-0.078,0.082,z+0.078],[x+0.078,0.082,z+0.078],[x+0.078,0.082,z-0.078],[x-0.078,0.082,z-0.078]],[0,1,0]); } }),
   stall:()=>yWood('ststall',S=>{ for(const s of [-1,1]){ S.stick([s,0.08,0.5],[s,2.06,0.5],0.095,0.095,3+s,'a'); S.stick([s,0.08,-0.5],[s,2.33,-0.5],0.095,0.095,7+s,'a'); S.stick([s,2.385,-0.6],[s,2.075,0.69],0.07,0.07,11+s); S.stick([s*0.98,1.734,0.5],[s*0.72,2.0,0.5],0.04,0.05,15+s,'a'); S.stick([s*0.98,2.016,-0.5],[s*0.72,2.27,-0.5],0.04,0.05,17+s,'a'); }
     S.stick([-1.04,2.05,0.5],[1.04,2.05,0.5],0.05,0.05,19); S.stick([-0.9535,2.3,-0.5],[0.9535,2.3,-0.5],0.05,0.06,21,'az');
     for(let i=0;i<10;i++) S.stick([-0.864+i*0.192,0.05,0.533],[-0.864+i*0.192,0.86,0.533],0.186,0.026,30+i*3,'z'); for(const s of [-1,1]) for(let i=0;i<2;i++) S.stick([s*0.975,0.05,0.105+i*0.21],[s*0.975,0.86,0.105+i*0.21],0.026,0.2,60+i*3+s,'z'); S.stick([-0.963,0.36,0.24],[0.963,0.36,0.24],0.44,0.028,66);
@@ -30194,7 +30237,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:195,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:196,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -30344,7 +30387,7 @@ const shopKey=(x,z)=>Math.round(x)+','+Math.round(z), SHOP_KEY=/^-?\d{1,6},-?\d{
 function shopList(c){
   if(c._shL&&c._shH===c.houses&&c._shT===c.stalls&&c._shN===c.houses.length) return c._shL; const L=[];
   for(const h of c.houses) if(h.kind==='house'&&SHOP_WORTH[h.shop]){ const T=tavOf(h), p=rotL(h.x,h.z,h.ry,T?h.doorX-1.1:shopX(h),h.d/2+1.1); L.push({k:shopKey(h.x,h.z),kind:h.shop,x:h.x,z:h.z,y:h.y,face:h.ry,cx:p[0],cz:p[1],w:h.w,d:h.d,c,stall:false,fl:h.fl,bar:T?rotL(h.x,h.z,h.ry,tavPlan(h).bar.c,-h.d/2+1.8):null}); }
-  c.stalls.forEach((s,i)=>{ if(s.work) L.push({k:shopKey(s.x,s.z),kind:STALL_KINDS[i%8],x:s.x,z:s.z,y:s.y,face:s.ry,cx:s.work.x,cz:s.work.z,w:2.2,d:1.2,c,stall:true}); });
+  c.stalls.forEach((s,i)=>{ if(s.work) L.push({k:shopKey(s.x,s.z),kind:stallKind(s,i),x:s.x,z:s.z,y:s.y,face:s.ry,cx:s.work.x,cz:s.work.z,w:2.2,d:1.2,c,stall:true,hall:!!s.hall}); });
   c._shH=c.houses; c._shT=c.stalls; c._shN=c.houses.length; return c._shL=L; }
 function shopBy(k){ if(!k) return null; const i=k.indexOf(','), c=cityOf(+k.slice(0,i),+k.slice(i+1),8); if(c) for(const s of shopList(c)) if(s.k===k) return s; return null; }
 const shopWorth=s=>Math.round((s.stall?25:SHOP_WORTH[s.kind])*(SHOP_CITY[s.c.kind]||1)), shopPrice=(s,lv)=>Math.round(shopWorth(s)*SHOP_COST[lv]);
@@ -30432,7 +30475,7 @@ function shopDress(s,lv,col){
     cloth(0,0.6,0.595,1.98,0.5); staff(-1,2.4,-0.5,1.55);
     if(lv>1){ awn(-1.28,1.28,2.86,-0.78,2.42,1.12); for(const x of [-1,1]){ put(box,x,2.33,0.5,0.09,0.4,0.09,wood); put(box,x,2.58,-0.5,0.09,0.38,0.09,wood); } }
     if(lv>2){ lantern(-1.2,2.05,1.06); lantern(1.2,2.05,1.06); staff(1,2.4,-0.5,1.55); put(box,0,2.98,0.62,1.3,0.34,0.05,'#4a3524'); for(const y of [2.8,3.16]) put(box,0,y,0.63,1.38,0.045,0.07,SHOP_GOLD); for(const x of [-0.67,0.67]) put(box,x,2.98,0.63,0.045,0.4,0.07,SHOP_GOLD); for(let i=-1;i<2;i++) put(CGEO.ball,i*0.3,2.98,0.655,0.09,0.09,0.03,SHOP_GOLD); }
-    return {P,fl,glow,cy:lv>1?4.05:3.3,cx:0,cz:Math.hypot(s.cx-s.x,s.cz-s.z)+0.15}; }
+    return {P,fl,glow,cy:lv>1&&!s.hall?4.05:3.3,cx:0,cz:Math.hypot(s.cx-s.x,s.cz-s.z)+0.15}; }
   const cx=-(s.w/2-1.25), sx=-s.w/2+0.25, fz=s.d/2; if(s.bar) cloth(cx,2.5,fz+0.14,1.8,0.34); else cloth(cx,0.66,fz+0.675,1.8,0.44); staff(sx,3.03,fz+0.98,1.55);
   if(s.fl>=2){ put(box,sx,3.0,fz+0.5,0.06,0.06,1.02,wood); put(box,sx,2.72,fz+0.36,0.05,0.05,0.86,wood,-0.72); }   // (no eave there to stand on: an arm from the wall)
   const x0=sx+0.17, x1=cx+1.2;
@@ -30916,7 +30959,7 @@ function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.n
   try{ if(POST.on) postTargets(); const rt=renderer.getRenderTarget(); renderer.setRenderTarget(POST.on?POST.rt:null); renderer.compile(scene,camera);
     for(const m of [fxCopy,fxAO,fxAOB,fxTAA,fxSum,fxGather,fxShow,fxDown,fxUp,fxAir,fxAirB,postFinal]){ postQuad.material=m; renderer.compile(postScene,postCam); }   // (edits67) every pass of the picture's development, whichever the drawing size uses now
     renderer.setRenderTarget(rt); if(pplInit()) for(const t of PPL_TEX.values()) if(t.version>0) renderer.initTexture(t);
-    renderer.initTexture(FURN.col.value); renderer.initTexture(FURN.nrm.value); renderer.initTexture(ROX.col.value); renderer.initTexture(ROX.nrm.value); furnWarm(true); bedsWarm(); squareWarm();
+    renderer.initTexture(FURN.col.value); renderer.initTexture(FURN.nrm.value); renderer.initTexture(ROX.col.value); renderer.initTexture(ROX.nrm.value); furnWarm(true); bedsWarm(); squareWarm(); hallWarm();
     try{ crowdInit(); }catch(e){ CROWD.on=false; console.error(e); } CROWD.warm=true; armWarm(); handsWarm(true); LSPR.M.visible=true; LSPR.g.instanceCount=Math.max(1,LSPR.n);
     if(pplArrBuild()){ renderer.initTexture(PPLA.tex); pplPicSwap(true); try{ renderer.compile(scene,camera); } finally{ pplPicUnswap(); } }
     render(0.001); render(0.001); }
