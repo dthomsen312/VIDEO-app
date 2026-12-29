@@ -13,6 +13,9 @@ r("    put(B,box,0,wh-0.06,0,0,ow-0.1,0.12,od-0.1,'#6b4f37',HR);\n","    if(!RI)
 r("    for(const s of [-1,1]){ put(B,G,s*(ow/2-t/2),wh,0,Math.PI/2,1,1,t,wc,HR);","    if(RI) loftPut(h,B,put,RI,wh,HR,bc,wc); const pk0=PK; if(RI) PK=10;\n    for(const s of [-1,1]){ put(B,G,s*(ow/2-t/2),wh,0,Math.PI/2,1,1,t,wc,HR);")
 r("put(B,box,0,wh+he/2,s*(od/2-t/2),0,ow-2*t,he,t,wc,HR); } }\n","put(B,RI?wallBand():box,0,wh+he/2,s*(od/2-t/2),0,ow-2*t,he,t,wc,HR); } PK=pk0; }\n",1)
 
+# (the band of paler stone along the foot of a gable stays in the wall: it stood 3 cm into the room, a pale stripe under the roof. A timber one is a beam there)
+r("put(B,box,s*(ow/2-t/2+0.03),wh+0.07,0,0,t+0.12,0.2,od+0.12,pc,HR);","{ const bi=RI&&h.style==='stone'?0.06:0; put(B,box,s*(ow/2-t/2+0.03+bi/2),wh+0.07,0,0,t+0.12-bi,0.2,od+0.12,pc,HR); }")
+
 # 2. a window in the roof: its walls and its little roof end where they meet the big one (dormGeo), its pane is like any window's near you
 r("""  { for(const {x,y,z:zf} of dormersOf(h)){ put(B,box,x,y+0.45,zf,0,1.2,1.1,1.2,wc,HR); loftWin(B,put,x,y+0.5,zf+0.6,bc,winLit(h,Math.min(3,h.fl)),HR); putRoof(B,put,roofPieces(ridgeRoof(1.2,1.2,0.7,{f:0.2,b:0.2,l:0.04,r:0.16,S:0.834,L:1.5}),straw,0.5),x,y+1.0,zf,-Math.PI/2,straw,rc,oak,HR); for(const e of [-1,1]) put(B,gableGeo(0.6,1.45,0.7,0.012,0.98),x,y+1.0,zf+e*0.54,0,1,1,0.12,wc,HR); } }
 ""","""  dormPut(h,B,put,RF,wh,HR,straw,rc,oak,wc,bc,!!RI);

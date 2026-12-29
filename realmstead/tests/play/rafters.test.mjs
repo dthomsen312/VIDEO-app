@@ -71,7 +71,10 @@ test('no hole and no missing face shows overhead from anywhere in such a room', 
     for (const [x, z] of __RF.spots(o, 1.15, 0.3)) for (const y of [o.floor + 1.7, o.floor + 2.6]) for (let i = 0; i < 34; i++) for (const e of [0.35, 0.62, 0.9, 1.2]) { const a = i * 0.18479 + e, c = Math.cos(e), D = [Math.cos(a) * c, Math.sin(e), Math.sin(a) * c]; rays++; const q = o.ray([x, y, z], [x + D[0] * 20, y + D[1] * 20, z + D[2] * 20]); if (q) continue;
       const t = Math.min(((D[0] > 0 ? o.W : -o.W) - x) / (D[0] || 1e-9), ((D[2] > 0 ? o.D : -o.D) - z) / (D[2] || 1e-9)); if (y + D[1] * t < o.top) continue;   // (out through a door or a window)
       holes++; ex = ex || [x, y, z, a, e].map(v => +v.toFixed(2)); }
-    if (holes) bad.push([__RF.name(h), holes, ex]); } return { open, rays, bad }; });
+    // over the plates on the walls, between the rafters: one sees a board there, nothing that lies past the wall's inner face (it is lit as what is outdoors: by the sun, and black at night)
+    const R = __E('roofOf')(h), u = __E('isThatchC')(__E('roofColor')(h, '#aa3333')) ? 0.315 : 0.115; let out = 0;
+    for (const s of [-1, 1]) for (const [x0, z0] of [[-o.W * 0.5, -s * o.D * 0.6], [o.W * 0.3, 0], [0, -s * o.D * 0.3]]) for (let x = -o.W + 0.3; x < o.W - 0.2; x += 0.31) for (const k of [0.02, 0.05, 0.08]) { const A = [x0, o.floor + 1.7, z0], P = [x, o.top + R.Y(x, o.D) - u - k, s * o.D], q = o.ray(A, A.map((a, i) => a + (P[i] - a) * 1.4)); rays++; if (!q || Math.abs(q.p[2]) > o.D + 0.01) { out++; ex = ex || ['over the plate', x, s, k].map(v => v.toFixed ? +v.toFixed(2) : v); } }
+    if (holes || out) bad.push([__RF.name(h), holes, out, ex]); } return { open, rays, bad }; });
   assert.ok(r.open > 20, 'rooms open to their roofs among those looked at: ' + r.open);
   assert.equal(r.bad.length, 0, r.rays + ' looks; rooms with holes ' + say(r.bad));
 });

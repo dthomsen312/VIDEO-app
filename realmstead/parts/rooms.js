@@ -62,7 +62,9 @@ function loftGeo(q){ const key=[q.w,q.d,q.rh,q.zp,...q.ties,77,...q.bars.flat(),
       const head=(xa,xb,z)=>{ const y=low((xa+xb)/2,z,RT/2); S.stick([xa,y,s*z],[xb,y,s*z],0.09,RT+0.03,(sd+(++c)*7)&63,'taz'); }; if(s<0&&q.shaft){ const a=Math.max(-W,...L.filter(x=>x<q.shaft.x-0.47),...q.ties.filter(x=>x<q.shaft.x-0.47)), b=Math.min(W,...L.filter(x=>x>q.shaft.x+0.47),...q.ties.filter(x=>x>q.shaft.x+0.47)); if(-q.shaft.zf-0.08>0.3) head(a,b,-q.shaft.zf-0.08); } if(s>0) for(const o of q.dorm){ head(o.x-0.52,o.x+0.52,o.zi-0.03); head(o.x-0.52,o.x+0.52,o.zo+0.06); }
       // the purlin, the plate on the wall
       for(let i=0;i<nX;i++){ const p=x=>[x,low(x,q.zp,RT)-0.066,s*q.zp]; S.stick(p(X4[i]),p(X4[i+1]),0.13,0.16,(sd+i*3+(s>0?11:23))&63,'taz'); }
-      { const z=D-0.02, y=low(0,z,RT)-0.085; S.stick([x0,y,s*z],[x1,y,s*z],0.17,0.19,(sd+(s>0?37:41))&63,s>0?'azp':'azm'); } }
+      { const z=D-0.02, y=low(0,z,RT)-0.085; S.stick([x0,y,s*z],[x1,y,s*z],0.17,0.19,(sd+(s>0?37:41))&63,s>0?'azp':'azm');
+        // (and a board between the rafters over it: past the wall's face the boards count as outdoors, lit by the sun, and black at night)
+        const zb=D-0.03, y0=low(0,zb,RT)-0.02, y1=Y(x0,zb)-u+0.01, g=grain(1,x1-x0,y1-y0,(sd+(s>0?5:19))&63), a=-s*x0, b=-s*x1; S.quad([a,y1,s*zb],[b,y1,s*zb],[a,y0,s*zb],[b,y0,s*zb],g); } }
     for(let i=0;i<nX;i++){ const p=x=>[x,Y(x,0)-u-lat-0.2,0]; S.stick(p(X4[i]),p(X4[i+1]),0.14,0.2,(sd+i*5+3)&63,'taz'); }
     // each beam across, its post, its struts and the pair of rafters over it
     q.ties.forEach((x,i)=>{ const a=(sd+i*13)&63; S.stick([x,LOFT.lo+LOFT.tie/2,-D-0.1],[x,LOFT.lo+LOFT.tie/2,D+0.1],LOFT.tieW,LOFT.tie,a,'az'); const top=Y(x,0)-u-lat-0.28; S.stick([x,LOFT.lo+LOFT.tie-0.02,0],[x,top,0],0.15,0.15,a+1,'az');
