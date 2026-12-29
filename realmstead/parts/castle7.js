@@ -44,6 +44,6 @@ function castleCourt(Q,fc,t){ const Y=castleYard(Q), K=casKit(), C=casStones(Q),
     K.ink('#31464a',0.2); K.disc(x,z,r-0.26,0.66,true,N,0.4*k); K.disc(x,z,0.92*k,1.84,true,18,0.1); K.disc(x,z,0.46*k,2.53,true,14,0.06); }
   wellParts(TRS(Y.well.x,0.02,Y.well.z,0,1,1,1),put);
   for(const q of Y.items){ const o={t:q.t,k:0,x:t.x+q.x,z:t.z+q.z,ry:q.ry}; yardParts(o,TRS(q.x,y0,q.z,q.ry,1,1,1),put,fc); }
-  // the realm's cloths, hung from the heads of the towers toward the town
-  { const [dc,dk]=bannerDev(fc), hang=(x,y,z,ry,k)=>{ const m=TRS(x,y,z,ry,k,k,k); more.push({g:bannerRod(1.2),m,c:'#4f4031'}); for(const d of [0,1]) more.push({g:wallBanner(1.2,3.4,dk,d),m,c:d?dc:fc,surf:CLOTH_S}); }; for(const q of Q.towers){ const g=q.id[0]==='G', a=g?0:Math.atan2(q.x,q.z), k=clamp(q.r*0.4,1,2.9); if(q.id==='SL'||q.id==='SR'||q.id==='BK') continue; hang(q.x+Math.sin(a)*(q.r+0.24*k),q.h-3.1*Math.max(1,k*0.7),q.z+Math.cos(a)*(q.r+0.24*k),a,k); } }
   PSURF=undefined; return K.parts().concat(more); }
+// the realm's cloths, hung from the heads of the towers toward the town: those at the back, or those in front
+function castleCloths(Q,fc,back){ const more=[], [dc,dk]=bannerDev(fc), hang=(x,y,z,ry,k)=>{ const m=TRS(x,y,z,ry,k,k,k); more.push({g:bannerRod(1.2),m,c:'#4f4031'}); for(const d of [0,1]) more.push({g:wallBanner(1.2,3.4,dk,d),m,c:d?dc:fc,surf:CLOTH_S}); }; for(const q of Q.towers){ const g=q.id[0]==='G', a=g?0:Math.atan2(q.x,q.z), k=clamp(q.r*0.4,1,2.9); if(q.id==='SL'||q.id==='SR'||q.id==='BK'||(q.id[0]==='B')!==!!back) continue; hang(q.x+Math.sin(a)*(q.r+0.24*k),q.h-3.1*Math.max(1,k*0.7),q.z+Math.cos(a)*(q.r+0.24*k),a,k); } return more; }

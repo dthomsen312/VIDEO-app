@@ -113,13 +113,15 @@ function casJamb(K,F,q,d,C,fo,fi,o){ o=o||{}; const e=o.e===undefined?0.16:o.e, 
     const w=q.w, y=d.y, h=y+q.leaf, D=F.D, mid0=mid; mid=u=>mid0(u)+0.09; const col=casHole(o.c||0,q.a+0.02,y,q.s,q.R+0.02,q.n), P=(u,yy)=>F.P(u,yy,mid(u-(o.c||0))), U=col.U.slice(); const c=o.c||0; for(const u of [c-w,c+w]) if(!U.some(v=>Math.abs(v-u)<1e-6)) U.push(u); U.sort((a,b)=>a-b); const top=u=>q.s+casArch(q.a+0.02,q.R+0.02,u-c); for(let i=0;i+1<U.length;i++){ const a=U[i], b=U[i+1], m=(a+b)/2, lo=Math.abs(m-c)<w?h:y; if(top(a)-lo<0.001&&top(b)-lo<0.001) continue; K.quad(P(a,lo),P(b,lo),P(b,Math.max(lo,top(b))),P(a,Math.max(lo,top(a))),D); }
     const Pd=(u,yy,k)=>F.P(c+u,yy,mid0(u)+k); for(const s2 of [-1,1]) K.quad(Pd(s2*w,y,0),Pd(s2*w,h,0),Pd(s2*w,h,0.09),Pd(s2*w,y,0.09),F.U.map(v=>-v*s2)); K.quad(Pd(-w,h,0),Pd(w,h,0),Pd(w,h,0.09),Pd(-w,h,0.09),[0,-1,0]); } }
 // ================= the outside =================
-function castleShell(Q,fc){ const K=casKit(), C=casStones(Q), H=Q.H, th=CASW.th, a=th/2, W=Q.W, Y0=Q.Y0, lv=Q.lv, X=Q.X, G=Q.gate, T=Object.fromEntries(Q.towers.map(t=>[t.id,t])), end=(t,o)=>Math.sqrt(Math.max(0.01,t.r*t.r-o*o))-0.12, D=castleDoors(Q); K.C=C;
+// (in three shapes, so that no more of it is drawn, or shaded by the sun, than shows: the palace on its terrace, the front with its gate, the back and the sides)
+const castleShell=(Q,fc)=>castleSets(Q,fc).flat();
+function castleSets(Q,fc){ const KP=casKit(), KF=casKit(), KB=casKit(); let K=KP; const C=casStones(Q), H=Q.H, th=CASW.th, a=th/2, W=Q.W, Y0=Q.Y0, lv=Q.lv, X=Q.X, G=Q.gate, T=Object.fromEntries(Q.towers.map(t=>[t.id,t])), end=(t,o)=>Math.sqrt(Math.max(0.01,t.r*t.r-o*o))-0.12, D=castleDoors(Q); for(const k of [KP,KF,KB]) k.C=C;
   // ---- the ground it stands on, its court and its terrace ----
   K.ink(C.f,1); K.box(-H-1.6,H+1.6,-3.3,0.02,-H-1.6,H+1.6,'b'); K.ink(C.p,1); K.flat(-H+a,H-a,Q.TF-0.2,H-a,0.12,true); K.flat(-G.pw-0.05,G.pw+0.05,G.z0-0.05,G.z1+2.2,0.13,true);
   for(const [x0,x1,z0,z1] of [[-H+a,H-a,Q.Z1,Q.TF],[-H+a,-X,-H+a,Q.Z1],[X,H-a,-H+a,Q.Z1],[-X,X,-H+a,Q.Z0]]) K.flat(x0,x1,z0,z1,Y0,true);
   // ---- the curtain wall: battered foot, a course of dressed stone, battlements on corbels, the walk carried in over the court on brackets ----
   const runs=[['x','BL','SL',-1,-H,0],['x','SL','FL',-1,0,H],['x','BR','SR',1,-H,0],['x','SR','FR',1,0,H],['z','BL','BK',-1,-H,0],['z','BK','BR',-1,0,H],['z','FL','GL',1,-H,T.GL.x],['z','GR','FR',1,T.GR.x,H]];
-  for(const [ax,p,q,sd,u0,u1] of runs){ const F=casWall(ax,sd*(H+a),sd), I=casWall(ax,sd*(H-a),-sd), o=(t,d)=>end(t,d), A=u0+o(T[p],a), B=u1-o(T[q],a), Ai=u0+o(T[p],a), Bi=u1-o(T[q],a);
+  for(const [ax,p,q,sd,u0,u1] of runs){ K=ax==='z'&&sd>0?KF:KB; const F=casWall(ax,sd*(H+a),sd), I=casWall(ax,sd*(H-a),-sd), o=(t,d)=>end(t,d), A=u0+o(T[p],a), B=u1-o(T[q],a), Ai=u0+o(T[p],a), Bi=u1-o(T[q],a);
     K.ink(C.f,1); casBand(K,F,A,B,0,[[0.55,-1.6],[0.55,0.5],[0.08,3.2]]); K.ink(C.d,1); casBand(K,F,A,B,3.2,[[0.08,0],[0.13,0.04],[0.13,0.18],[0,0.26]]); K.ink(C.w,1); casFace(K,F,A,B,3.3,W-0.05,[],{su:9}); casCrown(K,F,A,B,W,C,{out:0.34,t:0.5});
     // (within: on the court's side from the paving up, on the terrace's from the terrace)
     const low=ax==='z'&&sd<0?Y0:0, wi=sd*(H-a), wb=Q.wk.b; if(ax==='x'){ const m=Q.TF; for(const [x,y,z] of [[Math.max(Ai,-1e9),Y0,Math.min(Bi,m)],[Math.max(Ai,m),0,Bi]]) if(z-x>0.05){ K.ink(C.w,1); casFace(K,I,x,z,y,W-0.4,[],{su:9}); K.ink(C.d,1); casBand(K,I,x,z,y,[[0.1,0],[0.1,0.5],[0,0.62]]); } } else { K.ink(C.w,1); casFace(K,I,Ai,Bi,low,W-0.4,[],{su:9}); K.ink(C.d,1); casBand(K,I,Ai,Bi,low,[[0.1,0],[0.1,0.5],[0,0.62]]); }
@@ -129,15 +131,15 @@ function castleShell(Q,fc){ const K=casKit(), C=casStones(Q), H=Q.H, th=CASW.th,
     if(back){ rail(Math.max(Aw,-H),Math.min(Bw,-X)); rail(Math.max(Aw,X),Bw); } else rail(Aw,Bw);
     const n=Math.max(1,Math.round((Bw-Aw)/2.4)); K.ink(C.d,1); for(let i=0;i<n;i++){ const c=Aw+(i+0.5)*(Bw-Aw)/n; if(back&&Math.abs(c)<X+0.4) continue; const w=0.19, pr=[[0,-2.0],[ins*0.35,-1.35],[ins*0.42,-1.2],[ins*0.8,-0.8],[ins*0.88,-0.66],[ins*0.94,-0.42]]; for(let j=0;j+1<pr.length;j++){ const [p1,y1]=pr[j], [p2,y2]=pr[j+1], l=Math.hypot(p2-p1,y2-y1), nn=[I.D[0]*(y2-y1)/l,-(p2-p1)/l,I.D[2]*(y2-y1)/l]; K.quad(I.P(c-w,W+y1,p1),I.P(c+w,W+y1,p1),I.P(c+w,W+y2,p2),I.P(c-w,W+y2,p2),nn); } for(const s of [-1,1]){ const nn=I.U.map(v=>v*s), L=pr.concat([[0,-0.42]]).map(([d,y])=>{ const q2=I.P(c+s*w,W+y,d); return K.v(q2[0],q2[1],q2[2],nn); }); for(let j=1;j+1<L.length;j++) K.t(L[0],L[j],L[j+1]); } } }
   // behind the palace the walk is as broad as the ground there
-  K.ink(C.p,1); K.flat(-X,X,-Q.wk.b-0.02,Q.Z0,W,true); K.ink(C.d,1); K.flat(-X,X,-H+a,Q.Z0,W-0.42,false); for(const q of [-1,1]){ K.box(q>0?X-0.3:-X,q>0?X:-X+0.3,W-0.42,W+1.0,-Q.wk.b,Q.Z0,''); }
-  for(const t of Q.towers) casTower(K,t,C,Q);
+  K=KB; K.ink(C.p,1); K.flat(-X,X,-Q.wk.b-0.02,Q.Z0,W,true); K.ink(C.d,1); K.flat(-X,X,-H+a,Q.Z0,W-0.42,false); for(const q of [-1,1]){ K.box(q>0?X-0.3:-X,q>0?X:-X+0.3,W-0.42,W+1.0,-Q.wk.b,Q.Z0,''); }
+  for(const t of Q.towers) casTower(t.id[0]==='F'||t.id[0]==='G'?KF:KB,t,C,Q); K=KP;
   // ---- the terrace's front: doors and small windows of the undercroft, a parapet, the great stair between its flanks ----
   { const F=casWall('z',Q.TF,1), hol=[]; for(const d of Q.doors) if(d.outer&&Math.abs(d.p1-Q.TF)<0.01){ const q=casDoor(d); hol.push(casHole(d.u,q.a+0.05,d.y-0.2,q.s,q.R+0.05,q.n)); casJamb(K,F,q,d,C,0,-(d.p1-d.p0),{c:d.u}); } for(const w of Q.wins) if(Math.abs(w.p1-Q.TF)<0.01&&w.side==='f'){ hol.push(casHole(w.u,w.w/2+0.08,w.y,w.y+w.h-casWinRise(w),casWinRise(w)+0.08,4)); casWinOut(K,F,w,C); }
     K.ink(C.w,1); casFace(K,F,-H+a,H-a,0,Y0-0.3,hol,{su:12}); K.ink(C.f,1); for(const [x,z] of [[-H+a,-Q.SW/2-0.8],[Q.SW/2+0.8,H-a]]){ const L=[[x,z]]; for(const d of Q.doors) if(d.outer&&Math.abs(d.p1-Q.TF)<0.01&&d.u>x&&d.u<z){ const q=L.pop(); L.push([q[0],d.u-d.w/2-0.4],[d.u+d.w/2+0.4,q[1]]); } for(const [p,q] of L) casBand(K,F,p,q,0,[[0.2,0],[0.2,0.4],[0,0.7]],true); K.ink(C.d,1); casBand(K,F,x,z,Y0,[[0,-0.34],[0.14,-0.22],[0.14,-0.06],[0.05,0]]);
       const B=casWall('z',Q.TF-0.42,-1); K.ink(C.w,1); K.quad(F.P(x,Y0-0.02,0),F.P(z,Y0-0.02,0),F.P(z,Y0+0.88,0),F.P(x,Y0+0.88,0),F.D); K.quad(B.P(x,Y0,0),B.P(z,Y0,0),B.P(z,Y0+0.88,0),B.P(x,Y0+0.88,0),B.D); K.ink(C.d,1); K.box(x,z,Y0+0.88,Y0+1.0,Q.TF-0.48,Q.TF+0.06,'lr'); const n=Math.round((z-x)/3.4); for(let i=0;i<=n;i++){ const c=x+(z-x)*i/n; K.box(c-0.26,c+0.26,Y0,Y0+1.14,Q.TF-0.5,Q.TF+0.08,'b'); K.box(c-0.2,c+0.2,Y0+1.14,Y0+1.26,Q.TF-0.44,Q.TF+0.02,'b'); } K.ink(C.f,1); } }
-  castleSteps(K,Q,C); castlePorch(K,Q,C); castlePalace(K,Q,C); castleGate(K,Q,C,fc);
-  if(Q.style==='concentric') castleRing(K,Q,C); if(Q.style==='water') castleMoat(K,Q,C);
-  return K.parts(); }
+  castleSteps(K,Q,C); castlePorch(K,Q,C); castlePalace(K,Q,C); castleGate(KF,Q,C,fc);
+  if(Q.style==='concentric') castleRing(KB,Q,C); if(Q.style==='water') castleMoat(KB,Q,C);
+  return [KP.parts(),KF.parts().concat(castleCloths(Q,fc,false)),KB.parts().concat(castleCloths(Q,fc,true))]; }
 // the doorways of a wall seen from one side of the castle: {d, q} for those whose outer face lies in the plane (ax, at)
 const castleDoors=Q=>(ax,at)=>Q.doors.filter(d=>d.outer&&d.ax===ax&&(Math.abs(d.p0-at)<0.02||Math.abs(d.p1-at)<0.02));
 // ---- the great stair ---- broad treads between flanks that step down with it

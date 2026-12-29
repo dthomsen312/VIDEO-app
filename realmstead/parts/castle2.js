@@ -151,4 +151,8 @@ function castleRoomAt(Q,x,y,z,e){ let best=null; for(const r of Q.list||(Q.list=
 const castleIn=(t,q)=>q._in&&q._in.t===t?q._in:(q._in={t,q,x:t.x+(q.x0+q.x1)/2,z:t.z+(q.z0+q.z1)/2,hx:(q.x1-q.x0)/2,hz:(q.z1-q.z0)/2,y:t.y,lv:[[1e9,q.y1-0.2]],close:2.6});
 // the castle of a town, from its plan (or as it was, in a world of before version 23)
 function castleMade(t,co){ const fc=t.fac?facById[t.fac].color:'#4a4744'; if(!(t.city&&t.city.v23)) return castleParts(co.H,fc,t.tier,co.style); const Q=castlePlan(co.H,co.style), hold=castleHold(Q), keep=castleKeep(Q,hold);
-  return {plan:Q,parts:castleShell(Q,fc).concat(castleCourt(Q,fc,t)),top:Q.KH+4.0,boxes:hold.boxes,flags:castleFlags(Q),keep}; }
+  const sets=castleSets(Q,fc); sets.push(castleCourt(Q,fc,t));
+  return {plan:Q,parts:sets.flat(),sets,top:Q.KH+4.0,boxes:hold.boxes,flags:castleFlags(Q),keep}; }
+// its shapes, each a mesh of its own: the last of a new castle is what stands in its court, drawn while one can see it (casYardLook)
+function* castleShapes(cp){ const G=[]; G.dispose=()=>{ for(const g of G) g.dispose(); }; for(const P of cp.sets||[cp.parts]) G.push(yield* castleGeo(P)); return G; }
+function castleMeshes(t,g,cp,G){ if(t.casG) for(const q of t.casG) q.dispose(); G=G||(cp.sets||[cp.parts]).map(P=>mergeIdx(P)); t.casG=G; t.casYard=null; G.forEach((q,i)=>{ const m=new THREE.Mesh(q,vcMat); m.castShadow=m.receiveShadow=true; g.add(m); if(cp.sets&&i===G.length-1){ t.casYard=m; m.visible=!running; } }); }

@@ -11,6 +11,9 @@ r("  const inBox=w=>{ if(w.post) return","  const inBox=w=>{ if(w.rd){ const d=M
 # the castle of a town: from its plan, or as it was in a world of before version 23
 r("  const co=castleOf(t.city,t), cp=castleParts(co.H,t.fac?facById[t.fac].color:'#4a4744',t.tier,co.style); yield;","  const co=castleOf(t.city,t), cp=castleMade(t,co); yield;")
 r("cp=hit?pre.cp:castleParts(co.H,t.fac?facById[t.fac].color:'#4a4744',t.tier,co.style);","cp=hit?pre.cp:castleMade(t,co);")
+# (in a few shapes, not one: the largest castle's was more than a frame may send to the card, and drawn whole wherever one looked)
+r("  const geo=yield* castleGeo(cp.parts); if(!towers.includes(t)){ geo.dispose(); return; }","  const geo=yield* castleShapes(cp); if(!towers.includes(t)){ geo.dispose(); return; }")
+r("    const cm=new THREE.Mesh(hit?pre.geo:mergeIdx(cp.parts),vcMat); cm.castShadow=true; cm.receiveShadow=true; g.add(cm);","    castleMeshes(t,g,cp,hit?pre.geo:null);")
 r("    castleBoxes=cp.boxes.map(b=>({x:t.x+b.x,z:t.z+b.z,rot:b.rot||0,hx:b.hx,hz:b.hz,br:Math.hypot(b.hx,b.hz)+1.2,house:true,walk:!!b.walk,","    t.plan=cp.plan||null;\n    castleBoxes=cp.boxes.map(b=>({x:t.x+b.x,z:t.z+b.z,rot:b.rot||0,hx:b.hx,hz:b.hz,br:b.br||Math.hypot(b.hx,b.hz)+1.2,house:true,walk:!!b.walk,ax:cp.plan&&!b.rot&&!b.rd?1:undefined,rd:b.rd,post:b.post,pr:b.pr,")
 r("    t.ramps=kp.ramps.map(r=>Object.assign({},r,{x:t.x+r.x,z:t.z+r.z,y0:t.y+r.y0,y1:t.y+r.y1}));","    t.ramps=kp.ramps.map(r=>Object.assign({},r,{x:t.x+r.x,z:t.z+r.z,y0:t.y+r.y0,y1:t.y+r.y1},r.lev?{lev:r.lev.map(y=>t.y+y)}:null));")
 r("    t.rooms=kp.rooms.map(r=>Object.assign({},r,{x:t.x+r.x,z:t.z+r.z,y:t.y}));","    t.rooms=cp.plan?null:kp.rooms.map(r=>Object.assign({},r,{x:t.x+r.x,z:t.z+r.z,y:t.y}));")
