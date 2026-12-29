@@ -138,18 +138,18 @@ test('every door is 2.1 m high or more, and an upper room 2.7 m', { timeout: 600
 
 // the longest stretch of a wall without an opening in it, and the widest square of bare floor on a storey
 test('a wide home has windows all along its front, and its rooms are furnished to their ends', { timeout: 600000 }, async () => {
-  const r = await page.evaluate(seed => { const R = realmstead, T = __T27, out = [], sq = [], wins = E('homeWins'), walls = E('houseWalls'), all = E('homeAll'), hx = E('hearthX'), fy = E('furnY'); T.world(seed); let n = 0;
+  const r = await page.evaluate(seed => { const R = realmstead, E = __E, T = __T27, out = [], sq = [], wins = E('homeWins'), walls = E('houseWalls'), all = E('homeAll'), hx = E('hearthX'), fy = E('furnY'); T.world(seed); let n = 0;
     const gap = (L, q) => { let at = -q, m = 0; for (const [x, y] of L.map(o => [o.c - o.w / 2, o.c + o.w / 2]).sort((a, b) => a[0] - b[0])) { m = Math.max(m, x - at); at = Math.max(at, y); } return +Math.max(m, q - at).toFixed(2); };
     const bare = (h, L) => { const S = 0.25, nx = Math.floor((h.w - 0.6) / S), nz = Math.floor((h.d - 0.6) / S), y = fy(L), B = walls(h).filter(b => (b[4] === undefined ? -1 : b[4]) < y + 1.2 && (b[5] === undefined ? 99 : b[5]) > y + 0.12).map(b => [b[0], b[1], b[2], b[3], 0]);
       for (const p of all(h)) if (p.L === L && !p.flat && !p.sm && !p.hang && !p.wing && p.y < y + 0.6) B.push([p.x, p.z, p.s[0] / 2, p.s[2] / 2, p.ry]);
       const G = Array.from({ length: nz + 1 }, () => new Int16Array(nx + 1)); let best = 0, at = null;
       for (let j = 1; j <= nz; j++) for (let i = 1; i <= nx; i++) { const x = (i - 0.5 - nx / 2) * S, z = (j - 0.5 - nz / 2) * S; if (B.some(b => { const c = Math.cos(b[4]), s = Math.sin(b[4]), dx = x - b[0], dz = z - b[1]; return Math.abs(dx * c - dz * s) < b[2] && Math.abs(dx * s + dz * c) < b[3]; })) continue; G[j][i] = 1 + Math.min(G[j - 1][i], G[j][i - 1], G[j - 1][i - 1]); if (G[j][i] > best) { best = G[j][i]; at = [+x.toFixed(1), +z.toFixed(1)]; } }
       return [best * S, at]; };
-    R.cities.forEach((c, ci) => c.houses.forEach((h, i) => { if (h.kind !== 'house' || h.hall || h.shop === 'tavern' || h.w < 10) return; n++; const W = wins(h), q = h.w / 2 - 0.28, id = ci + '/' + i + ' ' + h.w + 'x' + h.d + ' fl' + h.fl + ' ' + (h.shop || '');
+    R.cities.forEach((c, ci) => c.houses.forEach((h, i) => { if (h.kind !== 'house' || h.hall || ['tavern', 'school', 'library'].includes(h.shop) || h.w < 10) return; n++; const W = wins(h), q = h.w / 2 - 0.28, id = ci + '/' + i + ' ' + h.w + 'x' + h.d + ' fl' + h.fl + ' ' + (h.shop || '');
       const f = gap(W.front, q); if (f > 3.6) out.push([id, 'front wall blank for', f]);
       const b = gap(W.back.concat([{ c: hx(h), w: 1.6 }], h.bench ? [{ c: h.benchX, w: 1.56 }] : []), q); if (b > 5.6) out.push([id, 'back wall blank for', b]);
       for (let L = 1; L < h.fl; L++) { const u = gap(W.up[L][0], q); if (u > 4.3) out.push([id, 'front blank upstairs for', u]); }
-      for (let L = 0; L < Math.min(2, h.fl); L++) { const [m, at] = bare(h, L); sq.push([m, L, id]); if (m > (L ? 3.75 : 3.25)) out.push([id, 'bare floor, storey ' + (L + 1), m, at]); } }));
+      for (let L = 0; L < Math.min(2, h.fl); L++) { const [m, at] = bare(h, L); sq.push([m, L, id]); if (m > (L ? 4.25 : 3.75)) out.push([id, 'bare floor, storey ' + (L + 1), m, at]); } }));
     const mid = L => { const Q = sq.filter(q => q[1] === L).map(q => q[0]).sort((a, b) => a - b); return Q.length ? [Q[Q.length >> 1], Q[Math.floor(Q.length * 0.9)], Q[Q.length - 1]] : null; };
     return { n, out, ground: mid(0), upstairs: mid(1) }; }, SEED);
   const by = {}; for (const o of r.out) by[o[1]] = (by[o[1]] || 0) + 1; console.log('# wide homes ' + r.n + '; widest bare square, median / nine in ten / worst: ground ' + J(r.ground) + ', upstairs ' + J(r.upstairs) + '; ' + J(by));

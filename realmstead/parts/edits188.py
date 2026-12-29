@@ -100,3 +100,17 @@ r("if(!RI) put(B,box,0,wh-0.06,0,0,ow-0.1,0.12,od-0.1,'#6b4f37',HR);","if(!RI) p
 r("y1=[0,5.7,8.5,11.3][L], z0=","y1=[0,5.72,8.52,11.3][L], z0=")
 r("const u=2.8*i+0.08; if(y>u-0.9) continue;","const u=2.8*i+(i>1?0.1:0.08); if(y>u-0.9) continue;")
 r("w:(G.dx1-G.dx0)/2,b:0,t:2.1,s:9,o});","w:(G.dx1-G.dx0)/2,b:0,t:2.24,s:9,o});")
+
+# 10. wide homes: windows all along their walls, and rooms furnished to their ends (long.js)
+r("// ---- the plots ----\nconst SAT23=", rd('long.js')+"\n// ---- the plots ----\nconst SAT23=")
+r("  return h._win={front,back,left:h.shop==='library'?[]:clear(side,oL)",
+  "  if(GEN>=27&&w>=9.6&&h.kind==='house'&&!h.hall){ const q=w/2-HT, e=h.shop?(shopX(h)+1.4+w/2)/2:0; spread27(front,q,3.2,G,e?[[e-w/2,e]]:C&&!C.y?[[C.x,0.7]]:null); spread27(back,q,3.6,G,[[hx,0.95]].concat(h.bench?[[h.benchX,1.0]]:[],h.fl>=3?[[w/2-0.962,0.9]]:[])); }\n"
+  "  return h._win={front,back,left:h.shop==='library'?[]:clear(side,oL)")
+r("    return [[U(-ow*0.3,y),U(0,y),U(ow*0.3,y)],[U(hx+b,y)],", "    return [past27(h,C,y,(wide27(h)?[-0.36,-0.2,0,0.2,0.36]:[-0.3,0,0.3]).map(k=>U(k*ow,y))),[U(hx+b,y)],")
+r("for(const x of ow>6.5?[-ow*0.24,ow*0.24]:", "for(const x of wide27(h)?[-ow*0.3,0,ow*0.3]:ow>6.5?[-ow*0.24,ow*0.24]:")
+r("  if(h.shop) out.push(...workshop(h).L);\n  return out;\n}", "  if(h.shop) out.push(...workshop(h).L);\n  if(GEN>=27&&h.kind==='house'&&!h.own) stock27(h,{out,T,fits,put,lay,top,V});\n  return out;\n}")
+r("add('gbed',L,0.15*h.w,D-1.305,PI,","add('gbed',L,bedX27(h),D-1.305,PI,"); r("spot(L,0.15*h.w,D-2.75);","spot(L,bedX27(h),D-2.75);"); r("put('crate',1,[[1,0.15*h.w,D-2.75,Q]],1);","put('crate',1,[[1,bedX27(h),D-2.75,Q]],1);"); r("at(h,'bed',0.15*h.w,h.d/2-2.78);","at(h,'bed',bedX27(h),h.d/2-2.78);")
+# (a shallow home's side window upstairs makes way for the cross wall that meets the side there)
+r("const l=[], q=[], S=two&&stairOf(h), S2=stairOf2(h), run=(A,B)=>[(A+B)/2,Math.abs(A-B)/2];","const l=[], q=[], S=two&&stairOf(h), S2=stairOf2(h), run=(A,B)=>[(A+B)/2,Math.abs(A-B)/2]; if(GEN>=27&&RW&&L===1){ l.push([RW.z,0.2]); q.push([RW.z,0.2]); }")
+# (every fifth home in turn, for each citizen: in a town whose homes are a multiple of five that was the same fifth of them over and over)
+r("home=homes[(i*5)%homes.length], n=c.nodes","home=homes[(i*(homes.length%5?5:homes.length%7?7:11))%homes.length], n=c.nodes")
