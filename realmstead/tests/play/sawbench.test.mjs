@@ -116,10 +116,10 @@ test('at a camp beside your fire, the fire keeps E and G and the saw takes the k
   }, AT_SAW);
   console.log(JSON.stringify(r));
   const keys = r.acts.map(a => a.key), e = r.acts.find(a => a.key === 'E');
-  assert.ok(r.acts.some(a => /fuel/i.test(a.label)), 'the fire\'s lines are offered at the saw: ' + JSON.stringify(r));
+  assert.ok(r.acts.some(a => /^(Add wood|Fire )/.test(a.label)), 'the fire\'s lines are offered at the saw: ' + JSON.stringify(r));
   assert.equal(r.acts.filter(a => /Saw/.test(a.label)).length, 2, 'and both saw lines');
   assert.equal(new Set(keys).size, keys.length, 'no key is two actions\': ' + JSON.stringify(r.acts));
-  assert.ok(e && /fuel/i.test(e.label), 'E adds fuel to the fire: ' + JSON.stringify(e));
+  assert.ok(e && /^(Add wood|Fire )/.test(e.label), 'E adds wood to the fire: ' + JSON.stringify(e));
 });
 
 // (found by review) the saw table had no collider, so one walked through it and its log from behind
