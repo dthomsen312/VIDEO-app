@@ -27,7 +27,7 @@ function castlePlan(H,style){
   // ---- doorways ---- u: along the wall; the way through runs from p0 to p1 (the faces of the two rooms), ax the way one walks
   const door=(a,b,u,o)=>{ o=o||{}; const A=R[a], B=R[b]; if(!A||!B) return null;
     const zz=Math.min(A.z1,B.z1)-Math.max(A.z0,B.z0), xx=Math.min(A.x1,B.x1)-Math.max(A.x0,B.x0), ax=o.ax||(xx<0.01?'x':'z'), lo=ax==='x'?'x':'z', c0=ax==='x'?'z0':'x0', c1=ax==='x'?'z1':'x1';
-    const first=A[lo+'0']<B[lo+'0']?A:B, other=first===A?B:A, k=o.k!==undefined?o.k:Math.max(A.k,B.k);
+    const first=A[lo+'0']<B[lo+'0']?A:B, other=first===A?B:A, k=o.k!==undefined?o.k:Math.max(A.k||0,B.k||0);
     if(u===undefined||u===null) u=(Math.max(A[c0],B[c0])+Math.min(A[c1],B[c1]))/2;
     const d=Object.assign({a:first.id,b:other.id,ax,p0:first[lo+'1'],p1:other[lo+'0'],u,w:1.3,h:2.5,y:lv(k),k,arch:true,leaf:true},o); d.i=Q.doors.length; Q.doors.push(d); return d; };
   // out of a room through an outer wall: side l r b f (-x +x -z +z)
@@ -120,16 +120,16 @@ function castlePlan(H,style){
   const T7=tower('BK',0,-H,br,sh,PI/2,0,{top:sh>lv(top)+3?top:nh+1}), T8=tower('GL',-(gw+gr),H,gr,gh,-PI/2,0), T9=tower('GR',gw+gr,H,gr,gh,-PI/2,0);
   tdoor(T1,0,'court',-PI/4,0); tdoor(T2,0,'court',-3*PI/4,0); tdoor(T3,1,'terrace',PI/4,0); tdoor(T4,1,'terrace',3*PI/4,0); tdoor(T5,1,'terrace',0,-Math.min(1.2,sr*0.2)); tdoor(T6,1,'terrace',PI,Math.min(1.2,sr*0.2));
   // onto the wall walk: along the wall, its middle a metre inside the wall's
-  { const w=nh+1; tdoor(T1,w,'walk',0,-wo); tdoor(T1,w,'walk',-PI/2,wo); tdoor(T2,w,'walk',PI,wo); tdoor(T2,w,'walk',-PI/2,-wo); tdoor(T3,w,'walk',0,wo); tdoor(T3,w,'walk',PI/2,-wo); tdoor(T4,w,'walk',PI,-wo); tdoor(T4,w,'walk',PI/2,wo);
-    tdoor(T5,w,'walk',PI/2,-wo); tdoor(T5,w,'walk',-PI/2,wo); tdoor(T6,w,'walk',PI/2,wo); tdoor(T6,w,'walk',-PI/2,-wo); tdoor(T7,w,'walk',0,wo); tdoor(T7,w,'walk',PI,-wo); tdoor(T8,w,'walk',PI,wo); tdoor(T8,w,'walk',0,-wo); tdoor(T9,w,'walk',0,-wo); tdoor(T9,w,'walk',PI,wo); }
+  { const w=nh+1; tdoor(T1,w,'walk',0,wo); tdoor(T1,w,'walk',-PI/2,-wo); tdoor(T2,w,'walk',PI,-wo); tdoor(T2,w,'walk',-PI/2,wo); tdoor(T3,w,'walk',0,-wo); tdoor(T3,w,'walk',PI/2,wo); tdoor(T4,w,'walk',PI,wo); tdoor(T4,w,'walk',PI/2,-wo);
+    tdoor(T5,w,'walk',PI/2,wo); tdoor(T5,w,'walk',-PI/2,-wo); tdoor(T6,w,'walk',PI/2,-wo); tdoor(T6,w,'walk',-PI/2,wo); tdoor(T7,w,'walk',0,-wo); tdoor(T7,w,'walk',PI,wo); tdoor(T8,w,'walk',PI,-wo); tdoor(T8,w,'walk',0,wo); tdoor(T9,w,'walk',0,wo); tdoor(T9,w,'walk',PI,-wo); }
   // the back tower stands against the palace: a way through on every floor
   for(const k of T7.ks) if(R['back'+k]) tdoor(T7,k,'back'+k,PI/2,0,{leaf:k===0||k>=nh+1});
   // ================= the gatehouse ================= a vaulted way in between two towers, the portcullis room over it, soldiers' rooms above
   { const z0=H-gin, z1=H+1.2, xg=gw+0.35, pw=2.5, gt2=pick(0.9,1,1.1), side=xg-gt2-(pw+gt2)>=2.4; Q.gate={x0:-xg,x1:xg,z0,z1,pw,t:gt2,side,h:lv(2)-SL-0.12}; blk('gate',-xg,xg,z0,z1,-1.5,W);
     place('gateway',0.12,{x0:-pw,x1:pw,z0,z1}); const zz0=z0+gt2, zz1=z1-1.3;
-    for(const q of [-1,1]){ const n=q<0?'l':'r', t=q<0?T8:T9, out=q<0?PI:0; if(side) for(const k of [0,1]){ const id='G'+n+k; room(id,k?'store':'guard',q<0?-xg+gt2:pw+gt2,q<0?-pw-gt2:xg-gt2,zz0,zz1,k,1); tdoor(t,k,id,q<0?0:PI,q<0?-wo:wo,{leaf:!k}); if(!k) door(id,'gateway',(zz0+zz1)/2+0.6,{ax:'x',p0:q<0?-pw-gt2:pw,p1:q<0?-pw:pw+gt2,a:q<0?id:'gateway',b:q<0?'gateway':id}); else win(id,'b',(R[id].x0+R[id].x1)/2,z0,{w:1.1,h:2}); }
-      else tdoor(t,0,'gateway',q<0?0:PI,q<0?-wo:wo); tdoor(t,0,'court',-PI/2,q<0?-gr*0.28:gr*0.28); }
-    for(let k=2;k<=nh;k++){ const id='GH'+k; room(id,k===2?'winch':'barracks',-xg+gt2,xg-gt2,zz0,zz1,k,1); tdoor(T8,k,id,0,-wo,{leaf:false}); tdoor(T9,k,id,PI,wo,{leaf:false}); for(const u of pick([-0.5,0.5],[-0.6,0,0.6],[-0.66,-0.22,0.22,0.66])) { win(id,'b',u*(xg-gt2),z0,{w:1.3,h:2.3}); win(id,'f',u*(xg-gt2),z1,{w:0.5,h:1.7,y:lv(k)+1.1,lights:1,loop:true}); } }
+    for(const q of [-1,1]){ const n=q<0?'l':'r', t=q<0?T8:T9, out=q<0?PI:0; if(side) for(const k of [0,1]){ const id='G'+n+k; room(id,k?'store':'guard',q<0?-xg+gt2:pw+gt2,q<0?-pw-gt2:xg-gt2,zz0,zz1,k,1); tdoor(t,k,id,q<0?0:PI,q<0?wo:-wo,{leaf:!k}); if(!k) door(id,'gateway',(zz0+zz1)/2+0.6,{ax:'x',p0:q<0?-pw-gt2:pw,p1:q<0?-pw:pw+gt2,a:q<0?id:'gateway',b:q<0?'gateway':id}); else win(id,'b',(R[id].x0+R[id].x1)/2,z0,{w:1.1,h:2}); }
+      else tdoor(t,0,'gateway',q<0?0:PI,q<0?wo:-wo); tdoor(t,0,'court',-PI/2,q<0?-gr*0.28:gr*0.28); }
+    for(let k=2;k<=nh;k++){ const id='GH'+k; room(id,k===2?'winch':'barracks',-xg+gt2,xg-gt2,zz0,zz1,k,1); tdoor(T8,k,id,0,wo,{leaf:false}); tdoor(T9,k,id,PI,-wo,{leaf:false}); for(const u of pick([-0.5,0.5],[-0.6,0,0.6],[-0.66,-0.22,0.22,0.66])) { win(id,'b',u*(xg-gt2),z0,{w:1.3,h:2.3}); win(id,'f',u*(xg-gt2),z1,{w:0.5,h:1.7,y:lv(k)+1.1,lights:1,loop:true}); } }
     Q.decks.push({id:'gate',x0:-xg,x1:xg,z0,z1,y:W}); }
   // ================= the wall walk ================= [along, across from, to]; at the back it is as broad as the ground between wall and palace
   { const a=Q.wk.a, b=Q.wk.b; Q.walks.push({side:'l',x0:-a,x1:-b,z0:-H,z1:H},{side:'r',x0:b,x1:a,z0:-H,z1:H},{side:'b',x0:-H,x1:H,z0:-a,z1:-b},{side:'b2',x0:-X,x1:X,z0:-b,z1:Z0},{side:'f',x0:-H,x1:-(gw+gr),z0:b,z1:a},{side:'f',x0:gw+gr,x1:H,z0:b,z1:a});
