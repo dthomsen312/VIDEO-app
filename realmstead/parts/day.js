@@ -9,19 +9,24 @@
 //   live near the tavern go there, each to the seat that is theirs;
 // - after dark one in four who are still out carries a lantern; by ten everyone sleeps but the watch, who walks the streets with a light.
 // Who someone is and what their day brings comes from their town and their place in its list (`dayNames`, `dayGoal`): friends see the same.
-const DAYP={noon:0.25,aft:0.335,eve:0.44,bed:0.68}, DAYT={at:-1,s:0,t:0,L:[],was:undefined,free:0}, DAYW={farmer:0.66,woodcutter:0.62,smith:0.85,priest:0.6,noble:0.5};
+const DAYP={noon:0.25,aft:0.335,eve:0.44,bed:0.68}, DAYT={at:-1,s:0,t:0,L:[],was:undefined,free:0,ways:[],O:[]}, DAYW={farmer:0.66,woodcutter:0.62,smith:0.85,priest:0.6,noble:0.5};
 const dayMorn=()=>Math.max(0.02,(RISE[SB.s]-6)/24), dayDark=()=>nightAmount()>0.6, dayPart=k=>k-10*Math.floor(k/10);
 // someone of a town: their trade and home, how long after the bell they set out (always the same), when they go home of an evening, how fast
 // they walk, whether they take a lantern, their seat at the tavern
 function dayName(c,i,job,home){ const s=folkSeed(c,i), D=mulberry(s^0x5DA1), ch=job==='child', a=D(), b=D(), e=D(), v=D(), l=D();
   return {i,s,job,home,ch,roll:a,late:(ch?0.005:0.02)*b,own:0.47+0.09*e,sp:ch?3.05:1.55+0.35*v,lan:l<0.36,reg:-1}; }
 // (when they must leave the tavern to be in by ten)
-function dayOwn(c,h,q){ let W=0, a=h.door; const H=q.home.door; for(const p of cityRoute(c,a.x,a.z,H.x,H.z)){ W+=Math.hypot(p.x-a.x,p.z-a.z); a=p; } q.own=clamp(0.668-1.08*W/(q.sp*DAY_SEC),0.5,0.66); }
+// (the way itself is looked for later, one a frame: `dayWays`; till then as the crow flies and half as much again)
+const dayWay=(q,W)=>{ q.own=clamp(0.668-1.08*W/(q.sp*DAY_SEC),0.5,0.66); };
+function dayOwn(c,h,q){ dayWay(q,1.5*Math.hypot(h.door.x-q.home.door.x,h.door.z-q.home.door.z)); DAYT.ways.push([c,h,q]); }
+function dayWays(){ if(!DAYT.ways.length||DAYT.at===simT) return; const [c,h,q]=DAYT.ways.shift(); if(!q.home) return; let W=0, a=h.door; const H=q.home.door; DAYT.at=simT; DAYT.s++; for(const p of cityRoute(c,a.x,a.z,H.x,H.z)){ W+=Math.hypot(p.x-a.x,p.z-a.z); a=p; } dayWay(q,W); }
 function dayNames(c){ const H=c.houses, was=c._dn; if(was&&was.H===H&&was.n===H.length) return was;
-  const homes=H.filter(h=>h.kind==='house'), J=folkJobs(c), L=[], n0=new Map(), w=c.well;
+  const homes=H.filter(h=>h.kind==='house'), J=folkJobs(c), L=[], w=c.well, X=homes.map(h=>Math.round(h.x*8)|0), Z=homes.map(h=>Math.imul(Math.round(h.z*8),0x85EBCA6B)), W=homes.map(h=>w?Math.hypot(h.door.x-w.x,h.door.z-w.z)/30:0), n0=new Uint8Array(homes.length);
   // (each lives where their own dice like it best, one to a home as far as homes go: when the town grows nearly everyone stays where they were;
-  // children by the well where they play)
-  for(let i=0;i<c.K.folk&&homes.length;i++){ const s=folkSeed(c,i), kid=w&&J[i%J.length]==='child'; let b=null, bs=-99; for(const h of homes){ let v=Math.imul(s^Math.round(h.x*8),0x9E3779B1)^Math.imul(Math.round(h.z*8),0x85EBCA6B); v=Math.imul(v^v>>>15,0x2C1B3C6D); v=((v^v>>>13)>>>0)/4294967296-(n0.get(h)||0)-(kid?Math.hypot(h.door.x-w.x,h.door.z-w.z)/30:0); if(v>bs){ bs=v; b=h; } } n0.set(b,(n0.get(b)||0)+1); L.push(dayName(c,i,J[i%J.length],b)); }
+  // children by the well where they play, and never more of them than can)
+  for(let i=0;i<c.K.folk&&homes.length;i++){ const s=folkSeed(c,i), job=J[i%J.length]==='child'&&i>=c.K.folk?'townsfolk':J[i%J.length], kid=w&&job==='child'; let b=0, bs=-9e9;
+    for(let j=0;j<X.length;j++){ let v=Math.imul(s^X[j],0x9E3779B1)^Z[j]; v=Math.imul(v^v>>>15,0x2C1B3C6D); v=((v^v>>>13)>>>0)/4294967296-20*n0[j]; if(kid) v-=W[j]; if(v>bs){ bs=v; b=j; } }
+    n0[b]++; L.push(dayName(c,i,job,homes[b])); }
   // a third of the grown-ups spend the evening at the tavern, those who live nearest; they leave it in time to be home by ten
   const h=tavernOf(c); if(h){ const far=o=>Math.hypot(o.home.door.x-h.door.x,o.home.door.z-h.door.z), D=mulberry(folkSeed(c,771)), n=tavOf(h)?tavPlan(h).seats.length:6, S=[]; for(let i=0;i<n;i++) S.splice(Math.floor(D()*(S.length+1)),0,i);
     const G=L.filter(o=>!o.ch).sort((a,b)=>far(a)+40*a.roll-far(b)-40*b.roll); const T=new Set(); G.slice(0,Math.min(n-2,Math.round(G.length*0.36))).sort((a,b)=>a.i-b.i).forEach(o=>{ let k=o.i%n; while(T.has(k)) k=(k+1)%n; T.add(k); o.reg=S[k]; dayOwn(c,h,o); }); }
@@ -114,17 +119,23 @@ function dayRing(c){ if(c._dr&&c._drk===c.cols) return c._dr; squareHold(c); con
   for(let i=0;i<N;i++){ const a=i/N*6.2832; let p=null; for(const r of [4.3,3.6,5.0,5.7,3.0]){ const x=w.x+Math.sin(a)*r, z=w.z+Math.cos(a)*r; if(!colsHit(x,z,0.42)&&Math.abs(groundAt(x,z)-g0)<1.2){ p={x,z}; break; } } L.push({p,on:false}); }
   for(let i=0;i<N;i++){ const a=L[i], b=L[(i+1)%N]; if(!a.p||!b.p) continue; let ok=true; for(let k=1;k<6&&ok;k++) if(colsHit(a.p.x+(b.p.x-a.p.x)*k/6,a.p.z+(b.p.z-a.p.z)*k/6,0.34)) ok=false; a.on=ok; if(ok) n++; }
   c._drk=c.cols; return c._dr={L,n,N}; }
-function dayPlay(m,dt){ const R=dayRing(m.city), N=R.N, L=R.L, can=(i,d)=>L[d>0?i:(i+N-1)%N].on, arc=(a,b)=>((b-a+N*1.5)%N)-N/2;
+// (how many steps along the ring from place i to place j, less than nothing the other way round, 99 where it is broken both ways)
+function daySteps(R,i,j){ const N=R.N, L=R.L; let a=99, b=99; for(let n=0,k=i;n<=N;n++){ if(k===j){ a=n; break; } if(!L[k].on) break; k=(k+1)%N; } for(let n=0,k=i;n<=N;n++){ if(k===j){ b=n; break; } k=(k+N-1)%N; if(!L[k].on) break; } return a<=b?a:-b; }
+// (round whoever stands in the way, you too; null where there is no way past them)
+function dayRound(m,a){ const dx=a.x-m.x, dz=a.z-m.z, l=Math.hypot(dx,dz)||1, ux=dx/l, uz=dz/l, O=DAYT.O; O.length=0; const by=o=>{ if(Math.abs(o.x-m.x)<3&&Math.abs(o.z-m.z)<3) O.push(o); }; by(player); for(const o of m.city.folk) if(o!==m&&!o.dead&&!o.hidden&&!(o.goal==='play'&&o.moving)) by(o);
+  let b=null, bf=1.8, bs=0; for(const o of O){ const rx=o.x-m.x, rz=o.z-m.z, f=rx*ux+rz*uz, s=rx*uz-rz*ux; if(f>-0.2&&f<bf&&Math.abs(s)<0.95){ bf=f; b=o; bs=s; } } if(!b) return a;
+  for(let k=0;k<2;k++){ const e=(bs>0)===(k===0)?-1.15:1.15, x=b.x+uz*e, z=b.z-ux*e; if(!colsHit(x,z,0.36)&&!O.some(o=>o!==b&&Math.hypot(o.x-x,o.z-z)<0.9)) return {x,z}; } return null; }
+function dayPlay(m,dt){ const R=dayRing(m.city), N=R.N, L=R.L, can=(i,d)=>L[d>0?i:(i+N-1)%N].on;
   let G=m.gm; if(!G){ let b=-1, bd=1e9; for(let i=0;i<N;i++) if(L[i].p&&(can(i,1)||can(i,-1))){ const d=Math.hypot(L[i].p.x-m.x,L[i].p.z-m.z); if(d<bd){ bd=d; b=i; } } if(b<0){ m.moving=false; return; } G=m.gm={i:b,d:Math.random()<0.5?1:-1,rest:Math.random(),run:4+6*Math.random(),it:false}; }
   const K=m.city.folk.filter(o=>o!==m&&!o.dead&&o.goal==='play'&&o.gm&&!o.threat); if(K.length&&!G.it&&!K.some(o=>o.gm.it)) G.it=true; if(!K.length) G.it=false;
-  let near=null, bs=99; for(const o of K){ if(!G.it&&!o.gm.it) continue; const s=arc(G.i,o.gm.i); if(Math.abs(s)<Math.abs(bs)){ bs=s; near=o; } }
-  if(G.it&&near&&G.rest<=0){ if(Math.hypot(near.x-m.x,near.z-m.z)<1.15){ G.it=false; near.gm.it=true; near.gm.rest=1.5; G.run=6; G.d=-G.d; near=null; } else if(bs) G.d=Math.sign(bs); }
+  let near=null, bs=99; for(const o of K){ if(!G.it&&!o.gm.it) continue; const s=daySteps(R,G.i,o.gm.i); if(Math.abs(s)<Math.abs(bs)){ bs=s; near=o; } }
+  if(G.it&&near&&G.rest<=0){ if(Math.hypot(near.x-m.x,near.z-m.z)<1.15){ G.it=false; near.gm.it=true; near.gm.rest=1.5; G.run=6; G.d=-G.d; near=null; } else if(bs&&!(G.turn>simT)) G.d=Math.sign(bs); }
   else if(near&&!G.it&&bs&&Math.abs(bs)<4){ G.d=-Math.sign(bs); G.rest=0; }
   G.run-=dt; if(G.run<=0){ G.run=5+6*Math.random(); if(!G.it&&!(near&&Math.abs(bs)<5)) G.rest=0.9+1.2*Math.random(); if(Math.random()<0.4) G.d=-G.d; }
   if(G.rest>0){ G.rest-=dt; m.moving=false; if(near) m.face=Math.atan2(near.x-m.x,near.z-m.z); return; }
   if(!can(G.i,G.d)) G.d=-G.d; if(!can(G.i,G.d)){ m.gm=null; m.moving=false; return; }
-  if(m.stuck>1.4){ m.stuck=0; G.d=-G.d; } const j=(G.i+G.d+N)%N, a=L[j].p; if(Math.hypot(a.x-m.x,a.z-m.z)<0.7){ G.i=j; return; }
-  moveMob(m,a.x,a.z,G.it?3.5:3.15,dt); }
+  if(m.stuck>1.2){ m.stuck=0; G.d=-G.d; G.turn=simT+3; } const j=(G.i+G.d+N)%N, a=L[j].p, t=dayRound(m,a); if(!t){ G.d=-G.d; G.turn=simT+3; m.moving=false; return; } if(Math.hypot(a.x-m.x,a.z-m.z)<(t===a?0.7:1.8)){ G.i=j; return; }
+  moveMob(m,t.x,t.z,G.it?3.5:3.15,dt); }
 // ---- the night watch: one in a village or a town, two in a city; wherever you are in it, one is not far ----
 function nwMake(c,i){ const N=c.nodes, new0=simT<Math.max(KPR.free,DAYT.free); let b=null, bs=1e9; for(let t=0;t<14;t++){ const n=N[Math.floor(Math.random()*N.length)]; if(n.lot) continue; const p=n.at||n, d=Math.hypot(p.x-player.x,p.z-player.z); if(!new0&&ctrSeen(p.x,p.z,75)||colsHit(p.x,p.z,0.4)) continue; const s=Math.abs(d-(i?60:32)); if(s<bs){ bs=s; b=p; } } if(!b) return;
   const m=folkAs(folkSeed(c,600+i),()=>makeCitizen(c,'guard',c.folkFac,b.x,b.z,null)); m.nw=true; m.y=mobY(m); c.folk.push(m); lanSet(m,true); }
@@ -154,7 +165,7 @@ function bellTick(){ const t=time, a=BELL.was; BELL.was=t; if(!running||!player)
   if(a!==undefined&&t>a&&t-a<0.01){ const d=Math.floor(t); [[dayMorn(),3],[DAYP.noon,1],[DAYP.eve,2]].forEach(([h,n],i)=>{ const s=d+h; if(!(a<s&&t>=s)||BELL.key===d*3+i) return; BELL.key=d*3+i; for(const c of CITIES){ if(c.inn||!c.folkFac||Math.hypot(c.x-player.x,c.z-player.z)>c.R+260) continue; const gap=c.houses.some(h=>h.kind==='cathedral'||h.kind==='chapel')?2.6:1.7; for(let j=0;j<n;j++) BELL.Q.push([simT+j*gap,c]); } }); }
   for(let i=BELL.Q.length-1;i>=0;i--) if(simT>=BELL.Q[i][0]){ const c=BELL.Q[i][1]; BELL.Q.splice(i,1); if(CITIES.includes(c)) bellRing(c); } }
 // ---- each frame: the bells; twice a second the watch, and who carries a light ----
-function dayTick(dt){ bellTick(); DAYT.t-=dt; if(DAYT.t>0||!player) return; DAYT.t=0.5; const f=time-Math.floor(time), night=f>=DAYP.bed+0.004||f<dayMorn()-0.01, jump=DAYT.was!==undefined&&Math.abs(time-DAYT.was)>0.02, dark=dayDark(); DAYT.was=time; const A=DAYT.L; A.length=0; if(jump) DAYT.free=simT+2;
+function dayTick(dt){ bellTick(); dayWays(); DAYT.t-=dt; if(DAYT.t>0||!player) return; DAYT.t=0.5; const f=time-Math.floor(time), night=f>=DAYP.bed+0.004||f<dayMorn()-0.01, jump=DAYT.was!==undefined&&Math.abs(time-DAYT.was)>0.02, dark=dayDark(); DAYT.was=time; const A=DAYT.L; A.length=0; if(jump) DAYT.free=simT+2;
   for(const c of CITIES){ if(!c.spawned||c.inn||!c.folkFac) continue; const W=c.folk.filter(m=>m.nw&&!m.dead), n=night?c.kind==='village'||c.kind==='town'?1:2:0;
     for(const m of W) if(jump||(!n||Math.hypot(m.x-player.x,m.z-player.z)>150)&&!ctrSeen(m.x,m.z,70)){ m.dead=true; scene.remove(m.rig.g); }
     const L=W.filter(m=>!m.dead); if(L.length<n&&!c.folkQ&&folkOk()&&Math.hypot(c.x-player.x,c.z-player.z)<c.R+70){ const t=performance.now(); nwMake(c,L.length); appearMade(t); }

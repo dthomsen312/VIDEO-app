@@ -60,9 +60,9 @@ after(async () => { if (browser) await browser.close(); });
 
 test('at noon the square fills: four in ten and more stand or sit where people meet, some of them on the benches, and nobody in a wall', { timeout: 400000 }, async () => {
   const r = await page.evaluate(() => { const D = __D, R = realmstead, E = __E, out = [];
-    for (const i of [5, 2, 6]) { const c = R.cities[i]; D.set(c, 0, 0.225); D.till(0, 0.312); const G = D.grown(c), M = G.filter(m => !D.inside(c, m) && D.met(c, m)), B = G.filter(m => D.onBench(c, m));
+    for (const i of [5, 2, 6]) { const c = R.cities[i]; D.set(c, 0, 0.225); let G, M, B; const all = []; for (const t of [0.292, 0.302, 0.312]) { D.till(0, t); G = D.grown(c); M = G.filter(m => !D.inside(c, m) && D.met(c, m)); B = G.filter(m => D.onBench(c, m)); all.push(M.length); }   // (three looks: whoever happens to be on their way counts for nothing)
       let near = 9; for (const a of B) for (const b of B) if (a !== b) near = Math.min(near, Math.hypot(a.x - b.x, a.z - b.z));
-      out.push({ i, grown: G.length, met: M.length, bench: B.length, near: +near.toFixed(2), low: B.filter(m => m.lift < R.groundAt(m.x, m.z) - 0.03).length, stuck: G.filter(m => !D.inside(c, m) && !m.pose && E('colsHit')(m.x, m.z, 0.12)).map(D.say) }); }
+      out.push({ i, grown: G.length, met: all.slice().sort((a, b) => a - b)[1], all, bench: B.length, near: +near.toFixed(2), low: B.filter(m => m.lift < R.groundAt(m.x, m.z) - 0.03).length, stuck: G.filter(m => !D.inside(c, m) && !m.pose && E('colsHit')(m.x, m.z, 0.12)).map(D.say) }); }
     return out; });
   console.log(JSON.stringify(r)); for (const q of r) { assert.ok(q.grown >= 7 && q.met >= 0.4 * q.grown, 'met at noon: ' + JSON.stringify(q)); assert.equal(q.stuck.length, 0, 'in a wall: ' + JSON.stringify(q)); assert.ok(q.near > 0.5 && !q.low, 'on a bench: ' + JSON.stringify(q)); }
   assert.ok(r.reduce((a, q) => a + q.bench, 0) >= 2, 'on the benches: ' + JSON.stringify(r));
@@ -83,6 +83,19 @@ test('in the afternoon the children run about round the well, and are home soon 
       D.till(0, 0.492); out.push({ i, kids: K.length, near: S.map(s => +(s.near / s.n).toFixed(2)), mov: S.map(s => +(s.mov / s.n).toFixed(2)), way: S.map(s => Math.round(s.way)), home: D.kids(c).filter(m => D.inside(c, m)).length, of: D.kids(c).length }); }
     return out; });
   console.log(JSON.stringify(r)); for (const q of r) { assert.ok(q.kids >= 2, 'children: ' + JSON.stringify(q)); assert.ok(q.near.every(v => v > 0.8) && q.mov.every(v => v > 0.45) && q.way.every(v => v > 25), 'at play: ' + JSON.stringify(q)); assert.equal(q.home, q.of, 'home by the evening: ' + JSON.stringify(q)); }
+});
+
+test('they run round whoever stands in their way, you too, and the one who chases finds the way that is open', { timeout: 300000 }, async () => {
+  const r = await page.evaluate(() => { const D = __D, R = realmstead, E = __E, P = R.player, out = [];
+    for (const i of [5, 2]) { const c = R.cities[i]; D.set(c, 0, 0.335); D.run(4); const G = E('dayRing')(c), at = j => G.L[(j + 16) % 16].p, [A, B] = D.kids(c), set = (m, j, o) => { const p = at(j); Object.assign(m, { x: p.x, z: p.z, path: null, waitT: 0, stuck: 0, tk: null, hidden: false, goal: 'play' }); m.gm = Object.assign({ i: (j + 16) % 16, d: 1, rest: 0, run: 99, it: false }, o); };
+      // you stand on the ring, a child comes running along it
+      const o = { i, past: null, tag: null }; let k = 0; while (![0, 1, 2, 3, 4, 5].every(n => G.L[(k + n) % 16].on && at(k + n))) k++; for (const m of c.folk) if (m !== A && m !== B && !m.dead) { const p = at(k); if (Math.hypot(m.x - c.well.x, m.z - c.well.z) < 9) { m.x += 40; m.path = null; m.waitT = 60; } }
+      set(B, k + 11, { rest: 99, it: true }); set(A, k); const q = at(k + 2); for (let t = 0; t < 30 * 8 && o.past === null; t++) { D.put(q.x, q.z); A.gm.run = B.gm.rest = 99; A.tk = B.tk = null; R.step(1, 1 / 30); if ((A.gm.i - k + 16) % 16 === 4) o.past = +(t / 30).toFixed(1); }
+      // the ring broken between the one who chases and the other, who is two steps off that way and fourteen the other
+      D.put(c.well.x + 14, c.well.z + 9); const was = G.L.map(l => l.on), off = was.map((v, n) => v ? -1 : n).filter(n => n >= 0), j = off.length ? off[0] : k + 1 & 15; if (off.length < 2 && at(j + 1) && at(j - 1)) { G.L[j].on = false; set(A, j + 1, { it: true }); set(B, j - 1, { rest: 99 }); for (let t = 0; t < 30 * 16 && o.tag === null; t++) { A.tk = B.tk = null; R.step(1, 1 / 30); if (B.gm && B.gm.it && Math.hypot(A.x - B.x, A.z - B.z) < 1.6) o.tag = +(t / 30).toFixed(1); } G.L.forEach((l, n) => { l.on = was[n]; }); } else o.tag = 'in pieces';
+      out.push(o); }
+    return out; });
+  console.log(JSON.stringify(r)); assert.ok(r.some(o => o.tag > 0), 'a ring whole but for one place'); for (const o of r) { assert.ok(o.past !== null, 'past you where you stand in the ring: ' + JSON.stringify(o)); assert.ok(o.tag !== null && !(o.tag >= 8.6), 'the one who chases gets there by the other way: ' + JSON.stringify(o)); }
 });
 
 test('of an evening the same people sit in the same seats of the tavern, and everyone is in by ten', { timeout: 400000 }, async () => {
@@ -130,7 +143,7 @@ test('a town that grows keeps its people in their homes and its regulars in thei
 });
 
 test('when a new home makes the way longer, they leave the tavern in time all the same', { timeout: 200000 }, async () => {
-  const r = await page.evaluate(() => { const D = __D, R = realmstead, E = __E, c = R.cities[2]; D.set(c, 3, 0.2); const h = E('tavernOf')(c), L = D.folk(c).filter(m => m.nm.reg >= 0); for (const m of L) m.nm.own = 0.66; E('folkGrown')(c);
+  const r = await page.evaluate(() => { const D = __D, R = realmstead, E = __E, c = R.cities[2]; D.set(c, 3, 0.2); const h = E('tavernOf')(c), L = D.folk(c).filter(m => m.nm.reg >= 0); for (const m of L) m.nm.own = 0.66; E('folkGrown')(c); D.run(2);
     return L.map(m => { let w = 0, a = h.door; for (const p of E('cityRoute')(c, a.x, a.z, m.home.door.x, m.home.door.z)) { w += Math.hypot(p.x - a.x, p.z - a.z); a = p; } return { own: +m.nm.own.toFixed(3), way: Math.round(w), in: +(m.nm.own + w / (m.nm.sp * 600)).toFixed(3) }; }); });
   console.log(JSON.stringify(r)); assert.ok(r.length >= 3); for (const q of r) assert.ok(q.in <= 0.676, 'home at: ' + JSON.stringify(q));
 });

@@ -68,10 +68,12 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   the look of each size, gone when far; points, the page's cards, the plate; saved and loaded, nonsense left out; the path's three goals),
   `rung.test.mjs` (a rival within reach, 5 tests, about 15 seconds: the weakest realm waits for a ruler who is behind it and grows on once they come near; no other realm takes its capital meanwhile, afterwards war takes its course; the
   goal's number is always one to reach, with a sign for each thing that adds to it; what is invested in work sites counts),
-  `townday.test.mjs` (a town's day, 11 tests, four and a half minutes: at noon half the grown-ups are at a bench, stall, well or tavern door, apart from each other and out of the walls; three strokes, one and two, none when the hour is
+  `farstreet.test.mjs` (full streets, 7 tests, two minutes: people are drawn to 150 m; a great town has names for its size, homes and trades for all, few children; at noon there are people about you in every quarter, and never more alive than
+  the town's share; on a walk of 280 m nobody comes or goes in sight and few are made twice; the same people when you come back; one killed is not back that day; what the choosing costs),
+  `townday.test.mjs` (a town's day, 12 tests, five minutes: at noon half the grown-ups are at a bench, stall, well or tavern door, apart from each other and out of the walls; three strokes, one and two, none when the hour is
   only set or 900 m off, each town's bell where a bell can hang; children run round the well in the afternoon and are in by dark; the same regulars in the same tavern seats on two evenings, everyone in by ten; in a winter's evening
   some of those out carry a lantern; at night only the watch, walking with a light, gone by day; at the evening bell of the capital no frame looks for more than one way; whose day it is and what it brings is the same whoever asks;
-  no errors).
+  children at play run round whoever stands in the way, you too; no errors).
   `townlook.test.mjs` (towns from outside, 4 tests, about a minute, it draws: what the sun does not reach is a cool grey at five hours of the day, never blue or violet; the open ground of a city in cold country and of the capital is warm and
   trodden; a roof under a violet, blue or green flag is slate, under a red one clay),
   `tools.test.mjs` (tools out in the world, 6 tests, about 15 seconds: many kinds in every town, not the same by every home; none goes through a wall, a fence, a bed or another tool; each stands on the ground, what leans touches its wall;
@@ -339,9 +341,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Caravans: `caravans.test.mjs` (2 checks, half a minute: 71 parties made round the world's roads, none of them on a mountain footpath or higher than the roads between towns go; no error in the page).
 `tests/init.js` also stands in for the captured mouse (`requestPointerLock`): this headless browser floods a page that really holds the pointer
 with mouse events, gigabytes of them while a check keeps the page busy (found 29 Dec: the stable's file grew to 14 GB and was killed; now 1.3).
-- The castle: `castle.test.mjs` with `castlehelp.mjs` (9 checks, about 2 minutes 20: a body flooded through the game's own collision from the gate reaches every room, tower floor, roof and wall walk of the smallest and the largest
+- The castle: `castle.test.mjs` with `castlehelp.mjs` (10 checks, about 3 minutes: a body flooded through the game's own collision from the gate reaches every room, tower floor, roof and wall walk of the smallest and the largest
   castle and can come back from everywhere; two ways to most rooms and widths; the player walks it with the keys, gate to throne, up a tower and down, along the wall, to the roof and the cellars; a drawn floor under foot and room for
-  the head at every place; all doors by hand, away from you; ruler, guards, feast, prisoners, siege; place and size of all five makes, a world from before keeps its own; a save made in the old castle; only what one sees is drawn).
+  the head at every place; stone from the ground up all round, under its towers too; all doors by hand, away from you; ruler, guards, feast, prisoners, siege; place and size of all five makes, a world from before keeps its own; a save made in the old castle; only what one sees is drawn).
 - What a ruler makes of a castle: `castleuse.test.mjs` (8 checks, about 2 minutes: signs, uses, prices, what each gives, kept, a town that grows leaves it), `castlevault.test.mjs` (7, about 2 minutes 40: chests, door, guards, pay, the thief by night and before your eyes, a castle that changes hands);
   `finds.test.mjs` (6, about 2 minutes: twelve works, where the wild ones lie, taken once, won by deeds, shown at home, kept); with friends `tests/online/castle.test.mjs` (6, 2 minutes).
 - The wagons: `wagons.test.mjs` (13 checks, about a minute: the ways between all towns keep to roads for carts, end at the markets and hold no turn a wagon cannot take; nobody sees a party appear; wheels on the ground, rolling,

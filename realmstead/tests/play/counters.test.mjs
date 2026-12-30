@@ -76,11 +76,11 @@ test('they come in the morning and are gone by night, and nobody comes or goes b
 
 test('the same people every day: who lives in a town looks the same when you come back', { timeout: 200000 }, async () => {
   const r = await page.evaluate(() => { const C = __C, R = realmstead, c = R.cities[1], hex = x => '#' + x.getHexString();
-    const look = () => { const o = { folk: [], keep: {} }; for (const m of c.folk) if (!m.dead) { const p = m.rig.pl, t = [m.job, p.key, p.alt, p.hair, p.skin, p.sc.toFixed(3), hex(p.coat)].join(' '); if (m.kp) o.keep[m.kp.k] = t; else o.folk.push(t); } o.folk.sort(); return o; };
+    const look = () => { const o = { folk: {}, keep: {} }; for (const m of c.folk) if (!m.dead) { const p = m.rig.pl, t = [m.job, p.key, p.alt, p.hair, p.skin, p.sc.toFixed(3), hex(p.coat)].join(' '); if (m.kp) o.keep[m.kp.k] = t; else if (m.nm) o.folk[m.nm.i] = t; } return o; };
     const there = () => { C.at(0.2); C.put(c.anchor.x, c.anchor.z); C.pump(1500, i => c.spawned && !c.folkQ); for (let i = 0; i < 6; i++) { R.cam.yaw += 1.05; C.pump(75); } return look(); };
-    const a = there(); C.put(c.x + 1500, c.z + 200); C.pump(90); const gone = c.folk.length, b = there(), all = [...a.folk, ...Object.values(a.keep)], both = Object.keys(a.keep).filter(k => b.keep[k]);
-    return { a: a.folk, b: b.folk, gone, both: both.length, other: both.filter(k => a.keep[k] !== b.keep[k]).map(k => a.keep[k] + ' / ' + b.keep[k]), n: all.length, kinds: new Set(all.map(s => s.split(' ').slice(1).join(' '))).size }; });
-  assert.equal(r.gone, 0, 'the town was let go'); assert.ok(r.a.length > 15, 'people ' + r.a.length); assert.deepEqual(r.b, r.a, 'the townsfolk'); assert.ok(r.both >= 8, 'traders met both times ' + r.both); assert.deepEqual(r.other, [], 'another face behind the counter'); assert.ok(r.kinds > r.n * 0.6, r.kinds + ' looks among ' + r.n);
+    const a = there(); C.put(c.x + 1500, c.z + 200); C.pump(90); const gone = c.folk.length, b = there(), all = [...Object.values(a.folk), ...Object.values(a.keep)], met = Object.keys(a.folk).filter(k => b.folk[k]), both = Object.keys(a.keep).filter(k => b.keep[k]);
+    return { a: met.map(k => a.folk[k]), b: met.map(k => b.folk[k]), gone, both: both.length, other: both.filter(k => a.keep[k] !== b.keep[k]).map(k => a.keep[k] + ' / ' + b.keep[k]), n: all.length, kinds: new Set(all.map(s => s.split(' ').slice(1).join(' '))).size }; });
+  assert.equal(r.gone, 0, 'the town was let go'); assert.ok(r.a.length >= 15, 'people met both times ' + r.a.length); assert.deepEqual(r.b, r.a, 'the townsfolk'); assert.ok(r.both >= 8, 'traders met both times ' + r.both); assert.deepEqual(r.other, [], 'another face behind the counter'); assert.ok(r.kinds > r.n * 0.6, r.kinds + ' looks among ' + r.n);
 });
 
 test('a trader looks away now and then: only then does nobody see a hand on the board', { timeout: 200000 }, async () => {

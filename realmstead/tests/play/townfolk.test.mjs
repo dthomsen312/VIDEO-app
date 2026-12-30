@@ -45,16 +45,16 @@ before(async () => {
 after(async () => { if (browser) await browser.close(); });
 
 // the town with the most folk whose realm stands; the player set far from it until its folk are gone
-const SETUP = `() => { const R = realmstead, P = R.player;
-  const C = R.cities.filter(c => c.t && c.t.fac && !R.factions.find(f => f.id === c.t.fac).fallen && c.houses.some(h => h.kind === 'house') && c.nodes.length).sort((a, b) => b.K.folk - a.K.folk);
+const SETUP = `(most = 99) => { const R = realmstead, P = R.player;
+  const C = R.cities.filter(c => c.K.folk <= most && c.t && c.t.fac && !R.factions.find(f => f.id === c.t.fac).fallen && c.houses.some(h => h.kind === 'house') && c.nodes.length).sort((a, b) => b.K.folk - a.K.folk);
   const c = C[0]; if (!c) return null;
   P.x = c.x + c.R + 400; P.z = c.z; P.y = R.groundAt(P.x, P.z) + 0.2; __pump(100, 16.7);
   window.__town = c; return { name: R.townName(c), folk: c.K.folk, guards: Math.min(4, c.guardPosts.length) + __E('drillers27')(c).length, keeper: c.houses.some(h => h.shop === 'tavern' && h.fl === 2) ? 1 : 0, R: c.R, spawned: !!c.spawned, have: c.folk.filter(m => !m.dead).length }; }`;
-const NEAR = `() => { const R = realmstead, P = R.player, c = window.__town; window.__cz.made = [];
-  P.x = c.x + c.R + 80; P.z = c.z; P.y = R.groundAt(P.x, P.z) + 0.2; R.setTime(0.25); }`;   // noon: (0.25*24+6)%24 = 12h
+const NEAR = `(off) => { const R = realmstead, P = R.player, c = window.__town; window.__cz.made = [];
+  P.x = c.x + (off === undefined ? c.R + 80 : off); P.z = c.z; P.y = R.groundAt(P.x, P.z) + 0.2; R.setTime(0.25); }`;   // noon: (0.25*24+6)%24 = 12h
 
 test('a town\'s folk are made a few a frame as you come near, the same trades and homes in the same order as made at once', { timeout: 240000 }, async () => {
-  const c0 = await page.evaluate(`(${SETUP})()`);
+  const c0 = await page.evaluate(`(${SETUP})(25)`);   // (a town that holds everybody; of a great one's many those near you: the next check)
   assert.ok(c0, 'a town with folk');
   assert.equal(c0.have, 0, 'no folk while you are far');
   await page.evaluate(`(${NEAR})()`);
@@ -71,6 +71,17 @@ test('a town\'s folk are made a few a frame as you come near, the same trades an
   assert.ok(out.homesOk, 'their homes in the order made at once');
   assert.ok(st.last - st.first <= 80, 'all made within 80 frames of the first: ' + JSON.stringify(st));
   // (one made takes about 0.7 ms, now and then several: each is made whole)
+  assert.ok(st.before <= 2.2, 'no frame begins one past 2 ms spent making townsfolk: ' + st.before + ' ms before the last began (frames ' + JSON.stringify(st.slowest) + ')');
+  assert.ok(st.median <= 2, 'about 2 ms a frame at most: the median frame making them ' + st.median + ' ms');
+});
+
+test('of a great town’s many people those near you are made a few a frame, each with the trade and home their name has', { timeout: 240000 }, async () => {
+  const c0 = await page.evaluate(`(${SETUP})()`); assert.ok(c0 && c0.folk >= 26, 'a great town'); assert.equal(c0.have, 0, 'no folk while you are far');
+  await page.evaluate(`(${NEAR})(40)`);
+  const r = await page.evaluate(`(${FRAMES})(400, () => { const c = window.__town, max = __E('typeof folkMax') === 'function' ? __E('folkMax')(c) : c.K.folk; return !c.folkQ && c.folk.filter(m => !m.dead && m.nm && !m.st27).length >= max * 0.9; })`);
+  const out = await page.evaluate(() => { const c = window.__town, L = __E('dayNames')(c).L, mine = window.__cz.made.filter(s => s.c === c && s.m.nm && !s.m.st27 && !s.m.kp); return { made: mine.length, right: mine.every(s => { const q = L.find(q => q.i === s.m.nm.i); return q && q.job === s.job && q.home === s.home; }), once: new Set(mine.map(s => s.m.nm.i)).size === mine.length }; });
+  const st = stats(r.per); console.log(JSON.stringify({ ...c0, ...st, ...out, frames: r.frames }));
+  assert.ok(out.made >= 40, 'made: ' + out.made); assert.ok(out.right && out.once, 'each once, with their own trade and home: ' + JSON.stringify(out));
   assert.ok(st.before <= 2.2, 'no frame begins one past 2 ms spent making townsfolk: ' + st.before + ' ms before the last began (frames ' + JSON.stringify(st.slowest) + ')');
   assert.ok(st.median <= 2, 'about 2 ms a frame at most: the median frame making them ' + st.median + ' ms');
 });
