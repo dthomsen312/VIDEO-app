@@ -3,11 +3,11 @@
 // First layer: the light's colour and strength, the height it hangs at; second: the way to it from here (x, z), and how far the lamps that
 // share this square lie from one another
 uniform highp sampler2DArray tLmp; uniform vec4 uLmp; uniform vec4 uLmpO[6]; uniform vec2 uLmpN; uniform vec4 uLmpB; uniform vec2 uLmpH;
-float lampFall(float r2){ float w=max(1.0-r2*r2*0.0001524,0.0); return w*w/(r2+3.0); }
+float lampFall(float r2){ float w=max(1.0-r2*r2*0.000244,0.0); return w*w/(r2+1.4); }
 vec3 lampLight(vec3 p,vec3 n,float inside){
   // the lanterns of the wagons that go by, the six nearest (edits194)
   vec3 own=vec3(0.0);
-  if(uLmpN.x<-0.5&&inside<0.5) for(int i=0;i<6;i++){ vec4 a=uLmpO[i]; if(a.w<=0.0) break; vec3 d=a.xyz-p; float r2=dot(d,d); if(r2<81.0) own+=vec3(1.0,0.46,0.13)*(a.w*(1.0+0.05*sin(uLmp.w*7.3+float(i)*3.0)+0.04*sin(uLmp.w*11.9+float(i)*5.0))*lampFall(r2)*(0.07+max(dot(n,d)*inversesqrt(r2+0.0001),0.0))); }
+  if(uLmpN.x<-0.5&&inside<0.5) for(int i=0;i<6;i++){ vec4 a=uLmpO[i]; if(a.w<=0.0) break; vec3 d=a.xyz-p; float r2=dot(d,d); if(r2<64.0) own+=vec3(1.0,0.52,0.185)*(a.w*(1.0+0.05*sin(uLmp.w*7.3+float(i)*3.0)+0.04*sin(uLmp.w*11.9+float(i)*5.0))*lampFall(r2)*(0.07+max(dot(n,d)*inversesqrt(r2+0.0001),0.0))); }
   // the candles of the room you are in, on what is in it with you
   if(uLmpN.x>0.5&&p.y>uLmpN.y-0.06&&p.y<uLmpN.y+2.95){ vec2 dl=p.xz-uLmpB.xy, l=abs(vec2(dl.x*uLmpB.z-dl.y*uLmpB.w,dl.x*uLmpB.w+dl.y*uLmpB.z));
     if(l.x<uLmpH.x&&l.y<uLmpH.y){ vec3 o=vec3(0.0); for(int i=0;i<6;i++){ vec4 a=uLmpO[i]; if(a.w<=0.0) break; vec3 d=a.xyz-p; float r2=dot(d,d), w=max(1.0-r2*r2*0.0012,0.0); o+=a.w*(1.0+0.05*sin(uLmp.w*7.3+a.x*3.0)+0.04*sin(uLmp.w*11.9+a.z*5.0))*w*w/(r2+0.45)*(0.16+0.84*max(dot(n,d)*inversesqrt(r2+0.0001),0.0)); } return o*vec3(1.0,0.50,0.17); } }

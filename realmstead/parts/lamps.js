@@ -13,13 +13,13 @@
 // 4. In the home you are in, the candles and lanterns nearest you light the room (lampRoom).
 const LMP={N:256,cell:[0.5,2],T:16,U:{map:{value:null},k:{value:new THREE.Vector4(0,0,0,0)},e:{value:1},own:{value:Array.from({length:6},()=>new THREE.Vector4())},n:{value:new THREE.Vector2()},b:{value:new THREE.Vector4(0,0,1,0)},h:{value:new THREE.Vector2()},eye:{value:new THREE.Vector3()}},
   // the light of each kind: a tallow candle, an oil lamp, a room behind its window; its colour, its strength
-  C:[[1,0.42,0.11],[1,0.50,0.155],[1,0.48,0.15]],I:[6,17,5],R:9,list:[],had:new Set(),key:[new Float64Array(256).fill(NaN),new Float64Array(256).fill(NaN)],dirty:[new Uint8Array(256),new Uint8Array(256)],void:[new Uint8Array(256),new Uint8Array(256)],
+  C:[[1,0.47,0.155],[1,0.55,0.21],[1,0.52,0.185]],I:[2,6,1.6],R:8,list:[],had:new Set(),key:[new Float64Array(256).fill(NaN),new Float64Array(256).fill(NaN)],dirty:[new Uint8Array(256),new Uint8Array(256)],void:[new Uint8Array(256),new Uint8Array(256)],
   t:0,ci:[1e9,1e9],cj:[1e9,1e9],todo:false,buf:new Uint16Array(16*16*8),p:new THREE.Vector3(1e9,0,0),sent:0,made:0,spr:true};
 { const t=LMP.tex=new THREE.DataTexture2DArray(new Uint16Array(256*256*4*4),256,256,4); t.format=THREE.RGBAFormat; t.type=THREE.HalfFloatType; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.minFilter=t.magFilter=THREE.LinearFilter; t.generateMipmaps=false; t.unpackAlignment=4; t.needsUpdate=true; LMP.U.map.value=t; }
 const LAMP_ON='float lampOn(float sd,float e){ return 1.0-smoothstep(-0.008,0.008,e-0.07-0.16*sd); }\n';
 function lampOn(sd,e){ return 1-smooth(-0.008,0.008,e-0.07-0.16*sd); }
 const lampSeed=(x,z)=>Math.floor(hash2(Math.round(x*8),Math.round(z*8),1761)*255)/255;
-const lampFall=r2=>{ const w=1-r2*r2*0.0001524; return w<=0?0:w*w/(r2+3.0); };
+const lampFall=r2=>{ const w=1-r2*r2*0.000244; return w<=0?0:w*w/(r2+1.4); };
 // ---- its shape ----
 const LMPG={};
 function lampShape(key,make){ if(LMPG[key]) return LMPG[key]; const P=[], N=[], I=[], v=(p,n)=>{ const l=Math.hypot(n[0],n[1],n[2])||1; P.push(p[0],p[1],p[2]); N.push(n[0]/l,n[1]/l,n[2]/l); return P.length/3-1; };
