@@ -68,8 +68,10 @@ test('they come in the morning and are gone by night, and nobody comes or goes b
     C.at(0.2); C.put(q.x, q.z); C.face(q.o.x, q.o.z); C.pump(300); o.day = L().length; C.at(0.68); C.put(q.x, q.z); C.face(q.x * 2 - q.o.x, q.z * 2 - q.o.z); C.pump(240); C.face(q.o.x, q.o.z); C.pump(120); o.night = L().map(m => m.job + ' ' + [m.x - R.camera.position.x, m.z - R.camera.position.z].map(v => v.toFixed(1)) + (C.sight(m) ? ' seen' : ''));
     // the turn of the hours, watched
     let was = [], bad = []; const watch = () => { const now = L(); for (const m of was) if (!now.includes(m) && C.sight(m)) bad.push('went ' + m.job); for (const m of now) if (!was.includes(m) && C.sight(m)) bad.push('came ' + m.job); was = now; };
-    C.at(0.2); C.put(q.x, q.z); C.face(q.o.x, q.o.z); C.pump(300); was = L(); C.at(0.49); for (let i = 0; i < 40; i++) { C.pump(6); watch(); } R.setTime(Math.floor(R.time) + 0.56); for (let i = 0; i < 60; i++) { C.pump(6); watch(); } o.bad = bad; return o; });
-  assert.ok(r.day >= 5, 'at their counters by day ' + r.day); assert.deepEqual(r.night, [], 'at night'); assert.deepEqual(r.bad, []);
+    C.at(0.2); C.put(q.x, q.z); C.face(q.o.x, q.o.z); C.pump(300); was = L(); C.at(0.49); for (let i = 0; i < 40; i++) { C.pump(6); watch(); } R.setTime(Math.floor(R.time) + 0.56); for (let i = 0; i < 60; i++) { C.pump(6); watch(); } o.bad = bad;
+    // (one you look at stays past the hour; they are closing, and keep nobody who is on the way home)
+    C.at(0.29); C.put(q.x, q.z); C.pump(300); const K = L(); o.chat = K.filter(m => { m.talkT = 0; m.tk = null; return E('talkOk')(m); }).length; C.at(0.6); o.late = K.filter(m => { m.talkT = 0; m.tk = null; return E('talkOk')(m); }).length; return o; });
+  assert.ok(r.day >= 5, 'at their counters by day ' + r.day); assert.deepEqual(r.night, [], 'at night'); assert.deepEqual(r.bad, []); assert.ok(r.chat >= 2, 'ready for a word by day ' + r.chat); assert.equal(r.late, 0, 'traders who still chat at night');
 });
 
 test('the same people every day: who lives in a town looks the same when you come back', { timeout: 200000 }, async () => {
@@ -93,12 +95,17 @@ test('what you buy is handed to you, and the trader turns to you as you come to 
 });
 
 test('people who meet stop, turn to each other and talk by turns, never in a doorway, never the whole street at once', { timeout: 240000 }, async () => {
-  const r = await page.evaluate(() => { const C = __C, R = realmstead, E = __E, c = R.cities[1]; C.at(0.15); C.put(c.anchor.x, c.anchor.z); C.pump(300); const pairs = new Map(); let most = 0, door = 0; const D = c.houses.filter(h => h.door).map(h => h.door);
-    for (let i = 0; i < 120 * 30; i++) { R.step(1, 1 / 30); if (i % 300 === 0) C.at(0.15); if (i % 15) continue; const L = c.folk.filter(m => !m.dead && !m.hidden && !m.pose && !m.moving), T = L.filter(m => C.does(m) === 'Idle_Talking_Loop'); let g = 0;
+  const r = await page.evaluate(() => { const C = __C, R = realmstead, E = __E, c = R.cities[1];   // (at noon, when they come together: edits202)
+    C.at(0.29); C.put(c.anchor.x, c.anchor.z); const pairs = new Map();
+    // (five talks whose people went with their town, in the middle of a word: they kept everyone else from talking for good)
+    for (let i = 0; i < 5; i++) { const k = { a: { dead: true, x: 0, z: 0 }, b: { dead: true, x: 0, z: 0 }, t0: E('simT') - 2, t1: E('simT') + 1e6, n: 1 }; k.a.tk = k.b.tk = k; E('KPR').G.push(k); }
+    C.pump(300);
+    let most = 0, door = 0; const D = c.houses.filter(h => h.door).map(h => h.door);
+    for (let i = 0; i < 120 * 30; i++) { R.step(1, 1 / 30); if (i % 300 === 0) C.at(0.29); if (i % 15) continue; const L = c.folk.filter(m => !m.dead && !m.hidden && !m.pose && !m.moving), T = L.filter(m => C.does(m) === 'Idle_Talking_Loop'); let g = 0;
       for (const m of T) { const o = L.find(o => o !== m && Math.hypot(o.x - m.x, o.z - m.z) < 2.7 && Math.cos(Math.atan2(o.x - m.x, o.z - m.z) - m.face) > 0.8 && Math.cos(Math.atan2(m.x - o.x, m.z - o.z) - o.face) > 0.6); if (!o) continue; g++; const k = [c.folk.indexOf(m), c.folk.indexOf(o)].sort((a, b) => a - b).join('/'), p = pairs.get(k) || { n: 0, who: new Set() }; p.n++; p.who.add(c.folk.indexOf(m)); pairs.set(k, p); if (D.some(d => Math.hypot(d.x - m.x, d.z - m.z) < 1.2)) door++; }
       most = Math.max(most, g); }
-    const L = [...pairs.values()]; return { pairs: L.length, long: L.filter(p => p.n >= 8).length, turns: L.filter(p => p.who.size > 1).length, most, door }; });
-  assert.ok(r.long >= 3, 'pairs who talked for four seconds and more: ' + r.long + ' of ' + r.pairs); assert.ok(r.turns >= 2, 'both had their say: ' + r.turns); assert.ok(r.most <= 6, 'groups at once ' + r.most); assert.equal(r.door, 0, 'in a doorway');
+    const L = [...pairs.values()]; return { each: [...pairs].map(([k, p]) => k.split('/').map(i => (c.folk[i] || {}).job + (c.folk[i] && c.folk[i].kp ? '*' : '')).join('+') + ' ' + p.n + ' ' + p.who.size).join(', '), pairs: L.length, long: L.filter(p => p.n >= 8).length, turns: L.filter(p => p.who.size > 1).length, most, door }; });
+  console.log(JSON.stringify(r)); assert.ok(r.long >= 3, 'pairs who talked for four seconds and more: ' + r.long + ' of ' + r.pairs); assert.ok(r.turns >= 2, 'both had their say: ' + r.turns); assert.ok(r.most <= 6, 'groups at once ' + r.most); assert.equal(r.door, 0, 'in a doorway');
 });
 
 test('what they cost: a dozen more people at most, and next to nothing a frame', { timeout: 200000 }, async () => {

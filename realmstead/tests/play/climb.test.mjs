@@ -140,6 +140,8 @@ test('people treat you by it: a Stranger goes ungreeted and is moved along by a 
     // one of the town's people before you, on their feet by day, wearing a lent figure, set walking your way each time
     const one = kind => mobs().filter(m => m.kind === kind && !m.dead && !m.hidden && !m.pose && !m.kp && !m.tk && m.ppl && m.job !== 'child' && m.job !== 'guard' && m.fac === c.t.fac).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
     const meet = async (kind, pts, at) => { __noon(); __pts(pts); __E('myStep(1)'); let m = one(kind);
+      // (at noon the town sits and talks: till somebody is on their way)
+      for (let i = 0; i < 20 && !m && kind === 'citizen'; i++) { await __run(60); __noon(); m = one(kind); }
       if (!m && kind === 'soldier') { const n = R.spawnUnit('soldier', c.t.fac, P.x + 3, P.z + 3, 'patrol'); await __run(90); m = n && n.ppl ? n : one(kind); }
       if (!m) return { nobody: true };
       for (const o of mobs()) { o.greetD = o === m ? -1 : day(); o.greet = null; } document.querySelectorAll('.say23').forEach(e => { e.remove(); }); __E('SAY23.length=0'); const G = __get('GREET'); if (G) { G.t = 0; G.say = -1e9; G.eye = -1e9; }   // (a guard who spoke while the Stranger was met would keep this one silent)

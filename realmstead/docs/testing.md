@@ -68,6 +68,10 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   the look of each size, gone when far; points, the page's cards, the plate; saved and loaded, nonsense left out; the path's three goals),
   `rung.test.mjs` (a rival within reach, 5 tests, about 15 seconds: the weakest realm waits for a ruler who is behind it and grows on once they come near; no other realm takes its capital meanwhile, afterwards war takes its course; the
   goal's number is always one to reach, with a sign for each thing that adds to it; what is invested in work sites counts),
+  `townday.test.mjs` (a town's day, 11 tests, four and a half minutes: at noon half the grown-ups are at a bench, stall, well or tavern door, apart from each other and out of the walls; three strokes, one and two, none when the hour is
+  only set or 900 m off, each town's bell where a bell can hang; children run round the well in the afternoon and are in by dark; the same regulars in the same tavern seats on two evenings, everyone in by ten; in a winter's evening
+  some of those out carry a lantern; at night only the watch, walking with a light, gone by day; at the evening bell of the capital no frame looks for more than one way; whose day it is and what it brings is the same whoever asks;
+  no errors).
   `townlook.test.mjs` (towns from outside, 4 tests, about a minute, it draws: what the sun does not reach is a cool grey at five hours of the day, never blue or violet; the open ground of a city in cold country and of the capital is warm and
   trodden; a roof under a violet, blue or green flag is slate, under a red one clay),
   `tools.test.mjs` (tools out in the world, 6 tests, about 15 seconds: many kinds in every town, not the same by every home; none goes through a wall, a fence, a bed or another tool; each stands on the ground, what leans touches its wall;

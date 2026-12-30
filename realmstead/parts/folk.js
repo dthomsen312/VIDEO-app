@@ -55,7 +55,7 @@ function ctrServe(){ let b=null, bd=4; for(const c of CITIES) if(c.spawned) for(
 // (whoever still has a bow to make to you today makes that first)
 const greetDue=m=>{ if(m.greetD===Math.floor(time)||Math.hypot(m.x-player.x,m.z-player.z)>7) return false; const k=GRK[greetKind(m)]; return !!(k&&k.stop); };
 const talkOk=m=>m.kind==='citizen'&&!m.dead&&!m.hidden&&!m.pose&&!m.tk&&!m.threat&&!m.greet&&m.job!=='guard'&&m.job!=='keeper'&&!(m.st27&&m.atWork)&&!(m.talkT>simT)&&!(m.kp&&(m.ks.b||ctrNear(m)))&&!greetDue(m);
-function talkTick(dt){ KPR.q-=dt; if(KPR.q>0||!KPR.on||!player) return; KPR.q=0.2; if(KPR.G.length) KPR.G=KPR.G.filter(k=>k.a.tk===k||k.b.tk===k); const n=mobs.length; if(KPR.G.length>=5||!n||nightAmount()>0.45) return;
+function talkTick(dt){ KPR.q-=dt; if(KPR.q>0||!KPR.on||!player) return; KPR.q=0.2; if(KPR.G.length) KPR.G=KPR.G.filter(k=>(k.a.tk===k||k.b.tk===k)&&!k.a.dead&&!k.b.dead&&mobs.includes(k.a)&&mobs.includes(k.b)); const n=mobs.length; if(KPR.G.length>=5||!n||nightAmount()>0.45) return;
   let m=null; for(let i=0;i<60&&i<n;i++){ const q=mobs[KPR.i=(KPR.i+1)%n]; if(!q.kp&&Math.abs(q.x-player.x)<45&&Math.abs(q.z-player.z)<45&&talkOk(q)){ m=q; break; } } if(!m) return;
   let o=null, bd=3.2; for(const q of mobs){ if(q===m||Math.abs(q.x-m.x)>bd||Math.abs(q.z-m.z)>bd||q.city!==m.city||!talkOk(q)) continue; const d=Math.hypot(q.x-m.x,q.z-m.z); if(d<bd){ bd=d; o=q; } } if(!o) return;
   if(Math.random()>(o.kp?0.6:o.home&&o.home===m.home?0.75:0.4)){ m.talkT=simT+9; return; }

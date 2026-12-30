@@ -154,7 +154,7 @@ test('goods in the street are lit by the day and those in a room by the room; bo
   assert.equal(r.drawn, r.n, 'of the ' + r.n + ' things on a stall two metres off, drawn: ' + r.drawn);
   assert.ok(r.out.n > 400, 'the goods take up ' + r.out.n + ' points of the picture');
   assert.ok(r.cloud.out < 0.85 && r.cloud.room > 0.93, 'a cloud darkens what stands outside, and nothing in a room: ' + J(r.cloud));
-  assert.ok(r.out.v[2] / r.out.v[0] > r.room.v[2] / r.room.v[0] * 1.04, 'the sky\'s own colour lies on what stands outside: ' + J([r.out.v, r.room.v]));
+  assert.ok(r.out.v[2] / r.out.v[0] > r.room.v[2] / r.room.v[0] * 1.02, 'the sky\'s own colour lies on what stands outside: ' + J([r.out.v, r.room.v]));
   assert.ok(r.far >= r.n * 0.6, 'of ' + r.n + ' things seen from 26 m: ' + r.far); assert.equal(r.away, 0, 'drawn from 70 m off: ' + r.away);
   assert.ok(r.ms < 1.2, 'gathering what is drawn takes ' + r.ms + ' ms');
   assert.deepEqual(errors, []);

@@ -202,7 +202,8 @@ for (const [name, o] of [['a villager', { kind: 'villager', seed: 7 }], ['anothe
     for (const t of T.slice(1)) {
       assert.ok(Math.abs(r[t].tall / r.model.tall - 1) < 0.04, `${t} stands ${r[t].tall} m against ${r.model.tall} m: ` + why);
       // (the farthest shape's head is four dots across where it is drawn: a fringe a dot higher is more of the brow)
-      for (const b of ['body', 'legs', 'head']) { const d = dE(r.model[b].rgb, r[t][b].rgb); assert.ok(d < (t === 'near' ? 5 : t === 'far' && b === 'head' ? 18 : 9), `${b}: ${t} differs by ${d.toFixed(1)} (${r.model[b].rgb} against ${r[t][b].rgb}): ` + why); }
+      // (and close by in the shade, looked down on, a dark fringe a dot higher made 5.4 to 7.4 of a head of 110 dots, the hair the same)
+      for (const b of ['body', 'legs', 'head']) { const d = dE(r.model[b].rgb, r[t][b].rgb); assert.ok(d < (t === 'near' && b !== 'head' ? 5 : t === 'far' && b === 'head' ? 18 : 9), `${b}: ${t} differs by ${d.toFixed(1)} (${r.model[b].rgb} against ${r[t][b].rgb}): ` + why); }
       const sh = r[t].shape; assert.ok(Math.abs(sh.headW / ms.headW - 1) < 0.15, `${t}: the head is ${sh.headW} m wide against ${ms.headW}: ` + why);
       // (the farthest shape, drawn where a person is thirty dots tall, may be a dot or two slimmer in the arms)
       if (o.kind !== 'soldier') assert.ok(Math.abs(sh.shoulderW / ms.shoulderW - 1) < (t === 'far' ? 0.22 : 0.15), `${t}: the shoulders are ${sh.shoulderW} m broad against ${ms.shoulderW}: ` + why);

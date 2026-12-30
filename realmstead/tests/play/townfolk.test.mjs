@@ -60,8 +60,8 @@ test('a town\'s folk are made a few a frame as you come near, the same trades an
   await page.evaluate(`(${NEAR})()`);
   const want = c0.folk + c0.guards + c0.keeper;   // (and the one behind the tavern's bar, last of all: edits169)
   const r = await page.evaluate(`(${FRAMES})(400, () => window.__cz.made.filter(s => s.c === window.__town).length >= ${want} && !window.__town.folkQ)`);
-  const out = await page.evaluate(() => { const c = window.__town, mine = window.__cz.made.filter(s => s.c === c), J = __E('folkJobs')(c), homes = c.houses.filter(h => h.kind === 'house');
-    const n = c.K.folk, K = c.houses.some(h => h.shop === 'tavern' && h.fl === 2) ? mine.length - 1 : -1, jobsOk = mine.every((s, i) => i < n ? s.job === J[i % J.length] : s.job === (i === K ? 'keeper' : 'guard')), homesOk = mine.every((s, i) => i < n ? s.home === homes[(i * 5) % homes.length] : s.home === null || !!s.m.st27);
+  const out = await page.evaluate(() => { const c = window.__town, mine = window.__cz.made.filter(s => s.c === c), J = __E('folkJobs')(c), homes = c.houses.filter(h => h.kind === 'house'), L = __E('typeof dayNames') === 'function' ? __E('dayNames')(c).L : null;   // (edits202: each lives where dayNames has them)
+    const n = c.K.folk, K = c.houses.some(h => h.shop === 'tavern' && h.fl === 2) ? mine.length - 1 : -1, jobsOk = mine.every((s, i) => i < n ? s.job === J[i % J.length] : s.job === (i === K ? 'keeper' : 'guard')), homesOk = mine.every((s, i) => i < n ? s.home === (L ? L[i].home : homes[(i * 5) % homes.length]) : s.home === null || !!s.m.st27);
     return { made: mine.length, live: c.folk.filter(m => !m.dead).length, jobsOk, homesOk, jobs: mine.slice(0, 6).map(s => s.job) }; });
   const st = stats(r.per);
   console.log(JSON.stringify({ ...c0, ...st, ...out, frames: r.frames }));
