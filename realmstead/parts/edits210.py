@@ -1,34 +1,21 @@
-# (edits210) Could you lend a hand (docs/community.md, slice 7; the owner, 27 December: "A vibrant and almost real sense of community").
-# Somebody in the town needs one, now and then: lend.js has it all, and here is where the rest of the game leaves it room.
-r("// ---- (edits144) shops of your own (the owner, 26 December:",rd('lend.js')+"// ---- (edits144) shops of your own (the owner, 26 December:")
-# a basket without loaves, to be filled
-r("  coffer:low=>{ const C=ARM_C, P=[], box=","  basketE:low=>ARM_MAKE.basket(low).filter((q,i)=>low?i<1:i<4||i>6),\n  coffer:low=>{ const C=ARM_C, P=[], box=")
-r("/^(pail|basket|coffer|lantern)$/.test(p.arm)","/^(pail|basketE?|coffer|lantern)$/.test(p.arm)")
-# whoever is at it does nothing else meanwhile: no day, no talk, no greeting; and wears a full figure
-r("else if(m.wb&&knWalk(m,mdt)) ;","else if(m.lnd&&lendAI(m,mdt)) ; else if(m.wb&&knWalk(m,mdt)) ;")
-r("&&!m.pose&&!m.tk&&!m.threat&&!m.greet&&m.job!=='guard'","&&!m.pose&&!m.tk&&!m.lnd&&!m.threat&&!m.greet&&m.job!=='guard'")
-r("if(!m.ppl||m.greetD===day||m.greet||m.wb) continue;","if(!m.ppl||m.greetD===day||m.greet||m.wb||m.lnd) continue;")
-r("if(!m.ppl||m.greet||m.wb||m.dead) continue;","if(!m.ppl||m.greet||m.wb||m.lnd||m.dead) continue;")
-r("const knPull=(m,d)=>{ if(m.greet||m.wb) return 9;","const knPull=(m,d)=>{ if(m.lnd) return 30; if(m.greet||m.wb) return 9;")
-r(".filter(([d,m])=>d>50&&(m.hidden",".filter(([d,m])=>d>50&&!m.lnd&&(m.hidden")
-r("  knTick(dt);\n","  knTick(dt); lendTick(dt);\n")
-r("  knActs(acts);\n","  knActs(acts); lendActs(acts);\n")
-# a load in both arms: the standing, the walk and the jog, from the hips up as the artist's man who carries something (the far figures have his walk itself)
-r("  over('Idle_Loop','king',0);","  if(C.Walk_Carry_Loop){ const K=pose(read('Walk_Carry_Loop'),12), KW=fk(K), s1=id('spine_01'), pv=id('pelvis'), up=B.names.map((n,i)=>i).filter(i=>/^(spine_0[23]|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(B.names[i]));\n    for(const n of ['Idle_Loop','Walk_Loop','Jog_Fwd_Loop']){ const R=read(n); make(n+'~load',R.n,f=>{ const L=pose(R,f), q=fk(L)[pv].q.clone().invert().multiply(KW[s1].q); L[s1].q.slerp(q,0.85); for(const i of up) L[i].q.copy(K[i].q); return L; },C[n].duration); } }\n  over('Idle_Loop','king',0);")
-r("all=Object.keys(PEOPLE.clips).filter(n=>n.slice(0,4)!=='Ride')","all=Object.keys(PEOPLE.clips).filter(n=>n.slice(0,4)!=='Ride'&&!n.endsWith('~load'))")
-r("if(R.m) want=armWant(want,R.m,dt);","if(R.load||R.m&&R.m.load) want=lendGait(want); else if(R.m) want=armWant(want,R.m,dt);")
-r("  if(m.tact&&!m.moving&&!work) o.c=TY.CLIP[m.tact];","  if(m.load&&m.moving&&spd>0.35){ o.c='Walk_Carry_Loop'; o.ts=clamp(spd/0.7,0.6,2.2); return o; }\n  if(m.tact&&!m.moving&&!work) o.c=TY.CLIP[m.tact];")
-# you, with it in your arms: at half your pace, no run, no jump, no blow, no tool; E sets it down
-r("const len=Math.hypot(mx,mz), sprint=keys.ShiftLeft||keys.ShiftRight;\n  // deeper","const len=Math.hypot(mx,mz), sprint=!player.load&&(keys.ShiftLeft||keys.ShiftRight);\n  // deeper")
-r("  { const C=cartState(); if(C&&C.hitched) spd*=player.riding?0.9:0.8; }","  { const C=cartState(); if(C&&C.hitched) spd*=player.riding?0.9:0.8; } if(player.load) spd*=0.5;")
-r("const spaceNow=!!keys.Space, spaceTap","const spaceNow=!!keys.Space&&!player.load, spaceTap")
-r("function primary(){ if(player) player.lastSwing=time*DAY_SEC;","function primary(){ if(player) player.lastSwing=time*DAY_SEC; if(player&&player.load) return;")
-r("function curTool(){ const it=TOOLS[player.sel];","function curTool(){ if(player.load) return 'hand'; const it=TOOLS[player.sel];")
-r("const acts=aimList(); if(!player.alive) return acts; let sawSt=null;","const acts=aimList(); if(!player.alive) return acts; if(player.load) return [{key:'E',label:'Set down',say:'Set down',ok:true,run:lendDown}]; let sawSt=null;")
-r("if(R.model&&R.model.bent) greetRise(R.model);\n    animRig(R,player.walk","if(R.model&&R.model.bent) greetRise(R.model); R.load=!!player.load;\n    animRig(R,player.walk")
-r("dt,player.swimming,(keys.ShiftLeft||keys.ShiftRight)&&player.moving); knMine(R);","dt,player.swimming,(keys.ShiftLeft||keys.ShiftRight)&&player.moving&&!player.load); knMine(R);")
-r("  if(cwOn) crowdSend();\n","  lendDraw(); if(cwOn) crowdSend();\n")
-r("else L.on=false; if(L.on) handReach(L); L.mesh.visible=L.on;","else L.on=false; if(L.on) handReach(L); L.mesh.visible=L.on; if(player.load||H.lk) lendArms(dt);")
-r("if(on) for(const k of ['hatchet','pickaxe','ipick','sword','shovel']) handTool(k).visible=true;","{ const G=lendArmsMake(); if(G) G.visible=on; } if(on) for(const k of ['hatchet','pickaxe','ipick','sword','shovel']) handTool(k).visible=true;")
-r("  for(const j of colony?jobsState().jobs:[]) if(j.to&&j.to!==PT.at) put(j.to.x,","  { const q=lendDot(); if(q) put(q.x,q.z,'#b9f08a','dot',dist(q.x,q.z)); }\n  for(const j of colony?jobsState().jobs:[]) if(j.to&&j.to!==PT.at) put(j.to.x,")
-r("||player.gliding||player.fishing||player.climbing) return; const now=performance.now(); if(now<(player.dashAt||0)","||player.gliding||player.fishing||player.climbing||player.load) return; const now=performance.now(); if(now<(player.dashAt||0)")
+# (edits210) The picture no larger than the card has time for, however long the game's own work takes. (The owner, 26 December: "I want it to be a smooth experience to play"; measured in their
+# play of 30 December, build 208, an Apple M1.) For three minutes the game's own work took 24 to 34 ms a frame. Every late frame was put down to it (edits141), rightly: but the frames then tell
+# nothing of the picture, and what tells nothing was taken for room to spare. The picture grew from 0.7 to 1.27 dots, its card told 34 to 50 ms where it had told 17 to 21; and as the work grew
+# short again (17 ms), that a frame took 33 ms was still put down to the work, for three minutes more, at 28 frames a second.
+# - What the card tells is asked first: more than it ever told of a picture it had in time (`qualFit`, by a sixth: `qualOver`) is the picture's fault, whatever the work.
+# - Where most frames tell nothing of the picture, it grows only as far as the card had in time before.
+# - A size left because the card told too much is not gone back to for want of proof that leaving it helped.
+r("function qualityTick(ms,own=0,pic=0){","""// (edits210) the most this card told of a picture it had in time (`okG`; 18 while nothing is known of it). The Apple one counts passes that overlap twice, so up to 22 ms are in time; a reading of
+// 36 beside frames that were (another program at work on the card) is no measure, hence never over 24. A sixth more than that is too much, whatever the game's own work takes
+const qualFit=()=>clamp(QUAL.okG||18,14.5,24), qualOver=G=>G>1.15*clamp(QUAL.okG,22.5,24);
+function qualityTick(ms,own=0,pic=0){""")
+r("work=w>V&&ms<=Math.ceil(w/V)*V+6, spare=G>0&&G<10;","work=w>V&&ms<=Math.ceil(w/V)*V+6&&!qualOver(G), spare=G>0&&G<10;")
+r("    if(few||!(p<Q.p0*0.5||a<Q.was*0.86||Q.tm<2)){\n","    if(!(few&&Q.byG)&&(few||!(p<Q.p0*0.5||a<Q.was*0.86||Q.tm<2))){\n")
+r("    if(T<(few?12:4)) return;\n","    if(T<(few&&!Q.byG?12:4)) return;\n")
+r("Q.ta=Q.tn=Q.tm=Q.tt=0; Q.chk=1;\n","Q.ta=Q.tn=Q.tm=Q.tt=0; Q.chk=1; Q.byG=qualOver(G);\n")
+r("if(G>0){ const lim=Math.max(14.5,Q.okG); while(l<low&&clkAt(l)>lim) l++; }","if(G>0) while(l<low&&clkAt(l)>qualFit()) l++;")
+r("  if(q.n) Q.easy=q.k?","  let tn=0, ta=0; for(const o of S){ tn+=o.n; ta+=o.a; }   // (edits210: do most frames of the last six seconds tell of the picture?)\n  if(q.n) Q.easy=q.k?")
+r("Math.max(60,Q.wait):Q.wait)){ Q.upAt=Q.clock;","Math.max(60,Q.wait):Q.wait)&&(tn>ta*0.6||G>0&&clkAt(Q.lvl-1)<=qualFit())){ Q.upAt=Q.clock;")
+# (a size kept from such an evening is forgotten)
+r("'realmstead.qual5'","'realmstead.qual6'",s.count("'realmstead.qual5'"))
+r("for(const k of ['','2','3','4']) localStorage.removeItem('realmstead.qual'+k)","for(const k of ['','2','3','4','5']) localStorage.removeItem('realmstead.qual'+k)")

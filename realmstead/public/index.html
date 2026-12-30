@@ -29321,6 +29321,9 @@ function qualSet(l){ const Q=QUAL, s=Q.sl; Q.lvl=l; Q.easy=0; Q.S.length=0; s.s=
 // a new world: nothing known of it yet
 function qualFresh(){ const Q=QUAL, s=Q.sl; Q.clock=Q.easy=Q.chk=0; Q.un=-1; Q.S.length=0; s.s=s.a=s.n=s.k=s.t=0; }
 // once a frame: ms since the last one, `own` the game's work in it, `pic` what of that was spent in drawing calls (waiting for the card, where it is long)
+// (edits210) the most this card told of a picture it had in time (`okG`; 18 while nothing is known of it). The Apple one counts passes that overlap twice, so up to 22 ms are in time; a reading of
+// 36 beside frames that were (another program at work on the card) is no measure, hence never over 24. A sixth more than that is too much, whatever the game's own work takes
+const qualFit=()=>clamp(QUAL.okG||18,14.5,24), qualOver=G=>G>1.15*clamp(QUAL.okG,22.5,24);
 function qualityTick(ms,own=0,pic=0){
   if(!running||document.hidden) return;
   const Q=QUAL, s=Q.sl; if(!$('mapview').hidden){ s.s=s.a=s.n=s.k=s.t=Q.longN=0; return; }
@@ -29331,7 +29334,7 @@ function qualityTick(ms,own=0,pic=0){
   Q.clock+=dt; if(Q.block>0) Q.block-=dt; Q.tri+=((POST.tri||0)-Q.tri)/60;
   // the game's own work: longer than a sixtieth without the wait for the card, and the frame no longer than that explains. While the card tells of time to spare
   // no late frame is the picture's, unless one in four is: then that clock tells nonsense and is not asked again
-  const V=1000/60, late=ms>22, w=own-Math.max(0,pic-Q.picMax)+Q.over, work=w>V&&ms<=Math.ceil(w/V)*V+6, spare=G>0&&G<10; if(late) work?Q.nw++:Q.np++;
+  const V=1000/60, late=ms>22, w=own-Math.max(0,pic-Q.picMax)+Q.over, work=w>V&&ms<=Math.ceil(w/V)*V+6&&!qualOver(G), spare=G>0&&G<10; if(late) work?Q.nw++:Q.np++;
   if(spare){ Q.odd+=((late&&!work?1:0)-Q.odd)/120; if(Q.odd>0.25){ CLK.on=false; Q.odd=0; } }
   s.s+=dt; s.a++; if(!late||!work&&!spare){ Q.ema=lerp(Q.ema,m,long?0.25:0.05); s.n++; s.t+=ml; if(late) s.k++;
     // a size on trial that makes most frames late is given up within half a second (a card takes a quarter of one to get up to speed)
@@ -29351,11 +29354,11 @@ function qualSlot(q,G){
     Q.ta+=q.a; Q.tn+=q.n; Q.tm+=q.k; Q.tt+=q.t; const few=Q.tn<40&&Q.tn<Q.ta*0.5, T=Q.clock-Q.downAt, p=Q.tm/Math.max(1,Q.tn), a=Q.tt/Math.max(1,Q.tn);
     // still most frames late a second and a half after it: on to the next size at once
     if(S.length>2&&S.slice(-2).every(q=>qualTells(q)&&q.k>q.n*0.5)&&Q.jump<3&&Q.lvl<low){ Q.jump++; Q.ta=Q.tn=Q.tm=Q.tt=0; Q.downAt=Q.clock; qualSet(Q.lvl+1); return; }
-    if(T<(few?12:4)) return;
+    if(T<(few&&!Q.byG?12:4)) return;
     // did it help? Half as many late frames as in the half seconds that led to it, or the mean frame shorter by a seventh: yes. If not that plain, six seconds more tell: a
     // quarter fewer, or a fourteenth shorter. A screen shows a picture every sixtieth: with most frames late a step can save 5 ms and show nothing for it, so up to two
     // more are tried before the sharpness comes back
-    if(few||!(p<Q.p0*0.5||a<Q.was*0.86||Q.tm<2)){
+    if(!(few&&Q.byG)&&(few||!(p<Q.p0*0.5||a<Q.was*0.86||Q.tm<2))){
       if(!few&&p>0.5&&Q.jump<3&&Q.lvl<low){ Q.jump++; Q.ta=Q.tn=Q.tm=Q.tt=0; Q.downAt=Q.clock; qualSet(Q.lvl+1); return; }
       if(!few&&T<10) return;
       if(few||!(p<Q.p0*0.75||a<Q.was*0.93)){ Q.chk=0; Q.fail++; Q.block=Math.min(1800,90*Math.pow(2,Q.fail-1)); qualSet(Q.lvl-Q.jump); return; } }
@@ -29363,15 +29366,16 @@ function qualSlot(q,G){
   // too heavy: a fifth of the frames late in three half seconds of the last four (all four in a world's first half minute, while it is being built), four fifths of them
   // in the last two, or some late in eight of the last twelve
   const L=S.filter(qualTells), l4=L.slice(-4), young=Q.clock<30, plain=l4.filter(qualHeavy).length>=(young?4:3)||L.length>1&&L.slice(-2).every(q=>q.k>=q.n*0.8), some=!young&&L.filter(qualLate).length>=8;
-  if((plain||some)&&Q.lvl<low&&Q.block<=0){ const B=plain?l4:L, sum=f=>B.reduce((a,q)=>a+q[f],0), n=Math.max(1,sum('n')); Q.p0=sum('k')/n; Q.was=sum('t')/n; Q.ta=Q.tn=Q.tm=Q.tt=0; Q.chk=1;
+  if((plain||some)&&Q.lvl<low&&Q.block<=0){ const B=plain?l4:L, sum=f=>B.reduce((a,q)=>a+q[f],0), n=Math.max(1,sum('n')); Q.p0=sum('k')/n; Q.was=sum('t')/n; Q.ta=Q.tn=Q.tm=Q.tt=0; Q.chk=1; Q.byG=qualOver(G);
     // (two steps at once under about 22 frames a second; as many as it takes, where the card's clock tells)
-    let l=Math.min(low,Q.lvl+(Q.ema>45?2:1)); if(G>0){ const lim=Math.max(14.5,Q.okG); while(l<low&&clkAt(l)>lim) l++; } Q.jump=l-Q.lvl;
+    let l=Math.min(low,Q.lvl+(Q.ema>45?2:1)); if(G>0) while(l<low&&clkAt(l)>qualFit()) l++; Q.jump=l-Q.lvl;
     // had it not long stepped up to this size, it is tried less often; else soon again
     Q.no[Q.lvl]=(Q.no[Q.lvl]||0)+1; Q.wait=Q.clock-Q.upAt<60&&Q.upL===Q.lvl?clamp(Q.wait*2,45,300):Q.wait>300?Q.wait:8; Q.ft=Math.max(Q.tri,POST.tri||0); Q.downAt=Q.clock; qualSet(l); return; }
   // room to spare: as many seconds without a late frame as `wait` says (two, where the card tells of plenty; a minute at first, where that size was timed as too
   // heavy behind the loading card), and the next larger size is on trial for four
+  let tn=0, ta=0; for(const o of S){ tn+=o.n; ta+=o.a; }   // (edits210: do most frames of the last six seconds tell of the picture?)
   if(q.n) Q.easy=q.k?Math.max(0,Q.easy-(heavy?4:q.k>2?1.5:0.5)):Q.easy+q.s;
-  if(Q.lvl>0&&!Q.chk&&Q.easy>=(G>0&&clkAt(Q.lvl-1)<10.5?2:Q.bench&&Q.bench.ms[Q.lvl-1]>17&&!Q.no[Q.lvl-1]?Math.max(60,Q.wait):Q.wait)){ Q.upAt=Q.clock; Q.upL=Q.lvl-1; Q.un=Q.uh=Q.um=Q.ur=Q.uf0=0; Q.ups++; qualSet(Q.lvl-1); return; }
+  if(Q.lvl>0&&!Q.chk&&Q.easy>=(G>0&&clkAt(Q.lvl-1)<10.5?2:Q.bench&&Q.bench.ms[Q.lvl-1]>17&&!Q.no[Q.lvl-1]?Math.max(60,Q.wait):Q.wait)&&(tn>ta*0.6||G>0&&clkAt(Q.lvl-1)<=qualFit())){ Q.upAt=Q.clock; Q.upL=Q.lvl-1; Q.un=Q.uh=Q.um=Q.ur=Q.uf0=0; Q.ups++; qualSet(Q.lvl-1); return; }
   // a size held for half a minute is remembered for the next visit: a smaller one than before only if the next larger was tried and found too heavy
   if(!Q.chk&&Q.clock-Math.max(Q.upAt,Q.downAt)>30){ if(Q.lvl<Q.base){ Q.base=Q.lvl; Q.kept=-1; } if(Q.kept!==Q.lvl&&(Q.kept<0||Q.lvl<Q.kept||Q.no[Q.lvl-1])) qualKeep(); } }
 // (edits167) CLK: the card's own clock. e: the browser's way to it; f: the picture being timed; live: timed and not read yet; m, s: the last five readings at this
@@ -29403,7 +29407,7 @@ function applyQuality(){
   pixK=k; outK=[2,2,2,2,1.5,1.25,1.1][QUAL.lvl]||1; texSharp(QUAL.lvl<2?6:QUAL.lvl<5?4:2); resize();
   if(sun.shadow.mapSize.x!==sm){ sun.shadow.mapSize.set(sm,sm); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } renderer.shadowMap.needsUpdate=true; }
 }
-function qualKeep(){ QUAL.kept=QUAL.lvl; try{ localStorage.setItem('realmstead.qual5',QUAL.lvl+','+QUAL.base); }catch(e){} }   // (edits141) a new key: the old one held sizes sunk for late frames that were not the picture's
+function qualKeep(){ QUAL.kept=QUAL.lvl; try{ localStorage.setItem('realmstead.qual6',QUAL.lvl+','+QUAL.base); }catch(e){} }   // (edits141) a new key: the old one held sizes sunk for late frames that were not the picture's
 // (edits88) The drawing size a first visit starts at (the owner, 20 December: "It's literally unplayable because it's so
 // choppy and so laggy"; friends join by link, each of them on a first visit). The steps above began a first visit at full
 // size, left a world's first 12 s alone and then stepped down a step or two every six seconds or so: on a laptop whose
@@ -29432,10 +29436,10 @@ function qualBench(meas){ const t00=performance.now(); if(!meas){ meas=qualMeasu
   if(QUAL.lvl!==best){ QUAL.lvl=best; applyQuality(); } QUAL.base=best;
   QUAL.bench={t0,ms,lvl:best,cut,drain:+(t1-t00).toFixed(1),took:+(performance.now()-t1).toFixed(1)}; return best; }
 function qualStart(){ if(window.__noBench||QUAL.bench) return;
-  let v=null; try{ v=localStorage.getItem('realmstead.qual5'); }catch(e){} if(v!==null) return;
+  let v=null; try{ v=localStorage.getItem('realmstead.qual6'); }catch(e){} if(v!==null) return;
   try{ qualBench(); }catch(e){ console.error(e); } }
 
-try{ for(const k of ['','2','3','4']) localStorage.removeItem('realmstead.qual'+k); const v=(localStorage.getItem('realmstead.qual5')||'').split(',').map(Number), n=QUAL.steps.length; if(v[1]>=0&&v[1]<n) QUAL.base=v[1]|0; if(v[0]>0&&v[0]<n){ QUAL.lvl=v[0]|0; QUAL.kept=QUAL.lvl; applyQuality(); } }catch(e){}
+try{ for(const k of ['','2','3','4','5']) localStorage.removeItem('realmstead.qual'+k); const v=(localStorage.getItem('realmstead.qual6')||'').split(',').map(Number), n=QUAL.steps.length; if(v[1]>=0&&v[1]<n) QUAL.base=v[1]|0; if(v[0]>0&&v[0]<n){ QUAL.lvl=v[0]|0; QUAL.kept=QUAL.lvl; applyQuality(); } }catch(e){}
 let last=performance.now(), mapFrameN=0;
 function frame(now){ const _fm0=performance.now(); JOB.t0=_fm0; JOB.te=0; JOB.end=0;
   if(botHold){ last=now; requestAnimationFrame(frame); return; }
@@ -31147,7 +31151,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:209,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:210,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,

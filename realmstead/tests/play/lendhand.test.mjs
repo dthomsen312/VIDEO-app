@@ -1,4 +1,4 @@
-// Could you lend a hand (edits210, parts/lend.js; docs/community.md, slice 7; the owner on 27 December: "A vibrant and almost real sense of
+// Could you lend a hand (edits211, parts/lend.js; docs/community.md, slice 7; the owner on 27 December: "A vibrant and almost real sense of
 // community"). In a town nobody ever wanted anything of you but what stood on the notice board: now somebody's basket tips before you and the
 // apples roll over the lane. Help, and they know you; walk on, and a neighbour helps.
 // Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then

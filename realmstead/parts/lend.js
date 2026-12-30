@@ -1,4 +1,4 @@
-// ================= could you lend a hand (edits210) =================
+// ================= could you lend a hand (edits211) =================
 // (docs/community.md, slice 7; the owner, 27 December: "A vibrant and almost real sense of community") Nobody in a town ever wanted anything of
 // you but what hangs on the notice board. Now, now and then, one of them does. Help, and they press two coins or a loaf on you and know you from then
 // on (known.js); walk on, and somebody sees to it without you, and you have lost nothing.
