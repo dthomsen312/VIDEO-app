@@ -67,7 +67,8 @@ const CENSUS = `(()=>{ const R=realmstead, E=__E, P=R.player, o={shown:0,lent:0,
 test('everyone in a town, near and far, is drawn as a real figure: no mannequins, no dolls', { timeout: 300000 }, async () => {
   const sum = { shown: 0, crowd: 0 };
   for (const yaw of [0, 1.571, 3.142, 4.712]) {
-    const r = await page.evaluate(async ([CENSUS, yaw]) => { realmstead.cam.yaw = yaw; __F.fine(); __pump(40, 16.7); return (0, eval)(CENSUS); }, [CENSUS, yaw]);
+    // (with those behind a house drawn too: who stands hidden is left out since edits206, and hidden.test.mjs looks to it that nobody else is)
+    const r = await page.evaluate(async ([CENSUS, yaw]) => { const X = __E('typeof HID') === 'undefined' ? {} : __E('HID'); realmstead.cam.yaw = yaw; __F.fine(); X.on = false; __pump(40, 16.7); const o = (0, eval)(CENSUS); X.on = true; return o; }, [CENSUS, yaw]);
     console.log(J({ yaw, ...r })); for (const k in sum) sum[k] += r[k] || 0;
     assert.equal(r.mannequin, 0, 'nobody a mannequin: ' + J(r)); assert.equal(r.dolls, 0, 'nor a doll: ' + J(r)); assert.equal(r.none, 0, 'and nobody left out: ' + J(r));
   }

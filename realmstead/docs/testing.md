@@ -357,3 +357,7 @@ with mouse events, gigabytes of them while a check keeps the page busy (found 29
 - Lighter towns: `lighter.test.mjs` (5 checks, about 5 minutes: the triangles of a frame in a street, on the square, before the wall and among pines, at most so many and no frame many more than the rest; a town drawn by what shows of it is the
   same picture dot by dot from a roof, a tower, a hill and the wall's foot; shadows drawn over four frames are those drawn at once, at rest, walking, as things come, set off and go; the far land the same picture and a third of its triangles;
   without a helper thread every block whole). `farland` compares the set of triangles, not their order.
+- Hidden things: `hidden.test.mjs` (9 checks, about 14 minutes in one go: run them by name, a few side by side): the triangles of a street, a square and pines, at most so many of what they were; the same picture dot for dot with and
+  without, from streets, squares, walls and roofs in five towns, in a storm, through windows and open doors, a step and a turn at a time with shadows, from a wall's towers, gateways, the cathedral, a hall, the castle and a home
+  whose walls fold away (290 views in all; up to four dots of 230,400 may differ: hairline cracks where two pieces of a wall meet); no dot is called hidden that does not lie behind a wall or a roof that is there; whoever can be seen
+  is drawn; what it costs a frame.
