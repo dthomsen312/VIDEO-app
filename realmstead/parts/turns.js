@@ -3,11 +3,11 @@
 // new towns. All of it was done in the one frame the clock struck in: 60 to 200 ms. Now each piece is a step (TURN.q), one a frame at
 // least and more while there is time for it, and what a step sets going (a hut to put up, a town to lay out) is a step of its own
 // after it (turnSoon). Called by themselves, econTick() and dailyTick(day) do all of it at once, as before.
-// (a step that gives 1 waits for the next frame)
+// (a step that gives 1 waits, for another town to be laid out: it goes behind the others, and the rest comes in the next frame)
 const TURN={q:[],on:false,ms:1.5};
 function turnSoon(f){ if(TURN.on) TURN.q.push(f); else if(typeof f==='function') f(); else while(!f.next().done); }
 function turnTick(){ const Q=TURN.q; if(!Q.length){ if(SAVEJ&&SAVEJ.next().done) SAVEJ=null; return; } const t0=performance.now(), ms=window.__noDraw?0:TURN.ms; TURN.on=true;
-  try{ do{ const J=Q[0]; if(typeof J==='function'){ Q.shift(); J(); } else { const r=J.next(); if(r.done) Q.shift(); else if(r.value===1) break; } } while(Q.length&&performance.now()-t0<ms); } finally{ TURN.on=false; } }
+  try{ do{ const J=Q[0]; if(typeof J==='function'){ Q.shift(); J(); } else { const r=J.next(); if(r.done) Q.shift(); else if(r.value===1){ if(Q.length>1) Q.push(Q.shift()); break; } } } while(Q.length&&performance.now()-t0<ms); } finally{ TURN.on=false; } }
 // what is left of it, at once: before the world is saved, and should ever too much of it lie waiting
 function turnAll(){ const Q=TURN.q; while(Q.length){ const J=Q.shift(); if(typeof J==='function') J(); else while(!J.next().done); } }
 function turnEcon(){ TURN.q.push(lowrLook,...factions.map(f=>()=>econTick([f])),pastureTick,tyTick); }

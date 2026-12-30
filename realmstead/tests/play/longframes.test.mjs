@@ -118,6 +118,15 @@ test('a town a realm founds is planned on the side, holds no frame, and is the s
   console.log(JSON.stringify(r)); const T = r.filter(t => !t.none); assert.ok(T.length >= 1, JSON.stringify(r)); for (const t of T) { assert.ok(t.homes >= 5 && t.same && t.fire && t.folk >= 1, 'a whole town: ' + JSON.stringify(t)); assert.ok(t.most < 70 && t.over <= 14, 'no frame held: ' + JSON.stringify(t)); } assert.deepEqual(errors, []);
 });
 
+test('a town that waits its turn to be laid out keeps nobody else waiting', { timeout: 100000 }, async () => {
+  const r = await page.evaluate(() => { const N = __N, E = __E, out = {}; if (E('typeof TURN') === 'undefined') return { none: 'no queue' }; N.noon(); E('turnAll')(); const was = E('growJob'); window.__q = { founded: 0, fed: -1 };
+    // another town is being laid out all the while (it never comes to an end here)
+    E('growJob={c:CITIES[0],n:CITIES[0],idx:0,G:{next(){ return {done:false}; }},grid:cityGrid,cache:hcache,t0:0,slices:0,maxMs:0,work:0}');
+    E('TURN.q.push((function*(){ while(TURN.on&&growJob) yield 1; window.__q.founded=1; })(),()=>{ window.__q.fed=1; })');
+    for (let i = 0; i < 30 && window.__q.fed < 0; i++) { __pump(1, 16.7); out.frames = i + 1; } out.fed = window.__q.fed; out.early = window.__q.founded; window.__gj = was; E('growJob=window.__gj'); for (let i = 0; i < 200 && !window.__q.founded; i++) __pump(1, 16.7); out.founded = window.__q.founded; return out; });
+  console.log(JSON.stringify(r)); assert.ok(!r.none, r.none); assert.equal(r.fed, 1, 'the others are fed while it waits'); assert.equal(r.early, 0, 'it does wait'); assert.equal(r.founded, 1, 'and is founded when the other is done'); assert.deepEqual(errors, []);
+});
+
 test('the compass and the small map write no letter twice', { timeout: 200000 }, async () => {
   await page.setViewportSize({ width: 1280, height: 720 }); const r = await page.evaluate(d => { const N = __N, R = realmstead, E = __E, out = {}; R.INTRO.on = false; R.loadGame(d); R.INTRO.on = false; __pump(200, 16.7); const P = R.player; N.noon(); E("$('hud').hidden=false"); E("$('hud').style.visibility=''"); const C = CanvasRenderingContext2D.prototype, by = {}; let n = 0; const wrap = k => { const o = C[k]; C[k] = function () { n++; by[this.canvas.id || '-'] = (by[this.canvas.id || '-'] || 0) + 1; return o.apply(this, arguments); }; return () => { C[k] = o; }; }, un = [wrap('fillText'), wrap('strokeText')];
     for (const c of R.cities) c.found = true; const turn = m => { for (let i = 0; i < m; i++) { P.hp = 100; R.cam.yaw += 0.03; __pump(1, 16.7); } }; turn(260); out.first = n; n = 0; for (const k in by) delete by[k]; turn(260); out.again = n; out.by = Object.assign({}, by); for (const f of un) f();

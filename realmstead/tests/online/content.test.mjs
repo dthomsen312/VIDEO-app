@@ -151,7 +151,8 @@ test("the guest's own day turn runs its court: its taxes come into its coins, an
 
 test("an AI realm's contentment on the host reaches the guest with the realm", T, async () => {
   // (its aggression moved a thousandth too, so the guest can tell the realm as the host has it now has come)
-  const ai = await ev(A, () => { const F = __E('factions').find(f => f.ruler === 'ai' && !__E('isFounded')(f) && !f.fallen && f.id !== 'outlaws');
+  // (the day the check before turned is worked off a step a frame: done first, or its contentment comes after what is set here)
+  const ai = await ev(A, () => { if (__E('typeof turnAll') === 'function') __E('turnAll')(); const F = __E('factions').find(f => f.ruler === 'ai' && !__E('isFounded')(f) && !f.fallen && f.id !== 'outlaws');
     F.md = 37; F.wl = [2, 1]; window.__ag = F.aggression; F.aggression = Math.round(F.aggression * 1000 + 1) / 1000; return { id: F.id, mark: F.aggression }; });
   await until(B, ([f, k]) => { const F = realmstead.mp.facById[f]; return !!F && F.aggression === k; }, { arg: [ai.id, ai.mark], timeout: 15000 });
   const read = f => { const F = realmstead.mp.facById[f], band = __fn('bandOf'); return { md: F.md, wl: F.wl, band: band ? band(f) : null }; };

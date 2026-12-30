@@ -212,6 +212,7 @@ ed('edits204.py')   # dressed for what they do: real clothes on townspeople and 
 ed('edits205.py')   # lighter towns: only what can be seen of a block is drawn, still things' shadows a quarter a frame, the far land in slices
 ed('edits206.py')   # what stands hidden behind houses and walls, or beside the picture, is not drawn
 ed('edits207.py')   # names one can read, laid on the finished picture; edges without teeth; lamplight in pools
+ed('edits208.py')   # no long frames: searches for a way, the realms' clock, founding and growing towns, the compass, the save, all a little a frame
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)
