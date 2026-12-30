@@ -37,12 +37,12 @@ test('a mine\'s spoil heaps and the ore in its cart are rock, drawn plain, not l
     R.mp.addStruct('mine', P.x + 14, P.z + 6, { fac: f && f.id, workers: [], ores: { iron: true } });
     for (let k = 0; k < 10; k++) __pump(2, 33);
     const mines = R.structs.filter(s => s.type === 'mine'), out = { mines: mines.length, heap: 0, laid: 0, other: [] };
-    const want = ['#7d7468', '#857c70', '#4a4644', '#8a5a3e'].map(h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]);
+    // (since edits162 its heap is a mound of earth, `K.spoil`, with stones on it, `K.stone`, and the ore in the cart scanned lumps: read by place, 3.7 and 1.7 m from its middle)
     for (const s of mines) {
-      if (!s.group) continue;
-      s.group.traverse(o => { const g = o.geometry; if (!g || !g.attributes.surf || !g.attributes.color) return; const C = g.attributes.color.array, S = g.attributes.surf.array;
-        for (let i = 0; i < S.length; i++) { const c = [C[i * 3], C[i * 3 + 1], C[i * 3 + 2]]; if (!want.some(w => Math.abs(w[0] - c[0]) + Math.abs(w[1] - c[1]) + Math.abs(w[2] - c[2]) < 0.01)) continue;
-          out.heap++; if (S[i] === 1) out.laid++; else if (S[i] !== 0 && out.other.length < 3) out.other.push(S[i]); } });
+      if (!s.group) continue; const cs = Math.cos(s.rot || 0), sn = Math.sin(s.rot || 0), X = s.x + 3.7 * cs + 1.7 * sn, Z = s.z - 3.7 * sn + 1.7 * cs, v = new THREE.Vector3(); s.group.updateMatrixWorld(true);
+      s.group.traverse(o => { const g = o.geometry; if (!g || !g.attributes.surf || !g.attributes.position) return; const P = g.attributes.position, S = g.attributes.surf;
+        for (let i = 0; i < S.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (Math.hypot(v.x - X, v.z - Z) > 1.2 || v.y > R.groundAt(v.x, v.z) + 1.4) continue;
+          const q = S.getX(i); out.heap++; if (q > 0.95 && q < 1.45) out.laid++; else if (q !== 0 && out.other.length < 3) out.other.push(q); } });
     }
     return out;
   });

@@ -67,7 +67,7 @@ test('a town\'s open ground is its own country\'s, green while its roofs are bar
     // the land's own colours on open ground (not the paving) within 30 m
     for (let i = Math.floor((sp.x - 30) / 48); i <= Math.floor((sp.x + 30) / 48); i++) for (let j = Math.floor((sp.z - 30) / 48); j <= Math.floor((sp.z + 30) / 48); j++) {
       const ch = R.chunkAt(i, j); if (!ch || !ch.terrain) continue; const g = ch.terrain.geometry, P = g.attributes.position.array, C = g.attributes.color.array, V = g.attributes.pave ? g.attributes.pave.array : null;
-      for (let v = 0; v < P.length / 3; v++) { const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; if (Math.hypot(x - sp.x, z - sp.z) > 30 || y < 1 || (V && V[v] !== 0)) continue;
+      for (let v = 0; v < P.length / 3; v++) { const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; if (Math.hypot(x - sp.x, z - sp.z) > 30 || y < 1 || (V && (V[v] > 0 || V[v] < -0.7))) continue;   // (paving and roads left out; the trodden earth of yards, −0.16 to −0.58, is open ground)
         if ((x - sp.cx) ** 2 + (z - sp.cz) ** 2 > (sp.R - 4) ** 2) continue;
         out.ground++; const c = [C[v * 3], C[v * 3 + 1], C[v * 3 + 2]]; if (Math.min(...c) > 0.6) { out.pale++; if (out.pl.length < 4) out.pl.push({ at: [Math.round(x), Math.round(z)], c: c.map(q => +q.toFixed(2)) }); } } }
     return out;

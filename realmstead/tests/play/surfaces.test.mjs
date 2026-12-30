@@ -288,20 +288,15 @@ test('grass and leaves in the sun are the green of leaves, not neon; what is not
   assert.deepEqual(errors, []);
 });
 
-test('a kitchen garden\'s beds are dug earth with rows of living plants, its pumpkins the size of pumpkins', { timeout: 300000 }, async () => {
+// (what grows in them: beds.test.mjs)
+test('a kitchen garden\'s beds are dug earth, not planks', { timeout: 300000 }, async () => {
   const r = await page.evaluate(() => {
-    const R = realmstead, P = R.player, F = () => __E('FOREST').m, out = { beds: 0, planted: 0, least: 99, plants: 0, plank: 0 }, m4 = new THREE.Matrix4(), ray = new THREE.Raycaster();
+    const R = realmstead, P = R.player, out = { beds: 0, plank: 0 }, ray = new THREE.Raycaster();
     const L = R.cities.filter(c => c.mesh && (c.outsk || []).some(o => o.t === 'bed')).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, 2);
-    for (const c of L) for (const o of c.outsk.filter(o => o.t === 'bed').slice(0, 6)) { __put(o.x, o.z + 4); __noon(); for (let i = 0; i < 12; i++) __pump(2, 33); out.beds++;
-      const cs = Math.cos(o.ry), sn = Math.sin(o.ry); let n = 0; for (const k in F()) { const m = F()[k]; if (!m || !m.visible) continue; for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, m4); const e = m4.elements, dx = e[12] - o.x, dz = e[14] - o.z, lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; if (Math.abs(lx) < 3.05 && Math.abs(lz) < 0.75) n++; } }
-      out.plants += n; out.least = Math.min(out.least, n); if (n >= 8) out.planted++;
+    for (const c of L) for (const o of c.outsk.filter(o => o.t === 'bed').slice(0, 6)) { __put(o.x, o.z + 4); __noon(); for (let i = 0; i < 12; i++) __pump(2, 33); out.beds++; const cs = Math.cos(o.ry), sn = Math.sin(o.ry);
       // its earth: what the town's mesh is made of there, a little in from the end
       const M = []; c.mesh.traverse(q => { if (q.isMesh && q.geometry && q.geometry.attributes.surf) { q.updateMatrixWorld(); M.push(q); } }); let pl = 0; for (let i = 0; i < 9; i++) { const lx = -2.8 + i * 0.7, lz = 0.1; ray.set(new THREE.Vector3(o.x + lx * cs + lz * sn, R.groundAt(o.x, o.z) + 3, o.z - lx * sn + lz * cs), new THREE.Vector3(0, -1, 0)); ray.far = 4; const h = ray.intersectObjects(M, false)[0]; if (h && h.object.geometry.attributes.surf.getX(h.face.a) > 1.8 && h.object.geometry.attributes.surf.getX(h.face.a) < 3) pl++; } if (pl > 2) out.plank++; }
     return out;
   });
-  console.log('beds', J(r));
-  assert.ok(r.beds >= 3, 'beds looked at: ' + J(r));
-  assert.equal(r.planted, r.beds, 'eight plants or more in each: ' + J(r));
-  assert.equal(r.plank, 0, 'earth, not planks, under them: ' + J(r));
-  assert.deepEqual(errors, []);
+  assert.ok(r.beds >= 3, 'beds looked at: ' + J(r)); assert.equal(r.plank, 0, 'earth, not planks, under them: ' + J(r)); assert.deepEqual(errors, []);
 });

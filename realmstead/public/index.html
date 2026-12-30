@@ -908,7 +908,7 @@ const vec3 LUM=vec3(0.28,0.62,0.10);
 vec3 tinted(vec3 a,float L,vec3 c2,float keep){ vec3 m=tMean[int(L+0.5)]; vec3 t=mix(c2,m*(dot(c2,LUM)/dot(m,LUM)),keep); return min(a*a/m,vec3(3.2))*t; }
 // how much of the lime is off the wall at a place: more near the foot, where splash and frost work at it, and on the
 // older streets; over 0 the stone is bare
-float limeOff(vec2 uv,float hg){ return vnz(uv*vec2(1.05,1.25)+17.0)*0.56+vnz(uv*vec2(3.1,3.6)+4.0)*0.29+vnz(uv*11.0)*0.15+0.15*exp(-hg*1.3)+0.30*(vnz(vClayP.xz*0.045+31.0)-0.62)-0.752; }
+float limeOff(vec2 uv,float hg){ return vnz(uv*vec2(1.05,1.25)+17.0)*0.56+vnz(uv*vec2(3.1,3.6)+4.0)*0.29+vnz(uv*11.0)*0.15+0.15*exp(-hg*1.3)+0.30*(vnz(vClayP.xz*0.045+31.0)-0.62)-0.785; }
 // an uneven net of plates: the nearest plate's middle and the next one's, from here (a, b), and how far it is to the edge between them
 float plates(vec2 q,out vec2 a,out vec2 b){ vec2 i0=floor(q), f=q-i0; float d1=9.0, d2=9.0; a=b=vec2(0.0);
   for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 o=vec2(float(i),float(j)), w=i0+o, r=o+vec2(h21(w),h21(w+57.0))*0.86+0.07-f; float d=dot(r,r); if(d<d1){ d2=d1; b=a; d1=d; a=r; } else if(d<d2){ d2=d; b=r; } }
@@ -956,7 +956,7 @@ void claySurface(inout vec3 col){
       if(m>-0.13){ vec2 wq=uv*8.0+(vec2(vnz(uv*13.0),vnz(uv*13.0+5.0))-0.5)*0.85+(vec2(vnz(uv*41.0),vnz(uv*41.0+5.0))-0.5)*0.22; float e=plates(wq,A,Q)/8.0; bool on1=limeOff(uv+A/8.0,hg-A.y/8.0)>0.0, on2=limeOff(uv+Q/8.0,hg-Q.y/8.0)>0.0;
         float on=on1==on2?(on1?1.0:0.0):(on1?0.5+0.5*smoothstep(0.0,px*0.8+0.001,e):0.5-0.5*smoothstep(0.0,px*0.8+0.001,e)), ed=on1==on2?1.0:e, dn=normalize(Q-A).y; on*=near;
         vec2 ur=vec2(uv.x,-uv.y)*0.8; vec4 gg=gr*vec4(1.0,-1.0,1.0,-1.0)*0.8; vec3 ar=textureGrad(tA,vec3(ur,9.0),gg.xy,gg.zw).rgb, nr=textureGrad(tN,vec3(ur,9.0),gg.xy,gg.zw).rgb;
-        vec3 rb=tinted(ar,9.0,vec3(0.34,0.29,0.225),0.3)*(0.82+0.24*mac);
+        vec3 rb=tinted(ar,9.0,vec3(0.33,0.255,0.175),0.12)*(0.82+0.24*mac);
         // (the lip over it throws a shadow down, the one under it catches the light)
         rb*=1.0-0.45*(1.0-smoothstep(0.0,0.012+0.03*max(dn,0.0),ed)); c*=1.0+(1.0-on)*(1.0-smoothstep(0.0,0.012,ed))*(dn>0.0?0.10:-0.14);
         c=mix(c,rb,on); n=mix(n,vec3(mix(vec2(0.5),nr.xy,1.7),nr.z),on); } }
@@ -1147,7 +1147,7 @@ void landSurface(inout vec3 c){
   gA=vec3(0.0); gN=vec2(0.0); gW=0.0001; gR=0.0; gH=0.0; gG=0.0; gS=0.0; vec2 sl=vec2(0.0); float flatK=1.0-wR;
   vec2 u=p.xz*vec2(1.0,1.0); vec4 g=vec4(dx.xz,dy.xz);
   if(flatK>0.01){
-    float fr=wG*smoothstep(0.35,0.75,n1*0.5+n2*0.45+smoothstep(0.52,0.42,c.g)*smoothstep(0.3,0.22,c.b)*0.55)*(1.0-road)*(1.0-pave), gr=wG-fr*0.75, bare=wB*(1.0-road)*(1.0-pave), sand=smoothstep(0.62,0.78,c.r)*smoothstep(0.36,0.5,br), scree=bare*(1.0-sand)*smoothstep(0.55,0.66,br);
+    float fr=wG*smoothstep(0.35,0.75,n1*0.5+n2*0.45+smoothstep(0.52,0.42,c.g)*smoothstep(0.3,0.22,c.b)*0.55)*(1.0-road)*(1.0-pave), gr=wG-fr*0.75, bare=wB*(1.0-road)*(1.0-pave), sand=smoothstep(0.62,0.78,c.r)*smoothstep(0.36,0.5,br), scree=bare*(1.0-sand)*smoothstep(0.55,0.66,br)*(1.0-smoothstep(0.0,0.1,max(abs(vPave),0.35*max(abs(dFdx(vPave))/max(length(dx.xz),0.0001),abs(dFdy(vPave))/max(length(dy.xz),0.0001)))));
     float dk=dryK(c2); vec3 gb=grassy(c2,dk), gc=mix(gb*vec3(1.08,0.96,0.66),gb*vec3(0.66,0.86,0.66),n2)*mac*0.86;
     // (as light as the blades that stand on it: they are looked down on, tips and all, close by, and edge on where they end)
     gc*=mix(vec3(1.0),mix(uGF.xyz,vec3(0.40,0.545,0.11),dk)*(1.0+uGF.w*0.5*smoothstep(0.17,0.42,dot(N,normalize(cameraPosition-p)))),max(vGrow,0.0));
@@ -2155,6 +2155,7 @@ const LOOK={dof:1,sun:1.04,sunC:[1,0.94,0.82],lowC:[1,0.64,0.36],hemi:0.64,skyC:
   noon:0.12,hiT:[1.04,1.005,0.93],shT:[0.9,0.95,1.08],sat:1.14,bloom:0.28,liftC:[0.82,0.87,0.98],lift:0.04,rays:0.2,fogNear:170,
   fire:1.6,fireR:14,lamp:1.1,lampR:10,lantern:1.0,lanternR:9.5};
 Object.assign(LOOK,{sun:3.9,sunC:[1,0.91,0.76],lowC:[1,0.52,0.24],hemi:0.98,skyC:[0.42,0.60,1.0],gndC:[0.36,0.31,0.20],duskC:[0.62,0.42,0.62],moon:0.34,moonC:[0.46,0.62,1.0],nHemi:0.17,nSkyC:[0.26,0.38,0.8],nGndC:[0.08,0.09,0.13],noon:0.06,hiT:[1.03,1.0,0.95],shT:[0.95,0.99,1.07],sat:1.1,bloom:0.055,lift:0.0,rays:0.38,haze:0.0005,mist:0.004,beam:0.28,beamIn:1,expo:0.94,nExpo:1.5,ao:0.75,fire:2.5,lamp:1.5,lantern:0.85});
+Object.assign(LOOK,{sunC:[1,0.925,0.79],skyC:[0.56,0.62,0.73],duskC:[0.60,0.51,0.57],shT:[0.985,1.0,1.02],nSkyC:[0.36,0.44,0.68],moonC:[0.58,0.70,0.97],nHiT:[0.94,0.98,1.07],nShT:[0.92,0.97,1.08]});   // (edits201) the shade a cool grey, not blue
 const fireLights=[]; for(let i=0;i<4;i++){ const l=new THREE.PointLight(0xff9a4a,0,14,2); scene.add(l); fireLights.push(l); }
 { const C=THREE.ShaderChunk, a='const in float decayExponent ) {'; C.bsdfs=C.bsdfs.replace(a,a+'\nif( decayExponent < 0.0 ){ float q=lightDistance/cutoffDistance; q*=q; q=max( 1.0-q*q, 0.0 ); return q*q/( 1.0-decayExponent*lightDistance*lightDistance ); }'); }   // (edits176)
 const lantern=new THREE.PointLight(0xffa654,0,11,-0.7); scene.add(lantern);
@@ -2356,7 +2357,7 @@ function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   const col=src, bl=QUAL.lvl<5; let t=col; if(bl) for(let i=0;i<6;i++){ fxDown.uniforms.t.value=t.texture; fxDown.uniforms.px.value.set(0.5/t.width,0.5/t.height).multiplyScalar(i?1:1); fxDown.uniforms.th.value=i?0:0.0001; fxPass(fxDown,POST.dn[i]); t=POST.dn[i]; }
   if(bl) for(let i=4;i>=0;i--){ fxUp.uniforms.t.value=POST.dn[i].texture; fxUp.uniforms.u.value=t.texture; fxUp.uniforms.px.value.set(1/t.width,1/t.height); fxPass(fxUp,POST.up[i]); t=POST.up[i]; }
   const U=postFinal.uniforms, L=LOOK; U.tColor.value=col.texture; U.tBloom.value=POST.up[0].texture; U.tD.value=POST.rt.depthTexture; const dl0=Math.max(0,Math.min(3,Math.floor(Math.log2(POST.H/360)+0.25))); U.tDn0.value=POST.dn[dl0].texture; U.tDn1.value=POST.dn[dl0+1].texture; U.dofR.value=2*(1<<dl0); U.dof.value=QUAL.lvl>=4?0:L.dof===undefined?1:L.dof; U.dofF.value=DOF.f; U.res.value.set(POST.W,POST.H); U.fr.value=N%32;
-  U.highTint.value.setRGB(lerp(0.9,L.hiT[0],dl)+dusk*0.08,lerp(0.96,L.hiT[1],dl),lerp(1.12,L.hiT[2],dl)-dusk*0.1); U.shadowTint.value.setRGB(lerp(0.82,L.shT[0],dl),lerp(0.92,L.shT[1],dl),lerp(1.2,L.shT[2],dl));
+  U.highTint.value.setRGB(lerp(L.nHiT[0],L.hiT[0],dl)+dusk*0.08,lerp(L.nHiT[1],L.hiT[1],dl),lerp(L.nHiT[2],L.hiT[2],dl)-dusk*0.1); U.shadowTint.value.setRGB(lerp(L.nShT[0],L.shT[0],dl),lerp(L.nShT[1],L.shT[1],dl),lerp(L.nShT[2],L.shT[2],dl));
   U.sat.value=lerp(0.92,SB.s===3?L.sat*0.95:L.sat,dl); U.bloom.value=bl?L.bloom*lerp(1.5,1,dl)*(1+dusk*0.4):0; U.lift.value=L.lift; U.liftC.value.setRGB(0.5,0.65,1); U.expo.value=L.expo*lerp(L.nExpo,1,dl)*(1+0.28*(INDOOR_K||0)*dl);
   _sunP.copy(sunDirV).multiplyScalar(400).add(camera.position).project(camera); const onS=_sunP.z<1&&Math.abs(_sunP.x)<1.4&&Math.abs(_sunP.y)<1.4; U.sunPos.value.set(_sunP.x*0.5+0.5,_sunP.y*0.5+0.5); const rk=onS?L.rays*(1+dusk*0.5)*smooth(-0.05,0.2,sunElev())*(1-weather.amt)*(1-smooth(1,1.4,Math.max(Math.abs(_sunP.x),Math.abs(_sunP.y)))):0;
   clkFi('a'); airPass(col,bl,dl,rk); clkFi('f');
@@ -3583,7 +3584,7 @@ function terrainColor(h,ny,m,r,out,reg,path,px,pz){
 }
 // layered stone: rock faces band light and dark with height, like strata
 const ROCK_BANDS=[0.78,0.92,0.7,1.0,0.84,0.66,0.95,0.8];
-const CITY_DUST=new THREE.Color('#7a6850'), BLOSSOM_TINT=new THREE.Color('#e9b9c9'), PAVE_ST=new THREE.Color('#968e81'), PAVE_SQ=new THREE.Color('#ada392');
+const CITY_DUST=new THREE.Color('#7a6850'), YARD_C=new THREE.Color('#6f5a3d'), BLOSSOM_TINT=new THREE.Color('#e9b9c9'), PAVE_ST=new THREE.Color('#968e81'), PAVE_SQ=new THREE.Color('#ada392');
 // the ground colour of a biome on flat land
 function biomeFlat(reg,m,r,out){
   const P=SB.pal;
@@ -3652,7 +3653,7 @@ function* colorGen(c,T){
       // sun-baked city on sandy ground) inside a city's walls the open ground is part trodden dust, more in some places
       // than others; a village keeps its green
       gv=isPath||(!clr&&info[o]>snowLn(rg)-3)?0:mdwDensity(rg,clr?th:info[o])*smooth(0.72,0.86,info[o+1]);   // (edits32) none on snow
-      if(cityNear.length&&!isPath&&lt!==2&&info[o+1]>0.8) for(const cc of cityNear){ if(cc.kind==='village'||cc.site) continue; const dx=fpx-cc.x, dz=fpz-cc.z; if(dx*dx+dz*dz<cc.R*cc.R){ tmpC.lerp(CITY_DUST,0.26+0.3*vnoise(fpx/5.5,fpz/5.5,61)); gv=0; break; } }
+      if(cityNear.length&&!isPath&&lt!==2&&info[o+1]>0.8) for(const cc of cityNear){ if(cc.kind==='village'||cc.site) continue; const dx=fpx-cc.x, dz=fpz-cc.z; if(dx*dx+dz*dz<cc.R*cc.R){ const nd=vnoise(fpx/5.5,fpz/5.5,61), dry=rg===B_DESERT||rg===B_MESA, pale=dry?0:smooth(0.56,0.66,tmpC.b/Math.max(tmpC.r,0.02)); tmpC.lerp(CITY_DUST,0.26+0.3*nd); if(pale>0) tmpC.lerp(YARD_C,pale*(0.78+0.2*nd)); if(!dry) trailF[f]=2+Math.round(60*(0.16+0.40*vnoise(fpx/4.1,fpz/4.1,63)+pale*(0.42-0.12*vnoise(fpx/4.1,fpz/4.1,63)))); gv=0; break; } }
       // (world version 15) worked land: ploughed earth, corn by its season, fallow and pasture
       if(GEN>=15&&!isPath&&CITIES.length&&info[o]>1.5&&info[o+1]>0.8){ const fl=fieldAt(fpx,fpz); if(fl){ fieldColor(fl,tmpC,info[o+3]); if(fl.B.kind===1||fl.B.kind===5||(fl.B.kind===2&&!cropTuft(fl).g)) gv=0; } }
       // (v124, the critic: "evenly spaced salmon polygons" at every wall's foot) trodden earth round a house is painted into
@@ -3684,7 +3685,7 @@ function* colorGen(c,T){
   { const pa=T.terrain.geometry.attributes.pave; if(pa){ const pv=pa.array; pv.fill(0);
       { let any=false;
         if(cityNear.length) for(let f=0;f<N;f++){ if((f&1023)===1023) yield; if(info[f*6+5]) continue; const px=(pos[f*9]+pos[f*9+3]+pos[f*9+6])/3, pz=(pos[f*9+2]+pos[f*9+5]+pos[f*9+8])/3; if((pos[f*9+1]+pos[f*9+4]+pos[f*9+7])/3<-0.5) continue; for(const cc of cityNear) if(paveOne(cc,px,pz)){ pv[f*3]=pv[f*3+1]=pv[f*3+2]=1; any=true; break; } }
-        for(let f=0;f<N;f++) if(trailF[f]&&!pv[f*3]){ pv[f*3]=pv[f*3+1]=pv[f*3+2]=-1; any=true; }
+        for(let f=0;f<N;f++) if(trailF[f]&&!pv[f*3]){ pv[f*3]=pv[f*3+1]=pv[f*3+2]=trailF[f]>1?(2-trailF[f])/60:-1; any=true; }
         if(any){ const n=N*3, acc=new Map(), ks=new Int32Array(n);
           for(let i=0;i<n;i++){ if((i&4095)===4095) yield; const k=ks[i]=(Math.round(pos[i*3]*8)*73856093)^(Math.round(pos[i*3+1]*8)*19349663)^(Math.round(pos[i*3+2]*8)*83492791); let s=acc.get(k); if(!s){ s=[0,0]; acc.set(k,s); } s[0]+=pv[i]; s[1]++; }
           yield;
@@ -3894,7 +3895,7 @@ function colorDecor(c){
     L.forEach((it,i)=>{
       if(k==='flower') tmpC.copy(FLOWERS[it.hue]);
       else if(k==='shrub'){ const lc=SHRUB_C[it.rg]; tmpC.copy(SB.pal.fern).lerp(lc||tmpC2.set('#7f9a4a'),lc?0.75+0.05*it.hue:0.35+0.1*it.hue).multiplyScalar(it.v*1.08); }
-      else if((k==='grass'||k==='tall')&&it.mo!==undefined) { biomeFlat(it.rg,it.mo,0.5,tmpC).multiplyScalar(0.95+(it.v-1)*0.5); if(it.wl) tmpC.lerp(tmpC2.set('#665f40'),0.5).multiplyScalar(0.68); }   /* (v125) grass is the colour of the ground it grows from */
+      else if((k==='grass'||k==='tall')&&it.mo!==undefined) { biomeFlat(it.rg,it.mo,0.5,tmpC).multiplyScalar(0.95+(it.v-1)*0.5); if(it.tn===undefined){ const q=CITIES.length?cityOf(it.x,it.z,1):null; it.tn=!!q&&!q.site; } if(it.tn) tmpC.lerp(tmpC2.set('#56643a'),0.74).multiplyScalar(0.76); if(it.wl) tmpC.lerp(tmpC2.set('#665f40'),0.5).multiplyScalar(it.tn?0.59:0.68); }   /* (v125) grass is the colour of the ground it grows from */
       else tmpC.copy(SB.pal[k==='grass'||k==='tall'?'tuft':k]).multiplyScalar(it.v*(k==='tall'?0.93:k==='grass'?0.88:1));
       C[i*3]=tmpC.r; C[i*3+1]=tmpC.g; C[i*3+2]=tmpC.b;
     });
@@ -8199,7 +8200,7 @@ function realmRoof(fc,v,stone){
   const cool=_rcH.s>0.12&&_rcH.h>0.25&&_rcH.h<0.83;   // greens, teals, blues, violets: slate; reds, golds, creams: clay tile
   const fam=cool?['#66727a','#5c686f','#6f7a80','#59656d']:['#a85e44','#b56b4a','#9c553e','#bb7552'];
   _rcA.set(fam[Math.floor(v*fam.length)%fam.length]);
-  _rcB.setHSL(_rcH.h,Math.min(_rcH.s,0.5),cool?0.4:0.44); _rcA.lerp(_rcB,cool?0.26:0.16);
+  _rcB.setHSL(_rcH.h,Math.min(_rcH.s,0.42),cool?0.4:0.44); _rcA.lerp(_rcB,cool?0.12:0.14);
   if(stone) _rcA.multiplyScalar(0.88);
   return '#'+_rcA.getHexString();
 }
@@ -17178,7 +17179,7 @@ const BED_DAYS=1, BED_BARE=0.35, BEDT={m:{},sent:'{}',own:[],eye:false}, BED_RIM
 // what grows: the words for one plant's worth of it, what that puts in your bag, its rows (from the bed's middle), how many a row, how far they
 // reach along it, how much each stands off its place (j) and differs in size; hill: how its earth is raked; tall: throws a shadow further off
 const CROPS={
-  cabbage:{h:0.5,one:'a cabbage',g:'veg',n:2,rows:[-0.335,0.335],per:10,hx:2.84,j:0.03,s:[0.9,0.2],w:0.15,bit:'#6f9a63'},
+  cabbage:{h:0.5,one:'a cabbage',g:'veg',n:2,rows:[-0.335,0.335],per:10,hx:2.84,j:0.03,s:[0.9,0.2],w:0.15,bit:'#7a9558'},
   carrot:{h:0.6,one:'a carrot',g:'veg',n:1,rows:[-0.44,0,0.44],per:15,hx:2.84,j:0.05,s:[0.85,0.3],w:0.1,bit:'#d9721f'},
   onion:{h:0.7,one:'an onion',g:'veg',n:1,rows:[-0.44,0,0.44],per:15,hx:2.84,j:0.05,s:[0.85,0.3],w:0.1,bit:'#c08a45'},
   pumpkin:{h:0.55,one:'a pumpkin',g:'veg',n:3,rows:[0],per:5,hx:2.92,j:0,s:[0.94,0.1],hill:1,fruit:1,turn:Math.PI,bit:'#d9761f'},
@@ -17264,14 +17265,14 @@ function* bedPaint(out){
   const lay=(k,seed,paint)=>{ R=mulberry(seed); g.globalAlpha=1; a.fillStyle='#000'; a.fillRect(0,0,W,W); paint(); const d=g.getImageData(0,0,W,W).data, m=a.getImageData(0,0,W,W).data, o=k*W*W*4; for(let i=0;i<d.length;i+=4){ out[o+i]=d[i]; out[o+i+1]=d[i+1]; out[o+i+2]=d[i+2]; out[o+i+3]=m[i]; } };
   const cut=L=>{ a.fillStyle='#fff'; poly(a,L); a.fill(); }, all=v=>{ const h=Math.round(v*255); a.fillStyle='rgb('+h+','+h+','+h+')'; a.fillRect(0,0,W,W); };
   // 2: a cabbage's leaf, broad and waved, a thick pale rib and its branches, puckered between them
-  const cab=(k,seed,c0,c1,rib)=>lay(k,seed,()=>{ const q=g.createRadialGradient(256,330,20,256,250,330); q.addColorStop(0,c0); q.addColorStop(1,c1); g.fillStyle=q; g.fillRect(0,0,W,W); blot(150,14,44,['#a9c79a','#5a8464','#86ab80'],0.17);
+  const cab=(k,seed,c0,c1,rib)=>lay(k,seed,()=>{ const q=g.createRadialGradient(256,330,20,256,250,330); q.addColorStop(0,c0); q.addColorStop(1,c1); g.fillStyle=q; g.fillRect(0,0,W,W); blot(150,14,44,['#abbd85','#5b7746','#879f63'],0.17);
     const V=[]; for(let i=0;i<8;i++) for(const s of [-1,1]){ const y=458-i*50+rr(-7,7)+(s>0?14:0), L=220-Math.abs(i-3.4)*17, up=70+i*13; V.push([256+s*(17-i*1.7),y,256+s*L*0.5,y-up*0.24,256+s*L,y-up]); }
     // (light on each swelling, shade where the veins hold it down)
-    for(const v of V){ g.strokeStyle=rgba('#466f52',0.30); g.lineWidth=22; g.lineCap='round'; g.beginPath(); g.moveTo(v[0],v[1]+13); g.quadraticCurveTo(v[2],v[3]+14,v[4],v[5]+12); g.stroke(); g.strokeStyle=rgba('#cfe3bd',0.24); g.lineWidth=15; g.beginPath(); g.moveTo(v[0],v[1]-23); g.quadraticCurveTo(v[2],v[3]-25,v[4],v[5]-18); g.stroke(); }
+    for(const v of V){ g.strokeStyle=rgba('#47633a',0.30); g.lineWidth=22; g.lineCap='round'; g.beginPath(); g.moveTo(v[0],v[1]+13); g.quadraticCurveTo(v[2],v[3]+14,v[4],v[5]+12); g.stroke(); g.strokeStyle=rgba('#d2ddb0',0.24); g.lineWidth=15; g.beginPath(); g.moveTo(v[0],v[1]-23); g.quadraticCurveTo(v[2],v[3]-25,v[4],v[5]-18); g.stroke(); }
     for(const v of V){ for(let j=1;j<6;j++){ const t=j/6, u=1-t, x=u*u*v[0]+2*u*t*v[2]+t*t*v[4], y=u*u*v[1]+2*u*t*v[3]+t*t*v[5], s=v[4]>256?1:-1; for(const e of [-1,1]) vein(g,x,y,x+s*rr(8,18),y+e*13,x+s*rr(16,30),y+e*rr(22,36),3.2,1,rgba(rib,0.55)); } vein(g,...v,9.5,2.2,rgba(rib,0.95)); }
     vein(g,256,520,250,250,257,26,52,4,rib); vein(g,250,520,246,260,255,60,13,1,rgba('#ffffff',0.35));
     const O=[]; for(const s of [1,-1]) for(let i=0;i<=60;i++){ const t=s>0?i/60:1-i/60, y=W-2-t*(W-16), w=y>232?68+172*Math.pow(1-(y-232)/280,0.62):240*Math.sqrt(Math.max(0,1-((232-y)/220)**2)); O.push([256+s*Math.max(1,w+(t>0.12&&t<0.97?8*Math.sin(t*31+s)+5*Math.sin(t*67+s*2):0)),y]); } cut(O); });
-  cab(2,3,'#a3bf98','#668d6c','#dfe9d2'); yield;
+  cab(2,3,'#a7b981','#6a864d','#dde3c4'); yield;
   // 3: a pumpkin's: five lobes, toothed, pale along its veins, where its stalk holds it a third of the way up
   lay(3,5,()=>{ g.fillStyle='#587f39'; g.fillRect(0,0,W,W); blot(170,12,42,['#7ba04f','#446a2c','#6b9144'],0.22); const X=256, Y=330, E=[[0,-308],[-0.98,-262],[0.98,-262],[-1.86,-222],[1.86,-222]], tip=e=>[X+Math.sin(e[0])*-e[1]*0.97,Y+Math.cos(e[0])*e[1]*0.97];
     for(const e of E){ const p=tip(e), dx=p[0]-X, dy=p[1]-Y; for(let j=1;j<7;j++) for(const s of [-1,1]){ const t=0.12+j*0.12, x=X+dx*t, y=Y+dy*t, l=(1-t)*86+16, n=[-dy,dx].map(v=>v/Math.hypot(dx,dy)*s), f=[dx,dy].map(v=>v/Math.hypot(dx,dy)); const x1=x+n[0]*l+f[0]*l*0.75, y1=y+n[1]*l+f[1]*l*0.75; g.strokeStyle=rgba('#b9cc92',0.26); g.lineWidth=13; g.lineCap='round'; g.beginPath(); g.moveTo(x,y); g.lineTo((x+x1)/2,(y+y1)/2); g.stroke(); vein(g,x,y,x+n[0]*l*0.4+f[0]*l*0.2,y+n[1]*l*0.4+f[1]*l*0.2,x1,y1,4.4,1.2,rgba('#b7cc8c',0.85)); } vein(g,X,Y,X+dx*0.5+dy*0.04,Y+dy*0.5-dx*0.04,p[0],p[1],12,2,'#c3d59a'); }
@@ -30441,7 +30442,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:200,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:201,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,

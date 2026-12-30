@@ -219,7 +219,7 @@ test("someone in your room stands in the room's light, not under the open sky", 
     F.lend(); window.__noDraw = true; await run(50); o.own = L.map(m => !!m.ppl); window.__noDraw = false; rd.shadowMap.needsUpdate = true; pin(); R.renderFrame(1 / 60, 0); o.lent = L.map(look); window.__noDraw = true;
     for (const m of L) F.drop(m); CV.always = was.always; R.cam.dist = was.dist; R.cam.pitch = was.pitch; return o; });
   console.log(J(r)); assert.ok(r.mine, 'you are in the home'); assert.deepEqual(r.own, [true, true], 'and near enough for figures of their own');
-  for (const k of ['crowd', 'lent']) for (const q of r[k]) { assert.ok(q.n > 2000, k + ': in view: ' + J(q)); assert.ok(q.sun < 1.06, k + ': the sun does not shine through the roof, on them or on what they carry: ' + J(q)); assert.ok(q.light < 1.15 && q.blue[0] < q.blue[1] - 0.03, k + ': less of the blue sky, and the room\'s own warmth: ' + J(q)); }
+  for (const k of ['crowd', 'lent']) for (const q of r[k]) { assert.ok(q.n > 2000, k + ': in view: ' + J(q)); assert.ok(q.sun < 1.06, k + ': the sun does not shine through the roof, on them or on what they carry: ' + J(q)); assert.ok(q.light < 1.15 && q.blue[0] < q.blue[1] - 0.015, k + ': less of the blue sky, and the room\'s own warmth: ' + J(q)); }
 });
 
 test('nothing went wrong meanwhile', () => { assert.deepEqual(errors, []); });

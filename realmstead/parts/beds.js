@@ -9,7 +9,7 @@ const BED_DAYS=1, BED_BARE=0.35, BEDT={m:{},sent:'{}',own:[],eye:false}, BED_RIM
 // what grows: the words for one plant's worth of it, what that puts in your bag, its rows (from the bed's middle), how many a row, how far they
 // reach along it, how much each stands off its place (j) and differs in size; hill: how its earth is raked; tall: throws a shadow further off
 const CROPS={
-  cabbage:{h:0.5,one:'a cabbage',g:'veg',n:2,rows:[-0.335,0.335],per:10,hx:2.84,j:0.03,s:[0.9,0.2],w:0.15,bit:'#6f9a63'},
+  cabbage:{h:0.5,one:'a cabbage',g:'veg',n:2,rows:[-0.335,0.335],per:10,hx:2.84,j:0.03,s:[0.9,0.2],w:0.15,bit:'#7a9558'},
   carrot:{h:0.6,one:'a carrot',g:'veg',n:1,rows:[-0.44,0,0.44],per:15,hx:2.84,j:0.05,s:[0.85,0.3],w:0.1,bit:'#d9721f'},
   onion:{h:0.7,one:'an onion',g:'veg',n:1,rows:[-0.44,0,0.44],per:15,hx:2.84,j:0.05,s:[0.85,0.3],w:0.1,bit:'#c08a45'},
   pumpkin:{h:0.55,one:'a pumpkin',g:'veg',n:3,rows:[0],per:5,hx:2.92,j:0,s:[0.94,0.1],hill:1,fruit:1,turn:Math.PI,bit:'#d9761f'},
@@ -94,14 +94,14 @@ function* bedPaint(out){
   const lay=(k,seed,paint)=>{ R=mulberry(seed); g.globalAlpha=1; a.fillStyle='#000'; a.fillRect(0,0,W,W); paint(); const d=g.getImageData(0,0,W,W).data, m=a.getImageData(0,0,W,W).data, o=k*W*W*4; for(let i=0;i<d.length;i+=4){ out[o+i]=d[i]; out[o+i+1]=d[i+1]; out[o+i+2]=d[i+2]; out[o+i+3]=m[i]; } };
   const cut=L=>{ a.fillStyle='#fff'; poly(a,L); a.fill(); }, all=v=>{ const h=Math.round(v*255); a.fillStyle='rgb('+h+','+h+','+h+')'; a.fillRect(0,0,W,W); };
   // 2: a cabbage's leaf, broad and waved, a thick pale rib and its branches, puckered between them
-  const cab=(k,seed,c0,c1,rib)=>lay(k,seed,()=>{ const q=g.createRadialGradient(256,330,20,256,250,330); q.addColorStop(0,c0); q.addColorStop(1,c1); g.fillStyle=q; g.fillRect(0,0,W,W); blot(150,14,44,['#a9c79a','#5a8464','#86ab80'],0.17);
+  const cab=(k,seed,c0,c1,rib)=>lay(k,seed,()=>{ const q=g.createRadialGradient(256,330,20,256,250,330); q.addColorStop(0,c0); q.addColorStop(1,c1); g.fillStyle=q; g.fillRect(0,0,W,W); blot(150,14,44,['#abbd85','#5b7746','#879f63'],0.17);
     const V=[]; for(let i=0;i<8;i++) for(const s of [-1,1]){ const y=458-i*50+rr(-7,7)+(s>0?14:0), L=220-Math.abs(i-3.4)*17, up=70+i*13; V.push([256+s*(17-i*1.7),y,256+s*L*0.5,y-up*0.24,256+s*L,y-up]); }
     // (light on each swelling, shade where the veins hold it down)
-    for(const v of V){ g.strokeStyle=rgba('#466f52',0.30); g.lineWidth=22; g.lineCap='round'; g.beginPath(); g.moveTo(v[0],v[1]+13); g.quadraticCurveTo(v[2],v[3]+14,v[4],v[5]+12); g.stroke(); g.strokeStyle=rgba('#cfe3bd',0.24); g.lineWidth=15; g.beginPath(); g.moveTo(v[0],v[1]-23); g.quadraticCurveTo(v[2],v[3]-25,v[4],v[5]-18); g.stroke(); }
+    for(const v of V){ g.strokeStyle=rgba('#47633a',0.30); g.lineWidth=22; g.lineCap='round'; g.beginPath(); g.moveTo(v[0],v[1]+13); g.quadraticCurveTo(v[2],v[3]+14,v[4],v[5]+12); g.stroke(); g.strokeStyle=rgba('#d2ddb0',0.24); g.lineWidth=15; g.beginPath(); g.moveTo(v[0],v[1]-23); g.quadraticCurveTo(v[2],v[3]-25,v[4],v[5]-18); g.stroke(); }
     for(const v of V){ for(let j=1;j<6;j++){ const t=j/6, u=1-t, x=u*u*v[0]+2*u*t*v[2]+t*t*v[4], y=u*u*v[1]+2*u*t*v[3]+t*t*v[5], s=v[4]>256?1:-1; for(const e of [-1,1]) vein(g,x,y,x+s*rr(8,18),y+e*13,x+s*rr(16,30),y+e*rr(22,36),3.2,1,rgba(rib,0.55)); } vein(g,...v,9.5,2.2,rgba(rib,0.95)); }
     vein(g,256,520,250,250,257,26,52,4,rib); vein(g,250,520,246,260,255,60,13,1,rgba('#ffffff',0.35));
     const O=[]; for(const s of [1,-1]) for(let i=0;i<=60;i++){ const t=s>0?i/60:1-i/60, y=W-2-t*(W-16), w=y>232?68+172*Math.pow(1-(y-232)/280,0.62):240*Math.sqrt(Math.max(0,1-((232-y)/220)**2)); O.push([256+s*Math.max(1,w+(t>0.12&&t<0.97?8*Math.sin(t*31+s)+5*Math.sin(t*67+s*2):0)),y]); } cut(O); });
-  cab(2,3,'#a3bf98','#668d6c','#dfe9d2'); yield;
+  cab(2,3,'#a7b981','#6a864d','#dde3c4'); yield;
   // 3: a pumpkin's: five lobes, toothed, pale along its veins, where its stalk holds it a third of the way up
   lay(3,5,()=>{ g.fillStyle='#587f39'; g.fillRect(0,0,W,W); blot(170,12,42,['#7ba04f','#446a2c','#6b9144'],0.22); const X=256, Y=330, E=[[0,-308],[-0.98,-262],[0.98,-262],[-1.86,-222],[1.86,-222]], tip=e=>[X+Math.sin(e[0])*-e[1]*0.97,Y+Math.cos(e[0])*e[1]*0.97];
     for(const e of E){ const p=tip(e), dx=p[0]-X, dy=p[1]-Y; for(let j=1;j<7;j++) for(const s of [-1,1]){ const t=0.12+j*0.12, x=X+dx*t, y=Y+dy*t, l=(1-t)*86+16, n=[-dy,dx].map(v=>v/Math.hypot(dx,dy)*s), f=[dx,dy].map(v=>v/Math.hypot(dx,dy)); const x1=x+n[0]*l+f[0]*l*0.75, y1=y+n[1]*l+f[1]*l*0.75; g.strokeStyle=rgba('#b9cc92',0.26); g.lineWidth=13; g.lineCap='round'; g.beginPath(); g.moveTo(x,y); g.lineTo((x+x1)/2,(y+y1)/2); g.stroke(); vein(g,x,y,x+n[0]*l*0.4+f[0]*l*0.2,y+n[1]*l*0.4+f[1]*l*0.2,x1,y1,4.4,1.2,rgba('#b7cc8c',0.85)); } vein(g,X,Y,X+dx*0.5+dy*0.04,Y+dy*0.5-dx*0.04,p[0],p[1],12,2,'#c3d59a'); }

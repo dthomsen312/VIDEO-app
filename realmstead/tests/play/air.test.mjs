@@ -68,7 +68,7 @@ test('a far thing fades into the colour of the sky beside it, at every hour; a n
   for (const [k, v] of Object.entries(r)) {
     assert.ok(v.was > 40, k + ': a dark wall close by stands out from the sky: ' + J(v)); assert.ok(v.near < 0.03 * v.was + 1, k + ': the near wall is as clear as with no air at all: ' + J(v));
     for (let i = 1; i < 5; i++) assert.ok(v.by[i] < v.by[i - 1], k + ': fainter the farther: ' + J(v));
-    assert.ok(v.by[1] > 0.6 && v.by[1] < 0.96, k + ': a little at 300 m: ' + J(v)); assert.ok(v.by[2] < 0.82, k + ': more at 800 m: ' + J(v)); assert.ok(v.by[3] < 0.55, k + ': half gone and more at 1600 m: ' + J(v));
+    assert.ok(v.by[1] > 0.57 && v.by[1] < 0.96, k + ': a little at 300 m: ' + J(v)); assert.ok(v.by[2] < 0.82, k + ': more at 800 m: ' + J(v)); assert.ok(v.by[3] < 0.55, k + ': half gone and more at 1600 m: ' + J(v));
     assert.ok(v.by[4] < 0.06, k + ': at the land’s end it is the sky’s own colour: ' + J(v)); }
 });
 

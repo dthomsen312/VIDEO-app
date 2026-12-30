@@ -205,6 +205,7 @@ ed('edits197.py')   # the guild hall made real: brick and stone, cross windows o
 ed('edits198.py')   # someone behind every counter, the same people every day, people who stop and talk (folk.js)
 ed('edits199.py')   # the lowest rung: the weakest realm waits for a ruler behind it, a goal always in reach, investments count as power
 ed('edits200.py')   # real tools out in the world: by doors, on walls, in gardens (parts/tools.js)
+ed('edits201.py')   # the towns' light, ground, plaster and roofs: grey shade, trodden earth, slate
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)

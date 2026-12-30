@@ -2112,3 +2112,8 @@ of the code you are about to touch; add one for each new edits file.
   `outsk`, which saved worlds compare, is left as it is. A spot is a frame `{x,y,z,ry}`, z out from the wall. A leaning tool is laid by its own points, not by its box (`tlReach`): foot on the ground, head at the wall; a stuck one by its
   foot. Nothing stands before a door or a window, on paving that is a street, or where something holds a body (`tlFree`, which leaves the tools' own bumps out, so that what stands where does not hang on where you came from).
   Barrow and grindstone hold you (`tlHold`, with the fittings' mark `fx`).
+- **edits201** (towns seen from outside) *Light, ground, plaster and roofs that look like a real place.* The sky's light (`LOOK.skyC`, `duskC`, `nSkyC`, the tints `shT`, `nHiT`, `nShT`) was blue two and a half times as strong as its red,
+  violet at dusk: shade lay blue on streets, floors and roofs. It is a cool grey now, as bright as before, the sun a breath less yellow. *The open ground inside a town's walls* is trodden earth (`terrainColor`, `YARD_C`): in pale country all
+  of it (there it had been the broken stone of the heights), in green country in patches. It carries the mark of a dirt road (`trailF` 2 to 62, `pave` 0 to −1), only weaker; `ground.glsl` lays no broken stone where that mark goes over
+  into paving (the mark's slope counts, taken along the screen's two ways). Tufts of grass in towns (`it.tn`) are duller, darker still at the foot of a wall (`it.wl`, afterwards). *Plaster* has lost a third as much (`limeOff`) and shows warm
+  rubble, no grey stones. *Roofs* under a blue, green or violet flag are slate with a breath of its colour (`realmRoof`). Cabbages are leaf green, no longer mint (`beds.js`).
