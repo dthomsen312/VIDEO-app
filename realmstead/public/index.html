@@ -2342,13 +2342,13 @@ function fxPass(m,to){ postQuad.material=m; renderer.setRenderTarget(to); render
 const RFA={dl:1,dusk:0};
 function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   if(window.__noDraw) return;
-  pplLodTick(); wallCull(); clkBegin();
+  pplLodTick(); seenLook(); farLook(); wallCull(); clkBegin();
   water.visible=!POST.on; if(!POST.on){ renderer.setRenderTarget(null); renderer.render(scene,camera); if(CLK.f) clkTo(null); return; }
   postTargets(); const N=POST.n=(POST.n||0)+1, taa=POST.gather, PM=camera.projectionMatrix.elements, e8=PM[8], e9=PM[9]; TEXU.uFrame.value=N%64;
   camera.updateMatrixWorld(); _vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); if(_prevCam.distanceTo(camera.position)>12) POST.reset=true; _prevCam.copy(camera.position);
   if(taa){ const j=HALT[N%32]; fxTAA.uniforms.jit.value.set(j[0]-0.5,j[1]-0.5); PM[8]+=(j[0]-0.5)*2/POST.W; PM[9]+=(j[1]-0.5)*2/POST.H; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
   PU.value.set(PM[0],PM[5],camera.near,camera.far);
-  renderer.setRenderTarget(POST.rt); renderer.render(scene,camera); if(CLK.f) clkTo('w'); POST.dc=renderer.info.render.calls; POST.tri=renderer.info.render.triangles;
+  renderer.setRenderTarget(POST.rt); SHC.in=true; try{ renderer.render(scene,camera); } finally{ SHC.in=false; } if(CLK.f) clkTo('w'); POST.dc=renderer.info.render.calls; POST.tri=renderer.info.render.triangles;
   let src=POST.rt;
   if(WATR.on){ fxCopy.uniforms.t.value=POST.rt.texture; fxPass(fxCopy,POST.w); const ac=renderer.autoClear; renderer.autoClear=false; const U=WATR.U; U.tS.value=POST.rt.texture; U.tD.value=POST.rt.depthTexture; U.res.value.set(POST.W,POST.H); U.VP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); U.ssr.value=QUAL.lvl>=2?0:1; renderer.setRenderTarget(POST.w); renderer.render(WATR.scene,camera); renderer.autoClear=ac; src=POST.w; }
   clkFi('b'); const ao=taa&&QUAL.lvl<3; SEE.shade.value=ao?0.33:1; if(ao){ fxAO.uniforms.tD.value=POST.rt.depthTexture; fxAO.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxAO.uniforms.full.value.set(POST.rt.width,POST.rt.height); fxAO.uniforms.fr.value=N%64; fxPass(fxAO,POST.ao0); fxAOB.uniforms.t.value=POST.ao0.texture; fxAOB.uniforms.tD.value=POST.rt.depthTexture; fxAOB.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxPass(fxAOB,POST.ao); }
@@ -3985,6 +3985,33 @@ FARL.mat.onBeforeCompile=sh=>{ landShader(sh); Object.assign(sh.uniforms,FARL.U)
   sh.fragmentShader='#define FARLAND\nuniform float uWoodR;\nvarying vec4 vWood;\nvarying float vOver;\nuniform sampler2D mask; uniform vec2 maskO; uniform float maskS;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n{ vec2 mu=(vClayP.xz-maskO)/maskS; if(mu.x>0.0&&mu.y>0.0&&mu.x<1.0&&mu.y<1.0&&texture2D(mask,mu).r>0.5) discard; }'); };
 FARL.mat.customProgramCacheKey=()=>'farland';
 const farRingR=i=>FARL.R0*Math.pow(FARL.R1/FARL.R0,i/(FARL.RINGS-1));
+// (edits205) the far land was one net of 75,000 triangles, drawn whole whichever way you looked, its middle too, which the land loaded round you
+// covers. Its list of triangles goes round in slices now (twice round, so that any stretch of them is one piece): only the slices before the camera
+// are drawn, and of the middle only those that stand out from under the loaded land
+Object.assign(FARL,{RI:48,K:28,inn:null,vis:new Uint8Array(28),cov:new Uint8Array(28),hi:300,lo:-60,ck:[0,0,0,0,0],fr:new THREE.Frustum(),m4:new THREE.Matrix4()});
+FARL.knit=(i0,i1)=>{ const S=FARL.SEG, K=FARL.K, w=S/K, per=(i1-i0)*w*6, I=new Uint16Array(per*K*2); let o=0;
+  for(let k=0;k<K*2;k++) for(let q=0;q<w;q++){ const j=(k%K)*w+q; for(let i=i0;i<i1;i++){ const a=i*S+j, b=i*S+(j+1)%S, c=(i+1)*S+j, d=(i+1)*S+(j+1)%S; if(i%2){ I[o++]=a; I[o++]=d; I[o++]=c; I[o++]=a; I[o++]=b; I[o++]=d; } else { I[o++]=a; I[o++]=b; I[o++]=c; I[o++]=b; I[o++]=d; I[o++]=c; } } }
+  const A=new THREE.BufferAttribute(I,1); A.per=per; return A; };
+FARL.out=FARL.knit(FARL.RI,FARL.RINGS-1); FARL.mid=FARL.knit(0,FARL.RI);
+// a new far land takes the place of the one before (the lists of triangles stay on the card: they are the same for every one)
+function farSwap(g,h){ let lo=1e9, hi=-1e9; for(let i=0;i<h.length;i++){ if(h[i]<lo) lo=h[i]; if(h[i]>hi) hi=h[i]; } FARL.lo=Math.min(lo,0)-2; FARL.hi=hi+FARL.WH+2;
+  const q=new THREE.BufferGeometry(); for(const k in g.attributes) q.setAttribute(k,g.attributes[k]); q.boundingSphere=g.boundingSphere; g.setIndex(FARL.out); q.setIndex(FARL.mid);
+  if(!FARL.mesh){ FARL.mesh=new THREE.Mesh(g,FARL.mat); FARL.inn=new THREE.Mesh(q,FARL.mat); FARL.mesh.frustumCulled=FARL.inn.frustumCulled=false; FARL.mesh.add(FARL.inn); scene.add(FARL.mesh); }
+  else { farFree(); FARL.mesh.geometry=g; FARL.inn.geometry=q; } FARL.ck[0]=0; }
+function farFree(){ for(const m of [FARL.inn,FARL.mesh]){ const g=m.geometry; g.index=null; g.dispose(); } }
+// which slices of its middle the loaded land covers whole (D: the cut-away's squares, 255 where land stands)
+function farCover(D,pcx,pcz,key){ const C=FARL.ck; if(C[0]===key&&C[1]===pcx&&C[2]===pcz&&C[3]===FARL.cx&&C[4]===FARL.cz) return; C[0]=key; C[1]=pcx; C[2]=pcz; C[3]=FARL.cx; C[4]=FARL.cz;
+  const M=FARL.MN, K=FARL.K, V=FARL.cov, r=farRingR(FARL.RI), h=CHUNK, w=6.283185307/K, x1=Math.floor((FARL.cx+r)/h), z1=Math.floor((FARL.cz+r)/h); V.fill(1);
+  for(let z=Math.floor((FARL.cz-r)/h);z<=z1;z++) for(let x=Math.floor((FARL.cx-r)/h);x<=x1;x++){ const i=x-pcx, j=z-pcz; if(i>=0&&j>=0&&i<M&&j<M&&D[(j*M+i)*4]) continue;
+    const ax=x*h-FARL.cx, az=z*h-FARL.cz, nx=Math.max(ax,0,-ax-h), nz=Math.max(az,0,-az-h); if(nx*nx+nz*nz>r*r) continue; if(!nx&&!nz){ V.fill(0); return; }
+    const m=Math.atan2(az+h/2,ax+h/2); let lo=9, hi=-9; for(let q=0;q<4;q++){ let a=Math.atan2(az+(q>>1)*h,ax+(q&1)*h)-m; if(a>Math.PI) a-=6.283185307; else if(a<-Math.PI) a+=6.283185307; if(a<lo) lo=a; if(a>hi) hi=a; }
+    for(let k=Math.floor((m+lo)/w-0.05);k<=Math.floor((m+hi)/w);k++) V[((k%K)+K)%K]=0; } }
+// the stretch of slices to draw: round the longest gap
+function farArc(g,V){ const K=FARL.K, per=g.index.per; let n=0; for(let k=0;k<K;k++) n+=V[k]; if(!n||n===K){ g.setDrawRange(0,n?per*K:0); return; } let gap=0, at=0; for(let k=0,run=0;k<K*2;k++){ if(V[k%K]) run=0; else if(++run>gap&&run<=K){ gap=run; at=k+1; } } g.setDrawRange((at%K)*per,(K-gap)*per); }
+function farSees(P,r0,r1,V,not){ const K=FARL.K, w=6.283185307/K, S=6.283185307/FARL.SEG*0.5, cs=Math.cos((w+S)/2), X=FARL.mesh.position.x, Z=FARL.mesh.position.z; r0*=cs; r1/=cs;
+  for(let k=0;k<K;k++){ let v=not&&not[k]?0:1; if(v){ const c0=Math.cos(k*w), s0=Math.sin(k*w), c1=Math.cos((k+1)*w+S), s1=Math.sin((k+1)*w+S); for(let p=0;p<6&&v;p++){ const n=P[p].normal, e=P[p].constant+n.x*X+n.z*Z, up=Math.max(n.y*FARL.lo,n.y*FARL.hi), a=n.x*c0+n.z*s0, b=n.x*c1+n.z*s1; if(e+up+Math.max(a*r0,a*r1,b*r0,b*r1)<0) v=0; } } V[k]=v; } }
+function farLook(){ const m=FARL.mesh; if(!m) return; camera.updateMatrixWorld(); const P=FARL.fr.setFromProjectionMatrix(FARL.m4.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).planes, r=farRingR(FARL.RI);
+  farSees(P,r,FARL.R1,FARL.vis); farArc(m.geometry,FARL.vis); farSees(P,FARL.R0,r,FARL.vis,FARL.cov); farArc(FARL.inn.geometry,FARL.vis); }
 // (edits83) the rings knit into one surface, the same for every far land, wound so each face looks up (v123): made once
 FARL.IDX=(()=>{ const S=FARL.SEG, I=new Uint16Array((FARL.RINGS-1)*S*6); let o=0;
   for(let i=0;i<FARL.RINGS-1;i++) for(let j=0;j<S;j++){ const a=i*S+j, b=i*S+(j+1)%S, c=(i+1)*S+j, d=(i+1)*S+(j+1)%S;
@@ -4049,8 +4076,8 @@ function farLandStep(ms){
     if(J.k>=n){ J.k=0; J.st=5; } }
   if(ms<1e6&&performance.now()-t0>0.25) return;
   const g=new THREE.BufferGeometry(), at=(a,arr,s,off)=>g.setAttribute(a,new THREE.InterleavedBufferAttribute(arr,s,off,true)), ci=new THREE.InterleavedBuffer(J.col,4), ni=new THREE.InterleavedBuffer(J.nrm,4), wi=new THREE.InterleavedBuffer(J.wood,4);
-  g.setAttribute('position',new THREE.BufferAttribute(P,3)); at('color',ci,3,0); at('grow',ci,1,3); at('normal',ni,3,0); at('over',ni,1,3); at('wood',wi,4,0); g.setIndex(new THREE.BufferAttribute(I,1)); g.computeBoundingSphere();
-  if(!FARL.mesh){ FARL.mesh=new THREE.Mesh(g,FARL.mat); FARL.mesh.frustumCulled=false; scene.add(FARL.mesh); } else { FARL.mesh.geometry.dispose(); FARL.mesh.geometry=g; }
+  g.setAttribute('position',new THREE.BufferAttribute(P,3)); at('color',ci,3,0); at('grow',ci,1,3); at('normal',ni,3,0); at('over',ni,1,3); at('wood',wi,4,0); g.computeBoundingSphere();
+  farSwap(g,H);
   FARL.mesh.position.set(J.cx,0,J.cz); FARL.cx=J.cx; FARL.cz=J.cz; FARL.job=null;
 }
 function farLandTick(px,pz){
@@ -4058,9 +4085,9 @@ function farLandTick(px,pz){
   farLandStep(FARL.mesh?jobMs(1.5,0.3):6);
   // the cut-away: one texel per chunk round you, set where a real chunk stands
   const M=FARL.MN, pcx=Math.floor(px/CHUNK)-M/2, pcz=Math.floor(pz/CHUNK)-M/2, D=FARL.maskData;
-  D.fill(0);
-  for(let dz=-7;dz<=7;dz++) for(let dx=-7;dx<=7;dx++){ const cx=pcx+M/2+dx, cz=pcz+M/2+dz, c=chunks.get(ck(cx,cz)); if(c&&c.terrain&&c.group&&c.group.visible!==false){ const o=((cz-pcz)*M+(cx-pcx))*4; D[o]=255; } }
-  FARL.maskTex.needsUpdate=true; FARL.U.maskO.value.set(pcx*CHUNK,pcz*CHUNK); FARL.U.uWoodR.value=(QUAL.lvl>=2?8:FARM.R)*CHUNK;
+  D.fill(0); let sum=0;
+  for(let dz=-7;dz<=7;dz++) for(let dx=-7;dx<=7;dx++){ const cx=pcx+M/2+dx, cz=pcz+M/2+dz, c=chunks.get(ck(cx,cz)); if(c&&c.terrain&&c.group&&c.group.visible!==false){ const o=((cz-pcz)*M+(cx-pcx))*4; D[o]=255; sum=Math.imul(sum^o+1,16777619); } }
+  farCover(D,pcx,pcz,sum||1); FARL.maskTex.needsUpdate=true; FARL.U.maskO.value.set(pcx*CHUNK,pcz*CHUNK); FARL.U.uWoodR.value=(QUAL.lvl>=2?8:FARM.R)*CHUNK;
 }
 // (edits83) the far land made at once round the player: behind the loading card, so play begins with the horizon there
 function farLandNow(){
@@ -4068,7 +4095,7 @@ function farLandNow(){
   if(FARL.mesh&&!FARL.job&&Math.hypot(px-FARL.cx,pz-FARL.cz)<=220) return;
   farLandStart(Math.round(px/24)*24,Math.round(pz/24)*24); farLandStep(1e9);
 }
-function farLandReset(){ if(FARL.mesh){ scene.remove(FARL.mesh); FARL.mesh.geometry.dispose(); FARL.mesh=null; } FARL.job=null; FARL.cx=FARL.cz=1e9; }
+function farLandReset(){ if(FARL.mesh){ scene.remove(FARL.mesh); farFree(); FARL.mesh=FARL.inn=null; } FARL.job=null; FARL.cx=FARL.cz=1e9; }
 let gJob=null;
 function groundJob(c,kind){
   const J={c,kind,key:SB.key+'|'+claimVersion,terrain:c.terrain,T:null};
@@ -4428,7 +4455,7 @@ function forestSync(){
   for(const c of chunks.values()){ if(!c.fl) continue; if(c.fl===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))){ const ka=flk(a)[3]; cnt[ka]=(cnt[ka]||0)+1; } if(b){ const kb=flk(b)[3]; cnt[kb]=(cnt[kb]||0)+1; } } continue; }
     for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], n=c.objCnt[k], G=FLORA[k]||GLOD[k], nl=G?G.length:1; if(!v||!v.visible) continue; const lv=c.lod&&c.lod[k]&&c.lod[k].length===n?c.lod[k]:((c.lod||(c.lod={}))[k]=new Int8Array(n));
       const LK=flk(bare&&k==='bush'?'bushb':k); for(let i=0;i<n;i++){ const o=i*16; if(M[o+5]===0&&M[o]===0&&M[o+2]===0){ lv[i]=-1; continue; } const dx=M[o+12]-cp.x, dz=M[o+14]-cp.z, dy=M[o+13]-cp.y, s=Math.max(0.6,M[o+5]), d=(dx*dx+dz*dz+dy*dy)/(s*s); const l=Math.min(nl-1,d<D0?0:d<D1?1:d<D2?2:3); lv[i]=l; const kk=LK[l]; cnt[kk]=(cnt[kk]||0)+1; } } }
-  const at=F.at||(F.at={}); for(const kk in cnt){ at[kk]=0; const n=cnt[kk]; let m=F.m[kk]; if(n&&(!m||m.instanceMatrix.count<n)){ if(m){ scene.remove(m); m.dispose(); } const k=kk.slice(0,-1), l=+kk.slice(-1), G=FLORA[k], H=G||GLOD[k], cap=Math.ceil(n*1.35/32)*32; m=F.m[kk]=new THREE.InstancedMesh(H?H[l]:GEO[k],G?floraMat:ROX.G[k]?ROX.mat:vcMat,cap); m.zo=2+l*0.1; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.frustumCulled=false; m.castShadow=l<2&&k!=='shroom'&&k!=='fiber'&&k!=='wheat'&&k!=='rubble'; m.receiveShadow=true; if(G) m.customDepthMaterial=floraDepth; scene.add(m); } if(m){ m.count=n; m.visible=n>0; } }
+  const at=F.at||(F.at={}); for(const kk in cnt){ at[kk]=0; const n=cnt[kk]; let m=F.m[kk]; if(n&&(!m||m.instanceMatrix.count<n)){ if(m){ scene.remove(m); m.dispose(); } const k=kk.slice(0,-1), l=+kk.slice(-1), G=FLORA[k], H=G||GLOD[k], cap=Math.ceil(n*1.35/32)*32; m=F.m[kk]=new THREE.InstancedMesh(H?H[l]:GEO[k],G?floraMat:ROX.G[k]?ROX.mat:vcMat,cap); m.zo=2+l*0.1; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.frustumCulled=false; m.userData.land=m.userData.wood=1; m.castShadow=l<2&&k!=='shroom'&&k!=='fiber'&&k!=='wheat'&&k!=='rubble'; m.receiveShadow=true; if(G) m.customDepthMaterial=floraDepth; scene.add(m); } if(m){ m.count=n; m.visible=n>0; } }
   const put=(kk,M,o,C,p)=>{ const m=F.m[kk], i=at[kk]++, A=m.instanceMatrix.array, B=m.instanceColor.array, a=i*16; for(let j=0;j<16;j++) A[a+j]=M[o+j]; B[i*3]=C[p]; B[i*3+1]=C[p+1]; B[i*3+2]=C[p+2]; };
   for(const c of chunks.values()){ if(!c.fl) continue; if(c.fl===2){ const f=c.farM; for(let i=0;i<f.n;i++){ const [a,b]=f.K[i]; if(a&&!(bare&&BARE.has(a))) put(flk(a)[3],f.M,i*16,f.C,i*3); if(b) put(flk(b)[3],f.M,i*16,GREY3,0); } continue; }
     for(const k in c.objCnt){ if(bare&&BARE.has(k)) continue; const v=c.meshes[k], M=c.objM[k], C=c.objC[k], n=c.objCnt[k]; if(!v||!v.visible) continue; const lv=c.lod[k], LK=flk(bare&&k==='bush'?'bushb':k); for(let i=0;i<n;i++) if(lv[i]>=0) put(LK[lv[i]],M,i*16,C,i*3); } }
@@ -6449,7 +6476,7 @@ function wallClimbs(s){ const k=Math.round(s.x*2)+","+Math.round(s.z*2)+","+Math
 // the new walls in as the old come out, once they are whole
 function* wallMk(geo,mat,list,setup){
   if(!list.length) return null;
-  const m=new THREE.InstancedMesh(geo,mat,list.length); m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false;
+  const m=new THREE.InstancedMesh(geo,mat,list.length); m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; m.userData.land=1;
   for(let i=0;i<list.length;i++){ setup(list[i],i); dummy.updateMatrix(); m.setMatrixAt(i,dummy.matrix); if((i&127)===127) yield; }
   wallMeshes.push(m); return m;
 }
@@ -8840,7 +8867,7 @@ function furnMats(){ if(FURN.mat) return; const m=FURN.mat=toonMat({map:FURN.col
 // the shadow map: the mesh counts those until it is drawn for the eye, then all
 function furnMesh(k,cap){
   const old=FURN.mesh[k]; if(old){ scene.remove(old); old.dispose(); }
-  const m=new THREE.InstancedMesh(furnGeo(k),FURN.mat,cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  const m=new THREE.InstancedMesh(furnGeo(k),FURN.mat,cap); m.userData.land=1; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
   m.count=0; m.frustumCulled=false; m.visible=false; m.castShadow=!FURN_LOW.has(k); m.receiveShadow=true; m.userData={cap,n:0,ns:0};
   m.onBeforeRender=function(){ this.count=this.userData.n; }; m.onAfterRender=function(){ this.count=this.userData.ns; };
   scene.add(m); return FURN.mesh[k]=m; }
@@ -10571,7 +10598,7 @@ function sendTick(){
   // (shapes that stand in the scene and have never been drawn: what lies behind you, land just made)
   if(!S.walk.length) S.walk.push(scene);
   for(let k=90;k>0&&S.walk.length;k--){ const o=S.walk.pop(); if(!o.visible) continue; if(o.geometry) sendMesh(o,true); const C=o.children; for(let i=0;i<C.length;i++) S.walk.push(C[i]); }
-  let left=S.mb, n=0; const put=(g,b)=>{ const m=S.pool[n++]; m.geometry=g; m.visible=true; left-=b; }, held=[];
+  let left=S.mb-SEEN.mb, n=0; const put=(g,b)=>{ const m=S.pool[n++]; m.geometry=g; m.visible=true; left-=b; }, held=[];
   while(left>0&&n<S.pool.length){
     const Q=S.now.length?S.now:S.q; if(!Q.length) break;
     const m=Q[0], g=m.geometry; let p=m; while(p.parent) p=p.parent;
@@ -10586,6 +10613,66 @@ function sendTick(){
   const t=renderer.getRenderTarget(); renderer.setRenderTarget(S.rt); renderer.render(S.s,postCam); renderer.setRenderTarget(t);
   for(const [g,d] of held) g.drawRange=d; for(let i=0;i<n;i++){ S.pool[i].geometry=S.none; S.pool[i].visible=false; }
 }
+// ================= only what can be seen is drawn (edits205) =================
+// (the owner: "It needs to play smooth as possible".) On a laptop the graphics card's time goes by the number of triangles, and three in ten of a
+// town's walls and roofs were sides of boards and stones that touch, the inner faces of walls, the tops of beams under a floor: from across the
+// street nobody sees them, and each had to be put in its place all the same.
+// A thread of its own looks at each block of houses from all round, from the street, from a hill and from below, as a camera far off would,
+// marks the triangles that show, and puts them first in the block's list. The shape is the same shape; from 26 m on only the first stretch of the
+// list is drawn. Behind the list stands a plainer one for the far distance, made of the points that are there: where several lie closer together
+// than a dot of the picture, one of them stands for all. Without a thread everything is drawn as before.
+// ---- the thread's work (sent to it as text: it knows nothing of the page) ----
+// P the points, I the triangles, X each point's own marks {n: which way it looks, c: its colour, by fours; s: its surface}
+function seenOf(P,I,X,o){
+  const nv=P.length/3|0, n=I.length/3|0, U=new Float32Array(nv), V=new Float32Array(nv), Z=new Float32Array(nv); let zb=new Float32Array(0), ib=new Int32Array(0);
+  const a=[1e9,1e9,1e9], b=[-1e9,-1e9,-1e9]; for(let i=0;i<nv;i++) for(let k=0;k<3;k++){ const v=P[i*3+k]; if(v<a[k]) a[k]=v; if(v>b[k]) b[k]=v; } const cx=(a[0]+b[0])/2, cy=(a[1]+b[1])/2, cz=(a[2]+b[2])/2, lim=o.res*3;
+  // the list J looked at from direction f, a dot every `res` metres: what shows is marked in `seen`
+  const look=(J,m,seen,res,fx,fy,fz)=>{ let l=Math.hypot(fx,fy,fz); fx/=l; fy/=l; fz/=l; let rx=fz, rz=-fx; l=Math.hypot(rx,rz); if(l<0.01){ rx=1; rz=0; l=1; } rx/=l; rz/=l; const ux=fy*rz, uy=fz*rx-fx*rz, uz=-fy*rx;
+    let u0=1e9, u1=-1e9, v0=1e9, v1=-1e9; for(let i=0,j=0;i<nv;i++,j+=3){ const x=P[j]-cx, y=P[j+1]-cy, z=P[j+2]-cz, u=(x*rx+z*rz)/res, v=(x*ux+y*uy+z*uz)/res; U[i]=u; V[i]=v; Z[i]=x*fx+y*fy+z*fz; if(u<u0) u0=u; if(u>u1) u1=u; if(v<v0) v0=v; if(v>v1) v1=v; }
+    u0-=1; v0-=1; const W=Math.ceil(u1-u0)+2, H=Math.ceil(v1-v0)+2, N=W*H; if(zb.length<N){ zb=new Float32Array(N); ib=new Int32Array(N); } zb.fill(-1e9,0,N); ib.fill(-1,0,N);
+    for(let t=0;t<m;t++){ const q=J[t*3], r=J[t*3+1], s=J[t*3+2], x0=U[q]-u0, y0=V[q]-v0, x1=U[r]-u0, y1=V[r]-v0, x2=U[s]-u0, y2=V[s]-v0, A=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0); if(A<1e-4) continue;
+      const z0=Z[q], z1=Z[r], z2=Z[s], zx=((z1-z0)*(y2-y0)-(z2-z0)*(y1-y0))/A, zy=((z2-z0)*(x1-x0)-(z1-z0)*(x2-x0))/A, lo=Math.min(y0,y1,y2), hi=Math.max(y0,y1,y2);
+      for(let y=Math.max(0,Math.ceil(lo-0.5));y+0.5<=hi&&y<H;y++){ const Y=y+0.5; let L=1e9, R=-1e9;
+        if((y0<=Y)!==(y1<=Y)){ const k=x0+(x1-x0)*(Y-y0)/(y1-y0); if(k<L) L=k; if(k>R) R=k; } if((y1<=Y)!==(y2<=Y)){ const k=x1+(x2-x1)*(Y-y1)/(y2-y1); if(k<L) L=k; if(k>R) R=k; } if((y2<=Y)!==(y0<=Y)){ const k=x2+(x0-x2)*(Y-y2)/(y0-y2); if(k<L) L=k; if(k>R) R=k; }
+        let x=Math.max(0,Math.ceil(L-0.5)); const e=Math.min(W-1,Math.floor(R-0.5)); let k=y*W+x, z=z0+zx*(x+0.5-x0)+zy*(Y-y0); for(;x<=e;x++,k++,z+=zx) if(z>zb[k]){ zb[k]=z; ib[k]=t; } } }
+    for(let k=0;k<N;k++) if(ib[k]>=0) seen[ib[k]]=1;
+    // (those too small or too thin to meet a dot: seen where they do not lie behind what the four dots round them met, its faces drawn on)
+    for(let t=0;t<m;t++){ if(seen[t]) continue; const q=J[t*3], r=J[t*3+1], s=J[t*3+2], x0=U[q]-u0, y0=V[q]-v0, x1=U[r]-u0, y1=V[r]-v0, x2=U[s]-u0, y2=V[s]-v0; if((x1-x0)*(y2-y0)-(x2-x0)*(y1-y0)<=1e-7) continue; const mx=(x0+x1+x2)/3, my=(y0+y1+y2)/3, mz=(Z[q]+Z[r]+Z[s])/3, bx=Math.floor(mx-0.5), by=Math.floor(my-0.5); let ok=0;
+      for(let j=0;j<4;j++){ const x=bx+(j&1), y=by+(j>>1), k=y*W+x, h=ib[k]; if(h<0){ ok++; continue; } const e=J[h*3], f=J[h*3+1], g=J[h*3+2], a0=U[e], b0=V[e], a1=U[f]-a0, b1=V[f]-b0, a2=U[g]-a0, b2=V[g]-b0, d=a1*b2-a2*b1, c1=Z[f]-Z[e], c2=Z[g]-Z[e], sx=Math.max(-lim,Math.min(lim,(c1*b2-c2*b1)/d)), sy=Math.max(-lim,Math.min(lim,(c2*a1-c1*a2)/d)); if(mz>zb[k]+sx*(mx-x-0.5)+sy*(my-y-0.5)-0.008) ok++; }
+      if(ok>2) seen[t]=1; } };
+  const S=new Uint8Array(n); for(const d of o.eyes) look(I,n,S,o.res,d[0],d[1],d[2]);
+  let m=0; for(let t=0;t<n;t++) m+=S[t]; const J=new I.constructor(n*3+o.room); { let p=0, q=m*3; for(let t=0;t<n;t++){ if(S[t]){ J[p]=I[t*3]; J[p+1]=I[t*3+1]; J[p+2]=I[t*3+2]; p+=3; } else { J[q]=I[t*3]; J[q+1]=I[t*3+1]; J[q+2]=I[t*3+2]; q+=3; } } }
+  // the plainer list: points of one colour and surface that look the same way and lie in one cell are one; coarser cells where that does not make it plain enough
+  const w=v=>v>64?2:v<-64?0:1; let far=null, cell=0;
+  for(const c of o.cells){ const at=new Map(), id=new Int32Array(nv).fill(-1), one=i=>{ if(id[i]>=0) return id[i]; const j=i*4, k=((((Math.floor((P[i*3]-a[0])/c)*512+Math.floor((P[i*3+1]-a[1])/c))*512+Math.floor((P[i*3+2]-a[2])/c))*27+w(X.n[j])*9+w(X.n[j+1])*3+w(X.n[j+2]))*512+(X.c[j]>>5)*64+(X.c[j+1]>>5)*8+(X.c[j+2]>>5))*16+Math.min(15,X.s[i]|0); let q=at.get(k); if(q===undefined) at.set(k,q=i); return id[i]=q; };
+    const F=[], had=new Set(); for(let t=0;t<m*3;t+=3){ const q=one(J[t]), r=one(J[t+1]), s=one(J[t+2]); if(q===r||r===s||q===s) continue; const lo=Math.min(q,r,s), hi=Math.max(q,r,s), k=(lo*4194304+(q+r+s-lo-hi))*4194304%9007199254740881+hi; if(had.has(k)) continue; had.add(k); F.push(q,r,s); }
+    const f=F.length/3, T=new Uint8Array(f); for(const d of o.eyes) look(F,f,T,c*0.7,d[0],d[1],d[2]); let g=0; for(let t=0;t<f;t++) g+=T[t];
+    if(g*3>o.room||c!==o.cells[o.cells.length-1]&&g>n*0.33) continue; let p=n*3; for(let t=0;t<f;t++) if(T[t]){ J[p]=F[t*3]; J[p+1]=F[t*3+1]; J[p+2]=F[t*3+2]; p+=3; } far=[n*3,g*3]; cell=c; break; }
+  return {idx:J,all:[0,m*3],far,cell}; }
+// ---- the page's side: a block asked about as it is made, its answer put in as it comes ----
+const SEEN={on:true,bad:false,w:null,n:0,ask:new Map(),got:[],mb:0,near:26,dots:1.5,V:new THREE.Vector3(),
+  A:{res:0.2,cells:[0.3,0.5,0.8],eyes:(()=>{ const L=[[0.3,1.6,0.2]]; for(const [n,e,o] of [[12,-0.15,0.1],[12,0.1,0.6],[8,0.5,0.3],[6,-0.45,0.4]]) for(let k=0;k<n;k++){ const a=(k+o)/n*6.283185; L.push([Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)]); } return L; })()}};
+function seenThread(){ const S=SEEN; if(S.w||S.bad) return S.w;
+  try{ const u=URL.createObjectURL(new Blob([seenOf.toString()+'\nonmessage=e=>{ const d=e.data, r=seenOf(d.P,d.I,d.X,d.A); postMessage({id:d.id,r},[r.idx.buffer]); };'],{type:'text/javascript'})); S.w=new Worker(u);
+    S.w.onmessage=e=>S.got.push(e.data); S.w.onerror=()=>{ S.bad=true; S.w=null; }; }catch(e){ S.bad=true; } return S.w; }
+// asks what of mesh m can be seen (its list of triangles gets room for the plainer one). wait: it is sent to the card once the answer is there
+function seenAsk(m,wait){ const S=SEEN, g=m.geometry, a=g.attributes; if(!S.on||!g.index||g.index.count<1200||!a.surf||!a.normal.data||!a.color.data||g.userData.seen||!seenThread()) return false;
+  const I0=g.index.array, n=I0.length, room=Math.ceil(n*0.42/3)*3, I=new I0.constructor(n+room); I.set(I0); g.setIndex(new THREE.BufferAttribute(I,1)); g.setDrawRange(0,n); if(!g.boundingBox) g.computeBoundingBox();
+  g.userData.seen={n,k:0,all:null,far:null,b:g.boundingBox,inv:null}; const d={id:++S.n,P:a.position.array.slice(),I:I0,X:{n:a.normal.data.array.slice(),c:a.color.data.array.slice(),s:a.surf.array.slice()},A:Object.assign({room},S.A)};
+  S.ask.set(d.id,{m,wait:!!wait,t:performance.now()}); S.w.postMessage(d,[d.P.buffer,I0.buffer,d.X.n.buffer,d.X.c.buffer,d.X.s.buffer]); return true; }
+// the answers, one a frame for a block that is on the card already (`mb`: what of the frame's share of bytes that takes)
+function seenTick(){ const S=SEEN; S.mb=0; let k=4;
+  while(S.got.length&&k-->0){ const d=S.got.shift(), q=S.ask.get(d.id); S.ask.delete(d.id); const g=q&&q.m.geometry, U=g&&g.userData.seen; if(!U||g.gone||g.index.count!==d.r.idx.length) continue;
+    g.index.array.set(d.r.idx); U.all=d.r.all; U.far=d.r.far; U.cell=d.r.cell; if(q.wait) sendMesh(q.m); else if(onCard(g)){ g.index.needsUpdate=true; S.mb=g.index.array.byteLength; k=0; } }
+  if(S.ask.size){ const now=performance.now(); for(const q of S.ask.values()) if(q.wait&&(S.bad||now-q.t>4000)){ q.wait=false; sendMesh(q.m); } if(S.bad) S.ask.clear(); } }
+// what of a shape is drawn, by how far the camera is from the box round it: all of it, what shows, or the plainer list
+function seenPut(g,U,k){ if(U.k===k) return; U.k=k; const r=k===1?U.all:k===2?U.far:null; g.setDrawRange(r?r[0]:0,r?r[1]:U.n); }
+function seenOne(m,px){ const g=m.geometry, U=g.userData.seen; if(!U||!U.all) return; const p=SEEN.V.copy(camera.position), b=U.b;
+  if(!U.at){ U.at=true; m.updateWorldMatrix(true,false); const e=m.matrixWorld.elements; if(e[0]!==1||e[12]||e[13]||e[14]) U.inv=new THREE.Matrix4().copy(m.matrixWorld).invert(); } if(U.inv) p.applyMatrix4(U.inv);
+  const x=Math.max(b.min.x-p.x,0,p.x-b.max.x), y=Math.max(b.min.y-p.y,0,p.y-b.max.y), z=Math.max(b.min.z-p.z,0,p.z-b.max.z), d=Math.sqrt(x*x+y*y+z*z);
+  seenPut(g,U,!SEEN.on||d<SEEN.near+(U.k?0:3)?0:!U.far||d<U.cell*px*(U.k===2?0.95:1)?1:2); }
+function seenAll(f){ for(const c of CITIES) if(c.mesh&&c.mesh.visible) for(const m of c.mesh.children) f(m); for(const t of towers) if(t.casM&&t.group&&t.group.visible) for(const m of t.casM) f(m); }
+function seenLook(){ const H=POST.on&&POST.H?POST.H:renderer.domElement.height, px=H*camera.zoom/(2*Math.tan(camera.fov*Math.PI/360))/SEEN.dots; seenAll(m=>seenOne(m,px)); }
 const landBeside=c=>!!player&&Math.abs((c.cx+0.5)*CHUNK-player.x)<=CHUNK*1.5&&Math.abs((c.cz+0.5)*CHUNK-player.z)<=CHUNK*1.5;
 // a land job's last step: the piece it made goes to the card before it is put in place (1: no more of the job this frame)
 function* handOver(m){ if(!running||window.__noDraw) return; m.userData.ahead=true; m.geometry.sendQ=1; SEND.now.unshift(m); for(let k=0;k<30&&!onCard(m.geometry);k++) yield 1; }
@@ -10682,7 +10769,7 @@ function* townSquares(c,groups,glow,slice,pause){
       { const far=Math.hypot(c.x-camera.position.x,c.z-camera.position.z)>c.R+120, on=!far&&Math.hypot(m.userData.cx-camera.position.x,m.userData.cz-camera.position.z)<m.userData.dr;   // (edits29) as it should be at once: a town made again as it grows does not fade its near details out and in
         m.userData.f=m.userData.ft=on?1:0; m.visible=on;
         if(on&&!DETAIL_WARM){ DETAIL_WARM=true; m.userData.fm=detailMat(1); m.material=m.userData.fm; m.userData.warm=3; DFADE.add(m); } } }
-    if(slice) sendMesh(m); if(bare){ if(slice) wait.push(m); else grp.add(m); } land();
+    const hold=slice&&townFar(c)>0, asked=(key[0]==='b'||key[0]==='y')&&seenAsk(m,hold); if(slice&&!(hold&&asked)) sendMesh(m); if(bare){ if(slice) wait.push(m); else grp.add(m); } land();
     if(pause()) yield; }
   if(slice&&c.t&&c.t.group) c.t.group.traverse(o=>{ if(o.geometry) sendMesh(o); });
   for(let k=0;k<900&&slice&&!window.__noDraw&&made.some(m=>!onCard(m.geometry));k++){ land(); yield; }
@@ -12394,7 +12481,7 @@ function* castleMaking(t,co){ const fc=t.fac?facById[t.fac].color:'#4a4744'; if(
   return {plan:Q,rev,parts:sets.flat(),sets,top:Q.KH+4.0,boxes:hold.boxes,flags:castleFlags(Q),keep}; }
 // its shapes, each a mesh of its own: the last of a new castle is what stands in its court, drawn while one can see it (casYardLook)
 function* castleShapes(cp){ const G=[]; G.dispose=()=>{ for(const g of G) g.dispose(); }; for(const P of cp.sets||[cp.parts]) G.push(yield* castleGeo(P)); return G; }
-function castleMeshes(t,g,cp,G){ if(t.casG) for(const q of t.casG) q.dispose(); G=G||(cp.sets||[cp.parts]).map(P=>mergeIdx(P)); t.casG=G; t.casYard=null; G.forEach((q,i)=>{ const m=new THREE.Mesh(q,vcMat); m.castShadow=m.receiveShadow=true; g.add(m); if(cp.sets&&i===G.length-1){ t.casYard=m; m.visible=!running; } }); }
+function castleMeshes(t,g,cp,G){ if(t.casG) for(const q of t.casG) q.dispose(); G=G||(cp.sets||[cp.parts]).map(P=>mergeIdx(P)); t.casG=G; t.casYard=null; t.casM=[]; G.forEach((q,i)=>{ const m=new THREE.Mesh(q,vcMat); m.castShadow=m.receiveShadow=true; g.add(m); t.casM.push(m); seenAsk(m); if(cp.sets&&i===G.length-1){ t.casYard=m; m.visible=!running; } }); }
 // ================= the castle: the mason's kit and its outside =================
 // Shapes are written point by point into heaps, one for each colour and surface, and go to the game as parts (mergeIdxGen). A wall is a face pierced
 // by openings; what stands round an opening (a raised surround, the way through the wall, its splay) is one profile drawn round its edge.
@@ -14696,6 +14783,7 @@ function pplLodShadow(F,s){ const M=F.mesh, B=F.model&&F.model.B; if(!PLOD.on||!
   for(let l=B.lod.length-1;l>0;l--) if(B.lodE[l]*s<=PLOD.shK*tx) return F.show===undefined?B.lod[l]:wearGeo(B,F.show,l);
   return M.geometry; }
 function shpAfter(){ const H=SHP.hid, W=SHP.swp; for(let i=0;i<H.length;i++) H[i].visible=true; if(SHP.me){ SHP.me.visible=false; SHP.me=null; } H.length=0; for(let i=0;i<W.length;i+=2) W[i].geometry=W[i+1]; W.length=0; }
+const SHRAW=renderer.shadowMap.render;
 { const SM=renderer.shadowMap, R0=SM.render;
   SM.render=function(lights,scn,cam){
     if(!SHP.on||!SM.enabled||!SM.needsUpdate&&!SM.autoUpdate||cam!==camera||!lights.length) return R0.call(this,lights,scn,cam);
@@ -15314,6 +15402,56 @@ function crowdSend(){ const C=CROWD, one=e=>{ if(C.warm&&!e.n){ e.a.fill(0,0,C.N
      e.g.instanceCount=e.n; if(e.n){ e.ib.updateRange.offset=0; e.ib.updateRange.count=e.n*C.N; e.ib.needsUpdate=true; } }; for(const k in C.set){ const e=C.set[k]; for(const q of e.L){ one(q); q.mesh.visible=q.n>0; } one(e.sh); } }
 // (their shadows are drawn in the shadow picture alone, a body in one draw)
 { const SM=renderer.shadowMap, R4=SM.render; SM.render=function(l,s,c){ const S=CROWD.shadow; for(const e of S) if(e.n&&e.mesh.castShadow) e.mesh.visible=true; try{ return R4.call(this,l,s,c); } finally{ for(const e of S) e.mesh.visible=false; } }; }
+// ================= the shadows of what stands still, a quarter of them a frame (edits205) =================
+// Every frame drew the whole town a second time, as the sun sees it, for the shadow picture: half a million triangles in a street, a third of all
+// the graphics card had to do. Walls, roofs, hills and trees do not move, and the sun hardly does in a twentieth of a second. So what stands still
+// is drawn into a shadow picture of its own, a quarter of it a frame, in lists of about equal size; when it is whole it takes the place of the one
+// before. Each frame copies that and draws over it only what moves: people, animals, wagons, a door that swings, a mill's sails.
+// - `S.ready` is the whole one, `S.next` the one being drawn: each keeps the sun's place it was begun with, the size of its box and what is in it.
+//   What is not in the whole one, and what of it has set off since, is drawn each frame: nothing is ever without a shadow, and nothing has two but
+//   for the blink in which it sets off.
+// - The box round you goes along by whole dots of the shadow picture, so shadows' edges lie still as you walk.
+// - A jump (a new world, a fall from a fire, the moon for the sun): the whole of it at once, as before.
+const SHC={on:true,in:false,N:4,wait:1500,ready:null,next:null,last:null,spare:[],W:0,cam:new THREE.Camera(),list:new THREE.Object3D(),none:[],off:[],kids:[],F:null,X:new THREE.Vector3(),Y:new THREE.Vector3(),Z:new THREE.Vector3(),D:new THREE.Vector3(),n:0,all:0};
+const shcMap=w=>new THREE.WebGLRenderTarget(w,w,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,format:THREE.RGBAFormat});
+function shcDrop(){ const S=SHC; for(const q of [S.ready,S.next]) if(q) q.map.dispose(); for(const m of S.spare) m.dispose(); S.spare.length=0; S.ready=S.next=S.last=null; }
+// the sun and its box as a picture of shadows was begun with
+function shcHold(q){ const C=sun.shadow.camera; sun.position.copy(q.p); sun.target.position.copy(q.t); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); if(C.right!==q.sb||C.far!==q.far){ C.left=C.bottom=-q.sb; C.right=C.top=q.sb; C.far=q.far; C.updateProjectionMatrix(); } }
+// does it stand still? Not what bends with bones, nor what has moved within the last second and a half; lists of things that themselves never move (`land`) do at once
+function shcStill(o,now){ const U=o.userData; if(o.isSkinnedMesh) return false; if(U.land||U.key!==undefined) return true;
+  const e=o.matrixWorld.elements, v=o.isInstancedMesh?o.instanceMatrix.version*65536+o.count:0; let q=o._still; if(!q){ o._still=[e[12],e[13],e[14],e[0],e[2],e[4],e[6],v,now]; return false; }
+  if(q[0]!==e[12]||q[1]!==e[13]||q[2]!==e[14]||q[3]!==e[0]||q[4]!==e[2]||q[5]!==e[4]||q[6]!==e[6]||q[7]!==v){ q[0]=e[12]; q[1]=e[13]; q[2]=e[14]; q[3]=e[0]; q[4]=e[2]; q[5]=e[4]; q[6]=e[6]; q[7]=v; q[8]=now; return false; }
+  return now-q[8]>SHC.wait; }
+// a new one: where its box stands, what stands still in it, and that in N lists of about as many triangles
+function shcBegin(want){ const S=SHC, sh=sun.shadow, now=performance.now(), q={p:new THREE.Vector3().copy(want.p),t:new THREE.Vector3().copy(want.t),sb:want.sb,far:want.far,map:S.spare.pop()||shcMap(S.W),parts:[],k:0,L:[]}, o=S.last;
+  if(o&&o.sb===q.sb){ const tx=2*q.sb/S.W, z=S.Z.subVectors(q.p,q.t), l=z.length(); z.divideScalar(l); const x=S.X.set(z.z,0,-z.x).normalize(), y=S.Y.crossVectors(z,x), d=S.D.subVectors(q.t,o.t), a=Math.round(d.dot(x)/tx)*tx-d.dot(x), b=Math.round(d.dot(y)/tx)*tx-d.dot(y); q.t.addScaledVector(x,a).addScaledVector(y,b); q.p.addScaledVector(x,a).addScaledVector(y,b); }
+  S.last=q; shcHold(q); sh.updateMatrices(sun); const F=sh.getFrustum(), T=[], woods=[], st=[scene]; let ws=0;
+  while(st.length){ const m=st.pop(); if(!m.visible) continue; if(m.isMesh&&m.castShadow&&shcStill(m,now)&&(!m.frustumCulled||F.intersectsObject(m))){ const g=m.geometry, U=g.userData.seen, n=(U?U.n:g.index?Math.min(g.index.count,g.drawRange.count):g.attributes.position.count)*(m.isInstancedMesh?m.count:1); if(n>0){ q.L.push(m); if(m.userData.wood){ woods.push(m); ws+=n; } else T.push([n,m]); } } const C=m.children; for(let i=0;i<C.length;i++) st.push(C[i]); }
+  // (a tree passes from one plainness to the next as you walk: all of the woods in one frame, or one could be left out)
+  const sum=new Array(S.N).fill(0); for(let i=0;i<S.N;i++) q.parts.push([]); q.parts[0]=woods; sum[0]=ws; T.sort((a,b)=>b[0]-a[0]); for(const [n,m] of T){ let j=0; for(let i=1;i<S.N;i++) if(sum[i]<sum[j]) j=i; q.parts[j].push(m); sum[j]+=n; }
+  return q; }
+const shcNoClear=()=>{};
+const shcHere=m=>{ let v=m.visible, p=m; while(p.parent){ p=p.parent; v=v&&p.visible; } return v&&p===scene; };
+// one of its lists drawn (the first onto a clean picture), but for what has gone since the lists were made
+function shcPart(q){ const S=SHC, SM=renderer.shadowMap, sh=sun.shadow, L=q.parts[q.k].filter(shcHere), map=sh.map, clear=renderer.clear, R=S.kids; shcHold(q); sh.map=q.map; SM.needsUpdate=true; if(q.k) renderer.clear=shcNoClear; S.list.children=L;
+  for(const m of L){ const g=m.geometry, U=g.userData.seen; if(m.children.length){ R.push(m,m.children); m.children=S.none; } if(U&&U.k){ g.setDrawRange(0,U.n); } }
+  try{ SHRAW.call(SM,S.sun,S.list,S.cam); } finally{ renderer.clear=clear; sh.map=map; S.list.children=S.none; for(let i=0;i<R.length;i+=2) R[i].children=R[i+1]; R.length=0; for(const m of L){ const g=m.geometry, U=g.userData.seen; if(U&&U.k){ const k=U.k; U.k=0; seenPut(g,U,k); } } }
+  q.k++; }
+function shcTurn(){ const S=SHC; if(S.ready) S.spare.push(S.ready.map); S.ready=S.next; S.next=null; }
+// the whole one copied into the picture the light reads
+function shcCopy(a,b){ const gl=renderer.getContext(), P=renderer.properties; renderer.setRenderTarget(b); if(!P.get(a).__webglFramebuffer) return; gl.bindFramebuffer(gl.READ_FRAMEBUFFER,P.get(a).__webglFramebuffer); gl.blitFramebuffer(0,0,a.width,a.height,0,0,b.width,b.height,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER,P.get(b).__webglFramebuffer); }
+function shcFrame(SM,draw,l,s,c){ const S=SHC, sh=sun.shadow, C=sh.camera, W=sh.mapSize.x, was=renderer.getRenderTarget(), want={p:sun.position.clone(),t:sun.target.position.clone(),sb:C.right,far:C.far}; if(CLK.f) clkTo('sh');
+  if(S.W!==W||S.all!==S.N){ shcDrop(); S.W=W; S.all=S.N; } S.sun=l; if(!sh.map){ sh.map=shcMap(W); sh.map.texture.name=sun.name+'.shadowMap'; }
+  const r=S.ready; let whole=!r; if(r){ const a=S.X.subVectors(r.p,r.t).normalize(), b=S.Y.subVectors(want.p,want.t).normalize(); whole=a.dot(b)<0.9994||Math.hypot(want.t.x-r.t.x,want.t.z-r.t.z)>14; }
+  if(whole){ if(S.next) S.spare.push(S.next.map); S.last=null; S.next=shcBegin(want); while(S.next.k<S.N) shcPart(S.next); shcTurn(); }
+  else { if(!S.next) S.next=shcBegin(want); shcPart(S.next); if(S.next.k>=S.N) shcTurn(); }
+  const q=S.ready, off=S.off, clear=renderer.clear; shcHold(q); shcCopy(q.map,sh.map); const now=performance.now(); for(const m of q.L) if(m.castShadow&&shcStill(m,now)){ m.castShadow=false; off.push(m); } renderer.clear=shcNoClear; SM.needsUpdate=true;
+  try{ draw.call(SM,l,s,c); } finally{ renderer.clear=clear; for(const m of off) m.castShadow=true; off.length=0; sun.position.copy(want.p); sun.target.position.copy(want.t); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); renderer.setRenderTarget(was); } }
+{ const SM=renderer.shadowMap, R5=SM.render; SM.render=function(l,s,c){
+    if(!SM.enabled||!SM.needsUpdate&&!SM.autoUpdate||!l.length) return R5.call(this,l,s,c);
+    if(SHC.on&&SHC.in&&s===scene&&c===camera&&l.length===1&&l[0]===sun&&renderer.capabilities.isWebGL2) return shcFrame(this,R5,l,s,c);
+    // (any other picture, a bench's or a check's: all at once, the houses whole)
+    const L=[]; seenAll(m=>{ const U=m.geometry.userData.seen; if(U&&U.k){ L.push(m.geometry,U,U.k); seenPut(m.geometry,U,0); } }); try{ return R5.call(this,l,s,c); } finally{ for(let i=0;i<L.length;i+=3) seenPut(L[i],L[i+1],L[i+2]); } }; }
 
 // ---- what they carry ----
 // (each thing with the shape it is drawn as, its place in the hand, and far off a plainer one)
@@ -28932,7 +29070,7 @@ function render(dt){ rtMark(); introTick(dt);
   updateParts(dt); hitTick(dt); snowTick(); meadowTick(dt); moteTick(dt); smokeTick(dt);
   updateWeather(running&&!paused?dt:0); rtMark('effects');
   // with the world map open the land behind it is drawn less often, leaving the time to the map
-  const mapOpen=!$('mapview').hidden; if(!mapOpen||(mapFrameN=(mapFrameN+1)%3)===0){ const q0=performance.now(); if(!window.__noDraw) cloudTick(dt); sendTick(); renderFrame(dl,dusk); QUAL.pic=performance.now()-q0; pinShaders(); } rtMark('draw');
+  const mapOpen=!$('mapview').hidden; if(!mapOpen||(mapFrameN=(mapFrameN+1)%3)===0){ const q0=performance.now(); if(!window.__noDraw) cloudTick(dt); seenTick(); sendTick(); renderFrame(dl,dusk); QUAL.pic=performance.now()-q0; pinShaders(); } rtMark('draw');
   if(BM.open) bmDraw();
   if(running&&player){ if((miniTick=(miniTick+1)&1)===0) drawMap(minimap,$('mini'),true); if(WR.s) wrFrame(dt); if(!$('mapview').hidden) bigMapFrame($('bigmap')); updateHUD(dt); aimTick(dt); pathFrame(dt); } rtMark('hud');
 }
@@ -30760,7 +30898,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:204,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:205,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,

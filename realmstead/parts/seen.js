@@ -1,5 +1,5 @@
 // ================= only what can be seen is drawn (edits205) =================
-// (the owner: "It needs to play smooth as possible".) On a laptop the graphics card's time goes by the number of triangles, and six in ten of a
+// (the owner: "It needs to play smooth as possible".) On a laptop the graphics card's time goes by the number of triangles, and three in ten of a
 // town's walls and roofs were sides of boards and stones that touch, the inner faces of walls, the tops of beams under a floor: from across the
 // street nobody sees them, and each had to be put in its place all the same.
 // A thread of its own looks at each block of houses from all round, from the street, from a hill and from below, as a camera far off would,
