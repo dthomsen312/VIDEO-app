@@ -2253,15 +2253,19 @@ void main(){ vec2 ip=vUv*res-jit, c0=floor(ip)+0.5, d0=c0-ip, rt=outR/res; ivec2
  // this frame's dots about it, the nearer the more: two weights along by two across, taken in one read
  vec2 q0=d0*rt, q1=(1.0-abs(d0))*rt, a0=exp(-2.29*q0*q0), a1=exp(-2.29*q1*q1); vec3 c=texture(t,(c0-sign(d0)*a1/(a0+a1))/res).rgb; float near=a0.x*a0.y;
  // what was gathered: as it lies where nothing moved, else a smooth curve through the sixteen dots round where it was
- vec3 H; float was, in1=1.0;
- if(ml<0.01){ vec4 r=texelFetch(h,ivec2(gl_FragCoord.xy),0); H=r.rgb; was=1.0-r.a; }
+ vec3 H; float ha, in1=1.0;
+ if(ml<0.01){ vec4 r=texelFetch(h,ivec2(gl_FragCoord.xy),0); H=r.rgb; ha=r.a; }
  else { vec2 p=vUv*outR+mv, g=floor(p-0.5)+0.5, f=p-g, w0=f*(-0.5+f*(1.0-0.5*f)), w1=1.0+f*f*(-2.5+1.5*f), w2=f*(0.5+f*(2.0-1.5*f)), w3=f*f*(-0.5+0.5*f), w12=w1+w2, i=1.0/outR, p0=(g-1.0)*i, p3=(g+2.0)*i, p12=(g+w2/w12)*i; in1=step(0.0,p.x)*step(0.0,p.y)*step(p.x,outR.x)*step(p.y,outR.y);
-  vec4 r=texture(h,p12); was=1.0-r.a; vec4 u=vec4(r.rgb,1.0)*w12.x*w12.y+vec4(texture(h,vec2(p12.x,p0.y)).rgb,1.0)*w12.x*w0.y+vec4(texture(h,vec2(p0.x,p12.y)).rgb,1.0)*w0.x*w12.y+vec4(texture(h,vec2(p3.x,p12.y)).rgb,1.0)*w3.x*w12.y+vec4(texture(h,vec2(p12.x,p3.y)).rgb,1.0)*w12.x*w3.y; H=clamp(u.rgb/u.a,0.0,1.0); }
- vec3 e=v*mix(1.25,1.75,still)+0.004, q=H-m, aq=abs(q/e); float mq=max(aq.x,max(aq.y,aq.z)); if(mq>1.0) H=mix(H,m+q/mq,mix(1.0,0.5,still));
+  vec4 r=texture(h,p12); ha=r.a; vec4 u=vec4(r.rgb,1.0)*w12.x*w12.y+vec4(texture(h,vec2(p12.x,p0.y)).rgb,1.0)*w12.x*w0.y+vec4(texture(h,vec2(p0.x,p12.y)).rgb,1.0)*w0.x*w12.y+vec4(texture(h,vec2(p3.x,p12.y)).rgb,1.0)*w3.x*w12.y+vec4(texture(h,vec2(p12.x,p3.y)).rgb,1.0)*w12.x*w3.y; H=clamp(u.rgb/u.a,0.0,1.0); }
+ vec3 e=v*mix(1.25,1.75,still)+0.004, q=H-m, aq=abs(q/e); float mq=max(aq.x,max(aq.y,aq.z)), was=max(0.0,1.0-ha), W=max(0.0,ha-1.0)*64.0*in1; if(mq>1.0){ H=mix(H,m+q/mq,mix(1.0,0.8,still)); W/=mq*mq; }
  float now=kind>1u?1.0:0.0, mo=max(now,was)*in1;
- // where a thing moves by itself this frame counts for most, its nine dots laid out evenly
- if(mo>0.02){ vec3 cs=vec3(0.0); float W=0.0; for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec2 a=d0+vec2(i,j); float w=exp(-2.29*dot(a,a)); cs+=texelFetch(t,clamp(ic+ivec2(i,j),ivec2(0),ivec2(res)-1),0).rgb*w; W+=w; } c=mix(c,cs/W,mo); }
- float b=k>0.9?1.0:mix(1.0,mix(mix(clamp(k+ml*0.004,k,0.35)*mix(0.12,1.0,near),0.6,kind==1u?1.0:0.0),kind==3u?0.55:0.75,mo),in1); if(k>0.9) was=0.0; o=vec4(mix(H,c,b),1.0-max(now,was-0.34)); }`});
+ // where an edge runs, or a thing moves by itself, all nine of this frame's dots: along the edge if there is one, else laid out evenly
+ float eg=smoothstep(0.07,0.14,max(v.x,max(v.y,v.z)));
+ if(eg>0.0||mo>0.02){ vec3 n[9]; vec2 g=vec2(0.0); float s1=0.0, s2=0.0; for(int i=0;i<9;i++){ ivec2 a=ivec2(i%3,i/3)-1; vec2 f=vec2(a); n[i]=texelFetch(t,clamp(ic+a,ivec2(0),ivec2(res)-1),0).rgb; float y=dot(n[i],vec3(0.3,0.59,0.11)); g+=y*f*(2.0-abs(f.yx)); s1+=y; s2+=y*y; }
+  float l=length(g), s=eg*smoothstep(0.6,0.95,l/(8.0*sqrt(max(s2/9.0-s1*s1/81.0,0.0))+0.0001)), w0=0.0; vec2 K=mix(vec2(2.29),vec2(8.0,0.9),s), x=g/(l+0.00001); vec3 cs=vec3(0.0);
+  for(int i=0;i<9;i++){ vec2 a=d0+vec2(float(i%3),float(i/3))-1.0; float p=dot(a,x), u=dot(a,vec2(-x.y,x.x)), w=exp(-K.x*p*p-K.y*u*u); cs+=n[i]*w; w0+=w; } c=mix(c,cs/w0,max(s,mo)); }
+ if(k>0.9||kind==1u) W=0.0; float wt=mix(0.12,1.0,near), cap=mix(0.64/clamp(0.2+ml*0.004,0.2,0.35),6.0,still); W=min(W,cap); float b=k>0.9?1.0:mix(1.0,mix(kind==1u?0.6:wt/(W+wt),kind==3u?0.55:0.75,mo),in1), go=k>0.9?now:max(now,was-0.34);
+ o=vec4(mix(H,c,b),go>0.001?1.0-go:1.0+min(W+wt,cap)/64.0); }`});
 // both, or the one: POST.s holds what fxSum writes (made with the other pictures, postTargets)
 function gatherPass(){ const T=fxTAA.uniforms; T.h.value=POST.h0.texture; T.tD.value=POST.rt.depthTexture; T.res.value.set(POST.W,POST.H); T.outR.value.set(POST.gW,POST.gH); POST.reset=false;
   if(!POST.s){ T.t.value=POST.ldr.texture; fxPass(fxTAA,POST.h1); return; }
@@ -2336,7 +2340,7 @@ function postTargets(){
   POST.w=mk(W,H); { const g=POST.gather; POST.gW=g?el.width:0; POST.gH=g?el.height:0; POST.h0=g?mk(el.width,el.height):null; POST.h1=g?mk(el.width,el.height):null; POST.ldr=g?mk(W,H,THREE.UnsignedByteType):null; POST.s=gatherTarget(W,H); } POST.ao0=mk(W/2,H/2,THREE.UnsignedByteType,true); POST.ao=mk(W/2,H/2,THREE.UnsignedByteType); POST.air0=mk(W/4,H/4,0,true); POST.air=mk(W/4,H/4); POST.airW0=mk(W/16,H/16); POST.airW=mk(W/64,H/64); POST.dn=[]; POST.up=[]; for(let i=0;i<6;i++){ const d=2<<i; POST.dn.push(mk(W/d,H/d)); POST.up.push(mk(W/d,H/d)); }
   POST.W=W; POST.H=H; POST.reset=true; TEXU.uFine.value=POST.gather?clamp(W/el.width,0.4,1):1;
 }
-const _sunP=new THREE.Vector3(), _vp=new THREE.Matrix4(), _prevVP=new THREE.Matrix4(), _prevCam=new THREE.Vector3(1e9,0,0), HALT=(()=>{ const f=(i,b)=>{ let r=0, q=1/b; while(i>0){ r+=q*(i%b); i=Math.floor(i/b); q/=b; } return r; }, a=[]; for(let i=1;i<=32;i++) a.push([f(i,2),f(i,3)]); return a; })();   // (edits142) thirty-two places within a pixel, spread evenly whichever run of them is taken (eight before)
+const _eyeM=new THREE.Matrix4(), _sunP=new THREE.Vector3(), _vp=new THREE.Matrix4(), _prevVP=new THREE.Matrix4(), _prevCam=new THREE.Vector3(1e9,0,0), dotAt=i=>[(0.5+i*0.7548776662466927)%1,(0.5+i*0.5698402909980532)%1];   // (edits207) places within a dot, spread evenly whichever run of them is taken, and never the same again
 function fxPass(m,to){ postQuad.material=m; renderer.setRenderTarget(to); renderer.render(postScene,postCam); }
 // (edits88) what the last picture was drawn with, so the drawing sizes can be timed drawing it again (qualMeasure)
 const RFA={dl:1,dusk:0};
@@ -2346,13 +2350,13 @@ function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   water.visible=!POST.on; if(!POST.on){ renderer.setRenderTarget(null); HID.in=true; try{ renderer.render(scene,camera); } finally{ HID.in=false; hidEnd(); } if(CLK.f) clkTo(null); return; }
   postTargets(); const N=POST.n=(POST.n||0)+1, taa=POST.gather, PM=camera.projectionMatrix.elements, e8=PM[8], e9=PM[9]; TEXU.uFrame.value=N%64;
   camera.updateMatrixWorld(); _vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); if(_prevCam.distanceTo(camera.position)>12) POST.reset=true; _prevCam.copy(camera.position);
-  if(taa){ const j=HALT[N%32]; fxTAA.uniforms.jit.value.set(j[0]-0.5,j[1]-0.5); PM[8]+=(j[0]-0.5)*2/POST.W; PM[9]+=(j[1]-0.5)*2/POST.H; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
+  if(taa){ const j=dotAt(N); fxTAA.uniforms.jit.value.set(j[0]-0.5,j[1]-0.5); PM[8]+=(j[0]-0.5)*2/POST.W; PM[9]+=(j[1]-0.5)*2/POST.H; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
   PU.value.set(PM[0],PM[5],camera.near,camera.far);
   renderer.setRenderTarget(POST.rt); SHC.in=HID.in=true; try{ renderer.render(scene,camera); } finally{ SHC.in=HID.in=false; hidEnd(); } if(CLK.f) clkTo('w'); POST.dc=renderer.info.render.calls; POST.tri=renderer.info.render.triangles;
   let src=POST.rt;
   if(WATR.on){ fxCopy.uniforms.t.value=POST.rt.texture; fxPass(fxCopy,POST.w); const ac=renderer.autoClear; renderer.autoClear=false; const U=WATR.U; U.tS.value=POST.rt.texture; U.tD.value=POST.rt.depthTexture; U.res.value.set(POST.W,POST.H); U.VP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); U.ssr.value=QUAL.lvl>=2?0:1; renderer.setRenderTarget(POST.w); renderer.render(WATR.scene,camera); renderer.autoClear=ac; src=POST.w; }
   clkFi('b'); const ao=taa&&QUAL.lvl<3; SEE.shade.value=ao?0.33:1; if(ao){ fxAO.uniforms.tD.value=POST.rt.depthTexture; fxAO.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxAO.uniforms.full.value.set(POST.rt.width,POST.rt.height); fxAO.uniforms.fr.value=N%64; fxPass(fxAO,POST.ao0); fxAOB.uniforms.t.value=POST.ao0.texture; fxAOB.uniforms.tD.value=POST.rt.depthTexture; fxAOB.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxPass(fxAOB,POST.ao); }
-  if(taa){ const U=fxTAA.uniforms; U.iVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert(); U.pVP.value.copy(_prevVP); U.k.value=POST.reset?1:0.2; let dv=0; const a=_prevVP.elements, b=_vp.elements; for(let i=0;i<16;i++) dv=Math.max(dv,Math.abs(a[i]-b[i])); POST.still=dv<1e-4?Math.min(1,(POST.still||0)+0.1):0; U.still.value=POST.still; const p=player, s=sun.position, g=sun.target.position; if(p) U.shP.value.set(p.x,p.y,p.z,p.riding?1.3:0.45); else U.shP.value.y=-1e4; U.shD.value.set(s.x-g.x,s.y-g.y,s.z-g.z).normalize(); } else POST.reset=true;
+  if(taa){ const U=fxTAA.uniforms; const eye=camera.matrixWorld.elements, ex=eye[12], ey=eye[13], ez=eye[14]; _eyeM.copy(camera.matrixWorldInverse).setPosition(0,0,0); U.iVP.value.multiplyMatrices(camera.projectionMatrix,_eyeM).invert(); U.pVP.value.multiplyMatrices(_prevVP,_eyeM.makeTranslation(ex,ey,ez)); U.k.value=POST.reset?1:0.2; let dv=0; const a=_prevVP.elements, b=_vp.elements; for(let i=0;i<16;i++) dv=Math.max(dv,Math.abs(a[i]-b[i])); POST.still=dv<1e-4?Math.min(1,(POST.still||0)+0.1):0; U.still.value=POST.still; const p=player, s=sun.position, g=sun.target.position; if(p) U.shP.value.set(p.x-ex,p.y-ey,p.z-ez,p.riding?1.3:0.45); else U.shP.value.y=-1e4; U.shD.value.set(s.x-g.x,s.y-g.y,s.z-g.z).normalize(); } else POST.reset=true;
   PM[8]=e8; PM[9]=e9; if(taa) camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); _prevVP.copy(_vp);
   const col=src, bl=QUAL.lvl<5; let t=col; if(bl) for(let i=0;i<6;i++){ fxDown.uniforms.t.value=t.texture; fxDown.uniforms.px.value.set(0.5/t.width,0.5/t.height).multiplyScalar(i?1:1); fxDown.uniforms.th.value=i?0:0.0001; fxPass(fxDown,POST.dn[i]); t=POST.dn[i]; }
   if(bl) for(let i=4;i>=0;i--){ fxUp.uniforms.t.value=POST.dn[i].texture; fxUp.uniforms.u.value=t.texture; fxUp.uniforms.px.value.set(1/t.width,1/t.height); fxPass(fxUp,POST.up[i]); t=POST.up[i]; }
@@ -2362,9 +2366,9 @@ function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   _sunP.copy(sunDirV).multiplyScalar(400).add(camera.position).project(camera); const onS=_sunP.z<1&&Math.abs(_sunP.x)<1.4&&Math.abs(_sunP.y)<1.4; U.sunPos.value.set(_sunP.x*0.5+0.5,_sunP.y*0.5+0.5); const rk=onS?L.rays*(1+dusk*0.5)*smooth(-0.05,0.2,sunElev())*(1-weather.amt)*(1-smooth(1,1.4,Math.max(Math.abs(_sunP.x),Math.abs(_sunP.y)))):0;
   clkFi('a'); airPass(col,bl,dl,rk); clkFi('f');
   U.ao.value=POST.ao.texture; U.aoK.value=ao?LOOK.ao:0; U.shp.value=taa?0:0.2; aimGlow(U);
-  if(!taa){ fxPass(postFinal,null); if(CLK.f) clkTo(null); return; }
+  if(!taa){ fxPass(postFinal,null); platesDraw(); if(CLK.f) clkTo(null); return; }
   fxPass(postFinal,POST.ldr); clkFi('t'); { gatherPass(); const q=POST.h0; POST.h0=POST.h1; POST.h1=q; }
-  clkFi('s'); fxShow.uniforms.t.value=POST.h0.texture; fxShow.uniforms.px.value.set(1/POST.gW,1/POST.gH); fxShow.uniforms.fr.value=N%32; fxPass(fxShow,null); if(CLK.f) clkTo(null);
+  clkFi('s'); fxShow.uniforms.t.value=POST.h0.texture; fxShow.uniforms.px.value.set(1/POST.gW,1/POST.gH); fxShow.uniforms.fr.value=N%32; fxPass(fxShow,null); platesDraw(); if(CLK.f) clkTo(null);
 }
 function setFx(on){ POST.on=on; resize(); try{ localStorage.setItem('realmstead.fx',on?'on':'off'); }catch(e){} }
 // (v124) the drawing size follows the window AND the screen's pixel ratio as they are now: the ratio used to be read
@@ -4700,7 +4704,7 @@ const _embP=new THREE.Vector3();
 function embersTick(fires){ const E=EMBERS; let n=0; for(const s of fires){ if(n>=E.F) break; const f=s.flames&&s.flames[0]; if(!f||!f.visible||s.powered||!(s.type==='tower'||s.type==='campfire')) continue; if(Math.abs(s.x-camera.position.x)+Math.abs(s.z-camera.position.z)>90) break;
     f.getWorldPosition(_embP); E.uF[n++].set(_embP.x,_embP.y,_embP.z,(s.type==='tower'?Math.sqrt(s.flameScale||1)*1.15:0.85)*(s.pile?0.35+0.65*PILE.L[s.pile.lv].l:1)); }
   E.n=n; E.P.visible=n>0; E.g.setDrawRange(0,n*E.K); const w=0.35+1.3*weather.amt; E.m.uniforms.uW.value.set(Math.cos(windDir)*w,Math.sin(windDir)*w); }
-const LAMP_GLSL="// what the lamps throw on a point p facing n (edits176). uLmp: how much (0 by day, and nothing is read), the middle of the finer map, the clock.\n// The map is a picture from above that rolls with the camera, 256 squares each way: layers 0 and 1 half a metre a square, 2 and 3 two metres.\n// First layer: the light's colour and strength, the height it hangs at; second: the way to it from here (x, z), and how far the lamps that\n// share this square lie from one another\nuniform highp sampler2DArray tLmp; uniform vec4 uLmp; uniform vec4 uLmpO[6]; uniform vec2 uLmpN; uniform vec4 uLmpB; uniform vec2 uLmpH;\nfloat lampFall(float r2){ float w=max(1.0-r2*r2*0.0001524,0.0); return w*w/(r2+3.0); }\nvec3 lampLight(vec3 p,vec3 n,float inside){\n  // the lanterns of the wagons that go by, the six nearest (edits194)\n  vec3 own=vec3(0.0);\n  if(uLmpN.x<-0.5&&inside<0.5) for(int i=0;i<6;i++){ vec4 a=uLmpO[i]; if(a.w<=0.0) break; vec3 d=a.xyz-p; float r2=dot(d,d); if(r2<81.0) own+=vec3(1.0,0.46,0.13)*(a.w*(1.0+0.05*sin(uLmp.w*7.3+float(i)*3.0)+0.04*sin(uLmp.w*11.9+float(i)*5.0))*lampFall(r2)*(0.07+max(dot(n,d)*inversesqrt(r2+0.0001),0.0))); }\n  // the candles of the room you are in, on what is in it with you\n  if(uLmpN.x>0.5&&p.y>uLmpN.y-0.06&&p.y<uLmpN.y+uLmpN.x){ vec2 dl=p.xz-uLmpB.xy, l=abs(vec2(dl.x*uLmpB.z-dl.y*uLmpB.w,dl.x*uLmpB.w+dl.y*uLmpB.z));\n    if(l.x<uLmpH.x&&l.y<uLmpH.y){ vec3 o=vec3(0.0); for(int i=0;i<6;i++){ vec4 a=uLmpO[i]; if(a.w<=0.0) break; vec3 d=a.xyz-p; float r2=dot(d,d), w=max(1.0-r2*r2*0.0012,0.0); o+=a.w*(1.0+0.05*sin(uLmp.w*7.3+a.x*3.0)+0.04*sin(uLmp.w*11.9+a.z*5.0))*w*w/(r2+0.45)*(0.16+0.84*max(dot(n,d)*inversesqrt(r2+0.0001),0.0)); } return o*vec3(1.0,0.50,0.17); } }\n  if(uLmp.x<=0.0||inside>0.5) return own;\n  vec2 c=abs(p.xz-uLmp.yz); float m=max(c.x,c.y), k=uLmp.x*(1.0-smoothstep(200.0,240.0,m)); if(k<=0.0) return own;\n  vec2 q=p.xz+n.xz*0.3; float f=step(60.0,m); vec3 u=vec3(q*(f>0.5?0.001953125:0.0078125),f*2.0); vec4 A=textureLod(tLmp,u,0.0); if(max(A.r,A.g)<0.004) return own;\n  vec4 B=textureLod(tLmp,vec3(u.xy,u.z+1.0),0.0); vec3 l=vec3(B.x+q.x-p.x,A.a-p.y,B.y+q.y-p.z); float V=max(B.z,0.0), r2=dot(l,l)+V, r=sqrt(r2+0.0001);\n  float g=max(dot(n,l)/r,0.0)+0.3*sqrt(V)/r*length(n.xz)+0.06, e=1.0+0.035*sin(uLmp.w*6.1+(p.x+l.x)*1.3)+0.03*sin(uLmp.w*9.7+(p.z+l.z)*1.7);\n  return own+A.rgb*(k*e*g*lampFall(r2)); }\n";
+const LAMP_GLSL="// what the lamps throw on a point p facing n (edits176). uLmp: how much (0 by day, and nothing is read), the middle of the finer map, the clock.\n// The map is a picture from above that rolls with the camera, 256 squares each way: layers 0 and 1 half a metre a square, 2 and 3 two metres.\n// First layer: the light's colour and strength, the height it hangs at; second: the way to it from here (x, z), and how far the lamps that\n// share this square lie from one another\nuniform highp sampler2DArray tLmp; uniform vec4 uLmp; uniform vec4 uLmpO[6]; uniform vec2 uLmpN; uniform vec4 uLmpB; uniform vec2 uLmpH;\nfloat lampFall(float r2){ float w=max(1.0-r2*r2*0.000244,0.0); return w*w/(r2+1.4); }\nvec3 lampLight(vec3 p,vec3 n,float inside){\n  // the lanterns of the wagons that go by, the six nearest (edits194)\n  vec3 own=vec3(0.0);\n  if(uLmpN.x<-0.5&&inside<0.5) for(int i=0;i<6;i++){ vec4 a=uLmpO[i]; if(a.w<=0.0) break; vec3 d=a.xyz-p; float r2=dot(d,d); if(r2<64.0) own+=vec3(1.0,0.52,0.185)*(a.w*(1.0+0.05*sin(uLmp.w*7.3+float(i)*3.0)+0.04*sin(uLmp.w*11.9+float(i)*5.0))*lampFall(r2)*(0.07+max(dot(n,d)*inversesqrt(r2+0.0001),0.0))); }\n  // the candles of the room you are in, on what is in it with you\n  if(uLmpN.x>0.5&&p.y>uLmpN.y-0.06&&p.y<uLmpN.y+uLmpN.x){ vec2 dl=p.xz-uLmpB.xy, l=abs(vec2(dl.x*uLmpB.z-dl.y*uLmpB.w,dl.x*uLmpB.w+dl.y*uLmpB.z));\n    if(l.x<uLmpH.x&&l.y<uLmpH.y){ vec3 o=vec3(0.0); for(int i=0;i<6;i++){ vec4 a=uLmpO[i]; if(a.w<=0.0) break; vec3 d=a.xyz-p; float r2=dot(d,d), w=max(1.0-r2*r2*0.0012,0.0); o+=a.w*(1.0+0.05*sin(uLmp.w*7.3+a.x*3.0)+0.04*sin(uLmp.w*11.9+a.z*5.0))*w*w/(r2+0.45)*(0.16+0.84*max(dot(n,d)*inversesqrt(r2+0.0001),0.0)); } return o*vec3(1.0,0.50,0.17); } }\n  if(uLmp.x<=0.0||inside>0.5) return own;\n  vec2 c=abs(p.xz-uLmp.yz); float m=max(c.x,c.y), k=uLmp.x*(1.0-smoothstep(200.0,240.0,m)); if(k<=0.0) return own;\n  vec2 q=p.xz+n.xz*0.3; float f=step(60.0,m); vec3 u=vec3(q*(f>0.5?0.001953125:0.0078125),f*2.0); vec4 A=textureLod(tLmp,u,0.0); if(max(A.r,A.g)<0.004) return own;\n  vec4 B=textureLod(tLmp,vec3(u.xy,u.z+1.0),0.0); vec3 l=vec3(B.x+q.x-p.x,A.a-p.y,B.y+q.y-p.z); float V=max(B.z,0.0), r2=dot(l,l)+V, r=sqrt(r2+0.0001);\n  float g=max(dot(n,l)/r,0.0)+0.3*sqrt(V)/r*length(n.xz)+0.06, e=1.0+0.035*sin(uLmp.w*6.1+(p.x+l.x)*1.3)+0.03*sin(uLmp.w*9.7+(p.z+l.z)*1.7);\n  return own+A.rgb*(k*e*g*lampFall(r2)); }\n";
 // ================= LAMPS, AND THE LIGHT THEY THROW (edits176) =================
 // The owner: "There's no light coming from light bulbs. They don't look real ... Lights should emit a colored light." A lamp was a pale box in
 // four sticks, and nothing round it was lighter for it.
@@ -4716,13 +4720,13 @@ const LAMP_GLSL="// what the lamps throw on a point p facing n (edits176). uLmp:
 // 4. In the home you are in, the candles and lanterns nearest you light the room (lampRoom).
 const LMP={N:256,cell:[0.5,2],T:16,U:{map:{value:null},k:{value:new THREE.Vector4(0,0,0,0)},e:{value:1},own:{value:Array.from({length:6},()=>new THREE.Vector4())},n:{value:new THREE.Vector2()},b:{value:new THREE.Vector4(0,0,1,0)},h:{value:new THREE.Vector2()},eye:{value:new THREE.Vector3()}},
   // the light of each kind: a tallow candle, an oil lamp, a room behind its window; its colour, its strength
-  C:[[1,0.42,0.11],[1,0.50,0.155],[1,0.48,0.15]],I:[6,17,5],R:9,list:[],had:new Set(),key:[new Float64Array(256).fill(NaN),new Float64Array(256).fill(NaN)],dirty:[new Uint8Array(256),new Uint8Array(256)],void:[new Uint8Array(256),new Uint8Array(256)],
+  C:[[1,0.47,0.155],[1,0.55,0.21],[1,0.52,0.185]],I:[2,6,1.6],R:8,list:[],had:new Set(),key:[new Float64Array(256).fill(NaN),new Float64Array(256).fill(NaN)],dirty:[new Uint8Array(256),new Uint8Array(256)],void:[new Uint8Array(256),new Uint8Array(256)],
   t:0,ci:[1e9,1e9],cj:[1e9,1e9],todo:false,buf:new Uint16Array(16*16*8),p:new THREE.Vector3(1e9,0,0),sent:0,made:0,spr:true};
 { const t=LMP.tex=new THREE.DataTexture2DArray(new Uint16Array(256*256*4*4),256,256,4); t.format=THREE.RGBAFormat; t.type=THREE.HalfFloatType; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.minFilter=t.magFilter=THREE.LinearFilter; t.generateMipmaps=false; t.unpackAlignment=4; t.needsUpdate=true; LMP.U.map.value=t; }
 const LAMP_ON='float lampOn(float sd,float e){ return 1.0-smoothstep(-0.008,0.008,e-0.07-0.16*sd); }\n';
 function lampOn(sd,e){ return 1-smooth(-0.008,0.008,e-0.07-0.16*sd); }
 const lampSeed=(x,z)=>Math.floor(hash2(Math.round(x*8),Math.round(z*8),1761)*255)/255;
-const lampFall=r2=>{ const w=1-r2*r2*0.0001524; return w<=0?0:w*w/(r2+3.0); };
+const lampFall=r2=>{ const w=1-r2*r2*0.000244; return w<=0?0:w*w/(r2+1.4); };
 // ---- its shape ----
 const LMPG={};
 function lampShape(key,make){ if(LMPG[key]) return LMPG[key]; const P=[], N=[], I=[], v=(p,n)=>{ const l=Math.hypot(n[0],n[1],n[2])||1; P.push(p[0],p[1],p[2]); N.push(n[0]/l,n[1]/l,n[2]/l); return P.length/3-1; };
@@ -5222,6 +5226,25 @@ const PLATE_OF={saw:['Saw bench','planks'],anvil:['Anvil','iron pickaxe · iron 
   altar:['Altar','pray'],market:['Trading post','goods · crates'],coach:['Stable','horses · carts · coach'],board:['Notice board','work'],bank:['Bank','savings · loans'],guild:['Guild','rank · skills · shops'],
   loom:['Loom','cloth · a cloak'],wheel:["Potter's wheel",'pots'],quern:['Hand quern','flour'],larder:['Larder','bread']};
 const PLATES={pool:[],on:[],t:0,px:1e9,pz:1e9,tex:new Map(),fw:new THREE.Vector3()};
+// ================= names you can read (edits207) =================
+// (the owner's pictures of 28 December: "Bakery", "Notice board", "Potter's wheel" too blurred to read, one of them cut in two by a door's leaf.) The plates over
+// shops, stands and workstations used to be drawn into the small picture and were gathered and enlarged with it: soft at just the sizes a laptop draws at, smeared
+// as one walked. Now they are laid on the finished picture, on the canvas's own dots, in a scene of their own (PLSC). Each asks the drawn picture's depth at
+// fifteen places of itself how much stands before it: it shows whole, or it fades; no post, leaf or passer-by cuts it.
+const PLSC=new THREE.Scene(), PLU={tPl:{value:null},uPl:{value:new THREE.Vector4()},uPj:{value:new THREE.Vector3()}};
+function plateSprite(){ const m=new THREE.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:false});
+  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,PLU);
+    sh.vertexShader='uniform highp sampler2D tPl; uniform vec4 uPl; uniform vec3 uPj; varying float vSee;\n'+sh.vertexShader.replace('mvPosition.xy += rotatedPosition;',`vSee=1.0;
+	if(uPj.z>0.0){ float n=0.0; for(int i=0;i<5;i++) for(int j=0;j<3;j++){ vec4 c=projectionMatrix*vec4(mvPosition.xy+(vec2(float(i),float(j))-vec2(2.0,1.0))*vec2(0.21,0.3)*scale,mvPosition.z,1.0); vec2 u=c.xy/c.w*0.5+0.5; if(u.x<0.0||u.y<0.0||u.x>1.0||u.y>1.0){ n+=1.0; continue; } float z=texture2D(tPl,u+uPj.xy).x*2.0-1.0; n+=step(-mvPosition.z,2.0*uPl.x*uPl.y/(uPl.y+uPl.x-z*(uPl.y-uPl.x))); } vSee=smoothstep(0.42,0.66,n/15.0); }
+	mvPosition.xy += rotatedPosition;`);
+    sh.fragmentShader='varying float vSee;\n'+sh.fragmentShader.replace('#include <map_fragment>','if(vSee<0.01) discard; vec4 texelColor=texture2D(map,vUv,-0.7); diffuseColor*=texelColor; diffuseColor.a*=vSee;'); };
+  m.customProgramCacheKey=()=>'plate207'; const sp=new THREE.Sprite(m); sp.renderOrder=6; return sp; }
+// after the picture is on the canvas. (Without the picture's later steps, POST.on=false, the plates stand in the world as they did)
+function platesDraw(){ let any=false; for(const sp of PLATES.pool) if(sp.visible&&sp.parent===PLSC) any=true; if(!any) return; const j=POST.gather?fxTAA.uniforms.jit.value:null, ac=renderer.autoClear;
+  PLU.tPl.value=POST.rt.depthTexture; PLU.uPl.value.set(camera.near,camera.far,0,0); PLU.uPj.value.set(j?-j.x/POST.W:0,j?-j.y/POST.H:0,1); renderer.autoClear=false; renderer.setRenderTarget(null); try{ renderer.render(PLSC,camera); } finally{ renderer.autoClear=ac; PLU.uPj.value.z=0; } }
+// one of them drawn behind the loading card, on nothing: the first name in sight is met without a wait
+function platesWarm(){ const t=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1), sp=plateSprite(), ac=renderer.autoClear; t.needsUpdate=true; sp.material.map=t; sp.position.copy(camera.position).add(new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion)); sp.scale.set(0.01,0.01,1); PLSC.add(sp); renderer.autoClear=false; renderer.setRenderTarget(null); try{ renderer.render(PLSC,camera); } finally{ renderer.autoClear=ac; PLSC.remove(sp); } }
+
 // what a station is called and where its plate floats: {a name, b what it is for, x, y, z, far (m), big (a shop)}
 function plateOf(s){
   if(s.kind==='shop'||s.kind==='sign'){ const a=s.name||SHOP_NAME[s.shop]; if(!a||(s.of&&player&&player.inHouse===s.of)) return null; const b=s.what||(s.sk?shopPlate(s):''), up=s.sk?shopRaise(s):0; if(s.pl) return {a,b,x:s.pl[0]+(up?(s.x-s.pl[0])*1.6:0),z:s.pl[1]+(up?(s.z-s.pl[1])*1.6:0),y:s.pl[2]+up,far:16,big:1}; return s.stall?{a,b,x:s.x,z:s.z,y:(s.y||0)+2.6+up,far:12,big:1}:null; }
@@ -5262,8 +5285,8 @@ function platesTick(dt){
   const th=2*Math.tan((camera.fov||60)*Math.PI/360), vh=Math.max(240,innerHeight||540), C=camera.position, F=PLATES.fw.set(0,0,-1).applyQuaternion(camera.quaternion);
   for(let i=0;i<8;i++){ const p=PLATES.on[i]; let sp=PLATES.pool[i];
     if(!p){ if(sp) sp.visible=false; continue; }
-    if(!sp){ sp=PLATES.pool[i]=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:false})); sp.renderOrder=6; }
-    if(sp.parent!==scene) scene.add(sp);
+    if(!sp){ sp=PLATES.pool[i]=plateSprite(); }
+    { const S=POST.on?PLSC:scene; if(sp.parent!==S) S.add(sp); }
     const T=plateTex(p.a,p.b); if(sp.material.map!==T.t){ sp.material.map=T.t; sp.material.needsUpdate=true; }
     const dx=C.x-p.x, dy=C.y-p.y, dz=C.z-p.z, L=Math.hypot(dx,dy,dz)||1, pull=Math.min(1.2,L*0.45), dp=Math.hypot(p.x-player.x,p.z-player.z);
     sp.position.set(p.x+dx/L*pull,p.y+dy/L*pull,p.z+dz/L*pull); p.sp=sp;
@@ -14097,7 +14120,7 @@ function nwAI(m,dt){ const c=m.city, d=Math.hypot(player.x-m.x,player.z-m.z), da
 // ---- a lantern in the left hand, if it is free; its light goes with the wagons' (wagLamps) ----
 function lanSet(m,on){ const L=m.rig&&m.rig.look&&m.rig.look.parts; on=!!on; if(!L||!!m.lan===on||on&&L.some(p=>p.bone==='handL')) return; m.lan=on; if(m.ppl) pplTake(m.ppl); if(on) L.push(armPart('handL','lantern')); else L.splice(L.findIndex(p=>p.arm==='lantern'),1); m.pplGear=null; m.ck=null; m.lanP=null; }
 function handLamps(S,L,P,e,n){ for(const m of DAYT.L){ if(m.dead||!m.lan||m.hidden||m.pose) continue; let a=m.lanP; const G=m.ppl&&m.pplGear&&m.pplGear.find(q=>q.lan); if(G){ const E=G.mesh.matrixWorld.elements; a=[E[12],E[13]-0.23,E[14]]; } if(!a||Math.abs(a[0]-m.x)+Math.abs(a[2]-m.z)>1.4){ const f=m.faceS===undefined?m.face:m.faceS; a=[m.x+0.28*Math.cos(f),m.y+0.52,m.z-0.28*Math.sin(f)]; }
-    const d=Math.hypot(a[0]-P.x,a[1]-P.y,a[2]-P.z), sd=gFr(m.roll*7.13), on=d<150?lampOn(sd,e):0; if(on<=0) continue; if(n<S.N-1){ if(d<60){ S.a.setXYZW(n,a[0],a[1],a[2],0.05); S.b.setXYZW(n++,1,sd,1,1); } S.a.setXYZW(n,a[0],a[1]+0.02,a[2],0.8); S.b.setXYZW(n++,0,sd,1,1); } if(d<90) L.push([d,a[0],a[1],a[2],8*on*(1-smooth(60,90,d))]); } return n; }
+    const d=Math.hypot(a[0]-P.x,a[1]-P.y,a[2]-P.z), sd=gFr(m.roll*7.13), on=d<150?lampOn(sd,e):0; if(on<=0) continue; if(n<S.N-1){ if(d<60){ S.a.setXYZW(n,a[0],a[1],a[2],0.05); S.b.setXYZW(n++,1,sd,1,1); } S.a.setXYZW(n,a[0],a[1]+0.02,a[2],0.8); S.b.setXYZW(n++,0,sd,1,1); } if(d<90) L.push([d,a[0],a[1],a[2],3.2*on*(1-smooth(60,90,d))]); } return n; }
 // when a counter opens in the morning and closes after the evening bell: each at a moment of its own
 const ctrOpen=(K,f,M)=>{ if(K.u===undefined){ let h=0; for(const q of K.k) h=Math.imul(h,31)+q.charCodeAt(0)|0; K.u=(h>>>8)%1000/1000; } return f>=M-0.006+0.014*K.u&&f<DAYP.eve+0.002+0.05*K.u; };
 // ---- the town's bell: in the chapel's tower, a cathedral's, else a small one hung out from the notice board ----
@@ -25408,7 +25431,7 @@ function wagPup(m,dt){ const d=m.drv; if(d){ if(d.dead||!d.fsat){ d.seat=null; m
 // and its glow are seen as far as the wagon is (edits194)
 const WLSP=(()=>{ const N=48, g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',LSPR.g.attributes.position); g.setIndex(LSPR.g.index); const a=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4), b=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA',a); g.setAttribute('iB',b); g.instanceCount=0; const M=new THREE.Mesh(g,LSPR.m); M.frustumCulled=false; M.renderOrder=4; M.visible=false; scene.add(M); return {N,g,a,b,M,v:new THREE.Vector3(),L:[]}; })();
 function wagLamps(){ const S=WLSP, U=LMP.U, P=camera.position, e=U.e.value, L=S.L; L.length=0; let n=0; if(running&&renderer.capabilities.isWebGL2&&e<0.24) for(const w of WAG.list){ if(!w.on||w.left||!w.g.visible) continue; const l=WLAN[wgLan(w.m.size,w.bare)], v=S.v.set(l[0],l[1]-FSZ.lantern[1]*WLSZ*0.58,l[2]).applyEuler(w.g.rotation).add(w.g.position), d=v.distanceTo(P), sd=gFr((w.m.id||0)*0.618034), on=lampOn(sd,e); if(on<=0) continue;
-    const put=(y,s,k)=>{ if(n<S.N){ S.a.setXYZW(n,v.x,y,v.z,s); S.b.setXYZW(n++,k,sd,1,1); } }; if(d<60) put(v.y,0.085,1); put(v.y+0.03,1.1,0); if(d<90) L.push([d,v.x,v.y,v.z,8*on*(1-smooth(60,90,d))]); }
+    const put=(y,s,k)=>{ if(n<S.N){ S.a.setXYZW(n,v.x,y,v.z,s); S.b.setXYZW(n++,k,sd,1,1); } }; if(d<60) put(v.y,0.085,1); put(v.y+0.03,1.1,0); if(d<90) L.push([d,v.x,v.y,v.z,3.2*on*(1-smooth(60,90,d))]); }
   if(running&&renderer.capabilities.isWebGL2&&e<0.24) n=handLamps(S,L,P,e,n);   // (edits202)
   S.g.instanceCount=n; S.M.visible=n>0; if(n){ imSend(S.a,n); imSend(S.b,n); }
   if(L.length&&U.n.value.x===0){ L.sort((a,b)=>a[0]-b[0]); for(let i=0;i<6;i++){ const q=L[i], o=U.own.value[i]; if(q) o.set(q[1],q[2],q[3],q[4]); else o.set(0,0,0,0); } U.n.value.x=-1; } }
@@ -29129,9 +29152,9 @@ function render(dt){ rtMark(); introTick(dt);
   // each is a pool with an edge you can see (a short reach and a steep fall-off: the old 24 m wash greyed the whole square)
   for(let i=0;i<fireLights.length;i++){
     const f=fires[i], l=fireLights[i];
-    if(f&&f.torch){ l.position.set(f.x,f.y+0.15,f.z); l.color.set(0xff9a3c); l.distance=11; l.intensity=(1+Math.sin(t*11+i*1.7)*0.12)*LOOK.fire*0.95; }
-    else if(f&&f.hearth){ l.position.set(f.x,f.y+0.8,f.z); l.color.set(0xff9a3c); l.distance=6.5; l.intensity=(1+Math.sin(t*11+i)*0.12)*LOOK.fire*(0.42+0.4*(1-dl)); }
-    else if(f){ const tw=f.type==='tower', PL=f.pile&&!f.powered?PILE.L[Math.max(1,f.pile.lv)]:null, tall=PL?f.pile.y+f.pile.k*Math.max(1,PL.top*0.8+0.45):tw?f.top+0.6:1.2; l.position.set(f.x,f.y+tall,f.z); l.color.set(f.powered==='electric'?0xfff2d6:f.powered==='gas'?0x8fc4ff:0xff9a3c); l.distance=tw?tall+LOOK.fireR+f.tier*3:LOOK.fireR; l.intensity=(1+Math.sin(t*11+i)*(f.powered==='electric'?0:0.12))*LOOK.fire*(0.1+0.9*(1-dl))*(PL?PL.l:1); }
+    if(f&&f.torch){ l.position.set(f.x,f.y+0.15,f.z); l.color.set(0xff9a3c); l.distance=11; l.decay=-0.194; l.intensity=(1+Math.sin(t*11+i*1.7)*0.12)*LOOK.fire*1.03; }
+    else if(f&&f.hearth){ l.position.set(f.x,f.y+0.8,f.z); l.color.set(0xff9a3c); l.distance=6.5; l.decay=2; l.intensity=(1+Math.sin(t*11+i)*0.12)*LOOK.fire*(0.42+0.4*(1-dl)); }
+    else if(f){ const tw=f.type==='tower', PL=f.pile&&!f.powered?PILE.L[Math.max(1,f.pile.lv)]:null, tall=PL?f.pile.y+f.pile.k*Math.max(1,PL.top*0.8+0.45):tw?f.top+0.6:1.2; l.position.set(f.x,f.y+tall,f.z); l.color.set(f.powered==='electric'?0xfff2d6:f.powered==='gas'?0x8fc4ff:0xff9a3c); l.distance=tw?tall+LOOK.fireR+f.tier*3:LOOK.fireR; l.decay=-23.5/(l.distance*l.distance); l.intensity=1.08*(1+Math.sin(t*11+i)*(f.powered==='electric'?0:0.12))*LOOK.fire*(0.1+0.9*(1-dl))*(PL?PL.l:1); }
     else l.intensity=0;
   }
   // under rock (a cave, a tunnel, a deep dig) your lantern lights the way
@@ -31022,7 +31045,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:206,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:207,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -31747,7 +31770,7 @@ function prewarm(){ if(window.__noDraw||!running) return; const t0=performance.n
     renderer.initTexture(FURN.col.value); renderer.initTexture(FURN.nrm.value); renderer.initTexture(ROX.col.value); renderer.initTexture(ROX.nrm.value); furnWarm(true); bedsWarm(); squareWarm(); hallWarm(); guildWarm();
     try{ crowdInit(); }catch(e){ CROWD.on=false; console.error(e); } CROWD.warm=true; armWarm(); handsWarm(true); LSPR.M.visible=true; LSPR.g.instanceCount=Math.max(1,LSPR.n);
     if(pplArrBuild()){ renderer.initTexture(PPLA.tex); pplPicSwap(true); try{ renderer.compile(scene,camera); } finally{ pplPicUnswap(); } }
-    render(0.001); render(0.001); }
+    render(0.001); render(0.001); platesWarm(); }
   catch(e){ console.error(e); }
   LSPR.M.visible=false; LSPR.g.instanceCount=LSPR.n; furnWarm(false); CROWD.warm=false; try{ handsWarm(false); }catch(e){ console.error(e); } for(const o of kinds) scene.remove(o);
   qualStart();   // (edits88) a first visit's drawing size, timed here

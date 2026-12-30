@@ -361,3 +361,7 @@ with mouse events, gigabytes of them while a check keeps the page busy (found 29
   without, from streets, squares, walls and roofs in five towns, in a storm, through windows and open doors, a step and a turn at a time with shadows, from a wall's towers, gateways, the cathedral, a hall, the castle and a home
   whose walls fold away (290 views in all; up to four dots of 230,400 may differ: hairline cracks where two pieces of a wall meet); no dot is called hidden that does not lie behind a wall or a roof that is there; whoever can be seen
   is drawn; what it costs a frame.
+- Names, edges, light by night: `plates.test.mjs` (3 checks: names over shops match the painted plate, standing and walking; nothing cuts one, a plate behind a house is not there), `edges.test.mjs` (4, about 4 minutes: 1,800 m
+  from the world's middle the picture's idea of its own motion is exact; straight edges of a house front against a picture drawn at the canvas's full size, standing and walking; light that drops is seen at once, no ghosts),
+  `lamps.test.mjs` (a wall below the eaves by a lamp dimmer at midnight than at noon and dim four metres on; a great fire's light falls off), `gather.test.mjs` 3 (the two passes are near the one, not the same), `prewarm.test.mjs`
+  (the names' shader made behind the loading card).

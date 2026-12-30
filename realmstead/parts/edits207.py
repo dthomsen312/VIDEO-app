@@ -31,3 +31,4 @@ r(" float b=k>0.9?1.0:mix(1.0,mix(mix(clamp(k+ml*0.004,k,0.35)*mix(0.12,1.0,near
 r("l.distance=11; l.intensity=(1+Math.sin(t*11+i*1.7)*0.12)*LOOK.fire*0.95; }","l.distance=11; l.decay=-0.194; l.intensity=(1+Math.sin(t*11+i*1.7)*0.12)*LOOK.fire*1.03; }")
 r("l.color.set(0xff9a3c); l.distance=6.5;","l.color.set(0xff9a3c); l.distance=6.5; l.decay=2;")
 r("l.distance=tw?tall+LOOK.fireR+f.tier*3:LOOK.fireR; l.intensity=","l.distance=tw?tall+LOOK.fireR+f.tier*3:LOOK.fireR; l.decay=-23.5/(l.distance*l.distance); l.intensity=1.08*")
+r("    render(0.001); render(0.001); }\n","    render(0.001); render(0.001); platesWarm(); }\n")
