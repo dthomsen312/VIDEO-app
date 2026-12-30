@@ -206,7 +206,7 @@ test('at a capital its garrison does not grow and its slain ruler does not retur
     if (king) __blow(king);
     __play(5); const cut = F.garrison;
     __econ(60); const grown = F.garrison;
-    __E('time+=1.5'); __econ(3); __play(30);
+    __E('time+=1.5'); __econ(3); __play(30); __E('typeof turnAll')==='function'&&__E('turnAll')();   // (what the clock's strokes of those hours left to do, done)
     const kingBack = R.mobs.some(m => m.kind === 'king' && m.fac === F.id && !m.dead);
     // meanwhile eight of the garrison march out to the field: they stay out
     F.garrison -= 8; const beforeDie = F.garrison;

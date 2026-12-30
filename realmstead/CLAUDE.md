@@ -24,6 +24,7 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `hill25.js` hillside villages: where a village may stand on a slope, its ground, and the level pads cut for its homes.
 - `fields.js` the land inside a town's walls (worlds since version 27): `hold27` (training ground, stable: with the plan), `land27` (fields, orchards, hay, greens: once the homes stand), `c.l27`, `plot27` (a home's size), `work27`, `drillers27`, `steedStep27`. `long.js` wide homes: `wide27`, `spread27`, `stock27`.
 - `walls.js` a town's walls and gates and the great wall round a realm. `towers.js` its towers: rooms, ladders, decks, flags and cloths, and climbing them. `caves23.js` caves. `dry.js` where water is: under the sea's level only where the land was made low or a way leads from there. `theft.js` home chests, witnesses, guards. `beast.js` animals. `pouch.js` the pouch you drop when you die.
+- `ways.js` people's searches for a way, a little a frame (`navAsk`, `navTake`, `navTick`). `turns.js` what the realms' clock and the day's turn set going, a step a frame (`TURN`, `turnSoon`, `turnAll`): work a stroke of the clock starts goes in there, never all in one frame. `stamps.js` letters and signs of the compass and small map, drawn once.
 - `doors.js` every door: its leaves, how they hang and swing (away from whoever opens them), who opens them, how they hold you, their hours. `hold.js` stones and logs hold you by the shape you see.
 - `tavern.js` a town's tavern of two floors: its plan, bar, stair and rooms; how everyone sits; the keeper; a room for the night. `inns.js` the inns along the roads: such a tavern with its stable, yard and people.
 - `climb.js` your place in the world: points, seven steps, how people greet you. `shops.js` shops you buy, stock and grow.
@@ -80,7 +81,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   three at a time and the timing-sensitive ones alone after them, one line a file, logs in a folder (`--logs`). One file:
   `URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 tests/play/war.test.mjs`.
 - Timing-sensitive (they measure frames or job slices: run alone, with nothing else on the machine, no agents running):
-  deadline, smooth, hitches, walljob, firstframes, beasts, appear, pupmake, townfolk, peoplegeo, startlevel, quality,
+  longframes, deadline, smooth, hitches, walljob, firstframes, beasts, appear, pupmake, townfolk, peoplegeo, startlevel, quality,
   daily, walk, forestlay, mtnlay, roadlay, regions, garbage, townwork, dots; partly landobjs, farland, folk and online motion.
 - Which to run for a change (then whatever else the change touches):
   - war, guards, troops, conquest, raids, sieges: war, rung, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,

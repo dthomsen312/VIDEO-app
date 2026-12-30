@@ -75,7 +75,8 @@ test('an archer of an army cut down in sight takes one from its archers; a man o
   const r = await page.evaluate(() => {
     const R = realmstead, P = R.player, { A, B, tA, tB } = __AB, s = __spot(30);
     const a = __army(A, tA, tB, 20, 6, s.x, s.z);
-    for (let i = 0; i < 40 && a.vis.length < 8; i++) __play(5);
+    const one = f => a.vis.some(m => !m.archer === f && !m.dead && !m.elite);   // (who of an army is shown first is chance: until one of each is)
+    for (let i = 0; i < 80 && !(a.vis.length >= 8 && one(false) && one(true)); i++) __play(5);
     const archer = a.vis.find(m => m.archer && !m.dead && !m.elite), foot = a.vis.find(m => !m.archer && !m.dead && !m.elite);
     if (!archer || !foot) return { shown: a.vis.length };
     const n0 = a.n, arch0 = a.arch;
