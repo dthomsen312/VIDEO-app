@@ -13955,6 +13955,7 @@ function ctrAI(m,dt){ const K=m.kp, S=m.ks, dx=K.x-m.x, dz=K.z-m.z, off=Math.hyp
   m.tact=S.b||clip?0:near?S.w<2.4?1:0:[0,0,2,0,1][Math.floor(simT/9+m.roll*7)%5]; }
 // what you buy is reached over to you
 function ctrServe(){ let b=null, bd=4; for(const c of CITIES) if(c.spawned) for(const m of c.folk) if(m.kp&&!m.dead){ const d=Math.hypot(m.x-player.x,m.z-player.z); if(d<bd){ bd=d; b=m; } }
+  knTrade(b);
   if(b){ const C=PEOPLE.clips.Interact; b.kact={c:'Interact',t:simT+(C?C.duration:1.2)}; b.ks.b=false; b.ks.t=Math.max(b.ks.t,7); } }
 // ---- two who meet ----
 // (whoever still has a bow to make to you today makes that first)
@@ -15335,7 +15336,7 @@ function pplPick(dt){
   pplT-=dt; if(pplT>0||!PEOPLE.bodies.peasant_m&&!pplInit()) return; pplT=0.4;
   if(!PEOPLE.bodies.peasant_m) return;
   const cx=camera.position.x, cz=camera.position.z, near=[];
-  for(const m of mobs){ if(!pplFolk(m)) continue; const d=Math.hypot(m.x-cx,m.z-cz); if(d<(CROWD.ok&&CROWD.on?CROWD.near:PPL_NEAR)) near.push([d,m]); }
+  for(const m of mobs){ if(!pplFolk(m)) continue; const d=Math.hypot(m.x-cx,m.z-cz); if(d<(CROWD.ok&&CROWD.on?CROWD.near:PPL_NEAR)) near.push([d-knPull(m,d),m]); }
   near.sort((a,b)=>a[0]-b[0]); const want=new Set(near.slice(0,PPL_MAX).map(e=>e[1]));
   for(const F of PPL_POOL) if(F.m&&(!want.has(F.m)||!mobs.includes(F.m))) pplTake(F);
   for(const m of want){ if(m.ppl) continue; const key=(m.rig.pl||pplAdopt(m)).key; if(!PEOPLE.bodies[key]) continue;
@@ -15365,7 +15366,7 @@ function pplFollow(m,dt){ const F=m.ppl, R=m.rig; if(F.show!==undefined){ const 
   // within six metres a townsperson turns their head after you, up to 60 degrees, easing in and out; not while
   // fighting or at work
   const M=F.model, dx=player.x-m.x, dz=player.z-m.z, d=Math.hypot(dx,dz);
-  let want=0; if(player.alive&&d<6&&d>0.6&&!m.enemy&&!(m.atk>0)&&!F.work){ let a=Math.atan2(dx,dz)-F.g.rotation.y; a=Math.atan2(Math.sin(a),Math.cos(a)); if(Math.abs(a)<2.3) want=clamp(a,-1.05,1.05); }
+  let want=0; if(player.alive&&d<6&&d>0.6&&!m.enemy&&!(m.atk>0)&&!F.work&&knEye(m,d)){ let a=Math.atan2(dx,dz)-F.g.rotation.y; a=Math.atan2(Math.sin(a),Math.cos(a)); if(Math.abs(a)<2.3) want=clamp(a,-1.05,1.05); }
   M.look=lerp(M.look||0,want,Math.min(1,dt*3.5));
   if(Math.abs(M.look)>0.01){ const H=F.head, P=H.parent; P.updateWorldMatrix(true,false); P.getWorldQuaternion(_pplQ1); _pplQ2.setFromAxisAngle(_pplUp,M.look); H.quaternion.premultiply(_pplQ1.clone().invert().multiply(_pplQ2).multiply(_pplQ1)); }
   if(m.greet) greetBend(m,F); }
@@ -16775,7 +16776,7 @@ function stealFrom(stn){
   const W=watchers(); if(W.length&&F) crime23(F,c,W); else { renown(3); feed(null,0,'Unseen',EYE23.shut); } }
 // somebody saw (edits178: what comes of it is the realm's record of you, which the host keeps: lawSeen, lawDone)
 function crime23(F,c,W){
-  if(F.outlaw||F.fallen) return; HEAT.fac=F.id; HEAT.c=c; W.sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));
+  if(F.outlaw||F.fallen) return; for(const m of W) knGive(m,-2); HEAT.fac=F.id; HEAT.c=c; W.sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));
   if(net.active&&!net.isHost){ LAW.wit=W.slice(0,6); net.req({op:'seen',f2:F.id}); return; }
   lawDone(lawSeen(F,MY_ID),F,c,W); }
 function hunt23(g){
@@ -17192,7 +17193,7 @@ function spawnAnimal(kind,x,z,extra){
 }
 function killMob(m,byPlayer){
   if(m.kind==='dragon'&&!m.dead){ if(player.riding===m) dismountDragon(true); if(m.wild&&byPlayer===true){ give('meat',12); give('gold',6); note('The wild dragon falls. Its hoard glitters in the nest.','#d8ae57',true); } else if(m.tamed) noteTo(m.owner||MY_ID,dragonLabel(m)+' has died.','#d0614f',true); }
-  if(m.dead) return; if(m.kp) KPR.gone.set(m.kp.k,time+3);   // (their counter stands empty for three days)
+  if(m.dead) return; if(byPlayer===true&&m.kind==='citizen') knDead(m); if(m.kp) KPR.gone.set(m.kp.k,time+3);   // (their counter stands empty for three days)
   workerFell(m); defenderFell(m); moraleBlow(m); herdFell(m); horseFell(m); if(byPlayer===true) jobKill(m);
   if(m.kind==='caravan') wagRob(m); else beastDie(m); m.dead=true; m.killed=true; scene.remove(m.rig.g);
   burst(m.x,m.y+1,m.z,m.fac&&facById[m.fac]?facById[m.fac].color:'#8a2a2a',14);
@@ -19695,6 +19696,7 @@ function sfx(name,v){
     // (v175, the backlog's sound part 3) a door's creak, a horse's whinny, a wolf's howl, a stallholder's call
     case 'creak': sFilt('sawtooth',92*r,150*r,0.55,0.05*v,'bandpass',640,5,0,[23,16]); break;
     case 'shout': { const f=(Math.random()<0.6?168:236)*r; for(const [a,b,t,d,k] of [[0.9,1.55,0,0.12,1],[1.55,0.92,0.11,0.36,1]]){ sFilt('sawtooth',f*a,f*b,d,0.055*v*k,'bandpass',640,2.4,t,[7,5]); sFilt('sawtooth',f*a,f*b,d,0.034*v*k,'bandpass',1850,4.5,t,[7,5]); } sNoise('bandpass',1500*r,0.07,0.03*v,0.9); break; }   // (edits178) a voice raised: "Hey!"
+    case 'hail': { const f=KNW.v; for(const [a,b,t,d] of [[1,1.07,0,0.16],[1.28,1.1,0.18,0.32]]){ sFilt('sawtooth',f*a,f*b,d,0.036*v,'bandpass',540,2.2,t,[5,3]); sFilt('sawtooth',f*a,f*b,d,0.017*v,'bandpass',1450,4,t,[5,3]); } break; }   // (edits209) a call to a friend across the street
     case 'whinny': sFilt('sawtooth',1150*r,720*r,0.72,0.032*v,'bandpass',1500,1.4,0,[15,70]); sFilt('sawtooth',720*r,420*r,0.4,0.024*v,'bandpass',900,1.2,0.64,[11,30]); sNoise('lowpass',500,0.2,0.04*v,1,0.95); break;
     case 'howl': sFilt('triangle',330*r,560*r,1.05,0.06*v,'lowpass',1500,0.7,0,[5,6]); sFilt('triangle',560*r,420*r,1.5,0.06*v,'lowpass',1300,0.7,1.0,[5,10]); break;
     case 'call': { const f=(Math.random()<0.5?190:250)*r; sFilt('sawtooth',f,f*1.18,0.26,0.02*v,'bandpass',1000,2.4,0,[6,8]); sFilt('sawtooth',f*1.18,f*0.9,0.42,0.018*v,'bandpass',820,2.4,0.28,[6,8]); break; }
@@ -19809,6 +19811,7 @@ function hurtMob(m,dmg,byPlayer){
   if(m.kind==="king") dmg*=byPlayer===true&&curTool()==="sword"?0.6:0.4;
   if(m.elite) dmg*=0.75;
   if(m.dead) return;
+  if(byPlayer===true&&dmg>0&&m.kind==='citizen') knGive(m,-4);
   if(byPlayer===false&&dmg>0&&m.kind==='villager'&&m.exposed===true&&!m.threat&&!lossCool(m.fac)) dmg=Math.max(dmg,m.hp);
   if(m.kind==='caravan'){ if(m.arm) dmg*=m.arm; wagHit(m); }
   m.hp-=dmg; m.hurt=0.2;
@@ -22037,7 +22040,7 @@ function takeJob(c,j){
   c.jobs=c.jobs.filter(o=>o!==j); S.jobs.push(j); tally('jobtake'); floatText(j.icon+' '+j.title); renderJobChip(); renderTown();
 }
 function payJob(j,why){
-  const S=jobsState(); S.jobs=S.jobs.filter(o=>o!==j); tally('jobdone'); findDeed(j.kind); renown(25); give('coins',j.reward); addXp(j.kind==='deliver'||j.kind==='gather'||j.kind==='envoy'||j.kind==='race'?'athletics':'combat',4); { const r=JR(j); if(r.prop){ scene.remove(r.prop); r.prop=null; } }
+  const S=jobsState(); S.jobs=S.jobs.filter(o=>o!==j); tally('jobdone'); findDeed(j.kind); renown(25); give('coins',j.reward); knSaw(); addXp(j.kind==='deliver'||j.kind==='gather'||j.kind==='envoy'||j.kind==='race'?'athletics':'combat',4); { const r=JR(j); if(r.prop){ scene.remove(r.prop); r.prop=null; } }
   const c=CITIES[j.city], F=c&&facById[c.builtFac]; if(F&&player.fac===F.id) gainStanding(F,6);
   note('✓ '+j.icon+' '+(why||j.title)+' · +'+j.reward+' 🪙','#d8ae57',true); renderRes(); renderJobChip();
 }
@@ -22050,10 +22053,11 @@ function workTick(dt){
   // a shift of work: stay at it and get paid
   if(player.shift){ const sh=player.shift; sh.t-=dt; if((sh.sw-=dt)<=0){ sh.sw=0.8; player.swing=1; }
     if(Math.hypot(player.x-sh.x,player.z-sh.z)>3){ player.shift=null; floatText('You left the work'); }
-    else if(sh.t<=0){ player.shift=null; give('coins',sh.pay); addXp(sh.sk,2); floatText('Shift done · +'+sh.pay+' 🪙'); renderRes(); } }
+    else if(sh.t<=0){ player.shift=null; give('coins',sh.pay); addXp(sh.sk,2); floatText('Shift done · +'+sh.pay+' 🪙'); renderRes(); knSaw(); } }
   raceTick(); lostTick(dt); cartTick(dt); for(const j of S.jobs.slice()) if(j.kind==="joust"&&player.alive) joustTick(j,dt);
   if(jobT<0.5) return; jobT=0; if(!$('town').hidden) renderTown();   // (edits181)
-  for(const c of CITIES) if((!c.townMesh||c._sqh!==c.cols)&&Math.abs(c.x-player.x)+Math.abs(c.z-player.z)<c.R+260) buildTownProps(c);
+  let sq=null; for(const c of CITIES){ if(c.townMesh&&c._sqh===c.cols) continue; const d=Math.abs(c.x-player.x)+Math.abs(c.z-player.z); if(d<c.R+40) buildTownProps(c); else if(d<c.R+260&&!sq) sq=c; }
+  if(sq){ if(!sq.townSpots) townSpots(sq); else if(sq._sqh!==sq.cols) squareHold(sq); else buildTownProps(sq); }
   // towns you have been to (the coaches and the market's price list remember them)
   const here=cityOf(player.x,player.z,0); if(here){ const i=cityIdx(here); if(!S.visited.includes(i)){ S.visited.push(i); if(S.visited.length>1) floatText('🗺 '+cityName(here)+' added to your travels'); } }
   for(const j of [...S.jobs]){
@@ -26680,6 +26684,7 @@ function getActions(){
     if(k) acts.push({key:k,label:'⚔ Attack',ok:true,run:()=>wrDo({act:'go',to:sa.target})}); }
   tyActs(acts);   // (edits185)
   AIM.th='bed'; bedActs(acts);   // (edits178)
+  knActs(acts);
   return acts;
 }
 function recruit(n,arch,cost){
@@ -27483,7 +27488,7 @@ function updateHUD(dt){
       let name='',hp=null;
       if(t.kind==='avatar'){ const a=t.obj, F=facById[a.fac]; name=nameOf(a.uid)+(F?' of '+F.name:'')+' · at war with you'; hp=a.hp/100; }
       else if(t.kind==='mob'&&t.obj.kind==='caravan'){ const m=t.obj, F=facById[m.fac]; name='Caravan'+(F?' of '+F.name:'')+' · '+(m.find?FINDS[m.find].n+' · ':'')+cargoText(m.cargo)+(F&&player.fac&&atWar(player.fac,m.fac)?' · enemy goods':''); hp=m.hp/m.maxHp; }
-      else if(t.kind==='mob'){ const m=t.obj; name=m.kind==='soldier'?facById[m.fac].name+' soldier'+(m.swayed?' · loyal to you':hostileToPlayer(m.fac,m)?' · hostile':''):m.kind==='villager'?'Villager of '+facById[m.fac].name:m.kind==='citizen'?JOB_NAME[m.job]+' of '+(m.job==='keeper'&&m.city&&m.city.inn?m.city.name:facById[m.fac].name):m.kind==='king'?'Ruler of '+facById[m.fac].name+(m.act&&KING_ACT[m.act]?' · '+KING_ACT[m.act]:''):FAUNA[m.kind]?(m.kind==='horse'&&m.tamed&&m.hr?horseName(m):animalName(m))+(beast(m)?' · dangerous':m.farmed?' · livestock':''):m.kind[0].toUpperCase()+m.kind.slice(1); hp=m.hp/m.maxHp; }
+      else if(t.kind==='mob'){ const m=t.obj; name=m.kind==='soldier'?facById[m.fac].name+' soldier'+(m.swayed?' · loyal to you':hostileToPlayer(m.fac,m)?' · hostile':''):m.kind==='villager'?'Villager of '+facById[m.fac].name:m.kind==='citizen'?knLabel(m)||JOB_NAME[m.job]+' of '+(m.job==='keeper'&&m.city&&m.city.inn?m.city.name:facById[m.fac].name):m.kind==='king'?'Ruler of '+facById[m.fac].name+(m.act&&KING_ACT[m.act]?' · '+KING_ACT[m.act]:''):FAUNA[m.kind]?(m.kind==='horse'&&m.tamed&&m.hr?horseName(m):animalName(m))+(beast(m)?' · dangerous':m.farmed?' · livestock':''):m.kind[0].toUpperCase()+m.kind.slice(1); hp=m.hp/m.maxHp; }
       else if(t.kind==='struct'){ const s=t.obj; name=s.type==='tower'?TIERS[s.tier].name+' of '+facById[s.fac].name:s.type==='cave'?'Cave'+(s.rich<1?' · worked out for now':curTool()==='pickaxe'?' · silver and gold within':' · needs a pickaxe'):STRUCT[s.type].name+(s.fac&&s.fac!==player.fac&&facById[s.fac]?' of '+facById[s.fac].name:'')+(WORK_IDS.has(s.type)?' · '+(s.workers||[]).length+' workers'+(s.status?' · '+s.status:''):''); hp=s.type==='cave'?null:s.hp/s.maxHp; }
       else { const ob=t.obj; name=OBJ[ob.t].name; if((ob.t===IRON||ob.t===BOULDER||ob.t===COAL)&&curTool()!=='pickaxe') name+=' · needs a pickaxe'; hp=ob.hp/OBJ[ob.t].hp; }
       tg.innerHTML=esc(name)+(hp!==null&&hp<1?'<span class="hp"><i style="width:'+(hp*100).toFixed(0)+'%"></i></span>':'');
@@ -28897,7 +28902,7 @@ function update(dt){
       else m.lodT=0;
     }
     m.hurt-=mdt; m.swing=Math.max(0,(m.swing||0)-mdt/0.32);
-    if(m.greet&&greetHold(m)) ; else if(m.kind==='soldier'||m.kind==='king') soldierAI(m,mdt); else if(m.kind==='villager') villagerAI(m,mdt); else if(m.kind==='citizen') citizenAI(m,mdt); else if(m.kind==='caravan') caravanAI(m,mdt); else if(m.kind==='dragon'){ dragonAI(m,dt); continue; } else animalAI(m,mdt);
+    if(m.greet&&greetHold(m,mdt)) ; else if(m.wb&&knWalk(m,mdt)) ; else if(m.kind==='soldier'||m.kind==='king') soldierAI(m,mdt); else if(m.kind==='villager') villagerAI(m,mdt); else if(m.kind==='citizen') citizenAI(m,mdt); else if(m.kind==='caravan') caravanAI(m,mdt); else if(m.kind==='dragon'){ dragonAI(m,dt); continue; } else animalAI(m,mdt);
     m.y=mobY(m);
   }
   navTick();   // (edits208)
@@ -29236,7 +29241,8 @@ function render(dt){ rtMark(); introTick(dt);
     player.faceS=angLerp(player.faceS===undefined?want:player.faceS,want,dt*12); R.g.rotation.y=player.faceS;
     R.lean=true; R.air=!player.grounded&&!player.swimming&&!player.gliding&&!player.riding&&!player.sit&&!player.climbing; R.jumped=!!player.jumped; R.vy=player.vy; if(!R.onLand) R.onLand=h=>{ if(h>4) sfx('thud',clamp(h/14,0.35,1)); if(h>6) burst(player.x,player.y+0.08,player.z,'#b7a98a',h>13?12:5); if(h>13) nudge(Math.min(0.12,h*0.006)); };
     { const S=player.onLad&&player.onLad.k?player.onLad:null; R.climbV=S?Math.hypot(player.vx,player.vz)*S.sl:undefined; R.climbLean=S?S.ln:undefined; if(player.rung&&player.climbing){ R.climbV=player.rung.v; R.climbLean=player.rung.L.ln; } }   // (edits124, edits164)
-    animRig(R,player.walk,player.moving&&(player.grounded||player.swimming||!!R.air),player.swing,player.climbing,dt,player.swimming,(keys.ShiftLeft||keys.ShiftRight)&&player.moving);
+    if(R.model&&R.model.bent) greetRise(R.model);
+    animRig(R,player.walk,player.moving&&(player.grounded||player.swimming||!!R.air),player.swing,player.climbing,dt,player.swimming,(keys.ShiftLeft||keys.ShiftRight)&&player.moving); knMine(R);
     const tool=curTool(); for(const k in player.tools) player.tools[k].visible=k===tool&&!player.build&&!player.swimming;
     armTools(player.tools,R);
     if(player.tools.pickaxe){ const pg=(inv.pickaxe||0)>=2?RG.ipick:RG.pickaxe; if(player.tools.pickaxe.geometry!==pg) player.tools.pickaxe.geometry=pg; }
@@ -29633,8 +29639,9 @@ function handsTick(dt){ const H=HANDS, P=player; dt=Math.min(dt||0.016,0.05);
   if(H.warm){ H.k=1; }
   const name=H.name==='ipick'?'pickaxe':H.name||'hand', rest=H.rest[name];
   // a blow begins
+  if(P.hi>0&&!H.hiT&&!busy){ H.t=0; H.kind='hi'; H.left=true; } H.hiT=P.hi>0;
   if(P.swing>H.sw+0.05&&!busy){ const shot=R&&R.shotClip; H.t=0; H.kind=shot?'open':name==='sword'?(H.n++%2?'back':'sword'):name==='hand'?(P.hitK==='obj'?'grab':'fist'):name; if(H.kind==='fist'||H.kind==='grab') H.n++; H.left=H.kind==='open'||(H.kind==='fist'&&H.n%2===0); } H.sw=P.swing; if(H.t>=0) H.t+=dt;
-  const K=H.kind==='open'?H.reach||(H.reach=HAND_OPEN.map(a=>a.length>1?Object.assign(handAt(a,1),{t:a[0]}):{t:a[0]})):H.blow[H.kind], on=H.t>=0&&K&&H.t<K[K.length-1].t; if(H.t>=0&&!on) H.t=-1;
+  const K=H.kind==='hi'?H.wave||(H.wave=HAND_HI.map(a=>a.length>1?Object.assign(handAt(a,1),{t:a[0]}):{t:a[0]})):H.kind==='open'?H.reach||(H.reach=HAND_OPEN.map(a=>a.length>1?Object.assign(handAt(a,1),{t:a[0]}):{t:a[0]})):H.blow[H.kind], on=H.t>=0&&K&&H.t<K[K.length-1].t; if(H.t>=0&&!on) H.t=-1;
   // how you go: a step to a side and back, lower and quicker the faster; the lag of a hand behind a turning head; the give on landing
   const mv=Math.hypot(P.x-H.px,P.z-H.pz), v=mv<3?mv/dt:0; H.px=P.x; H.pz=P.z; H.sp+=(Math.min(v,12)-H.sp)*Math.min(1,dt*9); const go=P.grounded!==false&&H.sp>0.4, quick=go&&(keys.ShiftLeft||keys.ShiftRight)&&P.moving; if(go&&mv<3) H.ph+=mv*Math.PI/(quick?1.45:1.05);
   H.amp+=((go?Math.min(1.25,0.35+H.sp/6):0)-H.amp)*Math.min(1,dt*8); H.run+=((quick&&!on?1:0)-H.run)*Math.min(1,dt*(on?18:7));
@@ -29649,7 +29656,7 @@ function handsTick(dt){ const H=HANDS, P=player; dt=Math.min(dt||0.016,0.05);
   A.on=!!H.name||(mine||A.p.y>-0.55); const y0=A.p.y; if(hid>0&&H.name) A.p.y-=hid*0.45; A.open=H.kind==='grab'&&on?0.75*(1-smooth(0.08,0.2,H.t)):0; A.grip=!!H.name; if(A.on) handReach(A); A.mesh.visible=A.on; A.p.y=y0;
   const two=HAND_TWO[name], z=_haV[6];
   if(two){ z.set(0,0,1).applyQuaternion(A.q); L.p.copy(A.p).addScaledVector(z,two[0]/H.SC); L.p.y-=hid*0.45; handTurn([z.x,z.y,z.z],[two[1],two[2],two[3]],L.q); L.on=true; L.open=0; L.grip=true; }
-  else if(on&&H.left){ L.grip=false; if(H.kind==='open'){ const o=H.lo||(H.lo={p:new THREE.Vector3(0.24,-0.62,0.26),q:handTurn([-0.9,0.35,0.2],[0,0.2,-1],new THREE.Quaternion())}); handKey(K,H.t,o,L.p,L.q); L.open=0.7*(1-smooth(0.1,0.24,H.t)); } else { handKey(K,H.t,r0,L.p,L.q); L.p.x*=-1; L.q.set(L.q.x,-L.q.y,-L.q.z,L.q.w); L.open=0; } L.on=true; }
+  else if(on&&H.left){ L.grip=false; if(H.kind==='open'||H.kind==='hi'){ const o=H.lo||(H.lo={p:new THREE.Vector3(0.24,-0.62,0.26),q:handTurn([-0.9,0.35,0.2],[0,0.2,-1],new THREE.Quaternion())}); handKey(K,H.t,o,L.p,L.q); L.open=H.kind==='hi'?1:0.7*(1-smooth(0.1,0.24,H.t)); } else { handKey(K,H.t,r0,L.p,L.q); L.p.x*=-1; L.q.set(L.q.x,-L.q.y,-L.q.z,L.q.w); L.open=0; } L.on=true; }
   else L.on=false; if(L.on) handReach(L); L.mesh.visible=L.on;
   H.g.position.copy(camera.position); H.g.quaternion.copy(camera.quaternion).multiply(HAND_TURN); H.g.visible=A.on||L.on; if(H.warm){ H.g.visible=true; for(const m of H.meshes) m.visible=true; }
   // how far they went on the screen since the last picture, for its gathering; in a blow each picture stands for itself
@@ -31140,7 +31147,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:208,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:209,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -31236,17 +31243,18 @@ function wonFire(old,fid,t){ if(old&&fid&&old!==fid&&fid===player.fac&&(ownsReal
 // you, or after you for a theft
 const GRK={nod:{T:1.1,s:0.05,n:0.5},dip:{T:1.6,s:0.22,n:0.5,stop:1},bow:{T:2.3,s:0.95,n:0.2,stop:1},deep:{T:3,s:1.5,n:0.25,stop:1},eye:{T:2.2,s:0,n:0,stop:1}};
 const GR_BY=['','','nod','nod','dip','bow','deep'], GR_SAY=['','','','Good day.','An honour.','Your grace.','Your majesty.'], GREET={t:0,say:-1e9,eye:-1e9,L:[]};
-const GR_BONE=['spine_01','spine_02','spine_03','neck_01','Head','upperarm_l','upperarm_r'], _grA=new THREE.Vector3(), _grQ=new THREE.Quaternion();
+const GR_BONE=['spine_01','spine_02','spine_03','neck_01','Head','upperarm_l','upperarm_r','lowerarm_l','lowerarm_r'], _grA=new THREE.Vector3(), _grQ=new THREE.Quaternion();
 function greetKind(m){
   const i=myStep().i, own=m.fac===player.fac&&ownsRealm(), k=own?Math.max(i,4):i, guard=m.kind==='soldier'||m.job==='guard';
   if(m.kind==='king') return k>=5?'nod':'';
   if(guard) return k>=4?'dip':k>=2?'nod':i===0&&time-GREET.eye>0.07?'eye':'';
   return GR_BY[k]; }
 function greetTick(dt){
+  knTick(dt);
   for(let i=GREET.L.length-1;i>=0;i--){ const m=GREET.L[i], g=m.greet; if(g&&!m.dead){ g.t+=dt; if(g.t<g.T) continue; m.greet=null; } GREET.L.splice(i,1); }
   GREET.t-=dt; if(GREET.t>0||!player.alive||INTRO.on) return; GREET.t=0.2;
-  const day=Math.floor(time), near=[];
-  for(const m of mobs){ if(!m.ppl||m.greetD===day||m.greet) continue; const d=Math.hypot(m.x-player.x,m.z-player.z); if(d<5.5) near.push([d,m]); }
+  const day=knToday(), near=[]; if(knNext(day)) return;
+  for(const m of mobs){ if(!m.ppl||m.greetD===day||m.greet||m.wb) continue; const d=Math.hypot(m.x-player.x,m.z-player.z); if(d<5.5) near.push([d,m]); }
   near.sort((a,b)=>a[0]-b[0]);
   for(const [,m] of near){
     if(m.job==='child'||m.working||m.pose||m.enemy||m.threat||m.armed||m.swing>0||m.role==='army'||m.pup&&m.moving||bandOf(m.fac)===0||hostileToPlayer(m.fac,m)||!sees23(m)) continue;
@@ -31258,18 +31266,124 @@ function greetTick(dt){
     else if(GR_SAY[i]&&now-GREET.say>7000&&!SAY23.length){ GREET.say=now; say23(m,GR_SAY[i]); }
     return; } }
 // they stand still for it and turn to you, unless something else comes up
-function greetHold(m){
+function greetHold(m,dt){
   if(m.enemy||m.threat||m.hurt>0){ m.greet=null; return false; }
-  if(!GRK[m.greet.k].stop) return false;
+  if(!GRK[m.greet.k].stop) return false; if(m.greet.k==='shun') return knShun(m,dt); if(m.greet.k==='meet') return knMeet(m,dt);
   m.moving=false; m.speedNow=0; m.face=Math.atan2(player.x-m.x,player.z-m.z); return true; }
 // the back, neck and head bent forward over the hips, each a share, after the figure's own motion has been laid on; the
 // arms hang from the shoulders as it goes down (one with a tool in its hand less, or the tool would go into the ground)
 function greetBend(m,F){
-  const g=m.greet, K=GRK[g.k], M=F.model, u=Math.min(1,g.t/g.T), e=u<0.4?smooth(0.08,0.4,u):1-smooth(0.68,1,u); if(e<0.002||!K.n) return;
-  const r=F.g.rotation.y; _grA.set(Math.cos(r),0,-Math.sin(r)); if(!M.bq) M.bq=GR_BONE.map(()=>new THREE.Quaternion());
-  GR_BONE.forEach((n,i)=>{ const b=M.bones[M.B.idx[n]]; M.bq[i].copy(b.quaternion); b.parent.getWorldQuaternion(_pplQ1); _pplQ2.setFromAxisAngle(_grA,e*(i<3?K.s/3:i<5?K.n/2:-K.s*(i===6&&m.toolMesh?0.4:0.85))); b.quaternion.premultiply(_grQ.copy(_pplQ1).invert().multiply(_pplQ2).multiply(_pplQ1)); });
-  M.bent=1; }
-function greetRise(M){ M.bent=0; GR_BONE.forEach((n,i)=>M.bones[M.B.idx[n]].quaternion.copy(M.bq[i])); }
+  const g=m.greet, K=GRK[g.k], M=F.model, u=Math.min(1,g.t/g.T), e=u<0.4?smooth(0.08,0.4,u):1-smooth(0.68,1,u); if((e<0.002||!K.n)&&!K.arm) return;
+  const r=F.g.rotation.y; _grA.set(Math.cos(r),0,-Math.sin(r)); knKeep(M);
+  GR_BONE.forEach((n,i)=>{ if(i>6) return; const b=M.bones[M.B.idx[n]]; b.parent.getWorldQuaternion(_pplQ1); _pplQ2.setFromAxisAngle(_grA,e*(i<3?K.s/3:i<5?K.n/2:-K.s*(i===6&&m.toolMesh?0.4:0.85))); b.quaternion.premultiply(_grQ.copy(_pplQ1).invert().multiply(_pplQ2).multiply(_pplQ1)); });
+  if(K.arm) knArm(M,r,g.a,knUp(g.t,g.T),g.t); }
+function greetRise(M){ M.bent=0; if(M.fs){ knFing(M.B,M.fs).forEach((f,i)=>M.bones[f[0]].quaternion.copy(M.fq[i])); M.fs=''; } GR_BONE.forEach((n,i)=>M.bones[M.B.idx[n]].quaternion.copy(M.bq[i])); }
+
+// ---- people who know you by face (edits209) ----
+// (the owner, 27 December: "A vibrant and almost real sense of community"; docs/community.md, slice 6) Whoever you bought from, worked before,
+// struck or robbed took you for a stranger a minute later, and everybody within six metres stared at you without end. Now each of a town's people
+// keeps how they think of you, whatever your step in the world: a warmth, nothing (0) at first. What you do with them adds to it, each thing once a
+// day (KN_ADD: how much, its bit), 2.5 a day at most; what they saw you do takes from it; the rest of their home gets half. Every day you play it
+// moves a tenth of the way to three fifths of its best, so a friend never becomes a stranger again and a grudge heals. By it they turn a shoulder
+// (below 0) or keep out of your way (below -2), glance at you and look away (under 1), hold your eyes (1), nod across the street (2.5), raise a hand
+// and call (4), stop and come two steps toward you (6), and once a day walk a little way beside you (8). Your step sets the bow, as before: a rich
+// stranger is bowed to and not waved at, a poor friend waved at and not bowed to. Kept with you, pth().fk[key] = [warmth, its best, the day it last
+// grew, what for on that day, how much on that day]; townspeople are each page's own, so nothing of it is sent.
+const KNW={q:[],ans:null,v:200,sp:0,px:NaN,pz:0,fx:0,fz:1,
+  F:'Maud Alys Edith Joan Agnes Cecily Isolde Hilda Marion Beatrix Emma Avice Rohese Sybil Mabel Elspeth Linnet Wynn Tilda Greta Ada Merewen Oda Lettice Juliana Katrin Margery Rosamund Eleanor Hawise Thea Nell Bridget Aldith Golda Ingrid Freya Ysolt Petronel Idony Clarice Amice Dove Sunniva Ellyn Bertha Gisela Winifred'.split(' '),
+  M:'Hob Wat Giles Osric Edmund Ralf Hugh Walter Piers Alden Cedric Godwin Harold Tobin Bram Leofric Ivo Martin Odo Perrin Roderick Simon Tam Ulric Wilkin Aldous Colin Drogo Everard Fulk Gareth Hamond Jory Kenric Lambert Miles Nicol Oswin Radulf Stephen Thurstan Wymond Barnaby Conrad Dunstan Eadric Gilbert Warin'.split(' ')};
+const KN_ADD={trade:[0.5,1],work:[1,2],hi:[0.2,16]}, KN_MET=32, KN_WALKED=64, KN_HI=1.15;
+Object.assign(GRK,{hail:{T:1.9,s:0,n:0.12,arm:1},meet:{T:2.8,s:0,n:0.12,arm:1,stop:1},shun:{T:5,s:0,n:0,stop:1}});
+const knR=v=>Math.round(v*1000)/1000;
+// who they are, the same on every visit: a trader by the counter, a tavern's keeper by the town, a townsperson by their own dice (the watch, those at drill and travellers: nobody you come to know)
+function knKey(m){ if(m.kk!==undefined) return m.kk; if(m.kind!=='citizen'||m.job==='guard'||m.st27||m.nw) return null; if(m.kp) return m.kk='k'+m.kp.k;
+  if(m.job==='keeper') return m.kk='t'+Math.round(m.city.x)+','+Math.round(m.city.z); const q=m.nm; return q&&q.i<600?m.kk=knFolk(q):null; }
+const knFolk=q=>'n'+(q.s>>>0).toString(36), knOf=k=>{ const F=k&&pth().fk, f=F&&F[k]; return Array.isArray(f)?f:null; }, knWarm=m=>{ const f=knOf(knKey(m)); return f?f[0]:0; };
+// the others of their home, as the town is now (it grows, and some move)
+function knKin(m){ const c=m.city, me=knKey(m); if(!me||!c||c.inn) return []; const N=dayNames(c).L, q=m.nm&&N.find(o=>o.s===m.nm.s)||m.nm, h=m.kp?m.kp.h:q&&q.home; if(!h) return []; const at=o=>o&&(o===h||o.x===h.x&&o.z===h.z), L=N.filter(o=>at(o.home)).map(knFolk); for(const K of ctrSpots(c)) if(at(K.h)) L.push('k'+K.k); return L.filter(k=>k!==me); }
+// a new day you play. There is room for three hundred: the faintest and oldest are forgotten first, never one who was once a friend
+function knDay(){ const F=pth().fk; if(!F) return; for(const k in F){ const f=F[k]; f[0]=knR(f[0]+(0.6*f[1]-f[0])*0.1); if(Math.abs(f[0])<0.02&&f[1]<0.3) delete F[k]; } knRoom(F,300); }
+function knRoom(F,n){ const K=Object.keys(F); if(K.length>n) K.filter(k=>F[k][1]<5).sort((a,b)=>Math.abs(F[a][0])-Math.abs(F[b][0])||F[a][2]-F[b][2]).slice(0,K.length-n).forEach(k=>{ delete F[k]; }); }
+function knToday(){ const p=pth(), d=Math.floor(time); if(p.fkd!==d){ if(p.fkd!==undefined) knDay(); p.fkd=d; } return d; }
+function knRec(k){ const p=pth(), d=knToday(), F=p.fk||(p.fk={}); let f=F[k]; if(!Array.isArray(f)){ knRoom(F,299); f=F[k]=[0,0,0,0,0]; } if(f[2]!==d){ f[2]=d; f[3]=f[4]=0; } return f; }
+function knPut(k,a,bit){ if(!skills) return 0; const f=knRec(k); if(bit){ if(f[3]&bit) return 0; f[3]|=bit; } if(a>0){ a=Math.min(a,2.5-f[4],10-f[0]); if(a<=0) return 0; f[4]=knR(f[4]+a); } f[0]=knR(Math.max(-6,f[0]+a)); f[1]=Math.max(f[1],f[0]); return a; }
+function knGive(m,a,bit){ const k=knKey(m), g=k?knPut(k,a,bit):0; if(g) for(const q of knKin(m)) knPut(q,g/2); }
+// what you did with them: 'trade' at their counter, 'work' for pay they saw you finish, 'hi' a hand raised to them (up to a warmth of one)
+function knAdd(m,what){ const [a,bit]=KN_ADD[what], k=knKey(m); if(!k) return; if(what==='hi') knPut(k,Math.max(0,Math.min(a,1-knWarm(m))),bit); else knGive(m,a,bit); }
+function knTrade(m){ m=m||mobs.find(o=>o.job==='keeper'&&!o.dead&&Math.hypot(o.x-player.x,o.z-player.z)<5); if(m) knAdd(m,'trade'); }
+function knSaw(){ const d=m=>Math.hypot(m.x-player.x,m.z-player.z); watchers().filter(knKey).sort((a,b)=>d(a)-d(b)).slice(0,3).forEach(m=>knAdd(m,'work')); }
+function knDead(m){ if(knKey(m)&&skills) for(const k of knKin(m)){ const f=knRec(k); f[0]=Math.min(f[0],-3); } }
+// what they are called, from the key's own dice; you read it once they have known you (and go on knowing it)
+function knName(m){ const k=knKey(m); if(!k) return ''; let h=7; for(const q of k) h=Math.imul(h,31)+q.charCodeAt(0)|0; const L=(m.rig.pl||pplAdopt(m)).key==='peasant_f'?KNW.F:KNW.M; return L[Math.floor(mulberry(h^0x4E41)()*L.length)]; }
+const knLabel=m=>{ const f=knOf(knKey(m)); return f&&f[1]>=1?knName(m)+' · '+JOB_NAME[m.job]:''; };
+
+// ---- eyes ----
+// Do they look at you now? Once as you come near, for as long as they care to; who knows you, a guard, a ruler and your own people again after a while.
+// Whoever serves you, greets you or keeps a tavern's bar before you keeps their eyes on you.
+function knEye(m,d){ if(m.greet) return m.greet.k!=='shun'; if(m.kp?ctrNear(m):m.job==='keeper'&&d<4) return true; const w=knWarm(m); if(w<0) return false;
+  const watch=m.kind==='soldier'||m.kind==='king'||m.job==='guard', own=m.kind==='villager'&&m.fac===player.fac&&ownsRealm(), knows=w>=1||own; let e=m.eye;
+  if(!e||simT-e.l>4) e=m.eye={s:simT+0.05+0.35*m.roll%0.35,l:simT}; e.l=simT; const t=simT-e.s; if(t<0) return false;
+  return watch?t%8<2.4:knows?t%(9+4*m.roll)<Math.min(2.4,1.2+0.25*Math.max(0,w-1)):t%40<0.4; }
+
+// (which of those about you wear a full figure: they stand as much nearer than they are)
+const knPull=(m,d)=>{ if(m.greet||m.wb) return 9; if(d>15) return 0; const w=knWarm(m); return w>=4||w<0?5:0; };
+
+// ---- what they do ----
+const knDo=(m,k)=>{ m.greet={k,t:0,T:GRK[k].T}; GREET.L.push(m); if(GRK[k].arm){ m.greet.a=knHand(m); knCall(m); } };
+// the hand that is free: the right one, else the left, else none
+function knHand(m){ const L=(m.rig.look&&m.rig.look.parts)||[], has=b=>L.some(p=>p.bone===b); return !m.toolMesh&&!has('handR')?'r':!has('handL')?'l':''; }
+// a call of two notes, each in their own voice
+function knCall(m){ let h=3; for(const q of knKey(m)||'') h=Math.imul(h,33)+q.charCodeAt(0)|0; const r=mulberry(h)(), f=(m.rig.pl||pplAdopt(m)).key==='peasant_f'; KNW.v=(m.job==='child'?290:f?205:122)*(0.92+0.3*r); sfxAt('hail',m.x,m.z,0.9); }
+// each frame before the greetings: how fast you walk and which way, the answer to a hand you raised
+function knTick(dt){ const P=player, K=KNW; if(dt>0){ const dx=P.x-K.px, dz=P.z-K.pz, d=Math.hypot(dx,dz), v=d/dt; if(v<30){ K.sp+=(v-K.sp)*Math.min(1,dt*5); if(d>0.004){ const e=Math.min(1,dt*4); K.fx+=(dx/d-K.fx)*e; K.fz+=(dz/d-K.fz)*e; } } K.px=P.x; K.pz=P.z; }
+  if(P.hi>0) P.hi-=dt; if(K.ans&&simT>=K.ans[1]){ const m=K.ans[0]; K.ans=null; if(!m.dead&&!m.greet&&!m.enemy&&!m.threat&&!m.hidden){ const w=knWarm(m); knDo(m,w<0?'shun':w>=4&&knHand(m)?'hail':'nod'); const k=knKey(m); if(k&&skills) knRec(k)[3]|=KN_MET; } } }
+// (a few times a second) the warmest of those who see you greets you, one after another and five in a minute at most; who holds something against you turns away
+function knNext(day){ const F=pth().fk, P=player; if(!F) return false; let b=null, bw=0; KNW.q=KNW.q.filter(t=>simT-t<60);
+  for(const m of mobs){ if(!m.ppl||m.greet||m.wb||m.dead) continue; const f=knOf(knKey(m)); if(!f) continue; const w=f[0]; if(w>=0&&w<2.5) continue; const d=Math.hypot(m.x-P.x,m.z-P.z), did=f[2]===day?f[3]:0;
+    if(d>(w<0?8:w<4?7:12)||m.working||m.pose||m.enemy||m.threat||m.armed||m.swing>0||m.hurt>0||m.role==='army'||hostileToPlayer(m.fac,m)||!sees23(m)) continue;
+    if(w<0){ if(!((m.shT||0)>simT)&&!(m.kp&&ctrNear(m))&&!(m.path&&w>=-2)){ m.shT=simT+40; knDo(m,'shun'); } continue; }
+    if(w>=8&&did&KN_MET&&!(did&KN_WALKED)&&d<6.5&&KNW.sp>0.7&&!m.kp&&!m.tk&&m.job!=='child'&&!P.riding&&!P.inHouse&&cityOf(P.x,P.z,0)===m.city){ knRec(knKey(m))[3]|=KN_WALKED; m.path=null; m.wb={t:12,s:0}; continue; }
+    if(did&KN_MET||KNW.q.length>=5||w<=bw) continue; bw=w; b=m; }
+  if(!b) return false; knRec(knKey(b))[3]|=KN_MET; KNW.q.push(simT); GREET.t=1.1; knDo(b,bw>=6&&!b.kp&&!b.tk&&b.job!=='child'?'meet':bw>=4&&knHand(b)?'hail':'nod'); return true; }
+// stopped, turned to you, two steps your way
+function knMeet(m,dt){ const g=m.greet, P=player, d=Math.hypot(P.x-m.x,P.z-m.z); m.face=Math.atan2(P.x-m.x,P.z-m.z); m.moving=false; m.speedNow=0;
+  if(g.t>0.35&&(g.go||0)<1.4&&d>2&&!(m.stuck>0.5)){ const x=m.x, z=m.z; moveMob(m,P.x,P.z,1.25,dt); g.go=(g.go||0)+Math.hypot(m.x-x,m.z-z); }
+  if(g.t>1.5&&KNW.sp>0.7&&knWarm(m)>=8) g.T=Math.min(g.T,g.t+0.4); return true; }
+// a shoulder turned to you for as long as you stand near (half a minute at most); who has it worse against you keeps their distance first
+function knShun(m,dt){ const g=m.greet, P=player, dx=m.x-P.x, dz=m.z-P.z, d=Math.hypot(dx,dz), a=Math.atan2(dx,dz); if(d>10||m.kp&&ctrNear(m)){ m.greet=null; return false; } if(d<8.5&&g.t<30) g.T=Math.max(g.T,g.t+0.6);
+  if(!g.s) g.s=Math.sin((m.face||0)-a)<0?-1:1; if(knWarm(m)<-2&&!m.kp&&d<8&&g.t<7&&!(m.stuck>0.8)){ moveMob(m,m.x+Math.sin(a)*4,m.z+Math.cos(a)*4,1.9,dt); return true; }
+  m.moving=false; m.speedNow=0; m.face=a+0.85*g.s; return true; }
+// beside you, on the side that has room, for a dozen seconds; then back to their day
+function knWalk(m,dt){ const W=m.wb, P=player, K=KNW, d=Math.hypot(P.x-m.x,P.z-m.z); W.t-=dt;
+  if(W.t<=0||!P.alive||d>11||m.enemy||m.threat||m.hurt>0||m.hidden||P.riding||P.inHouse||P.swimming||Math.abs(P.y-m.y)>2.5||hostileToPlayer(m.fac,m)||cityOf(P.x,P.z,0)!==m.city){ m.wb=null; m.path=null; m.waitT=0; m.dk=undefined; m.moving=false; return false; }
+  const l=Math.hypot(K.fx,K.fz)||1, fx=K.fx/l, fz=K.fz/l, at=s=>[P.x-fz*1.15*s+fx*0.35,P.z+fx*1.15*s+fz*0.35]; if(!W.s) W.s=(m.x-P.x)*-fz+(m.z-P.z)*fx>=0?1:-1;
+  let p=at(W.s); if(colsHit(p[0],p[1],0.35)){ const q=at(-W.s); if(!colsHit(q[0],q[1],0.35)){ p=q; W.s=-W.s; } else p=[P.x-fx*1.2,P.z-fz*1.2]; }
+  const e=Math.hypot(p[0]-m.x,p[1]-m.z); if(e<0.5&&K.sp<0.6){ m.moving=false; m.speedNow=0; m.face=Math.atan2(P.x-m.x,P.z-m.z); return true; } moveMob(m,p[0],p[1],clamp(K.sp+(e-0.25)*1.5,0.8,5.6),dt); return true; }
+
+// ---- a raised hand ----
+// The upper arm out to the side and forward, the forearm upright on it (an arm held out straight reads as a salute), its hand open to whom it greets, once or
+// twice to and fro. Turned from wherever the figure's own motion has the arm, so it goes up from a walk as from standing. x: to their left, z: ahead.
+const _knV=[0,1,2].map(()=>new THREE.Vector3()), _knA=new THREE.Quaternion(), _knB=new THREE.Quaternion(), _knC=new THREE.Quaternion();
+function knArm(M,turn,s,e,t){ if(!s||e<0.002) return; const b=n=>M.bones[M.B.idx[n+s]], sx=s==='r'?-1:1, c=Math.cos(turn), n=Math.sin(turn);
+  const to=(P,C,x,y,z)=>{ const a=P.getWorldPosition(_knV[0]), d=C.getWorldPosition(_knV[1]).sub(a).normalize(), w=_knV[2].set(x*c+z*n,y,z*c-x*n).normalize(); _knA.setFromUnitVectors(d,w); _knB.identity().slerp(_knA,e); P.parent.getWorldQuaternion(_knC); P.quaternion.premultiply(_knA.copy(_knC).invert().multiply(_knB).multiply(_knC)); };
+  to(b('upperarm_'),b('lowerarm_'),0.62*sx,-0.1,0.55); to(b('lowerarm_'),b('hand_'),sx*(0.08+0.17*Math.sin(t*8.5)),0.98,0.12);
+  // the fingers out of their curl nearly to the figure's own straight ones (closed, it is a fist shaken at you)
+  const F=knFing(M.B,s); if(!M.fq) M.fq=F.map(()=>new THREE.Quaternion()); M.fs=s; F.forEach((f,i)=>{ const q=M.bones[f[0]].quaternion; M.fq[i].copy(q); q.slerp(f[1],e*0.9); }); }
+function knFing(B,s){ const K=B.fing||(B.fing={}); return K[s]||(K[s]=B.names.map((n,i)=>i).filter(i=>/^(index|middle|ring|pinky|thumb)/.test(B.names[i])&&B.names[i].endsWith('_'+s)).map(i=>[i,new THREE.Quaternion(...B.rest[i].slice(3,7)).normalize()])); }
+// (out of your own eyes: the left hand up beside the view, open; as HAND_OPEN in hands.js)
+const HAND_HI=[[0.26,0.21,-0.05,0.50, -1,0.08,0.12, 0.05,-0.98,-0.18],[0.48,0.185,-0.045,0.50, -1,-0.06,0.12, -0.09,-0.98,-0.18],[0.70,0.215,-0.05,0.50, -1,0.1,0.12, 0.08,-0.98,-0.18],[0.80,0.20,-0.05,0.50, -1,0.04,0.12, 0.02,-0.98,-0.18],[1.12]];
+const knUp=(t,T)=>Math.min(smooth(0.05,0.36,t),1-smooth(T-0.45,T-0.02,t));
+// the bones as the figure's motion left them, put back before its next step
+function knKeep(M){ if(!M.bq) M.bq=GR_BONE.map(()=>new THREE.Quaternion()); GR_BONE.forEach((n,i)=>M.bq[i].copy(M.bones[M.B.idx[n]].quaternion)); M.bent=1; }
+// your own figure, seen from behind you (out of your own eyes: HANDS)
+function knMine(R){ const P=player, M=R&&R.model; if(!M||!(P.hi>0)||!M.B.idx) return; knKeep(M); const t=KN_HI-P.hi; knArm(M,R.g.rotation.y,'l',knUp(t,KN_HI),t); }
+
+// ---- you greet first ----
+// E on one of them within six metres, while you stand still and nothing nearer wants it: once a day with each
+function knHi(m){ player.hi=KN_HI; player.face=Math.atan2(m.x-player.x,m.z-player.z); knAdd(m,'hi'); KNW.ans=[m,simT+0.4]; GREET.t=Math.max(GREET.t,1.2); }
+function knActs(acts){ const P=player; if(AIM.near||P.riding||P.sit||P.swimming||P.climbing||P.build||KNW.sp>1.3||!(P.hi<=0||P.hi===undefined)) return;
+  const m=aimOne(mobs.filter(m=>m.kind==='citizen'&&!m.dead&&!m.hidden&&!m.wb&&m.pose!=='sleep'&&Math.abs(m.x-P.x)<6&&Math.abs(m.z-P.z)<6&&Math.abs(m.y-P.y)<2.2&&knKey(m)),6); if(!m||hostileToPlayer(m.fac,m)||m.enemy||m.threat) return;
+  const f=knOf(knKey(m)); if(f&&f[2]===Math.floor(time)&&f[3]&KN_ADD.hi[1]) return; acts.push({of:m,key:'E',label:'Greet',say:'Greet',ok:true,run:()=>knHi(m)}); }
 
 // ---- (edits144) shops of your own (the owner, 26 December: "a tycoon that genuinely feels like there is a lot of social
 // mobility and upward mobility ... even if you're starting at the bottom with nothing. You'll be able to figure it out"):

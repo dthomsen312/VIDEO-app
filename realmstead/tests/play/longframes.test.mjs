@@ -150,3 +150,13 @@ test('a search for a way makes no new land: only what is made already is looked 
     return out; });
   console.log(JSON.stringify(r)); assert.equal(r.runs.length, 4, 'four men on bare land'); assert.ok(r.runs.every(q => q[1] > 1 && q[2] > 30), 'each has a way: ' + JSON.stringify(r.runs)); assert.deepEqual(r.runs.map(q => q[0]), [0, 0, 0, 0], 'squares of land made for it'); assert.deepEqual(errors, []);
 });
+
+test('a town’s square is put up a part at a time while you are still on your way there', { timeout: 200000 }, async () => {
+  const r = await page.evaluate(() => { const N = __N, R = realmstead, E = __E, out = { towns: [] }; window.__sq = [];
+    E('(()=>{ const a=townSpots, b=squareHold, d=buildTownProps; townSpots=function(t){ const n=!t.townSpots, q=a(t); if(n) window.__sq.push("places"); return q; }; squareHold=function(t){ const n=t._sqh!==t.cols; b(t); if(n) window.__sq.push("hold"); }; buildTownProps=function(t){ const n=!t.townMesh; d(t); if(n) window.__sq.push("drawing"); }; })()');
+    // towns nobody has been near, each come upon from outside its walls
+    for (const c of R.cities) { if (out.towns.length >= 3 || c.townMesh || c.townSpots || R.cities.some(o => o !== c && !o.townMesh && Math.abs(o.x - c.x) + Math.abs(o.z - c.z) < o.R + c.R + 460)) continue; const P = R.player; N.noon(); Object.assign(P, { x: c.x + c.R + 170, z: c.z, vy: 0, lpx: undefined }); P.y = P.peakY = R.groundAt(P.x, P.z) + 0.05; const x = P.x, z = P.z;
+      const seen = []; let most = 0, n = 0; for (; n < 400 && !c.townMesh; n++) { window.__sq.length = 0; __pump(1, 16.7); Object.assign(P, { x, z, hp: 100 }); if (window.__sq.length) { seen.push(...window.__sq); most = Math.max(most, window.__sq.length); } } out.towns.push([c.kind, most, seen.join(' '), n]); }
+    return out; });
+  console.log(JSON.stringify(r)); assert.ok(r.towns.length >= 2, 'towns to come upon: ' + r.towns.length); for (const t of r.towns) { assert.equal(t[2], 'places hold drawing', 'all of it, in turn'); assert.equal(t[1], 1, 'one part in a frame: ' + JSON.stringify(t)); } assert.deepEqual(errors, []);
+});
