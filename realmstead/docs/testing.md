@@ -70,6 +70,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   goal's number is always one to reach, with a sign for each thing that adds to it; what is invested in work sites counts),
   `farstreet.test.mjs` (full streets, 7 tests, two minutes: people are drawn to 150 m; a great town has names for its size, homes and trades for all, few children; at noon there are people about you in every quarter, and never more alive than
   the town's share; on a walk of 280 m nobody comes or goes in sight and few are made twice; the same people when you come back; one killed is not back that day; what the choosing costs),
+  `clothes.test.mjs` (what townspeople wear, 11 tests, two minutes, with `clotheshelp.mjs`, which draws people before a camera of its own at every level: many colours and no black trousers; skirts to the ankles, tunics to the
+  knees, gowns to the feet; a trade's own things; nothing coming through what lies over it, in 4,500 looks at 15 moments of what people do; the same clothes each time you meet; a settler dressed for the work given; hoods up in rain and
+  down after, never before your eyes; one draw a person and one a body in the crowd; every piece of a far figure lies where it lies on the near one; the same colours near and far),
   `townday.test.mjs` (a town's day, 12 tests, five minutes: at noon half the grown-ups are at a bench, stall, well or tavern door, apart from each other and out of the walls; three strokes, one and two, none when the hour is
   only set or 900 m off, each town's bell where a bell can hang; children run round the well in the afternoon and are in by dark; the same regulars in the same tavern seats on two evenings, everyone in by ten; in a winter's evening
   some of those out carry a lantern; at night only the watch, walking with a light, gone by day; at the evening bell of the capital no frame looks for more than one way; whose day it is and what it brings is the same whoever asks;

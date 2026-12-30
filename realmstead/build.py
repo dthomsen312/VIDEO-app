@@ -208,6 +208,7 @@ ed('edits200.py')   # real tools out in the world: by doors, on walls, in garden
 ed('edits201.py')   # the towns' light, ground, plaster and roofs: grey shade, trodden earth, slate
 ed('edits202.py')   # one town, one day: the bell, work, noon at the benches, children, the tavern's regulars, lanterns, the watch (parts/day.js)
 ed('edits203.py')   # full streets: people for a town's size, those near you about, drawn to 150 m; castle towers stand on the ground (parts/street.js)
+ed('edits204.py')   # dressed for what they do: real clothes on townspeople and settlers, by trade, in many colours (parts/wear.js)
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)

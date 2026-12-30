@@ -50,7 +50,8 @@ const LOOK = yaw => `(() => {
   for (const F of rigs) { const e = seen.get(F); if (!e) continue;   // (out of the view)
     const mats = F.mat, G = F.mesh.geometry; let runs = 0, tris = 0, on = false;
     G.groups.forEach((g, i) => { const v = mats[g.materialIndex] && mats[g.materialIndex].visible; if (v) { tris += g.count / 3; if (!on) runs++; } on = v; });
-    out.push({ key: F.key || 'player', parts: G.groups.length, shown: G.groups.filter(g => mats[g.materialIndex] && mats[g.materialIndex].visible).length, runs, tris, draws: e.draws, drawnTris: e.tris });
+    out.push({ key: F.key || 'player', parts: G.groups.length, shown: F.show === undefined ? G.groups.filter(g => mats[g.materialIndex] && mats[g.materialIndex].visible).length : F.show.toString(2).replace(/0/g, '').length,   // (edits204: dressed, the parts they show are a mark each)
+      runs, tris, draws: e.draws, drawnTris: e.tris });
   }
   return out;
 })()`;
