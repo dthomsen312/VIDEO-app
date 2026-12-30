@@ -78,9 +78,11 @@ test('walking on, the far land is made again a slice at a time, the same as made
     // its light as three.js's own computeVertexNormals works it out, and its knitting as the rings were knit before, on the same points
     const same = __E(`(()=>{ const g=FARL.mesh.geometry, c=new THREE.BufferGeometry(); c.setAttribute('position',g.attributes.position); const S=FARL.SEG, idx=[];
       for(let i=0;i<FARL.RINGS-1;i++) for(let j=0;j<S;j++){ const a=i*S+j, b=i*S+(j+1)%S, cc=(i+1)*S+j, d=(i+1)*S+(j+1)%S; if(i%2){ idx.push(a,d,cc,a,b,d); } else { idx.push(a,b,cc,b,d,cc); } }
-      c.setIndex(idx); c.computeVertexNormals(); const NA=g.attributes.normal, by=NA.normalized, A=NA.array, st=by?NA.data.stride:3, B=c.attributes.normal.array, I=g.index.array, J=c.index.array; let dn=0, di=0;
-      for(let i=0;i<B.length;i++){ const v=A[((i/3)|0)*st+i%3]; if(by?Math.abs(v-B[i]*127)>0.502:v!==B[i]) dn++; } for(let i=0;i<J.length;i++) if(I[i]!==J[i]) di++;
-      return { normals: B.length, normalsDiffer: dn, index: J.length, indexDiffer: di + Math.abs(I.length-J.length), indexType: I.constructor.name+'/'+J.constructor.name }; })()`);
+      c.setIndex(idx); c.computeVertexNormals(); const NA=g.attributes.normal, by=NA.normalized, A=NA.array, st=by?NA.data.stride:3, B=c.attributes.normal.array, J=c.index.array; let dn=0, di=0;
+      for(let i=0;i<B.length;i++){ const v=A[((i/3)|0)*st+i%3]; if(by?Math.abs(v-B[i]*127)>0.502:v!==B[i]) dn++; } 
+      // (edits205) its list goes round in slices, twice, its inner rings by themselves: the triangles are the same
+      const N=65536, key=(a,b,c)=>{ const m=Math.min(a,b,c); return m===a?(a*N+b)*N+c:m===b?(b*N+c)*N+a:(c*N+a)*N+b; }, I=[g,FARL.inn.geometry].flatMap(q=>{ const L=q.index.array; for(let i=0;i<L.length/2;i++) if(L[i]!==L[i+L.length/2]) di++; return Array.from(L.subarray(0,L.length/2)); }), want=new Set(); for(let i=0;i<J.length;i+=3) want.add(key(J[i],J[i+1],J[i+2])); for(let i=0;i<I.length;i+=3) if(!want.delete(key(I[i],I[i+1],I[i+2]))) di++; di+=want.size;
+      return { normals: B.length, normalsDiffer: dn, index: J.length, indexDiffer: di + Math.abs(I.length-J.length), indexType: g.index.array.constructor.name+'/'+J.constructor.name }; })()`);
     // the same centre made at once
     __E('farLandStart(FARL.cx,FARL.cz); farLandStep(1e9)');
     const whole = __E(SNAP);

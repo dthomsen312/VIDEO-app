@@ -60,7 +60,7 @@ before(async () => {
     D.line = (d, i, a = d.a) => { const e = E('doorM')(d, i, a).elements, g = E('doorShape')(d, i); if (!g.boundingBox) g.computeBoundingBox(); const B = g.boundingBox, x = Math.abs(B.max.x) > Math.abs(B.min.x) ? B.max.x : B.min.x; return [[e[12], e[14]], [e[12] + e[0] * x, e[14] + e[2] * x]]; };
     D.dist = (p, [a, b]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t); };
     D.act = () => R.getActionsX().find(a => a.door);
-    D.hour = t => { R.setTime(Math.floor(R.time) + t); };
+    D.hour = t => { R.setTime(Math.floor(R.time) + t); }; E('streetTick=()=>{}');   // (edits203: a great town's people come and go by their own doors, the very ones tried here)
   });
 });
 after(async () => { if (browser) await browser.close(); });
