@@ -72,7 +72,7 @@ function lendDoor(a,x,z){ const own=a.m.nm&&a.m.nm.home, L=[]; for(const h of a.
 function lendHug(G,M,g,ry){ const I=M.B.idx, a=M.bones[I.hand_l].getWorldPosition(_lnV), b=M.bones[I.hand_r].getWorldPosition(_lnA), s=g.scale.x||1, dy=a.y-b.y, sn=Math.sin(ry), cs=Math.cos(ry); G.position.set((a.x+b.x)/2-sn*0.03,(a.y+b.y)/2+0.12*s,(a.z+b.z)/2-cs*0.03); G.rotation.set(0,ry,Math.PI/2+clamp(dy*1.6,-0.25,0.25)); G.scale.setScalar(s); }
 // (once everybody has been posed)
 function lendDraw(){ const a=LND.a, q=a&&a.k==='sack'?a.L[0]:null; if(!q) return; const G=q.m, m=a.m, P=player; let ly=0;
-  if(q.s==='arms'){ const f=m.faceS===undefined?m.face:m.faceS; if(m.ppl&&m.ppl.model.B.idx.hand_l!==undefined) lendHug(G,m.ppl.model,m.ppl.g,f); else { const s=(m.rig.pl||pplAdopt(m)).sc||1; G.position.set(m.x+Math.sin(f)*0.24*s,m.y+1.22*s,m.z+Math.cos(f)*0.24*s); G.rotation.set(0,f,Math.PI/2); G.scale.setScalar(s); } }
+  if(q.s==='arms'){ const f=m.faceS===undefined?m.face:m.faceS; if(m.ppl&&!m.ppl.vo&&m.ppl.model.B.idx.hand_l!==undefined) lendHug(G,m.ppl.model,m.ppl.g,f); else { const s=(m.rig.pl||pplAdopt(m)).sc||1; G.position.set(m.x+Math.sin(f)*0.24*s,m.y+1.22*s,m.z+Math.cos(f)*0.24*s); G.rotation.set(0,f,Math.PI/2); G.scale.setScalar(s); } }
   else if(q.s==='yours'&&P.rig&&P.rig.model){ lendHug(G,P.rig.model,P.rig.g,P.rig.g.rotation.y); ly=FPK>0.55?SHADOW_ONLY:0; }
   if(G.M.ly!==ly){ G.M.ly=ly; G.M.layers.set(ly); } }
 // set down: it comes to stand there within half a second
@@ -133,7 +133,7 @@ const LNK={
     alone(a){ lendGo(a,a.m,a.p.x,a.p.z); },
     over:a=>a.t>60||lnFar(a.m,a.p)<1.9||lnFar(a.m,player)>45&&!ctrSeen(a.m.x,a.m.z,80),
     ai(a,m,dt){ const P=player, p=a.p; if(m===p){ lendCall(a,p,dt); return true; } if(a.s==='with'){ lendTrail(a,m,dt); return true; } if(a.s==='others'){ if(!lendWalk(m,dt,3)) moveMob(m,p.x,p.z,2.4,dt); return true; }
-      if(a.s==='meet'||a.s==='thank'){ if(lnFar(m,p)>0.95&&!(m.stuck>2)) moveMob(m,p.x,p.z,3.6,dt); else lendFace(m,p); return true; } if(a.s==='ask'&&lnFar(m,P)>4.5&&!(m.stuck>1)){ moveMob(m,P.x,P.z,3.4,dt); return true; } return false; } } };
+      if(a.s==='meet'||a.s==='thank'){ if(lnFar(m,p)>0.95&&!(m.stuck>2)) moveMob(m,p.x,p.z,3.6,dt); else lendFace(m,p); return true; } if(a.s==='ask'){ const d=lnFar(m,P); a.gw=(a.gw||0)-dt; if(d<1.7) a.go=0; else if(d>2.7&&a.gw<0) a.go=1; if(a.go&&m.stuck>1){ a.go=0; a.gw=1.5; m.stuck=0; } if(a.go){ moveMob(m,P.x,P.z,d>5?3.4:2.4,dt); return true; } } return false; } } };
 
 // ---- what they do meanwhile (from update, in place of their day) ----
 function lendAI(m,dt){ const a=m.lnd, P=player; if(LND.a!==a){ m.lnd=null; m.load=0; return false; } if(m.pose||m.hidden) dayUp(m); if(a.s==='come'&&m===a.m){ if(!lendWalk(m,dt,a.k==='child'?3.2:a.k==='sack'?1.5:2)&&lnFar(P,m)<26) lendFace(m,P); return true; } if(LNK[a.k].ai(a,m,dt)) return true;

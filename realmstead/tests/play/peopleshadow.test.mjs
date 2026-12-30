@@ -42,11 +42,12 @@ after(async () => { if (browser) await browser.close(); });
 // a clear sky at the hour asked for, the camera turned to yaw, a few frames for the sun and the people to follow
 const SET = `(t,yaw)=>{ const R=realmstead; R.setTime(Math.floor(R.time)+t); const w=R.weather; w.kind='clear'; w.until=R.time+1; w.amt=0; R.cam.yaw=yaw; window.__noDraw=true; for(let i=0;i<4;i++){ window.__stay(); __pump(1,16.7); } window.__stay(); window.__noDraw=false; }`;
 // one picture drawn as the game draws it (the shadow picture with it), counting each model's draws into the shadow
-// picture; for each model shown (lent to someone, drawn): whether its body is in the camera's view (its sphere, as three.js
+// picture; for each model lent to someone (one that neither shows nor throws a shadow into the picture is not in the scene
+// at all: edits212, behind.test.mjs): whether its body is in the camera's view (its sphere, as three.js
 // culls it), its draws and triangles in the shadow picture, the runs of its parts shown (each a draw at the least), the
 // triangles of the parts shown and those its body holds
 const LOOK = `(()=>{ const R=realmstead, T=THREE, rd=R.renderer, SM=rd.shadowMap, cam=R.camera, F=new T.Frustum(), M4=new T.Matrix4();
-  const shown=R.PPL_POOL.filter(f=>f.m&&f.g.visible&&f.mesh.visible), draws=new Map(); let inSh=false, all=0;
+  const shown=R.PPL_POOL.filter(f=>f.m&&f.mesh.visible), draws=new Map(); let inSh=false, all=0;
   const so=SM.render, ob=rd.renderBufferDirect;
   SM.render=function(...a){ inSh=true; try{ return so.apply(this,a); } finally{ inSh=false; } };
   rd.renderBufferDirect=function(c,s,geo,mat,obj,grp){ if(inSh){ const n=Math.round(Math.min(geo.index?geo.index.count:geo.attributes.position.count,grp?grp.count:Infinity)/3); all+=obj.isInstancedMesh?0:n;
@@ -56,7 +57,7 @@ const LOOK = `(()=>{ const R=realmstead, T=THREE, rd=R.renderer, SM=rd.shadowMap
   const L=new T.Vector3().subVectors(R.sun.target.position,R.sun.position).normalize();
   return {sunY:+L.y.toFixed(2),models:shown.map(f=>{ const M=f.mesh, G=M.geometry, s=new T.Sphere().copy(G.boundingSphere).applyMatrix4(M.matrixWorld), d=draws.get(M)||{n:0,t:0};
     let runs=0, prev=false, vis=0; for(const g of G.groups){ const v=M.material[g.materialIndex].visible; if(v&&!prev) runs++; if(v) vis+=g.count/3; prev=v; }
-    return {key:f.key, inView:F.intersectsSphere(s), n:d.n, t:d.t, runs, vis, body:G.index.count/3}; })}; })()`;
+    return {key:f.key, inView:f.g.visible&&F.intersectsSphere(s), n:d.n, t:d.t, runs, vis, body:G.index.count/3}; })}; })()`;
 const LOOKS = [];
 for (const t of [0.1, 0.25, 0.4]) for (const yaw of [0, 1.571, 3.142, 4.712]) LOOKS.push([t, yaw]);
 

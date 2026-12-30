@@ -93,7 +93,8 @@ test('the people\'s gear is drawn in a draw for each shape, in the picture and t
     assert.ok(r.sh.inst <= r.castKeys, 'a draw in the shadow picture for each shape: ' + JSON.stringify(r));
   }
   console.log(JSON.stringify({ pieces, inView, draws, shDraws }));
-  assert.ok(pieces >= 40 && inView >= 12, `gear round the town: ${pieces} pieces shown, ${inView} in view`);
+  // (only the twelve nearest carry their things in their own hands, and of those only who is seen or throws a shadow into the picture)
+  assert.ok(pieces >= 12 && inView >= 6, `gear round the town: ${pieces} pieces shown, ${inView} in view`);
   // (in place of a draw for each piece in view, and for each piece in the shadow picture)
   assert.ok(draws < inView * 0.6 && shDraws < pieces / 2, `the gear in ${draws} draws for ${inView} pieces in view, ${shDraws} in the shadow picture for ${pieces}`);
   assert.deepEqual(errors, []);

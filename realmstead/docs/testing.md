@@ -87,6 +87,9 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `known.test.mjs` (people who know you by face, 10 tests, about 70 seconds: what a purchase, a greeting, a theft, a blow and a death do to how they think of you, and to their home; a friend raises an open hand from afar, a stranger
   does not; how long each looks at you; two steps toward you, a dozen seconds at your side; one after another, the warmest first; E greets whom you look at; a first name instead of a trade; saved and loaded, three hundred at
   most; under 0.05 ms a frame. Townspeople keep their names only where `m.nm` is set: talk to `N.folk()`, not to guards),
+  `behind.test.mjs` (what is behind you costs nothing, 8 tests, about two minutes, in a realm grown for 46 minutes: people in the finest figures and animals out of the picture neither shown nor moved, whoever is seen or throws a
+  shadow into it always; the picture the same to the dot with all of them there; an animal, a wagon, a robbed wagon as you turn round; walls and buildings asked for by the point against the plain way of asking; the sun asked of
+  four a frame; who walks far behind you comes as far; how many places a frame works out),
   `lendhand.test.mjs` (somebody asks you for help, 7 tests, about two minutes: within 40 s of your first step into a town, before you, turned to you, the basket taken up out of your sight; five apples picked up one by one with E and
   what they give you for it; a lost child at your side, never in a wall, with their own again; a sack in both your arms at half your pace, set down on the way and by the door; left alone it is seen to and costs you nothing; one at
   a time, six a day, no kind twice, none by night or riding or chased; under 0.03 ms a frame. `only(kind)` says which may come, `into()` arrives so that nobody asks yet),

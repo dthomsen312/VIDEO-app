@@ -49,7 +49,8 @@ const LOOKS = [];
 for (const t of [0.1, 0.25, 0.4]) for (const yaw of [0, 1.571, 3.142, 4.712]) LOOKS.push([t, yaw]);
 
 // each person drawn near (their jointed figure, not a far glimpse: within 32 m of the camera, 60 m of the player), awake and
-// out: one wearing a model (its own figure hidden, the model drawn); one whose body (a ball of 1.2 m about its middle) is in
+// out: one wearing a model (its own figure hidden; the model there where it is seen and gone where neither it nor its shadow can
+// be: edits212); one whose body (a ball of 1.2 m about its middle) is in
 // the camera's view (drawn); one whose body and shadow, a ball of 3.2 m about its middle and that ball swept down the sun's
 // rays to 30 m under its feet, cannot reach the view (hidden); a hidden one keeps the soft patch under it (`BLOBS`); and the
 // hidden ones walking, six frames on, not posed meanwhile
@@ -62,7 +63,7 @@ const CHECK = `(()=>{ const R=realmstead, T=THREE, cam=R.camera, P=R.player, F=n
   for(const m of R.mobs){ const Rg=m.rig, G=Rg&&Rg.g; if(m.dead||!Rg||!Rg.legL||Rg.model||m.hidden||m.pose==='sleep') continue;
     const dc=Math.hypot(G.position.x-C.x,G.position.z-C.z), dm=Math.abs(m.x-P.x)+Math.abs(m.z-P.z); if(dc>32||dm>60) continue;
     if(!G.visible&&!m.pose&&dm<=45&&!blobs.some(b=>Math.abs(b[0]-m.x)<1e-3&&Math.abs(b[1]-m.z)<1e-3)) o.noBlob++;
-    if(m.ppl){ o.lent++; if(!G.visible&&m.ppl.g.visible) o.lentOk++; else o.bad.push({lent:1,own:G.visible,model:m.ppl.g.visible}); continue; }
+    if(m.ppl){ o.lent++; const q=m.ppl.g.visible, gx=G.position.x, gy=G.position.y+1, gz=G.position.z; S.center.set(gx,gy,gz); const see=F.intersectsSphere(S), gone=!see&&!reach(gx,gy,gz,3.2,Math.min(400,(1+3.2+30)/dn)); if(!G.visible&&(see?q:gone?!q:true)) o.lentOk++; else o.bad.push({lent:1,own:G.visible,model:m.ppl.g.visible}); continue; }
     const x=G.position.x, y=G.position.y+1, z=G.position.z; S.center.set(x,y,z);
     if(F.intersectsSphere(S)){ o.inView++; if(G.visible) o.shown++; else o.bad.push({inView:1,dc:+dc.toFixed(1)}); continue; }
     const casts=Rg.sh!==false, len=casts?Math.min(400,(1+3.2+30)/dn):0;

@@ -37,6 +37,7 @@ const SIL = `(R0, dir, up, half) => {
   const rest = []; g.traverse(o => { if (o.isBone || o === R0.inner) { rest.push([o, o.rotation.clone(), o.position.clone()]); o.rotation.set(0, 0, 0); } if (o.isMesh) o.frustumCulled = false; });
   if (R0.inner) R0.inner.position.y = 0;
   g.updateMatrixWorld(true);
+  const shown = g.visible; g.visible = true;   // (one out of the game's own picture is not in the scene: edits212)
   const hid = []; g.traverse(o => { if (o.visible && o.matrixWorld.elements.some(v => !isFinite(v))) { o.visible = false; hid.push(o); } });   // a part with no size (NaN) is not drawn in the game either
   const box = new T.Box3(), mid = new T.Vector3(); g.traverseVisible(o => { if (o.isMesh) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); box.getCenter(mid);
   const W = R.renderer.getContext().drawingBufferWidth, H = R.renderer.getContext().drawingBufferHeight, a = W / H;
@@ -45,7 +46,7 @@ const SIL = `(R0, dir, up, half) => {
   R.renderer.setRenderTarget(null); R.renderer.setClearColor(0x000000, 1); R.renderer.clear(true, true, true); R.renderer.render(S2, C);
   const gl = R.renderer.getContext(), px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
   R.renderer.setClearColor(cc, ca);
-  for (const [o, r, p] of rest) { o.rotation.copy(r); o.position.copy(p); } for (const o of hid) o.visible = true;
+  for (const [o, r, p] of rest) { o.rotation.copy(r); o.position.copy(p); } for (const o of hid) o.visible = true; g.visible = shown;
   par.add(g); g.position.copy(keep.p); g.quaternion.copy(keep.q); g.scale.copy(keep.s); g.updateMatrixWorld(true);
   const m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = px[i * 4] > 128 ? 1 : 0;
   return { W, H, m };
