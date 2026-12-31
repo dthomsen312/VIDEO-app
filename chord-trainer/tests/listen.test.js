@@ -67,3 +67,29 @@ test('tuner never tells you to tighten while the last string is still ringing', 
   assert.equal(L.tuneAdvice(45, 1).kind, 'good'); assert.equal(L.tuneAdvice(44.7, 1).kind, 'low'); assert.equal(L.tuneAdvice(45.4, 1).kind, 'high');
   assert.equal(L.tuneAdvice(43, 1).kind, 'very-low'); assert.equal(L.tuneAdvice(52, 1).kind, 'other');
 });
+
+// Something voice-like: a buzzy, gliding tone that swells twice, like two syllables.
+const spoken = (sec) => Float32Array.from({ length: sec * S.SR }, (_, i) => { const t = i / S.SR, f = 190 - 40 * t; let v = 0; for (let h = 1; h < 16; h++) v += Math.sin(2 * Math.PI * f * h * t) / (1 + Math.abs(h - 4)); return 0.12 * v * Math.abs(Math.sin((2 * Math.PI * t) / (2 * sec))) ** 0.5; });
+// Play one chord, have the app speak as soon as it's accepted, then maybe play another.
+function withVoice(first, second, after) {
+  const x = new Float32Array(S.SR * 5), ear = new L.Ear(S.SR), step = Math.floor(S.SR * 0.025), out = [], add = (y, at) => { for (let i = 0; i < y.length && at + i < x.length; i++) x[at + i] += y[i]; };
+  add(S.strum(bank, C.CHORDS[first].frets, { lead: 0, seconds: 3.4, seed: 4 }), S.SR * 0.6); ear.expect({ chord: C.CHORDS[first] });
+  for (let i = ear.size; i <= x.length; i += step) {
+    const t = (i / S.SR) * 1000, e = ear.tick(x.subarray(i - ear.size, i), t);
+    if (e.type !== 'verdict') continue;
+    out.push({ ok: e.ok, t });
+    if (out.length > 1) continue;
+    add(spoken(0.7), i + S.SR * 0.08);
+    if (second) { const at = i + Math.floor(S.SR * after); for (let j = at; j < x.length; j++) x[j] *= 0.03; add(S.strum(bank, C.CHORDS[second].frets, { lead: 0, seconds: 2.5, seed: 8 }), at); }
+    const next = second || first; ear.expect({ chord: C.CHORDS[next] }); ear.talkOver(t + 950, next !== first);
+  }
+  return out;
+}
+
+test("the app's own voice is never taken for playing", () => {
+  for (const id of ['Em', 'E', 'C', 'G', 'D', 'F']) assert.deepEqual(withVoice(id).map((e) => e.ok), [true], id);
+});
+
+test('a change played while the app is talking still counts', () => {
+  for (const [a, b] of [['Em', 'E'], ['C', 'G'], ['Am', 'D'], ['D', 'A']]) for (const after of [0.7, 1.6]) assert.deepEqual(withVoice(a, b, after).map((e) => e.ok), [true, true], `${a} ${b} ${after}`);
+});

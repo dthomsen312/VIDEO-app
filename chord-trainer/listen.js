@@ -255,12 +255,32 @@
       this.sr = sr; this.strictness = strictness;
       this.size = sr > 64000 ? 32768 : sr > 30000 ? 16384 : 8192;   // about a third of a second
       this.window = (this.size / sr) * 1000;
-      this.quiet = []; this.goal = null; this.deafUntil = 0; this.reset();
+      this.quiet = []; this.goal = null; this.deafUntil = 0; this.mask = 0; this.reset();
     }
     reset() { this.onset = null; this.later = null; this.frames = []; this.peak = 0; }
     expect(goal) { this.goal = goal; this.reset(); this.before = null; }
-    deafen(until) { this.deafUntil = until; this.reset(); }
+    deafen(until) { this.deafUntil = until; this.mask = 0; this.reset(); }
+    // The app is about to say something out loud, and the microphone will hear
+    // it. If the same chord is wanted again, stop listening until it finishes,
+    // or the voice would pass for a new strum of what is still ringing. If a
+    // different chord is wanted, keep listening but don't believe a "wrong".
+    talkOver(until, changed) { if (changed) { this.mask = until; this.caught = null; } else this.deafen(until); }
     tick(x, t) {
+      const began = this.onset, e = this.listen(x, t);
+      if (!this.mask) return e;
+      const clear = this.mask + this.window + 60;                         // the voice has left the window by now
+      if (e.type === 'verdict') {
+        if (e.ok) { this.mask = 0; return e; }
+        if (began === this.caught) { this.mask = 0; return { type: 'level', level: 0 }; }
+        return t > clear ? e : { type: 'level', level: 0 };
+      }
+      if (t > clear && this.onset === null) {                             // did a strum land under the voice? Look once.
+        if (this.caught !== null) this.mask = 0;
+        else { this.onset = this.caught = t - this.window - 60; this.later = null; this.frames = []; this.peak = 0; }
+      }
+      return e;
+    }
+    listen(x, t) {
       const n = x.length, s = this.sr / 48000, short = Math.floor(1024 * s), gap = Math.floor(2048 * s);
       const level = rms(x, n - short, n), prior = rms(x, n - short - 2 * gap, n - short - gap);
       if (t < this.deafUntil) return { type: 'level', level };
@@ -283,11 +303,12 @@
       this.peak = Math.max(this.peak, level);
       if (hit && since > 260) this.later = t;
       if (since < this.window + 60) return { type: 'level', level };
-      if (level < this.peak * 0.04 || level < gate * 0.4) {             // a knock, a word, a dead thud
+      if (!this.later && (level < this.peak * 0.04 || level < gate * 0.4)) {   // a knock, a word, a dead thud
         this.reset();
         return lone ? { type: 'verdict', ok: false, soft: true, hint: { kind: 'muffled', string: this.goal.string, finger: this.goal.chord.fingers[this.goal.string] } } : { type: 'noise', level };
       }
       const h = hear(x, this.sr, this.size);
+      if (h.flat > 0.06 && this.later) { this.onset = this.later; this.later = null; this.frames = []; return { type: 'level', level }; }   // the attack of a newer strum
       if (h.flat > 0.06) { this.reset(); return { type: 'noise', level }; }   // hiss or a bang, not strings
       if (lone) {
         const r = checkNote(h, this.before, this.goal.chord, this.goal.string);

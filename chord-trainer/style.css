@@ -21,7 +21,7 @@ button:hover { filter: brightness(1.12); }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid var(--good); outline-offset: 2px; }
 .main { background: var(--honey); color: var(--dark); font-weight: 800; }
-#lefty[aria-checked=true] { background: var(--ink); color: var(--dark); }
+.tools [aria-checked=true] { background: var(--ink); color: var(--dark); }
 
 /* practice */
 #stage { padding-block: 8px 22px; }
@@ -33,12 +33,14 @@ button:disabled { opacity: .55; cursor: default; }
 .next { width: 132px; color: var(--soft); font-size: 14px; font-weight: 600; }
 .mini { display: block; width: 100%; height: auto; }
 .mini text { font: 800 11px Figtree, sans-serif; text-anchor: middle; dominant-baseline: central; fill: var(--dark); }
-#guitar { display: block; width: calc(100% + 2 * max(16px, 4vw, calc(50vw - 600px))); margin-inline: calc(-1 * max(16px, 4vw, calc(50vw - 600px))); }
+#lap { position: relative; margin-inline: calc(-1 * max(16px, 4vw, calc(50vw - 600px))); background: var(--dark); }
+#guitar { display: block; position: relative; width: 100%; }
+.wood { position: absolute; inset: 0; width: 100%; }
 
 #guitar path { stroke-linejoin: round; }
 .strings path { fill: none; }
 .halo { stroke: #fff; opacity: calc(var(--ring, 0) * .6); }
-.strings .target .halo { opacity: .55; }
+.strings .target .halo { opacity: .85; stroke: var(--good); }
 .strings .off { opacity: .22; }
 .strings .dim .core, .strings .dim .wind { opacity: .5; }
 .names circle { fill: var(--ink); }
@@ -47,17 +49,33 @@ button:disabled { opacity: .55; cursor: default; }
 .names .off circle { fill: #a98f80; }
 .names .off .no { display: block; }
 .names .target circle { fill: var(--good); }
-.fretno { font: 800 15px Figtree, sans-serif; text-anchor: middle; dominant-baseline: central; fill: #fff; }
+.fretno { font: 800 15px Figtree, sans-serif; text-anchor: middle; dominant-baseline: central; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-width: 4; paint-order: stroke; }
 .dots path { fill: none; stroke-linecap: round; }
 .ringed { stroke: var(--dark); }
-.dots text, .ghost text { font: 800 19px Figtree, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.dots text, .ghost text { font: 800 18px Figtree, sans-serif; text-anchor: middle; dominant-baseline: central; }
 .dots text { fill: var(--dark); }
 .ghost path { fill: none; stroke-linecap: round; }
 .ghost .move { stroke-width: 3; stroke-dasharray: 3 8; }
-.pick { pointer-events: none; }
+.strings .lit .halo { opacity: .9; stroke: var(--good); }
+.order circle { fill: var(--dark); stroke: var(--ink); stroke-width: 2; }
+.order .lit { fill: var(--good); stroke: var(--dark); }
+.order .way { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; opacity: .55; }
+.order .leave, .fix .nudge { fill: none; stroke: #ff6b57; stroke-width: 4; stroke-linecap: round; }
+.fix .wrong { fill: none; stroke: #ff6b57; opacity: .5; animation: throb .7s ease-in-out 4 alternate; }
+.fix .grab { fill: none; stroke: #ff6b57; stroke-width: 5; }
+.fix .press { fill: none; stroke: #ff6b57; stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: press .8s ease-in infinite; }
+.fix .nudge { stroke-width: 6; animation: throb .5s ease-in-out infinite alternate; }
+@keyframes throb { from { opacity: .2; } to { opacity: .85; } }
+@keyframes press { from { transform: scale(1.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.pick, .spot { pointer-events: none; }
+.spot { fill: none; stroke: var(--good); stroke-width: 3; opacity: 0; }
 .pick path { fill: var(--ink); stroke: var(--dark); stroke-width: 2.5; }
 #stage.yes .dot { stroke: var(--good); }
 
+#picks { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 12px; }
+#picks div { width: 122px; padding: 8px 10px; border-radius: 14px; background: var(--panel); font: 400 20px/1.2 Caprasimo, serif; }
+#picks .mini { margin-block-start: 4px; }
+#picks .now { outline: 3px solid var(--honey); color: var(--honey); }
 #key { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-block-start: 12px; font-weight: 600; }
 #key span { display: flex; align-items: center; gap: 7px; }
 #key b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--dark); font-size: 15px; }
@@ -67,6 +85,7 @@ button:disabled { opacity: .55; cursor: default; }
 .ear { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; }
 .ear i { width: 32px; height: 32px; border-radius: 50%; background: var(--line); transform: scale(calc(.28 + var(--v, 0) * .72)); }
 .ear.on i { background: var(--good); }
+.ear.talk i { background: var(--honey); transform: scale(.6); }
 .pips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 45%; }
 .pips i { width: 14px; height: 14px; border-radius: 50%; background: var(--line); }
 .pips i.done { background: var(--good); }
@@ -141,9 +160,10 @@ dd a { white-space: nowrap; }
   .next .mini { width: 84px; }
   .ask p { font-size: 15px; line-height: 1.35; }
   .tools { margin-inline-start: 0; }
+  #picks div { width: calc(33.33% - 6px); padding: 7px 8px; font-size: 17px; }
   .say p { font-size: 17px; }
   #strip svg { width: 20px; height: 36px; }
   .dots text, .ghost text { font-size: 14px; }
   .names text { font-size: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

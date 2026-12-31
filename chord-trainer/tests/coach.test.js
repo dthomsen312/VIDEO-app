@@ -86,3 +86,26 @@ test('progress from two devices keeps the best of both', () => {
   const b = { v: 1, level: 2, at: 0, done: [1], best: { 1: 25 }, chords: { Em: { s: 1, due: 9, t: 20 }, Zz: { s: 1 } }, last: 40 };
   const m = Coach.merge(a, b); assert.equal(m.level, 3); assert.equal(m.best[1], 25); assert.equal(m.chords.Em.s, 1); assert.ok(!m.chords.Zz);
 });
+
+test('naming a chord by ear gives nothing away, and shows the answer after two misses', () => {
+  const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'echo');
+  assert.ok(c.step.picks.length >= 2 && c.step.seq.every((id) => c.step.picks.includes(id)) && new Set(c.step.seq).size > 1);
+  assert.equal(c.picture, false); assert.equal(c.nextId, null);
+  const before = JSON.stringify(c.p.chords), at = c.chordId;
+  c.hear(false); assert.equal(c.picture, false); c.hear(false); assert.equal(c.picture, true); assert.equal(c.chordId, at);
+  c.hear(true); assert.equal(c.picture, false); assert.equal(JSON.stringify(c.p.chords), before);
+  for (let i = 0; i < 40 && c.step.kind === 'echo'; i++) c.hear(false);
+  assert.notEqual(c.step.kind, 'echo');
+});
+
+test('by-ear choices are always chords already taught', () => {
+  for (const L of C.LEVELS) { const { c } = make(), s = c.plan(L.id).find((x) => x.kind === 'echo'); assert.ok(s.picks.every((id) => C.chordsUpTo(L.id).includes(id))); assert.equal(new Set(s.picks).size, s.picks.length); }
+});
+
+test('a rest looks back on what was just played, and a level ends with its pattern', () => {
+  const { c, clock } = make(); c.start(); assert.equal(c.lookBack, null);
+  play(c, clock, () => c.step.kind === 'rest'); assert.deepEqual(c.lookBack, { pattern: false, chords: ['Em'] });
+  play(c, clock, () => c.step.kind === 'switch'); play(c, clock, () => c.step.kind === 'rest'); assert.deepEqual(c.lookBack.chords, ['Em', 'E']);
+  play(c, clock, () => c.step.kind === 'done'); assert.deepEqual(c.lookBack, { pattern: true, chords: ['Em', 'E'] });
+  const d = make({ v: 1, level: 1, at: 3, done: [], best: {}, chords: {}, last: 1e12 }).c; d.start(); assert.equal(d.step.kind, 'rest'); assert.equal(d.lookBack, null);
+});

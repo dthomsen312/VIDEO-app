@@ -4,6 +4,6 @@
   "description": "Learn guitar chords with a view that matches the guitar in your lap and an app that listens",
   "scripts": {
     "start": "npx --yes http-server -p 8080 -c-1 .",
-    "test": "node --test tests/"
+    "test": "node --test"
   }
 }
