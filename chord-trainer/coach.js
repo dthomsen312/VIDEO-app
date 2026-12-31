@@ -40,6 +40,7 @@
       this.p = saved && saved.v === 1 ? merge(fresh(), saved) : fresh();
       if (!this.p.untimed) { this.p.at -= Math.ceil(this.p.at / 4); this.p.untimed = true; }      // levels lost their rests and their clock: same place, new count
       this.queue = []; this.i = 0; this.mode = 'level';
+      this.tries = 1; this.hard = 'medium';                // yours to choose: strums that may go wrong before it shows you, and how much help there is at all
     }
 
     get level() { return C.LEVELS[this.p.level - 1]; }
@@ -229,7 +230,7 @@
     // Should the finger picture be visible?
     get picture() {
       const kind = this.step.kind;
-      return HIDDEN.includes(kind) ? this.shown : true;
+      return this.lost ? this.shown : true;
     }
 
     get progress() {
@@ -241,10 +242,14 @@
     }
 
     // Only ever helps: after a long quiet spell in a step from memory, the picture comes back.
-    tick() { if (!this.lost || this.shown || this.step.kind === 'echo' || this.now() - this.since <= REVEAL) return null; this.shown = this.late = true; return 'reveal'; }
-    get lost() { return HIDDEN.includes(this.step.kind); }
+    tick() { if (!this.lost || this.shown || this.hard === 'hard' || this.step.kind === 'echo' || this.now() - this.since <= REVEAL) return null; this.shown = this.late = true; return 'reveal'; }
+    // On easy the shapes stay up, so nothing is played from memory. Naming a chord by ear is still a question.
+    get lost() { const { kind } = this.step; return HIDDEN.includes(kind) && (this.hard !== 'easy' || kind === 'echo'); }
     // From memory: 1 while nothing is shown, less than half once the outline is back (a miss brings it too), 0 with the picture.
-    get thinking() { return !this.lost || this.shown ? 0 : this.step.kind === 'echo' ? 1 : this.misses || this.now() - this.since > OUTLINE ? 0.4 : 1; }
+    get thinking() { return !this.lost || this.shown ? 0 : this.step.kind === 'echo' ? 1 : this.clue || (this.hard !== 'hard' && this.now() - this.since > OUTLINE) ? 0.4 : 1; }
+    // Has it gone wrong often enough to show you what to do?
+    get fails() { return this.misses; }
+    get clue() { return this.misses >= this.tries; }
     // You asked to see it.
     peek() { if (!this.lost || this.shown) return false; this.shown = this.late = true; return true; }
 
@@ -255,7 +260,7 @@
       if (!id) return null;
       if (!ok) return this.miss(hint);
       const clean = !this.misses && !this.shown;
-      if (['recall', 'mix', 'review'].includes(s.kind)) { if (!this.late || this.misses) this.grade(id, clean); this.meet(id); }          // right, only slowly: neither better nor worse
+      if (['recall', 'mix', 'review'].includes(s.kind)) { if (this.lost && (!this.late || this.misses)) this.grade(id, clean); this.meet(id); }          // right, only slowly: neither better nor worse
       this.hint = null; this.misses = 0; this.shown = this.late = false; this.since = this.now();
       this.k++; if (this.mode === 'level' && s.mark !== undefined) this.p.k = (s.from || 0) + this.k;
       const [k, of] = this.progress;
@@ -275,12 +280,12 @@
     miss(hint) {
       const s = this.step, id = this.chordId;
       this.misses++; this.hint = hint;
-      if (this.misses >= 2) this.shown = true;
+      if (this.misses >= Math.max(2, this.tries)) this.shown = true;
       if (s.kind === 'meet' || s.kind === 'echo') return 'miss';
       return 'miss';                                       // it never moves on without you: Skip is there if you want it
     }
     // Four misses at one chord: going back to one string at a time is offered, never switched to.
-    get offer() { return this.misses >= 4 && !!this.chordId && !['meet', 'echo', 'kin'].includes(this.step.kind); }
+    get offer() { return this.misses >= Math.max(4, this.tries) && !!this.chordId && !['meet', 'echo', 'kin'].includes(this.step.kind); }
     slowly() {
       if (!this.offer) return false;
       const s = this.step, id = this.chordId, from = (s.from || 0) + this.k;

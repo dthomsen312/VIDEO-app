@@ -491,8 +491,8 @@
 
   // Hears each strum as it happens, whatever the chord, so a strumming pattern can
   // be followed stroke by stroke. Feed it the newest samples as often as you like.
-  // It returns the times (ms) of any strums since the last call. Down and up sound
-  // too alike to tell apart, so it doesn't claim to.
+  // It returns the times (ms) of any strums since the last call. Which way each one
+  // went is worked out in sweep.js.
   class Strokes {
     constructor(sr) {
       this.sr = sr; this.n = sr > 64000 ? 2048 : 1024; this.hop = this.n / 2; this.gap = 95;

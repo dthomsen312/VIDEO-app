@@ -58,8 +58,8 @@ function strum(bank, frets, o = {}) {
   const { seed = 1, seconds = 1.4, lead = 0.3, snr = 30, spread = 0.012, detune = 0, wobble = 6, phone = true, uneven = 0.5 } = o;
   const rand = rng(seed), out = new Float32Array(Math.floor(SR * (seconds + lead)));
   let at = Math.floor(lead * SR);
-  frets.forEach((f, s) => {
-    if (f === 'x') return;
+  (o.up ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5]).forEach((s) => {                       // up: thin strings first
+    const f = frets[s]; if (f === 'x') return;
     const y = note(bank, OPEN_MIDI[s] + (f === 'm' ? 0 : f), detune + (rand() * 2 - 1) * wobble);
     const g = 1 - uneven * rand();
     for (let i = 0; i < y.length && at + i < out.length; i++) out[at + i] += y[i] * g * (f === 'm' ? 0.5 * Math.exp(-i / 700) : 1);

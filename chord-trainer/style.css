@@ -421,7 +421,6 @@ button:has(> .i) { display: inline-flex; align-items: center; gap: 8px; }
 @keyframes wave { 45% { transform: translateY(-9px); background: var(--good); } }
 
 #strip .hit { background: var(--won); color: var(--good); }
-#strip .hit svg { stroke: var(--good); }
 #strip div { position: relative; }
 #strip .heard { background: #6f633f; color: var(--ink); }
 #strip .now.hit, #strip .now.heard { box-shadow: inset 0 0 0 5px var(--ink); }
@@ -429,6 +428,13 @@ button:has(> .i) { display: inline-flex; align-items: center; gap: 8px; }
 #strip .miss .lines { display: none; }
 #strip .now .lines { opacity: .75; }
 #strip .hit .lines, #strip .heard .lines { opacity: .3; }
+/* the card is about the chord, its arrow about the way you strummed */
+#strip .right svg { stroke: var(--good); } #strip .right.now svg { stroke: #0c7043; }
+#strip .turned { box-shadow: inset 0 0 0 3px var(--bad); }
+.fix .went { animation: went 3.2s ease-out infinite; } .fix .want { opacity: 0; animation: want 3.2s ease-out infinite; } .fix .want .mark { stroke: #ffd977; }
+.fix .went circle.off { fill: var(--bad); stroke: #fff; stroke-width: 2.5; } .fix .went path.off { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; }
+@keyframes went { 0% { transform: translateY(var(--from)); opacity: 0; } 9%, 40% { transform: none; opacity: 1; } 47%, 100% { opacity: 0; } }
+@keyframes want { 0%, 46% { transform: translateY(var(--from)); opacity: 0; } 58%, 94% { transform: none; opacity: 1; } 100% { opacity: 0; } }
 #strip.steps .now svg { animation: jog .7s ease-in-out infinite alternate; }
 #strip.steps .D.now svg { --to: 5px; }
 #strip.steps .U.now svg { --to: -5px; }
@@ -439,6 +445,17 @@ dl { margin: 18px 0 28px; display: grid; grid-template-columns: repeat(auto-fit,
 dt { font-weight: 800; font-size: 19px; color: var(--honey); }
 dd { margin: 4px 0 0; color: var(--soft); }
 dd a { white-space: nowrap; }
+/* how hard, and how many tries before it shows you */
+#how { display: grid; gap: 10px; margin: 18px 16px 6px; }
+#how > div { display: grid; grid-template-columns: 170px repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; max-width: 760px; }
+#how b { display: flex; align-items: center; gap: 7px; font-weight: 700; color: var(--honey); } #how b .i { width: 22px; height: 22px; }
+#how button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; padding: 6px 8px; }
+#how [aria-pressed=true] { background: var(--bar); box-shadow: inset 0 0 0 2.5px var(--dark), 0 0 0 2px var(--honey); }
+#how strong { font-size: 20px; } #how .picks { display: flex; } #how .picks .i { width: 15px; height: 15px; margin-inline: -1px; } #how .bars path { stroke-width: 4; } #how .bars .no { opacity: .22; }
+@media (max-width: 640px) { #how { gap: 14px; } #how > div { grid-template-columns: repeat(3, minmax(0, 1fr)); } #how b { grid-column: 1 / -1; } #how .picks .i { width: 14px; height: 14px; margin-inline: -1.5px; } }
+#tries { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 3px; padding: 5px 9px; border-radius: 20px; background: rgb(16 13 7 / .86); box-shadow: inset 0 0 0 1.5px var(--honey); }
+#tries[hidden] { display: none; } #tries .i { width: 20px; height: 20px; color: #fff; } #tries .used { color: var(--bad); } #tries .last { animation: pop2 .5s ease-out 1; }
+#tries .eye { width: 26px; height: 26px; margin-left: 5px; color: #9c8a5d; } #tries.open .eye { color: #ffd977; animation: pop2 .6s ease-out 2; } #tries.open .slash { display: none; }
 .setup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .setup p { color: var(--soft); }
 
@@ -518,4 +535,4 @@ button.capo[aria-checked=false] .clamp { transform: translateY(-14px); opacity: 
   #loop { padding-block: 5px 2px; } #loop span, #loop .n2 span, #loop .n3 span, #loop .n4 span { width: 60px; font-size: 15px; gap: 2px; } #loop .belt > div { padding: 4px 6px 9px; }
   .dots text { font-size: 13px; } .names text { font-size: 11px; } .fretno { font-size: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .fix .went { display: none; } .fix .want { opacity: 1; } }

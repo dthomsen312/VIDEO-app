@@ -29,6 +29,12 @@ missing a chord never moves you on to the next one.
   whole song. It plays each part to you slowly, then waits for each of your strums. When
   a part is done it stays on screen until you strum once more or tap the gold button. It
   keeps your place to the bar, and opens on your song next time. Lessons keep theirs too.
+- **How hard** and **Show me after** sit under the buttons in lessons and songs and can be
+  changed at any time. Easy keeps the finger picture up and listens forgivingly, Medium hides it
+  once you know a shape, Hard listens strictly and gives no hints by itself. You choose whether
+  one, three or five strums may go wrong before it shows you what to fix. Until then it only says
+  "not yet": small picks on the guitar turn red one by one, and after the last an eye opens and the
+  answer appears.
 - **Play it all** goes through the whole song, waiting for each strum. Tap a bar in the
   chart to start there. **Play with the
   record** keeps the pictures in step with a record you have played it.
@@ -90,7 +96,9 @@ Learning a song adds a few more:
   dimmed guitar while the app plays, and a pick that swells with ringing strings,
   not with talking, when it's yours.
 - The strum is a row of arrows, each drawn across six small strings. A stroke fills
-  in when it is heard and turns green only once the bar's chord is right too.
+  in when it is heard, and its card turns green only once the bar's chord is right too.
+  Its arrow turns green when the strum was heard going that way. If it plainly went the other
+  way, your stroke is drawn over the sound hole in red and crossed out, then the wanted one in gold.
 - The loop is one row of cards on a track that runs back to the start.
 - On the last stroke before a change, the next shape shows faintly on the neck, with
   a dotted path for each finger that moves. Fingers that stay glow.
@@ -123,6 +131,8 @@ build step and nothing to install.
 | --- | --- |
 | `chords.js` | Chord shapes and the level plan |
 | `listen.js` | Chord check, single-string check, tuner, strum detection |
+| `sweep.js` | Was that a downstroke or an upstroke? |
+| `sweep-trees.js` | What `sweep.js` learned, made by `tools/sweep-features.js` and `tools/train-sweep.py` |
 | `coach.js` | What to ask next, when to help, rest, review or move up |
 | `songs.js` | Built-in songs, the request to Claude, the player that shows a bar |
 | `teach.js` | The steps of a song lesson and when each is done |
@@ -201,8 +211,34 @@ chord right about two thirds of the time: over 80% on rock, less on jazz and fun
 dense mixes, songs that change speed, and anything with unusual chords.
 
 It can't hear a strumming pattern in a record. The strum comes from the chart or is
-a suggestion, and the page says so. In a lesson it hears that you strummed and
-when, but not whether it was down or up. In simulated playing it counted all 80
+a suggestion, and the page says so.
+
+### Down or up
+
+A downstroke meets the thick strings first, an upstroke the thin ones. `sweep.js` follows
+each string of the chord on show by overtones no other string shares, notes when each one came
+alive, and lets a small set of decision trees weigh that. The trees learned from real acoustic
+strumming in [GuitarSet](https://guitarset.weebly.com) (CC BY 4.0) and from strums built from
+single notes, some as slow as a sixth of a second from first string to last.
+
+Tested on 1,253 strums that plainly went one way, by three players it had not learned from,
+each at least 0.2 s after the last, with the app's own strum detector finding them. (The
+version in the app then learned from those players as well.)
+
+| | |
+| --- | --- |
+| Right stroke, ticked | 82% |
+| Right stroke, no comment | 17% |
+| Right stroke, wrongly questioned | 0.6% |
+| Wrong stroke, asked for again | 67% |
+| Wrong stroke, wrongly ticked | about 2.5% |
+
+When it isn't sure it says nothing and the strum counts. It asks again only while you learn the
+strum or a single bar (on Hard, in joined bars too), and only as often as you gave yourself
+tries, twice at least, in case it is the one that's wrong. In longer parts it marks the arrow and
+lets you play on. It has not been tried on the guitar it was made for.
+
+In simulated playing it counted all 80
 strums 0.6 seconds apart, and 76 of 80 at twice that speed, missing only soft upstrokes.
 
 ## Why it teaches this way

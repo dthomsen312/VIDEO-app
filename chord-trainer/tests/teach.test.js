@@ -77,3 +77,11 @@ test('a step counts as earned only when its chords were heard right', () => {
   const skipped = at('bar'), b = skipped.i; skipped.next(); assert.ok(!skipped.earned(b));
   assert.ok(new T.SongCoach(song('Zombie'), { known: all, got: [b], at: b + 1 }).earned(b));
 });
+
+test('in a song too you choose how many strums may go wrong first, and a strum the wrong way is one of them', () => {
+  const make = (o) => { const t = new T.SongCoach(song('Zombie'), { known: all, ...o }); while (t.step.hide !== 'all') t.next(); return t; };
+  const t = make({ tries: 3 }); t.miss(); t.miss(); assert.equal(t.clue, false); assert.equal(t.hinted(0), false); assert.equal(t.pictured(0), false); t.miss(); assert.equal(t.clue, true); assert.equal(t.pictured(0), true);
+  const w = new T.SongCoach(song('Zombie'), { known: all, tries: 3 }); while (w.step.kind !== 'stroke') w.next();
+  const wrong = w.stroke.up ? 1 : 0; w.miss(); assert.equal(w.way(wrong), true); assert.equal(w.clue, false); assert.equal(w.way(wrong), true); assert.equal(w.clue, true); assert.equal(w.way(wrong), true); assert.equal(w.way(wrong), false);      // asked as often as you have tries, then let through
+  assert.equal(make({ hard: 'easy' }).pictured(0), true);
+});

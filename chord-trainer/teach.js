@@ -37,12 +37,15 @@
 
   // The app shows things at a share of the record's speed: slow enough to follow with your eyes.
   const slowest = (song) => Math.max(0.35, Math.min(0.7, 70 / song.bpm));
+  const WAY = { sure: 0.7, wrong: 0.15, tries: 2 };      // how sure of a strum's direction: enough to tick it, enough to ask again, and how often to ask
   const OUTLINE = 20000, REVEAL = 40000;                // ms of quiet before a hidden shape comes back by itself, first as an outline
 
   class SongCoach {
     // known(id): can they already play this chord? at: where they got to last time.
     // got: the steps they were heard playing right, so the rest can be shown as only passed by.
-    constructor(song, { at = 0, got = [], known = () => false, now = Date.now } = {}) {
+    // tries: strums that may go wrong before it shows you. hard: easy keeps every shape up, hard gives no hints by itself.
+    constructor(song, { at = 0, got = [], known = () => false, now = Date.now, tries = 1, hard = 'medium' } = {}) {
+      this.tries = tries; this.hard = hard;
       this.got = new Set(got); this.right = false; this.song = song; this.now = now; this.known = known; this.steps = this.plan(); this.i = Math.max(0, Math.min(at, this.steps.length - 1)); this.enter();
     }
 
@@ -84,7 +87,7 @@
       this.list = s.bars ? strokes(s.bars, s.strum) : [];
       this.begin();
     }
-    begin() { this.k = 0; this.sure = {}; this.peeked = {}; }              // sure: chords heard right. peeked: hidden shapes shown again
+    begin() { this.k = 0; this.sure = {}; this.peeked = {}; this.ways = {}; this.turned = 0; }      // sure: chords heard right. peeked: hidden shapes shown again. ways: strokes heard going the right way (1) or the other (-1)
     next(won = false) { if (won) this.got.add(this.i); if (this.i < this.steps.length - 1) this.i++; this.enter(); return 'step'; }
     earned(n) { const s = this.steps[n]; return s.kind === 'shapes' ? s.ids.every((id) => this.known(id)) : this.got.has(n); }
     back() { if (this.i) this.i--; this.enter(); return 'step'; }
@@ -105,31 +108,45 @@
       const key = s.bar + '/' + s.seg;
       if (s.fresh && !chordOk) return null;
       if (s.fresh && listening) this.sure[key] = true;
-      this.misses = 0; this.since = this.now(); this.k++;
+      this.misses = this.turned = 0; this.since = this.now(); this.k++;
       if (this.k < this.list.length) return 'good';
       this.passes++; this.marks.push(this.right = this.list.every((q) => this.sure[q.bar + '/' + q.seg]));
       if (this.passes >= this.step.need) return this.next(this.right);
       this.begin(); return 'again';
     }
-    // However many times it takes, it stays on this chord. After two, a hidden shape comes back.
-    miss() { this.misses++; this.since = this.now(); if (this.misses >= 2) this.peek(); return 'miss'; }
+    // Which way did the strum go? down: from 0, surely up, to 1, surely down, or null when that
+    // couldn't be heard. True means: ask for this stroke again. Only while learning the strum or one bar,
+    // only when it is sure, never when you are playing on, and only as often as you gave yourself tries (twice at least), in case it is the one that's wrong.
+    way(down, playingOn = false) {
+      const s = this.stroke; if (!s) return false;
+      const key = s.bar + '/' + s.slot, right = typeof down !== 'number' ? 0.5 : s.up ? 1 - down : down; delete this.ways[key];
+      if (right > WAY.sure) this.ways[key] = 1;
+      if (right >= WAY.wrong) return false;
+      if (playingOn || !['stroke', 'bar', this.hard === 'hard' ? 'run' : ''].includes(this.step.kind)) { this.ways[key] = -1; return false; }
+      if (this.turned >= Math.max(WAY.tries, this.tries)) return false;
+      this.ways[key] = -1; this.turned++; this.since = this.now(); return true;
+    }
+    // However many times it takes, it stays on this chord. After two, or as many as you chose, a hidden shape comes back.
+    miss() { this.misses++; this.since = this.now(); if (this.fails >= Math.max(2, this.tries)) this.peek(); return 'miss'; }
+    get fails() { return this.misses + this.turned; }
+    get clue() { return this.fails >= this.tries; }
 
     // The bars this step is made of, as a song the app can play. bar: only that one.
     clip(bar = null) { return { ...this.song, sections: [{ name: this.step.name || '', bars: bar === null ? this.step.bars : [this.step.bars[bar]] }] }; }
     get here() { const s = this.stroke; return s ? s.bar + '/' + s.seg : ''; }
     // You asked to see it, or missed it twice, or have been quiet for a good while.
     peek() { if (!this.step.hide || !this.here || this.pictured(...this.here.split('/').map(Number))) return false; this.peeked[this.here] = true; return true; }
-    help() { return this.now() - this.since > REVEAL && this.peek(); }
+    help() { return this.hard !== 'hard' && this.now() - this.since > REVEAL && this.peek(); }
     // Is this bar's shape on show? From memory: every other bar first, then none.
     // A shape comes back as soon as it has been played right.
-    pictured(bar, seg = 0) { const key = bar + '/' + seg; return !this.step.hide || !!this.sure[key] || !!this.peeked[key] || (this.step.hide === 'some' && (bar + this.passes) % 2 === 0); }
+    pictured(bar, seg = 0) { const key = bar + '/' + seg; return !this.step.hide || this.hard === 'easy' || !!this.sure[key] || !!this.peeked[key] || (this.step.hide === 'some' && (bar + this.passes) % 2 === 0); }
     // Halfway between seeing a shape and not: only its outline. While the pictures are
     // going, after a miss, and after a quiet spell.
-    hinted(bar, seg = 0) { return !this.pictured(bar, seg) && (this.step.hide === 'some' || this.misses > 0 || this.now() - this.since > OUTLINE); }
+    hinted(bar, seg = 0) { return !this.pictured(bar, seg) && ((this.hard !== 'hard' && (this.step.hide === 'some' || this.now() - this.since > OUTLINE)) || (this.fails > 0 && this.clue)); }
     // How far through the song's path, from 0 to 1.
     get progress() { return this.i / (this.steps.length - 1); }
   }
 
-  root.Teach = { SongCoach, slowest, OUTLINE, REVEAL, loopOf, chunks, strokes, easiest };
+  root.Teach = { SongCoach, WAY, slowest, OUTLINE, REVEAL, loopOf, chunks, strokes, easiest };
   if (typeof module !== 'undefined') module.exports = root.Teach;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -16,6 +16,14 @@ This app is for someone who learns through pictures and patterns, not text.
   E at the bottom. Left-handed is a mirror image. `art.js` is traced from a real
   dreadnought, so check changes against photos of one.
 - Plucking and strumming are shown over the sound hole, never on the neck.
+- A downstroke goes away from the player, which is up the screen. An upstroke comes back
+  towards their face, down the screen. The shoe and the face mark the two ends.
+- A strum is only called the wrong way when `sweep.js` is sure. Otherwise it counts and nothing
+  is said. Robot tests must really reverse the strings for an upstroke (`up` in `guitar-sim.js`).
+- The player picks how many strums may go wrong (one, three or five) before the app shows the
+  answer. Until `clue` is true, nothing on screen, in words or in sound may give it away.
+- Black and polished, metallic gold, never flat yellow. Buttons are white with black text; the
+  one to press next, or the one chosen, is gold.
 - Anything the app plays through the speaker in a lesson goes through `tell()`
   in `app.js`, so the microphone doesn't mistake it for playing.
 - In a song lesson the current stroke, the current bar and what comes next must all

@@ -46,6 +46,20 @@ test('from memory the outline comes back after a long quiet spell, then the pict
   play(c, clock, () => c.step.kind === 'mix'); assert.equal(c.peek(), true); assert.equal(c.picture, true); assert.equal(c.peek(), false);          // or just ask to see it
 });
 
+const at = (kind) => { const m = make(); m.c.start(); play(m.c, m.clock, () => m.c.step.kind === kind); return m; };
+test('you choose how many strums may go wrong before it shows you: one, three or five', () => {
+  for (const tries of [1, 3, 5]) {
+    const { c } = at('recall'); c.tries = tries;
+    for (let n = 1; n <= 7; n++) { c.hear(false); assert.equal(c.clue, n >= tries, `clue ${n}/${tries}`); assert.equal(c.picture, n >= Math.max(2, tries), `picture ${n}/${tries}`); if (n < tries) assert.equal(c.thinking, 1); }
+    c.hear(true); assert.equal(c.fails, 0); assert.equal(c.clue, false);
+  }
+});
+
+test('easy keeps the shape up, hard gives no hints by itself', () => {
+  const easy = at('recall').c; easy.hard = 'easy'; const id = easy.chordId, was = easy.strength(id); assert.equal(easy.picture, true); assert.equal(easy.lost, false); easy.hear(true); assert.equal(easy.strength(id), was); assert.ok(easy.knows(id));      // played, but not from memory
+  const { c, clock } = at('recall'); c.hard = 'hard'; clock.t += Coach.REVEAL * 5; assert.equal(c.tick(), null); assert.equal(c.thinking, 1); assert.equal(c.picture, false); assert.equal(c.peek(), true); assert.equal(c.picture, true);      // the eye always works
+});
+
 test('after four misses one string at a time is offered, never switched to', () => {
   const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'strum'); c.hear(true); const { step } = c;
   for (let i = 0; i < 3; i++) assert.equal(c.hear(false), 'miss');

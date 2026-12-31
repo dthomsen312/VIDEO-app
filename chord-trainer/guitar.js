@@ -261,6 +261,11 @@
     // Show what went wrong on the guitar itself: the string, the finger, and
     // which way to move it. Call with nothing to clear it.
     mend(hint, chord = this.view.chord) {
+      if (hint && hint.kind === 'way') {                   // the strum went the other way: yours in red, crossed out, then the one that's wanted in gold on the same spot
+        this.mend(); const R = this.r, x = this.pickX - R * 2.6, low = this.y(0, x) + R * 0.3, high = this.y(5, x) - R * 0.3, h = R * 0.9, c = R * 0.62, m = (low + high) / 2;
+        const arrow = (up) => { const [p, q] = up ? [high, low] : [low, high], k = up ? -h : h; return `M${x},${p} L${x},${q} M${x - h},${q + k} L${x},${q} L${x + h},${q + k}`; }, twice = (d) => `<path class="edge" d="${this.path(d)}"/><path class="mark" d="${this.path(d)}"/>`;
+        this.el.fix[1].innerHTML = `<g class="went" style="--from:${hint.up ? -R : R}px">${twice(arrow(hint.up))}<circle class="off" cx="${this.X(x)}" cy="${f1(m)}" r="${f1(R * 1.15)}"/><path class="off" d="${this.path(`M${x - c},${m - c} L${x + c},${m + c} M${x + c},${m - c} L${x - c},${m + c}`)}"/></g><g class="want" style="--from:${hint.up ? R : -R}px">${twice(arrow(!hint.up))}</g>`; this.again(1500); return;
+      }
       const was = this.busy; this.busy = !!hint && (hint.string !== undefined || hint.kind === 'move' || !!hint.silent) && !!chord; if (was && !this.busy) this.again(900);   // one thing to look at: the change waits until the correction is gone
       if (!this.busy) { this.el.fix.forEach((g) => (g.innerHTML = '')); this.el.stay.style.opacity = ''; return; }
       this.el.stay.style.opacity = hint.kind === 'move' ? 0 : '';
