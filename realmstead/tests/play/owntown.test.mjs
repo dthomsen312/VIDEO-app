@@ -108,6 +108,19 @@ test('an enemy army comes in by a gate of its wall and stands at the fire; none 
   console.log(J(r)); assert.ok(!r.none, 'a realm to fight and ground to come over'); assert.equal(r.state, 'siege', 'it stands before the fire: ' + J(r)); assert.ok(r.at < 40, 'and near it ' + r.at); assert.ok(r.in >= 6, 'its men came in ' + J(r)); assert.deepEqual(r.through, [], 'by the gate');
 });
 
+test('raised further, the fire stands on steps in a wider place: the well and the benches stay, one walks up to it, nothing grows or is built in it', { timeout: 240000 }, async () => {
+  const r = await ev(() => { const S = __S, E = __E, R = realmstead, t = __fire, P = R.player, out = []; S.noon();
+    const look = () => { const o = { tier: t.tier, top: +t.top.toFixed(2), well: !!t.well, kinds: (t.stations || []).map(s => s.kind).sort().join() }; S.fp(true);
+      // straight at it from eight sides: how high one comes over the ground, and how near
+      o.up = []; for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.6; S.put(t.x + Math.cos(a) * 15, t.z + Math.sin(a) * 15); R.cam.yaw = Math.atan2(t.x - P.x, t.z - P.z); R.keys.KeyW = true; __pump(95, 33); R.keys.KeyW = false; __pump(6, 33); o.up.push([+(P.y - R.groundAt(P.x, P.z)).toFixed(2), +Math.hypot(P.x - t.x, P.z - t.z).toFixed(2)]); }
+      o.acts = S.acts().map(a => a.key + ' ' + a.label); const L = E('objsNear')(t.x, t.z, 11).filter(q => q.alive && !q.cleared); o.wild = L.length; __pump(60, 33); let n = 0, all = 0; for (const c of R.chunks.values()) for (const k in c.decorList || {}) for (const q of c.decorList[k]) { all++; if (Math.hypot(q.x - t.x, q.z - t.z) < 10.2) n++; } o.flowers = [n, all];
+      const x0 = P.x, z0 = P.z; P.x = t.x + 200; o.bad = []; for (let i = 0; i < 8; i++) { const a = i * 0.785; o.bad.push(E('setBad')('t_board', t.x + Math.cos(a) * 9, t.z + Math.sin(a) * 9, 0) || 'free'); } P.x = x0; P.z = z0; o.free = S.free('hut').length; return o; };
+    while (t.tier < 8) { S.raise(t); if (t.tier === 4 || t.tier === 5 || t.tier === 8) out.push(look()); } return out; });
+  for (const o of r) { console.log(J(o)); assert.ok(o.well && o.kinds === 'seat,seat,seat,well', 'its well and benches ' + J([o.tier, o.kinds])); assert.ok(o.up.every(q => q[0] > 0.7 && q[1] < 4), 'up its steps to the foot ' + J(o.up)); assert.ok(o.up.every(q => q[1] > 1.4), 'not into the stone ' + J(o.up));
+    assert.equal(o.wild, 0, 'no tree or stone in it'); assert.ok(o.flowers[1] > 40 && o.flowers[0] === 0, 'no flowers in the paving ' + J(o.flowers)); assert.ok(o.bad.every(b => /fire|road/i.test(b)) && o.bad.filter(b => /fire/i.test(b)).length >= 6, 'its room is kept ' + J(o.bad)); assert.ok(o.free > 200, 'and the rest is free ' + o.free); }
+  assert.ok(r[0].top > 3 && r[1].top > r[0].top + 4 && r[2].top > r[1].top + 1, 'higher with each stage ' + J(r.map(o => o.top)));
+});
+
 test('a town that grew round your fire in an older world stays, and grows on with it', { timeout: 200000 }, async () => {
   const d = JSON.parse(readFileSync(OLD, 'utf8'));
   const r = await ev(d => { const E = __E, R = realmstead, S = __S, out = {}; E('loadGame')(d); R.INTRO.on = false; __pump(20, 33); const t = R.towers.filter(t => t.fac === R.player.fac && t.city).sort((a, b) => b.tier - a.tier)[0]; if (!t) return { none: 1 }; out.was = [t.tier, t.city.houses.length, t.r, t.city.R]; S.raise(t); for (let k = 0; k < 400 && (E('growJob') || E('growQ').length); k++) __pump(5, 33); out.now = [t.tier, t.city.houses.length, t.r, t.city.R]; out.own = E('setTowns')().filter(c => c.t === t).length; return out; }, d);

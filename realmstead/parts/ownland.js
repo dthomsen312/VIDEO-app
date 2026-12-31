@@ -20,16 +20,49 @@ function owlOpen(t,friend){ const first=!t.open; t.open=1; updateClaim(t,true); 
 function owlMark(t){ if(!t.open&&!t.city&&t.tier>=3&&t.fac&&!net.guest()&&owlOn()&&humanRealm(facById[t.fac])) owlOpen(t); }
 
 // ---- the square at the fire itself ---- (its well was a tub under a pointed hat, its benches were planks on two blocks, one of them stood in the well)
-// the towns' own well, that one looks down into and drinks from, and their benches, each on the ground at its place; all of it holds you
-function owlSquare(t,g,gy,gLo,gHi){
-  const P=[], C=[{x:t.x,z:t.z,post:true,pr:TIERS[3].col,br:3}], S=[], put=(B,G,x,y,z,r,sx,sy,sz,c)=>{ const m=TRS(x,y,z,r,sx,sy,sz); if(B) m.premultiply(B); P.push({g:G,m,c,surf:PSURF}); }, p0=PSURF;
-  { const x=4.2, z=-2.7, lo=gLo(x,z,1.2), hi=gHi(x,z,1.0), y=hi+0.1; wellParts(TRS(x,y,z,0,1,1,1),put); PSURF=STONE_S; if(y-lo>0.14) put(null,CGEO.cyl,x,(lo-0.12+y+0.015)/2,z,0,1.34,y+0.015-lo+0.12,1.34,'#8d867a');   // (on a slope: a kerb of stone under it, down to the low side)
+// where something of the square may stand: at an angle and so far from the fire, or the nearest place beside it that no building and nothing else of it takes
+function owlSpot(t,L,a,d,r){ for(let k=0;k<25;k++){ const q=a+(k&1?1:-1)*Math.ceil(k/2)*0.26, x=t.x+Math.cos(q)*d, z=t.z+Math.sin(q)*d; if(L.some(o=>Math.hypot(o[0]-x,o[1]-z)<o[2]+r)) continue; if(structs.some(s=>{ if(s===t||Math.abs(s.x-x)>16||Math.abs(s.z-z)>16) return false; const R=setRect(s); return !!R&&rectsMeet([x,z,q,r,r],R,0); })) continue; L.push([x,z,r]); return [Math.cos(q)*d,Math.sin(q)*d]; } return null; }
+// the towns' own well, that one looks down into and drinks from, and their benches, each on the ground at its place; all of it holds you. dw, db: how far off they stand; P0, C0: the fire's own stone and what holds you of it
+function owlSquare(t,g,gy,gLo,gHi,dw,db,P0,C0){
+  const P=P0||[], C=C0||[{x:t.x,z:t.z,post:true,pr:TIERS[3].col,br:3}], S=[], L=[], put=(B,G,x,y,z,r,sx,sy,sz,c)=>{ const m=TRS(x,y,z,r,sx,sy,sz); if(B) m.premultiply(B); P.push({g:G,m,c,surf:PSURF}); }, p0=PSURF;
+  const w=owlSpot(t,L,-0.5713,dw,1.25); t.well=null; if(w){ const [x,z]=w, lo=gLo(x,z,1.2), hi=gHi(x,z,1.0), y=hi+0.1; wellParts(TRS(x,y,z,0,1,1,1),put); PSURF=STONE_S; if(y-lo>0.14) put(null,CGEO.cyl,x,(lo-0.12+y+0.015)/2,z,0,1.34,y+0.015-lo+0.12,1.34,'#8d867a');   // (on a slope: a kerb of stone under it, down to the low side)
     t.well={x:t.x+x,y:t.y+y,z:t.z+z}; C.push({x:t.x+x,z:t.z+z,post:true,pr:1.25,br:3}); S.push({kind:'well',x:t.x+x,z:t.z+z,y:t.y+y,s:t}); }
-  for(let i=0;i<3;i++){ const a=i*1.571+1.0, x=Math.cos(a)*4.4, z=Math.sin(a)*4.4, r=-a+Math.PI/2, c=Math.cos(r), n=Math.sin(r), u=gy(x-c*0.72,z+n*0.72), v=gy(x+c*0.72,z-n*0.72), k=clamp(Math.atan2(v-u,1.44),-0.35,0.35), y=(u+v)/2+0.1; PSURF=2; put(TRS(x,y,z,r,1,1,1).multiply(new THREE.Matrix4().makeRotationZ(k)),YD.bench(),0,0,0,0,1,1,1,YC.elm);
+  for(let i=0;i<3;i++){ const q=owlSpot(t,L,i*1.571+1.0,db,0.6); if(!q) continue; const [x,z]=q, a=Math.atan2(z,x), r=-a+Math.PI/2, c=Math.cos(r), n=Math.sin(r), u=gy(x-c*0.72,z+n*0.72), v=gy(x+c*0.72,z-n*0.72), k=clamp(Math.atan2(v-u,1.44),-0.35,0.35), y=(u+v)/2+0.1; PSURF=2; put(TRS(x,y,z,r,1,1,1).multiply(new THREE.Matrix4().makeRotationZ(k)),YD.bench(),0,0,0,0,1,1,1,YC.elm);
     C.push({x:t.x+x,z:t.z+z,rot:r,hx:0.92,hz:0.2,br:2.2,house:true,hi:t.y+y+0.5}); S.push({kind:'seat',x:t.x+x,z:t.z+z,y:t.y+y,face:Math.atan2(-x,-z),two:true,s:t}); }
-  PSURF=p0; const m=new THREE.Mesh(mergeIdx(P),cityMat); m.customDepthMaterial=cityDepthMat; m.castShadow=m.receiveShadow=true; g.add(m); t._sq=[C,S]; }
+  PSURF=p0; const m=new THREE.Mesh(mergeIdx(P),cityMat); m.customDepthMaterial=cityDepthMat; m.castShadow=m.receiveShadow=true; g.add(m); t._sq=[C,S,L]; }
+// ---- the great fire, from the City Center on ---- (on a grown town a castle bore it; without one it was a ring of pillars on three slabs, and a stage later four blocks on one another)
+// a round place with the well, the benches and the lamps of the square; steps, as many more as the ground falls away; on them a carved pier with the realm's cloths on it, higher with each stage, that bears the bowl
+const OWP=11.2, owlPave=t=>t.open&&!t.city&&t.tier>=4?OWP+0.1:FIRE_PAVE[Math.min(t.tier|0,5)];
+function owlFire(t,g,gy,gLo,gHi,lampPost,flag,pave,pave2){
+  const big=t.tier>=5, K=casKit(), n=44, W2=Math.PI*2, hs=0.2, ds=0.46, r0=big?3.9:3.2, m=big?5:4, T=Math.max(0,gHi(0,0,r0+(m-1)*ds))+0.1+hs*m, F={w:'#a39c8f',d:'#bcb3a3',f:'#857e73',p:'#928b7f',q:'#9b9487'}, C=[], St=[], turn=(L,k)=>K.turn(0,0,L.map(([r,y])=>[r,T+y]),k||n);
+  g.add(drapeOct(gy,0,OWP-0.55,0.1,pave)); g.add(drapeOct(gy,OWP-0.55,OWP,0.05,pave2));
+  for(let i=0;i<m+5;i++){ const r=r0+i*ds, y=T-i*hs; if(i>=m&&(y<gLo(0,0,r)+0.15||r>6.7)) break; St.push([r,y]); }
+  St.forEach(([r,y],i)=>{ const yb=i+1<St.length?y-hs-0.03:Math.min(y-hs,gLo(0,0,r)-0.1); K.ink(i&1?F.q:F.p,1); K.turn(0,0,[[r,yb],[r,y-0.04],[r-0.012,y-0.012],[r-0.04,y]],n); K.disc(0,0,r-0.04,y,true,n,i?St[i-1][0]-0.03:0.8); C.push({x:t.x,z:t.z,post:true,pr:r,hi:t.y+y,walk:true,br:r+1.6}); });
+  // small pillars standing round it
+  const ring=(k,rr,r,y0,y1)=>{ K.ink(F.d,1); for(let i=0;i<k;i++){ const a=(i+0.5)/k*W2; K.turn(Math.cos(a)*rr,Math.sin(a)*rr,[[r*1.55,T+y0],[r*1.55,T+y0+r*0.7],[r,T+y0+r*1.5],[r,T+y1-r*1.7],[r*1.6,T+y1-r*0.6],[r*1.6,T+y1]],10); } };
+  let top, rim, heap;
+  if(!big){
+    K.ink(F.d,1); turn([[1.7,0],[1.7,0.16],[1.62,0.22],[1.5,0.24],[1.42,0.36],[1.2,0.45],[1.02,0.5]]); K.ink(F.w,1); turn([[0.95,0.48],[0.95,1.34]]); ring(8,1.0,0.1,0.49,1.33);
+    K.ink(F.d,1); turn([[0.95,1.3],[1.12,1.33],[1.16,1.42],[1.16,1.5],[1.02,1.57],[1.14,1.67],[1.5,1.87],[1.72,2.05],[1.84,2.21],[1.84,2.31],[1.7,2.33]]); top=T+2.3; rim=1.73; C.push({x:t.x,z:t.z,post:true,pr:1.5,br:3.4}); }
+  else { const H=7+0.45*Math.min(t.tier-5,12), r1=2.1, r2=1.42, rb=r1-0.2, a=0.5, y0=T+0.74, ys=T+1.5, R=0.64, o=u=>Math.sqrt(Math.max(0.01,r1*r1-u*u)), ib=u=>Math.sqrt(Math.max(0.01,rb*rb-u*u))-0.012, ops=[];
+    K.ink(F.d,1); turn([[2.75,0],[2.75,0.2],[2.66,0.27],[2.5,0.3],[2.4,0.44],[2.22,0.53],[r1,0.6]]);
+    // its foot, eight blind arches between the pillars
+    for(let i=0;i<8;i++){ const q=i/8*W2, L=casRim(a,y0,ys,R,5).slice(1,-1), E=casWay(0,0,q,0,1); ops.push({U:L.map(p=>q+Math.asin(p[0]/r1)),S:L.map(()=>y0),T:L.map(p=>p[1])});
+      K.ink(F.d,1); casTrim(K,E,0,[[a+0.13,y0,ys,R+0.13,o],[a+0.13,y0,ys,R+0.13,u=>o(u)+0.045],[a,y0,ys,R,u=>o(u)+0.045],[a,y0,ys,R,ib]],5); K.quad(E.P(-a,y0,o(a)+0.045),E.P(a,y0,o(a)+0.045),E.P(a,y0,ib(a)),E.P(-a,y0,ib(a)),[0,1,0]); }
+    K.ink(F.w,1); casFace(K,casRound(0,0,r1,1),-W2/16,W2*15/16,T+0.58,T+2.52,ops,{su:W2/n}); K.ink(F.f,1); turn([[rb,0.6],[rb,2.4]]); ring(8,r1+0.02,0.14,0.58,2.5);
+    K.ink(F.d,1); turn([[r1,2.48],[r1+0.2,2.56],[r1+0.28,2.68],[r1+0.28,2.8],[r1+0.1,2.88],[r2+0.16,3.3],[r2,3.4]]);
+    // its shaft in courses, the bowl over it
+    K.ink(F.w,1); turn([[r2,3.36],[r2,H+0.02]]); const k=Math.max(1,Math.round((H-3.4)/2.5)); K.ink(F.d,1); for(let i=1;i<k;i++){ const y=3.4+(H-3.4)*i/k; turn([[r2,y-0.1],[r2+0.09,y-0.03],[r2+0.09,y+0.06],[r2,y+0.15]]); } ring(8,r2+0.01,0.1,3.4,H-0.02);
+    K.ink(F.d,1); turn([[r2,H-0.04],[r2+0.2,H+0.04],[r2+0.26,H+0.16],[r2+0.26,H+0.27],[r2+0.1,H+0.35],[1.78,H+0.52],[2.18,H+0.84],[2.42,H+1.1],[2.55,H+1.34],[2.55,H+1.47],[2.36,H+1.5]]); top=T+H+1.46; rim=2.4; C.push({x:t.x,z:t.z,post:true,pr:2.55,br:4.4}); }
+  K.ink('#3a3632',STONE_S); K.disc(0,0,rim*0.99,top-0.05,true,24);
+  const P=K.parts(), p0=PSURF, put=(B,G,x,y,z,r,sx,sy,sz,c)=>{ const M=TRS(x,y,z,r,sx,sy,sz); M.premultiply(B); P.push({g:G,m:M,c,surf:PSURF}); };
+  if(big&&t.fac){ const H=top-T-1.46, fc=facById[t.fac].color, [dc,dk]=bannerDev(fc), l=Math.round(Math.min(3.4,H-4.2)*5)/5; for(let i=0;i<4;i++){ const B=TRS(0,0,0,i*Math.PI/2,1,1,1), y=T+H-0.35, z=1.42+0.24; PSURF=2; put(B,bannerRod(1.2),0,y,z,0,1,1,1,'#4f4031'); PSURF=CLOTH_S; for(const d of [0,1]) put(B,wallBanner(1.2,l,dk,d),0,y,z,0,1,1,1,d?dc:fc); } PSURF=p0; }
+  owlSquare(t,g,gy,gLo,gHi,8.7,8.3,P,C); const L=t._sq[2]; for(let i=0;i<4;i++){ const q=owlSpot(t,L,i*1.571+0.4,9.5,0.3); if(q) lampPost(q[0],q[1]); } for(let i=0;i<4;i++){ const q=owlSpot(t,L,i*1.571+1.185,10,0.15); if(q) flag(q[0],0,q[1],big?6:5.6,big?1.5:1.3,1); }
+  return {top,heap:[PILE_K[big?5:4],PILE_HK[big?5:4],top+0.005,null],rim}; }
 // after the fire is made: what holds you there and what one does there. Without a square of its own, none of it is left over
-function owlMade(t){ const q=t._sq; t._sq=null; if(q){ t.cols=q[0]; t.stations=q[1]; t.mini={houses:[],stalls:[],outsk:[],well:t.well}; } else if(t.well){ t.well=null; t.mini=null; } else return; MINI.ver=-1; WELLV.t=0; }
+function owlMade(t){ const q=t._sq; t._sq=null; if(q){ t.cols=q[0]; t.stations=q[1]; if(t.tier>=4) t.big=160; t.mini={houses:[],stalls:[],outsk:[],well:t.well}; } else if(t.well){ t.well=null; t.mini=null; } else return; MINI.ver=-1; WELLV.t=0;
+  // (no flower or fern stands on its paving)
+  if(q&&t._dk!==t.tier){ t._dk=t.tier; const R=owlPave(t); for(const c of chunks.values()) if((c.decor||dJob&&dJob.c===c)&&Math.abs((c.cx+0.5)*CHUNK-t.x)<CHUNK/2+R&&Math.abs((c.cz+0.5)*CHUNK-t.z)<CHUNK/2+R) disposeDecor(c); } }
 // every well there is, for the water in them and whoever leans over one
 function owlWells(){ const L=[]; for(const c of CITIES) if(c.mesh&&!c.bare) L.push(c.well,c.bwell); for(const t of towers) if(t.well) L.push(t.well); return L; }
 const owlWell=by=>{ for(const t of towers) if(t.well&&by(t.well)) return t.well; return null; };

@@ -15,12 +15,19 @@ r("+','+Math.round((s.rr||0)*2):''); }\nfunction structUpd(s){ return {","+','+M
 r("  if(d.type==='tower') Object.assign(o,{tier:d.tier,fuel:d.fuel,isCapital:!!d.isCapital,","  if(d.type==='tower') Object.assign(o,{open:d.open?1:undefined,tier:d.tier,fuel:d.fuel,isCapital:!!d.isCapital,")
 r("  if(s.type==='tower'){\n    let rebuild=false;\n","  if(s.type==='tower'){\n    let rebuild=false; if(!!d.open!==!!s.open){ s.open=d.open?1:undefined; rebuild=true; wallsFor=-1; OWNT.v=-1; }   // (edits225)\n")
 # 2. its square
-r("    for(let i=0;i<4;i++){ const a=i*1.571+0.4; lampPost(Math.cos(a)*6.4,Math.sin(a)*6.4); bench(Math.cos(a+0.6)*4.4,Math.sin(a+0.6)*4.4,-(a+0.6)+Math.PI/2); }\n","    for(let i=0;i<4;i++){ const a=i*1.571+0.4; lampPost(Math.cos(a)*6.4,Math.sin(a)*6.4); }\n    owlSquare(t,g,gy,gLo,gHi);   // (edits225)\n")
+r("    for(let i=0;i<4;i++){ const a=i*1.571+0.4; lampPost(Math.cos(a)*6.4,Math.sin(a)*6.4); bench(Math.cos(a+0.6)*4.4,Math.sin(a+0.6)*4.4,-(a+0.6)+Math.PI/2); }\n","    for(let i=0;i<4;i++){ const a=i*1.571+0.4; lampPost(Math.cos(a)*6.4,Math.sin(a)*6.4); }\n    owlSquare(t,g,gy,gLo,gHi,4.993,4.4);   // (edits225)\n")
 cut("    { const wx=4.6, wz=-1.6, w0=gy(wx,wz), wl=gLo(wx,wz,1.04)-0.1;","    top=1.55+up; for(const a of [0.4+0.785,0.4+2.356,0.4+3.93,0.4+5.5])","")
 r("if(!castleBoxes){ t.floors=null; t.ramps=null; t.rooms=null; t.stations=null; }\n}","if(!castleBoxes){ t.floors=null; t.ramps=null; t.rooms=null; t.stations=null; }\n  owlMade(t);   // (edits225)\n}")
 r("if(running&&!BM.open) for(const c of CITIES) if(c.mesh&&!c.bare) for(const w of [c.well,c.bwell]){ if(!w||n>=W.cap||","if(running&&!BM.open) for(const w of owlWells()){ if(!w||n>=W.cap||")
 r("P.alive===false||!CITIES.length) return null; const c=cityOf(P.x,P.z,4), by=w=>w&&Math.hypot(P.x-w.x,P.z-w.z)<2.25&&Math.abs(P.y-w.y)<1.3; return c?by(c.well)?c.well:by(c.bwell)?c.bwell:null:null; };",
   "P.alive===false) return null; const c=CITIES.length?cityOf(P.x,P.z,4):null, by=w=>w&&Math.hypot(P.x-w.x,P.z-w.z)<2.25&&Math.abs(P.y-w.y)<1.3; return (c?by(c.well)?c.well:by(c.bwell)?c.bwell:null:null)||owlWell(by); };")
+r("  else if(t.tier===4){\n    // a city centre: a stepped stone dais","  else if(t.open&&!t.city&&t.tier>=4){ const q=owlFire(t,g,gy,gLo,gHi,lampPost,flag,pave,pave2); top=q.top; heap=q.heap; addMesh(g,pileRim(),st,0,q.top,0,q.rim,q.rim,q.rim); }   // (edits225)\n  else if(t.tier===4){\n    // a city centre: a stepped stone dais")
+r("mdwRedo(t.x,t.z,FIRE_PAVE[Math.min(t.tier|0,5)]+0.6);","mdwRedo(t.x,t.z,owlPave(t)+0.6);")
+r("for(const t of towers){ const r=FIRE_PAVE[Math.min(t.tier|0,5)]; if(!r) continue;","for(const t of towers){ const r=owlPave(t); if(!r) continue;")
+r("  clearArea(t.x,t.z,TOWER_CLEAR[tier]);\n  towerSoon(t);","  clearArea(t.x,t.z,t.open&&!t.city&&tier>=4?OWP+0.6:TOWER_CLEAR[tier]);\n  towerSoon(t);")
+r("s.maxHp=TIERS[d.tier].hp; clearArea(s.x,s.z,TOWER_CLEAR[d.tier]); rebuild=true;","s.maxHp=TIERS[d.tier].hp; clearArea(s.x,s.z,s.open&&!s.city&&d.tier>=4?OWP+0.6:TOWER_CLEAR[d.tier]); rebuild=true;")
+# (room for the great square is kept from the Hearth on)
+r("const k=TOWER_CLEAR[Math.min(s.tier,TOWER_CLEAR.length-1)]+0.6; if(rectsMeet(","const k=s.tier>=2&&!s.city&&(s.open||owlOn())&&s.fac&&humanRealm(facById[s.fac])?13:TOWER_CLEAR[Math.min(s.tier,TOWER_CLEAR.length-1)]+0.6; if(rectsMeet(")
 # 3. how far a fire's ground reaches
 r("const R=c?c.R:TIERS[T.tier].radius; let n=0;","const R=c?c.R:owlReach(T); let n=0;")
 r("(SETD[rseOf(s.type)]?NEIGHBOURHOOD:TIERS[t.tier].radius)","(SETD[rseOf(s.type)]?NEIGHBOURHOOD:owlReach(t))")
@@ -71,3 +78,6 @@ r("const postAt=()=>{ const c=nearTown(); if(!c) return null; if(cityOf(player.x
 # 7. the game's own playtest: a fire on open land has no town, its land grows
 r("    if(!t.city) bad.push('no town grew round your Town Square'","    if(t.open&&!t.city){ const r3=t.r; while(t.tier<8) up(); if(r3<60||t.r<r3) bad.push('the open land of your fire: '+Math.round(r3)+' m at a Town Square, '+Math.round(t.r)+' m now'); }   // (edits225)\n    else if(!t.city) bad.push('no town grew round your Town Square'")
 r("your fire grew a '+t.city.kind+' of '+t.city.houses.length+' buildings'","'+(t.city?'your fire grew a '+t.city.kind+' of '+t.city.houses.length+' buildings':'the land of your fire lies open for '+Math.round(t.r)+' m')")
+
+# a friend who stands where you stand is not what you look at (E went to them instead of the board before you both)
+r("  if(o.rig||FAUNA[o.kind]||o.kind==='dragon') return [aimMob(o)];","  if(o.uid!==undefined&&o.alive!==undefined&&o.type===undefined&&player&&o!==player&&Math.hypot(o.x-player.x,o.z-player.z)<0.36) return [];   // (edits225)\n  if(o.rig||FAUNA[o.kind]||o.kind==='dragon') return [aimMob(o)];")
