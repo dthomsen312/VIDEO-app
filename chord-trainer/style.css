@@ -36,7 +36,6 @@ button:disabled { opacity: .55; cursor: default; }
 #stage.song .big.wide { height: auto; }
 #nextname { font: 400 24px/1 Caprasimo, serif; color: var(--ink); margin-inline-start: 7px; }
 #nextname::before { content: '\2192'; font-family: Figtree, sans-serif; font-weight: 800; margin-inline-end: 5px; }
-.gear { opacity: 0; } .gear.on { opacity: 1; } .gear path { fill: none; stroke: var(--dark); stroke-width: 11; stroke-linecap: round; opacity: .55; } .gear .lit { stroke: var(--ink); opacity: 1; } .gear .new { animation: throb .35s ease-in-out infinite alternate; stroke: var(--honey); }
 .denied { animation: shake .4s; background: var(--panel); } .slash { display: none; } .denied .slash { display: block; stroke: var(--bad); stroke-width: 3; }
 #recuse.main { order: -1; }
 #onward { max-width: 100%; } #onward .mini { width: 52px; border-radius: 6px; background: var(--dark); }
@@ -91,7 +90,8 @@ g.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-wi
 #guitar.no .wonder .plate { animation: flash .9s; }
 @keyframes flash { 0%, 60% { stroke: var(--bad); } }
 .wonder .plate { fill: rgba(28, 10, 5, .82); stroke: var(--line); stroke-width: 9; }
-.wonder .sand { fill: none; stroke: var(--honey); stroke-width: 9; }
+.wonder .eye path { fill: none; stroke: var(--honey); stroke-width: 2.600; stroke-linejoin: round; } .wonder .eye circle { fill: var(--honey); }
+#eye { position: absolute; transform: translate(-50%, -50%); padding: 0; border-radius: 50%; background: none; box-shadow: none; cursor: pointer; } #eye[hidden] { display: none; }
 .wonder text, .count { font-family: Caprasimo, serif; text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
 .count { stroke: var(--dark); stroke-width: 10; paint-order: stroke; }
 .pick.up path { fill: var(--honey); }
@@ -100,7 +100,6 @@ g.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-wi
 #lap.rest.coming #guitar { filter: none; }
 #lap.coming .figure { transform-box: fill-box; transform-origin: center; animation: grow 1.400s cubic-bezier(.2, 1.300, .4, 1); }
 @keyframes grow { from { transform: scale(.15); } }
-.big.drain::before { content: ''; display: block; width: .82em; height: .82em; border-radius: 50%; background: conic-gradient(var(--line) calc((1 - var(--left, 0)) * 360deg), var(--honey) 0); }
 /* looking a song up: a record turns over the guitar */
 #spin { position: absolute; inset: 0; display: none; place-items: center; }
 #spin svg { height: 78%; }
@@ -111,6 +110,7 @@ g.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-wi
 #begin { position: absolute; transform: translate(-50%, -50%); width: 104px; height: 104px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--honey); color: var(--dark); box-shadow: 0 6px 26px rgba(0, 0, 0, .55); animation: beckon 1.6s ease-in-out infinite alternate; }
 #begin[hidden] { display: none; }
 #begin .i { width: 54px; height: 54px; } #begin .slash, #begin .go, #begin.play .mic { display: none; } #begin.play .go { display: block; } #begin.denied .slash { display: block; }
+#begin.star { width: 190px; height: 190px; background: none; box-shadow: none; animation: none; } #begin.star .i { display: none; }
 @keyframes beckon { to { box-shadow: 0 6px 26px rgba(0, 0, 0, .55), 0 0 0 12px color-mix(in srgb, var(--honey) 35%, transparent); } }
 /* whose turn: gold and dimmed while the app plays, bright when it's yours */
 #lap[data-turn=app] .wood { filter: brightness(.55) saturate(.8); }
@@ -144,17 +144,8 @@ g.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-wi
 @keyframes prize { from { transform: scale(0) rotate(-120deg); } }
 #guitar.missed .ringed { stroke: var(--bad); animation: missed .5s ease-in-out infinite alternate; }
 @keyframes missed { to { stroke: var(--ink); } }
-.pace { display: inline-block; width: 92px; height: 11px; border-radius: 6px; margin-inline: 8px; background: var(--line); overflow: hidden; vertical-align: 1px; }
-.pace i { display: block; height: 100%; width: var(--p); background: var(--ink); transition: width 1.200s ease-in-out; }
-.pace.new { box-shadow: 0 0 0 3px var(--honey); } .pace.new i { background: var(--honey); }
-#time { position: absolute; inset: 0 0 auto; height: 9px; background: rgba(0, 0, 0, .5); }
-#time.song i { background: var(--good); } #time.song.demo i { background: var(--honey); }
 .deaf #stage { --good: #e9cdb6; } .deaf #path, .deaf #trail, .deaf .pips:has(.lv) { --good: #a4f3cd; }
-#time.ready { height: 14px; } #time.ready i { animation: throb .7s ease-in-out infinite alternate; }
-.crown #time { inset: auto 0 0; }
-.crown #path svg.now { animation: throb .6s ease-in-out infinite alternate; }
-#path svg.done { color: var(--honey); background: none; }
-#time i { display: block; height: 100%; background: var(--honey); transform-origin: left; }
+#path svg.done { color: var(--honey); background: none; } #path svg.seen { background: none; }
 .big.good { color: var(--good); }
 .big.no { animation: shake .4s; }
 @keyframes shake { 20%, 60% { transform: translateX(-9px); color: var(--bad); } 40%, 80% { transform: translateX(9px); color: var(--bad); } }
@@ -170,7 +161,13 @@ g.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-wi
 .fix .wrong { fill: none; stroke: var(--bad); opacity: .5; animation: throb .7s ease-in-out 4 alternate; }
 .fix .grab { fill: none; stroke: var(--bad); stroke-width: 5; }
 .fix .press { fill: none; stroke: var(--bad); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: press .8s ease-in infinite; }
-.fix .touch { fill: var(--bad); stroke: var(--ink); stroke-width: 3; animation: throb .6s ease-in-out infinite alternate; }
+.fix .rise { fill: var(--bad); stroke: var(--ink); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: rise 1.4s ease-out infinite; }
+@keyframes rise { 0%, 25% { transform: none; opacity: 1; } 80%, 100% { transform: scale(2.1); opacity: 0; } }
+/* a finger leaning on the string next to it: it tips off, and the broken string is whole again */
+.dots .tipping { visibility: hidden; } .fix .tip { animation: tip 1.8s ease-in-out infinite; } .fix .tip circle { stroke: var(--ink); stroke-width: 4; } .fix .tip text { font-family: Caprasimo, serif; text-anchor: middle; dominant-baseline: central; fill: var(--dark); }
+@keyframes tip { 0%, 30% { transform: translateY(var(--lean)); } 65%, 100% { transform: none; } }
+.fix .wrong.dead { animation: mended 1.8s ease-in-out infinite; } @keyframes mended { 0%, 35% { opacity: .9; } 70%, 100% { opacity: 0; } }
+.fix .touch { fill: var(--bad); stroke: var(--ink); stroke-width: 3; animation: mended 1.8s ease-in-out infinite; }
 .fix .nudge { animation: throb .6s ease-in-out infinite alternate; }
 @keyframes throb { from { opacity: .35; } to { opacity: .85; } }
 @keyframes press { from { transform: scale(1.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -180,7 +177,7 @@ g.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-wi
 #stage.yes .dot { stroke: var(--good); }
 
 #picks { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 12px; }
-#picks div { width: 122px; padding: 8px 10px; border-radius: 14px; background: var(--panel); font: 400 20px/1.2 Caprasimo, serif; }
+#picks button { color: var(--ink); text-align: start; cursor: default; width: 122px; padding: 8px 10px; border-radius: 14px; background: var(--panel); font: 400 20px/1.2 Caprasimo, serif; }
 #picks .mini { margin-block-start: 4px; }
 #picks .known { background: #24523f; }
 #picks .now { outline: 3px solid var(--ink); }
@@ -226,7 +223,6 @@ output { min-width: 3.2em; }
 #head { display: block; width: min(230px, 56vw); margin: 0 auto 10px; } #head path, #head circle { fill: none; } #head .face { fill: #5a2a17; stroke: #7d4327; stroke-width: 3; }
 #head .line { stroke: #b98a63; stroke-width: 2; } #head .post { fill: #d9cbbb; } #head .stem { stroke: #8d7f72; stroke-width: 5; } #head .key { fill: #8d7f72; }
 #head .ok .key { fill: var(--good); } #head .ok .line { stroke: var(--good); } #head .now .key { fill: var(--ink); animation: throb .6s ease-in-out infinite alternate; } #head .now .line { stroke: var(--ink); stroke-width: 4; } #head .now .stem { stroke: var(--ink); }
-#head .turn { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 #tuner { padding-block-start: 16px; text-align: center; font-size: 20px; font-weight: 600; }
 .dial { position: relative; height: 34px; border-radius: 17px; background: var(--dark); overflow: hidden; }
 .dial i { position: absolute; inset: 0 44%; background: #2d6b52; }
@@ -331,7 +327,7 @@ output { min-width: 3.2em; }
 #form b { flex: 1 1 0; display: grid; place-items: center; border-radius: 5px; font-size: 12px; line-height: 1; color: var(--ink); background: #2f5f8a; overflow: hidden; opacity: .75; }
 #form .p1 { background: #7fb0d8; color: var(--dark); } #form .p2 { background: #1b3c5c; } #form .p3 { background: #a9cbe6; color: var(--dark); } #form .p4 { background: #4b80ae; }
 #form .now { opacity: 1; box-shadow: inset 0 0 0 3px var(--ink); } #form .done { box-shadow: inset 0 -5px 0 var(--good); opacity: 1; }
-#lap:has(#form:not([hidden])) #whose { bottom: 28px; } .crown #lap:has(#form:not([hidden])) #time { bottom: 20px; }
+#lap:has(#form:not([hidden])) #whose { bottom: 28px; }
 .swapped { display: grid; justify-items: start; gap: 6px; }
 .swapped .old { opacity: .4; }
 .swapped .old .shapes > div { box-shadow: inset 0 0 0 3px var(--bad); }
@@ -410,8 +406,7 @@ button:has(> .i) { display: inline-flex; align-items: center; gap: 8px; }
 
 #strip .hit { background: #24523f; color: var(--good); }
 #strip .hit svg { stroke: var(--good); }
-#strip .off { background: none; box-shadow: inset 0 0 0 4px var(--bad); color: var(--bad); } #strip .off svg { stroke: var(--bad); } #strip .off .lines { opacity: .3; }
-#strip div { position: relative; } #strip .land { position: absolute; bottom: -9px; width: 6px; height: 20px; margin-inline-start: -3px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 2px var(--dark); }
+#strip div { position: relative; }
 #strip .heard { background: #8a5a47; color: var(--ink); }
 #strip .now.hit, #strip .now.heard { box-shadow: inset 0 0 0 5px var(--ink); }
 #strip .lines { stroke-linecap: butt; opacity: .5; }
@@ -439,8 +434,8 @@ dd a { white-space: nowrap; }
   .ask p { font-size: 15px; line-height: 1.35; } #stage:not(.song) .ask p { min-height: 2.700em; }
   .tools { margin-inline-start: 0; gap: 6px; } .tools button { padding-inline: 11px; gap: 6px; font-size: 15px; } .tools .i { width: 19px; height: 19px; }
   nav button { padding-inline: 12px; }
-  #picks div { width: calc(33.33% - 6px); padding: 7px 8px; font-size: 17px; }
-  .say p { font-size: 17px; line-height: 1.3; } .say { min-height: 72px; }
+  #picks button { width: calc(33.33% - 6px); padding: 7px 8px; font-size: 17px; }
+  .say p { font-size: 17px; line-height: 1.3; } .say { min-height: 88px; }
   #key { gap: 6px 11px; font-size: 14px; }
   #key b { width: 24px; }
   #strip svg { width: 20px; height: 36px; }

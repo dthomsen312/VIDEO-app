@@ -9,10 +9,13 @@ when it hears the right chord.
 Open it in Safari or Chrome, prop it up where you can see it, and press the gold
 button on the sound hole. After that your hands can stay on the guitar.
 
+There is no clock anywhere. Every step waits for you, however long you take, and
+missing a chord never moves you on to the next one.
+
 - **Lessons**: ten levels, from Em and E to barre chords. Each one goes: place
   the fingers one string at a time, strum, play from memory, switch between two
-  chords, mix with older chords, name chords by ear, one-minute changes, then a
-  short progression.
+  chords, mix with older chords, name chords by ear, then a short
+  progression. Rests last until you tap the gold button.
 - **Voice**: says each chord's name as you play it, plays the chords back while
   you rest, and plays the pattern back when a level ends. Say the names with it.
 - **Songs**: 25 built-in easy versions, or type a title, artist and year and
@@ -22,11 +25,11 @@ button on the sound hole. After that your hands can stay on the guitar.
   the sound alone.
 - **Teach me** takes a song apart. Any shapes you haven't met come first. Then you
   hear the loop, learn the strum one stroke at a time, then each bar stroke by
-  stroke, then bars joined up, then the loop faster, then from memory, then the
-  whole song. It starts slowly enough to think and slows down again if you miss. After
-  a failed round the clock waits for each chord until you pass one. It keeps your
-  place, and opens on your song next time.
-- **Play along** waits on each bar until it hears the right chord. **Play with the
+  stroke, then bars joined up, then the loop, then from memory, then the
+  whole song. It plays each part to you slowly, then waits for each of your strums. It
+  keeps your place, and opens on your song next time.
+- **Play it all** goes through the whole song, waiting for each strum. Tap a bar in the
+  chart to start there. **Play with the
   record** keeps the pictures in step with a record you have played it.
 - **Tuner**: runs at the start of a session. The listening depends on it.
 - **Left-handed**: mirrors every picture.
@@ -50,13 +53,15 @@ Everything a lesson asks for is shown on the guitar, not only written:
 - A new chord that grows out of one you know starts with that shape turning into
   the new one. That covers 12 of the 17 lesson chords. `kin()` in `chords.js`
   works it out from the shapes.
-- From memory, a question mark replaces the dots and its ring runs down until the
-  picture comes back. Halfway there the outline returns alone, as half a hint.
+- From memory, a question mark with an eye replaces the dots. Tap it to see the shape.
+  If it stays quiet the outline comes back after 20 seconds and the shape after 40, and
+  two misses bring it straight back.
 - In the tuner, chevrons point the way the needle has to go and finished strings
   turn green.
 - A mistake is shown where it happened: a red cross on a string that shouldn't ring,
   dashes along strings that weren't heard, rings closing on a finger that isn't down,
-  and a red bead with an arrow where a finger leans on the string next to it.
+  a red dot lifting away where an extra finger sits, and a finger tipping back upright
+  where it leans on the string next to it.
 - Until you start, the guitar is dark and still with one gold button on it.
 - White is the app showing you, green is something the microphone heard you play
   right, red is a mistake, and gold rings from the sound hole mean the app is making
@@ -75,15 +80,9 @@ Learning a song adds a few more:
   not with talking, when it's yours.
 - The strum is a row of arrows, each drawn across six small strings. A stroke fills
   in when it is heard and turns green only once the bar's chord is right too.
-- The loop is one row of cards on a track that runs back to the start. In time with
-  music the cards slide past under the guitar.
-- Over the last beat before a change, a ring in each finger's colour closes in on
-  its next place, with a dotted path to it, and lands on the beat. Fingers that
-  stay glow.
-- A bar you missed turns red as it goes by. After the round, strokes that came late
-  or not at all have a red edge, and a white tick shows where each one landed.
-- When the speed changes, the pick swings a bar at the new speed before you join in.
-- After a miss it holds up the shape you missed before going round again.
+- The loop is one row of cards on a track that runs back to the start.
+- On the last stroke before a change, the next shape shows faintly on the neck, with
+  a dotted path for each finger that moves. Fingers that stay glow.
 - In a song with a capo it works out whether yours is on, draws the guitar to match
   and remembers. If it sounds as if it is on another fret, a red copy slides from
   there to where it belongs. With a capo on fret 2 a C sounds like a D without one, so it won't
@@ -91,7 +90,8 @@ Learning a song adds a few more:
 - From memory, every other shape goes first and leaves its outline, then all of
   them go. Each comes back when
   you play it right.
-- A path along the top of the guitar fills up as you go and ends in a star.
+- A path along the top of the guitar fills up as you go and ends in a star, which stays
+  until you tap it.
 
 ## Running and testing
 
@@ -113,7 +113,7 @@ build step and nothing to install.
 | `chords.js` | Chord shapes and the level plan |
 | `listen.js` | Chord check, single-string check, tuner, strum detection |
 | `coach.js` | What to ask next, when to help, rest, review or move up |
-| `songs.js` | Built-in songs, the request to Claude, the play-along clock |
+| `songs.js` | Built-in songs, the request to Claude, the player that shows a bar |
 | `teach.js` | The steps of a song lesson and when each is done |
 | `record.js` | Beat, chords and key of a record, and lining it up with a chart |
 | `record-worker.js` | Runs `record.js` off the page |
@@ -133,13 +133,24 @@ microphone and background noise. On that material, with full-quality recordings:
 |---|---|
 | The right chord | 232 of 232 |
 | The right chord, straight after another one still ringing | 258 of 260 |
-| One finger not down | 3 of 228 |
+| One finger not down | 1 of 228 |
 | One finger not down, straight after another chord | 11 of 243 |
 
-When one finger was up it named the right string 223 times out of 228. Nylon
+When one finger was up it named the right string 227 times out of 228. Nylon
 strings do worse: it accepted 187 of 232 correct strums. None of this has been
 measured on live playing in a real room. If it feels too fussy or too easy there,
 change the listening setting at the bottom of the page.
+
+After two near misses on a chord it listens a little more kindly to that chord. In
+the same tests that let through imperfect but right strums (soft, uneven, slow or
+slightly out of tune) by the third try every time, and a different chord never. A
+lifted finger got through within five tries 3 times out of 80.
+
+Noise is kept out by asking whether the strings were really struck again: their own
+notes have to jump up together. With a chord still ringing, 42 knocks, claps and hums
+right after a strum were never counted as another one, and one bad chord or strum is
+only called wrong if strings were ringing, so talking isn't. Someone else playing
+music close by can still fool it.
 
 The microphone also hears the app's own voice. In simulated playing with the
 voice up to 2.5 times as loud as the guitar, it never counted the voice as a
@@ -169,9 +180,8 @@ dense mixes, songs that change speed, and anything with unusual chords.
 
 It can't hear a strumming pattern in a record. The strum comes from the chart or is
 a suggestion, and the page says so. In a lesson it hears that you strummed and
-when, but not whether it was down or up. In simulated playing it heard 99% of
-strums, and in real recordings about 80% of them. Talking near the guitar isn't
-taken for strumming, but humming one of the chord's own notes can be.
+when, but not whether it was down or up. In simulated playing it counted 159 of 160
+strums half a second or more apart, and about 80% of soft upstrokes at twice that speed.
 
 ## Why it teaches this way
 
@@ -183,4 +193,4 @@ taken for strumming, but humming one of the chord's own notes can be.
 | Mixed chord order | [Stambaugh 2011](https://digitalcommons.georgiasouthern.edu/music-facpubs/2): 41 beginner clarinettists, no difference on the day, faster at a later test. [Carter & Grahn 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4989027): 10 advanced players, modest and varied | Small studies |
 | Short rests | [Bönstrup et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7272649): early gains appeared during rests of seconds | Finger tapping, not music |
 | Chords return days later | Spacing helps motor skills in general; a [piano study](https://pmc.ncbi.nlm.nih.gov/articles/PMC5553926) found no effect | Mixed for music |
-| One-minute changes | [JustinGuitar](https://justinguitar.com/guitar-lessons/one-minute-changes-exercise-b1-110) | Teaching practice, not a study |
+| No time limits | Asked for by the person it was made for | Their own experience of learning |

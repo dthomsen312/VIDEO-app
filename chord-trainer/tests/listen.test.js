@@ -188,3 +188,19 @@ test('only ringing strings move the badge, not a voice', () => {
   for (let i = 0; i < voice.length; i++) { const s = i / S.SR; p += (150 + 45 * Math.sin(s * 9) + 20 * Math.sin(s * 23)) / S.SR; for (let k = 1; k < 12; k++) voice[i] += 0.05 / k * Math.sin(2 * Math.PI * p * k); }
   assert.ok(on(voice) < 0.15);
 });
+
+test('noise over a chord that is still ringing is not a new strum, and a real one is', () => {
+  const c = C.CHORDS.G, r = S.rng(4), base = () => { const x = new Float32Array(16384 + S.SR * 3.4); x.set(S.strum(bank, c.frets, { seed: 3, lead: 0.3, seconds: 3, snr: 60 }).subarray(0, S.SR * 3.3), 16384); return x; };
+  const later = (add) => { const x = base(), ear = new L.Ear(S.SR), at = 16384 + Math.floor(S.SR * 1.8), out = []; add(x, at); ear.expect({ chord: c, full: true }); let first = false;
+    for (let i = 16384; i <= x.length; i += 1200) { const t = ((i - 16384) / S.SR) * 1000, e = ear.tick(x.subarray(i - 16384, i), t); if (e.type !== 'verdict') continue; if (!first) { assert.equal(e.ok, true); first = true; ear.expect({ chord: c, full: true }); } else out.push(e.ok); } assert.ok(first); return out; };
+  const noise = { knock: (i) => (r() - 0.5) * Math.exp(-i / 900), door: (i) => (0.6 * Math.sin((2 * Math.PI * 82 * i) / S.SR) + 0.5 * (r() - 0.5)) * Math.exp(-i / 6000), beep: (i) => 0.3 * Math.sin((2 * Math.PI * 784 * i) / S.SR) * Math.exp(-i / 12000) };
+  for (const k in noise) assert.deepEqual(later((x, at) => { for (let i = 0; i < 24000; i++) x[at + i] += 0.5 * noise[k](i); }), [], k);
+  assert.deepEqual(later((x, at) => { const y = S.strum(bank, c.frets, { seed: 8, lead: 0, seconds: 1.4, snr: 60 }); for (let i = 0; at + i < x.length; i++) x[at + i] = x[at + i] * 0.15 + (y[i] || 0); }).slice(0, 1), [true]);
+});
+
+test('two near misses and it listens a little more kindly, but only for that chord', () => {
+  const ear = new L.Ear(S.SR); ear.expect({ chord: C.CHORDS.G, full: true }); assert.equal(ear.level, 'normal'); ear.nearly = 2; assert.equal(ear.level, 'forgiving');
+  ear.expect({ chord: C.CHORDS.G, full: true }); assert.equal(ear.level, 'forgiving'); ear.expect({ chord: C.CHORDS.D, full: true }); assert.equal(ear.level, 'normal');
+  const ids = ['Em', 'E', 'Am', 'A', 'D', 'G', 'C', 'Dm', 'F', 'Bm'];
+  for (const a of ids) { const x = S.strum(bank, C.CHORDS[a].frets, { seed: 5, lead: 0, seconds: 1 }), h = L.blend([0.42, 0.445, 0.47].map((q) => L.hear(x.subarray(0, Math.floor(q * S.SR)), S.SR, 16384))); for (const b of ids) if (a !== b) assert.equal(L.judge(h, C.CHORDS[b], 'forgiving', 0, true).ok, false, `${a} as ${b}`); }
+});

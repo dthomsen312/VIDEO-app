@@ -123,9 +123,9 @@
   // Is this the chord we asked for? Returns a verdict plus, when it isn't, the
   // most likely reason in terms of strings and fingers.
   const LEVELS = {
-    forgiving: { want: 0.15, extra: 0.55, share: 0.6, slip: 0.32 },
-    normal:    { want: 0.2, extra: 0.42, share: 0.68, slip: 0.24 },
-    strict:    { want: 0.25, extra: 0.34, share: 0.74, slip: 0.18 },
+    forgiving: { want: 0.15, extra: 0.55, share: 0.6, slip: 0.27, thick: 0.18 },
+    normal:    { want: 0.2, extra: 0.42, share: 0.68, slip: 0.24, thick: 0.24 },
+    strict:    { want: 0.25, extra: 0.34, share: 0.74, slip: 0.18, thick: 0.24 },
   };
   function check(chr, chord, strictness = 'normal') {
     const lim = LEVELS[strictness] || LEVELS.normal;
@@ -160,7 +160,7 @@
         const f = chord.frets[s];
         if (f === 'x' || makes(s) !== r.weakPc || !only(s)) continue;
         const d = (r.extraPc - makes(s) + 12) % 12;
-        if (f === 0) { if (d >= 1 && d <= 3) return { kind: 'extra', string: s, finger: 0 }; continue; }
+        if (f === 0) { if (d >= 1 && d <= 3) return { kind: 'extra', string: s, finger: 0, fret: d }; continue; }
         if (d === 1 || d === 11) return { kind: d === 1 ? 'high' : 'low', string: s, finger: chord.fingers[s] };
       }
       return { kind: 'other' };
@@ -212,10 +212,10 @@
   function judge(h, chord, strictness = 'normal', fret = 0, full = false) {
     const chroma = fret ? uncapo(h.chroma, fret) : h.chroma, r = { chroma, ...check(chroma, chord, strictness) }; if (!h.semi) return r;
     const semi = fret ? h.semi.map((_, i) => h.semi[i + fret] || 0) : h.semi, lim = LEVELS[strictness] || LEVELS.normal, c = closest(semi, chord), { slip } = c, wanted = C.pitchClasses(chord);
-    const as = ({ kind, string, finger }) => ({ kind, string, finger });
+    const as = ({ kind, string, finger, fret }) => ({ kind, string, finger, ...(fret ? { fret } : {}) });
     if (r.ok) {
       if (slip && slip.gain > lim.slip && slip.kind !== 'extra') return { ...r, ok: false, out: true, hint: as(slip) };
-      if (full && c.thick < 0.24) return { ...r, ok: false, hint: { kind: 'part', silent: [0, 1, 2].filter((s) => chord.frets[s] !== 'x') } };
+      if (full && c.thick < lim.thick) return { ...r, ok: false, hint: { kind: 'part', silent: [0, 1, 2].filter((s) => chord.frets[s] !== 'x') } };
       return r;
     }
     const loud = c.rang.find((s) => !wanted.includes(C.OPEN_MIDI[s] % 12));
@@ -323,12 +323,18 @@
     constructor(sr, strictness = 'normal') {
       this.sr = sr; this.strictness = strictness;
       this.size = sr > 64000 ? 32768 : sr > 30000 ? 16384 : 8192;   // about a third of a second
-      this.window = (this.size / sr) * 1000;
+      this.window = (this.size / sr) * 1000; this.struck = new Struck(sr, this.size);
       this.capo = null;                                                   // in a song with one: decides whether it is on
-      this.quiet = []; this.goal = null; this.deafUntil = 0; this.mask = 0; this.reset();
+      this.sceptic = true; this.quiet = []; this.goal = null; this.deafUntil = 0; this.mask = 0; this.reset();
     }
     reset() { this.onset = null; this.later = null; this.frames = []; this.peak = 0; this.slips = null; }
-    expect(goal) { this.goal = goal; this.reset(); this.before = null; }
+    expect(goal) {
+      const key = goal && goal.chord ? `${goal.chord.id}/${goal.string}` : '';
+      if (key !== this.key) { this.key = key; this.nearly = 0; }
+      this.goal = goal; this.reset(); this.before = null;
+    }
+    // Two near misses at the same chord and it listens a little more kindly. A different chord still won't pass.
+    get level() { return this.nearly >= 2 ? 'forgiving' : this.strictness; }
     deafen(until) { this.deafUntil = until; this.mask = 0; this.reset(); }
     // The app is about to say something out loud, and the microphone will hear
     // it. If the same chord is wanted again, stop listening until it finishes,
@@ -351,8 +357,18 @@
       return e;
     }
     listen(x, t) {
+      const e = this.weigh(x, t), since = this.from;
+      if (e.type !== 'verdict' || !this.sceptic) return e;
+      const { chord, string } = this.goal, fret = this.capo ? this.capo.at : 0, all = notesOf(chord).filter((m) => m).map((m) => m + fret);
+      const heard = this.lately && this.lately.act, most = heard ? Math.max(...heard) : 0, loud = heard ? [...heard.keys()].filter((k) => heard[k] > most * 0.35).map((k) => k + NOTE_LO) : [];
+      const ok = this.struck.hit(since, e.ok ? (string !== undefined ? [C.midiAt(chord, string) + fret] : all) : loud.length ? loud : all);
+      if (ok && !e.ok) this.nearly = (this.nearly || 0) + 1; else if (ok) this.nearly = 0;
+      return ok ? e : { type: 'noise', level: 0 };
+    }
+    weigh(x, t) {
       const n = x.length, s = this.sr / 48000, short = Math.floor(1024 * s), gap = Math.floor(2048 * s);
       const level = rms(x, n - short, n), prior = rms(x, n - short - 2 * gap, n - short - gap);
+      this.struck.feed(x, t);
       if (t < this.deafUntil) return { type: 'level', level };
       this.quiet.push(level); if (this.quiet.length > 240) this.quiet.shift();
       if (!(this.quiet.length % 12)) this.floor = [...this.quiet].sort((a, b) => a - b)[Math.floor(this.quiet.length * 0.15)];
@@ -369,7 +385,7 @@
         this.onset = t; this.later = null; this.frames = []; this.peak = level; this.before = this.last || null;
         return { type: 'strum', level };
       }
-      const since = t - this.onset;
+      const since = t - this.onset; this.from = this.onset;
       this.peak = Math.max(this.peak, level);
       if (hit && since > 260) this.later = t;
       if (since < this.window + 60) return { type: 'level', level };
@@ -377,7 +393,7 @@
         this.reset();
         return lone ? { type: 'verdict', ok: false, soft: true, hint: { kind: 'muffled', string: this.goal.string, finger: this.goal.chord.fingers[this.goal.string] } } : { type: 'noise', level };
       }
-      const h = hear(x, this.sr, this.size);
+      const h = hear(x, this.sr, this.size); this.lately = h;
       if (h.flat > 0.06 && this.later) { this.onset = this.later; this.later = null; this.frames = []; return { type: 'level', level }; }   // the attack of a newer strum
       if (h.flat > 0.06) { this.reset(); return { type: 'noise', level }; }   // hiss or a bang, not strings
       if (lone) {
@@ -388,7 +404,7 @@
         return { type: 'level', level };
       }
       this.frames.push(h);
-      const heard = blend(this.frames.slice(-3)), as = (fret) => { const r = judge(heard, this.goal.chord, this.strictness, fret, this.goal.full); return (!r.ok && r.hint.kind === 'skip' && letRing(heard, this.before, this.goal.chord, r.hint.string, this.strictness, fret, this.goal.full)) || r; };
+      const heard = blend(this.frames.slice(-3)), as = (fret) => { const r = judge(heard, this.goal.chord, this.level, fret, this.goal.full); return (!r.ok && r.hint.kind === 'skip' && letRing(heard, this.before, this.goal.chord, r.hint.string, this.level, fret, this.goal.full)) || r; };
       let r = as(this.capo ? this.capo.at : 0); const recent = r.chroma;
       // A wrong note heard plainly while the strum is fresh settles it, though that string may fade first.
       if (!r.ok && r.out && !this.capo) {
@@ -484,6 +500,35 @@
   }
   const LIMIT = { least: 0.14, times: 3, wide: 0.33, loud: 0.05, squash: 150 }   // tuned on real strumming;
 
+  // Were the strings struck, or was it a knock, a voice, a dish? A pick makes a
+  // string's overtones flare up again and stay up. Anything else leaves a chord that
+  // is still ringing to fade, or puts its sound between the overtones as well as on them.
+  class Struck {
+    constructor(sampleRate, size) { this.sr = sampleRate; this.n = size >> 1; this.past = []; this.top = Math.ceil(4400 * this.n / sampleRate); this.clear(); }
+    clear() { this.past = []; this.at = -1; }
+    feed(x, t) {
+      if (t === this.at || x.length < this.n) return; this.at = t;
+      this.past.push({ t, mag: Float32Array.from(spectrum(x, this.n).subarray(0, this.top)) });
+      while (this.past.length > 2 && this.past[0].t < t - 1300) this.past.shift();
+    }
+    // How it sounds now against just before it was noticed (since). notes: the midi notes that should have been struck.
+    look(since, notes) {
+      const span = (this.n / this.sr) * 1000, back = [...this.past].reverse(), before = back.find((p) => p.t <= since - 30), afters = [back[0], back.find((p) => p.t <= this.at - 120)].filter((p) => p && p.t > since + span * 0.8);
+      if (!afters.length) return { rise: 9, contrast: 9 };
+      const bins = [], hz = this.sr / this.n, mid = (list) => list.sort((a, b) => a - b)[list.length >> 1] || 0;
+      for (const m of new Set(notes)) for (let h = 2; h <= 10; h++) { const f = 440 * 2 ** ((m - 69) / 12) * h * Math.sqrt(1 + 0.00012 * h * h); if (f > 250 && f < 4200) bins.push(f / hz); }
+      const peak = (mag, k) => { let v = 0; for (let i = Math.floor(k - 1.5); i <= Math.ceil(k + 1.5); i++) v = Math.max(v, mag[i]); return v; };
+      const looks = afters.map(({ mag }) => {
+        const gaps = [], under = []; for (let k = 300 / hz; k < 4200 / hz; k += 4) { const i = Math.round(k); gaps.push(mag[i]); if (before) under.push(before.mag[i]); }
+        const hum = under.length ? mid(under) : 0;                         // a steady hiss was there before the strum too
+        return { rise: before ? mid(bins.map((k) => peak(mag, k) / (peak(before.mag, k) + 1e-9))) : 9, contrast: mid(bins.map((k) => peak(mag, k))) / (Math.max(mid(gaps) * 0.2, mid(gaps) - hum) + 1e-12) };
+      });
+      return { rise: Math.min(...looks.map((l) => l.rise)), contrast: Math.min(...looks.map((l) => l.contrast)) };
+    }
+    hit(since, notes, rise = STRUCK.rise) { const l = this.look(since, notes); return l.rise > rise && l.contrast > STRUCK.contrast; }
+  }
+  const STRUCK = { rise: 0.85, contrast: 5 };
+
   const alike = (a, b) => { let ab = 0, aa = 0, bb = 0; for (let i = 0; i < a.length; i++) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; } return ab / Math.sqrt(aa * bb || 1); };
   // Strings keep their notes while they ring; a voice slides about. True while
   // the last half second or so held steady notes.
@@ -500,7 +545,7 @@
     }
   }
 
-  const api = { Ringing, judge, closest, blend, Strokes, Capo, share, LIMIT, uncapo, check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
+  const api = { Struck, STRUCK, Ringing, judge, closest, blend, Strokes, Capo, share, LIMIT, uncapo, check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
   root.Listen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

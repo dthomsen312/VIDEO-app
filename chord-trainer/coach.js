@@ -3,8 +3,10 @@
 (function (root) {
   const C = root.Chords || (typeof require !== 'undefined' ? require('./chords.js') : null);
   const DAY = 864e5, GAP = [0, 1, 3, 7, 14, 30];       // days until a chord comes back for review
-  const ECHO = 20000;                                   // the same, when naming a chord by ear
-  const REVEAL = 5000, LONGEST = 10000;                 // ms of thinking time before the picture returns: it grows to fit a slower hand
+  // Nothing here runs against a clock. A step ends when it has been played, or when you
+  // say so. If a shape won't come back to you, its outline quietly fades in, and later
+  // the whole picture. That costs nothing and nothing on screen counts down to it.
+  const OUTLINE = 20000, REVEAL = 40000;
   const HIDDEN = ['recall', 'mix', 'review', 'echo'];   // steps played without the picture
 
   const fresh = () => ({ v: 1, level: 1, at: 0, done: [], best: {}, chords: {}, songs: {}, last: 0, tuned: 0 });
@@ -36,6 +38,7 @@
     constructor(saved, { now = Date.now, random = Math.random } = {}) {
       this.now = now; this.random = random;
       this.p = saved && saved.v === 1 ? merge(fresh(), saved) : fresh();
+      if (!this.p.untimed) { this.p.at -= Math.ceil(this.p.at / 4); this.p.untimed = true; }      // levels lost their rests and their clock: same place, new count
       this.queue = []; this.i = 0; this.mode = 'level';
     }
 
@@ -55,7 +58,7 @@
       const L = C.LEVELS[n - 1], old = this.known(n - 1), q = [];
       const pair = L.pair || L.chords.slice(0, 2);
       L.chords.forEach((id, k) => {
-        q.push(...this.family(id, [...old, ...L.chords.slice(0, k)]), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 1 }, { kind: 'rest', secs: 12 });
+        q.push(...this.family(id, [...old, ...L.chords.slice(0, k)]), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 1 });
       });
       // Again from memory once the hand has been off the strings: that is the one that sticks.
       q.push(L.chords.length > 1 ? { kind: 'mix', seq: this.alternate(L.chords, L.chords.length * 2) } : { kind: 'recall', chord: L.chords[0], need: 2 });
@@ -65,25 +68,22 @@
         const left = L.chords.find((id) => !L.pair.includes(id));
         q.push({ kind: 'switch', seq: this.alternate([left, L.pair[0]], 6) });
       }
-      q.push({ kind: 'rest', secs: 12 }, { kind: 'mix', seq: this.shuffle(L.chords, old, 10) });
-      q.push({ kind: 'rest', secs: 12 }, this.byEar(pair, [...L.chords, ...old]));
-      q.push({ kind: 'rest', secs: 12 }, { kind: 'timed', pair, secs: 60, goal: this.goalFor(n) });
+      q.push({ kind: 'rest' }, { kind: 'mix', seq: this.shuffle(L.chords, old, 10) });
+      q.push({ kind: 'rest' }, this.byEar(pair, [...L.chords, ...old]));
       // The song at the end may move between chords in ways not practised yet.
-      const same = (a, b) => a.join() === b.join() || a.join() === [...b].reverse().join(), drilled = q.filter((s) => s.kind === 'switch' || s.kind === 'timed').map((s) => s.pair || s.seq.slice(0, 2)), tune = L.song.chords;
+      const same = (a, b) => a.join() === b.join() || a.join() === [...b].reverse().join(), drilled = q.filter((s) => s.kind === 'switch').map((s) => s.seq.slice(0, 2)), tune = L.song.chords;
       const extra = []; tune.forEach((a, k) => { const m = [a, tune[(k + 1) % tune.length]]; if (a !== m[1] && ![...drilled, ...extra].some((d) => same(d, m))) extra.push(m); });
-      if (extra.length) q.push({ kind: 'rest', secs: 10 }, ...extra.map((m) => ({ kind: 'switch', seq: this.alternate(m, 4) })));
-      q.push({ kind: 'rest', secs: 10 }, { kind: 'song', seq: [...L.song.chords, ...L.song.chords, ...L.song.chords], label: L.song.label, pattern: L.song.chords });
-      q.push({ kind: 'done', secs: 12 });
+      if (extra.length) q.push(...extra.map((m) => ({ kind: 'switch', seq: this.alternate(m, 4) })));
+      q.push({ kind: 'rest' }, { kind: 'song', seq: [...L.song.chords, ...L.song.chords, ...L.song.chords], label: L.song.label, pattern: L.song.chords });
+      q.push({ kind: 'done' });
       q.forEach((s, k) => (s.mark = k));               // where to pick up again next time
       return q;
     }
 
     // If a new chord grows out of one you know, show that first.
-    family(id, known) { const k = C.kin(id, known); return k ? [{ kind: 'kin', ...k, secs: 13 }] : []; }
+    family(id, known) { const k = C.kin(id, known); return k ? [{ kind: 'kin', ...k }] : []; }
 
     alternate(ids, n) { return Array.from({ length: n }, (_, k) => ids[k % ids.length]); }
-    // The next goal is a little beyond your own best, never more than the level asks for.
-    goalFor(n, best = this.p.best[n] || 0) { const { goal } = C.LEVELS[n - 1]; return best ? Math.min(goal, Math.max(4, best + 2)) : goal; }
 
     // A shuffled run with no chord twice in a row. New and shaky chords come up
     // more often than ones you already know.
@@ -128,7 +128,6 @@
       if (tune) lead.push({ kind: 'tune' });
       const due = this.due(), away = this.now() - this.p.last > 6 * 36e5;
       if (due.length && away) lead.push({ kind: 'review', seq: due.length > 1 ? [...due, ...due] : due });       // round twice, so each comes back after the others
-      if (away && this.p.slow && this.p.slow.every((id) => this.knows(id))) { lead.push({ kind: 'switch', seq: this.alternate(this.p.slow, 6) }); this.p.slow = null; }
       this.queue.splice(this.i, 0, ...lead);
       this.enter();
     }
@@ -138,37 +137,37 @@
     // Every level done: a mixed round of everything you know, then the changes songs use most.
     allIn() {
       const many = this.known(C.LEVELS.length), a = [['C', 'G'], ['G', 'D'], ['Am', 'F'], ['Bm', 'G'], ['Em', 'C']][Math.floor(this.random() * 5)];
-      return [{ kind: 'mix', seq: this.shuffle([], many, 12) }, { kind: 'rest', secs: 12 }, { kind: 'switch', seq: this.alternate(a, 8) }, { kind: 'rest', secs: 12 }, this.byEar(a, many), { kind: 'back', secs: 6 }];
+      return [{ kind: 'mix', seq: this.shuffle([], many, 12) }, { kind: 'rest' }, { kind: 'switch', seq: this.alternate(a, 8) }, { kind: 'rest' }, this.byEar(a, many), { kind: 'back' }];
     }
 
     practise(id) {
       this.mode = 'free';
-      this.queue = [{ kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 3 }, { kind: 'back', secs: 6 }];
+      this.queue = [{ kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 3 }, { kind: 'back' }];
       this.i = 0; this.enter();
     }
 
     keepFresh() {
       this.mode = 'free';
-      this.queue = [{ kind: 'mix', seq: this.shuffle([], this.known(C.LEVELS.length), 16) }, { kind: 'back', secs: 6 }];
+      this.queue = [{ kind: 'mix', seq: this.shuffle([], this.known(C.LEVELS.length), 16) }, { kind: 'back' }];
       this.i = 0; this.enter();
     }
 
     // Just the shapes one part of a song needs.
     learnShapes(ids) {
       this.mode = 'free'; const have = Object.keys(C.CHORDS).filter((id) => this.knows(id) && !ids.includes(id));
-      this.queue = [...ids.flatMap((id, k) => [...this.family(id, [...have, ...ids.slice(0, k)]), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 2 }]), { kind: 'back', secs: 3 }];
+      this.queue = [...ids.flatMap((id, k) => [...this.family(id, [...have, ...ids.slice(0, k)]), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 2 }]), { kind: 'back' }];
       this.i = 0; this.enter();
     }
 
     // Time spent paused shouldn't count against anyone.
-    resume(ms) { this.since += ms; if (this.began) this.began += ms; }
+    resume(ms) { this.since += ms; }
 
     tuneNow() { this.queue.splice(this.i, 0, { kind: 'tune' }); this.enter(); }
 
     // --- moving through a step -------------------------------------------------
     enter() {
       const s = this.step;
-      Object.assign(this, { k: 0, misses: 0, shown: false, hint: null, count: 0, began: null, since: this.now(), skipped: [], late: false });
+      Object.assign(this, { k: 0, misses: 0, shown: false, hint: null, since: this.now(), late: false });
       if (s.kind === 'meet') this.order = buildOrder(C.CHORDS[s.chord]);
       if (s.kind === 'done') this.finishLevel();
       if (this.mode === 'level' && s.mark !== undefined) this.p.at = s.kind === 'done' ? 0 : s.mark;
@@ -178,7 +177,7 @@
     // device would look like the one that knows best.
     next() {
       const s = this.step; this.p.last = this.now();
-      this.before = this.k > 0 || this.count > 1 ? s : null;          // what there is to look back on
+      this.before = this.k > 0 ? s : null;          // what there is to look back on
       if (s.kind === 'done') { if (this.p.level < C.LEVELS.length) this.goTo(this.p.level + 1); else this.keepFresh(); return; }
       if (s.kind === 'back') { this.start(); return; }
       if (s.kind === 'tune') this.p.tuned = this.now();
@@ -192,20 +191,17 @@
       const s = this.step;
       if (s.chord) return s.chord;
       if (s.seq) return s.seq[Math.min(this.k, s.seq.length - 1)];
-      if (s.pair) return s.pair[this.count % 2];
       return null;
     }
     get nextId() {
       const s = this.step;
       if (s.kind === 'echo') return null;                                 // no spoilers
       if (s.seq) return s.seq[this.k + 1] || null;
-      if (s.pair) return s.pair[(this.count + 1) % 2];
       return null;
     }
     get prevId() {
       const s = this.step;
       if (s.seq) return s.seq[this.k - 1] || null;
-      if (s.pair) return this.count ? s.pair[(this.count + 1) % 2] : null;
       return null;
     }
 
@@ -223,7 +219,7 @@
       const b = this.before;
       if (!b || !['rest', 'done'].includes(this.step.kind)) return null;
       if (b.pattern) return { pattern: true, chords: b.pattern.filter((id, i, all) => id !== all[i - 1]) };
-      const all = b.pair || b.picks || b.seq || [b.chord];
+      const all = b.picks || b.seq || [b.chord];
       return { pattern: false, chords: [...new Set(all)].slice(0, 4) };
     }
 
@@ -241,65 +237,23 @@
       return null;
     }
 
-    tick() {
-      const s = this.step, gone = this.now() - this.since;
-      if (s.secs && s.kind !== 'timed' && gone >= s.secs * 1000) { this.next(); return 'step'; }
-      if (s.kind === 'timed' && this.began && this.now() - this.began >= s.secs * 1000) return this.endTimed();
-      if (HIDDEN.includes(s.kind) && !this.shown && gone > this.wait) { this.shown = this.late = true; return 'reveal'; }
-      return null;
-    }
-
-    // How long to leave you thinking: half as long again as you have lately been taking.
-    get wait() {
-      if (this.step.kind === 'echo') return ECHO;
-      const list = [...(this.p.pace || [])].sort((a, b) => a - b);
-      return list.length < 3 ? REVEAL : Math.max(REVEAL, Math.min(LONGEST, list[list.length >> 1] * 1.5));
-    }
-
-    // How much of a wait is left, from 1 down to 0: thinking time before the
-    // picture comes back, and the length of a timed step.
-    get thinking() {
-      const kind = this.step.kind;
-      return HIDDEN.includes(kind) && !this.shown ? Math.max(0, 1 - (this.now() - this.since) / this.wait) : 0;
-    }
-    get timeLeft() {
-      const s = this.step, from = s.kind === 'timed' ? this.began : this.since;
-      return !s.secs ? null : from ? Math.max(0, 1 - (this.now() - from) / (s.secs * 1000)) : 1;
-    }
-
-    get secondsLeft() {
-      const s = this.step;
-      if (!s.secs) return null;
-      const from = s.kind === 'timed' ? this.began : this.since;
-      return from ? Math.max(0, Math.ceil(s.secs - (this.now() - from) / 1000)) : s.secs;
-    }
-
-    endTimed() {
-      const s = this.step, n = Math.max(0, this.count - 1), lvl = this.p.level;   // first strum isn't a change
-      this.p.best[lvl] = Math.max(this.p.best[lvl] || 0, n);
-      const tries = (s.tries || 0) + 1, passed = n >= s.goal;
-      this.report = { n, goal: s.goal, passed, last: tries >= 2 };
-      if (!passed && tries >= 2) this.p.slow = s.pair;                      // enough for today: this pair opens the next session
-      if (!passed && tries < 2) {
-        this.queue.splice(this.i + 1, 0, { kind: 'rest', secs: 15, report: this.report }, { kind: 'switch', seq: this.alternate(s.pair, 6) },
-          { kind: 'rest', secs: 10 }, { ...s, tries, goal: this.goalFor(lvl) });
-      } else if (this.queue[this.i + 1].kind === 'rest') this.queue[this.i + 1].report = this.report;
-      this.next();
-      return 'step';
-    }
+    // Only ever helps: after a long quiet spell in a step from memory, the picture comes back.
+    tick() { if (!this.lost || this.shown || this.step.kind === 'echo' || this.now() - this.since <= REVEAL) return null; this.shown = this.late = true; return 'reveal'; }
+    get lost() { return HIDDEN.includes(this.step.kind); }
+    // From memory: 1 while nothing is shown, less than half once the outline is back, 0 with the picture.
+    get thinking() { return !this.lost || this.shown ? 0 : this.step.kind === 'echo' ? 1 : this.now() - this.since > OUTLINE ? 0.4 : 1; }
+    // You asked to see it.
+    peek() { if (!this.lost || this.shown) return false; this.shown = this.late = true; return true; }
 
     // A verdict from the ear, or from the "I played it" button.
     hear(ok, hint = null) {
       const s = this.step, id = this.chordId;
       if (s.kind === 'kin') return ok && s.open ? this.gotIt(s) : null;
       if (!id) return null;
-      if (s.kind === 'timed' && !this.began) { if (!ok) { this.hint = hint; return 'miss'; } this.began = this.now(); }
       if (!ok) return this.miss(hint);
-      const clean = !this.misses && !this.shown, took = this.now() - this.since;
-      if (!this.misses && ['recall', 'mix', 'review', 'switch'].includes(s.kind) && took > 300 && took < 15000) this.p.pace = [...(this.p.pace || []), Math.round(took)].slice(-12);
+      const clean = !this.misses && !this.shown;
       if (['recall', 'mix', 'review'].includes(s.kind)) { if (!this.late || this.misses) this.grade(id, clean); this.meet(id); }          // right, only slowly: neither better nor worse
       this.hint = null; this.misses = 0; this.shown = this.late = false; this.since = this.now();
-      if (s.kind === 'timed') { this.count++; return 'good'; }
       this.k++;
       const [k, of] = this.progress;
       if (k >= of) { this.next(); return 'step'; }
@@ -318,13 +272,8 @@
     miss(hint) {
       const s = this.step, id = this.chordId;
       this.misses++; this.hint = hint;
-      if (s.kind === 'timed') return 'miss';
       if (this.misses >= 2) this.shown = true;
-      if (s.kind === 'meet') {
-        if (this.misses >= 4) return this.moveOn();
-        return 'miss';
-      }
-      if (s.kind === 'echo') return this.misses >= 5 ? this.moveOn() : 'miss';
+      if (s.kind === 'meet' || s.kind === 'echo') return 'miss';
       // Stuck: go back to one string at a time, once per chord per step.
       if (this.misses === 4 && !(s.helped || []).includes(id)) {
         s.helped = [...(s.helped || []), id];
@@ -334,18 +283,7 @@
         this.enter();
         return 'help';
       }
-      if (this.misses >= 7) return this.moveOn();
-      return 'miss';
-    }
-
-    // Never leave someone stuck: skip this one without credit.
-    moveOn() {
-      const id = this.chordId;
-      if (id && !['meet', 'echo'].includes(this.step.kind)) this.grade(id, false);
-      this.hint = null; this.misses = 0; this.shown = this.late = false; this.since = this.now(); this.skipped.push(this.k); this.k++;
-      const p = this.progress;
-      if (!p || p[0] >= p[1]) { this.next(); return 'step'; }
-      return 'moved';
+      return 'miss';                                       // it never moves on without you: Skip is there if you want it
     }
 
     grade(id, clean) {
@@ -358,6 +296,6 @@
   }
 
   root.Coach = Coach;
-  Coach.merge = merge; Coach.fresh = fresh; Coach.buildOrder = buildOrder; Coach.REVEAL = REVEAL; Coach.HIDDEN = HIDDEN;
+  Coach.merge = merge; Coach.fresh = fresh; Coach.buildOrder = buildOrder; Coach.REVEAL = REVEAL; Coach.OUTLINE = OUTLINE; Coach.HIDDEN = HIDDEN;
   if (typeof module !== 'undefined') module.exports = Coach;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

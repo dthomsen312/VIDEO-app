@@ -6,6 +6,11 @@ This app is for someone who learns through pictures and patterns, not text.
   before calling it done: at least one that uses the app with the words hidden
   and reports where the pictures alone aren't enough. Fix what blocks learning.
 - Prefer showing it on the guitar (light, motion, colour) over adding a sentence.
+- No time limits, countdowns or speeds to keep up with, and nothing moves on by itself:
+  every step waits until the chord is right or the player taps. Missing never skips a
+  chord. (A timed version may come later, only if asked for.)
+- Noise must never count as a chord or be called a mistake, and a good try at the right
+  chord must not get stuck. Measure both when `listen.js` changes.
 - No drawn hand. Fingers are numbered, coloured dots.
 - The guitar is drawn as it sits in the player's lap: neck left, body right, low
   E at the bottom. Left-handed is a mirror image. `art.js` is traced from a real
