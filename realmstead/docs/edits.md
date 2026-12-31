@@ -2385,3 +2385,4 @@ of the code you are about to touch; add one for each new edits file.
   turned like every building (`setdown.js`), at once, on your own land or nobody's; the rail lies along the back of its ground (`TTHS`), so it may stand close before a wall, but never before a door or a counter (`tthDoors`,
   `tthSetBad`; nor may a building be set down with its door on one); what you see before it stands is the rail itself (`tthGhostG`). Saved and sent in `encMob`'s eleventh field (`tthOut`, `tthIn`), a guest asks by the op `tth`
   (`tthReq`); which strangers' horses are gone today is `TTH.gone`. Old saves load as they were.
+  Whatever a town's posts must keep clear of is listed in `tthKeep`; a trader who stands at the back of a stall or beside a stand of the square needs 1.55 m, or whoever comes by runs on the spot between him and the rail.

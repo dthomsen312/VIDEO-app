@@ -19,7 +19,9 @@ function tthKeep(c,x0,z0,R){
   for(const L of tthMain(c)) for(let k=1;k<L.length;k++) if(Math.abs(L[k].x-x0)+Math.abs(L[k].z-z0)<R*1.5+14) run(L[k-1],L[k],0.98);
   const at=(h,x,z,r)=>{ const p=rotL(h.x,h.z,h.ry,x,z); add(p[0],p[1],r); };
   for(const h of c.houses){ if(Math.abs(h.x-x0)+Math.abs(h.z-z0)>R*1.5+12) continue; const D=houseDoor(h), f=h.d/2; if(D) for(let t=0.1;t<2.5;t+=0.4) for(let u=-D.dw/2;u<D.dw/2+0.2;u+=0.4) at(h,D.dx+u,f+t,0.36); if(h.shop) for(let t=0.3;t<1.7;t+=0.45) for(const u of [-0.9,-0.45,0,0.45,0.9]) at(h,shopX(h)+u,f+t,0.2); }
-  for(const s of townSpots(c)) add(s.x,s.z,2.0); for(const s of c.stalls||[]) for(const u of [-0.9,0,0.9]) at(Object.assign({ry:s.ry||0},{x:s.x,z:s.z}),u,1.0,0.8);
+  // (a trader stands at the back of a stall, or beside a stand of the square on one side or the other: whoever comes by must get between them and a rail)
+  for(const s of townSpots(c)){ add(s.x,s.z,2.0); if(KEEPS[s.kind]&&!s.in&&s.kind!=='guild') for(const e of [-1,1]) at({x:s.x,z:s.z,ry:s.face},e*(s.kind==='bank'?1.72:1.6),0.2,1.55); }
+  for(const s of c.stalls||[]) { const o={x:s.x,z:s.z,ry:s.ry||0}; for(const u of [-0.9,0,0.9]) at(o,u,1.0,0.8); at(o,0,-0.36,1.55); }
   for(const o of c.outsk||[]){ const r={bench:0.55,dbench:0.6,bed:0.95,sacks:0.9,barrels:0.7}[o.t]; if(r&&Math.abs(o.x-x0)+Math.abs(o.z-z0)<R*1.5) for(const u of [-0.7,0,0.7]) at({x:o.x,z:o.z,ry:o.ry||0},u,0,r); }
   return K; }
 // the ways wagons take through it: from each gate to the square, and from gate to gate
