@@ -235,8 +235,8 @@ version in the app then learned from those players as well.)
 
 When it isn't sure it says nothing and the strum counts. It asks again only while you learn the
 strum or a single bar (on Hard, in joined bars too), and only as often as you gave yourself
-tries, twice at least, in case it is the one that's wrong. In longer parts it marks the arrow and
-lets you play on. It has not been tried on the guitar it was made for.
+tries, twice at least, in case it is the one that's wrong. After that the strum passes in tan, not
+green. In longer parts it marks the arrow and lets you play on. It has not been tried on the guitar it was made for.
 
 In simulated playing it counted all 80
 strums 0.6 seconds apart, and 76 of 80 at twice that speed, missing only soft upstrokes.

@@ -572,12 +572,13 @@
   function struck(heard = true, dim = []) {                          // heard: false when you say you played it
     const st = teacher.stroke, last = teacher.done, { ways } = teacher; if (!st || !act || act.phase !== 'turn') return;
     const on = heard && mic === 'on', sure = on && (st.fresh || !!teacher.sure[`${st.bar}/${st.seg}`]);      // was this chord heard right? If you vouched for it yourself, its strums stay cream
+    const astray = ways[`${st.bar}/${st.slot}`] <= 0, tone = sure && !astray ? 'good' : 'heard';                  // the right chord, but the strum went the other way: it counts, and it isn't cheered
     if (on && st.fresh) coach.played(st.chord, !!teacher.step.hide && !teacher.pictured(st.bar, st.seg));
     wrong.asked = 0; const c = CHORDS[st.chord], out = teacher.hit(true, on); if (sure) met(st.chord);
-    if (last && !teacher.free && out === 'good' && teacher.stroke.bar !== st.bar) keepPlace(teacher.i); guitar.mend(); guitar.strike(reach(c, st.up).filter((s) => !dim.includes(s)), 1, sure ? 'good' : 'heard');
-    if (out === 'good') { if (sure) good('', true); else { mark('heard'); say(''); } cueStroke(); return; }
+    if (last && !teacher.free && out === 'good' && teacher.stroke.bar !== st.bar) keepPlace(teacher.i); guitar.mend(); guitar.strike(reach(c, st.up).filter((s) => !dim.includes(s)), 1, tone);
+    if (out === 'good') { if (tone === 'good') good('', true); else { mark('heard'); say(''); } cueStroke(); return; }
     const { right } = teacher; if (right) good(PRAISE[praise++ % PRAISE.length], true); else { mark('heard'); say(mic === 'on' ? "Good strumming. We'll come back to that chord." : ''); }
-    [...$('strip').children].forEach((d) => { d.classList.remove('now'); if (!d.classList.contains('miss')) d.classList.add(right ? 'hit' : 'heard'); }); [...$('strip').children].forEach((d, i) => wayMark(d, ways[`${st.bar}/${i}`])); guitar.set({ pick: null });
+    [...$('strip').children].forEach((d) => { d.classList.remove('now'); if (!d.classList.contains('miss')) d.classList.add(right ? 'hit' : 'heard'); }); [...$('strip').children].forEach((d, i) => { const w = ways[`${st.bar}/${i}`]; wayMark(d, w); if (w <= 0) { d.classList.remove('hit'); d.classList.add('heard'); } }); guitar.set({ pick: null });
     if (right) document.querySelectorAll('#loop .belt > .in').forEach((d) => d.classList.add('got'));
     if (ear) ear.expect(null);
     if (out === 'step' && last) return songDone(right);
@@ -599,12 +600,14 @@
   function wrong(v) {
     if (v.hint && v.hint.kind === 'capo' && (wrong.asked = (wrong.asked || 0) + 1) <= 3) { act.pending = []; guitar.capoAsk(v.hint.at ?? null); say(hintText(v.hint)); return; }   // right shape, if the capo is where the song says: ask before judging
     if (sour(v.hint)) return;
-    const st = teacher.stroke, c = CHORDS[st.chord], before = teacher.chordBefore; teacher.miss(); act.pending = [];
-    shake(); if (capo.at && teacher.misses === 2) guitar.capoAsk();
-    if (!teacher.clue) { guitar.strike([0, 1, 2, 3, 4, 5], 1, 'bad'); guitar.mend(); say(notYet(v.hint, c)); render(); return; }
-    const fix = markFor(v, st.chord, [before, ...new Set(teacher.list.map((s) => s.chord))], capo.at); if (!fix || fix.kind === 'move') guitar.strike([0, 1, 2, 3, 4, 5], 1, 'bad'); guitar.mend(fix, c);
-    say(fix && fix.from ? `That was ${fix.from.name}. Now ${c.name}.` : hintText(v.hint, c));
-    if ((teacher.fails - teacher.tries) % 4 === 3) { ear.expect(null); rest(1300, () => again([st.chord])); return; }                                   // stuck: watch it once more, and stay
+    const st = teacher.stroke, c = CHORDS[st.chord], others = [teacher.chordBefore, ...new Set(teacher.list.map((q) => q.chord))]; act.pending = [];
+    missed(() => markFor(v, st.chord, others, capo.at), (fix) => (fix && fix.from ? `That was ${fix.from.name}. Now ${c.name}.` : hintText(v.hint, c)), notYet(v.hint, c));
+  }
+  // One of your tries is gone. Only when they all are does it look for what to show.
+  function missed(find, text, bare = 'Not yet. Try again.') {
+    const { chord } = teacher.stroke; teacher.miss(); shake(); const fix = teacher.clue ? find() : null;
+    if (!fix || fix.kind === 'move') guitar.strike([0, 1, 2, 3, 4, 5], 1, 'bad'); guitar.mend(fix, CHORDS[chord]); say(teacher.clue ? text(fix) : bare);
+    if ((teacher.fails - teacher.tries) % 4 === 3) { ear.expect(null); rest(1300, () => again([chord])); return; }                                   // stuck: watch it once more, and stay
     render();
   }
   // The whole song played. The star stays up until you tap it away.
@@ -630,7 +633,7 @@
       if (!st.fresh) {
         const w = marks.find((m) => m > act.last + 90), key = `${st.bar}/${st.seg}`; if (w !== undefined) { const { down, quick } = act.ways[w]; if (teacher.way(down, quick)) { act.last = w; return turned(down < 0.5); } if (!teacher.sure[key]) act.late = { w, key, id: st.chord }; const { late } = act; struck(); if (act.phase === 'turn') { act.last = w; act.late = act.late || late; } return; }
         if (act.late && t >= act.late.w + 400) { const { key: k, id } = act.late, h = Listen.hear(buf, ctx.sampleRate, ear.size); act.late = null; if (k === key && h.flat < 0.06 && isIt(h, id, capo.at)) { teacher.sure[k] = true; met(id); guitar.strike(reach(CHORDS[id], false), 1, 'good'); good('There it is.', true); render(); return; } }
-        const [odd] = strays(t, () => st.chord); if (odd && !odd.id) { say(`That didn't sound like ${CHORDS[st.chord].name}. Check your fingers.`); guitar.again(); } else if (odd) { shake(); guitar.strike([0, 1, 2, 3, 4, 5], 1, 'bad'); say(`That was ${CHORDS[odd.id].name}. Stay on ${CHORDS[st.chord].name}.`); }
+        const [odd] = strays(t, () => st.chord); if (odd && !odd.id) { say(`That didn't sound like ${CHORDS[st.chord].name}. Check your fingers.`); guitar.again(); } else if (odd) missed(() => ({ kind: 'move', from: CHORDS[odd.id] }), () => `That was ${CHORDS[odd.id].name}. Stay on ${CHORDS[st.chord].name}.`);
         return;
       }
       act.pending.push(...marks); const e = ear.tick(buf, t); if (e.type === 'faint') quietly(e); if (e.type !== 'verdict') return;
@@ -757,7 +760,7 @@
     if (paintLoop.key !== key || box.classList.contains('lane') || !box.children.length) { paintLoop.key = key; box.classList.remove('lane'); box.innerHTML = `<div class="belt">${all.map(barCard).join('')}<em aria-hidden="true"></em></div>${all.length > 4 ? `<p class="map" aria-hidden="true">${'<b></b>'.repeat(all.length)}</p>` : ''}`; }
     const belt = box.firstElementChild, map = box.children[1], learned = new Set(teacher.steps.slice(0, teacher.i).filter((x) => x.kind === 'bar' && teacher.earned(x.n)).map((x) => x.bars[0])), playing = act && act.phase === 'turn', showing = act && act.phase === 'show';
     all.forEach((b, i) => {
-      const d = belt.children[i], k = i - from, inside = k >= 0 && k < s.bars.length, here = inside && k === bar, right = inside && playing ? b.split(' ').every((_, j) => teacher.sure[`${k}/${j}`]) : learned.has(b), state = `${inside ? 'in' : ''} ${here ? 'now' : ''} ${right ? 'known' : ''}`;   // a bar in play earns its green again
+      const d = belt.children[i], k = i - from, inside = k >= 0 && k < s.bars.length, here = inside && k === bar, right = inside && playing ? b.split(' ').every((_, j) => teacher.sure[`${k}/${j}`]) : learned.has(b), state = `${inside ? 'in' : ''} ${here ? 'now' : ''} ${right ? 'known' : ''} ${here && playing && teacher.misses ? 'bad' : ''}`;   // a bar in play earns its green again
       d.className = `n${b.split(' ').length} ${state}`; if (map) map.children[i].className = state;
       [...d.querySelectorAll('span')].forEach((sp, j) => (sp.className = `${here && j === seg ? 'on' : ''} ${inside && playing && teacher.sure[`${k}/${j}`] ? 'ok' : ''} ${!inside || showing || teacher.pictured(k, j) ? '' : teacher.hinted(k, j) ? 'blank half' : 'blank'}`));
       if (!here) d.querySelector('i').style.transform = 'scaleX(0)';
@@ -774,7 +777,7 @@
   function paintStrokes(slot, bar) {
     const turn = act && act.phase === 'turn';
     [...$('strip').children].forEach((d, i) => {
-      const k = teacher.list.findIndex((s) => s.bar === bar && s.slot === i), s = teacher.list[k], past = !!s && turn && k < teacher.k, sure = past && !!teacher.sure[`${bar}/${s.seg}`];
+      const k = teacher.list.findIndex((s) => s.bar === bar && s.slot === i), s = teacher.list[k], past = !!s && turn && k < teacher.k, sure = past && !!teacher.sure[`${bar}/${s.seg}`] && !(teacher.ways[`${bar}/${i}`] <= 0);
       d.classList.toggle('now', i === slot); d.classList.toggle('hit', sure); d.classList.toggle('heard', past && !sure); wayMark(d, turn && k >= 0 && k <= teacher.k ? teacher.ways[`${bar}/${i}`] : 0);
     });
   }
@@ -1180,9 +1183,9 @@
   $('voice').setAttribute('aria-checked', prefs.voice);
   // How hard, and how many tries before it shows you. Both can be changed in the middle of a step.
   function rules(said) {
-    for (const who of [coach, teacher]) if (who) { who.tries = prefs.tries; who.hard = prefs.hard; }
+    for (const who of [coach, teacher]) if (who) who.choose(prefs.tries, prefs.hard);
     setEar(); document.querySelectorAll('#how button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.hard ? b.dataset.hard === prefs.hard : +b.dataset.tries === prefs.tries));
-    if (said) { say(said); render(); save(); }
+    if (said) { say(said); render(); save(); clearTimeout(rules.back); if (running || teacher) rules.back = setTimeout(inView, 1600); }      // back up to the guitar, once you've finished choosing
   }
   $('how').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;

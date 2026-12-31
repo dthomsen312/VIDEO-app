@@ -87,7 +87,7 @@
       this.list = s.bars ? strokes(s.bars, s.strum) : [];
       this.begin();
     }
-    begin() { this.k = 0; this.sure = {}; this.peeked = {}; this.ways = {}; this.turned = 0; }      // sure: chords heard right. peeked: hidden shapes shown again. ways: strokes heard going the right way (1) or the other (-1)
+    begin() { this.k = 0; this.sure = {}; this.peeked = {}; this.ways = {}; this.turned = 0; }      // sure: chords heard right. peeked: hidden shapes shown again. ways: strokes heard going the right way (1) or the other (-1), or let through after it asked for them (0)
     next(won = false) { if (won) this.got.add(this.i); if (this.i < this.steps.length - 1) this.i++; this.enter(); return 'step'; }
     earned(n) { const s = this.steps[n]; return s.kind === 'shapes' ? s.ids.every((id) => this.known(id)) : this.got.has(n); }
     back() { if (this.i) this.i--; this.enter(); return 'step'; }
@@ -123,13 +123,14 @@
       if (right > WAY.sure) this.ways[key] = 1;
       if (right >= WAY.wrong) return false;
       if (playingOn || !['stroke', 'bar', this.hard === 'hard' ? 'run' : ''].includes(this.step.kind)) { this.ways[key] = -1; return false; }
-      if (this.turned >= Math.max(WAY.tries, this.tries)) return false;
+      if (this.turned >= Math.max(WAY.tries, this.tries)) { this.ways[key] = 0; return false; }
       this.ways[key] = -1; this.turned++; this.since = this.now(); return true;
     }
-    // However many times it takes, it stays on this chord. After two, or as many as you chose, a hidden shape comes back.
-    miss() { this.misses++; this.since = this.now(); if (this.fails >= Math.max(2, this.tries)) this.peek(); return 'miss'; }
+    // However many times it takes, it stays on this chord. After as many as you chose, a hidden shape comes back.
+    miss() { this.misses++; this.since = this.now(); if (this.clue) this.peek(); return 'miss'; }
     get fails() { return this.misses + this.turned; }
     get clue() { return this.fails >= this.tries; }
+    choose(tries, hard) { this.tries = tries; this.hard = hard; if (this.clue) this.peek(); }
 
     // The bars this step is made of, as a song the app can play. bar: only that one.
     clip(bar = null) { return { ...this.song, sections: [{ name: this.step.name || '', bars: bar === null ? this.step.bars : [this.step.bars[bar]] }] }; }
@@ -142,7 +143,7 @@
     pictured(bar, seg = 0) { const key = bar + '/' + seg; return !this.step.hide || this.hard === 'easy' || !!this.sure[key] || !!this.peeked[key] || (this.step.hide === 'some' && (bar + this.passes) % 2 === 0); }
     // Halfway between seeing a shape and not: only its outline. While the pictures are
     // going, after a miss, and after a quiet spell.
-    hinted(bar, seg = 0) { return !this.pictured(bar, seg) && ((this.hard !== 'hard' && (this.step.hide === 'some' || this.now() - this.since > OUTLINE)) || (this.fails > 0 && this.clue)); }
+    hinted(bar, seg = 0) { const key = bar + '/' + seg; return !this.pictured(bar, seg) && ((this.hard !== 'hard' && (this.step.hide === 'some' || this.now() - this.since > OUTLINE)) || (this.clue && key === this.here)); }
     // How far through the song's path, from 0 to 1.
     get progress() { return this.i / (this.steps.length - 1); }
   }

@@ -250,6 +250,7 @@
     // Has it gone wrong often enough to show you what to do?
     get fails() { return this.misses; }
     get clue() { return this.misses >= this.tries; }
+    choose(tries, hard) { this.tries = tries; this.hard = hard; if (this.clue) this.shown = true; }
     // You asked to see it.
     peek() { if (!this.lost || this.shown) return false; this.shown = this.late = true; return true; }
 
@@ -280,7 +281,7 @@
     miss(hint) {
       const s = this.step, id = this.chordId;
       this.misses++; this.hint = hint;
-      if (this.misses >= Math.max(2, this.tries)) this.shown = true;
+      if (this.clue) this.shown = true;
       if (s.kind === 'meet' || s.kind === 'echo') return 'miss';
       return 'miss';                                       // it never moves on without you: Skip is there if you want it
     }

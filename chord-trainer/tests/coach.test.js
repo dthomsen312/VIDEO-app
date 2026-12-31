@@ -36,13 +36,13 @@ test('playing well carries you from level 1 to the end without a click', () => {
   c.next(); assert.equal(c.mode, 'free');
 });
 
-test('from memory the outline comes back after a long quiet spell, then the picture, and two misses bring it at once', () => {
+test('from memory the outline comes back after a long quiet spell, then the picture, and a miss brings it at once', () => {
   const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'recall' && c.step.need > 1);
   assert.equal(c.picture, false); assert.equal(c.thinking, 1);
   clock.t += Coach.OUTLINE + 100; assert.equal(c.tick(), null); assert.ok(c.thinking > 0 && c.thinking < 0.5); assert.equal(c.picture, false);
   clock.t += Coach.REVEAL - Coach.OUTLINE; assert.equal(c.tick(), 'reveal'); assert.equal(c.picture, true); assert.equal(c.thinking, 0);
   c.hear(true); assert.equal(c.picture, false);
-  c.hear(false); assert.equal(c.picture, false); c.hear(false); assert.equal(c.picture, true);
+  c.hear(false); assert.equal(c.picture, true);
   play(c, clock, () => c.step.kind === 'mix'); assert.equal(c.peek(), true); assert.equal(c.picture, true); assert.equal(c.peek(), false);          // or just ask to see it
 });
 
@@ -50,7 +50,7 @@ const at = (kind) => { const m = make(); m.c.start(); play(m.c, m.clock, () => m
 test('you choose how many strums may go wrong before it shows you: one, three or five', () => {
   for (const tries of [1, 3, 5]) {
     const { c } = at('recall'); c.tries = tries;
-    for (let n = 1; n <= 7; n++) { c.hear(false); assert.equal(c.clue, n >= tries, `clue ${n}/${tries}`); assert.equal(c.picture, n >= Math.max(2, tries), `picture ${n}/${tries}`); if (n < tries) assert.equal(c.thinking, 1); }
+    for (let n = 1; n <= 7; n++) { c.hear(false); assert.equal(c.clue, n >= tries, `clue ${n}/${tries}`); assert.equal(c.picture, n >= tries, `picture ${n}/${tries}`); if (n < tries) assert.equal(c.thinking, 1); }
     c.hear(true); assert.equal(c.fails, 0); assert.equal(c.clue, false);
   }
 });
@@ -118,12 +118,12 @@ test('progress from two devices keeps the best of both', () => {
   const m = Coach.merge(a, b); assert.equal(m.level, 3); assert.equal(m.best[1], 25); assert.equal(m.chords.Em.s, 1); assert.ok(!m.chords.Zz);
 });
 
-test('naming a chord by ear gives nothing away, and shows the answer after two misses', () => {
+test('naming a chord by ear gives nothing away, and shows the answer after a miss', () => {
   const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'echo');
   assert.ok(c.step.picks.length >= 2 && c.step.seq.every((id) => c.step.picks.includes(id)) && new Set(c.step.seq).size > 1);
   assert.equal(c.picture, false); assert.equal(c.nextId, null);
   const before = JSON.stringify(c.p.chords), at = c.chordId;
-  c.hear(false); assert.equal(c.picture, false); c.hear(false); assert.equal(c.picture, true); assert.equal(c.chordId, at);
+  c.hear(false); assert.equal(c.picture, true); assert.equal(c.chordId, at);
   c.hear(true); assert.equal(c.picture, false); assert.equal(JSON.stringify(c.p.chords), before);
   clock.t += 1e7; assert.equal(c.tick(), null); assert.equal(c.picture, false);                                         // waiting never gives the answer away
 });

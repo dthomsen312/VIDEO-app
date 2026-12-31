@@ -47,7 +47,7 @@ test('there is no clock: a whole song played at any pace, and an hour of silence
 
 test('however often a chord is missed, it stays on that chord, and a hidden shape comes back', () => {
   const t = new T.SongCoach(song('Zombie'), { known: all }); t.i = t.steps.findIndex((s) => s.hide === 'all'); t.enter(); const { i } = t;
-  assert.equal(t.pictured(0), false); t.miss(); assert.equal(t.pictured(0), false); assert.equal(t.hinted(0), true); t.miss(); assert.equal(t.pictured(0), true);
+  assert.equal(t.pictured(0), false); t.miss(); assert.equal(t.pictured(0), true); assert.equal(t.pictured(1), false); assert.equal(t.hinted(1), false);      // only the one you missed
   for (let n = 0; n < 50; n++) assert.equal(t.miss(), 'miss'); assert.equal(t.i, i); assert.equal(t.k, 0);
   while (t.stroke.bar === 0) t.hit(true); assert.equal(t.pictured(1), false); assert.equal(t.peek(), true); assert.equal(t.pictured(1), true);     // or just ask to see it
 });

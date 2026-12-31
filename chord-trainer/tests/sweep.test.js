@@ -20,7 +20,7 @@ test('asks again only when it is sure, and twice at most', () => {
   assert.equal(t.way(0.5), false); assert.equal(t.ways[key], undefined);               // can't tell: nothing is said and nothing is ticked
   assert.equal(t.way(null), false); assert.equal(t.way(undefined), false);
   assert.equal(t.way(0.02), true); assert.equal(t.ways[key], -1);
-  assert.equal(t.way(0.02), true); assert.equal(t.way(0.02), false); assert.equal(t.ways[key], undefined);      // the third time it may be the app that's wrong: let through, not ticked
+  assert.equal(t.way(0.02), true); assert.equal(t.way(0.02), false); assert.equal(t.ways[key], 0);      // the third time it may be the app that's wrong: let through, but not ticked or cheered
   assert.equal(t.way(0.98), false); assert.equal(t.ways[key], 1);
 });
 test('an upstroke is the other way round', () => { const t = at('stroke', true); assert.equal(t.way(0.02), false); assert.equal(t.ways[`${t.stroke.bar}/${t.stroke.slot}`], 1); assert.equal(t.way(0.98), true); });
