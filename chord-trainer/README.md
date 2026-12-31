@@ -58,8 +58,9 @@ Everything a lesson asks for is shown on the guitar, not only written:
   If it stays quiet the outline comes back after 20 seconds and the shape after 40. One
   miss brings the outline back and a second the shape.
 - A chord you got right stays on the neck in green for a few seconds, with the next one on
-  a small card beside it. A string that was hardly heard stays unlit.
-- After four misses a button offers to take that chord one string at a time. It never
+  a small card beside it. Playing it again is fine, and the next one still comes. A string
+  that was hardly heard stays unlit.
+- After four misses a button on the guitar offers to take that chord one string at a time. It never
   switches by itself.
 - A rest shows a steaming cup, and lasts as long as you like.
 - In the tuner, chevrons point the way the needle has to go and finished strings
