@@ -31,7 +31,7 @@ test('you walk up to its counter and in at its door', { timeout: 300000 }, async
 });
 
 test('on a slope no floor is under the grass, no post in the air, and the door can be stepped into', { timeout: 400000 }, async () => {
-  const r = await page.evaluate(() => __B.slope(['butcher', 'smith', 'tavern', 'potter', 'stable', 'jeweller'])); assert.ok(r.slopes.length, 'a slope ' + J(r.slopes)); assert.deepEqual(r.air, [], 'posts in the air'); assert.deepEqual(r.under, [], 'floors under the ground'); assert.deepEqual(r.step, [], 'doors one cannot step into');
+  const r = await page.evaluate(() => __B.slope(['butcher', 'smith', 'tavern', 'potter', 'stable', 'jeweller'], 0.14, 0.18));   /* (steeper ground is refused: 2.4 m over the plot) */ assert.ok(r.slopes.length, 'a slope ' + J(r.slopes)); assert.deepEqual(r.air, [], 'posts in the air'); assert.deepEqual(r.under, [], 'floors under the ground'); assert.deepEqual(r.step, [], 'doors one cannot step into');
 });
 
 test('in it and under its roof you never look through the back of anything', { timeout: 400000 }, async () => {
@@ -39,7 +39,7 @@ test('in it and under its roof you never look through the back of anything', { t
 });
 
 test('each is made in a few milliseconds, drawn in a few pieces, and gives its shapes back when it comes down', { timeout: 300000 }, async () => {
-  const r = await page.evaluate(() => __B.cost()); console.log(J(r.cost)); const slow = r.slow.filter(k => r.cost[k][0] > (k === 'tavern' ? 24 : 14)); assert.deepEqual([slow, r.heavy, r.calls], [[], [], []], 'ms, triangles, pieces drawn: ' + J(r.cost)); assert.deepEqual(r.kept, [], 'shapes left on the card');
+  const r = await page.evaluate(() => __B.cost()); console.log(J(r.cost)); const slow = Object.keys(r.cost).filter(k => r.cost[k][4] > (k === 'tavern' ? 14 : 7));   /* (the least of five: what it takes, not what else the machine does) */ assert.deepEqual([slow, r.heavy, r.calls], [[], [], []], 'ms, triangles, pieces drawn: ' + J(r.cost)); assert.deepEqual(r.kept, [], 'shapes left on the card');
 });
 
 test('nothing went wrong meanwhile', () => { assert.deepEqual(errors, []); });

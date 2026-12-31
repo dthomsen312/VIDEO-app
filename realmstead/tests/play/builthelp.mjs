@@ -83,10 +83,10 @@ export async function openBuilt({ list, lot = 34, nx = 4, nz = 3, adit = false }
     // the worn earth round a building lies on the land: what part of it lies under it
     B.soil = kinds => { const B = __B, g = realmstead.groundAt, out = {}; for (const k of kinds) { const s = B.s[k], v = new THREE.Vector3(), P = [0, 1, 2].map(() => new THREE.Vector3()); let all = 0, low = 0; s.group.updateMatrixWorld(true); s.group.traverse(m => { if (!m.isMesh || m.material !== __E('terrainMat')) return; const A = m.geometry.attributes.position, I = m.geometry.index, n = I ? I.count : A.count; for (let i = 0; i < n; i += 3) { P.forEach((p, j) => p.fromBufferAttribute(A, I ? I.getX(i + j) : i + j).applyMatrix4(m.matrixWorld)); const a = Math.abs((P[1].x - P[0].x) * (P[2].z - P[0].z) - (P[1].z - P[0].z) * (P[2].x - P[0].x)) / 2; for (const [x, y, z] of [[0.34, 0.33, 0.33], [0.7, 0.15, 0.15], [0.15, 0.7, 0.15], [0.15, 0.15, 0.7], [0.46, 0.46, 0.08], [0.08, 0.46, 0.46], [0.46, 0.08, 0.46]]) { v.set(0, 0, 0).addScaledVector(P[0], x).addScaledVector(P[1], y).addScaledVector(P[2], z); all += a / 7; if (v.y < g(v.x, v.z) + 0.001) low += a / 7; } } }); if (all) out[k] = { area: +all.toFixed(1), under: +(low / all).toFixed(3) }; }
     return out; };
-    // the same buildings on a slope of about one in four, turned two ways
-    B.slope = kinds => { const B = __B, E = __E, R = realmstead, out = { air: [], under: [], step: [], posts: 0, stones: 0, slopes: [] }, g = R.groundAt;
-    // a steady slope of about one in four, dry and open
-    let S = null; const o = B.s.hut || B.s[B.LIST[0][0]]; for (let r = 80; r < 1500 && !S; r += 25) for (let a = 0; a < 6.28 && !S; a += 0.2) { const x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r; if (g(x, z) < 3 || E('cityOf')(x, z, 30)) continue; const L = [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]].map(([u, w]) => R.slopeAt(x + u, z + w)); if (Math.min(...L) > 0.2 && Math.max(...L) < 0.34) S = { x, z, s: L[0] }; }
+    // the same buildings on a slope of about one in four (or between the two given), turned two ways
+    B.slope = (kinds, least = 0.2, most = 0.34) => { const B = __B, E = __E, R = realmstead, out = { air: [], under: [], step: [], posts: 0, stones: 0, slopes: [] }, g = R.groundAt;
+    // a steady slope, dry and open
+    let S = null; const o = B.s.hut || B.s[B.LIST[0][0]]; for (let r = 80; r < 1500 && !S; r += 25) for (let a = 0; a < 6.28 && !S; a += 0.2) { const x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r; if (g(x, z) < 3 || E('cityOf')(x, z, 30)) continue; const L = [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]].map(([u, w]) => R.slopeAt(x + u, z + w)); if (Math.min(...L) > least && Math.max(...L) < most) S = { x, z, s: L[0] }; }
     if (!S) return out; out.slopes.push(+S.s.toFixed(2));
     for (const k of kinds) for (const face of [0, 2.2]) { const D = B.LIST.find(q => q[0] === k), { s } = B.make(D[1], S.x, S.z, Object.assign({ face, noClear: true }, D[2]));
       // each upright, slim stick (its triangles joined at their corners): its foot against the ground there
@@ -106,7 +106,8 @@ export async function openBuilt({ list, lot = 34, nx = 4, nz = 3, adit = false }
     B.cost = () => { const B = __B, E = __E, out = { slow: [], heavy: [], calls: [], kept: [], cost: {} };
     for (const [k, type, o] of B.LIST) { const s0 = B.s[k], t = [], x = s0.x + 3, z = s0.z + 3; let s = null, tri = 0, corn = 0, calls = 0; for (let i = 0; i < 5; i++) { const a = performance.now(); s = E('addStruct')(type, x, z, Object.assign({ fac: null, owner: 'x', face: 0, workers: [], noClear: true }, o || {})); t.push(performance.now() - a); if (i < 4) E('removeStruct')(s); } t.sort((a, b) => a - b);
       const shapes = []; s.group.traverse(m => { if (!m.isMesh || !m.geometry) return; const G = m.geometry; calls++; const n = (G.index ? G.index.count : G.attributes.position.count) / 3; if (m.isInstancedMesh) corn += n * m.count; else tri += n; if (G.attributes.color && (G.attributes.surf || G.attributes.pave)) { const e = { gone: false }; G.addEventListener('dispose', () => { e.gone = true; }); shapes.push(e); } });
-      out.cost[k] = [+t[2].toFixed(1), Math.round(tri), calls, corn]; if (t[2] > 9) out.slow.push(k); if (tri > 20000 || corn > 6000) out.heavy.push(k); if (calls > 7) out.calls.push(k); E('removeStruct')(s); if (!shapes.length || shapes.some(e => !e.gone)) out.kept.push(k); }
+      out.cost[k] = [+t[2].toFixed(1), Math.round(tri), calls, corn, +t[0].toFixed(1)];   /* (the median of five, …, the least of them) */
+      if (t[2] > 9) out.slow.push(k); if (tri > 20000 || corn > 6000) out.heavy.push(k); if (calls > 7) out.calls.push(k); E('removeStruct')(s); if (!shapes.length || shapes.some(e => !e.gone)) out.kept.push(k); }
     return out; };
   }, [list, lot, nx, nz, adit]);
   return { page, browser, errors };

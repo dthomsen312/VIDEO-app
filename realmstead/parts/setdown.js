@@ -96,10 +96,13 @@ const setShare=s=>s.set?1/(s.set.nth||1):1;
 function setHolder(s){ const F=s.fac&&facById[s.fac]; return F&&!F.fallen&&F.ruler&&F.ruler!=='ai'?F.ruler:null; }
 function setOwned(){
   ownTowns(); const R=shopRecs(), host=!net.guest(), now=performance.now();
-  for(const [k,q] of OWNT.by){ const u=setHolder(q.set); let o=SHOPS[k]; if(host){ if(!u) delete SHOPS[k]; else if(!o||o.o!==u) SHOPS[k]={o:u,lv:o?o.lv:1}; o=SHOPS[k]; }
+  // (s: 1 marks a shop set down; the host strikes it out once no such building stands there)
+  if(host) for(const k in SHOPS) if(SHOPS[k].s&&!OWNT.by.has(k)&&!structs.some(s=>SETD[s.type]&&shopKey(s.x,s.z)===k)) delete SHOPS[k];
+  for(const [k,q] of OWNT.by){ const u=setHolder(q.set); let o=SHOPS[k]; if(host){ if(!u) delete SHOPS[k]; else if(!o||o.o!==u||!o.s) SHOPS[k]={o:u,lv:o?o.lv:1,s:1}; o=SHOPS[k]; }
+    if(R[k]&&R[k].sd&&R[k].sd!==q.set.type){ const n=shopClear(k); if(n>0) give('coins',n); }
     if(u===MY_ID&&!R[k]&&o&&o.o===MY_ID&&!(now-(SHOPR.sold[k]||-1e9)<8000)){ const b=ALLB.find(b=>b.id===q.set.type); R[k]={lv:o.lv,t:0,st:{},at:time,w:shopWorth(q),sd:q.set.type,pd:b?b.cost.coins:0}; if(SDN.new&&SDN.new.k===k){ SDN.new=null; renown(20); tally('shop'); shopCheer(q,shopName(q),'Yours'); chron('🪙','You open a '+(SET_SAY[q.kind]||'shop')+' on your own land','#ffd24d',1); } } } }
 // (asked of each of your records: does it still stand, and on your land? If not, its till and stock are yours; the price is not given back twice)
-function setKeep(k,q){ const s=OWNT.by.get(k); if(s&&setHolder(s.set)===MY_ID){ q.miss=0; return true; } if((q.miss=(q.miss||0)+1)<=(net.guest()&&!s?120:3)) return false;
+function setKeep(k,q){ const s=OWNT.by.get(k); if(s&&setHolder(s.set)===MY_ID){ q.miss=0; return true; } if((q.miss=(q.miss||0)+1)<=(net.guest()&&!s&&SHOPS[k]?40:3)) return false;
   const nm=(SET_SAY[(q.sd||'').slice(2)]||'shop'), n=shopClear(k); if(!net.guest()&&!s) delete SHOPS[k]; if(n>0) give('coins',n); note('Your '+nm+' was '+(s?'taken':'lost')+(n>0?' · '+n+' 🪙 saved from its till':''),'#d8ae57'); STAND.at=-1e9; renderRes(); return false; }
 // given up by you at its counter: seven tenths of the coins it cost, and the building comes down
 const setValue=k=>{ const q=shopRecs()[k]; return Math.floor((q&&q.pd||0)*0.7); };
@@ -125,6 +128,9 @@ function rectsMeet(a,b,m){
   for(const [p,q] of [[a,b],[b,a]]){ const c=Math.cos(p[2]), n=Math.sin(p[2]), k=Math.cos(q[2]-p[2]), t=Math.sin(q[2]-p[2]); if(Math.abs(dx*c-dz*n)>=p[3]+Math.abs(k)*q[3]+Math.abs(t)*q[4]+m||Math.abs(dx*n+dz*c)>=p[4]+Math.abs(t)*q[3]+Math.abs(k)*q[4]+m) return false; }
   return true; }
 const setRect=s=>BSIZE[s.type]?[s.x,s.z,s.ry!==undefined?s.ry:s.face||0,BSIZE[s.type][0]/2,BSIZE[s.type][1]/2]:null;
+// the ground before a front is cleared, as the ground under it is: no boulder or stump on a doorstep or where customers stand
+const SET_DOOR=new Set([...SET_ROW,'market','barracks','warroom']);
+function setFront(s){ const [w,d]=BSIZE[s.type], f=s.face!==undefined?s.face:s.rot?Math.PI/2:0, b=d/2+0.5; clearArea(s.x+Math.sin(f)*b,s.z+Math.cos(f)*b,w/2); }
 // what the building itself asks, before any place is looked at
 function setAsks(id,b,cost){
   if(!hasCost(cost)) return 'Needs '+costStr(cost);
@@ -192,6 +198,8 @@ function setErrand(m,dt){
   const s=L[(Math.random()*L.length)|0], u=rand(-0.7,0.7), v=rand(0.05,0.5), c=Math.cos(s.face), n=Math.sin(s.face); m.sdG={k:s.k,x:s.cx+c*u+n*v,z:s.cz-n*u+c*v,f:s.face+Math.PI,end:simT+60,at:0}; return true; }
 
 // ---- the wheel's page ----
+// (the house with its trade's own thing beside it)
+const SET_IC={potter:'jar',chandler:'candles'}, setIc=id=>SETD[id]?'<i class="in">'+(SET_IC[SETD[id].shop]?cic(SET_IC[SETD[id].shop]):shopIc(SETD[id].shop))+'</i>':'';
 // what opens it: a fire of yours of that stage
 function townLock(it){ if(!player.fac||!playerRules()) return ['Fire','Torch']; return towers.some(t=>t.fac===player.fac&&t.tier>=it.tier)?null:['Fire',FIRE_AT[it.tier]]; }
 
