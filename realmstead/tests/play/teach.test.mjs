@@ -68,7 +68,7 @@ test('a player from before the path (a seasoned save) sees every card, none mark
     try { R.toggleWheel('land'); return [...document.querySelectorAll('#w-items .witem')].map(b => b.id.slice(2) + (b.classList.contains('new') ? '*' : '')); }
     finally { R.toggleWheel('land'); delete p.vet; }
   });
-  assert.equal(r.length, 14, JSON.stringify(r));
+  assert.equal(r.length, 15, JSON.stringify(r));   // (edits215: the tree house too)
   assert.ok(!r.some(s => s.endsWith('*')), JSON.stringify(r));
 });
 
