@@ -108,7 +108,11 @@ test('each strum of a pattern is heard once, and a ringing chord is not taken fo
   [...'D-DU-UDUD---'].forEach((ch, i) => { if (ch === '-') return; const t = 0.5 + (i * beat) / 2, y = G.strum(bank, C.CHORDS.G.frets.map((f, s) => (ch === 'U' && s < 2 ? 'x' : f)), { lead: 0, seconds: 1.6, seed: i + 1, phone: false, snr: 40 }); at.push(t * 1000);
     for (let k = Math.floor(t * G.SR), n = 0; k < x.length; k++, n++) { x[k] *= Math.max(0.12, 1 - n / 600); if (n < y.length) x[k] += y[n]; } });
   const s = new L.Strokes(G.SR), got = [], size = 16384, pad = new Float32Array(x.length + size); pad.set(x, size);
-  for (let i = size; i <= pad.length; i += 1200) got.push(...s.tick(pad.subarray(i - size, i), (i - size) / 48));
+  const st = new L.Struck(G.SR, size), all = C.CHORDS.G.frets.map((f, k) => C.OPEN_MIDI[k] + f), due = [];         // as a song does: noticed, then checked for strings that jumped
+  for (let i = size; i <= pad.length; i += 1200) {
+    const t = (i - size) / 48, y = pad.subarray(i - size, i); st.feed(y, t); due.push(...s.tick(y, t));
+    while (due.length && t >= due[0] + 200) { const w = due.shift(), last = got.length ? got[got.length - 1] : -1e9; if (w - last > 220 && (!got.length || st.again(w, all, all, w - last < 550))) got.push(w); }
+  }
   assert.ok(at.every((t) => got.some((g) => Math.abs(g - t) < 80)), JSON.stringify([at, got])); assert.ok(got.length <= at.length + 1, String(got));
 });
 
@@ -203,4 +207,35 @@ test('two near misses and it listens a little more kindly, but only for that cho
   ear.expect({ chord: C.CHORDS.G, full: true }); assert.equal(ear.level, 'forgiving'); ear.expect({ chord: C.CHORDS.D, full: true }); assert.equal(ear.level, 'normal');
   const ids = ['Em', 'E', 'Am', 'A', 'D', 'G', 'C', 'Dm', 'F', 'Bm'];
   for (const a of ids) { const x = S.strum(bank, C.CHORDS[a].frets, { seed: 5, lead: 0, seconds: 1 }), h = L.blend([0.42, 0.445, 0.47].map((q) => L.hear(x.subarray(0, Math.floor(q * S.SR)), S.SR, 16384))); for (const b of ids) if (a !== b) assert.equal(L.judge(h, C.CHORDS[b], 'forgiving', 0, true).ok, false, `${a} as ${b}`); }
+});
+
+test('C needs all three of its fingers, however kindly it is listening', () => {
+  const c = C.CHORDS.C, hear = (frets, seed) => { const x = S.strum(bank, frets, { seed, lead: 0, seconds: 1 }); return L.blend([0.42, 0.445, 0.47].map((q) => L.hear(x.subarray(0, Math.floor(q * S.SR)), S.SR, 16384))); };
+  for (const seed of [1, 5, 9]) {
+    assert.equal(L.judge(hear(c.frets, seed), c, 'normal', 0, true).ok, true);
+    [1, 2, 4].forEach((up) => assert.equal(L.judge(hear(c.frets.map((f, s) => (s === up ? 0 : f)), seed), c, 'forgiving', 0, true).ok, false, `string ${up} open`));
+    assert.equal(L.judge(hear(c.frets.map((f, s) => (s < 3 ? 'x' : f)), seed), c, 'forgiving', 0, true).ok, false);
+  }
+});
+
+test('over a chord that is still ringing, one string is hardly ever a strum, and a strum always is', () => {
+  let slipped = 0, tries = 0;
+  for (const id of ['G', 'C', 'Em']) {
+    const c = C.CHORDS[id], all = c.frets.map((f, s) => (f === 'x' ? null : C.OPEN_MIDI[s] + f)).filter((m) => m !== null);
+    const again = (frets, damp, seed) => {
+      const x = new Float32Array(16384 + S.SR * 2), at = 16384 + Math.floor(S.SR * 1.3), y = S.strum(bank, frets, { seed: seed + 5, lead: 0, seconds: 0.7, snr: 60 }), st = new L.Struck(S.SR, 16384);
+      x.set(S.strum(bank, c.frets, { seed, lead: 0.3, seconds: 1.6, snr: 60 }).subarray(0, S.SR * 1.9), 16384); for (let i = 0; at + i < x.length; i++) x[at + i] = x[at + i] * damp + (y[i] || 0);
+      for (let i = 16384; i < at + S.SR * 0.245; i += 1200) st.feed(x.subarray(i - 16384, i), ((i - 16384) / S.SR) * 1000);
+      return st.again(1345, all, all);
+    };
+    for (const seed of [3, 8, 12]) { assert.equal(again(c.frets, 0.15, seed), true, id); c.frets.forEach((f, s) => { if (f === 'x') return; tries++; if (again(only(c.frets, s), 1, seed)) slipped++; }); }
+  }
+  assert.ok(slipped <= tries * 0.2, `${slipped} of ${tries}`);
+});
+
+test('next to your own playing, music in the next room is too faint to count', () => {
+  const c = C.CHORDS.G, one = (ear, gain, from) => { const x = new Float32Array(16384 + S.SR * 2); x.set(S.strum(bank, c.frets, { seed: 6, lead: 0.3, seconds: 1.6, snr: 60 }).subarray(0, S.SR * 1.9).map((v) => v * gain), 16384); ear.expect({ chord: c, full: true }); const out = []; for (let i = 16384; i <= x.length; i += 1200) { const e = ear.tick(x.subarray(i - 16384, i), from + ((i - 16384) / S.SR) * 1000); if (['verdict', 'faint'].includes(e.type)) out.push(e); } return out[0]; };
+  const ear = new L.Ear(S.SR); assert.equal(one(ear, 1, 0).ok, true); assert.ok(ear.usual > 0);
+  assert.equal(one(ear, 0.3, 5000).type, 'verdict');                                                                    // a gentle strum of yours
+  assert.equal(one(ear, 0.06, 10000).type, 'faint');
 });

@@ -46,10 +46,12 @@ test('from memory the outline comes back after a long quiet spell, then the pict
   play(c, clock, () => c.step.kind === 'mix'); assert.equal(c.peek(), true); assert.equal(c.picture, true); assert.equal(c.peek(), false);          // or just ask to see it
 });
 
-test('four misses in a row switches to one string at a time, then carries on', () => {
-  const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'strum'); c.hear(true);
+test('after four misses one string at a time is offered, never switched to', () => {
+  const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'strum'); c.hear(true); const { step } = c;
   for (let i = 0; i < 3; i++) assert.equal(c.hear(false), 'miss');
-  assert.equal(c.hear(false), 'help'); assert.equal(c.step.kind, 'meet');
+  assert.equal(c.offer, false); assert.equal(c.slowly(), false);
+  for (let i = 0; i < 9; i++) assert.equal(c.hear(false), 'miss'); assert.equal(c.step, step); assert.equal(c.k, 1);
+  assert.equal(c.offer, true); assert.equal(c.slowly(), true); assert.equal(c.step.kind, 'meet'); assert.equal(c.offer, false);
   play(c, clock, () => c.step.kind !== 'meet'); assert.equal(c.step.kind, 'strum'); assert.deepEqual(c.progress, [0, 2]);
 });
 
@@ -69,6 +71,14 @@ test('misses never move you on either: it helps, and stays on the same chord', (
   for (let i = 0; i < 30; i++) c.hear(false); assert.equal(el(), first);                                               // one string
   play(c, clock, () => c.step.kind === 'recall'); for (let i = 0; i < 30; i++) { if (c.step.kind === 'meet') c.hear(true); else c.hear(false); } assert.equal(c.chordId, 'C'); assert.equal(c.step.kind, 'recall'); assert.equal(c.k, 0);
   const d = make(); d.c.start(); play(d.c, d.clock, () => d.c.step.kind === 'echo'); const id = d.c.chordId; for (let i = 0; i < 30; i++) d.c.hear(false); assert.equal(d.c.step.kind, 'echo'); assert.equal(d.c.chordId, id);
+});
+
+test('closing the page half way through a step carries on from there', () => {
+  const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'strum'); c.hear(true); c.hear(true); const { mark } = c.step;
+  const again = make(JSON.parse(JSON.stringify(c.p))).c; again.start();
+  assert.equal(again.step.mark, mark); assert.equal(again.k, 2);
+  c.start(); assert.equal(c.k, 2);                                                                                     // or off to a song and back
+  for (let i = 0; i < 4; i++) c.hear(false); c.slowly(); play(c, clock, () => c.step.kind !== 'meet'); assert.equal(c.p.k, 2);
 });
 
 test('mixed practice never repeats a chord back to back', () => {

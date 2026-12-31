@@ -18,5 +18,6 @@ test('words are said one after another, and unknown ones are skipped', () => {
   const { parts, end } = Speaker.plan(at, ['Em', 'nope', '_next', 'E'], 10);
   assert.deepEqual(parts.map((p) => p.word), ['Em', '_next', 'E']); assert.equal(parts[0].start, 10);
   parts.slice(1).forEach((p, i) => assert.ok(p.start > parts[i].start + parts[i].length));
+  assert.ok(parts[1].start - parts[0].start - parts[0].length >= 1);                                    // a breath to take in the chord just played, before the next is named
   assert.equal(end, parts[2].start + parts[2].length); assert.equal(Speaker.plan(at, [], 3).end, 3);
 });

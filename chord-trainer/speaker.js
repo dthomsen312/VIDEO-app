@@ -1,14 +1,14 @@
 // Says chord names out loud, from the clips in voice-clips.js. Everything is
 // timed on the audio clock so a name can land exactly before a chord sounds.
 (function (root) {
-  const LEAD = 0.03, AFTER_PHRASE = 0.06, BETWEEN = 0.3;                // seconds
+  const LEAD = 0.03, AFTER_PHRASE = 0.06, BETWEEN = 0.3, TAKE_IN = 1.5;                // seconds
 
   // When each clip starts and when the last one ends. Phrases start with "_".
   function plan(at, words, from = 0) {
     let t = from;
     const parts = words.filter((w) => at[w]).map((w, i, all) => {
       const part = { word: w, start: t, length: at[w][1] };
-      t += at[w][1] + (i === all.length - 1 ? 0 : w[0] === '_' ? AFTER_PHRASE : BETWEEN);
+      t += at[w][1] + (i === all.length - 1 ? 0 : all[i + 1] === '_next' ? TAKE_IN : w[0] === '_' ? AFTER_PHRASE : BETWEEN);
       return part;
     });
     return { parts, end: t };

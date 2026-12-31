@@ -123,9 +123,9 @@
   // Is this the chord we asked for? Returns a verdict plus, when it isn't, the
   // most likely reason in terms of strings and fingers.
   const LEVELS = {
-    forgiving: { want: 0.15, extra: 0.55, share: 0.6, slip: 0.27, thick: 0.18 },
-    normal:    { want: 0.2, extra: 0.42, share: 0.68, slip: 0.24, thick: 0.24 },
-    strict:    { want: 0.25, extra: 0.34, share: 0.74, slip: 0.18, thick: 0.24 },
+    forgiving: { want: 0.15, extra: 0.55, share: 0.6, slip: 0.27, thick: 0.18, open: 0.3, low: 0.17 },
+    normal:    { want: 0.2, extra: 0.42, share: 0.68, slip: 0.24, thick: 0.24, open: 0.28, low: 0.2 },
+    strict:    { want: 0.25, extra: 0.34, share: 0.74, slip: 0.18, thick: 0.24, open: 0.25, low: 0.22 },
   };
   function check(chr, chord, strictness = 'normal') {
     const lim = LEVELS[strictness] || LEVELS.normal;
@@ -206,6 +206,17 @@
     const thick = want.slice(0, 3).filter((m, s) => m !== null && chord.frets[s] > 0).map((m) => a[list.indexOf(m)] / top);
     return { right, base, rang, slip, thick: thick.length ? Math.max(...thick) : 1 };
   }
+  // Two things that show plainly in the pitches themselves. A finger that isn't down leaves its
+  // open string sounding, and where no note of the chord makes that pitch (C and its B string,
+  // say) nothing else can explain it. And a strum of the whole shape has a thick string in it.
+  const PARTIALS = [0, 12, 19, 24, 28, 31, 34, 36];
+  function plain(semi, chord) {
+    const want = notesOf(chord), top = Math.max(...semi) || 1, at = (m) => (semi[m - LOW] || 0) / top; let open = null;
+    chord.frets.forEach((f, s) => { const m = C.OPEN_MIDI[s]; if (f === 'x' || !f || want.some((w) => w !== null && PARTIALS.includes(m - w))) return; const v = at(m);
+      if (chord.frets.some((g, j) => g === 'x' && PARTIALS.includes(m - C.OPEN_MIDI[j]) && at(C.OPEN_MIDI[j]) > v * 0.23)) return;         // a low string left ringing from the chord before has it as an overtone
+      if (!open || v > open.v) open = { kind: 'open', string: s, finger: chord.fingers[s], v }; });
+    return { open, low: Math.max(0, ...want.slice(0, 3).filter((m) => m !== null).map(at)) };
+  }
   // The judgement used for a strum: the right notes, and no finger clearly out of place.
   // h: { chroma, semi } as hear() gives it. fret: where a capo is. full: the whole
   // shape was asked for, so the thin strings alone, which may need no finger, won't do.
@@ -215,7 +226,8 @@
     const as = ({ kind, string, finger, fret }) => ({ kind, string, finger, ...(fret ? { fret } : {}) });
     if (r.ok) {
       if (slip && slip.gain > lim.slip && slip.kind !== 'extra') return { ...r, ok: false, out: true, hint: as(slip) };
-      if (full && c.thick < lim.thick) return { ...r, ok: false, hint: { kind: 'part', silent: [0, 1, 2].filter((s) => chord.frets[s] !== 'x') } };
+      const p = plain(semi, chord); if (p.open && p.open.v > lim.open) return { ...r, ok: false, hint: as(p.open) };
+      if (full && (c.thick < lim.thick || p.low < lim.low)) return { ...r, ok: false, hint: { kind: 'part', silent: [0, 1, 2].filter((s) => chord.frets[s] !== 'x') } };
       return r;
     }
     const loud = c.rang.find((s) => !wanted.includes(C.OPEN_MIDI[s] % 12));
@@ -245,6 +257,8 @@
     return top ? out.map((v) => v / top) : out;
   };
 
+  // In a strum that was right: fretted strings that hardly sounded. The chord still counts, but they shouldn't light up as if they had rung.
+  function dimOf(h, chord) { const want = notesOf(chord), list = some(want), { a } = leftover(likeness(h.semi), list), top = Math.max(...a); return want.map((m, s) => (m !== null && chord.fingers[s] && a[list.indexOf(m)] < top * LIMIT.dim ? s : -1)).filter((s) => s >= 0); }
   // Only one string was plucked: the others.
   function quietOf(h, chord) { const want = notesOf(chord), list = some(want), { a } = leftover(likeness(h.semi), list), top = list[a.indexOf(Math.max(...a))]; return want.map((m, s) => (m !== null && m !== top ? s : -1)).filter((s) => s >= 0); }
   const blend = (list) => ({ chroma: average(list.map((h) => h.chroma)), semi: list[0].semi.map((_, i) => list.reduce((s, h) => s + h.semi[i], 0) / list.length), level: list.reduce((s, h) => s + h.level, 0) / list.length });
@@ -325,7 +339,7 @@
       this.size = sr > 64000 ? 32768 : sr > 30000 ? 16384 : 8192;   // about a third of a second
       this.window = (this.size / sr) * 1000; this.struck = new Struck(sr, this.size);
       this.capo = null;                                                   // in a song with one: decides whether it is on
-      this.sceptic = true; this.quiet = []; this.goal = null; this.deafUntil = 0; this.mask = 0; this.reset();
+      this.usual = null; this.sceptic = true; this.quiet = []; this.goal = null; this.deafUntil = 0; this.mask = 0; this.reset();
     }
     reset() { this.onset = null; this.later = null; this.frames = []; this.peak = 0; this.slips = null; }
     expect(goal) {
@@ -356,12 +370,18 @@
       }
       return e;
     }
+    // Next to your own playing, music in another room or a string humming along is faint. usual: the level of a strum of yours.
+    faint(level, lone = false) { return !!this.usual && level < this.usual * (lone ? LIMIT.faint / 3 : LIMIT.faint); }
+    learn(level) { this.usual = !this.usual ? level : level > this.usual ? (this.usual + level) / 2 : this.usual * 0.85 + level * 0.15; }
     listen(x, t) {
       const e = this.weigh(x, t), since = this.from;
-      if (e.type !== 'verdict' || !this.sceptic) return e;
+      if (e.type !== 'verdict') return e;
+      const single = !!this.goal && this.goal.string !== undefined, played = this.top; if (this.faint(played, single)) return { type: 'faint', ok: e.ok, level: played };
+      if (!this.sceptic) return e;
       const { chord, string } = this.goal, fret = this.capo ? this.capo.at : 0, all = notesOf(chord).filter((m) => m).map((m) => m + fret);
       const heard = this.lately && this.lately.act, most = heard ? Math.max(...heard) : 0, loud = heard ? [...heard.keys()].filter((k) => heard[k] > most * 0.35).map((k) => k + NOTE_LO) : [];
       const ok = this.struck.hit(since, e.ok ? (string !== undefined ? [C.midiAt(chord, string) + fret] : all) : loud.length ? loud : all);
+      if (ok && e.ok && !single) this.learn(played);
       if (ok && !e.ok) this.nearly = (this.nearly || 0) + 1; else if (ok) this.nearly = 0;
       return ok ? e : { type: 'noise', level: 0 };
     }
@@ -382,11 +402,11 @@
           if ((this.count = (this.count || 0) + 1) % 4 === 0) this.last = rms(x, n - this.size, n) > gate * 0.3 ? hear(x, this.sr, this.size) : null;
           return { type: 'level', level };
         }
-        this.onset = t; this.later = null; this.frames = []; this.peak = level; this.before = this.last || null;
+        this.onset = t; this.later = null; this.frames = []; this.peak = this.top = level; this.before = this.last || null;
         return { type: 'strum', level };
       }
       const since = t - this.onset; this.from = this.onset;
-      this.peak = Math.max(this.peak, level);
+      this.peak = Math.max(this.peak, level); this.top = this.peak;
       if (hit && since > 260) this.later = t;
       if (since < this.window + 60) return { type: 'level', level };
       if (!this.later && (level < this.peak * 0.04 || level < gate * 0.4)) {   // a knock, a word, a dead thud
@@ -411,7 +431,7 @@
         this.slips = this.slips && this.slips.key === r.hint.kind + r.hint.string ? { key: this.slips.key, n: this.slips.n + 1 } : { key: r.hint.kind + r.hint.string, n: 1 };
         if (this.slips.n >= 4) { this.reset(); return { type: 'verdict', ...r, cents: h.cents, chroma: recent, semi: heard.semi }; }
       }
-      if (r.ok && this.frames.length > 2) { if (this.capo) this.capo.judge(this.goal.chord, () => true); this.reset(); return { type: 'verdict', ...r, cents: h.cents, chroma: recent, semi: heard.semi }; }
+      if (r.ok && this.frames.length > 2) { if (this.capo) this.capo.judge(this.goal.chord, () => true); this.reset(); return { type: 'verdict', ...r, dim: this.goal.full && !(this.capo && this.capo.at) ? dimOf(heard, this.goal.chord) : [], cents: h.cents, chroma: recent, semi: heard.semi }; }
       if (since > this.window + 420) {
         if (this.later) { this.onset = this.later; this.later = null; this.frames = []; return { type: 'level', level }; }
         this.reset();
@@ -498,7 +518,7 @@
       return out;
     }
   }
-  const LIMIT = { least: 0.14, times: 3, wide: 0.33, loud: 0.05, squash: 150 }   // tuned on real strumming;
+  const LIMIT = { dim: 0.12, faint: 0.13, least: 0.1, times: 2.4, wide: 0.28, loud: 0.05, squash: 150 }   // tuned on real strumming;
 
   // Were the strings struck, or was it a knock, a voice, a dish? A pick makes a
   // string's overtones flare up again and stay up. Anything else leaves a chord that
@@ -525,6 +545,22 @@
       });
       return { rise: Math.min(...looks.map((l) => l.rise)), contrast: Math.min(...looks.map((l) => l.contrast)) };
     }
+    // A strum, not one string or the tail of a slow one: most of the strings jump, each judged by the overtones no other string shares.
+    // all: every note of the shape. want: the ones this stroke should reach.
+    strum(since, want, all, rise = STRUCK.rise) {
+      const before = [...this.past].reverse().find((p) => p.t <= since - 30), after = this.past[this.past.length - 1]; if (!before || !after) return true;
+      const hz = this.sr / this.n, mid = (list) => list.sort((a, b) => a - b)[list.length >> 1] || 0, tone = (m, h) => 440 * 2 ** ((m - 69) / 12) * h * Math.sqrt(1 + 0.00012 * h * h);
+      const peak = (mag, f) => { const k = f / hz; let v = 0; for (let i = Math.floor(k - 1); i <= Math.ceil(k + 1); i++) v = Math.max(v, mag[i] || 0); return v; };
+      const gaps = [], under = []; for (let k = 300 / hz; k < 4200 / hz; k += 4) { gaps.push(after.mag[Math.round(k)]); under.push(before.mag[Math.round(k)]); }
+      const floor = Math.max(mid(gaps) * 0.2, mid(gaps) - mid(under)) + 1e-12;
+      const strings = [...new Set(want)].map((m) => {
+        const own = []; for (let h = 1; h <= 14; h++) { const f = tone(m, h); if (f > 240 && f < 4200 && !all.some((w) => { if (w === m) return false; for (let j = 1; j <= 16; j++) if (Math.abs(tone(w, j) - f) < hz * 2) return true; return false; })) own.push(f); }
+        return own.length < 2 ? null : { rise: mid(own.map((f) => peak(after.mag, f) / (peak(before.mag, f) + 1e-9))), loud: mid(own.map((f) => peak(after.mag, f))) / floor };
+      }).filter(Boolean), best = Math.max(...strings.map((s) => s.loud));
+      return strings.filter((s) => s.rise > rise && s.loud > 4 && s.loud > best * 0.05).length >= Math.max(Math.min(2, strings.length), Math.ceil(strings.length * 0.6));
+    }
+    // The next stroke of a chord that is still ringing. quick: right after the last one, when the strings are still loud.
+    again(since, want, all, quick = false) { return this.hit(since, want, quick ? 0.55 : 0.7) && this.strum(since, want, all, quick ? 0.5 : 1); }
     hit(since, notes, rise = STRUCK.rise) { const l = this.look(since, notes); return l.rise > rise && l.contrast > STRUCK.contrast; }
   }
   const STRUCK = { rise: 0.85, contrast: 5 };

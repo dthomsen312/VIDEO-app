@@ -26,8 +26,9 @@ missing a chord never moves you on to the next one.
 - **Teach me** takes a song apart. Any shapes you haven't met come first. Then you
   hear the loop, learn the strum one stroke at a time, then each bar stroke by
   stroke, then bars joined up, then the loop, then from memory, then the
-  whole song. It plays each part to you slowly, then waits for each of your strums. It
-  keeps your place, and opens on your song next time.
+  whole song. It plays each part to you slowly, then waits for each of your strums. When
+  a part is done it stays on screen until you strum once more or tap the gold button. It
+  keeps your place to the bar, and opens on your song next time. Lessons keep theirs too.
 - **Play it all** goes through the whole song, waiting for each strum. Tap a bar in the
   chart to start there. **Play with the
   record** keeps the pictures in step with a record you have played it.
@@ -54,14 +55,19 @@ Everything a lesson asks for is shown on the guitar, not only written:
   the new one. That covers 12 of the 17 lesson chords. `kin()` in `chords.js`
   works it out from the shapes.
 - From memory, a question mark with an eye replaces the dots. Tap it to see the shape.
-  If it stays quiet the outline comes back after 20 seconds and the shape after 40, and
-  two misses bring it straight back.
+  If it stays quiet the outline comes back after 20 seconds and the shape after 40. One
+  miss brings the outline back and a second the shape.
+- A chord you got right stays on the neck in green for a few seconds, with the next one on
+  a small card beside it. A string that was hardly heard stays unlit.
+- After four misses a button offers to take that chord one string at a time. It never
+  switches by itself.
+- A rest shows a steaming cup, and lasts as long as you like.
 - In the tuner, chevrons point the way the needle has to go and finished strings
   turn green.
 - A mistake is shown where it happened: a red cross on a string that shouldn't ring,
   dashes along strings that weren't heard, rings closing on a finger that isn't down,
-  a red dot lifting away where an extra finger sits, and a finger tipping back upright
-  where it leans on the string next to it.
+  a red dot lifting away where an extra finger sits, and a red patch letting go where a
+  finger leans on the string next to it.
 - Until you start, the guitar is dark and still with one gold button on it.
 - White is the app showing you, green is something the microphone heard you play
   right, red is a mistake, and gold rings from the sound hole mean the app is making
@@ -132,11 +138,12 @@ microphone and background noise. On that material, with full-quality recordings:
 | What was played | Accepted |
 |---|---|
 | The right chord | 232 of 232 |
-| The right chord, straight after another one still ringing | 258 of 260 |
-| One finger not down | 1 of 228 |
-| One finger not down, straight after another chord | 11 of 243 |
+| The right chord, straight after another one still ringing | 257 of 260 |
+| One finger not down | 0 of 228 |
+| One finger not down, straight after another chord | 1 of 243 |
+| Only the thin strings of the shape | 0 of 51 |
 
-When one finger was up it named the right string 227 times out of 228. Nylon
+When one finger was up it named the right string every time. Nylon
 strings do worse: it accepted 187 of 232 correct strums. None of this has been
 measured on live playing in a real room. If it feels too fussy or too easy there,
 change the listening setting at the bottom of the page.
@@ -144,13 +151,23 @@ change the listening setting at the bottom of the page.
 After two near misses on a chord it listens a little more kindly to that chord. In
 the same tests that let through imperfect but right strums (soft, uneven, slow or
 slightly out of tune) by the third try every time, and a different chord never. A
-lifted finger got through within five tries 3 times out of 80.
+lifted finger got through within five tries 0 times out of 80.
 
-Noise is kept out by asking whether the strings were really struck again: their own
-notes have to jump up together. With a chord still ringing, 42 knocks, claps and hums
-right after a strum were never counted as another one, and one bad chord or strum is
-only called wrong if strings were ringing, so talking isn't. Someone else playing
-music close by can still fool it.
+Noise is kept out in three ways:
+
+- The strings must really have been struck again. Most of them have to jump up together,
+  each judged by the overtones no other string shares. Knocks, claps and hums right after
+  a strum were never counted as another one, and one slow strum counts once.
+- It learns how loud you play, first from the tuner and then from your strums, and ignores
+  what is far fainter. A made-up band 20 to 32 dB quieter than a strum played for half a
+  minute and changed nothing in any of ten runs. Without tuning up or a strum first, the same
+  music was called wrong, though never right. Loud music beside the microphone can still fool it.
+- Something is only called wrong if strings were ringing and it was more than one note.
+  Eight seconds each of talk and room noise in every kind of step gave no green and no red.
+
+The first strum of each chord is judged strictly. Later strums of the same chord in a bar
+only have to be strums on its notes, so one plucked string got through about 1 time in 10,
+and a related chord (G in place of Em, Em in place of C) often did.
 
 The microphone also hears the app's own voice. In simulated playing with the
 voice up to 2.5 times as loud as the guitar, it never counted the voice as a
@@ -180,8 +197,8 @@ dense mixes, songs that change speed, and anything with unusual chords.
 
 It can't hear a strumming pattern in a record. The strum comes from the chart or is
 a suggestion, and the page says so. In a lesson it hears that you strummed and
-when, but not whether it was down or up. In simulated playing it counted 159 of 160
-strums half a second or more apart, and about 80% of soft upstrokes at twice that speed.
+when, but not whether it was down or up. In simulated playing it counted all 80
+strums 0.6 seconds apart, and 76 of 80 at twice that speed, missing only soft upstrokes.
 
 ## Why it teaches this way
 

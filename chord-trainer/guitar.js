@@ -262,9 +262,7 @@
     // which way to move it. Call with nothing to clear it.
     mend(hint, chord = this.view.chord) {
       const was = this.busy; this.busy = !!hint && (hint.string !== undefined || hint.kind === 'move' || !!hint.silent) && !!chord; if (was && !this.busy) this.again(900);   // one thing to look at: the change waits until the correction is gone
-      if (!this.busy) { this.el.dots.forEach((g) => g.classList.remove('tipping')); this.el.fix.forEach((g) => (g.innerHTML = '')); this.el.stay.style.opacity = ''; return; }
-      const tipping = !hint.silent && hint.kind === 'quiet' && !hint.finger ? this.view.chord.fingers.filter((f, s) => f && [hint.string - 1, hint.string + 1].includes(s)) : [];
-      this.dots.forEach((h, i) => this.el.dots[i].classList.toggle('tipping', tipping.includes(h.f)));
+      if (!this.busy) { this.el.fix.forEach((g) => (g.innerHTML = '')); this.el.stay.style.opacity = ''; return; }
       this.el.stay.style.opacity = hint.kind === 'move' ? 0 : '';
       if (hint.silent) {                                   // the strings that never sounded are drawn broken, and the pick goes across them all again
         this.el.fix[0].innerHTML = hint.silent.map((q) => `<path class="wrong dead" stroke-width="${f1(this.r * 0.4)}" d="${this.path(`M${this.nut},${this.y(q, this.nut)} L${this.W + 6},${this.y(q, this.W)}`)}"/>`).join('');
@@ -287,9 +285,9 @@
           o += `<circle class="was" cx="${this.X(from)}" cy="${f1(this.y(s, from))}" r="${f1(R)}"/>` + twice(`M${from - way * R},${y} L${end},${y} M${end + way * h},${y - h} L${end},${y} L${end + way * h},${y + h}`, 'nudge');
         } else o += ring(p.x, y);
       } else if (dead) {                                   // the usual culprit is a finger next door leaning on it
-        for (const f in spots) if (!spots[f].barre && [s - 1, s + 1].includes(chord.fingers.indexOf(+f))) {      // tip it away from the string it is touching
-          const { x, y } = spots[f], at = this.y(s, x), d = Math.sign(y - at);
-          o += `<circle class="touch" cx="${this.X(x)}" cy="${f1(at + d * R * 0.2)}" r="${f1(R * 0.5)}"/><g class="tip" style="--lean:${f1(-d * R * 0.75)}px"><circle cx="${this.X(x)}" cy="${f1(y)}" r="${f1(R)}" fill="${COLORS[f]}"/><text x="${this.X(x)}" y="${f1(y)}" font-size="${f1(R * 1.25)}">${f}</text></g>`;
+        for (const f in spots) if (!spots[f].barre && [s - 1, s + 1].includes(chord.fingers.indexOf(+f))) {
+          const { x, y } = spots[f], at = this.y(s, x), d = Math.sign(y - at);                                       // the finger stays where it is; only the edge that touches lets go
+          o += `<path class="free" stroke-width="${f1(R * 0.34)}" d="${this.path(`M${this.nut},${this.y(s, this.nut)} L${this.W + 6},${this.y(s, this.W)}`)}"/><circle class="touch" cx="${this.X(x)}" cy="${f1(at + d * R * 0.1)}" r="${f1(R * 0.55)}" style="--off:${f1(d * R * 0.7)}px"/>`;
         }
       } else if (hint.kind === 'extra') {
         const n = this.up + (hint.fret || 1), x = this.fret(n - 1) + (this.fret(n) - this.fret(n - 1)) * 0.62; o += rise(x, this.y(s, x));

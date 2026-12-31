@@ -128,11 +128,11 @@
       if (tune) lead.push({ kind: 'tune' });
       const due = this.due(), away = this.now() - this.p.last > 6 * 36e5;
       if (due.length && away) lead.push({ kind: 'review', seq: due.length > 1 ? [...due, ...due] : due });       // round twice, so each comes back after the others
-      this.queue.splice(this.i, 0, ...lead);
+      this.queue.splice(this.i, 0, ...lead); this.halfway = { mark: this.p.at, k: this.p.k || 0 };       // carry on inside the step you were in
       this.enter();
     }
 
-    goTo(n) { this.p.level = Math.max(1, Math.min(C.LEVELS.length, n)); this.p.at = 0; this.mode = 'level'; this.before = null; this.queue = this.plan(this.p.level); this.i = 0; this.enter(); }
+    goTo(n) { this.halfway = null; this.p.level = Math.max(1, Math.min(C.LEVELS.length, n)); this.p.at = 0; this.mode = 'level'; this.before = null; this.queue = this.plan(this.p.level); this.i = 0; this.enter(); }
 
     // Every level done: a mixed round of everything you know, then the changes songs use most.
     allIn() {
@@ -170,7 +170,10 @@
       Object.assign(this, { k: 0, misses: 0, shown: false, hint: null, since: this.now(), late: false });
       if (s.kind === 'meet') this.order = buildOrder(C.CHORDS[s.chord]);
       if (s.kind === 'done') this.finishLevel();
-      if (this.mode === 'level' && s.mark !== undefined) this.p.at = s.kind === 'done' ? 0 : s.mark;
+      const { halfway } = this; if (this.mode === 'level' && s.mark !== undefined) {
+        if (halfway && halfway.mark === s.mark && s.kind !== 'done') this.k = Math.min(halfway.k, (s.need || (s.seq || this.order || [0]).length) - 1);
+        this.halfway = null; this.p.at = s.kind === 'done' ? 0 : s.mark; this.p.k = (s.from || 0) + this.k;
+      }
     }
 
     // `last` is when you last practised. Opening the page doesn't count, or a new
@@ -240,8 +243,8 @@
     // Only ever helps: after a long quiet spell in a step from memory, the picture comes back.
     tick() { if (!this.lost || this.shown || this.step.kind === 'echo' || this.now() - this.since <= REVEAL) return null; this.shown = this.late = true; return 'reveal'; }
     get lost() { return HIDDEN.includes(this.step.kind); }
-    // From memory: 1 while nothing is shown, less than half once the outline is back, 0 with the picture.
-    get thinking() { return !this.lost || this.shown ? 0 : this.step.kind === 'echo' ? 1 : this.now() - this.since > OUTLINE ? 0.4 : 1; }
+    // From memory: 1 while nothing is shown, less than half once the outline is back (a miss brings it too), 0 with the picture.
+    get thinking() { return !this.lost || this.shown ? 0 : this.step.kind === 'echo' ? 1 : this.misses || this.now() - this.since > OUTLINE ? 0.4 : 1; }
     // You asked to see it.
     peek() { if (!this.lost || this.shown) return false; this.shown = this.late = true; return true; }
 
@@ -254,7 +257,7 @@
       const clean = !this.misses && !this.shown;
       if (['recall', 'mix', 'review'].includes(s.kind)) { if (!this.late || this.misses) this.grade(id, clean); this.meet(id); }          // right, only slowly: neither better nor worse
       this.hint = null; this.misses = 0; this.shown = this.late = false; this.since = this.now();
-      this.k++;
+      this.k++; if (this.mode === 'level' && s.mark !== undefined) this.p.k = (s.from || 0) + this.k;
       const [k, of] = this.progress;
       if (k >= of) { this.next(); return 'step'; }
       return 'good';
@@ -274,16 +277,18 @@
       this.misses++; this.hint = hint;
       if (this.misses >= 2) this.shown = true;
       if (s.kind === 'meet' || s.kind === 'echo') return 'miss';
-      // Stuck: go back to one string at a time, once per chord per step.
-      if (this.misses === 4 && !(s.helped || []).includes(id)) {
-        s.helped = [...(s.helped || []), id];
-        const rest = s.seq ? { ...s, seq: s.seq.slice(this.k) } : { ...s, need: s.need - this.k };
-        this.queue.splice(this.i, 1, { kind: 'meet', chord: id, helping: true }, rest);
-        this.grade(id, false);
-        this.enter();
-        return 'help';
-      }
       return 'miss';                                       // it never moves on without you: Skip is there if you want it
+    }
+    // Four misses at one chord: going back to one string at a time is offered, never switched to.
+    get offer() { return this.misses >= 4 && !!this.chordId && !['meet', 'echo', 'kin'].includes(this.step.kind); }
+    slowly() {
+      if (!this.offer) return false;
+      const s = this.step, id = this.chordId, from = (s.from || 0) + this.k;
+      const rest = s.seq ? { ...s, from, seq: s.seq.slice(this.k) } : { ...s, from, need: s.need - this.k };
+      this.queue.splice(this.i, 1, { kind: 'meet', chord: id, helping: true }, rest);
+      this.grade(id, false);
+      this.enter();
+      return true;
     }
 
     grade(id, clean) {

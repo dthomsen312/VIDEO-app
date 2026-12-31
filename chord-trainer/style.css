@@ -91,12 +91,16 @@ g.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-wi
 @keyframes flash { 0%, 60% { stroke: var(--bad); } }
 .wonder .plate { fill: rgba(28, 10, 5, .82); stroke: var(--line); stroke-width: 9; }
 .wonder .eye path { fill: none; stroke: var(--honey); stroke-width: 2.600; stroke-linejoin: round; } .wonder .eye circle { fill: var(--honey); }
+#slowly { order: -1; }
 #eye { position: absolute; transform: translate(-50%, -50%); padding: 0; border-radius: 50%; background: none; box-shadow: none; cursor: pointer; } #eye[hidden] { display: none; }
 .wonder text, .count { font-family: Caprasimo, serif; text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
 .count { stroke: var(--dark); stroke-width: 10; paint-order: stroke; }
 .pick.up path { fill: var(--honey); }
 #lap .wood, #guitar { transition: filter .8s; }
 #lap.rest .wood, #lap.rest #guitar { filter: brightness(.42) saturate(.7); }
+/* a break, not a pause: something warm to drink */
+#cup { position: absolute; inset-inline-start: 22%; inset-block-start: 24%; height: 46%; opacity: 0; transition: opacity .6s; pointer-events: none; } .sip #cup { opacity: 1; }
+#cup .steam { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; animation: steam 4s ease-in-out infinite; } #cup .steam:nth-of-type(2) { animation-delay: 1.3s; } #cup .steam:nth-of-type(3) { animation-delay: 2.6s; } @keyframes steam { 0% { transform: translateY(8px); opacity: 0; } 45% { opacity: .75; } 100% { transform: translateY(-10px); opacity: 0; } }
 #lap.rest.coming #guitar { filter: none; }
 #lap.coming .figure { transform-box: fill-box; transform-origin: center; animation: grow 1.400s cubic-bezier(.2, 1.300, .4, 1); }
 @keyframes grow { from { transform: scale(.15); } }
@@ -163,11 +167,10 @@ g.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-wi
 .fix .press { fill: none; stroke: var(--bad); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: press .8s ease-in infinite; }
 .fix .rise { fill: var(--bad); stroke: var(--ink); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: rise 1.4s ease-out infinite; }
 @keyframes rise { 0%, 25% { transform: none; opacity: 1; } 80%, 100% { transform: scale(2.1); opacity: 0; } }
-/* a finger leaning on the string next to it: it tips off, and the broken string is whole again */
-.dots .tipping { visibility: hidden; } .fix .tip { animation: tip 1.8s ease-in-out infinite; } .fix .tip circle { stroke: var(--ink); stroke-width: 4; } .fix .tip text { font-family: Caprasimo, serif; text-anchor: middle; dominant-baseline: central; fill: var(--dark); }
-@keyframes tip { 0%, 30% { transform: translateY(var(--lean)); } 65%, 100% { transform: none; } }
-.fix .wrong.dead { animation: mended 1.8s ease-in-out infinite; } @keyframes mended { 0%, 35% { opacity: .9; } 70%, 100% { opacity: 0; } }
-.fix .touch { fill: var(--bad); stroke: var(--ink); stroke-width: 3; animation: mended 1.8s ease-in-out infinite; }
+/* a finger leaning on the string next to it: the touch lets go, and the broken string is whole again */
+.fix .wrong.dead { animation: mended 2.4s ease-in-out infinite; } @keyframes mended { 0%, 40% { opacity: .9; } 55%, 100% { opacity: 0; } }
+.fix .touch { fill: var(--bad); stroke: var(--ink); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: letgo 2.4s ease-in-out infinite; } @keyframes letgo { 0%, 35% { transform: none; opacity: 1; } 60%, 100% { transform: translateY(var(--off)) scale(.2); opacity: 0; } }
+.fix .free { fill: none; stroke: var(--ink); stroke-linecap: round; animation: free 2.4s ease-in-out infinite; } @keyframes free { 0%, 50% { opacity: 0; } 65%, 90% { opacity: 1; } 100% { opacity: 0; } }
 .fix .nudge { animation: throb .6s ease-in-out infinite alternate; }
 @keyframes throb { from { opacity: .35; } to { opacity: .85; } }
 @keyframes press { from { transform: scale(1.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -179,6 +182,9 @@ g.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-wi
 #picks { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 12px; }
 #picks button { color: var(--ink); text-align: start; cursor: default; width: 122px; padding: 8px 10px; border-radius: 14px; background: var(--panel); font: 400 20px/1.2 Caprasimo, serif; }
 #picks .mini { margin-block-start: 4px; }
+/* a pattern that goes round: the last shape leads back to the first */
+#picks.round { position: relative; flex-wrap: nowrap; margin-block-end: 18px; } #picks.round button { flex: 1 1 0; min-width: 0; max-width: 122px; }
+#picks.round::after { content: ''; position: absolute; inset: calc(100% + 5px) calc(100% - min(100%, var(--n) * 130px - 8px) + 24px) auto 24px; height: 10px; border: 3px solid var(--line); border-block-start: 0; border-radius: 0 0 9px 9px; }
 #picks .known { background: #24523f; }
 #picks .now { outline: 3px solid var(--ink); }
 #picks .blank, #loop .blank { position: relative; }
@@ -222,7 +228,7 @@ output { min-width: 3.2em; }
 
 #head { display: block; width: min(230px, 56vw); margin: 0 auto 10px; } #head path, #head circle { fill: none; } #head .face { fill: #5a2a17; stroke: #7d4327; stroke-width: 3; }
 #head .line { stroke: #b98a63; stroke-width: 2; } #head .post { fill: #d9cbbb; } #head .stem { stroke: #8d7f72; stroke-width: 5; } #head .key { fill: #8d7f72; }
-#head .ok .key { fill: var(--good); } #head .ok .line { stroke: var(--good); } #head .now .key { fill: var(--ink); animation: throb .6s ease-in-out infinite alternate; } #head .now .line { stroke: var(--ink); stroke-width: 4; } #head .now .stem { stroke: var(--ink); }
+#head .ok .key { fill: var(--good); } #head .ok .line { stroke: var(--good); } #head .now .key { fill: var(--honey); stroke: var(--ink); stroke-width: 3; } #head .now .post { fill: var(--honey); } #head .turn { fill: none; stroke: var(--honey); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; } #tuner:has(.dial.up, .dial.down) .turn { opacity: 1; animation: throb .6s ease-in-out infinite alternate; } #head .now .line { stroke: var(--ink); stroke-width: 4; } #head .now .stem { stroke: var(--ink); }
 #tuner { padding-block-start: 16px; text-align: center; font-size: 20px; font-weight: 600; }
 .dial { position: relative; height: 34px; border-radius: 17px; background: var(--dark); overflow: hidden; }
 .dial i { position: absolute; inset: 0 44%; background: #2d6b52; }
@@ -253,7 +259,8 @@ output { min-width: 3.2em; }
 #chart { padding-block-start: 18px; }
 #chart h3 { margin: 12px 0 6px; font-size: 16px; }
 #chart .bars { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
-#chart button { display: flex; justify-content: space-around; min-height: 52px; border-radius: 10px; font: 400 22px/1 Caprasimo, serif; padding-inline: 6px; }
+#chart .mini { display: block; width: 100%; max-width: 74px; margin-block-start: 3px; } #chart button span { min-width: 0; } #chart button .from { position: absolute; inset-block-start: calc(50% - 7px); inset-inline-end: 4px; width: 13px; height: 13px; opacity: .7; margin: 0; }
+#chart button { position: relative; display: flex; justify-content: space-around; min-height: 52px; padding: 8px 16px 8px 0; border-radius: 10px; font: 400 19px/1 Caprasimo, serif; }
 #chart .got { background: #24523f; }
 #chart .now { background: var(--ink); color: var(--dark); }
 #chart .now .wait { opacity: .4; }
@@ -279,7 +286,7 @@ output { min-width: 3.2em; }
 #songlist .here { background: var(--ink); color: var(--dark); }
 #songlist .here span { color: #6a4636; }
 #songlist .needs { display: flex; flex-wrap: wrap; gap: 5px; padding-block-start: 6px; }
-#songlist .needs b { padding: 1px 9px; border-radius: 11px; background: rgba(255, 255, 255, .12); font-weight: 600; font-size: 14px; }
+#songlist .needs .mini { display: block; width: 58px; } #songlist .needs b { padding: 4px 8px 5px; border-radius: 11px; background: rgba(255, 255, 255, .12); font-weight: 600; font-size: 14px; }
 #songlist .needs .has { background: #24523f; color: var(--good); }
 #songlist .here .needs b { background: #e8d3bd; color: #6a4636; }
 #songlist .here .needs .has { background: #1d6b4a; color: #fff; }
@@ -442,6 +449,8 @@ dd a { white-space: nowrap; }
   #find { grid-template-columns: minmax(0, 1fr) 92px; }
   #find label:first-child { grid-column: 1 / -1; }
   #findgo { grid-column: 1 / -1; }
+  /* one line until you want it, so your songs come first */
+  #find:not(:focus-within):not(:has(input:not(:placeholder-shown))) { grid-template-columns: minmax(0, 1fr) auto; } #find:not(:focus-within):not(:has(input:not(:placeholder-shown))) label:first-child, #find:not(:focus-within):not(:has(input:not(:placeholder-shown))) #findgo { grid-column: auto; } #find:not(:focus-within):not(:has(input:not(:placeholder-shown))) label:not(:first-child) { display: none; }
   #recorder { grid-template-columns: 1fr; gap: 12px; }
   .turntable { width: 150px; margin-inline: auto; } 
   #recorder.has { grid-template: "t h" auto "t s" 1fr "w w" auto "c c" auto "f f" auto / 96px minmax(0, 1fr); gap: 4px 14px; } #recorder.has .hearing { display: contents; }
@@ -487,6 +496,7 @@ button.capo[aria-checked=false] .clamp { transform: translateY(-14px); opacity: 
   #stage:has(.lefty) .ask { margin-inline: auto 60px; justify-content: end; }
   #stage .big, #stage .big:not(.wide), #stage.song .big:not(.wide) { font-size: 38px; } #stage .big.wide, #stage.song .big.wide { font-size: 26px; }
   #begin { width: 84px; height: 84px; } #begin .i { width: 44px; height: 44px; }
+  .ask:has(#name.good) #task { display: none; }
   #stage.song .next { display: none; } .next, #tick:not([hidden]) ~ .next { left: 220px; bottom: 2px; padding: 1px 6px; } .lefty .next, .lefty #tick:not([hidden]) ~ .next { left: auto; right: 220px; } .next .mini { width: 72px; } #nextname { font-size: 18px; margin: 0; } #nextword { display: none; }
   #stage .ask h2 { font-size: 17px; } #stage .ask p, #stage #key, #stage.song #stripnote { display: none; }
   #stage:not(.song) .say { padding-block: 2px; min-height: 48px; }
