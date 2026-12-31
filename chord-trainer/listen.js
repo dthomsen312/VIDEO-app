@@ -173,6 +173,9 @@
     return { kind: 'other' };
   }
 
+  // What a capo does, undone: the notes as if the shape were played without it.
+  const uncapo = (chr, fret) => chr.map((_, p) => chr[(p + fret) % 12]);
+
   const average = (list) => {
     const out = new Float64Array(12);
     for (const c of list) for (let p = 0; p < 12; p++) out[p] += c[p] / list.length;
@@ -330,7 +333,7 @@
     }
   }
 
-  const api = { check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
+  const api = { uncapo, check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
   root.Listen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -43,6 +43,9 @@ Everything a lesson asks for is shown on the guitar, not only written:
 - White is the app showing you, green is you getting it right, red is a mistake,
   and gold rings from the sound hole mean the app is making the sound.
 
+With a capo song, the capo is drawn on its fret and every shape moves up with it.
+The song is accepted with or without the capo on.
+
 Two things are not to scale, so the fingers stay readable: the neck is drawn
 bigger than the body, and it meets the body sooner than on a real guitar.
 

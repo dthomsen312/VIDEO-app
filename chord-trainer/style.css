@@ -61,6 +61,10 @@ button:disabled { opacity: .55; cursor: default; }
 .trail .rail { opacity: .6; }
 .trail .left { opacity: .3; }
 .trail .team { stroke: var(--ink); opacity: .45; stroke-linejoin: round; }
+.trail text, .capo text { font: 800 18px Figtree, sans-serif; text-anchor: middle; dominant-baseline: central; fill: var(--dark); }
+.capo path { stroke: #14181d; stroke-linecap: round; fill: none; }
+.capo .rub { stroke: #56616d; }
+.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-width: 4; paint-order: stroke; }
 .trail .tap { fill: none; stroke-width: 5; }
 .stay circle { fill: none; stroke: var(--ink); stroke-width: 4; animation: throb2 1.1s ease-in-out infinite alternate; }
 @keyframes throb2 { from { stroke-width: 2.5; opacity: .75; } to { stroke-width: 6; opacity: 1; } }
@@ -73,20 +77,25 @@ button:disabled { opacity: .55; cursor: default; }
 .pick.up path { fill: var(--honey); }
 #lap.rest .wood, #lap.rest svg { filter: brightness(.42) saturate(.7); }
 #time { position: absolute; inset: 0 0 auto; height: 9px; background: rgba(0, 0, 0, .5); }
+#time.song i { background: var(--good); }
 #time i { display: block; height: 100%; background: var(--honey); transform-origin: left; }
 .big.good { color: var(--good); }
 .big.no { animation: shake .4s; }
 @keyframes shake { 20%, 60% { transform: translateX(-9px); color: var(--bad); } 40%, 80% { transform: translateX(9px); color: var(--bad); } }
-.strings .lit .halo { opacity: .8; }
+#guitar .strings .lit .halo { opacity: .8; stroke: var(--ink); }
 .order circle { fill: var(--dark); stroke: var(--ink); stroke-width: 2; }
 .order .lit { fill: var(--ink); stroke: var(--dark); }
 .order .way { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; opacity: .55; }
-.order .leave, .fix .nudge { fill: none; stroke: var(--bad); stroke-width: 4; stroke-linecap: round; }
+.order .leave, .fix .mark { fill: none; stroke: var(--bad); stroke-width: 4; stroke-linecap: round; }
+.fix .mark { stroke-width: 6; }
+.fix .edge { fill: none; stroke: var(--ink); stroke-width: 12; stroke-linecap: round; }
+.fix .was { fill: rgba(28, 10, 5, .5); stroke: var(--bad); stroke-width: 4; stroke-dasharray: 5 5; }
+.fix .dead { stroke-dasharray: 4 16; stroke-linecap: round; }
 .fix .wrong { fill: none; stroke: var(--bad); opacity: .5; animation: throb .7s ease-in-out 4 alternate; }
 .fix .grab { fill: none; stroke: var(--bad); stroke-width: 5; }
 .fix .press { fill: none; stroke: var(--bad); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: press .8s ease-in infinite; }
-.fix .nudge { stroke-width: 6; animation: throb .5s ease-in-out infinite alternate; }
-@keyframes throb { from { opacity: .2; } to { opacity: .85; } }
+.fix .nudge { animation: throb .6s ease-in-out infinite alternate; }
+@keyframes throb { from { opacity: .35; } to { opacity: .85; } }
 @keyframes press { from { transform: scale(1.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .pick, .spot { pointer-events: none; }
 .spot { fill: none; stroke: var(--ink); stroke-width: 3; opacity: 0; }
@@ -145,6 +154,8 @@ output { min-width: 3.2em; }
 #strip .miss svg { opacity: .35; stroke-width: 3; }
 #strip .now { background: var(--ink); color: var(--dark); }
 #strip .now svg { stroke: var(--dark); }
+#strip .miss.now { background: none; color: var(--ink); box-shadow: inset 0 0 0 3px var(--line); }
+#strip .miss.now svg { stroke: var(--ink); }
 #songcontrols { padding-block-start: 12px; }
 #stripnote { color: var(--soft); font-size: 15px; padding-block-start: 8px; }
 #chart { padding-block-start: 18px; }
@@ -199,7 +210,7 @@ dd a { white-space: nowrap; }
   #key { gap: 6px 11px; font-size: 14px; }
   #key b { width: 24px; }
   #strip svg { width: 20px; height: 36px; }
-  .dots text { font-size: 14px; }
+  .dots text, .trail text { font-size: 14px; }
   .names text { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

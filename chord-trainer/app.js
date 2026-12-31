@@ -39,13 +39,13 @@
     voices.set(midi, out); return out;
   }
   let bus = null, live = [];
-  function strumSound(chord, { up = false, gain = 1, gap = 0.022, only = null, at = ctx.currentTime + 0.02, length = 0 } = {}) {
+  function strumSound(chord, { up = false, gain = 1, gap = 0.022, only = null, at = ctx.currentTime + 0.02, length = 0, capo = 0 } = {}) {
     if (!bus) { bus = ctx.createGain(); bus.gain.value = 0.32; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; bus.connect(lp); lp.connect(ctx.destination); }
     let strings = [0, 1, 2, 3, 4, 5].filter((s) => chord.frets[s] !== 'x' && (only === null || s === only));
     if (up) strings = strings.reverse().slice(0, 4);
     live.forEach((n) => { try { n.g.gain.setTargetAtTime(0, at, 0.02); n.s.stop(at + 0.15); } catch { /* finished */ } }); live = [];
     strings.forEach((s, k) => {
-      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = voice(Chords.midiAt(chord, s)); g.gain.value = gain * (up ? 0.7 : 1);
+      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = voice(Chords.midiAt(chord, s) + capo); g.gain.value = gain * (up ? 0.7 : 1);
       src.connect(g); g.connect(bus); src.start(at + k * gap); live.push({ s: src, g });
       if (length) { g.gain.setTargetAtTime(0, at + length - 0.25, 0.06); src.stop(at + length + 0.1); }
     });
@@ -270,11 +270,9 @@
 
   const arm = () => { if (ear) ear.expect(view === 'lessons' && running ? coach.goal : null); if (coach.step.kind === 'tune' && !tuner) tuner = { s: 0, ok: 0, seen: 0 }; if (coach.step.kind !== 'tune') tuner = null; };
 
-  function good(text) {
-    const c = coach.chordId && CHORDS[coach.chordId];
-    $('stage').classList.add('yes'); clearTimeout(flash); flash = setTimeout(() => $('stage').classList.remove('yes'), 450);
+  function good(text, dots = false) {                    // dots: the shape on screen is the one you just played
+    $('stage').classList.toggle('yes', dots); clearTimeout(flash); flash = setTimeout(() => $('stage').classList.remove('yes'), 450);
     say(text);
-    return c;
   }
   const HIDDEN = Coach.HIDDEN;
   function shake() { $('name').classList.remove('no'); void $('name').offsetWidth; $('name').classList.add('no'); }
@@ -287,7 +285,7 @@
     if (kind === 'kin') {                                  // you're welcome to try the new shape, and there's no wrong here
       const c = CHORDS[step.to];
       if (!ok || !coach.hear(true)) return;
-      guitar.strike([0, 1, 2, 3, 4, 5].filter((s) => c.frets[s] !== 'x'), 1, 'good'); good(`${PRAISE[praise++ % PRAISE.length]} That was ${c.say}.`); after(); cue(c); return;
+      guitar.strike([0, 1, 2, 3, 4, 5].filter((s) => c.frets[s] !== 'x'), 1, 'good'); good(`${PRAISE[praise++ % PRAISE.length]} That was ${c.say}.`, true); after(); cue(c); guitar.again(900); return;
     }
     if (!was) return;
     if (!ok && kind !== 'echo' && v.chroma && coach.prevId && coach.prevId !== coach.chordId && Listen.check(v.chroma, CHORDS[coach.prevId], prefs.strict).ok) { say(`Still ${CHORDS[coach.prevId].name}. Now change to ${was.name}.`); shake(); guitar.again(); return; }
@@ -303,8 +301,9 @@
     if (ok) {
       guitar.strike(str === null ? [0, 1, 2, 3, 4, 5].filter((s) => was.frets[s] !== 'x') : [str], 1, 'good');
       if (kind !== 'meet' && (HIDDEN.includes(kind) || HIDDEN.includes(coach.step.kind))) hold(was.id, 'good', kind === 'echo' ? step.picks : null);
-      good(str === null ? `${PRAISE[praise++ % PRAISE.length]} That was ${was.say}.` : `Good, that's ${Chords.noteName(Chords.midiAt(was, str))}.`);
-      if (coach.step.kind === 'strum' && coach.k) { guitar.set({ lift: true }); clearTimeout(liftTimer); liftTimer = setTimeout(() => guitar.set({ lift: false }), 900); }
+      good(str === null ? `${PRAISE[praise++ % PRAISE.length]} That was ${was.say}.` : `Good, that's ${Chords.noteName(Chords.midiAt(was, str))}.`, str === null && ((held && held.show) || (coach.chordId === was.id && coach.step.kind === 'strum')));
+      if (kind === 'strum' && coach.step === step) guitar.again(1250);       // let the green be seen before showing the strum again
+      if (coach.step.kind === 'strum' && coach.k) { clearTimeout(liftTimer); liftTimer = setTimeout(() => { guitar.set({ lift: true }); liftTimer = setTimeout(() => guitar.set({ lift: false }), 800); }, 450); }
     } else say(out === 'help' ? "Let's take it one string at a time." : out === 'moved' || out === 'step' ? "We'll come back to that one." : hintText(v.hint, was));
     after();
     const whole = ok && (kind !== 'meet' || coach.step !== step);          // one string is not a chord yet
@@ -316,7 +315,7 @@
   }
   function nextStep() {
     if (coach.step.kind === 'back' && afterSong) { const s = afterSong; afterSong = null; coach.start(); running = false; setView('songs', s); return; }
-    coach.next(); held = null; guitar.mend(); guitar.set({ lift: false }); say(''); after(); cue();
+    coach.next(); held = null; clearTimeout(liftTimer); guitar.mend(); guitar.set({ lift: false }); say(''); after(); cue();
   }
 
   // --- songs -------------------------------------------------------------------
@@ -340,11 +339,13 @@
     $('task').textContent = song.artist ? `${song.title}, ${song.artist}` : song.title;
     const counting = on && now.slot < 0;
     $('detail').textContent = [song.capo ? `Capo on fret ${song.capo}.` : '', 'Keep your hand swinging down and up the whole time, even when you miss the strings.'].join(' ').trim();
+    guitar.setCapo(song.capo, Math.max(...Songs.chordsIn(song).flatMap((id) => CHORDS[id].frets.filter((f) => f !== 'x'))));
+    $('time').hidden = !on; $('time').className = 'song'; $('time').firstElementChild.style.transform = `scaleX(${player.done.filter(Boolean).length / player.bars.length || (demo ? player.bar / player.bars.length : 0)})`;
     const nid = now.next || (player.bars[player.bar + 1] || player.bars[0]).chords[0];
     $('next').hidden = nid === now.chord; if (!$('next').hidden && renderSong.nid !== nid + prefs.lefty) { $('nextpic').innerHTML = Guitar.mini(CHORDS[nid], prefs.lefty); renderSong.nid = nid + prefs.lefty; }
-    guitar.set({ chord: c, fingers: null, picture: prefs.hand, pluck: null, from: null, like: null, ask: null, plain: false, talk: false, lift: false,
+    guitar.set({ chord: c, fingers: null, picture: prefs.hand, pluck: null, from: null, like: null, ask: null, plain: false, talk: on && demo ? 'show' : false, lift: false,
       count: counting ? Math.min(song.beats, song.beats + Math.floor(now.slot / 2) + 1) : null });
-    $('lap').classList.remove('rest'); $('time').hidden = true; $('nextword').textContent = 'Next';
+    $('lap').classList.remove('rest'); $('nextword').textContent = 'Next';
     if (!on) guitar.set({ pick: 'strum' });
     fingerKey(c); picks(null); $('name').classList.remove('good');
     $('tuner').hidden = $('controls').hidden = true; $('stripnote').hidden = $('strip').hidden = $('chart').hidden = $('songcontrols').hidden = $('songsettings').hidden = false; $('pips').innerHTML = '';
@@ -362,13 +363,13 @@
     if (player.on) { const same = demo === asDemo && !bar; stopSong(); if (same) { say(''); render(); return; } }
     audio();
     if (!asDemo && mic !== 'on' && !(await openMic())) { /* the clock still works without listening */ }
-    await speaker.load(ctx); named = null;
+    await speaker.load(ctx); named = capoUsed = null;
     demo = asDemo; player.hold = !asDemo && prefs.hold && mic === 'on'; player.start(performance.now(), bar);
     if (mic === 'on' || asDemo) say(asDemo ? 'Watch the pick and the arrows.' : prefs.hold ? 'Each bar waits until I hear its chord.' : 'Play in time. Bars light up when I hear them.');
     if (ear) ear.expect(null);
     render(); if (!bar) $('stage').scrollIntoView({ block: 'start' });
   }
-  let recent = [], lastFollow = 0, named = null;
+  let recent = [], lastFollow = 0, named = null, capoUsed = null;
   // Name a chord in a song, but only if there's time before the next one is due.
   function nameInSong(id, t) {
     if (!prefs.voice || !speaker.ready) return;
@@ -379,11 +380,13 @@
     if (!player || !player.on) return;
     const e = player.tick(t), now = player.on ? player.at(t) : null;
     if (e === 'end') { const played = !demo; demo = false; player.bar = 0; guitar.set({ pick: 'strum' }); if (!played) player.done.fill(false); say(played ? 'You made it to the end.' : ''); render(); return; }
+    if (e === 'repeat' && !demo) capoUsed = null;
+    if (e === 'repeat' && !demo) { shake(); guitar.strike([0, 1, 2, 3, 4, 5], 1, 'bad'); }
     if (e === 'repeat' && !demo) say(`Again. I'm listening for ${player.bars[player.bar].chords.map((c) => CHORDS[c].name).join(' then ')}.`);
     if (e === 'bar' && !demo && player.done[player.bar - 1]) say(PRAISE[praise++ % PRAISE.length]);
     if (e) {
       const ch = song.strum[now.slot];
-      if (demo && now.slot >= 0 && ch !== '-' && ch) strumSound(CHORDS[now.chord], { up: ch === 'U', gap: 0.012, gain: now.slot % 2 ? 0.7 : 0.95 });
+      if (demo && now.slot >= 0 && ch !== '-' && ch) strumSound(CHORDS[now.chord], { capo: song.capo, up: ch === 'U', gap: 0.012, gain: now.slot % 2 ? 0.7 : 0.95 });
       if ((demo || mic !== 'on') && now.slot >= 0 && named !== now.chord) { named = now.chord; nameInSong(named, t); }
       if ((prefs.click || now.slot < 0) && ((now.slot % 2) + 2) % 2 === 0) { clickSound(now.slot === 0 || now.slot === -song.strum.length); }
       render();
@@ -397,7 +400,12 @@
       if (h.flat > 0.06 || meter.level < 0.0015) { recent = []; return; }
       recent.push(h.chroma); recent = recent.slice(-3);
       const want = CHORDS[player.bars[player.bar].chords[seg]];
-      if (recent.length > 1 && Listen.check(Listen.average(recent), want, prefs.strict).ok) { player.mark(seg); recent = []; good(`That was ${want.say}.`); nameInSong(want.id, t); render(); }
+      if (recent.length < 2) return;
+      // With a capo the same shape sounds higher. Work out which way you're
+      // playing it from the first chord that fits, and stick to that.
+      const heard = Listen.average(recent), fits = (capo) => Listen.check(Listen.uncapo(heard, capo), want, prefs.strict).ok;
+      const capo = capoUsed !== null ? (fits(capoUsed) ? capoUsed : null) : fits(song.capo) ? song.capo : song.capo && fits(0) ? 0 : null;
+      if (capo !== null) { capoUsed = capo; player.mark(seg); recent = []; guitar.strike([0, 1, 2, 3, 4, 5].filter((s) => want.frets[s] !== 'x'), 1, 'good'); good(`That was ${want.say}.`, now.chord === want.id); nameInSong(want.id, t); render(); }
     }
   }
 
@@ -452,7 +460,7 @@
     if (view === 'songs') { songTick(t); return; }
     if (!running) return;
     $('ear').classList.toggle('talk', t < talkUntil);
-    guitar.view.talk = t < deafUntil && !look && coach.step.kind !== 'kin' && !held;
+    guitar.view.talk = t < deafUntil && !held;
     if (held && t >= held.until) { held = null; render(); }
     timeBar();
     if (look) lookTick(t);
@@ -465,7 +473,7 @@
     }
     if (coach.step.secs && coach.step.kind !== 'timed' && coach.secondsLeft <= 0) { nextStep(); return; }
     const r = coach.tick();
-    if (r === 'step') { say(''); after(); cue(); } else if (r === 'reveal') { render(); if (coach.step.kind === 'echo') tell([coach.chordId], { model: CHORDS[coach.chordId] }); }
+    if (r === 'step') { say(''); held = null; guitar.mend(); after(); cue(); } else if (r === 'reveal') { render(); if (coach.step.kind === 'echo') tell([coach.chordId], { model: CHORDS[coach.chordId] }); }
     if (coach.secondsLeft !== lastSecond) { lastSecond = coach.secondsLeft; if (lastSecond !== null) render(); }
   }, 25);
 
@@ -485,7 +493,7 @@
     if (v === view && !s) return;
     if (view === 'lessons' && running) pause(); else stopSong();
     view = v; $('tab-lessons').setAttribute('aria-pressed', v === 'lessons'); $('tab-songs').setAttribute('aria-pressed', v === 'songs');
-    $('lessons').hidden = v !== 'lessons'; $('songs').hidden = v !== 'songs'; say(''); held = family = null; guitar.mend(); guitar.set({ pluck: null, from: null, like: null, ask: null, talk: false, plain: false, lift: false });
+    $('lessons').hidden = v !== 'lessons'; $('songs').hidden = v !== 'songs'; say(''); held = family = null; guitar.mend(); guitar.setCapo(0); $('time').className = ''; $('time').hidden = true; guitar.set({ pluck: null, from: null, like: null, ask: null, talk: false, plain: false, lift: false });
     if (v === 'songs') openSong(s || song || Songs.SONGS[0]); else render();
     history.replaceState(null, '', v === 'songs' ? '#songs' : '#lessons');
   }

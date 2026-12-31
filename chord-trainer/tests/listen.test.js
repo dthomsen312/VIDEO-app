@@ -93,3 +93,12 @@ test("the app's own voice is never taken for playing", () => {
 test('a change played while the app is talking still counts', () => {
   for (const [a, b] of [['Em', 'E'], ['C', 'G'], ['Am', 'D'], ['D', 'A']]) for (const after of [0.7, 1.6]) assert.deepEqual(withVoice(a, b, after).map((e) => e.ok), [true, true], `${a} ${b} ${after}`);
 });
+
+test('a capo is undone, so the shape is still recognised', () => {
+  for (const id of ['G', 'Em', 'C', 'D', 'Am']) for (const fret of [1, 2, 4]) {
+    const x = S.strum(bank, C.CHORDS[id].frets.map((f) => (f === 'x' ? f : f + fret)), { seed: fret, lead: 0.2, snr: 28 });
+    const h = Listen.hear(x.subarray(Math.floor(0.3 * S.SR), Math.floor(0.3 * S.SR) + 16384), S.SR, 16384);
+    assert.ok(Listen.check(Listen.uncapo(h.chroma, fret), C.CHORDS[id]).ok, `${id} capo ${fret}`);
+    assert.ok(!Listen.check(h.chroma, C.CHORDS[id]).ok, `${id} capo ${fret} without undoing it`);
+  }
+});
