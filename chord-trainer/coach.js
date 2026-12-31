@@ -7,15 +7,16 @@
   const REVEAL = 5000;                                  // ms of thinking time before the picture returns
   const HIDDEN = ['recall', 'mix', 'review', 'echo'];   // steps played without the picture
 
-  const fresh = () => ({ v: 1, level: 1, at: 0, done: [], best: {}, chords: {}, last: 0, tuned: 0 });
+  const fresh = () => ({ v: 1, level: 1, at: 0, done: [], best: {}, chords: {}, songs: {}, last: 0, tuned: 0 });
 
   // Combine progress saved on two devices, keeping the furthest of each.
   function merge(a, b) {
     if (!b || b.v !== 1) return a;
-    const newer = (b.last || 0) > (a.last || 0) ? b : a, out = { ...fresh(), ...newer, best: {}, chords: {} };
+    const newer = (b.last || 0) > (a.last || 0) ? b : a, out = { ...fresh(), ...newer, best: {}, chords: {}, songs: {} };
     out.done = [...new Set([...(a.done || []), ...(b.done || [])])].sort((x, y) => x - y);
     for (const src of [a, b]) for (const k in src.best || {}) out.best[k] = Math.max(out.best[k] || 0, src.best[k]);
     for (const src of [a, b]) for (const k in src.chords || {}) if (C.CHORDS[k] && (!out.chords[k] || (src.chords[k].t || 0) > (out.chords[k].t || 0))) out.chords[k] = { ...src.chords[k] };
+    for (const src of [a, b]) for (const k in src.songs || {}) if (!out.songs[k] || (src.songs[k].t || 0) > (out.songs[k].t || 0)) out.songs[k] = { ...src.songs[k] };   // how far into each song
     out.tuned = Math.max(a.tuned || 0, b.tuned || 0);
     return out;
   }
@@ -127,13 +128,10 @@
       this.i = 0; this.enter();
     }
 
-    // The shapes a song needs that you haven't got yet, then its changes slowly.
-    learnSong(ids, order, label) {
-      this.mode = 'free';
-      const isNew = ids.filter((id) => this.strength(id) === 0);
-      const have = ids.filter((id) => !isNew.includes(id)).concat(this.known(C.LEVELS.length).filter((id) => this.strength(id) > 0));
-      this.queue = [...isNew.flatMap((id) => [...this.family(id, have), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 2 }]),
-        { kind: 'song', seq: order, label }, { kind: 'back', secs: 4 }];
+    // Just the shapes one part of a song needs.
+    learnShapes(ids) {
+      this.mode = 'free'; const have = Object.keys(C.CHORDS).filter((id) => this.strength(id) > 0 && !ids.includes(id));
+      this.queue = [...ids.flatMap((id, k) => [...this.family(id, [...have, ...ids.slice(0, k)]), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 2 }]), { kind: 'back', secs: 3 }];
       this.i = 0; this.enter();
     }
 

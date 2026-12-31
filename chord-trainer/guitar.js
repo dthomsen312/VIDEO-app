@@ -14,7 +14,7 @@
       // from: the shape being left, so the change can be shown (like: which kind of
       // family likeness to show instead). ask: a function giving the thinking time
       // left, 0 to 1. talk: the app is making the sound. count: a number to count in.
-      this.view = { chord: null, fingers: null, picture: true, pluck: null, from: null, like: null, pick: null, plain: false, ask: null, talk: false, count: null, lift: false };
+      this.view = { chord: null, fingers: null, picture: true, pluck: null, from: null, like: null, pick: null, plain: false, ask: null, talk: false, count: null, lift: false, every: 2900 };
       this.since = 0; this.trips = []; this.capo = this.up = 0;
       this.dots = [1, 2, 3, 4].map((f) => ({ f, x: 0, y: 0, on: 0, bar: 0 }));
       this.ring = [0, 0, 0, 0, 0, 0];
@@ -308,10 +308,10 @@
         const p = this.still ? i / 3 : (t / 1500 + i / 3) % 1; w.style.opacity = talk ? f1((1 - p) * 9) / 10 : 0;
         if (talk) { w.setAttribute('rx', f1(this.hole.rx * (0.3 + p * 0.95))); w.setAttribute('ry', f1(this.hole.ry * (0.3 + p * 0.95))); }
       });
-      const sweep = pick && chord && pick !== 'pluck';
+      const sweep = pick && chord && pick !== 'pluck', upward = pick === 'up' || !!(pick && pick.up);
       this.el.order.style.opacity = sweep ? 1 : 0;
-      if (sweep) this.beads(chord, this.view.picture && !plain, !!pick.up); else this.light([]);
-      el.classList.toggle('up', !!(pick && pick.up));
+      if (sweep) this.beads(chord, this.view.picture && !plain, upward); else this.light([]);
+      el.classList.toggle('up', upward);
       if (!pick || !chord) { el.style.opacity = 0; return; }
       const first = chord.frets.findIndex((f) => f !== 'x'), a = this.y(first, x) + 14, z = this.y(5, x) - 14;
       let y, on = 1;
@@ -322,10 +322,10 @@
         const grow = p < 0.5 ? 0 : (p - 0.5) * 2;
         spot.setAttribute('cx', this.X(x)); spot.setAttribute('cy', f1(mid)); spot.setAttribute('rx', f1(this.r * (1.5 + grow * 1.6))); spot.setAttribute('ry', f1(this.r * (1.1 + grow * 1.2)));
         spot.style.opacity = this.still ? 0.9 : f1((1 - grow) * 9) / 10;
-      } else if (pick === 'strum') {                     // slow enough to see each string take its turn
-        const q = this.round(t), p = this.still ? 0.6 : q === null ? (Math.max(0, t - this.since) % 2900) / 2900 : q < 0.46 ? 0 : 0.06 + ((q - 0.46) / 0.54) * 0.94, at = Math.max(0, Math.min(1, (p - 0.08) / 0.46));
-        y = a + (z - a) * at; on = (t < this.since || (q !== null && q < 0.44)) && !this.still ? 0 : p < 0.6 ? 1 : p < 0.7 ? 1 - (p - 0.6) / 0.1 : 0;
-        this.light([0, 1, 2, 3, 4, 5].map((s) => chord.frets[s] !== 'x' && p < 0.86 && p > 0.08 && y <= this.y(s, x) + 2));
+      } else if (pick === 'strum' || pick === 'up') {    // slow enough to see each string take its turn
+        const q = this.round(t), p = this.still ? 0.6 : q === null ? (Math.max(0, t - this.since) % this.view.every) / this.view.every : q < 0.46 ? 0 : 0.06 + ((q - 0.46) / 0.54) * 0.94, at = Math.max(0, Math.min(1, (p - 0.08) / 0.46));
+        const reach = upward ? Math.max(first, 2) : first, low = this.y(reach, x) + 14; y = upward ? z + (low - z) * at : a + (z - a) * at; on = (t < this.since || (q !== null && q < 0.44)) && !this.still ? 0 : p < 0.6 ? 1 : p < 0.7 ? 1 - (p - 0.6) / 0.1 : 0;
+        this.light([0, 1, 2, 3, 4, 5].map((s) => s >= reach && chord.frets[s] !== 'x' && p < 0.86 && p > 0.08 && (upward ? y >= this.y(s, x) - 2 : y <= this.y(s, x) + 2)));
       } else {
         y = a + (z - a) * pick.at; on = pick.on ? 1 : 0.35;
         const reach = pick.up ? Math.max(first, 2) : first;                      // upstrokes only catch the thin strings

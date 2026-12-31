@@ -12,7 +12,7 @@ test('built-in songs are playable', () => {
 test('answers from Claude are checked before use', () => {
   const ok = { found: true, title: 'X', artist: 'Y', bpm: '500', beats: 4, capo: 99, strum: 'D-D', sections: [{ name: 'Verse', bars: ['G/B', 'A#', ' C  D '] }], sources: ['javascript:alert(1)', 'https://a.b/c'] };
   const { song } = Songs.clean(ok);
-  assert.deepEqual([song.bpm, song.capo, song.strum, song.sections[0].bars, song.sources], [200, 7, 'D-DU-UDU', ['G', 'Bb', 'C D'], ['https://a.b/c']]);
+  assert.deepEqual([song.bpm, song.capo, song.strum, song.sections[0].bars, song.sources], [220, 7, 'D-DUD-DU', ['G', 'Bb', 'C D'], ['https://a.b/c']]);
   assert.match(Songs.clean({ found: true, sections: [{ bars: ['C#dim'] }] }).error, /C#dim/);
   assert.equal(Songs.clean({ found: false, note: 'Which one?' }).error, 'Which one?');
   for (const bad of [null, 'hi', {}, { sections: 'x' }, { sections: [null] }]) assert.ok(Songs.clean(bad).error);
@@ -35,4 +35,17 @@ test('without holding, the song runs to the end in time', () => {
 
 test('the request to Claude names every chord and refuses lyrics', () => {
   const p = Songs.prompt('Wonderwall "live"'); for (const id in C.CHORDS) assert.ok(p.includes(id)); assert.match(p, /not include any lyrics/);
+});
+
+test('a song can be asked for by title, artist and year, or in one spoken line', () => {
+  const r = (...a) => { const { title, artist, year } = Songs.request(...a); return [title, artist, year]; };
+  assert.deepEqual(r('Zombie by the Cranberries 1994 period'), ['Zombie', 'the Cranberries', 1994]);
+  assert.deepEqual(r('Wonderwall, Oasis, 1995.'), ['Wonderwall', 'Oasis', 1995]);
+  assert.deepEqual(r('1979', 'The Smashing Pumpkins', '1995'), ['1979', 'The Smashing Pumpkins', 1995]);
+  assert.deepEqual(r('Stand By Me'), ['Stand By Me', '', null]);
+  assert.match(Songs.prompt(Songs.request('Hurt', 'Johnny Cash', '2002')), /"Hurt" by "Johnny Cash" \(2002\)/);
+});
+
+test('a chord that starts halfway through a bar always has a downstroke to land on', () => {
+  for (const s of Songs.SONGS) if (s.beats === 4 && s.sections.some((p) => p.bars.some((b) => b.split(' ').length === 2))) assert.equal(s.strum[4], 'D', s.title);
 });

@@ -102,3 +102,12 @@ test('a capo is undone, so the shape is still recognised', () => {
     assert.ok(!Listen.check(h.chroma, C.CHORDS[id]).ok, `${id} capo ${fret} without undoing it`);
   }
 });
+
+test('each strum of a pattern is heard once, and a ringing chord is not taken for more', () => {
+  const G = require('./guitar-sim.js'), bank = G.loadBank(), C = require('../chords.js'), beat = 0.7, at = [], x = new Float32Array(G.SR * 7);
+  [...'D-DU-UDUD---'].forEach((ch, i) => { if (ch === '-') return; const t = 0.5 + (i * beat) / 2, y = G.strum(bank, C.CHORDS.G.frets.map((f, s) => (ch === 'U' && s < 2 ? 'x' : f)), { lead: 0, seconds: 1.6, seed: i + 1, phone: false, snr: 40 }); at.push(t * 1000);
+    for (let k = Math.floor(t * G.SR), n = 0; k < x.length; k++, n++) { x[k] *= Math.max(0.12, 1 - n / 600); if (n < y.length) x[k] += y[n]; } });
+  const s = new L.Strokes(G.SR), got = [], size = 16384, pad = new Float32Array(x.length + size); pad.set(x, size);
+  for (let i = size; i <= pad.length; i += 1200) got.push(...s.tick(pad.subarray(i - size, i), (i - size) / 48));
+  assert.ok(at.every((t) => got.some((g) => Math.abs(g - t) < 80)), JSON.stringify([at, got])); assert.ok(got.length <= at.length + 1, String(got));
+});

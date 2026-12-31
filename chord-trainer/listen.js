@@ -258,6 +258,7 @@
       this.sr = sr; this.strictness = strictness;
       this.size = sr > 64000 ? 32768 : sr > 30000 ? 16384 : 8192;   // about a third of a second
       this.window = (this.size / sr) * 1000;
+      this.capos = [0];                                                   // frets a capo may be on, likeliest first
       this.quiet = []; this.goal = null; this.deafUntil = 0; this.mask = 0; this.reset();
     }
     reset() { this.onset = null; this.later = null; this.frames = []; this.peak = 0; }
@@ -321,7 +322,7 @@
         return { type: 'level', level };
       }
       this.frames.push(h.chroma);
-      const recent = average(this.frames.slice(-3)), r = check(recent, this.goal.chord, this.strictness);
+      const heard = average(this.frames.slice(-3)), tries = this.capos.map((capo) => { const chroma = capo ? uncapo(heard, capo) : heard; return { capo, chroma, ...check(chroma, this.goal.chord, this.strictness) }; }), r = tries.find((q) => q.ok) || tries[0], recent = r.chroma;
       if (r.ok && this.frames.length > 2) { this.reset(); return { type: 'verdict', ...r, cents: h.cents, chroma: recent }; }
       if (since > this.window + 420) {
         if (this.later) { this.onset = this.later; this.later = null; this.frames = []; return { type: 'level', level }; }
@@ -333,7 +334,38 @@
     }
   }
 
-  const api = { uncapo, check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
+  // Hears each strum as it happens, whatever the chord, so a strumming pattern can
+  // be followed stroke by stroke. Feed it the newest samples as often as you like.
+  // It returns the times (ms) of any strums since the last call. Down and up sound
+  // too alike to tell apart, so it doesn't claim to.
+  class Strokes {
+    constructor(sr) {
+      this.sr = sr; this.n = sr > 64000 ? 2048 : 1024; this.hop = this.n / 2; this.gap = 95;
+      const hz = sr / this.n, bands = []; for (let f = 90; f < 6000; f *= 1.2) { const a = Math.max(2, Math.round(f / hz)), b = Math.max(a + 1, Math.round((f * 1.2) / hz)); if (!bands.length || a > bands[bands.length - 1][0]) bands.push([a, b]); }
+      this.bands = bands; this.reset();
+    }
+    reset() { this.at = null; this.prev = this.older = null; this.flux = []; this.top = 0.6; this.loud = [0, 0, 0]; this.lastHit = -1e9; }
+    tick(x, t) {
+      const step = (this.hop / this.sr) * 1000, back = ((x.length - this.n) / this.sr) * 1000, out = [];
+      if (this.at === null || t - this.at > back) this.at = t - Math.min(back, step * 3);
+      while (this.at + step <= t) {
+        this.at += step; const end = Math.min(x.length, x.length - Math.round(((t - this.at) / 1000) * this.sr)), m = spectrum(x.subarray(end - this.n, end), this.n);
+        const now = this.bands.map(([a, b]) => { let s = 0; for (let i = a; i < b; i++) s += m[i]; return s / (b - a); }), peak = Math.max(...now);
+        this.top = Math.max(this.top * 0.9985, peak, 0.6); this.loud = [this.loud[1], this.loud[2], peak];
+        let f = 0, wide = 0; const log = (q) => Math.log1p((q / this.top) * LIMIT.squash), many = now.length;
+        if (this.older) now.forEach((q, i) => { const d = log(q) - log(Math.max(this.prev[i], this.older[i])); if (d > 0) { f += d; if (d > 0.12) wide++; } });
+        this.older = this.prev; this.prev = now; this.flux.push(f / many); this.wide = [...(this.wide || []).slice(-2), wide / many];
+        if (this.flux.length > 48) this.flux.shift();
+        const k = this.flux.length - 2; if (k < 3) continue;                       // look one step behind, to be sure it was the peak
+        const c = this.flux[k], calm = [...this.flux].sort((a, b) => a - b)[this.flux.length >> 1], when = this.at - step - (this.n / 2 / this.sr) * 1000;
+        if (c >= this.flux[k - 1] && c > this.flux[k + 1] && c > Math.max(LIMIT.least, calm * LIMIT.times) && this.wide[this.wide.length - 2] > LIMIT.wide && Math.max(this.loud[1], this.loud[2]) > this.top * LIMIT.loud && when - this.lastHit > this.gap) { this.lastHit = when; out.push(when); }
+      }
+      return out;
+    }
+  }
+  const LIMIT = { least: 0.14, times: 3, wide: 0.33, loud: 0.05, squash: 150 }   // tuned on real strumming;
+
+  const api = { Strokes, LIMIT, uncapo, check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
   root.Listen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

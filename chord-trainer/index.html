@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Guitar chord trainer</title>
-<meta name="claude:search" content="A guitar chord trainer that listens through the microphone. It draws a guitar the way you see it in your own lap, shows where each finger goes, waits until it hears the right chord, and moves you up ten levels by itself. It says each chord name out loud as you play and quizzes you by ear. Includes a tuner, a left-handed view, and songs with chords and strum patterns, like a play-along chord chart or guitar learning game.">
+<meta name="claude:search" content="A guitar chord trainer that listens through the microphone. It draws a guitar the way you see it in your own lap, shows where each finger goes, waits until it hears the right chord, and moves you up ten levels by itself. It says each chord name out loud as you play and quizzes you by ear. Give it a song title, artist and year, or play it the record, and it works out the chords and teaches the song stroke by stroke. Includes a tuner, a left-handed view, and songs with chords and strum patterns, like a play-along chord chart or guitar learning game.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
@@ -25,6 +25,34 @@
 </header>
 
 <main>
+  <section id="finder" aria-label="Find a song" hidden>
+    <form id="find">
+      <label>Song<input id="song" autocomplete="off" placeholder="Zombie"></label>
+      <label>Artist<input id="artist" autocomplete="off" placeholder="The Cranberries"></label>
+      <label class="year">Year<input id="year" autocomplete="off" inputmode="numeric" placeholder="1994"></label>
+      <button class="main" id="findgo">Teach me this</button>
+    </form>
+    <p id="findsay" role="status"></p>
+    <div id="recorder" hidden>
+      <div class="turntable" id="turntable" aria-hidden="true"><svg viewBox="0 0 220 220"><circle class="disc" cx="110" cy="110" r="104"/><g class="grooves"><circle cx="110" cy="110" r="90"/><circle cx="110" cy="110" r="76"/><circle cx="110" cy="110" r="62"/></g><circle class="label" cx="110" cy="110" r="42"/><path class="shine" d="M110 20A90 90 0 0 1 188 65M110 200A90 90 0 0 1 32 155"/><circle class="sofar" cx="110" cy="110" r="104" pathLength="1" transform="rotate(-90 110 110)"/><path class="note" d="M100 128V92L124 86V122M100 128a8 7 0 1 1-1-6M124 122a8 7 0 1 1-1-6"/></svg></div>
+      <div class="hearing">
+        <h2 id="recname"></h2>
+        <p id="recsay" role="status"></p>
+        <svg id="wave" viewBox="0 0 360 64" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="found" hidden></div>
+        <div class="controls">
+          <button id="recmic" class="main">Play it near me</button>
+          <button id="recfile">Open a music file</button>
+          <input id="recpick" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg,.flac" hidden>
+          <button id="recstop" class="main" hidden>That's enough</button>
+          <button id="recuse" class="main" hidden>Teach me this</button>
+          <button id="reckeep" hidden>Keep the first chart</button>
+          <button id="recclose">Close</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section id="stage" aria-label="Practice">
     <div class="ask">
       <div class="big" id="name" aria-live="polite">Em</div>
@@ -34,12 +62,21 @@
 
     <div id="lap"><svg id="guitar" role="img" aria-label="Guitar seen from above, as it sits in your lap"></svg><div id="time" hidden><i></i></div></div>
 
-    <div class="controls" id="songcontrols" hidden>
-      <button id="playalong" class="main">Play along</button>
-      <button id="demo">Hear it</button>
-      <button id="learn">Learn the chords first</button>
-    </div>
     <div id="strip" hidden></div>
+    <div id="loop" hidden></div>
+    <div class="controls" id="songcontrols" hidden>
+      <button id="learn" class="main">Teach me</button>
+      <button id="playalong">Play along</button>
+      <button id="demo">Hear it</button>
+      <button id="match">Match it to the record</button>
+    </div>
+    <div class="controls" id="tapecontrols" hidden>
+      <button id="tapeplay" class="main">Play with the record</button>
+      <button id="tapespeed" aria-label="Record speed">100%</button>
+      <button id="earlier" aria-label="Move the bars one beat earlier">◀ beat</button>
+      <button id="later" aria-label="Move the bars one beat later">beat ▶</button>
+      <audio id="tape" preload="auto"></audio>
+    </div>
     <p id="stripnote" hidden>The arrows go the way the pick goes in the picture. White is a downstroke, towards the floor. Gold is an upstroke, back towards you.</p>
 
     <div id="key" aria-label="Finger numbers"></div>
@@ -66,6 +103,15 @@
       <button id="pause" hidden>Pause</button>
     </div>
 
+    <ol id="trail" hidden aria-label="Steps in this song"></ol>
+    <div class="controls" id="teachcontrols" hidden>
+      <button id="tdone">I played it</button>
+      <button id="tshow">Show me again</button>
+      <button id="tback">Back</button>
+      <button id="tskip">Skip</button>
+      <button id="tstop">Stop</button>
+    </div>
+
     <div class="controls" id="songsettings" hidden>
       <label class="range">Speed <input id="speed" type="range" min="40" max="110" step="5" value="70"><output id="speedout">70%</output></label>
       <label class="tick"><input id="hold" type="checkbox" checked> Wait until I get each bar</label>
@@ -83,12 +129,6 @@
   </section>
 
   <section id="songs" hidden>
-    <h2>Name a song</h2>
-    <form id="find">
-      <label for="song">Song and artist</label>
-      <div><input id="song" autocomplete="off" placeholder="Wagon Wheel, Old Crow Medicine Show"><button class="main">Show me how</button></div>
-      <p id="findsay" role="status"></p>
-    </form>
     <h2>Ready to play</h2>
     <div id="songlist"></div>
   </section>
@@ -106,7 +146,7 @@
     <div class="setup">
       <label for="strict">How picky should the listening be?</label>
       <select id="strict"><option value="forgiving">Forgiving</option><option value="normal" selected>Normal</option><option value="strict">Strict</option></select>
-      <p>Sound is checked on your device and never recorded or sent anywhere.</p>
+      <p>Sound is checked on your device and never sent anywhere. If you play it a record, that recording stays on this page and is gone when you close it.</p>
     </div>
   </section>
 </main>
@@ -115,6 +155,8 @@
 <script src="listen.js"></script>
 <script src="coach.js"></script>
 <script src="songs.js"></script>
+<script src="teach.js"></script>
+<script src="record.js"></script>
 <script src="voice-clips.js"></script>
 <script src="speaker.js"></script>
 <script src="art.js"></script>

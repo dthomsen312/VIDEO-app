@@ -13,14 +13,17 @@ from kokoro_onnx import Kokoro
 here, model = pathlib.Path(__file__).resolve().parent.parent, pathlib.Path(sys.argv[1])
 names = json.loads(subprocess.check_output(
     ["node", "-e", "const C=require('./chords.js').CHORDS;console.log(JSON.stringify(Object.fromEntries(Object.values(C).map(c=>[c.id,c.say]))))"], cwd=here))
-phrases = {"_next": "Next,", "_played": "You just played:", "_which": "Which chord is this?", "_pattern": "Your pattern was:"}
+phrases = {"_next": "Next,", "_played": "You just played:", "_which": "Which chord is this?", "_pattern": "Your pattern was:",
+           "_down": "down", "_up": "up", "_turn": "Your turn.", "_loop": "Here is the loop.", "_strum": "Here is the strum.",
+           "_faster": "A little faster.", "_slower": "A little slower.", "_memory": "Now from memory.", "_whole": "Now the whole song.",
+           "_listening": "I'm listening. Play the song."}
 
 kokoro = Kokoro(str(model / "kokoro-v1.0.onnx"), str(model / "voices-v1.0.bin"))
 RATE, GAP = 24000, 0.12
 sound, index, at = [np.zeros(int(RATE * GAP), np.float32)], {}, GAP
 for key, text in {**names, **phrases}.items():
     ph = kokoro.tokenizer.phonemize(text + ("" if key[0] == "_" else "."), "en-us")
-    if text.startswith("A "):                      # the letter, not the word "a"
+    if key[0] != "_" and text.startswith("A "):                      # the letter, not the word "a"
         ph = re.sub(r"^\S+", "ˈeɪ", ph)
     wav, rate = kokoro.create(ph, voice="af_heart", speed=0.95, is_phonemes=True)
     assert rate == RATE

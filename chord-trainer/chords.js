@@ -89,6 +89,7 @@
   const midiAt = (chord, s) => (chord.frets[s] === x ? null : OPEN_MIDI[s] + chord.frets[s]);
   const pitchClasses = (chord) =>
     [...new Set(chord.frets.map((f, s) => (f === x ? null : (OPEN_MIDI[s] + f) % 12)).filter((p) => p !== null))];
+  const rootOf = (id) => NOTE_NAMES.indexOf({ Bb: 'A#' }[id.slice(0, 2)] || (id[1] === '#' ? id.slice(0, 2) : id[0]));
   const noteName = (midi) => NOTE_NAMES[((midi % 12) + 12) % 12];
 
   // One entry per finger: which strings it covers and at which fret.
@@ -140,6 +141,6 @@
   const chordsUpTo = (level) => LEVELS.filter((l) => l.id <= level).flatMap((l) => l.chords);
 
   root.Chords = { OPEN_MIDI, STRING_NAMES, NOTE_NAMES, FINGER_NAMES, CHORDS, LEVELS,
-    midiAt, pitchClasses, noteName, placements, moves, anchors, kin, chordsUpTo };
+    midiAt, pitchClasses, noteName, rootOf, placements, moves, anchors, kin, chordsUpTo };
   if (typeof module !== 'undefined') module.exports = root.Chords;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
