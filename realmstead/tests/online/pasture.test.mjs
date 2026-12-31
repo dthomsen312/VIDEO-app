@@ -30,12 +30,14 @@ async function openDoor(url, { uid, name, path = '/' }) {
   });
   return openPlayer(browser, url, { context: ctx, path });
 }
-// (on the friend's page) the friend walks to (x, z) in steps of 4 m, half a second each, as a player would
-async function walkTo(p, to) {
+// (on the friend's page) the friend walks to (x, z) in steps of 4 m, half a second each, as a player would. led: [a beast, whose]: the friend looks
+// back and waits while it is more than 14 m behind on the host's page: on a busy machine that page's clock runs at a third of the friend's
+async function walkTo(p, to, led) {
   for (let k = 0; k < 40; k++) {
     const d = await ev(p, t => { const P = realmstead.player, dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz), s = Math.min(1, 4 / Math.max(d, 1e-6));
       P.x += dx * s; P.z += dz * s; P.y = realmstead.groundAt(P.x, P.z); P.vx = P.vz = P.vy = 0; return d; }, to);
     if (d < 0.5) return; await sleep(500);
+    if (led) await until(A, ([id, u]) => { const m = __E('mobs').find(m => m.id === id), a = realmstead.mp.avByUid(u); return !m || !m.led || !a || Math.hypot(m.x - a.x, m.z - a.z) < 14; }, { arg: led, timeout: 30000 });
   }
 }
 
@@ -93,7 +95,7 @@ test("a friend's farmhouse reaches the friend; a sheep the friend leads follows 
   assert.equal(await ev(A, id => !!__E('mobs').find(m => m.id === id).led, sheep), false, "it stays let go on the host's page"); assert.equal(await ev(B, id => !!realmstead.mp.MP.pups.get(id).led, sheep), false, "and on the friend's");
   assert.ok(await pressed('^Lead the sheep'), 'and to follow again'); await until(A, ([id, u]) => { const m = __E('mobs').find(m => m.id === id); return !!m && m.led === u; }, { arg: [sheep, uB], timeout: 20000 });
   // the friend walks into the paddock; the sheep follows on the host's page and joins the friend's herd there
-  await walkTo(B, { x: at.x, z: at.z });
+  await walkTo(B, { x: at.x, z: at.z }, [sheep, uB]);
   await until(A, id => { const s = realmstead.structById.get(id); return !!s.herd && s.herd.sheep === 1; }, { arg: PEN, timeout: 60000 }).catch(() => {});
   const a2 = await ev(A, ([id, sid]) => { const s = realmstead.structById.get(id), m = __E('mobs').find(m => m.id === sid);
     return { herd: JSON.stringify(s.herd || {}), pen: m ? m.pen : null, led: m ? !!m.led : null }; }, [PEN, sheep]);

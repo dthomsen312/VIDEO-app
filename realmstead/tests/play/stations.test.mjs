@@ -217,6 +217,7 @@ test('a town\'s benches and the bench by a home\'s door can be sat on, facing th
     for (const c of R.cities) for (const o of c.outsk || []) {
       if (o.t !== 'bench' && o.t !== 'dbench') continue;
       if ((o.t === 'bench' ? out.sq : out.door) >= 8) continue;
+      if (R.mobs.some(m => !m.dead && m.pose === 'sit' && Math.hypot(m.x - o.x, m.z - o.z) < 0.8)) continue;   // (one of the town's people rests there: it is theirs for now)
       // the way one sits facing: away from the home behind a door bench; on a bench with no back, the side one came
       // from (into the square, coming from the square; on the others from either side in turn)
       let wx, wz;

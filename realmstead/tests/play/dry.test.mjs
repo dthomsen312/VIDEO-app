@@ -101,7 +101,9 @@ test('every page works the same water out: dug on another\'s page, and after a s
 });
 
 test('a clay pit on low land stays dry', { timeout: 60000 }, async () => {
-  const r = await page.evaluate(() => { const D = __W, E = __E, s = D.low(window.__pits, 60); if (!s) return { none: true }; const t = E('terra'), gk = E('gk'); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) t.set(gk(Math.round(s.x / 2) + i, Math.round(s.z / 2) + j), -3.4); E('hcache.clear()'); E('dirtyGround')(s.x - 5, s.x + 5, s.z - 5, s.z + 5, false); E('digSettle')(s.x - 5, s.x + 5, s.z - 5, s.z + 5);
+  const r = await page.evaluate(() => { const D = __W, E = __E, s = D.low(window.__pits, 60); if (!s) return { none: true }; const t = E('terra'), gk = E('gk'), dug = []; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const c = [Math.round(s.x / 2) + i, Math.round(s.z / 2) + j]; t.set(gk(...c), -3.4); dug.push(c); } E('hcache.clear()'); E('wetCols')(dug);
+    // (told where it was dug, as the game itself does: a pit it does not know of is found only if the roads are finished after it is made, so this check came out by turns)
+    E('dirtyGround')(s.x - 5, s.x + 5, s.z - 5, s.z + 5, false); E('digSettle')(s.x - 5, s.x + 5, s.z - 5, s.z + 5);
     window.__clay = s; return { g: realmstead.groundAt(s.x, s.z), a: D.stand(s.x, s.z, -0.5), near: Math.min(...Object.values(E('waterMix')(s.x, s.z).near)) }; });
   assert.ok(!r.none, 'a place found'); assert.ok(r.g < -0.7, J(r)); assert.ok(!r.a.swim && Math.abs(r.a.y - r.g) < 0.15, 'you stand on its floor: ' + J(r)); assert.ok(r.near > 0, 'no water to hear underfoot: ' + J(r));
 });

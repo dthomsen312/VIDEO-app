@@ -219,9 +219,13 @@ ed('edits212.py')   # a frame's own work made lighter: what is out of the pictur
 ed('edits213.py')   # the woods' shadows dealt out over four frames, drawn with the trees' own plainer shapes
 ed('edits217.py')   # rain and snow, what is wet; a horse's jump; the mouse held while you play; one convoy at a time; thick grass in its ground's tone
 ed('edits218.py')   # a browser that shows only thirty pictures a second (a battery saver): told from a slow card, the picture kept sharp, the land made as fast, one line on the screen
+ed('edits214.py')   # a town's stable made whole: horses inside their boxes, straw, doors and thatch; washing that hangs on its line (parts/mews.js)
+ed('edits215.py')   # the light lies on the thing you look at and nothing else; a felled trunk fits its stump; no trunk dissolving before your eyes (parts/aimlight.js)
+ed('edits216.py')   # small bridges that meet their path at both ends, real stairs up a realm's wall, signposts, willows (parts/bridgeway.js, wallstair.js, signpost.js, willow.js)
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
-for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)
+for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]:
+    if f not in STEPS: ed(f)
 
 # What each file made of the page is kept (in .build/, not in git; RS_CACHE=0: not), under a name made of all it was made from: a build goes on after the last file
 # before which nothing has changed, in a second or two instead of half a minute. Kept: the page's text, the edits files' own names, their functions as text.
