@@ -5,60 +5,17 @@
 // Run: python3 build.py, then  node --test --test-concurrency=1 realmstead/tests/online/setdown.test.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, chromium, ARGS, openPlayer, closePlayer, playWithFriends, inWorld, until, newUid, sleep } from './harness.mjs';
-import { fileURLToPath } from 'node:url';
-import { join, dirname } from 'node:path';
-import { HELP } from '../play/ownhelp.mjs';
+import { until, sleep } from './harness.mjs';
+import { openPair, close, ev, errs } from './ownpair.mjs';
 
-const INIT = join(dirname(fileURLToPath(import.meta.url)), '..', 'init.js'), J = v => JSON.stringify(v);
-let srv, browser, A, B, RA, RB, K1;
-const uA = newUid(), uB = newUid();
-const T = { timeout: 300000 };
-const ev = (p, fn, arg) => p.evaluate(fn, arg);
-const errs = p => p.errors.filter(e => !/WebSocket|ERR_CONNECTION|net::/.test(e));
+const J = v => JSON.stringify(v), T = { timeout: 300000 };
+let P, A, B, RA, RB, uA, uB, K1;
 
-// a player's page with a door to the game's own lets and functions (window.__E), as the play tests have
-async function openDoor(url, { uid, name, path = '/' }) {
-  const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
-  await ctx.addInitScript(m => { if (!localStorage.getItem('realmstead.me')) localStorage.setItem('realmstead.me', JSON.stringify(m)); }, { uid, name });
-  await ctx.addInitScript({ path: INIT }); await ctx.addInitScript(() => { window.__noDraw = true; window.__near = false; });
-  await ctx.route(u => u.pathname === '/' || u.pathname === '/index.html', async route => {
-    const resp = await route.fetch(); let body = await resp.text(); const at = body.lastIndexOf('requestAnimationFrame(frame);');
-    body = body.slice(0, at) + '\n;window.__E=s=>eval(s);\n' + body.slice(at);
-    const headers = { ...resp.headers(), 'content-length': String(Buffer.byteLength(body)) }; delete headers['content-encoding']; delete headers['transfer-encoding'];
-    await route.fulfill({ response: resp, body, headers });
-  });
-  return openPlayer(browser, url, { context: ctx, path });
-}
 // what a page knows of a shop: whose it is, the building, and the owner's own record of it
 const shop = (p, k) => ev(p, k => { const E = __E, o = E('SHOPS')[k], q = (E('colony').shops || {})[k], s = E('setBy')(k); return { o: o || null, rec: q ? { lv: q.lv, pd: q.pd, t: q.t } : null, at: s ? [s.set.type, s.set.x, s.set.z, s.set.face, s.set.fac] : null, coins: E('inv').coins || 0 }; }, k);
 
-before(async () => {
-  srv = await startServer(8823); browser = await chromium.launch({ args: [...ARGS, '--disable-features=LocalNetworkAccessChecks'] });
-  A = await openDoor(srv.url, { uid: uA, name: 'Ann' });
-  await playWithFriends(A); await inWorld(A);
-  const W = await ev(A, () => new URLSearchParams(location.search).get('w'));
-  B = await openDoor(srv.url, { uid: uB, name: 'Bea', path: '/?w=' + W });
-  await playWithFriends(B); await inWorld(B);
-  await until(A, u => !!realmstead.mp.avByUid(u), { arg: uB, timeout: 90000 });
-  // each lights a first fire of their own, the friend some way off
-  for (const p of [A, B]) {
-    const ok = await ev(p, far => { const R = realmstead, P = R.player, E = __E; R.give('wood', 60); R.give('stone', 60); const x0 = P.x, z0 = P.z; P.build = 'torch';
-      // (level, dry places for a shop round it)
-      const open = (X, Z) => { let n = 0; if (E('cityOf')(X, Z, 90)) return 0; for (let d = 15; d < 25; d += 3) for (let a = 0; a < 6.28; a += 0.45) { const x = X + Math.cos(a) * d, z = Z + Math.sin(a) * d, h = R.groundAt(x, z); if (h < 1.6 || E('onRoad')(x, z, 11)) continue; let w = 0; for (let b = 0; b < 6.28; b += 0.79) for (const q of [5.5, 11]) w = Math.max(w, Math.abs(R.groundAt(x + Math.cos(b) * q, z + Math.sin(b) * q) - h)); if (w < 0.75) n++; } return n; };
-      for (let d = far; d < far + 500; d += 25) for (let a = 0; a < 6.28; a += 0.4) { const x = x0 + Math.cos(a) * d, z = z0 + Math.sin(a) * d, y = R.groundAt(x, z); if (y < 2) continue; Object.assign(P, { x, z, y, vx: 0, vy: 0, vz: 0, peakY: y, lpx: undefined }); R.cam.yaw = a; if (open(x, z) < 6 || !E('placementSpot')('torch').ok) continue; R.tryPlace('torch'); P.build = null; return true; }
-      P.build = null; return false; }, p === B ? 200 : 0);
-    assert.ok(ok, 'a place for a first fire');
-    await until(p, () => { const f = realmstead.player.fac; return !!f && realmstead.towers.some(t => t.fac === f); }, { timeout: 40000 });
-  }
-  RA = await ev(A, () => realmstead.player.fac); RB = await ev(B, () => realmstead.player.fac);
-  await until(A, ([u, rb]) => { const F = realmstead.mp.facById[rb]; return !!F && F.ruler === u; }, { arg: [uB, RB], timeout: 60000 });
-  // both their fires at the Hearth
-  for (const [p, f] of [[A, RA], [B, RB]]) { await until(p, f => realmstead.towers.some(t => t.fac === f), { arg: f, timeout: 30000 });
-    for (let k = 0; k < 2; k++) { await ev(p, f => { const R = realmstead, t = R.towers.find(t => t.fac === f), N = R.TIERS[t.tier + 1]; for (const c in N.cost) R.give(c, N.cost[c]); R.upgradeTower(t); }, f); await until(p, ([f, k]) => realmstead.towers.find(t => t.fac === f).tier > k, { arg: [f, k], timeout: 30000 }); }
-    await p.evaluate(HELP); await ev(p, f => { window.__fire = realmstead.towers.find(t => t.fac === f); __S.rich(); __S.rank(100); }, f); }
-}, { timeout: 480000 });
-after(async () => { for (const p of [A, B]) await closePlayer(p); if (browser) await browser.close(); if (srv) srv.stop(); });
+before(async () => { P = await openPair(8823); ({ A, B, RA, RB, uA, uB } = P); }, { timeout: 480000 });
+after(async () => { if (P) await close(P); });
 
 test('a friend sets a butcher’s down on their land: it stands on both pages as they turned it, paid once, theirs in the world’s list', T, async () => {
   const r = await ev(B, () => { const S = __S, E = __E, R = realmstead, I = E('inv'), L = S.lots(13)[0] || S.lots(10)[0]; if (!L) return { none: 1 }; S.fp(true); const c0 = I.coins, w0 = I.wood, q = S.set('s_butcher', L.x, L.z, 40); return { p: q.p, paid: [c0 - I.coins, w0 - I.wood], k: R.player && E('shopKey')(q.p.x, q.p.z), build: R.player.build }; });

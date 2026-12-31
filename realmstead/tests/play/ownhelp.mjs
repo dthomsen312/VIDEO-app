@@ -28,10 +28,10 @@ export const HELP = () => {
   // level, dry, open land inside your own, `half` metres clear every way: places for a building, the nearest to the fire first; nothing that is there within `off` metres
   S.lots = (half, off = 0, d0 = 14) => { const t = window.__fire, out = []; for (let d = d0; d < t.r - 4; d += 2) for (let a = 0; a < 6.28; a += 0.2) { const x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d, h = R.groundAt(x, z); if (h < 1.5 || E('onRoad')(x, z, half) || E('ownerAt')(x, z) !== R.player.fac) continue; let w = 0; for (let b = 0; b < 6.28; b += 0.52) for (const q of [0.5, 1]) w = Math.max(w, Math.abs(R.groundAt(x + Math.cos(b) * half * q, z + Math.sin(b) * half * q) - h)); if (w > 0.8 || E('structs').some(s => s !== t && Math.hypot(s.x - x, s.z - z) < half + off)) continue; out.push({ x, z, w }); } return out; };
   // that building set down by hand: chosen in the wheel, looked at from `d` metres to the south, turned by so many degrees, clicked
-  S.set = (id, x, z, turn = 0, from = 0, d = 11) => { const P = R.player, n = E('structs').length; S.put(x + Math.sin(from) * d, z + Math.cos(from) * d); P.build = id; __pump(2, 16.7); S.look(x, z); __pump(3, 16.7); if (turn) { S.wheel(turn / 5 * 33.4); } __pump(9, 16.7); const p = E('placementSpot')(id), say = document.getElementById('target').innerText; S.click(); const L = E('structs'); return { p: { x: p.x, z: p.z, face: p.face, ok: p.ok, why: p.why }, say, s: p.ok && L.slice(n).find(s => s.type === id) || null }; };
+  S.set = (id, x, z, turn = 0, from = 0, d = 11) => { const P = R.player, n = E('structs').length; S.put(x + Math.sin(from) * d, z + Math.cos(from) * d); P.build = id; __pump(2, 16.7); S.look(x, z); __pump(3, 16.7); if (turn) { S.wheel(turn / 5 * 33.4); } __pump(9, 16.7); const p = E('placementSpot')(id), say = document.getElementById('target').innerText; S.click(); const L = E('structs'); return { p: { x: p.x, z: p.z, face: p.face, ok: p.ok, why: p.why }, say, s: p.ok && L.slice(n).find(s => s.type === id || s.type === '~' + id) || null }; };
 };
 
-export async function openOwn({ near = false } = {}) {
+export async function openOwn({ near = false, raise = false } = {}) {
   const errors = [], browser = await launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await ctx.addInitScript({ path: INIT }); await ctx.addInitScript(v => { window.__nearWant = v; }, near); await ctx.addInitScript(() => { window.__noDraw = true; window.__near = window.__nearWant; });
@@ -44,7 +44,7 @@ export async function openOwn({ near = false } = {}) {
   await page.goto(process.env.URL || 'http://127.0.0.1:8125/', { waitUntil: 'load', timeout: 180000 }); await waitReady(page);
   await page.evaluate(s => { document.getElementById('seed').value = s; document.getElementById('start').click(); }, 4242);
   for (let i = 0; i < 240; i++) { if (await page.evaluate(() => !!(realmstead.player && realmstead.player.x !== undefined && document.getElementById('title').hidden && __E('ART').ready))) break; await sleep(250); }
-  await page.evaluate(HELP);
+  await page.evaluate(HELP); await page.evaluate(on => { if (__S.get('RSE')) __E('RSE').on = on; }, raise);   // (raise: what is set down is built by builders, edits224; else it stands at once)
   // a fire lit where the world began and raised to the Hearth, as a player does
   const ev = async (fn, arg) => { const v = await page.evaluate(fn, arg); return v === undefined ? v : JSON.parse(JSON.stringify(v)); };
   const T = await ev(() => {
