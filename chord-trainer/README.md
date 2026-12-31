@@ -41,13 +41,17 @@ Everything a lesson asks for is shown on the guitar, not only written:
 
 - Strings light up over the sound hole in the order the pick reaches them. Strings
   to leave out get a red cross.
+- Every chord has an outline of its own round its dots, the same on the neck, on
+  the cards and in the lists. Em is a pill, C a slanted bar, D a wedge.
 - In a change, fingers that stay put glow, a finger that slides gets a rail, and
   fingers that move together travel in one outline. Then the strum plays.
 - A new chord that grows out of one you know starts with that shape turning into
   the new one. That covers 12 of the 17 lesson chords. `kin()` in `chords.js`
   works it out from the shapes.
 - From memory, a question mark replaces the dots and its ring runs down until the
-  picture comes back.
+  picture comes back. Halfway there the outline returns alone, as half a hint.
+- In the tuner, chevrons point the way the needle has to go and finished strings
+  turn green.
 - White is the app showing you, green is you getting it right, red is a mistake,
   and gold rings from the sound hole mean the app is making the sound.
 
@@ -67,12 +71,17 @@ Learning a song adds a few more:
 - The loop is one row of cards on a track that runs back to the start. In time with
   music the cards slide past under the guitar.
 - Over the last beat before a change, a ring in each finger's colour closes in on
-  its next place and lands on the beat.
+  its next place, with a dotted path to it, and lands on the beat. Fingers that
+  stay glow.
+- A bar you missed turns red as it goes by.
+- When the speed changes, the pick swings a bar at the new speed before you join in.
 - After a miss it holds up the shape you missed before going round again.
 - In a song with a capo it works out whether yours is on, draws the guitar to match
-  and remembers. With a capo on fret 2 a C sounds like a D without one, so it won't
+  and remembers. If it sounds as if it is on another fret, a red copy slides from
+  there to where it belongs. With a capo on fret 2 a C sounds like a D without one, so it won't
   take the neighbouring shape for the right one.
-- From memory, every other shape goes first, then all of them. Each comes back when
+- From memory, every other shape goes first and leaves its outline, then all of
+  them go. Each comes back when
   you play it right.
 - A path along the top of the guitar fills up as you go and ends in a star.
 

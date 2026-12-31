@@ -142,6 +142,9 @@
     // Is this bar's shape on show? From memory: every other bar first, then none.
     // A shape comes back as soon as it has been played right.
     pictured(bar, seg = 0) { return this.picture || !!this.sure[bar + '/' + seg] || (this.step.hide === 'some' && (bar + this.passes) % 2 === 0); }
+    // Halfway between seeing a shape and not: only its outline. While the pictures are
+    // going, and again after a miss.
+    hinted(bar, seg = 0) { return !this.pictured(bar, seg) && (this.step.hide === 'some' || this.misses > 0); }
     // How far through the song's path, from 0 to 1.
     get progress() { return this.i / (this.steps.length - 1); }
   }

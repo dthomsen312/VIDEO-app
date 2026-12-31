@@ -147,3 +147,11 @@ test('the capo: believes the song, changes its mind on good evidence, and never 
   const cold = new L.Capo(2, shapes); assert.equal(play(cold, 'D', 0, 'D'), 'maybe'); assert.equal(play(cold, 'D', 2, 'D'), 'yes');
   const none = new L.Capo(0, shapes); assert.equal(play(none, 'G', 0, 'G'), 'yes'); assert.equal(play(none, 'C', 0, 'D'), 'no');
 });
+
+test('the right shape with the capo on the wrong fret is noticed, unless it could be another chord', () => {
+  const shapes = ['Am', 'G', 'C'].map((id) => C.CHORDS[id]), capo = new L.Capo(2, shapes), at = (n) => (fret) => fret === n;
+  assert.equal(capo.slipped(C.CHORDS.B7, at(4)), 4);
+  assert.equal(capo.slipped(C.CHORDS.G, at(4)), null);                    // two frets up, a G sounds just like an A
+  assert.equal(capo.slipped(C.CHORDS.B7, at(2)), null);
+  assert.equal(new L.Capo(0, shapes).slipped(C.CHORDS.B7, at(4)), null);
+});

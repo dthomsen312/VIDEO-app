@@ -14,7 +14,7 @@
       // from: the shape being left, so the change can be shown (like: which kind of
       // family likeness to show instead). ask: a function giving the thinking time
       // left, 0 to 1. talk: the app is making the sound. count: a number to count in.
-      this.view = { chord: null, fingers: null, picture: true, pluck: null, from: null, like: null, pick: null, plain: false, ask: null, talk: false, count: null, lift: false, every: 2900, soon: null };
+      this.view = { chord: null, fingers: null, picture: true, pluck: null, from: null, like: null, pick: null, plain: false, ask: null, talk: false, count: null, lift: false, every: 2900, soon: null, blank: false, tuned: 0 };
       this.since = 0; this.trips = []; this.capo = this.up = 0;
       this.dots = [1, 2, 3, 4].map((f) => ({ f, x: 0, y: 0, on: 0, bar: 0 }));
       this.ring = [0, 0, 0, 0, 0, 0];
@@ -65,6 +65,7 @@
         <g class="order"></g>
         <g class="fix"></g>
         <g class="trail"></g>
+        <path class="figure"/>
         <g class="soon"></g>
         <g class="dots">${[1, 2, 3, 4].map((f) => `<g data-f="${f}"><path class="ringed"/><path class="dot" stroke="${COLORS[f]}"/><text>${f}</text></g>`).join('')}</g>
         <g class="fix"></g>
@@ -76,9 +77,9 @@
         <g class="prize" transform="translate(${X(Math.min(this.hole.x, W * 0.86))},${f1(this.hole.y)}) scale(${f1(this.hole.ry / 11)})"><path d="M0,-9.500 2.900,-3.300 9.700,-2.500 4.700,2.200 6,8.900 0,5.600 -6,8.900 -4.700,2.200 -9.700,-2.500 -2.900,-3.300Z"/></g>
         <g class="pick"><path d="M0,-15 C10,-15 17,-11 15,-4 C12,6 5,15 0,18 C-5,15 -12,6 -15,-4 C-17,-11 -10,-15 0,-15 Z"/></g>`;
       const q = (c) => this.svg.querySelector(c), all = (c) => [...this.svg.querySelectorAll(c)];
-      this.el = { strings: all('.strings g'), names: all('.names g'), trail: q('.trail'), soon: q('.soon'), stay: q('.stay'), shape: q('.dots'), waves: all('.waves ellipse'), wonder: q('.wonder'), count: q('.count'), dots: all('.dots g'), pick: q('.pick'), spot: q('.spot'), order: q('.order'), fix: all('.fix') };
+      this.el = { strings: all('.strings g'), names: all('.names g'), trail: q('.trail'), soon: q('.soon'), stay: q('.stay'), shape: q('.dots'), waves: all('.waves ellipse'), wonder: q('.wonder'), count: q('.count'), dots: all('.dots g'), pick: q('.pick'), spot: q('.spot'), order: q('.order'), fix: all('.fix'), figure: q('.figure') };
       this.lit = []; this.orderKey = this.trailKey = this.soonKey = null;
-      this.el.wonder.setAttribute('transform', `translate(${X((this.nut + this.end) / 2)},${f1(this.cy)})`);
+      this.glow = 0; this.aside = null;
       this.el.waves.forEach((e) => { e.setAttribute('cx', X(this.hole.x)); e.setAttribute('cy', f1(this.hole.y)); });
       this.el.strings.forEach((_, s) => this.string(s, 0));
       this.place(true); this.paint();
@@ -136,6 +137,7 @@
     // Strings light up one after another, the way a pick reaches them. White is
     // the app playing, 'good' (green) is you getting it right, 'bad' is red.
     strike(strings, force = 1, tone = '') {
+      if (tone === 'bad') { this.light([]); this.again(1100); }
       strings.forEach((s, k) => setTimeout(() => { this.ring[s] = Math.max(this.ring[s], force); this.el.strings[s].dataset.tone = tone; }, this.still || tone === 'bad' ? 0 : k * 55));
     }
     again(wait = 0) { this.since = performance.now() + wait; }   // replay from the start
@@ -145,14 +147,22 @@
     setCapo(fret, reach = 0) {
       const up = fret && fret + reach <= 7 ? fret : 0;
       if (this.capo === fret && this.up === up) return;
-      this.capo = fret; this.up = up; this.build();
+      const at = this.dots.map((h) => ({ ...h })); this.capo = fret; this.up = up; this.build();
+      this.dots.forEach((h, i) => Object.assign(h, { x: at[i].x, y: at[i].y, bar: at[i].bar, on: at[i].on })); this.slow = performance.now() + 900; this.place(false);   // the shape walks along the neck with the capo
     }
     // The capo lifts off the neck, so take yours off too.
     capoOff(fret) {
       const was = [this.capo, this.up]; this.capo = this.up = fret; const html = this.clamp(); [this.capo, this.up] = was;
       this.svg.querySelectorAll('.leaving').forEach((g) => g.remove()); this.svg.insertAdjacentHTML('beforeend', html); const g = this.svg.lastElementChild; g.classList.add('leaving'); setTimeout(() => g.remove(), 3400);
     }
-    capoAsk() { const g = this.svg.querySelector('.capo'); if (g) { g.classList.remove('ask'); void g.getBoundingClientRect(); g.classList.add('ask'); } }
+    // Is your capo where mine is? If it sounds as if it is on another fret, a copy slides from there to here.
+    capoAsk(from = null) {
+      const g = this.svg.querySelector('g.capo:not(.leaving)'); if (!g) return;
+      g.classList.remove('ask'); void g.getBoundingClientRect(); g.classList.add('ask');
+      if (from === null || !this.up) return;
+      const mid = (n) => (n ? this.fret(n - 1) + (this.fret(n) - this.fret(n - 1)) * 0.72 : this.nut), copy = g.cloneNode(true); copy.lastChild.remove(); copy.setAttribute('class', 'capo slip');
+      copy.style.setProperty('--dx', `${f1((mid(from) - mid(this.up)) * (this.lefty ? -1 : 1))}px`); this.svg.append(copy); setTimeout(() => copy.remove(), 4500);
+    }
 
     // How every dot gets from one shape to the next. A change follows the
     // fingers. A likeness between shapes follows the strings, because two shapes
@@ -212,7 +222,8 @@
       if (key !== this.soonKey) {
         this.soonKey = key; const stay = key ? C.anchors(chord, soon.chord) : [];
         this.rings = key ? Object.entries(this.spots(soon.chord)).filter(([f]) => !stay.includes(+f)) : [];
-        this.el.soon.innerHTML = this.rings.map(([f]) => `<rect stroke="${COLORS[f]}"/>`).join('');
+        const now = key ? this.spots(chord) : {}, next = key ? this.spots(soon.chord) : {};
+        this.el.soon.innerHTML = this.rings.map(([f]) => `<rect stroke="${COLORS[f]}"/>`).join('') + this.rings.filter(([f]) => now[f]).map(([f, p]) => `<path class="way" stroke="${COLORS[f]}" d="${this.path(`M${now[f].x},${(now[f].y + now[f].top) / 2} L${p.x},${(p.y + p.top) / 2}`)}"/>`).join('') + stay.filter((f) => next[f]).map((f) => `<circle class="keep" cx="${this.X(next[f].x)}" cy="${f1(next[f].y)}" r="${f1(R * 1.36)}"/>`).join('');
       }
       this.rings.forEach(([, p], i) => {
         const r = R * (1.12 + (this.still ? 0 : soon.left * 1.5)), g = this.el.soon.children[i], tall = Math.abs(p.top - p.y);
@@ -295,7 +306,7 @@
       this.el.strings.forEach((g, s) => {
         const off = chord && chord.frets[s] === 'x';
         g.setAttribute('class', `${this.lit[s] ? 'lit' : ''} ${off && picture ? 'off' : ''} ${pluck === s ? 'target' : ''} ${pluck !== null && pluck !== s ? 'dim' : ''}`);
-        this.el.names[s].setAttribute('class', off && picture ? 'off' : pluck === s ? 'target' : '');
+        this.el.names[s].setAttribute('class', s < this.view.tuned ? 'ok' : off && picture ? 'off' : pluck === s ? 'target' : '');
       });
       this.el.count.textContent = this.view.count || '';
       this.trail();
@@ -308,10 +319,10 @@
         this.el.strings[s].style.setProperty('--ring', f1(this.ring[s] * 10) / 10);
         if (this.ring[s] <= 0.01) { this.ring[s] = 0; this.string(s, 0); this.el.strings[s].style.setProperty('--ring', 0); this.el.strings[s].dataset.tone = ''; }
       }
-      this.pickFrame(t); this.trailFrame(t); this.soonFrame();
+      this.pickFrame(t); this.trailFrame(t); this.soonFrame(); this.figure();
       if (!this.moving) return;
-      let far = 0;
-      for (const h of this.dots) for (const k in h.to) { const d = h.to[k] - h[k]; h[k] += d * 0.2; far = Math.max(far, Math.abs(d) * (k === 'on' ? 40 : 1)); }
+      let far = 0; const glide = t < this.slow ? 0.075 : 0.2;
+      for (const h of this.dots) for (const k in h.to) { const d = h.to[k] - h[k]; h[k] += d * glide; far = Math.max(far, Math.abs(d) * (k === 'on' ? 40 : 1)); }
       if (far < 0.3) { this.dots.forEach((h) => Object.assign(h, h.to)); this.moving = false; }
       this.dots.forEach((h, i) => {
         const g = this.el.dots[i], bar = this.path(`M${h.x},${h.y} L${h.x},${h.y + h.bar - 0.01}`);
@@ -322,13 +333,27 @@
       });
     }
 
+    // Every chord has a silhouette of its own: one glowing outline round its dots.
+    // It moves with them, so a change is one figure turning into another. Halfway
+    // through the thinking time it comes back alone, as half a hint.
+    figure() {
+      const { chord, ask, blank, plain, like } = this.view, hint = !!chord && !plain && (blank === 'half' || (!!ask && !blank && ask() > 0 && ask() < 0.5)), el = this.el.figure;
+      const dots = hint ? Object.values(this.spots(chord)).map((p) => ({ x: p.x, y: p.y, bar: p.barre ? p.top - p.y : 0, on: 1 })) : this.dots.filter((h) => h.on > 0.03);
+      const want = hint ? 0.55 : dots.length ? 0.3 * Math.min(1, dots.reduce((n, h) => n + h.on, 0) / dots.length) * (like && this.round(performance.now()) < 0.4 ? 0 : 1) : 0;
+      this.glow += (want - this.glow) * (hint ? 0.05 : 0.25); if (this.glow < 0.01 && !want) this.glow = 0;
+      el.style.opacity = f1(this.glow * 100) / 100; el.classList.toggle('hint', hint);
+      if (dots.length) { const d = this.path(outline(dots.flatMap((h) => (h.bar ? [{ x: h.x, y: h.y }, { x: h.x, y: h.y + h.bar }] : [h])))); if (d !== this.drawn) { this.drawn = d; el.setAttribute('d', d); el.setAttribute('stroke-width', f1(this.r * 3.3)); } }
+      const side = hint ? 1 : 0;                           // the question mark steps aside for it
+      if (this.aside !== side) { this.aside = side; const x = side ? (this.fret(4) + this.fret(5)) / 2 : (this.nut + this.end) / 2; this.el.wonder.style.transform = `translate(${this.X(x)}px,${f1(this.cy)}px) scale(${side ? 0.62 : 1})`; }
+    }
+
     // pick: null, 'pluck' (one string, over the sound hole), 'strum' (keeps
     // showing the stroke) or { at: 0..1 across the strings, on: touching them }
     pickFrame(t) {
       const { pluck, ask, talk, plain } = this.view, pick = talk === true || this.view.count ? null : this.view.pick, chord = plain ? OPEN : this.view.chord, { pick: el, spot, wonder, waves } = this.el, x = this.pickX, size = Math.max(0.8, this.h / 74);
       spot.style.opacity = 0;
       const left = ask ? ask() : 0;                        // thinking time drains away round the question mark
-      wonder.style.opacity = left > 0 ? 1 : 0; if (left > 0) wonder.children[1].setAttribute('stroke-dasharray', `${left} 1`);
+      wonder.style.opacity = left > 0 || this.view.blank ? 1 : 0; wonder.children[1].setAttribute('stroke-dasharray', `${left > 0 ? left : 0} 1`);
       waves.forEach((w, i) => {                            // sound coming out of the hole: listen, don't play yet
         const p = this.still ? i / 3 : (t / 1500 + i / 3) % 1; w.style.opacity = talk ? f1((1 - p) * 9) / 10 : 0;
         if (talk) { w.setAttribute('rx', f1(this.hole.rx * (0.3 + p * 0.95))); w.setAttribute('ry', f1(this.hole.ry * (0.3 + p * 0.95))); }
@@ -361,8 +386,15 @@
     }
   }
 
-  // A small still picture of a shape, facing the same way as the big one.
-  function mini(chord, lefty) {
+  // A closed line round a set of points that never crosses itself.
+  function outline(points) {
+    const cx = points.reduce((n, p) => n + p.x, 0) / points.length, cy = points.reduce((n, p) => n + p.y, 0) / points.length, a = (p) => Math.atan2(p.y - cy, p.x - cx);
+    return [...points].sort((p, q) => a(p) - a(q)).map((p, i) => `${i ? 'L' : 'M'}${f1(p.x)},${f1(p.y)}`).join(' ') + (points.length > 1 ? 'Z' : `L${f1(points[0].x)},${f1(points[0].y - 0.1)}`);
+  }
+
+  // A small still picture of a shape, facing the same way as the big one. With a
+  // capo, its bar is drawn where the nut would be.
+  function mini(chord, lefty, capo = 0) {
     const W = 132, H = 88, press = chord.frets.filter((f) => f !== 'x' && f > 0), base = Math.max(...press) > 4 ? Math.min(...press) : 1;
     const X = (x) => (lefty ? W - x : x), x0 = 20, fw = 26, y = (s) => 76 - s * 13;
     let o = `<rect x="${lefty ? W - x0 - fw * 4 : x0}" y="5" width="${fw * 4}" height="77" fill="#4a2a1d"/>`;
@@ -372,10 +404,14 @@
       o += `<path d="M${X(x0)},${y(s)}H${X(W)}" stroke="${s < 4 ? '#e39a5f' : '#eef1f3'}" stroke-width="${WIDTH[s] * 0.55}" opacity="${off ? 0.25 : 1}"/>`;
       if (off) o += `<path d="M${X(8) - 4},${y(s) - 4}l8,8m0,-8l-8,8" stroke="currentColor" stroke-width="2"/>`;
     }
+    if (capo) o += `<path d="M${X(x0)},4V83" stroke="#14181d" stroke-width="12" stroke-linecap="round"/><path d="M${X(x0)},4V83" stroke="#7d8a97" stroke-width="3.500" stroke-linecap="round"/>`;
+    o += `<path class="figure" stroke-width="22" d="${outline(C.placements(chord).flatMap((p) => { const x = X(x0 + (p.fret - base + 0.58) * fw); return p.barre ? [{ x, y: y(chord.barre.from) }, { x, y: y(chord.barre.to) }] : [{ x, y: y(p.strings[0]) }]; }))}"/>`;
+    o += '<g class="spots">';
     for (const p of C.placements(chord)) {
       const x = X(x0 + (p.fret - base + 0.58) * fw), lo = p.barre ? chord.barre.from : p.strings[0], hi = p.barre ? chord.barre.to : lo;
       o += `<path d="M${x},${y(lo)}V${y(hi) - 0.01}" stroke="${COLORS[p.finger]}" stroke-width="13" stroke-linecap="round"/><text x="${x}" y="${(y(lo) + y(hi)) / 2}">${p.finger}</text>`;
     }
+    o += '</g>';
     if (base > 1) o += `<text x="${X(10)}" y="12" style="fill:currentColor">${base}</text>`;
     return `<svg class="mini" viewBox="0 0 ${W} ${H}" role="img" aria-label="${chord.name} finger picture">${o}</svg>`;
   }

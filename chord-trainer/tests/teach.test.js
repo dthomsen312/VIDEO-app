@@ -60,3 +60,12 @@ test('only shapes you have not met are taught first', () => {
   const t = new T.SongCoach(song('Zombie'), { known: (id) => id !== 'D' });
   assert.equal(t.step.kind, 'shapes'); assert.deepEqual(t.unmet, ['D']);
 });
+
+test('from memory the outline goes last: pictures, then outlines, then nothing until a miss', () => {
+  const t = new T.SongCoach(song('Zombie'), { known: all }), bars = [0, 1, 2, 3], at = (hide) => { t.i = t.steps.findIndex((s) => s.hide === hide); t.enter(); };
+  t.i = t.steps.findIndex((s) => s.kind === 'time' && !s.hide); t.enter(); assert.deepEqual(bars.map((b) => t.hinted(b)), [false, false, false, false]);
+  at('some'); assert.deepEqual(bars.map((b) => t.hinted(b)), [false, true, false, true]);
+  at('all'); assert.deepEqual(bars.map((b) => t.hinted(b)), [false, false, false, false]);
+  assert.equal(t.round(), 'again'); assert.deepEqual(bars.map((b) => t.hinted(b)), [true, true, true, true]);
+  t.chordHeard(2, 0); assert.equal(t.hinted(2), false); assert.equal(t.pictured(2), true);
+});

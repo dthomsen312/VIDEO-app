@@ -330,7 +330,8 @@
         this.reset();
         const thin = recent.filter((v) => v > 0.25).length < 2, far = !thin && !r.ok && this.capo ? this.capo.judge(this.goal.chord, (fret) => as(fret).ok) : '';
         if (far === 'yes') return { type: 'verdict', ...as(this.capo.at), cents: h.cents, chroma: heard, capo: true };
-        if (far === 'maybe') r = { ...r, hint: { kind: 'capo' } };
+        const slid = far === 'no' ? this.capo.slipped(this.goal.chord, (fret) => as(fret).ok) : null;
+        if (far === 'maybe' || slid) r = { ...r, hint: { kind: 'capo', at: slid } };
         return { type: 'verdict', ...r, hint: thin ? { kind: 'single' } : r.hint, cents: h.cents, chroma: recent };
       }
       return { type: 'level', level };
@@ -346,9 +347,15 @@
     get other() { return this.on ? 0 : this.fret; }
     set(on) { this.on = on && !!this.fret; this.sure = 3; this.doubt = 0; }
     // Would another shape from this song, played the other way round, sound the same?
-    twin(want, shift) {
+    twin(want, shift, shapes = this.shapes) {
       const set = (c, by) => new Set(C.pitchClasses(c).map((p) => (p + by + 12) % 12)), mine = set(want, shift);
-      return this.shapes.some((c) => { if (c.id === want.id) return false; const its = set(c, 0), [few, many] = its.size < mine.size ? [its, mine] : [mine, its]; return [...few].every((p) => many.has(p)); });
+      return shapes.some((c) => { if (c.id === want.id) return false; const its = set(c, 0), [few, many] = its.size < mine.size ? [its, mine] : [mine, its]; return [...few].every((p) => many.has(p)); });
+    }
+    // The right shape with the capo on the wrong fret? Answers that fret, or null.
+    slipped(want, fits) {
+      if (!this.at) return null;
+      for (const f of [1, 2, 3, 4, 5, 6, 7]) if (f !== this.at && fits(f) && !this.twin(want, f - this.at, Object.values(C.CHORDS))) return f;
+      return null;
     }
     // fits(fret): is this the wanted shape with a capo there? Answers 'yes', 'no', or
     // 'maybe' when it would be right the other way round. `changed` is set when it
