@@ -11,7 +11,8 @@ turned as one likes, and houses of one's own from walls, doors, windows, stairs 
    wheel; the building itself as a pale model before you; the mouse wheel turns it; builders raise it piece by piece; move it, take it down.
 2. **The bank** (`edits219`), **signs** (`edits220`), **worn paths** (`edits222`).
 3. **An own town holds what its ruler sets down** (a new Town Square lays out no streets and homes of its own; notice board, trading
-   post, coach house and bank are buildings one sets down). Whether villagers add homes of their own: asked, not answered yet.
+   post, coach house and bank are buildings one sets down). Villagers put up homes of their own there
+   too (the owner, 31 December); where they may: being asked.
 4. **Pieces**: house parts, things for inside, gardens and streets, defences.
 
 ## Decisions (mine unless marked)
