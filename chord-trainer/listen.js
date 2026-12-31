@@ -258,7 +258,7 @@
       this.sr = sr; this.strictness = strictness;
       this.size = sr > 64000 ? 32768 : sr > 30000 ? 16384 : 8192;   // about a third of a second
       this.window = (this.size / sr) * 1000;
-      this.capos = [0];                                                   // frets a capo may be on, likeliest first
+      this.capo = null;                                                   // in a song with one: decides whether it is on
       this.quiet = []; this.goal = null; this.deafUntil = 0; this.mask = 0; this.reset();
     }
     reset() { this.onset = null; this.later = null; this.frames = []; this.peak = 0; }
@@ -322,16 +322,56 @@
         return { type: 'level', level };
       }
       this.frames.push(h.chroma);
-      const heard = average(this.frames.slice(-3)), tries = this.capos.map((capo) => { const chroma = capo ? uncapo(heard, capo) : heard; return { capo, chroma, ...check(chroma, this.goal.chord, this.strictness) }; }), r = tries.find((q) => q.ok) || tries[0], recent = r.chroma;
-      if (r.ok && this.frames.length > 2) { this.reset(); return { type: 'verdict', ...r, cents: h.cents, chroma: recent }; }
+      const heard = average(this.frames.slice(-3)), as = (fret) => { const chroma = fret ? uncapo(heard, fret) : heard; return { chroma, ...check(chroma, this.goal.chord, this.strictness) }; };
+      let r = as(this.capo ? this.capo.at : 0); const recent = r.chroma;
+      if (r.ok && this.frames.length > 2) { if (this.capo) this.capo.judge(this.goal.chord, () => true); this.reset(); return { type: 'verdict', ...r, cents: h.cents, chroma: recent }; }
       if (since > this.window + 420) {
         if (this.later) { this.onset = this.later; this.later = null; this.frames = []; return { type: 'level', level }; }
         this.reset();
-        const thin = recent.filter((v) => v > 0.25).length < 2;
+        const thin = recent.filter((v) => v > 0.25).length < 2, far = !thin && !r.ok && this.capo ? this.capo.judge(this.goal.chord, (fret) => as(fret).ok) : '';
+        if (far === 'yes') return { type: 'verdict', ...as(this.capo.at), cents: h.cents, chroma: heard, capo: true };
+        if (far === 'maybe') r = { ...r, hint: { kind: 'capo' } };
         return { type: 'verdict', ...r, hint: thin ? { kind: 'single' } : r.hint, cents: h.cents, chroma: recent };
       }
       return { type: 'level', level };
     }
+  }
+
+  // Is the capo on? It starts out believing the song and changes its mind only on
+  // good evidence. That matters because with a capo on fret 2 a C sounds just like a
+  // D without one: a neighbouring shape must never pass for the right one.
+  class Capo {
+    constructor(fret, shapes) { this.fret = fret || 0; this.shapes = shapes; this.on = !!fret; this.sure = this.doubt = 0; }
+    get at() { return this.on ? this.fret : 0; }
+    get other() { return this.on ? 0 : this.fret; }
+    set(on) { this.on = on && !!this.fret; this.sure = 3; this.doubt = 0; }
+    // Would another shape from this song, played the other way round, sound the same?
+    twin(want, shift) {
+      const set = (c, by) => new Set(C.pitchClasses(c).map((p) => (p + by + 12) % 12)), mine = set(want, shift);
+      return this.shapes.some((c) => { if (c.id === want.id) return false; const its = set(c, 0), [few, many] = its.size < mine.size ? [its, mine] : [mine, its]; return [...few].every((p) => many.has(p)); });
+    }
+    // fits(fret): is this the wanted shape with a capo there? Answers 'yes', 'no', or
+    // 'maybe' when it would be right the other way round. `changed` is set when it
+    // has just changed its mind.
+    judge(want, fits) {
+      this.changed = false;
+      if (fits(this.at)) { if (!this.twin(want, this.at - this.other)) this.sure = Math.min(3, this.sure + 1); this.doubt = 0; return 'yes'; }
+      if (!this.fret || !fits(this.other)) return 'no';
+      const twin = this.twin(want, this.other - this.at);
+      if (twin && this.sure) return 'no';                                  // far likelier the neighbouring shape
+      this.doubt += twin ? 1 : 2;
+      if (this.doubt < (this.sure ? 4 : twin ? 3 : 2)) return 'maybe';
+      this.on = !this.on; this.sure = twin ? 0 : 1; this.doubt = 0; this.changed = true; return 'yes';
+    }
+  }
+
+  // How much of a sound sits on a chord's own notes, 0 to 1. A strum, 200 ms
+  // in, scores 0.52 and up; 97 in 100 sounds of talking score under 0.5. Tells a
+  // strum from a voice. It doesn't judge whether the chord is right.
+  function share(chroma, chord) {
+    const own = new Set(chord.frets.map((f, s) => (f === 'x' ? -1 : (C.OPEN_MIDI[s] + f) % 12))); let on = 0, all = 0;
+    chroma.forEach((v, i) => { all += v; if (own.has(i)) on += v; });
+    return all ? on / all : 0;
   }
 
   // Hears each strum as it happens, whatever the chord, so a strumming pattern can
@@ -365,7 +405,7 @@
   }
   const LIMIT = { least: 0.14, times: 3, wide: 0.33, loud: 0.05, squash: 150 }   // tuned on real strumming;
 
-  const api = { Strokes, LIMIT, uncapo, check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
+  const api = { Strokes, Capo, share, LIMIT, uncapo, check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
   root.Listen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

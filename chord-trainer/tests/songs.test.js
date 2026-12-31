@@ -49,3 +49,24 @@ test('a song can be asked for by title, artist and year, or in one spoken line',
 test('a chord that starts halfway through a bar always has a downstroke to land on', () => {
   for (const s of Songs.SONGS) if (s.beats === 4 && s.sections.some((p) => p.bars.some((b) => b.split(' ').length === 2))) assert.equal(s.strum[4], 'D', s.title);
 });
+
+test('short loops go round until they feel like a song', () => {
+  for (const s of Songs.SONGS) {
+    const long = Songs.longer(s, 36), n = Songs.flat(s).length, bars = Songs.flat(long).length, secs = (bars * s.beats * 60) / s.bpm;
+    assert.ok(bars % n === 0 && secs > 28 && bars <= 40, `${s.title}: ${bars} bars, ${secs.toFixed(0)} s`);
+  }
+});
+
+test('finding a song you have minds the artist, the year and other alphabets', () => {
+  const s = (title, artist, year) => ({ title, artist, year }), all = [s('夜に駆ける', 'YOASOBI', 2019), ...Songs.SONGS], find = (...a) => { const k = Songs.known(Songs.request(...a), all); return k && `${k.title}/${k.artist}`; };
+  assert.equal(find('Perfect', 'Simple Plan', '2002'), null); assert.equal(find('Perfect', 'Ed Sheeran', '2017'), 'Perfect/Ed Sheeran'); assert.equal(find('perfect'), 'Perfect/Ed Sheeran'); assert.equal(find('Zombie', '', '2009'), null);
+  assert.equal(find('さくら', '森山直太朗'), null); assert.equal(find('夜に駆ける'), '夜に駆ける/YOASOBI');
+  for (const said of ['Take Me Home, Country Roads by John Denver', 'Take Me Home, Country Roads', 'Take Me Home, Country Roads 1971']) assert.match(find(said) || said, /\/John Denver$/);
+  const slugs = [s('さくら', '森山直太朗'), s('夜に駆ける', '森山'), s('Песня', 'Группа'), s('Halo', 'Beyoncé'), s('Halo', 'Beyonce')].map(Songs.slug); assert.equal(new Set(slugs).size, 4); assert.equal(slugs[3], 'halo-beyonce'); slugs.forEach((x) => assert.match(x, /^[a-z0-9-]+$/));
+  const r = (...a) => { const { title, artist, year } = Songs.request(...a); return [title, artist, year]; };
+  assert.deepEqual(r('Disco 2000', 'Pulp', '1995'), ['Disco 2000', 'Pulp', 1995]); assert.deepEqual(r('Disco 2000', 'Pulp'), ['Disco 2000', 'Pulp', null]); assert.deepEqual(r('Stand by Me by Ben E. King'), ['Stand by Me', 'Ben E. King', null]); assert.deepEqual(r('Stand by Me, Ben E. King'), ['Stand by Me', 'Ben E. King', null]);
+});
+
+test('a broken link in an answer is dropped', () => {
+  const { song } = Songs.clean({ title: 'X', artist: 'Y', sections: [{ name: 'V', bars: ['G'] }], sources: ['https://%%%/x', 'https://exa[mple.com/', 'https://a.b/c'] }); assert.deepEqual(song.sources, ['https://a.b/c']);
+});

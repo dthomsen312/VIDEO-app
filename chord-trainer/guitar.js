@@ -14,7 +14,7 @@
       // from: the shape being left, so the change can be shown (like: which kind of
       // family likeness to show instead). ask: a function giving the thinking time
       // left, 0 to 1. talk: the app is making the sound. count: a number to count in.
-      this.view = { chord: null, fingers: null, picture: true, pluck: null, from: null, like: null, pick: null, plain: false, ask: null, talk: false, count: null, lift: false, every: 2900 };
+      this.view = { chord: null, fingers: null, picture: true, pluck: null, from: null, like: null, pick: null, plain: false, ask: null, talk: false, count: null, lift: false, every: 2900, soon: null };
       this.since = 0; this.trips = []; this.capo = this.up = 0;
       this.dots = [1, 2, 3, 4].map((f) => ({ f, x: 0, y: 0, on: 0, bar: 0 }));
       this.ring = [0, 0, 0, 0, 0, 0];
@@ -38,7 +38,7 @@
     // Sizes for this width: a phone gives more of the picture to the neck.
     layout() {
       const W = (this.W = this.svg.clientWidth || 700), wide = Math.max(0, Math.min(1, (W - 390) / 610)), mix = (phone, desk) => phone + (desk - phone) * wide;
-      const H = (this.H = Math.round(Math.max(290, Math.min(500, W * 0.42, (root.innerHeight || 900) * 0.56))));
+      const tall = root.innerHeight || 900, H = (this.H = Math.round(tall < 520 && W > tall ? Math.max(200, tall * 0.6) : Math.max(290, Math.min(500, W * 0.42, tall * 0.56))));   // a phone on its side has little height to give
       this.h = mix(H * 0.25, H * 0.212); this.cy = H * mix(0.43, 0.425);
       this.nut = W * mix(0.118, 0.078); this.end = W * mix(0.6, 0.5); this.joint = W * mix(0.64, 0.545); this.board = W * mix(0.735, 0.69);
       const rx = mix(0.215, 0.148) * W;
@@ -65,6 +65,7 @@
         <g class="order"></g>
         <g class="fix"></g>
         <g class="trail"></g>
+        <g class="soon"></g>
         <g class="dots">${[1, 2, 3, 4].map((f) => `<g data-f="${f}"><path class="ringed"/><path class="dot" stroke="${COLORS[f]}"/><text>${f}</text></g>`).join('')}</g>
         <g class="fix"></g>
         ${this.clamp()}
@@ -72,10 +73,11 @@
         <g class="wonder"><circle class="plate" r="${f1(this.h * 0.62)}"/><circle class="sand" r="${f1(this.h * 0.62)}" pathLength="1" transform="rotate(-90)"/><text font-size="${f1(this.h * 0.95)}">?</text></g>
         <ellipse class="spot"/>
         <text class="count" x="${X(Math.min(this.hole.x, W * 0.86))}" y="${f1(this.cy)}" font-size="${f1(this.h * 1.5)}"></text>
+        <g class="prize" transform="translate(${X(Math.min(this.hole.x, W * 0.86))},${f1(this.hole.y)}) scale(${f1(this.hole.ry / 11)})"><path d="M0,-9.500 2.900,-3.300 9.700,-2.500 4.700,2.200 6,8.900 0,5.600 -6,8.900 -4.700,2.200 -9.700,-2.500 -2.900,-3.300Z"/></g>
         <g class="pick"><path d="M0,-15 C10,-15 17,-11 15,-4 C12,6 5,15 0,18 C-5,15 -12,6 -15,-4 C-17,-11 -10,-15 0,-15 Z"/></g>`;
       const q = (c) => this.svg.querySelector(c), all = (c) => [...this.svg.querySelectorAll(c)];
-      this.el = { strings: all('.strings g'), names: all('.names g'), trail: q('.trail'), stay: q('.stay'), shape: q('.dots'), waves: all('.waves ellipse'), wonder: q('.wonder'), count: q('.count'), dots: all('.dots g'), pick: q('.pick'), spot: q('.spot'), order: q('.order'), fix: all('.fix') };
-      this.lit = []; this.orderKey = this.trailKey = null;
+      this.el = { strings: all('.strings g'), names: all('.names g'), trail: q('.trail'), soon: q('.soon'), stay: q('.stay'), shape: q('.dots'), waves: all('.waves ellipse'), wonder: q('.wonder'), count: q('.count'), dots: all('.dots g'), pick: q('.pick'), spot: q('.spot'), order: q('.order'), fix: all('.fix') };
+      this.lit = []; this.orderKey = this.trailKey = this.soonKey = null;
       this.el.wonder.setAttribute('transform', `translate(${X((this.nut + this.end) / 2)},${f1(this.cy)})`);
       this.el.waves.forEach((e) => { e.setAttribute('cx', X(this.hole.x)); e.setAttribute('cy', f1(this.hole.y)); });
       this.el.strings.forEach((_, s) => this.string(s, 0));
@@ -145,6 +147,12 @@
       if (this.capo === fret && this.up === up) return;
       this.capo = fret; this.up = up; this.build();
     }
+    // The capo lifts off the neck, so take yours off too.
+    capoOff(fret) {
+      const was = [this.capo, this.up]; this.capo = this.up = fret; const html = this.clamp(); [this.capo, this.up] = was;
+      this.svg.querySelectorAll('.leaving').forEach((g) => g.remove()); this.svg.insertAdjacentHTML('beforeend', html); const g = this.svg.lastElementChild; g.classList.add('leaving'); setTimeout(() => g.remove(), 3400);
+    }
+    capoAsk() { const g = this.svg.querySelector('.capo'); if (g) { g.classList.remove('ask'); void g.getBoundingClientRect(); g.classList.add('ask'); } }
 
     // How every dot gets from one shape to the next. A change follows the
     // fingers. A likeness between shapes follows the strings, because two shapes
@@ -194,6 +202,23 @@
       this.el.trail.innerHTML = o; this.el.stay.innerHTML = stay;
       const go = this.el.trail.querySelectorAll('.go'), box = this.el.trail.querySelector('.team');
       this.trips = trips.map((t, i) => ({ ...t, el: go[i], bar })); this.team = box && { el: box, team };
+    }
+
+    // In time with music there is no room to act out a change. Instead a ring for
+    // each finger that has to move closes in on its next place and lands on the
+    // beat. soon: { chord, left }, where left runs from 1 to 0.
+    soonFrame() {
+      const { soon, chord } = this.view, key = soon && chord ? `${chord.id}>${soon.chord.id}` : '', R = this.r;
+      if (key !== this.soonKey) {
+        this.soonKey = key; const stay = key ? C.anchors(chord, soon.chord) : [];
+        this.rings = key ? Object.entries(this.spots(soon.chord)).filter(([f]) => !stay.includes(+f)) : [];
+        this.el.soon.innerHTML = this.rings.map(([f]) => `<rect stroke="${COLORS[f]}"/>`).join('');
+      }
+      this.rings.forEach(([, p], i) => {
+        const r = R * (1.12 + (this.still ? 0 : soon.left * 1.5)), g = this.el.soon.children[i], tall = Math.abs(p.top - p.y);
+        g.setAttribute('x', f1(this.X(p.x) - r)); g.setAttribute('y', f1(Math.min(p.y, p.top) - r)); g.setAttribute('width', f1(r * 2)); g.setAttribute('height', f1(tall + r * 2)); g.setAttribute('rx', f1(r));
+        g.style.opacity = f1(Math.min(1, 0.35 + (1 - soon.left)) * 10) / 10;
+      });
     }
 
     // One round of showing a change: hold, travel, land, then the strum.
@@ -283,7 +308,7 @@
         this.el.strings[s].style.setProperty('--ring', f1(this.ring[s] * 10) / 10);
         if (this.ring[s] <= 0.01) { this.ring[s] = 0; this.string(s, 0); this.el.strings[s].style.setProperty('--ring', 0); this.el.strings[s].dataset.tone = ''; }
       }
-      this.pickFrame(t); this.trailFrame(t);
+      this.pickFrame(t); this.trailFrame(t); this.soonFrame();
       if (!this.moving) return;
       let far = 0;
       for (const h of this.dots) for (const k in h.to) { const d = h.to[k] - h[k]; h[k] += d * 0.2; far = Math.max(far, Math.abs(d) * (k === 'on' ? 40 : 1)); }

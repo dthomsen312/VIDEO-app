@@ -14,7 +14,7 @@ here, model = pathlib.Path(__file__).resolve().parent.parent, pathlib.Path(sys.a
 names = json.loads(subprocess.check_output(
     ["node", "-e", "const C=require('./chords.js').CHORDS;console.log(JSON.stringify(Object.fromEntries(Object.values(C).map(c=>[c.id,c.say]))))"], cwd=here))
 phrases = {"_next": "Next,", "_played": "You just played:", "_which": "Which chord is this?", "_pattern": "Your pattern was:",
-           "_down": "down", "_up": "up", "_turn": "Your turn.", "_loop": "Here is the loop.", "_strum": "Here is the strum.",
+           "_down": "Strum down.", "_up": "Strum up.", "_turn": "Your turn.", "_loop": "Here is the loop.", "_strum": "Here is the strum.",
            "_faster": "A little faster.", "_slower": "A little slower.", "_memory": "Now from memory.", "_whole": "Now the whole song.",
            "_listening": "I'm listening. Play the song."}
 

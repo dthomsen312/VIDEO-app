@@ -17,3 +17,7 @@ This app is for someone who learns through pictures and patterns, not text.
   be visible without scrolling, and the guitar must not move when they change.
 - Say where chords came from: looked up, checked against a record, or worked out by
   listening. Never claim to have heard a strum pattern in a record.
+- Green only for something the microphone heard and judged right. A strum heard
+  without a right chord fills in with a neutral colour.
+- Check any layout change at 1200x900, 390x844, 360x740 and 844x390 (a phone on its
+  side), in every step of a few songs.

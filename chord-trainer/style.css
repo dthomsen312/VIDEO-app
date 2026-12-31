@@ -30,6 +30,10 @@ button:disabled { opacity: .55; cursor: default; }
 .big.wide { font-size: clamp(34px, 6vw, 60px); }
 .ask h2 { font-size: clamp(22px, 3.4vw, 34px); text-wrap: balance; }
 .ask p { color: var(--soft); margin-block-start: 6px; max-width: 60ch; }
+#stage.song .ask { grid-template-columns: 218px minmax(0, 1fr) auto; height: 116px; min-height: 0; }
+#stage.song .big { height: 1.1em; display: grid; align-items: center; white-space: nowrap; }
+#stage.song .big:not(.wide) { font-size: clamp(54px, 9vw, 96px); }
+#stage.song .big.wide { height: auto; }
 .next { width: 132px; color: var(--soft); font-size: 14px; font-weight: 600; }
 .mini { display: block; width: 100%; height: auto; }
 .mini text { font: 800 11px Figtree, sans-serif; text-anchor: middle; dominant-baseline: central; fill: var(--dark); }
@@ -61,10 +65,10 @@ button:disabled { opacity: .55; cursor: default; }
 .trail .rail { opacity: .6; }
 .trail .left { opacity: .3; }
 .trail .team { stroke: var(--ink); opacity: .45; stroke-linejoin: round; }
-.trail text, .capo text { font: 800 18px Figtree, sans-serif; text-anchor: middle; dominant-baseline: central; fill: var(--dark); }
-.capo path { stroke: #14181d; stroke-linecap: round; fill: none; }
-.capo .rub { stroke: #56616d; }
-.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-width: 4; paint-order: stroke; }
+.trail text, g.capo text { font: 800 18px Figtree, sans-serif; text-anchor: middle; dominant-baseline: central; fill: var(--dark); }
+g.capo path { stroke: #14181d; stroke-linecap: round; fill: none; }
+g.capo .rub { stroke: #56616d; }
+g.capo text { font-size: 15px; fill: #fff; stroke: rgba(20, 8, 4, .7); stroke-width: 4; paint-order: stroke; }
 .trail .tap { fill: none; stroke-width: 5; }
 .stay circle { fill: none; stroke: var(--ink); stroke-width: 4; animation: throb2 1.1s ease-in-out infinite alternate; }
 @keyframes throb2 { from { stroke-width: 2.5; opacity: .75; } to { stroke-width: 6; opacity: 1; } }
@@ -76,6 +80,32 @@ button:disabled { opacity: .55; cursor: default; }
 .count { stroke: var(--dark); stroke-width: 10; paint-order: stroke; }
 .pick.up path { fill: var(--honey); }
 #lap.rest .wood, #lap.rest svg { filter: brightness(.42) saturate(.7); }
+/* whose turn: gold and dimmed while the app plays, bright when it's yours */
+#lap[data-turn=app] .wood { filter: brightness(.55) saturate(.8); }
+#lap::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 0 solid var(--honey); }
+#lap[data-turn=app]::after { border-width: 6px; }
+#whose { position: absolute; left: 14px; bottom: 14px; width: 58px; height: 58px; border-radius: 50%; display: none; place-items: center; }
+#whose .i { width: 36px; height: 36px; display: none; }
+#lap[data-turn=app] #whose, #lap[data-turn=you] #whose { display: grid; }
+#lap[data-turn=app] #whose { background: var(--honey); color: var(--dark); }
+#lap[data-turn=you] #whose { background: var(--ink); color: var(--dark); box-shadow: 0 0 0 calc(3px + var(--loud, 0) * 16px) rgba(164, 243, 205, .55); }
+#lap[data-turn=app] .app, #lap[data-turn=you] .you { display: block; }
+#lap:has(.count:not(:empty)) .you { animation: throb .5s ease-in-out infinite alternate; }
+.lefty #whose { left: auto; right: 14px; }
+#path { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 3px; padding: 5px 10px 5px; background: rgba(20, 8, 4, .62); }
+#path i { flex: 1; height: 9px; border-radius: 4px; background: var(--line); }
+#path .done { background: var(--good); }
+#path .now { background: var(--ink); animation: throb .8s ease-in-out infinite alternate; }
+#path svg { width: 22px; height: 22px; color: var(--line); background: none; }
+#path svg.now { color: var(--honey); background: none; }
+.soon rect { fill: rgba(36, 16, 10, .35); stroke-width: 5; }
+.prize { opacity: 0; } .prize path { fill: var(--honey); stroke: var(--dark); stroke-width: .8; stroke-linejoin: round; }
+.won .prize { opacity: 1; } .won .prize path { animation: prize 1s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes prize { from { transform: scale(0) rotate(-120deg); } }
+#guitar.missed .ringed { stroke: var(--bad); animation: missed .5s ease-in-out infinite alternate; }
+@keyframes missed { to { stroke: var(--ink); } }
+.pace { display: inline-block; width: 74px; height: 9px; border-radius: 5px; margin-inline: 8px; background: var(--line); overflow: hidden; vertical-align: 1px; }
+.pace i { display: block; height: 100%; width: var(--p); background: var(--ink); }
 #time { position: absolute; inset: 0 0 auto; height: 9px; background: rgba(0, 0, 0, .5); }
 #time.song i { background: var(--good); }
 #time i { display: block; height: 100%; background: var(--honey); transform-origin: left; }
@@ -147,7 +177,6 @@ output { min-width: 3.2em; }
 /* strumming and song chart */
 #strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; padding-block-start: 14px; }
 #strip div { display: grid; justify-items: center; gap: 2px; padding: 8px 0 6px; border-radius: 12px; background: var(--panel); font-size: 14px; font-weight: 600; }
-#strip .U svg { padding-block: 7px; }
 #strip svg { width: 28px; height: 44px; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 #strip .U svg { stroke: var(--honey); }
 #strip .miss { background: none; color: var(--soft); }
@@ -214,11 +243,20 @@ output { min-width: 3.2em; }
 .turntable .grooves, .turntable .shine, .turntable .note { transform-origin: 110px 110px; }
 .turntable.hearing .shine, .turntable.hearing .note, .turntable.thinking .shine, .turntable.thinking .note { animation: turn 2.4s linear infinite; }
 .turntable.hearing .grooves { transform: scale(calc(.94 + var(--v, 0) * .16)); }
+.turntable .crack { display: none; fill: none; stroke: var(--bad); stroke-width: 8; stroke-linejoin: round; }
+.turntable.failed .crack { display: block; }
+.turntable.failed .sofar { stroke: var(--bad); stroke-dasharray: 1 0; }
+.turntable.hearing.silent :is(.shine, .note) { animation-play-state: paused; opacity: .4; }
+.swapped { display: grid; justify-items: start; gap: 6px; }
+.swapped .old { opacity: .4; }
+.swapped .old .shapes > div { box-shadow: inset 0 0 0 3px var(--bad); }
+.swapped > .i { width: 34px; height: 34px; color: var(--honey); }
 .turntable.done .sofar { stroke: var(--good); stroke-dasharray: 1 0; }
+.turntable.done.other .sofar { stroke: var(--honey); }
 @keyframes turn { to { transform: rotate(360deg); } }
 #wave { display: block; width: 100%; height: 64px; margin-block-end: 12px; fill: #8fb0cb; }
 #wave .read { fill: var(--honey); }
-#found { display: grid; gap: 12px; margin-block-end: 14px; }
+#found { display: grid; gap: 12px; margin-block: 18px 14px; }
 #found h3 { margin: 0 0 6px; font-size: 16px; }
 .shapes, .swap { display: flex; flex-wrap: wrap; gap: 6px; }
 .shapes > div { display: flex; gap: 4px; padding: 7px 8px; border-radius: 12px; background: #153552; }
@@ -239,6 +277,9 @@ output { min-width: 3.2em; }
 #task small { font: 600 .5em Figtree, sans-serif; opacity: .75; }
 #trail { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 12px 0 0; }
 #trail button { min-width: 38px; min-height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--panel); color: var(--soft); }
+button:has(> .i) { display: inline-flex; align-items: center; gap: 8px; }
+.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.i .f { fill: currentColor; stroke: none; }
 #trail svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 #trail .f { fill: currentColor; stroke: none; }
 #trail b { font: 400 19px/1 Caprasimo, serif; }
@@ -246,30 +287,46 @@ output { min-width: 3.2em; }
 #trail .now { background: var(--ink); color: var(--dark); transform: scale(1.14); }
 #trail .part { border-radius: 19px; padding-inline: 14px; font-size: 15px; }
 #trail .title { font-weight: 800; padding-inline: 4px; }
-#loop { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 12px; align-items: center; }
+/* one row of cards, sliding, so the page never changes height */
+#loop { overflow: hidden; padding: 10px 4px 4px; margin-inline: -4px; }
 #loop[hidden] { display: none; }
-#loop:not(.lane) > div { position: relative; display: flex; gap: 5px; padding: 8px 9px 13px; border-radius: 14px; background: var(--panel); opacity: .45; overflow: hidden; }
+#loop .belt { position: relative; display: flex; gap: 8px; width: max-content; transition: transform .35s ease-out; }
+#loop:not(.lane) .belt { padding-block-end: 16px; }
+#loop .belt > div { position: relative; flex: none; display: flex; gap: 5px; padding: 8px 9px 13px; border-radius: 14px; background: var(--panel); overflow: hidden; }
+#loop:not(.lane) .belt > div:not(.in) { opacity: .4; }
+#loop .belt > .known { background: #24523f; }
+#loop .belt > .past { opacity: .4; }
+#loop .belt > .now { outline: 5px solid var(--ink); outline-offset: -5px; opacity: 1; }
+#loop .belt > .got { outline: 5px solid var(--good); outline-offset: -5px; }
+#loop .belt > .bad, #loop .belt > .again { outline: 5px solid var(--bad); outline-offset: -5px; opacity: 1; }
+#loop .belt > .again { animation: rewind .5s ease-out; }
+@keyframes rewind { from { transform: translateX(26px); } }
 #loop span { width: 96px; }
 #loop .n2 span { width: 74px; }
 #loop .n3 span, #loop .n4 span { width: 58px; font-size: 16px; }
-#loop .known { background: #24523f; }
-#loop .in { opacity: 1; }
-#loop .now { outline: 4px solid var(--ink); }
 #loop .n2.now span:not(.on), #loop .n3.now span:not(.on), #loop .n4.now span:not(.on) { opacity: .5; }
 #loop .ok { color: var(--good); }
-#loop .got { outline: 4px solid var(--good); }
-#loop .bad { outline: 4px solid var(--bad); }
 #loop .blank .mini { opacity: .06; }
-#loop.lane { flex-wrap: nowrap; overflow: hidden; padding-block: 16px 4px; }
-#loop .belt { display: flex; gap: 8px; transition: transform .35s ease-out; }
-#loop .belt > div { position: relative; flex: none; display: flex; gap: 5px; padding: 8px 9px 13px; border-radius: 14px; background: var(--panel); overflow: hidden; }
-#loop .belt > .now { outline-offset: -4px; }
-#loop .belt > .past { opacity: .35; }
-#loop .belt > .known { background: #24523f; }
-#loop i { position: absolute; inset: auto 0 0; height: 6px; background: var(--ink); transform: scaleX(0); transform-origin: left; }
-#loop em svg { width: 34px; height: 34px; fill: none; stroke: var(--soft); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-#strip .hit { background: #24523f; }
+#loop i { position: absolute; inset: auto 0 0; height: 8px; background: var(--ink); transform: scaleX(0); transform-origin: left; }
+#loop em { position: absolute; inset: auto 44px 3px; height: 10px; border: 3px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; }
+#loop em::before { content: ''; position: absolute; left: -8px; top: -7px; border: 6.5px solid transparent; border-top: 0; border-bottom: 9px solid var(--line); }
+#loop .map { display: flex; gap: 4px; padding-block: 2px 4px; }
+#loop .map b { width: 22px; height: 9px; border-radius: 3px; background: var(--line); opacity: .55; }
+#loop .map b:nth-child(4n) { margin-inline-end: 8px; }
+#loop .map .in { opacity: 1; background: var(--soft); }
+#loop .map .known { background: #3f8f6d; opacity: 1; }
+#loop .map .now { background: var(--ink); opacity: 1; transform: scaleY(1.5); }
+#loop.won .belt > div { animation: wave .55s ease-out both; }
+@keyframes wave { 45% { transform: translateY(-9px); background: var(--good); } }
+
+#strip .hit { background: #24523f; color: var(--good); }
 #strip .hit svg { stroke: var(--good); }
+#strip .heard { background: #8a5a47; color: var(--ink); }
+#strip .now.hit, #strip .now.heard { box-shadow: inset 0 0 0 5px var(--ink); }
+#strip .lines { stroke-linecap: butt; opacity: .5; }
+#strip .miss .lines { display: none; }
+#strip .now .lines { opacity: .75; }
+#strip .hit .lines, #strip .heard .lines { opacity: .3; }
 #strip.steps .now svg { animation: jog .7s ease-in-out infinite alternate; }
 #strip.steps .D.now svg { --to: 5px; }
 #strip.steps .U.now svg { --to: -5px; }
@@ -283,6 +340,7 @@ dd a { white-space: nowrap; }
 .setup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .setup p { color: var(--soft); }
 
+@media (min-width: 1000px) { #loop span { width: 122px; } #loop .n2 span { width: 92px; } #loop .n3 span, #loop .n4 span { width: 66px; } }
 @media (max-width: 640px) {
   .ask { grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; min-height: 104px; }
   .next { grid-column: 1 / -1; width: auto; display: flex; align-items: center; gap: 10px; }
@@ -300,9 +358,45 @@ dd a { white-space: nowrap; }
   #recorder { grid-template-columns: 1fr; gap: 12px; }
   .turntable { width: 150px; margin-inline: auto; }
   .shapes span { width: 74px; } .shapes .n2 span { width: 58px; }
-  #loop { gap: 5px; } #loop:not(.lane) > div, #loop .belt > div { padding: 6px 6px 11px; }
+  #loop .belt { gap: 5px; } #loop .belt > div { padding: 6px 6px 11px; }
+  #stage.song .ask { grid-template-columns: 122px minmax(0, 1fr); height: 96px; }
+  #stage.song.teaching #key, #stage.song #stripnote { display: none; }
+  #stage.song .next { display: none; }
+  #whose { width: 46px; height: 46px; left: 8px; bottom: 8px; } #whose .i { width: 28px; height: 28px; }
+  .lefty #whose { right: 8px; }
+  #found, #recorder .controls { justify-self: stretch; }
   #loop span { width: 66px; font-size: 16px; } #loop .n2 span { width: 52px; }
   .dots text, .trail text { font-size: 14px; }
   .names text { font-size: 12px; }
+}
+/* the capo: drops on, lifts off, or asks */
+#guitar.fresh g.capo { animation: capoon .7s cubic-bezier(.2, 1.4, .4, 1); }
+g.capo.leaving { animation: capooff 1.6s ease-in 2 forwards; pointer-events: none; }
+g.capo.ask { animation: capoask .45s ease-in-out 4; }
+g.capo.ask path { stroke: var(--honey); }
+@keyframes capoon { from { transform: translateY(-90px); opacity: 0; } }
+@keyframes capooff { 0%, 25% { transform: none; opacity: 1; } 100% { transform: translateY(-110px); opacity: 0; } }
+@keyframes capoask { 50% { transform: translateY(-9px); } }
+button.capo[aria-checked=true] { background: var(--ink); color: var(--dark); }
+button.capo .clamp { stroke-width: 5; transition: transform .25s, opacity .25s; }
+button.capo[aria-checked=false] .clamp { transform: translateY(-14px); opacity: 0; }
+#songlist strong .i { width: 17px; height: 17px; margin-inline-start: 8px; vertical-align: -2px; }
+/* a song that was found while you were busy */
+#ready { position: fixed; inset-block-end: 18px; inset-inline-start: 50%; transform: translateX(-50%); z-index: 5; max-width: calc(100vw - 32px); background: var(--honey); color: var(--dark); font-weight: 800; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
+#ready:not([hidden]) { display: flex; align-items: center; gap: 8px; }
+#ready span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a phone on its side: the chord's name moves onto the picture, under the neck */
+@media (max-height: 520px) and (orientation: landscape) {
+  #stage.song { display: flex; flex-direction: column; padding-block-start: 0; }
+  #stage.song > * { order: 3; }
+  #stage.song #lap { order: 1; }
+  #stage.song .ask { order: 2; height: 50px; margin-block-start: -50px; padding: 0; z-index: 1; pointer-events: none; grid-template-columns: auto auto; justify-content: start; margin-inline-start: 44px; }
+  #stage.song:has(.lefty) .ask { margin-inline: auto 60px; justify-content: end; }
+  #stage.song .big, #stage.song .big:not(.wide) { font-size: 38px; } #stage.song .big.wide { font-size: 26px; }
+  #stage.song .ask h2 { font-size: 17px; } #stage.song .ask p, #stage.song .next, #stage.song #key, #stage.song #stripnote { display: none; }
+  #whose { width: 40px; height: 40px; left: 8px; bottom: 5px; } #whose .i { width: 24px; height: 24px; } .lefty #whose { right: 8px; }
+  #strip { padding-block-start: 6px; } #strip div { padding: 3px 0 1px; gap: 0; font-size: 12px; } #strip svg { height: 30px; }
+  #loop { padding-block: 5px 2px; } #loop span, #loop .n2 span, #loop .n3 span, #loop .n4 span { width: 60px; font-size: 15px; gap: 2px; } #loop .belt > div { padding: 4px 6px 9px; }
+  .dots text { font-size: 13px; } .names text { font-size: 11px; } .fretno { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

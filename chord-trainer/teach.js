@@ -70,9 +70,11 @@
           if (parts.length > 1) q.push({ kind: 'time', bars: run, at: ci * 4, speed: SLOW, need: 1, ...label });
         });
         if (parts.length === 1) q.push({ kind: 'time', bars: loop, speed: SLOW, need: 1, ...label });
-        const climb = ladder(this.song, !part), near = climb[climb.length - 1] || 0.85;
+        const climb = ladder(this.song, !part), same = climb[climb.length - 1] || SLOW;
         for (const speed of climb) q.push({ kind: 'time', bars: loop, speed, need: 1, ...label });
-        q.push({ kind: 'time', bars: loop, speed: near, need: 1, hide: true, ...label }, { kind: 'time', bars: loop, speed: 1, need: 1, hide: true, ...label });
+        // The pictures go a few at a time and never on the same step as a jump in speed.
+        if (loop.length > 1) q.push({ kind: 'time', bars: loop, speed: same, need: 2, hide: 'some', ...label });
+        q.push({ kind: 'time', bars: loop, speed: same, need: 1, hide: 'all', ...label }, { kind: 'time', bars: loop, speed: 1, need: 1, hide: 'all', ...label });
       });
       q.push({ kind: 'whole' });
       return q.map((s, n) => ({ ...s, n, strum }));
@@ -122,8 +124,9 @@
     // One time round is over. Right chords matter most, then keeping the strum going.
     round({ listening = true } = {}) {
       const segs = [...new Set(this.list.map((s) => s.bar + '/' + s.seg))], sure = segs.filter((k) => this.sure[k]).length, got = this.list.filter((s) => this.hits[s.bar + '/' + s.slot]).length;
-      const strumOnly = this.step.strumOnly, ok = !listening || ((strumOnly || sure === segs.length || (segs.length > 3 && sure >= segs.length - 1)) && got >= this.list.length * (strumOnly ? 0.75 : 0.6));
-      this.report = { ok, sure, of: segs.length, got, all: this.list.length, wrong: segs.filter((k) => !this.sure[k]).map((k) => +k.split('/')[0]) };
+      const strumOnly = this.step.strumOnly, ok = !listening || ((strumOnly || sure === segs.length || (segs.length > 3 && sure >= segs.length - 1)) && got >= Math.min(this.list.length * (strumOnly ? 0.75 : 0.6), Math.max(1, this.list.length - 1)));
+      const lost = strumOnly ? null : this.list.find((s) => !this.sure[s.bar + '/' + s.seg]);
+      this.report = { ok, sure, of: segs.length, got, all: this.list.length, missed: ok || !lost ? null : { bar: lost.bar, seg: lost.seg, chord: lost.chord }, wrong: segs.filter((k) => !this.sure[k]).map((k) => +k.split('/')[0]) };
       this.begin(); this.tries++;
       if (ok) { this.passes++; this.misses = 0; return this.passes >= this.step.need ? this.next() : 'good'; }
       this.misses++;
@@ -136,6 +139,9 @@
     // The song in miniature that the clock plays for this step.
     get clip() { return { ...this.song, sections: [{ name: this.step.name || '', bars: this.step.bars }] }; }
     get picture() { return !this.step.hide || this.shown; }
+    // Is this bar's shape on show? From memory: every other bar first, then none.
+    // A shape comes back as soon as it has been played right.
+    pictured(bar, seg = 0) { return this.picture || !!this.sure[bar + '/' + seg] || (this.step.hide === 'some' && (bar + this.passes) % 2 === 0); }
     // How far through the song's path, from 0 to 1.
     get progress() { return this.i / (this.steps.length - 1); }
   }

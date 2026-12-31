@@ -45,7 +45,7 @@ test('one stroke at a time waits for the right chord, then for each strum', () =
 
 test('nobody gets stuck: slower, then the shapes come back, then onwards', () => {
   const t = new T.SongCoach(song('Zombie'), { known: all }); t.i = t.steps.findIndex((s) => s.hide); t.enter();
-  const from = t.speed; assert.equal(t.picture, false);
+  const from = t.speed; assert.equal(t.picture, false); assert.equal(t.step.hide, 'some'); assert.deepEqual([0, 1, 2, 3].map((b) => t.pictured(b)), [true, false, true, false]);
   assert.equal(t.round(), 'again'); assert.equal(t.round(), 'slower'); assert.ok(t.speed < from); assert.equal(t.picture, true);
   let out; for (let i = 0; i < 9 && out !== 'step'; i++) out = t.round(); assert.equal(out, 'step');
 });

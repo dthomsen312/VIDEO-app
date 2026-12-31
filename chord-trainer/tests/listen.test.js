@@ -111,3 +111,39 @@ test('each strum of a pattern is heard once, and a ringing chord is not taken fo
   for (let i = size; i <= pad.length; i += 1200) got.push(...s.tick(pad.subarray(i - size, i), (i - size) / 48));
   assert.ok(at.every((t) => got.some((g) => Math.abs(g - t) < 80)), JSON.stringify([at, got])); assert.ok(got.length <= at.length + 1, String(got));
 });
+
+test('tells a strum from a voice by the notes in it', () => {
+  const size = 16384, share = (x, id) => L.share(L.hear(x, S.SR, size).chroma, C.CHORDS[id]), at = Math.floor(S.SR * 0.2), ids = ['Em', 'G', 'C', 'D', 'Am'];
+  for (const id of ids) for (const up of [false, true]) {                     // 200 ms after the pick lands
+    const x = new Float32Array(size); x.set(S.strum(bank, C.CHORDS[id].frets.map((f, i) => (up && i < 2 ? 'x' : f)), { lead: 0, seed: 5, snr: 26 }).subarray(0, at), size - at);
+    assert.ok(share(x, id) > 0.5, `${id} ${up ? 'up' : 'down'}: ${share(x, id).toFixed(2)}`);
+  }
+  // A voice on notes outside the chord is not a strum. (Humming one of the chord's own notes can still pass.)
+  let took = 0, n = 0;
+  for (const id of ids) {
+    const own = new Set(C.CHORDS[id].frets.map((f, i) => (f === 'x' ? -1 : (C.OPEN_MIDI[i] + f) % 12)));
+    for (let m = 45; m < 57; m++) if (!own.has(m % 12)) {
+      const x = new Float32Array(size), hz = 440 * 2 ** ((m - 69) / 12); let ph = 0;
+      for (let i = 0; i < size; i++) { ph += (2 * Math.PI * hz * (1 + 0.015 * Math.sin(i / 900))) / S.SR; for (let h = 1; h < 14; h++) x[i] += (0.1 / h) * Math.sin(ph * h); }
+      n++; if (share(x, id) > 0.5) took++;
+    }
+  }
+  assert.ok(took / n < 0.1, `${took} of ${n} voice sounds taken for a strum`);
+});
+
+test('the capo: believes the song, changes its mind on good evidence, and never takes a neighbour for the right shape', () => {
+  const shapes = ['G', 'Em', 'C', 'D'].map((id) => C.CHORDS[id]), real = (id, fret) => { const x = S.strum(bank, C.CHORDS[id].frets.map((f) => (f === 'x' ? 'x' : f + fret)), { seed: 3, lead: 0, snr: 30 }), size = 16384, { chroma } = L.hear(x.subarray(size * 0.2, size * 1.2), S.SR, size); return (want) => (at) => L.check(L.uncapo(chroma, at), C.CHORDS[want]).ok; };
+  const play = (capo, played, fret, want) => capo.judge(C.CHORDS[want], real(played, fret)(want));
+  // Capo on fret 2, and C played where D was wanted: they sound alike, so it must not pass.
+  const on = new L.Capo(2, shapes); assert.equal(play(on, 'G', 2, 'G'), 'yes'); assert.equal(play(on, 'C', 2, 'C'), 'yes');
+  for (let i = 0; i < 4; i++) assert.equal(play(on, 'C', 2, 'D'), 'no'); assert.equal(play(on, 'D', 2, 'D'), 'yes'); assert.equal(on.on, true);
+  // No capo at all: it notices on the first G and says so.
+  const off = new L.Capo(2, shapes); assert.equal(play(off, 'G', 0, 'G'), 'yes'); assert.equal(off.changed, true); assert.equal(off.at, 0);
+  for (const id of ['Em', 'C', 'D', 'G']) assert.equal(play(off, id, 0, id), 'yes');
+  assert.equal(play(off, 'D', 0, 'C'), 'no');
+  // Capo put on halfway: right shapes are refused at most once before it catches on.
+  const late = [1, 2, 3].map(() => play(off, 'G', 2, 'G')); assert.deepEqual(late, ['maybe', 'yes', 'yes']); assert.equal(off.at, 2);
+  // Starting cold on a chord with a neighbour: ask rather than accept.
+  const cold = new L.Capo(2, shapes); assert.equal(play(cold, 'D', 0, 'D'), 'maybe'); assert.equal(play(cold, 'D', 2, 'D'), 'yes');
+  const none = new L.Capo(0, shapes); assert.equal(play(none, 'G', 0, 'G'), 'yes'); assert.equal(play(none, 'C', 0, 'D'), 'no');
+});

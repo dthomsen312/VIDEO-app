@@ -23,6 +23,7 @@
     <claude-share></claude-share>
   </div>
 </header>
+<button id="ready" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500" class="f"/></svg><span></span></button>
 
 <main>
   <section id="finder" aria-label="Find a song" hidden>
@@ -34,21 +35,21 @@
     </form>
     <p id="findsay" role="status"></p>
     <div id="recorder" hidden>
-      <div class="turntable" id="turntable" aria-hidden="true"><svg viewBox="0 0 220 220"><circle class="disc" cx="110" cy="110" r="104"/><g class="grooves"><circle cx="110" cy="110" r="90"/><circle cx="110" cy="110" r="76"/><circle cx="110" cy="110" r="62"/></g><circle class="label" cx="110" cy="110" r="42"/><path class="shine" d="M110 20A90 90 0 0 1 188 65M110 200A90 90 0 0 1 32 155"/><circle class="sofar" cx="110" cy="110" r="104" pathLength="1" transform="rotate(-90 110 110)"/><path class="note" d="M100 128V92L124 86V122M100 128a8 7 0 1 1-1-6M124 122a8 7 0 1 1-1-6"/></svg></div>
+      <div class="turntable" id="turntable" aria-hidden="true"><svg viewBox="0 0 220 220"><circle class="disc" cx="110" cy="110" r="104"/><g class="grooves"><circle cx="110" cy="110" r="90"/><circle cx="110" cy="110" r="76"/><circle cx="110" cy="110" r="62"/></g><circle class="label" cx="110" cy="110" r="42"/><path class="shine" d="M110 20A90 90 0 0 1 188 65M110 200A90 90 0 0 1 32 155"/><circle class="sofar" cx="110" cy="110" r="104" pathLength="1" transform="rotate(-90 110 110)"/><path class="crack" d="M112 8L98 38 118 60 100 88M128 132L112 158 130 180 116 212"/><path class="note" d="M100 128V92L124 86V122M100 128a8 7 0 1 1-1-6M124 122a8 7 0 1 1-1-6"/></svg></div>
       <div class="hearing">
         <h2 id="recname"></h2>
         <p id="recsay" role="status"></p>
         <svg id="wave" viewBox="0 0 360 64" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <div id="found" hidden></div>
         <div class="controls">
-          <button id="recmic" class="main">Play it near me</button>
-          <button id="recfile">Open a music file</button>
+          <button id="recmic" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" class="f"/><path d="M5 11q0 7 7 7t7-7M12 18v3"/></svg><span>Play it near me</span></button>
+          <button id="recfile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V6h6l2 3h10v10z"/></svg><span>Open a music file</span></button>
           <input id="recpick" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg,.flac" hidden>
-          <button id="recstop" class="main" hidden>That's enough</button>
-          <button id="recuse" class="main" hidden>Teach me this</button>
+          <button id="recstop" class="main" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" class="f"/></svg><span>That&#39;s enough</span></button>
+          <button id="recuse" class="main" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M12 3c5 0 8.500 2 7.500 5.500C18 13.500 14.500 18.500 12 21 9.500 18.500 6 13.500 4.500 8.500 3.500 5 7 3 12 3z"/></svg><span>Teach me this</span></button>
           <button id="reckeep" hidden>Keep the first chart</button>
           <button id="recclose">Close</button>
         </div>
+        <div id="found" hidden></div>
       </div>
     </div>
   </section>
@@ -60,18 +61,20 @@
       <div class="next" id="next" hidden><span id="nextword">Next</span><div id="nextpic"></div></div>
     </div>
 
-    <div id="lap"><svg id="guitar" role="img" aria-label="Guitar seen from above, as it sits in your lap"></svg><div id="time" hidden><i></i></div></div>
+    <div id="lap"><svg id="guitar" role="img" aria-label="Guitar seen from above, as it sits in your lap"></svg><div id="time" hidden><i></i></div><div id="path" hidden></div><div id="whose" aria-hidden="true"><svg class="i app" viewBox="0 0 24 24"><path d="M5 10v4h3l5 4V6L8 10zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><svg class="i you" viewBox="0 0 24 24"><path class="f" d="M12 3c5 0 8.500 2 7.500 5.500C18 13.500 14.500 18.500 12 21 9.500 18.500 6 13.500 4.500 8.500 3.500 5 7 3 12 3z"/></svg></div></div>
 
     <div id="strip" hidden></div>
     <div id="loop" hidden></div>
     <div class="controls" id="songcontrols" hidden>
-      <button id="learn" class="main">Teach me</button>
-      <button id="playalong">Play along</button>
-      <button id="demo">Hear it</button>
-      <button id="match">Match it to the record</button>
+      <button id="learn" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M12 3c5 0 8.500 2 7.500 5.500C18 13.500 14.500 18.500 12 21 9.500 18.500 6 13.500 4.500 8.500 3.500 5 7 3 12 3z"/></svg><span>Teach me</span></button>
+      <button id="restart" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg><span>From the start</span></button>
+      <button id="playalong"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M7 4l13 8-13 8z"/></svg><span>Play along</span></button>
+      <button id="demo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v4h3l5 4V6L8 10zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><span>Hear it</span></button>
+      <button id="match"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500" class="f"/></svg><span>Match it to the record</span></button>
+      <button id="capo" class="capo" role="switch" aria-checked="true" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20M2 12h20M2 17h20"/><path d="M10 3v18" class="clamp"/></svg><span>Capo</span></button>
     </div>
     <div class="controls" id="tapecontrols" hidden>
-      <button id="tapeplay" class="main">Play with the record</button>
+      <button id="tapeplay" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500" class="f"/></svg><span>Play with the record</span></button>
       <button id="tapespeed" aria-label="Record speed">100%</button>
       <button id="earlier" aria-label="Move the bars one beat earlier">◀ beat</button>
       <button id="later" aria-label="Move the bars one beat later">beat ▶</button>
@@ -103,14 +106,16 @@
       <button id="pause" hidden>Pause</button>
     </div>
 
-    <ol id="trail" hidden aria-label="Steps in this song"></ol>
     <div class="controls" id="teachcontrols" hidden>
-      <button id="tdone">I played it</button>
-      <button id="tshow">Show me again</button>
-      <button id="tback">Back</button>
-      <button id="tskip">Skip</button>
-      <button id="tstop">Stop</button>
+      <button id="tdone"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg><span>I played it</span></button>
+      <button id="tshow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-13 20 0-10 13-20 0z"/><circle cx="12" cy="12" r="2.800" class="f"/></svg><span>Show me again</span></button>
+      <button id="tback"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span></button>
+      <button id="tskip"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span>Skip</span></button>
+      <button id="tcapo" class="capo" role="switch" aria-checked="true" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20M2 12h20M2 17h20"/><path d="M10 3v18" class="clamp"/></svg><span>Capo</span></button>
+      <button id="tstop"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" class="f"/></svg><span>Stop</span></button>
     </div>
+
+    <ol id="trail" hidden aria-label="Steps in this song"></ol>
 
     <div class="controls" id="songsettings" hidden>
       <label class="range">Speed <input id="speed" type="range" min="40" max="110" step="5" value="70"><output id="speedout">70%</output></label>

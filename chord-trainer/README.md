@@ -59,10 +59,22 @@ bigger than the body, and it meets the body sooner than on a real guitar.
 
 Learning a song adds a few more:
 
-- The strum is a row of arrows that light up in turn and turn green as you play.
-- The loop is a row of cards, one shape per bar, with a runner along the bottom.
-  In time with music the cards slide past under the guitar.
-- The way through the song is a row of small pictures you can tap.
+- A badge on the guitar says whose turn it is: a gold speaker, a gold frame and a
+  dimmed guitar while the app plays, and a pick that swells with your sound when
+  it's yours.
+- The strum is a row of arrows, each drawn across six small strings. A stroke fills
+  in when it is heard and turns green only once the bar's chord is right too.
+- The loop is one row of cards on a track that runs back to the start. In time with
+  music the cards slide past under the guitar.
+- Over the last beat before a change, a ring in each finger's colour closes in on
+  its next place and lands on the beat.
+- After a miss it holds up the shape you missed before going round again.
+- In a song with a capo it works out whether yours is on, draws the guitar to match
+  and remembers. With a capo on fret 2 a C sounds like a D without one, so it won't
+  take the neighbouring shape for the right one.
+- From memory, every other shape goes first, then all of them. Each comes back when
+  you play it right.
+- A path along the top of the guitar fills up as you go and ends in a star.
 
 ## Running and testing
 
@@ -134,7 +146,8 @@ dense mixes, songs that change speed, and anything with unusual chords.
 It can't hear a strumming pattern in a record. The strum comes from the chart or is
 a suggestion, and the page says so. In a lesson it hears that you strummed and
 when, but not whether it was down or up. In simulated playing it heard 99% of
-strums, and in real recordings about 80% of them.
+strums, and in real recordings about 80% of them. Talking near the guitar isn't
+taken for strumming, but humming one of the chord's own notes can be.
 
 ## Why it teaches this way
 

@@ -129,3 +129,12 @@ test('a chord skipped after too many misses is marked, not credited', () => {
   const { c } = make(); c.practise('C'); for (let i = 0; i < 4; i++) c.hear(false);
   assert.equal(c.k, 1); assert.deepEqual(c.skipped, [0]);
 });
+
+test('taking your time still counts as knowing the chord, and a star is never lost', () => {
+  let t = 1e6; const c = new Coach(null, { now: () => t }); c.learnShapes(['Em']);
+  for (let n = 0; n < 40 && c.step.kind !== 'back'; n++) { t += 6000; c.tick(); c.hear(true); }
+  assert.equal(c.knows('Em'), true); assert.equal(c.strength('Em'), 0); assert.equal(c.knows('G'), false);
+  c.played('G'); assert.equal(c.knows('G'), true); assert.equal(c.strength('G'), 0); c.played('G', true); assert.equal(c.strength('G'), 1); c.played('G', true); assert.equal(c.strength('G'), 1);
+  const a = { v: 1, last: 1, songs: { z: { at: 0, done: true, t: 1 } }, chords: { G: { s: 0, met: true, t: 1 } } }, b = { v: 1, last: 2, songs: { z: { at: 5, done: false, t: 2 } }, chords: { G: { s: 1, t: 2 } } };
+  for (const m of [Coach.merge(a, b), Coach.merge(b, a)]) { assert.equal(m.songs.z.done, true); assert.equal(m.songs.z.at, 5); assert.equal(m.chords.G.met, true); assert.equal(m.chords.G.s, 1); }
+});

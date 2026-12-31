@@ -16,7 +16,9 @@
     out.done = [...new Set([...(a.done || []), ...(b.done || [])])].sort((x, y) => x - y);
     for (const src of [a, b]) for (const k in src.best || {}) out.best[k] = Math.max(out.best[k] || 0, src.best[k]);
     for (const src of [a, b]) for (const k in src.chords || {}) if (C.CHORDS[k] && (!out.chords[k] || (src.chords[k].t || 0) > (out.chords[k].t || 0))) out.chords[k] = { ...src.chords[k] };
+    for (const k in out.chords) if ([a, b].some((src) => ((src.chords || {})[k] || {}).met)) out.chords[k].met = true;
     for (const src of [a, b]) for (const k in src.songs || {}) if (!out.songs[k] || (src.songs[k].t || 0) > (out.songs[k].t || 0)) out.songs[k] = { ...src.songs[k] };   // how far into each song
+    for (const k in out.songs) if ([a, b].some((src) => ((src.songs || {})[k] || {}).done)) out.songs[k].done = true;                // a star is kept for good
     out.tuned = Math.max(a.tuned || 0, b.tuned || 0);
     return out;
   }
@@ -42,6 +44,11 @@
 
     known(before) { return C.chordsUpTo(before); }
     strength(id) { return (this.p.chords[id] || {}).s || 0; }
+    // Can you play it at all? Strength is about remembering it quickly, which comes later.
+    knows(id) { const c = this.p.chords[id]; return !!c && (c.met === true || c.s > 0); }
+    // Played right in a song. From memory it counts towards strength too.
+    played(id, fromMemory = false) { if (fromMemory) this.grade(id, true); this.meet(id); }
+    meet(id) { const c = (this.p.chords[id] = this.p.chords[id] || { s: 0, due: this.now(), t: this.now() }); c.met = true; }
 
     // --- planning -------------------------------------------------------------
     plan(n) {
@@ -130,7 +137,7 @@
 
     // Just the shapes one part of a song needs.
     learnShapes(ids) {
-      this.mode = 'free'; const have = Object.keys(C.CHORDS).filter((id) => this.strength(id) > 0 && !ids.includes(id));
+      this.mode = 'free'; const have = Object.keys(C.CHORDS).filter((id) => this.knows(id) && !ids.includes(id));
       this.queue = [...ids.flatMap((id, k) => [...this.family(id, [...have, ...ids.slice(0, k)]), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 2 }]), { kind: 'back', secs: 3 }];
       this.i = 0; this.enter();
     }
@@ -262,7 +269,7 @@
       if (s.kind === 'timed' && !this.began) { if (!ok) { this.hint = hint; return 'miss'; } this.began = this.now(); }
       if (!ok) return this.miss(hint);
       const clean = !this.misses && !this.shown;
-      if (['recall', 'mix', 'review'].includes(s.kind)) this.grade(id, clean);
+      if (['recall', 'mix', 'review'].includes(s.kind)) { this.grade(id, clean); this.meet(id); }
       this.hint = null; this.misses = 0; this.shown = false; this.since = this.now();
       if (s.kind === 'timed') { this.count++; return 'good'; }
       this.k++;

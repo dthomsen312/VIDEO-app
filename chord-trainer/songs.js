@@ -81,14 +81,27 @@
   const FALLBACK = { 3: 'D-DUDU', 4: 'D-DU-UDU' };
   const chordsIn = (song) => [...new Set(song.sections.flatMap((s) => s.bars).flatMap((x) => x.split(' ')))];
   const flat = (song) => song.sections.flatMap((s, i) => s.bars.map((bar) => ({ chords: bar.split(' '), section: i })));
-  const slug = (song) => `${song.title} ${song.artist}`.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'song';
+  const plain = (x) => String(x || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');        // accents off, other alphabets kept
+  // A short name to save a song under. Letters outside a-z are folded into a number, so two songs in another alphabet stay apart.
+  function slug(song) {
+    const all = plain(`${song.title} ${song.artist}`), ascii = all.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60); let n = 0;
+    if (/[^\x00-\x7f]/.test(all.replace(/[^\p{L}\p{N}]/gu, ''))) for (const ch of all) n = (n * 31 + ch.codePointAt(0)) >>> 0;
+    return [ascii, n && n.toString(36)].filter(Boolean).join('-') || 'song';
+  }
+  // The song already here that was asked for. An artist or a year that doesn't match means a different song.
+  function known(want, all) {
+    const norm = (x) => plain(x).replace(/^the /, '').replace(/[^\p{L}\p{N} ]/gu, '').replace(/ +/g, ' ').trim(), near = (s) => !want.year || !s.year || Math.abs(want.year - s.year) < 2;
+    const by = (s) => { const a = norm(s.artist), b = norm(want.artist); return !b || !a || a.includes(b) || b.includes(a); };
+    const said = [want.said || '', (want.said || '').replace(/[\s,(]+\d{4}\)?$/, '')].map(norm).filter(Boolean);
+    return all.find((s) => said.includes(norm(s.title)) && near(s)) || all.find((s) => norm(s.title) === norm(want.title) && by(s) && near(s)) || null;
+  }
 
   // Title, artist and year, from three boxes or from one spoken line such as
   // "Zombie by the Cranberries 1994 period".
   function request(title, artist = '', year = '') {
     let t = String(title || '').trim().replace(/[\s,.]*\b(period|full stop)\b[\s.]*$/i, '').replace(/[\s,.]+$/, '').slice(0, 160), a = String(artist || '').trim().slice(0, 80), y = (String(year || '').match(/\b(1[89]|20)\d\d\b/) || [''])[0]; const said = a ? '' : t;
-    if (!y) { const m = t.match(/[\s,(]+((?:19|20)\d\d)\)?\s*$/); if (m && t.length > m[0].length) { y = m[1]; t = t.slice(0, m.index); } }
-    if (!a) { const m = t.match(/^(.+?)(?:\s+by\s+|\s*,\s*|\s+[-\u2013\u2014]\s+)(.+)$/i); if (m && !/^(me|you|myself|yourself|my side|your side|numbers)$/i.test(m[2])) { t = m[1]; a = m[2]; } }
+    if (!y) { const m = t.match(a ? /[\s]*[,(]\s*((?:19|20)\d\d)\)?\s*$/ : /[\s,(]+((?:19|20)\d\d)\)?\s*$/); if (m && t.length > m[0].length) { y = m[1]; t = t.slice(0, m.index); } }
+    if (!a) { const by = t.match(/^(.+)\s+by\s+(.+)$/i), m = by && !/^(me|you|myself|yourself|my side|your side|numbers)(\s*[,\u2013\u2014-].*)?$/i.test(by[2]) ? by : t.match(/^(.+?)(?:\s*,\s*|\s+[-\u2013\u2014]\s+)(.+)$/i); if (m) { t = m[1]; a = m[2]; } }
     const tidy = (s) => s.replace(/^[\s,.]+|[\s,.]+$/g, '');
     return { title: tidy(t), artist: tidy(a), year: y ? +y : null, said };
   }
@@ -113,6 +126,8 @@ Answer with JSON only:
 - "sources": pages you used, or [].
 If you do not know the song or cannot tell which one is meant, answer {"found":false,"note":"what you need to know"}.`;
   }
+
+  const site = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
   // Never trust the shape of an answer: check everything the player relies on.
   function clean(raw) {
@@ -142,11 +157,17 @@ If you do not know the song or cannot tell which one is meant, answer {"found":f
       capo: num(raw.capo, 0, 7, 0), strum, note: text(raw.note, 180), sections, asked: raw.asked !== false, byEar: raw.byEar === true,
       form: (Array.isArray(raw.form) ? raw.form : []).filter((n) => Number.isInteger(n) && n >= 0 && n < sections.length).slice(0, 60),
       heard: raw.heard && Number.isFinite(raw.heard.fit) ? { fit: Math.max(0, Math.min(1, raw.heard.fit)) } : null,
-      sources: (Array.isArray(raw.sources) ? raw.sources : []).filter((u) => typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 3),
+      sources: (Array.isArray(raw.sources) ? raw.sources : []).filter((u) => typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) && !!site(u)).slice(0, 3),
     } };
   }
 
   // Keeps time. With `hold` on, a bar repeats until its chords have been heard.
+  // Many of these songs are one short loop. To play along, go round it often enough to feel like a song.
+  function longer(song, secs) {
+    const once = (flat(song).length * song.beats * 60) / song.bpm, times = Math.max(1, Math.min(12, Math.ceil(secs / once - 0.15)));
+    return times === 1 ? song : { ...song, sections: Array.from({ length: times }, () => song.sections).flat() };
+  }
+
   class Player {
     constructor(song, { speed = 1, hold = true } = {}) { this.song = song; this.bars = flat(song); this.speed = speed; this.hold = hold; this.stop(); }
     get barMs() { return (this.song.beats * 60000) / (this.song.bpm * this.speed); }
@@ -182,6 +203,6 @@ If you do not know the song or cannot tell which one is meant, answer {"found":f
     }
   }
 
-  root.Songs = { swings, request, SONGS, chordsIn, flat, slug, prompt, clean, Player };
+  root.Songs = { swings, request, known, SONGS, chordsIn, flat, longer, slug, prompt, clean, Player };
   if (typeof module !== 'undefined') module.exports = root.Songs;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
