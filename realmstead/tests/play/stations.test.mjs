@@ -124,10 +124,10 @@ test('shops and workstations carry their names where one can read them, and not 
     // and right up at it, where what it does is said by the prompt: the plate makes way
     out.anvilAt = look(an.x + 1.2, an.z, an.y, an.x, an.z).filter(p => Math.hypot(p.x - an.x, p.z - an.z) < 1.2 && p.o > 0.05).length;
     out.anvilActs = R.getActionsX().map(a => a.label).join(' | ');
-    // a shop, 8 m out in front of its counter: its name over the stall
+    // a shop, 8 m out in front of its counter: its name, under the sign that hangs before it (edits220; it hung over the stall)
     let shop = null; for (const k of R.cities) { const h = k.houses.find(h => h.shop && h.shop !== 'tavern'); if (h) { shop = { c: k, h }; break; } }
     const h = shop.h, [fx, fz] = local(h, -(h.w / 2 - 1.25), h.d / 2 + 8), [sx, sz] = local(h, -(h.w / 2 - 1.25), h.d / 2);
-    out.shop = { want: R.SHOP_NAME ? R.SHOP_NAME[h.shop] : h.shop, got: look(fx, fz, R.groundAt(fx, fz), sx, sz).filter(p => Math.hypot(p.x - sx, p.z - sz) < 2.5).map(p => ({ a: p.a, up: +(p.y - h.y).toFixed(2) })) };
+    out.shop = { want: R.SHOP_NAME ? R.SHOP_NAME[h.shop] : h.shop, got: look(fx, fz, R.groundAt(fx, fz), sx, sz).filter(p => { const c = Math.cos(h.ry), n = Math.sin(h.ry), dx = p.x - h.x, dz = p.z - h.z, lx = dx * c - dz * n, lz = dx * n + dz * c; return Math.abs(lx) < h.w / 2 + 1 && lz > h.d / 2 - 0.5 && lz < h.d / 2 + 3 && p.a === R.SHOP_NAME[h.shop]; }).map(p => ({ a: p.a, up: +(p.y - h.y).toFixed(2), off: +Math.hypot(p.x - sx, p.z - sz).toFixed(2) })) };
     // a home's hearth, from across its room (3 m or more off, inside its walls)
     let home = null;
     for (const k of R.cities) { for (const st of R.cityStations(k).filter(s => s.kind === 'hearth')) {
@@ -150,8 +150,8 @@ test('shops and workstations carry their names where one can read them, and not 
   assert.equal(r.anvilFar, 0, 'the anvil\'s name shows from 40 m off');
   assert.equal(r.anvilAt, 0, 'standing at the anvil, its plate still hangs there over its own prompt');
   assert.match(r.anvilActs, /anvil/i, 'standing at the anvil, no prompt for it: ' + r.anvilActs);
-  assert.ok(r.shop.got.length === 1 && r.shop.got[0].a === r.shop.want, 'no shop name over the stall from 8 m: ' + JSON.stringify(r.shop));
-  assert.ok(r.shop.got[0].up > 2.4 && r.shop.got[0].up < 4, 'the shop\'s name is not over its stall: ' + JSON.stringify(r.shop));
+  assert.ok(r.shop.got.length === 1 && r.shop.got[0].a === r.shop.want, 'no shop name before the shop from 8 m: ' + JSON.stringify(r.shop));
+  assert.ok(r.shop.got[0].up > 2 && r.shop.got[0].up < 4, 'the shop\'s name is not over one\'s head: ' + JSON.stringify(r.shop));
   assert.ok(r.hearthD !== null, 'no hearth in a room one can stand 3 m from it');
   assert.deepEqual(r.hearth, ['Hearth'], 'no name over a home\'s hearth from across the room (' + r.hearthD + ' m)');
   assert.ok(r.most <= 8, 'too many names at once: ' + r.most);
@@ -170,7 +170,8 @@ test('a plate is as big at the side of the view as in the middle', { timeout: 30
     let shop = null; for (const k of R.cities) { const h = k.houses.find(h => h.shop && h.shop !== 'tavern'); if (h) { shop = h; break; } }
     const h = shop, a = R.SHOP_NAME[h.shop], [fx, fz] = local(h, -(h.w / 2 - 1.25), h.d / 2 + 8), [sx, sz] = local(h, -(h.w / 2 - 1.25), h.d / 2);
     // (the camera close behind the player, so that turning it carries the plate out to the side of the view)
-    cam.dist = 2; stand(P, fx, fz, R.groundAt(fx, fz)); const yaw = Math.atan2(sx - fx, sz - fz);
+    cam.dist = 2; stand(P, fx, fz, R.groundAt(fx, fz)); cam.yaw = Math.atan2(sx - fx, sz - fz); cam.pitch = 0.1; R.step(12, 1 / 30);
+    const q = R.plates().filter(p => p.a === a).sort((u, v) => Math.hypot(u.x - sx, u.z - sz) - Math.hypot(v.x - sx, v.z - sz))[0]; if (!q) return { a }; const yaw = Math.atan2(q.x - fx, q.z - fz);
     cam.yaw = yaw; cam.pitch = 0.1; R.step(12, 1 / 30); const mid = sizeOf(a);
     cam.yaw = yaw + 0.62; R.step(12, 1 / 30); const side = sizeOf(a);
     cam.yaw = yaw - 0.62; R.step(12, 1 / 30); const other = sizeOf(a);

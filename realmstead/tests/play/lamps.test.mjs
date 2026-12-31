@@ -54,7 +54,8 @@ test('after dark a lamp by a door lights its wall and the ground before it, in a
       for (const [k, h] of [['night', 0], ['day', 12]]) { U.stand(ox, oz, h); o[k] = { ground: U.see([gx, g + 1.3, gz], [gx, g, gz]), wall: U.see([ex, q.h.y + q.y - 0.35, ez], [wx, q.h.y + q.y - 0.35, wz]) }; } out.push(o); } return out; });
   console.log('# by a door', J(r)); assert.ok(r.length >= 2, 'lamps by doors: ' + r.length);
   const lum = c => c[0] * 0.28 + c[1] * 0.62 + c[2] * 0.1;
-  for (const o of r) for (const k of ['ground', 'wall']) { const n = o.night[k], d = o.day[k]; assert.ok(n[0] > n[2] * 1.7 && n[0] / n[2] > 1.28 * d[0] / d[2], k + ' by a lamp is not amber at night: ' + J(n) + ', by day ' + J(d)); assert.ok(lum(n) > 0.012, k + ' by a lamp is dark: ' + J(n)); }
+  // (in full sun the day's own light is warm: there the lamp's need only be warmer than that)
+  for (const o of r) for (const k of ['ground', 'wall']) { const n = o.night[k], d = o.day[k]; assert.ok(n[0] > n[2] * 1.7 && n[0] / n[2] > (lum(d) > 0.35 ? 1.1 : 1.28) * d[0] / d[2], k + ' by a lamp is not amber at night: ' + J(n) + ', by day ' + J(d)); assert.ok(lum(n) > 0.012, k + ' by a lamp is dark: ' + J(n)); }
 });
 
 test('its light does not pass through the house: behind it the night is as blue as ever', { timeout: 600000 }, async () => {

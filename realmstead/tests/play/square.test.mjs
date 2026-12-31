@@ -41,7 +41,7 @@ before(async () => {
     Q.at0 = kind => ({ kind, x: 0, y: 0, z: 0, face: 0 });
     Q.parts = kind => E('squareParts')(Q.at0(kind), '#7a2430').map(([g, c, surf, x, y, z, ry, q]) => { const X = Array.isArray(x) ? x[0] : x, k = Array.isArray(x) ? x[1] : 1, K = q || [k, k, k]; return { g, c, surf, x: X, y, z, ry, k: q ? 0 : k, K, m: E('TRS')(X, y, z, ry, ...K), at: '', at2: '' }; });
     Q.goods = kind => { const s = Q.at0(kind); E('squareSet')(s); return s._go.L; };
-    Q.stands = () => R.cities.flatMap(c => E('townSpots')(c).map(s => ({ c, s })));
+    Q.stands = () => R.cities.flatMap(c => E('townSpots')(c).filter(s => !s.in).map(s => ({ c, s })));   // (edits219: a town's bank is a house, bank.test.mjs)
     // how far above b's top anything of a hangs, straight down (their grids of 3 cm)
     const cell = 0.03, grid = S => { if (S.grid) return S.grid; const M = S.grid = new Map(), w = S.v; for (let i = 0; i < S.ix.length; i += 3) { const a = S.ix[i] * 3, b = S.ix[i + 1] * 3, c = S.ix[i + 2] * 3, X = [w[a], w[b], w[c]], Z = [w[a + 2], w[b + 2], w[c + 2]]; for (let x = Math.floor(Math.min(...X) / cell); x <= Math.floor(Math.max(...X) / cell); x++) for (let z = Math.floor(Math.min(...Z) / cell); z <= Math.floor(Math.max(...Z) / cell); z++) { const k = x * 4096 + z; let L = M.get(k); if (!L) M.set(k, L = []); L.push(i); } } return M; };
     Q.over = (S, x, z, f) => { const w = S.v; for (const t of grid(S).get(Math.floor(x / cell) * 4096 + Math.floor(z / cell)) || []) { const a = S.ix[t] * 3, b = S.ix[t + 1] * 3, c = S.ix[t + 2] * 3, d = (w[b + 2] - w[c + 2]) * (w[a] - w[c]) + (w[c] - w[b]) * (w[a + 2] - w[c + 2]); if (Math.abs(d) < 1e-9) continue; const l1 = ((w[b + 2] - w[c + 2]) * (x - w[c]) + (w[c] - w[b]) * (z - w[c + 2])) / d, l2 = ((w[c + 2] - w[a + 2]) * (x - w[c]) + (w[a] - w[c]) * (z - w[c + 2])) / d, l3 = 1 - l1 - l2; if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) f(l1 * w[a + 1] + l2 * w[b + 1] + l3 * w[c + 1]); } };
@@ -103,7 +103,7 @@ test('what you see of a stand holds you, and nothing holds you where nothing sta
       for (let lx = -2.4; lx <= 2.4; lx += 0.2) for (let lz = -2; lz <= 2; lz += 0.2) { let d = 1e9; for (const [x, z] of S) d = Math.min(d, Math.hypot(x - lx, z - lz)); const p = E('rotL')(s.x, s.z, s.face, lx, lz), L = (E('cityColsAt')(p[0], p[1]) || []).filter(c => c.spot === k), e = { x: p[0], z: p[1], y: s.y, r: 0.42 }; let held = false; for (const c of L) if (E('colHit')(c, e.x, e.z, 0.42)) held = true;
         out.n++; if (d < 0.16 && !held) (out.open[k] = out.open[k] || []).push([+lx.toFixed(1), +lz.toFixed(1)]); if (d > 0.85 && held) (out.air[k] = out.air[k] || []).push([+lx.toFixed(1), +lz.toFixed(1), +d.toFixed(2)]); } }
     return out; });
-  assert.equal(r.stands, 4); assert.ok(r.n > 1000);
+  assert.equal(r.stands, 3); assert.ok(r.n > 1000);
   assert.deepEqual(r.open, {}, 'seen and not held'); assert.deepEqual(r.air, {}, 'held by nothing');
 });
 
@@ -114,7 +114,7 @@ test('you walk up to each and stop at it; from where you stop E does what the st
       const fx = s.x - P.x, fz = s.z - P.z; R.cam.yaw = Math.atan2(fx, fz); R.keys.KeyW = 1; R.step(70, 1 / 30); R.keys.KeyW = 0; R.step(6, 1 / 30);
       const c0 = Math.cos(s.face), s0 = Math.sin(s.face), dx = P.x - s.x, dz = P.z - s.z; out.push({ kind: s.kind, z: +(dx * s0 + dz * c0).toFixed(2), x: +(dx * c0 - dz * s0).toFixed(2), acts: E('getActions')().map(q => q.label.replace(/<[^>]*>/g, '')).slice(0, 5) }); }
     return out; });
-  assert.ok(r.length >= 4, J(r));
+  assert.ok(r.length >= 3, J(r));
   const want = { board: [0.4, 1.2], market: [1.0, 1.5], bank: [1.05, 1.55], coach: [0.95, 1.5], guild: [0.7, 1.4] };
   for (const q of r) assert.ok(q.z > want[q.kind][0] && q.z < want[q.kind][1] && Math.abs(q.x) < 0.8, 'stopped before the ' + q.kind + ': ' + J(q));
 });
@@ -134,7 +134,7 @@ test('the townspeople go round the stands: no way of theirs runs through one, no
 
 test('a town that grows keeps its stands and what holds you at them, once each', { timeout: 200000 }, async () => {
   const r = await page.evaluate(() => { const R = realmstead, E = __E, c = R.cities[2], n = () => c.cols.filter(w => w.spot).length; E('buildTownProps')(c); const n0 = n(); E('buildTownProps')(c); const n1 = n();
-    c.cols = c.cols.filter(w => !w.spot); E('buildTownProps')(c); return { n0, n1, n2: n(), mesh: !!(c.townMesh && c.townMesh.geometry), want: E('townSpots')(c).reduce((a, s) => a + E('SQHOLD')[s.kind].length, 0) }; });
+    c.cols = c.cols.filter(w => !w.spot); E('buildTownProps')(c); return { n0, n1, n2: n(), mesh: !!(c.townMesh && c.townMesh.geometry), want: E('townSpots')(c).filter(s => !s.in).reduce((a, s) => a + E('SQHOLD')[s.kind].length, 0) }; });
   assert.ok(r.want >= 5 && r.mesh, J(r)); assert.deepEqual([r.n0, r.n1, r.n2], [r.want, r.want, r.want], J(r));
 });
 

@@ -71,14 +71,15 @@ function doorFar(d,x,z,a){ const s=d.s, X=x-d.wx, Z=z-d.wz, pu=X*d.cs-Z*d.sn, pn
 
 // ---- the leaves ----
 // upright planks with bevelled joints, ledges and braces on the side they swing to, iron straps, nails and a handle. Alike from the top and from below but for the
-// pointed ones. top: how high it is at x; from x0 on nothing stands proud of its outer face (the stop, or the wall, is there)
+// pointed ones. top: how high it is at x; from x0 on nothing stands proud of its outer face (the stop, or the wall, is there). The strip over the joint of two reaches
+// to half a millimetre from the stops at both its ends (one of the two leaves hangs upside down): from farther off one looked through there
 function doorMake(k,L,H,n,o){ const top=o.top||(()=>H), x0=o.x0||0.052, th=DTH, E=[0]; { const w=[]; let a=0; for(let i=0;i<n;i++){ const v=1+0.16*Math.sin(i*2.4+n); w.push(v); a+=v; } for(let i=0;i<n;i++) E.push(E[i]+w[i]/a*L); E[n]=L; }
   const Y=o.Y||[0.27,H/2,H-0.27], yh=o.yh||H/2, b=0.005, bd=0.0085, arch=!!o.top, xh=L-(L<0.8?0.1:0.13);
   const wood=yPlain(yWood('dlw'+k,S=>{ for(let i=0;i<n;i++){ const a=E[i], c=E[i+1], a1=i?a+b:a, c1=i<n-1?c-b:c, g=grain(1,Math.max(top(a),top(c)),c-a,i*11+3), e=grain(3,c-a,th,i*7+5); S.quad([a1,0,th],[a1,top(a1),th],[c1,0,th],[c1,top(c1),th],g); S.quad([c1,0,0],[c1,top(c1),0],[a1,0,0],[a1,top(a1),0],g);
       S.quad([a,top(a),0],[c,top(c),0],[a,top(a),th],[c,top(c),th],e); S.quad([a,0,th],[c,0,th],[a,0,0],[c,0,0],e); }
     S.quad([0,0,0],[0,top(0),0],[0,0,th],[0,top(0),th],grain(1,top(0),th,61)); S.quad([L,0,th],[L,top(L),th],[L,0,0],[L,top(L),0],grain(1,top(L),th,63));
     Y.forEach((y,i)=>S.stick([0.06,y,-0.015],[L-0.045,y,-0.015],0.03,0.14,31+i*5));
-    if(o.strip){ const [y0,y1]=o.strip===true?[0.02,H-0.02]:o.strip; S.stick([L-0.002,y0,th+0.0095],[L-0.002,y1,th+0.0095],0.052,0.013,47); } }));
+    if(o.strip){ const [y0,y1]=o.strip===true?[0.0175,H-0.0175]:o.strip; S.stick([L-0.002,y0,th+0.0095],[L-0.002,y1,th+0.0095],0.052,0.013,47); } }));
   const dark=yPlain(yWood('dld'+k,S=>{ for(let i=0;i+1<n;i++){ const c=E[i+1], g=grain(1,top(c),0.02,i*5+2), q=(x0,z0,x1,z1)=>S.quad([x0,0,z0],[x0,top(x0),z0],[x1,0,z1],[x1,top(x1),z1],g); q(c-b,th,c,th-bd); q(c,th-bd,c+b,th); q(c,bd,c-b,0); q(c+b,0,c,bd); }
     // (braces, a little less proud than the ledges they run between: up from the hinges; on a leaf that may hang either way up both run to the middle ledge)
     for(let j=0;j+1<Y.length;j++) if(Y[j+1]-Y[j]>0.6&&L>0.8){ const u=arch||!j, p=[0.14,u?Y[j]+0.075:Y[j+1]-0.075,-0.0125], q=[L-0.16,u?Y[j+1]-0.075:Y[j]+0.075,-0.0125]; S.stick(p,q,0.025,0.105,71+j*3,'az'); } }));
@@ -102,8 +103,8 @@ function doorPlain(){ const g0=doorG('f').userData, L=g0.L, H=g0.H, n=7, th=DTH,
 function doorTop(P,c,v0){ return x=>{ const u=x-c; for(let i=0;i+1<P.length;i++) if(u<=P[i+1][0]){ const a=P[i], b=P[i+1]; return a[1]+(b[1]-a[1])*clamp((u-a[0])/Math.max(1e-6,b[0]-a[0]),0,1)-v0; } return P[P.length-1][1]-v0; }; }
 function doorG(k){ let g=DOORG[k]; if(g) return g;
   if(k==='f') g=doorMake('f',1.384,2.334,7,{}); else if(k==='r') g=doorMake('r',1.05,2.02,5,{}); else if(k==='q0'||k==='q1') g=doorMake(k,0.529,2.02,3,{strip:k==='q1'}); else if(k==='h0'||k==='h1') g=doorMake(k,1.089,3.234,6,{Y:[0.32,1.617,2.914],strip:k==='h1'}); else if(k==='far') g=doorPlain();
-  else if(k[0]==='c'){ const o=chapelDoor, c=o.a+0.07, v=0.172, P=archPts({c:0,a:o.a,b:o.b,s:o.s,t:o.t},0.07,12).l; g=doorMake(k,c-0.003,P[P.length-1][1]-v,6,{top:doorTop(P,c,v),x0:0.09,Y:[0.36,1.5],yh:1.0,strip:k==='c1'&&[0.02,o.t-v-0.06]}); }
-  else { const p=1.6, v=0.172, P=[]; for(let i=0;i<=16;i++){ const t=i/16, X=-p*(1-t*t), Y=3.15+2.05*(1.2*t-0.42*t*t), a=2*p*t, b=2.05*(1.2-0.84*t), l=Math.hypot(a,b); P.push([X-b/l*0.07,Y+a/l*0.07]); } P.push([0,P[16][1]+0.004]); g=doorMake(k,p+0.067,P[17][1]-v,7,{top:doorTop(P,p+0.07,v),x0:0.09,Y:[0.42,1.62,2.76],yh:1.0,strip:k==='k1'&&[0.02,4.749-v-0.06]}); }
+  else if(k[0]==='c'){ const o=chapelDoor, c=o.a+0.07, v=0.172, P=archPts({c:0,a:o.a,b:o.b,s:o.s,t:o.t},0.07,12).l; g=doorMake(k,c-0.003,P[P.length-1][1]-v,6,{top:doorTop(P,c,v),x0:0.09,Y:[0.36,1.5],yh:1.0,strip:k==='c1'&&[0.0185,o.t-v-0.06]}); }
+  else { const p=1.6, v=0.172, P=[]; for(let i=0;i<=16;i++){ const t=i/16, X=-p*(1-t*t), Y=3.15+2.05*(1.2*t-0.42*t*t), a=2*p*t, b=2.05*(1.2-0.84*t), l=Math.hypot(a,b); P.push([X-b/l*0.07,Y+a/l*0.07]); } P.push([0,P[16][1]+0.004]); g=doorMake(k,p+0.067,P[17][1]-v,7,{top:doorTop(P,p+0.07,v),x0:0.09,Y:[0.42,1.62,2.76],yh:1.0,strip:k==='k1'&&[0.0185,4.749-v-0.06]}); }
   if(k==='c1'||k==='k1') g=doorTwin(g); return DOORG[k]=g; }
 const doorKey=(d,i)=>d.arch?(d.h.kind==='chapel'?'c':'k')+i:d.h.kind==='guild'?'h'+i:d.leaf.length>1?'q'+i:d.k==='front'?'f':'r', doorShape=(d,i)=>doorG(doorKey(d,i));
 // the frame in the wall: stops on both sides and overhead that the leaf shuts against, and an oak sill with a low stop of its own

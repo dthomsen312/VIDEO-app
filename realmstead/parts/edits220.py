@@ -16,7 +16,7 @@ r("BUILT[s.type](s,kit,g); tyDress(s,kit); kit.done(); }","BUILT[s.type](s,kit,g
 r("{dry:1,steps:innSteps,shop:'tavern',fl:2,","{dry:1,inn:1,steps:innSteps,shop:'tavern',fl:2,")
 r("  const box=CGEO.box, w=h.w, d=h.d, t=HT, H=h.hid, D=houseDoor(h);\n","  const box=CGEO.box, w=h.w, d=h.d, t=HT, H=h.hid, D=houseDoor(h); if(h.kind!=='house') signDraw(h,B,put);\n")
 # 4. their places in a town, when all else in it has been laid (nothing moves for them)
-r("yield; yield* bedsGen(c);   // (edits165, 164)","yield; yield* bedsGen(c); signsFit(c);   // (edits165, 164, 220)")
+r("}\n// ---- city meshes: every house, stall and wall of a city merged into one ----","  yield; yield* signsFit(c);   // (edits220)\n}\n// ---- city meshes: every house, stall and wall of a city merged into one ----")
 # 5. what hangs stirs in the wind: a joined shape says in its four bytes for walls how deep under the arm a point is, which way the street runs, when its
 #    sign swings, and by 17 that it hangs. A sign takes its shadow from a step and a half nearer the sun: its own, which stands still, would flicker on it
 r("    if(g.index){ const I=g.index.array, m=g.index.count; for(let i=0;i<m;i++) idx[k+i]=I[i]+v; k+=m; }","    if(p.g.userData.hang){ const di=Math.round((Math.atan2(e10,e8)/6.283185+1)%1*255), ph=(Math.imul(Math.round(e12*7)^0x2f1b,31)^Math.round(e14*7)*17)&255; for(let i=0;i<n;i++){ const o=(v+i)*4; wal[o]=clamp(Math.round(-A[i*3+1]*150),0,255); wal[o+1]=di; wal[o+2]=ph; wal[o+3]=17; } }\n    if(g.index){ const I=g.index.array, m=g.index.count; for(let i=0;i<m;i++) idx[k+i]=I[i]+v; k+=m; }")
@@ -29,3 +29,30 @@ r("const cityMat=toonMat({vertexColors:true});","function signShader(sh){ sh.fra
 r("wallShader(sh); cutShader(sh); winShader(sh); }; cityMat.customProgramCacheKey=()=>'cityHideSeeWallCutWin';","wallShader(sh); cutShader(sh); winShader(sh); signShader(sh); }; cityMat.customProgramCacheKey=()=>'cityHideSeeWallCutWinSign';")
 r("wallShader(sh); cutShader(sh); winShader(sh); sh.uniforms.uFade=this.userData.uFade;","wallShader(sh); cutShader(sh); winShader(sh); signShader(sh); sh.uniforms.uFade=this.userData.uFade;")
 r("'cityHideSeeWallCutWinFade'","'cityHideSeeWallCutWinSignFade'")
+# 7. all of them made while the world loads, not in the first town one walks into
+r("squareWarm(); hallWarm(); guildWarm();","squareWarm(); hallWarm(); guildWarm(); signWarm();")
+# 8. a shop's name floats under its emblem, not before it
+r("L[L.length-1].pl=[...rotL(h.x,h.z,h.ry,shopX(h),h.d/2+0.5),h.y+2.75];","L[L.length-1].pl=signPlate(h,shopX(h),h.d/2+0.5);")
+r("pl:[last().x,last().z,h.y+2.75]});","pl:signPlate(h,shopX(h),P.D+0.5)});")
+r("up=s.sk?shopRaise(s):0; if(s.pl) return {a,b,","up=s.sk?shopRaise(s):0; if(s.pl&&s.pl[3]) return {a,b,x:s.pl[0],z:s.pl[1],y:s.pl[2],top:1,far:16,big:1}; if(s.pl) return {a,b,")
+r("sp.scale.set(T.w*k,T.h*k,1);","sp.scale.set(T.w*k,T.h*k,1); if(p.top) sp.position.y-=T.h*k/2;")
+# 9. one's own shop: its awning ends before the sign; at the third size the gold frame went round the old small sign, now the new one is crowned and the
+#    second pennant flies over that
+r("const x0=sx+0.17, x1=cx+1.2;","const x0=sx+0.17, x1=signRoom(s.hs,cx+1.2);")
+r("stall:false,fl:h.fl,bar:T?rotL(","stall:false,fl:h.fl,hs:h,bar:T?rotL(")
+r("lantern(x1-0.12,2.12,fz+1.36); staff(x1-0.05,2.5,fz+1.42,1.45);","lantern(x1-0.12,2.12,fz+1.36); signGild(s.hs,put,staff,x1,fz); }")
+cut("    for(const y of [2.22,2.88]) put(box,sx,y,fz+0.75,0.1,0.05,0.8,SHOP_GOLD);","  return {P,fl,glow,cy:lv>1?4.0:3.45,cx,cz:fz+(lv>1?1.65:0.75)}; }","")
+# 10. before a tavern a second goblet stands by the jug on the cask: with its small sign one of the things on the street had gone that tell what it is
+r("furnOn(S.L,b,'goblet',0.604,0.13,-0.05,2,0.8,{out:1});","furnOn(S.L,b,'goblet',0.604,0.13,-0.05,2,0.8,{out:1}); furnOn(S.L,b,'goblet',0.604,0.045,0.122,4.1,0.8,{out:1});")
+# 11. what one sets down where one looks (edits221, when it is in the page): it stands before you with its sign, and nothing is set down into a sign or so
+#     that its own would hang into what stands there
+if 'function setGhost(' in globals()['s']:
+    r("BUILT[id](s,K,new THREE.Group()); const B=K.bits();","BUILT[id](s,K,new THREE.Group()); signBuilt(s,K); g.userData.sg=K.mini.houses.map(signRect).filter(Boolean); const B=K.bits();")
+    r("  if(blocks.size) for(const b of blocks.values()) if(Math.abs(b.i-x)<16&&Math.abs(b.j-z)<16&&insideBox(b.i,b.j,x,z,ry,hw+0.8,hd+0.8)) return 'Something is in the way';\n","  { const w=signBars(id,x,z,ry,R); if(w) return w; }\n  if(blocks.size) for(const b of blocks.values()) if(Math.abs(b.i-x)<16&&Math.abs(b.j-z)<16&&insideBox(b.i,b.j,x,z,ry,hw+0.8,hd+0.8)) return 'Something is in the way';\n")
+# 12. on a building site (edits224, when it is in the page) its sign is hung out last of all: rsePlan's last work, after windows, shutters and door
+if 'function* rsePlan(' in globals()['s']:
+    r("BUILT[id](q,K,new THREE.Group());","BUILT[id](q,K,new THREE.Group()); signBuilt(q,K);")
+    r("A=b.big.concat(b.sm);","A=signLast(K,b.big.concat(b.sm));")
+    r("  const fr=L.filter(a=>a.st===1&&","  for(const a of L) if(a.p.sgn) a.st=6;   // (edits220)\n  const fr=L.filter(a=>a.st===1&&")
+    r("else add(6,Math.floor(","else add(6,a.p.sgn?1e3+a.p.sgn:Math.floor(")
+    r("st===6&&l.m<3","st===6&&l.m<3&&u.k<1e3")

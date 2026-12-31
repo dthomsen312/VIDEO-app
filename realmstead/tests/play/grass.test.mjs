@@ -37,6 +37,7 @@ test('standing still the grass is not sent again; walking, the cells that change
     // (the grass has the tone of its ground: a world just begun still colours its land)
     for (let i = 0, q = 0, was = ''; i < 1500 && q < 90; i++) { __pump(1, 16.7); const now = [...R.chunks.values()].filter(c => Math.abs((c.cx + 0.5) * 48 - R.player.x) < 62 && Math.abs((c.cz + 0.5) * 48 - R.player.z) < 62).map(c => c.colorKey).join(); q = now === was && !now.split(',').includes('') && M.ptr >= M.off.length ? q + 1 : 0; was = now; }
     fill();
+    for (let i = 0; i < 600; i++) __pump(1, 16.7);   // (each cell is looked at once again: the ground's last colours are through)
     // standing still for two seconds
     // (the grass is kept in blocks, each its own drawing over its own part of the arrays: its cells k0..k0+n-1)
     const parts = M.blocks || [{ aP: M.aP, aC: M.aC, k0: 0, n: M.n }], ver = () => parts.reduce((s, b) => s + b.aP.version, 0);
