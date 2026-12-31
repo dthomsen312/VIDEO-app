@@ -23,8 +23,8 @@ async function openDoor(browser, url, { uid, name, path = '/' }) {
   });
   return openPlayer(browser, url, { context: ctx, path });
 }
-// raise: builders raise what is set down (edits224); without it all stands at once
-export async function openPair(port, { raise = false } = {}) {
+// raise: builders raise what is set down (edits224); without it all stands at once. level: its ground must be stamped flat first (edits232)
+export async function openPair(port, { raise = false, level = false } = {}) {
   const uA = newUid(), uB = newUid(), srv = await startServer(port), browser = await chromium.launch({ args: [...ARGS, '--disable-features=LocalNetworkAccessChecks'] });
   const A = await openDoor(browser, srv.url, { uid: uA, name: 'Ann' });
   await playWithFriends(A); await inWorld(A);
@@ -47,7 +47,7 @@ export async function openPair(port, { raise = false } = {}) {
   // both their fires at the Hearth
   for (const [p, f] of [[A, RA], [B, RB]]) { await until(p, f => realmstead.towers.some(t => t.fac === f), { arg: f, timeout: 30000 });
     for (let k = 0; k < 2; k++) { await ev(p, f => { const R = realmstead, t = R.towers.find(t => t.fac === f), N = R.TIERS[t.tier + 1]; for (const c in N.cost) R.give(c, N.cost[c]); R.upgradeTower(t); }, f); await until(p, ([f, k]) => realmstead.towers.find(t => t.fac === f).tier > k, { arg: [f, k], timeout: 30000 }); }
-    await p.evaluate(HELP); await p.evaluate(on => { if (__S.get('RSE')) __E('RSE').on = on; __E('hurtPlayer=function(){}'); }, raise); await ev(p, f => { window.__fire = realmstead.towers.find(t => t.fac === f); __S.rich(); __S.rank(100); }, f); }
+    await p.evaluate(HELP); await p.evaluate(([on, lv]) => { if (__S.get('RSE')) __E('RSE').on = on; if (__S.get('LVG')) __E('LVG').on = lv; __E('hurtPlayer=function(){}'); }, [raise, level]); await ev(p, f => { window.__fire = realmstead.towers.find(t => t.fac === f); __S.rich(); __S.rank(100); }, f); }
   return { srv, browser, A, B, RA, RB, uA, uB };
 }
 export async function close({ srv, browser, A, B }) { for (const p of [A, B]) if (p) await closePlayer(p).catch(() => {}); if (browser) await browser.close(); if (srv) srv.stop(); }
