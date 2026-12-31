@@ -43,8 +43,9 @@
 
   class SongCoach {
     // known(id): can they already play this chord? at: where they got to last time.
-    constructor(song, { at = 0, known = () => false, now = Date.now } = {}) {
-      this.song = song; this.now = now; this.known = known; this.steps = this.plan(); this.i = Math.max(0, Math.min(at, this.steps.length - 1)); this.enter();
+    // got: the steps they were heard playing right, so the rest can be shown as only passed by.
+    constructor(song, { at = 0, got = [], known = () => false, now = Date.now } = {}) {
+      this.got = new Set(got); this.right = false; this.song = song; this.now = now; this.known = known; this.steps = this.plan(); this.i = Math.max(0, Math.min(at, this.steps.length - 1)); this.enter();
     }
 
     plan() {
@@ -86,12 +87,13 @@
 
     enter() {
       const s = this.step;
-      this.k = 0; this.passes = 0; this.misses = 0; this.tries = 0; this.shown = false; this.speed = s.speed || 1; this.since = this.now();
+      this.k = 0; this.passes = 0; this.marks = []; this.misses = 0; this.tries = 0; this.shown = false; this.speed = s.speed || 1; this.since = this.now();
       this.list = s.bars ? strokes(s.bars, s.strum) : [];
       this.begin();
     }
     begin() { this.k = 0; this.sure = {}; this.hits = {}; }              // sure: chords heard. hits: strokes heard.
-    next() { if (this.i < this.steps.length - 1) this.i++; this.enter(); return 'step'; }
+    next(won = false) { if (won) this.got.add(this.i); if (this.i < this.steps.length - 1) this.i++; this.enter(); return 'step'; }
+    earned(n) { const s = this.steps[n]; return s.kind === 'shapes' ? s.ids.every((id) => this.known(id)) : this.got.has(n); }
     back() { if (this.i) this.i--; this.enter(); return 'step'; }
     get done() { return this.step.kind === 'whole'; }
 
@@ -104,31 +106,33 @@
 
     // A strum was heard where the first stroke of a chord was wanted, and the
     // chord was right. Or any strum, where the chord is already known to be right.
-    hit(chordOk = false) {
+    // Without a microphone (listening: false) it moves on, but nothing counts as right.
+    hit(chordOk = false, listening = true) {
       const s = this.stroke; if (!s) return null;
       const key = s.bar + '/' + s.seg;
       if (s.fresh && !chordOk) return null;
-      if (s.fresh) this.sure[key] = true;
+      if (s.fresh && listening) this.sure[key] = true;
       this.misses = 0; this.k++;
       if (this.k < this.list.length) return 'good';
-      this.passes++;
-      if (this.passes >= this.step.need) return this.next();
+      this.passes++; this.marks.push(this.right = this.list.every((q) => this.sure[q.bar + '/' + q.seg]));
+      if (this.passes >= this.step.need) return this.next(this.right);
       this.begin(); return 'again';
     }
     miss() { this.misses++; if (this.misses < 8) return 'miss'; const r = this.pass(); return r; }
-    pass() { this.misses = 0; this.k++; if (this.k < this.list.length) return 'moved'; this.passes++; if (this.passes >= this.step.need) return this.next(); this.begin(); return 'moved'; }
+    pass() { this.misses = 0; this.k++; if (this.k < this.list.length) return 'moved'; this.passes++; this.marks.push(this.right = false); if (this.passes >= this.step.need) return this.next(); this.begin(); return 'moved'; }
 
     // --- in time ----------------------------------------------------------------
     chordHeard(bar, seg) { this.sure[bar + '/' + seg] = true; }
     strokeHeard(bar, slot) { this.hits[bar + '/' + slot] = true; }
     // One time round is over. Right chords matter most, then keeping the strum going.
-    round({ listening = true } = {}) {
-      const segs = [...new Set(this.list.map((s) => s.bar + '/' + s.seg))], sure = segs.filter((k) => this.sure[k]).length, got = this.list.filter((s) => this.hits[s.bar + '/' + s.slot]).length;
+    // off: strokes that were clearly some other chord. They don't count.
+    round({ listening = true, off = {} } = {}) {
+      const segs = [...new Set(this.list.map((s) => s.bar + '/' + s.seg))], sure = segs.filter((k) => this.sure[k]).length, got = this.list.filter((s) => this.hits[s.bar + '/' + s.slot] && !off[s.bar + '/' + s.slot]).length;
       const strumOnly = this.step.strumOnly, ok = !listening || ((strumOnly || sure === segs.length || (segs.length > 3 && sure >= segs.length - 1)) && got >= Math.min(this.list.length * (strumOnly ? 0.75 : 0.6), Math.max(1, this.list.length - 1)));
       const lost = strumOnly ? null : this.list.find((s) => !this.sure[s.bar + '/' + s.seg]);
       this.report = { ok, sure, of: segs.length, got, all: this.list.length, missed: ok || !lost ? null : { bar: lost.bar, seg: lost.seg, chord: lost.chord }, wrong: segs.filter((k) => !this.sure[k]).map((k) => +k.split('/')[0]) };
       this.begin(); this.tries++;
-      if (ok) { this.passes++; this.misses = 0; return this.passes >= this.step.need ? this.next() : 'good'; }
+      if (ok) { this.passes++; this.marks.push(listening); this.misses = 0; return this.passes >= this.step.need ? this.next(listening) : 'good'; }
       this.misses++;
       if (this.misses >= 2 && this.step.hide) this.shown = true;                                    // the shapes come back
       if (this.misses >= 2 && this.speed > this.slow * 0.75) { this.speed = Math.max(this.slow * 0.7, +(this.speed * 0.8).toFixed(2)); this.misses = 0; return 'slower'; }

@@ -74,10 +74,11 @@
         <g class="wonder"><circle class="plate" r="${f1(this.h * 0.62)}"/><circle class="sand" r="${f1(this.h * 0.62)}" pathLength="1" transform="rotate(-90)"/><text font-size="${f1(this.h * 0.95)}">?</text></g>
         <ellipse class="spot"/>
         <text class="count" x="${X(Math.min(this.hole.x, W * 0.86))}" y="${f1(this.cy)}" font-size="${f1(this.h * 1.5)}"></text>
+        <g class="gear" transform="translate(${X(Math.min(this.hole.x, W * 0.86))},${f1(this.cy + this.h * 1.42)}) scale(${f1(this.h * 1.1) / 100})">${[0, 1, 2, 3].map((i) => `<path d="M${i * 34 - 63},-20 l20,20 l-20,20"/>`).join('')}</g>
         <g class="prize" transform="translate(${X(Math.min(this.hole.x, W * 0.86))},${f1(this.hole.y)}) scale(${f1(this.hole.ry / 11)})"><path d="M0,-9.500 2.900,-3.300 9.700,-2.500 4.700,2.200 6,8.900 0,5.600 -6,8.900 -4.700,2.200 -9.700,-2.500 -2.900,-3.300Z"/></g>
         <g class="pick"><path d="M0,-15 C10,-15 17,-11 15,-4 C12,6 5,15 0,18 C-5,15 -12,6 -15,-4 C-17,-11 -10,-15 0,-15 Z"/></g>`;
       const q = (c) => this.svg.querySelector(c), all = (c) => [...this.svg.querySelectorAll(c)];
-      this.el = { strings: all('.strings g'), names: all('.names g'), trail: q('.trail'), soon: q('.soon'), stay: q('.stay'), shape: q('.dots'), waves: all('.waves ellipse'), wonder: q('.wonder'), count: q('.count'), dots: all('.dots g'), pick: q('.pick'), spot: q('.spot'), order: q('.order'), fix: all('.fix'), figure: q('.figure') };
+      this.el = { strings: all('.strings g'), names: all('.names g'), trail: q('.trail'), soon: q('.soon'), stay: q('.stay'), shape: q('.dots'), waves: all('.waves ellipse'), wonder: q('.wonder'), count: q('.count'), gear: q('.gear'), dots: all('.dots g'), pick: q('.pick'), spot: q('.spot'), order: q('.order'), fix: all('.fix'), figure: q('.figure') };
       this.lit = []; this.orderKey = this.trailKey = this.soonKey = null;
       this.glow = 0; this.aside = null;
       this.el.waves.forEach((e) => { e.setAttribute('cx', X(this.hole.x)); e.setAttribute('cy', f1(this.hole.y)); });
@@ -236,6 +237,7 @@
     round(t) { return !this.trips.length ? null : this.still ? 0.05 : (Math.max(0, t - this.since) % 4600) / 4600; }
     trailFrame(t) {
       const q = this.round(t); if (q === null) return;
+      if (this.busy) { this.el.trail.style.opacity = 0; this.el.shape.style.opacity = 1; return; }
       const e = Math.max(0, Math.min(1, (q - 0.08) / 0.28)), k = e * e * (3 - 2 * e), fade = q < 0.4 ? 1 : Math.max(0, 1 - (q - 0.4) / 0.06), mix = (a, b) => a + (b - a) * k;
       const now = (j) => ({ x: mix(j.a.x, j.b.x), y: mix(j.a.y, j.b.y), d: mix(j.a.d, j.b.d) });
       this.el.trail.style.opacity = f1(fade * 10) / 10;
@@ -257,7 +259,8 @@
     // Show what went wrong on the guitar itself: the string, the finger, and
     // which way to move it. Call with nothing to clear it.
     mend(hint, chord = this.view.chord) {
-      if (!hint || hint.string === undefined || !chord) { this.el.fix.forEach((g) => (g.innerHTML = '')); return; }
+      const was = this.busy; this.busy = !!hint && hint.string !== undefined && !!chord; if (was && !this.busy) this.again(900);   // one thing to look at: the change waits until the correction is gone
+      if (!this.busy) { this.el.fix.forEach((g) => (g.innerHTML = '')); return; }
       const s = hint.kind === 'string' && hint.other >= 0 ? hint.other : hint.string, R = this.r, spots = this.spots(chord), p = hint.kind !== 'string' && hint.finger && spots[hint.finger];
       const way = p ? { high: 1, low: -1 }[hint.kind] : 0, dead = hint.kind === 'quiet' && !p;
       // Sliding is shown by the arrow alone. A string that didn't ring is drawn
@@ -309,6 +312,7 @@
         this.el.names[s].setAttribute('class', s < this.view.tuned ? 'ok' : off && picture ? 'off' : pluck === s ? 'target' : '');
       });
       this.el.count.textContent = this.view.count || '';
+      const gear = this.view.gear; this.el.gear.classList.toggle('on', !!gear); [...this.el.gear.children].forEach((p, i) => p.setAttribute('class', gear ? `${i < gear.n ? 'lit' : ''} ${i === gear.at ? 'new' : ''}` : ''));   // how fast: one more lights up, or one goes out
       this.trail();
     }
 

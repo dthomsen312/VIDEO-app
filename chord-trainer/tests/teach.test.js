@@ -69,3 +69,23 @@ test('from memory the outline goes last: pictures, then outlines, then nothing u
   assert.equal(t.round(), 'again'); assert.deepEqual(bars.map((b) => t.hinted(b)), [true, true, true, true]);
   t.chordHeard(2, 0); assert.equal(t.hinted(2), false); assert.equal(t.pictured(2), true);
 });
+
+test('a step counts as earned only when its chords were heard right', () => {
+  const at = (kind) => { const t = new T.SongCoach(song('Zombie'), { known: all }); t.i = t.steps.findIndex((s) => s.kind === kind); t.enter(); return t; };
+  const right = at('stroke'), n = right.i; while (right.i === n) right.hit(true);
+  assert.ok(right.earned(n));
+  const lost = at('stroke'); while (lost.i === n) { if (lost.stroke.fresh) lost.miss(); else lost.hit(false); }        // the chord never came, the strums did
+  assert.ok(!lost.earned(n)); assert.ok(!lost.right);
+  const deaf = at('stroke'); while (deaf.i === n) deaf.hit(true, false);                                                 // no microphone
+  assert.ok(!deaf.earned(n));
+  const skipped = at('bar'), b = skipped.i; skipped.next(); assert.ok(!skipped.earned(b));
+  assert.ok(new T.SongCoach(song('Zombie'), { known: all, got: [b], at: b + 1 }).earned(b));
+});
+
+test('strums that were clearly another chord do not count in a round', () => {
+  const t = new T.SongCoach(song('Zombie'), { known: all }); t.i = t.steps.findIndex((s) => s.strumOnly); assert.ok(t.i > 0); t.enter();
+  const n = t.i, off = {}; for (const s of t.list) { t.strokeHeard(s.bar, s.slot); off[`${s.bar}/${s.slot}`] = true; }
+  t.round({ off }); assert.equal(t.report.ok, false); assert.equal(t.i, n);
+  for (const s of t.list) t.strokeHeard(s.bar, s.slot);
+  t.round({}); assert.equal(t.report.ok, true);
+});

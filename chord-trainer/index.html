@@ -35,7 +35,7 @@
     </form>
     <p id="findsay" role="status"></p>
     <div id="recorder" hidden>
-      <div class="turntable" id="turntable" aria-hidden="true"><svg viewBox="0 0 220 220"><circle class="disc" cx="110" cy="110" r="104"/><g class="grooves"><circle cx="110" cy="110" r="90"/><circle cx="110" cy="110" r="76"/><circle cx="110" cy="110" r="62"/></g><circle class="label" cx="110" cy="110" r="42"/><path class="shine" d="M110 20A90 90 0 0 1 188 65M110 200A90 90 0 0 1 32 155"/><circle class="sofar" cx="110" cy="110" r="104" pathLength="1" transform="rotate(-90 110 110)"/><path class="crack" d="M112 8L98 38 118 60 100 88M128 132L112 158 130 180 116 212"/><path class="note" d="M100 128V92L124 86V122M100 128a8 7 0 1 1-1-6M124 122a8 7 0 1 1-1-6"/></svg></div>
+      <div class="turntable" id="turntable" aria-hidden="true"><svg viewBox="0 0 220 220"><circle class="disc" cx="110" cy="110" r="104"/><g class="grooves"><circle cx="110" cy="110" r="90"/><circle cx="110" cy="110" r="76"/><circle cx="110" cy="110" r="62"/></g><circle class="label" cx="110" cy="110" r="42"/><path class="shine" d="M110 20A90 90 0 0 1 188 65M110 200A90 90 0 0 1 32 155"/><circle class="sofar" cx="110" cy="110" r="104" pathLength="1" transform="rotate(-90 110 110)"/><path class="crack" d="M112 8L98 38 118 60 100 88M128 132L112 158 130 180 116 212"/><path class="note" d="M100 128V92L124 86V122M100 128a8 7 0 1 1-1-6M124 122a8 7 0 1 1-1-6"/><text class="ask" x="110" y="112">?</text></svg></div>
       <div class="hearing">
         <h2 id="recname"></h2>
         <p id="recsay" role="status"></p>
@@ -58,14 +58,15 @@
     <div class="ask">
       <div class="big" id="name" aria-live="polite">Em</div>
       <div class="words"><h2 id="task"></h2><p id="detail"></p></div>
-      <div class="next" id="next" hidden><span id="nextword">Next</span><div id="nextpic"></div></div>
+      <div class="next" id="next" hidden><span id="nextword">Next</span><b id="nextname"></b><div id="nextpic"></div></div>
     </div>
 
-    <div id="lap"><svg id="guitar" role="img" aria-label="Guitar seen from above, as it sits in your lap"></svg><div id="time" hidden><i></i></div><div id="spin" aria-hidden="true"><svg class="turntable thinking" viewBox="0 0 220 220"><circle class="disc" cx="110" cy="110" r="104"/><g class="grooves"><circle cx="110" cy="110" r="90"/><circle cx="110" cy="110" r="76"/><circle cx="110" cy="110" r="62"/></g><circle class="label" cx="110" cy="110" r="42"/><path class="shine" d="M110 20A90 90 0 0 1 188 65M110 200A90 90 0 0 1 32 155"/></svg></div><div id="path" hidden></div><div id="whose" aria-hidden="true"><svg class="i app" viewBox="0 0 24 24"><path d="M5 10v4h3l5 4V6L8 10zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><svg class="i you" viewBox="0 0 24 24"><path class="f" d="M12 3c5 0 8.500 2 7.500 5.500C18 13.500 14.500 18.500 12 21 9.500 18.500 6 13.500 4.500 8.500 3.500 5 7 3 12 3z"/></svg></div></div>
+    <div id="lap"><svg id="guitar" role="img" aria-label="Guitar seen from above, as it sits in your lap"></svg><div id="time" hidden><i></i></div><div id="spin" aria-hidden="true"><svg class="turntable thinking" viewBox="0 0 220 220"><circle class="disc" cx="110" cy="110" r="104"/><g class="grooves"><circle cx="110" cy="110" r="90"/><circle cx="110" cy="110" r="76"/><circle cx="110" cy="110" r="62"/></g><circle class="label" cx="110" cy="110" r="42"/><path class="shine" d="M110 20A90 90 0 0 1 188 65M110 200A90 90 0 0 1 32 155"/></svg></div><div id="path" hidden></div><div id="whose" aria-hidden="true"><svg class="i app" viewBox="0 0 24 24"><path d="M5 10v4h3l5 4V6L8 10zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><svg class="i you" viewBox="0 0 24 24"><path class="f" d="M12 3c5 0 8.500 2 7.500 5.500C18 13.500 14.500 18.500 12 21 9.500 18.500 6 13.500 4.500 8.500 3.500 5 7 3 12 3z"/></svg></div><button id="tick" class="main" aria-label="I played it" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg></button></div>
 
     <div id="strip" hidden></div>
     <div id="loop" hidden></div>
     <div class="controls" id="songcontrols" hidden>
+      <button id="onward" class="main" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg><span></span><b class="tiny"></b></button>
       <button id="learn" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M12 3c5 0 8.500 2 7.500 5.500C18 13.500 14.500 18.500 12 21 9.500 18.500 6 13.500 4.500 8.500 3.500 5 7 3 12 3z"/></svg><span>Teach me</span></button>
       <button id="restart" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg><span>From the start</span></button>
       <button id="playalong"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M7 4l13 8-13 8z"/></svg><span>Play along</span></button>
@@ -86,6 +87,7 @@
     <div id="picks" hidden></div>
 
     <div id="tuner" hidden>
+      <svg id="head" viewBox="0 0 220 120" aria-hidden="true"></svg>
       <div class="pitch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q2.500-8 5 0t5 0 5 0 5 0"/></svg><div class="dial" id="dial"><i></i><svg class="pull" viewBox="0 0 60 24" aria-hidden="true"><path d="M8 4l8 8-8 8M26 4l8 8-8 8M44 4l8 8-8 8"/></svg><b id="needle"></b></div><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20M4 7v10M20 7v10"/></svg></div>
       <p id="tunesay"></p>
     </div>
@@ -97,7 +99,7 @@
     </div>
 
     <div class="controls" id="controls">
-      <button id="go" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" class="f"/><path d="M5 11q0 7 7 7t7-7M12 18v3"/></svg><span>Start listening</span></button>
+      <button id="go" class="main"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" class="f"/><path d="M5 11q0 7 7 7t7-7M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg><span>Start listening</span></button>
       <button id="manual"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" class="f"/><path d="M5 11q0 7 7 7t7-7M12 18v3"/><path d="M4 4l16 16"/></svg><span>Practise without the mic</span></button>
       <button id="played" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg><span>I played it</span></button>
       <button id="listen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v4h3l5 4V6L8 10zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><span>Hear it</span></button>

@@ -52,8 +52,9 @@ Everything a lesson asks for is shown on the guitar, not only written:
   picture comes back. Halfway there the outline returns alone, as half a hint.
 - In the tuner, chevrons point the way the needle has to go and finished strings
   turn green.
-- White is the app showing you, green is you getting it right, red is a mistake,
-  and gold rings from the sound hole mean the app is making the sound.
+- White is the app showing you, green is something the microphone heard you play
+  right, red is a mistake, and gold rings from the sound hole mean the app is making
+  the sound. Anything passed by without being heard right stays tan.
 
 With a capo song, the capo is drawn on its fret and every shape moves up with it.
 The song is accepted with or without the capo on.
