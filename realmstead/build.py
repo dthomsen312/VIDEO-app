@@ -228,6 +228,7 @@ ed('edits219.py')   # the bank, a building of its own kind (parts/bank.js)
 ed('edits220.py')   # the hanging signs of the trades (parts/signs.js)
 ed('edits222.py')   # ways worn by feet (parts/wearpath.js)
 ed('edits223.py')   # hitching rails, horses tied, led and packed (parts/tether.js)
+ed('edits225.py')   # the open land round your own Town Square, the great fire (parts/ownland.js)
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]:

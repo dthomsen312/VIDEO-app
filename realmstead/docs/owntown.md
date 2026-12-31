@@ -7,11 +7,12 @@ villagers build it over a few minutes; helping makes it faster). "Buildings and 
 turned as one likes, and houses of one's own from walls, doors, windows, stairs and roofs.
 
 ## The parts, in the order they ship
-1. **Set down, turn** (`edits221`, `parts/setdown.js`; live), **raise** (`edits224`, `parts/raise.js`), **move and take down** (`edits225`): the page "Town" of the build
+1. **Set down, turn** (`edits221`, `parts/setdown.js`; live), **raise** (`edits224`, `parts/raise.js`; live), **move and take down** (`edits228`): the page "Town" of the build
    wheel; the building itself as a pale model before you; the mouse wheel turns it; builders raise it piece by piece; move it, take it down.
 2. **The bank** (`edits219`), **signs** (`edits220`), **worn paths** (`edits222`).
-3. **An own town holds what its ruler sets down** (a new Town Square lays out no streets and homes of its own; notice board, trading
-   post, coach house and bank are buildings one sets down). Villagers put up homes of their own there
+3. **An own town holds what its ruler sets down** (`edits225`, `parts/ownland.js`: a new Town Square lays out no streets and homes of its own,
+   its land is open out to 92 m and more; notice board, guild table, coach stand, trading post and bank are things one sets down; then the
+   castle as a building one sets down, `edits226`, and home plots, `edits227`). Villagers put up homes of their own there
    too (the owner, 31 December); where they may: being asked.
 4. **Pieces**: house parts, things for inside, gardens and streets, defences.
 

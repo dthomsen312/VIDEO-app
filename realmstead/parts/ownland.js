@@ -34,9 +34,12 @@ function owlSquare(t,g,gy,gLo,gHi,dw,db,P0,C0){
 // a round place with the well, the benches and the lamps of the square; steps, as many more as the ground falls away; on them a carved pier with the realm's cloths on it, higher with each stage, that bears the bowl
 const OWP=11.2, owlPave=t=>t.open&&!t.city&&t.tier>=4?OWP+0.1:FIRE_PAVE[Math.min(t.tier|0,5)];
 function owlFire(t,g,gy,gLo,gHi,lampPost,flag,pave,pave2){
-  const big=t.tier>=5, K=casKit(), n=44, W2=Math.PI*2, hs=0.2, ds=0.46, r0=big?3.9:3.2, m=big?5:4, T=Math.max(0,gHi(0,0,r0+(m-1)*ds))+0.1+hs*m, F={w:'#a39c8f',d:'#bcb3a3',f:'#857e73',p:'#928b7f',q:'#9b9487'}, C=[], St=[], turn=(L,k)=>K.turn(0,0,L.map(([r,y])=>[r,T+y]),k||n);
+  const big=t.tier>=5, K=casKit(), n=44, W2=Math.PI*2, r0=big?3.9:3.2, Rm=6.7, hi=r=>Math.max(0,gHi(0,0,r),gHi(0,0,r*0.55)), lo=r=>Math.min(gLo(0,0,r),gLo(0,0,r*0.55));
+  // how many steps, how high, how deep: as stately as the fall of the ground across it allows, so that one steps onto the lowest from the low side too
+  let hs, ds, m, N, T; for(const q of [[0.2,0.46,big?5:4],[0.2,0.46,big?4:3],[0.2,0.46,big?3:2],[0.2,0.46,2],[0.2,0.38,2],[0.24,0.36,2],[0.28,0.34,2],[0.3,0.32,1]]){ [hs,ds,m]=q; N=Math.floor((Rm-r0)/ds+0.001)+1; T=hi(r0+(m-1)*ds)+0.1+hs*m; if(T-hs*(N-1)<=lo(r0+(N-1)*ds)+0.3) break; }
+  const F={w:'#a39c8f',d:'#bcb3a3',f:'#857e73',p:'#928b7f',q:'#9b9487'}, C=[], St=[], turn=(L,k)=>K.turn(0,0,L.map(([r,y])=>[r,T+y]),k||n);
   g.add(drapeOct(gy,0,OWP-0.55,0.1,pave)); g.add(drapeOct(gy,OWP-0.55,OWP,0.05,pave2));
-  for(let i=0;i<m+5;i++){ const r=r0+i*ds, y=T-i*hs; if(i>=m&&(y<gLo(0,0,r)+0.15||r>6.7)) break; St.push([r,y]); }
+  for(let i=0;i<N;i++){ const r=r0+i*ds, y=T-i*hs; if(i>=m&&y<lo(r)+0.12) break; St.push([r,y]); }
   St.forEach(([r,y],i)=>{ const yb=i+1<St.length?y-hs-0.03:Math.min(y-hs,gLo(0,0,r)-0.1); K.ink(i&1?F.q:F.p,1); K.turn(0,0,[[r,yb],[r,y-0.04],[r-0.012,y-0.012],[r-0.04,y]],n); K.disc(0,0,r-0.04,y,true,n,i?St[i-1][0]-0.03:0.8); C.push({x:t.x,z:t.z,post:true,pr:r,hi:t.y+y,walk:true,br:r+1.6}); });
   // small pillars standing round it
   const ring=(k,rr,r,y0,y1)=>{ K.ink(F.d,1); for(let i=0;i<k;i++){ const a=(i+0.5)/k*W2; K.turn(Math.cos(a)*rr,Math.sin(a)*rr,[[r*1.55,T+y0],[r*1.55,T+y0+r*0.7],[r,T+y0+r*1.5],[r,T+y1-r*1.7],[r*1.6,T+y1-r*0.6],[r*1.6,T+y1]],10); } };

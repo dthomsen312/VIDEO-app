@@ -4730,7 +4730,7 @@ function fernLeaf(o,S,layer){ const at=layer*S*S*4, end=at+S*S*4; let R=0, G=0, 
 
 // ================= structures, towers and kingdoms =================
 const TIERS=[
-{name:'Torch',radius:14,cap:20,burn:2,cost:{wood:10},hp:80,col:0.35,reach:3},  {name:'Campfire',radius:20,cap:40,burn:3,cost:{wood:25,stone:12},hp:200,col:1.0,reach:3.5},  {name:'Hearth',radius:28,cap:60,burn:4,cost:{wood:45,stone:20},hp:340,col:1.4,reach:4.5,unlock:'Settlers come · raise levies here'},  {name:'Town Square',radius:36,cap:90,burn:5,cost:{stone:60,planks:15,iron:8},hp:480,col:1.5,reach:5.5,unlock:'Houses draw villagers to your land'},  {name:'City Center',radius:48,cap:130,burn:7,cost:{stone:80,bricks:40,planks:20,iron:20},hp:700,col:2.1,reach:6.5,unlock:'Rivals treat you as a kingdom'},  {name:'Grand Beacon',radius:62,cap:180,burn:9,cost:{stone:80,bricks:100,steel:20},hp:950,col:4.6,reach:6,unlock:'The greatest fire in the land'},
+{name:'Torch',radius:14,cap:20,burn:2,cost:{wood:10},hp:80,col:0.35,reach:3},  {name:'Campfire',radius:20,cap:40,burn:3,cost:{wood:25,stone:12},hp:200,col:1.0,reach:3.5},  {name:'Hearth',radius:28,cap:60,burn:4,cost:{wood:45,stone:20},hp:340,col:1.4,reach:4.5,unlock:'Settlers come · raise levies here'},  {name:'Town Square',radius:36,cap:90,burn:5,cost:{stone:60,planks:15,iron:8},hp:480,col:1.5,reach:5.5,unlock:'Room to build a town of your own'},  {name:'City Center',radius:48,cap:130,burn:7,cost:{stone:80,bricks:40,planks:20,iron:20},hp:700,col:2.1,reach:6.5,unlock:'Rivals treat you as a kingdom'},  {name:'Grand Beacon',radius:62,cap:180,burn:9,cost:{stone:80,bricks:100,steel:20},hp:950,col:4.6,reach:6,unlock:'The greatest fire in the land'},
 ];
 const TOWER_CLEAR=[1.6,2.4,4.2,8.4,8,11.5];
 // beyond the Grand Beacon a realm keeps growing, stage by stage, to twenty: each stage widens the claim, swells the
@@ -5201,9 +5201,9 @@ function drapeOct(gy,R0,R1,dy,mat){
 }
 const RING8=[[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]];
 const FIRE_PAVE=[0,1.3,1.75,8.2,8.6,11.1];   // (edits122) how far a fire's pit or paving reaches, by tier
-function firePaveAt(x,z){ for(const t of towers){ const r=FIRE_PAVE[Math.min(t.tier|0,5)]; if(!r) continue; const dx=x-t.x, dz=z-t.z; if(dx>r||dx<-r||dz>r||dz<-r) continue; if(dx*dx+dz*dz<r*r) return true; } return false; }
+function firePaveAt(x,z){ for(const t of towers){ const r=owlPave(t); if(!r) continue; const dx=x-t.x, dz=z-t.z; if(dx>r||dx<-r||dz>r||dz<-r) continue; if(dx*dx+dz*dz<r*r) return true; } return false; }
 function mdwRedo(x,z,r){ try{ const M=MDW, q=M.redo||(M.redo=[]); for(let i=Math.floor((x-r)/M.S);i<=Math.ceil((x+r)/M.S);i++) for(let j=Math.floor((z-r)/M.S);j<=Math.ceil((z+r)/M.S);j++) q.push(i,j); }catch(e){} }
-function buildTowerMesh(t){ towerJobs.delete(t); t.ckey=null; t.builtTier=t.tier; mdwRedo(t.x,t.z,FIRE_PAVE[Math.min(t.tier|0,5)]+0.6);
+function buildTowerMesh(t){ towerJobs.delete(t); t.ckey=null; t.builtTier=t.tier; mdwRedo(t.x,t.z,owlPave(t)+0.6);
   if(t.group) scene.remove(t.group);
   const g=new THREE.Group(); t.flags=[]; t.flames=[];
   const fm=t.fac?matOf(facById[t.fac].color):darkStone;
@@ -5264,11 +5264,11 @@ function buildTowerMesh(t){ towerJobs.delete(t); t.ckey=null; t.builtTier=t.tier
     g.add(drapeOct(gy,0,7.6,0.1,pave)); g.add(drapeOct(gy,7.6,8.1,0.05,pave2));   // (edits122) the paving follows the ground
     const up=Math.max(0,gHi(0,0,1.4)+0.4-1.05), lo=Math.min(0.05,gLo(0,0,1.4)-0.1);
     addMesh(g,G.cyl8,st,0,(lo+1.05+up)/2,0,1.2,1.05+up-lo,1.2); addMesh(g,G.bowl,st,0,1.3+up,0,2,1.2,2); addMesh(g,pileRim(),st,0,1.57+up,0,1.33,1.33,1.33); heap=[PILE_K[3],PILE_HK[3],1.575+up,null];
-    for(let i=0;i<4;i++){ const a=i*1.571+0.4; lampPost(Math.cos(a)*6.4,Math.sin(a)*6.4); bench(Math.cos(a+0.6)*4.4,Math.sin(a+0.6)*4.4,-(a+0.6)+Math.PI/2); }
-    { const wx=4.6, wz=-1.6, w0=gy(wx,wz), wl=gLo(wx,wz,1.04)-0.1; addMesh(g,G.cyl8,matOf('#9a958b'),wx,(wl+w0+1)/2,wz,0.9,w0+1-wl,0.9); addMesh(g,G.cyl8,matOf('#3b84a6'),wx,w0+0.98,wz,0.72,0.06,0.72);
-      for(const s of [-1,1]){ const pl=gLo(wx+s*0.8,wz,0.1)-0.03; addMesh(g,G.box,log,wx+s*0.8,(pl+w0+2.4)/2,wz,0.14,w0+2.4-pl,0.14); } addMesh(g,G.cone4,matOf('#7a5236'),wx,w0+2.6,wz,1.3,0.7,1.1,Math.PI/4); }
+    for(let i=0;i<4;i++){ const a=i*1.571+0.4; lampPost(Math.cos(a)*6.4,Math.sin(a)*6.4); }
+    owlSquare(t,g,gy,gLo,gHi,4.993,4.4);   // (edits225)
     top=1.55+up; for(const a of [0.4+0.785,0.4+2.356,0.4+3.93,0.4+5.5]) flag(Math.cos(a)*7.2,0,Math.sin(a)*7.2,4.6,1.1,1);
   }
+  else if(t.open&&!t.city&&t.tier>=4){ const q=owlFire(t,g,gy,gLo,gHi,lampPost,flag,pave,pave2); top=q.top; heap=q.heap; addMesh(g,pileRim(),st,0,q.top,0,q.rim,q.rim,q.rim); }   // (edits225)
   else if(t.tier===4){
     // a city centre: a stepped stone dais ringed with columns round a fire bowl on a plinth
     { const lo=Math.min(-2.15,gLo(0,0,8.51)-0.1); addMesh(g,G.cyl8,pave2,0,(lo+0.35)/2,0,7.4,0.35-lo,7.4); } addMesh(g,G.cyl8,pave,0,-0.55,0,5.4,2.5,5.4); addMesh(g,G.cyl8,pave2,0,-0.2,0,3.5,2.5,3.5);
@@ -5298,9 +5298,11 @@ function buildTowerMesh(t){ towerJobs.delete(t); t.ckey=null; t.builtTier=t.tier
   // castle curtain walls collide as boxes (gate on the south side)
   t.big=castleBoxes?Math.pow(t.city.castle*1.6+5,2):undefined;
   t.boxes=null; t.cols=castleBoxes||null; if(castleBoxes&&t.plan) casApply(t); if(!castleBoxes){ t.floors=null; t.ramps=null; t.rooms=null; t.stations=null; }
+  owlMade(t);   // (edits225)
 }
 function claimRadius(t){
   if(!t.fac||t.fuel<=0) return 0;
+  if(t.open&&!t.city) return owlR(t);   // (edits225)
   const T=TIERS[t.tier], f=t.fuel/T.cap;
   // a city's seat claims the farmland around its walls too
   const r=(t.city?Math.max(T.radius,t.city.R+16):T.radius)*(f>=0.25?1:0.4+0.6*f/0.25);
@@ -12733,7 +12735,8 @@ BUILT.pasture=(s,K)=>{ const q=K.q, R=pastureR(s), lv=s.lvl||1, n=2*Math.max(6,M
 
 // ---- the market and the bakery ----
 const MARKET=[['grocer','baker','potter'],['butcher','grocer','weaver'],['fishmonger','baker','chandler'],['grocer','pieshop','weaver']];
-BUILT.market=(s,K)=>{ const T=MARKET[Math.floor(K.q()*4)]; [-3.1,0,3.1].forEach((x,i)=>K.stall(x,0.2,T[i])); K.goods(-4.75,-0.7,0.2,[['crate',0,0,0.1,1],['basket',0.1,0.85,0.4,1.1],['sack',-0.05,-0.85,0.5,1]]); K.goods(4.75,-0.55,-0.1,[['barrel',0,0,0.2,1],['crate',0.1,-0.95,1.5,0.95]]); };
+BUILT.market=(s,K)=>{ const T=MARKET[Math.floor(K.q()*4)]; s.spots=[]; [-3.1,0,3.1].forEach((x,i)=>i===1&&owlPub(s)?owlStand(s,K,'market',0,0.2):K.stall(x,0.2,T[i]));   // (edits225)
+  K.goods(-4.75,-0.7,0.2,[['crate',0,0,0.1,1],['basket',0.1,0.85,0.4,1.1],['sack',-0.05,-0.85,0.5,1]]); K.goods(4.75,-0.55,-0.1,[['barrel',0,0,0.2,1],['crate',0.1,-0.95,1.5,0.95]]); };
 const peel=()=>yWood('peel',S=>{ yRod(S,[[0,0,0],[0,1.42,0]],[0.016,0.017],7,9); S.stick([0,1.38,0],[0,1.78,0],0.24,0.018,30); },true);
 FITS.bakery=h=>fitOut(h,{front:[-1.82,1.82],back:[1.28],left:[0.9]},S=>{ const F=S.F; S.oven(-1.25,-1.3); S.bit(peel(),-0.18,F,-1.72,0.15,1,1,1,YC.elm,2,-0.16);
   const t=S.pure('table',1.28,-1.66,0,[1.7,0.78,0.62],{top:0.95,fx:1}), b=S.over(t,'board',0.78,-0.5,0.02,0.04,1.15), c=S.over(t,'board',0.78,0.22,0.05,-0.05,1.15); S.over(b,'long',b.s[1],0,0,0.1,0.95); S.over(c,'loaf',c.s[1],-0.05,0,0.3,1); S.over(t,'bowl',0.78,0.66,0.02,0,2.2);
@@ -17364,7 +17367,7 @@ function militiaStep(m,dt){
 // a walled fire's people in a siege no one watches: a fifth of a soldier each
 function militiaAt(T){
   if(!T||!T.fac) return 0; const c=T.city||null; if(!(T.tier>=3||c&&c.K&&c.K.wallH)) return 0;
-  const b=bandOf(T.fac); if(!b) return 0; const R=c?c.R:TIERS[T.tier].radius; let n=0;
+  const b=bandOf(T.fac); if(!b) return 0; const R=c?c.R:owlReach(T); let n=0;
   for(const m of mobs) if(m.kind==='villager'&&!m.dead&&m.fac===T.fac&&!m.hiredUntil&&!m.traffic&&!m.envoy&&m.role!=='traveler'&&Math.hypot(m.x-T.x,m.z-T.z)<R) n++;
   return n*0.2*(b===2?1:WEARY);
 }
@@ -18818,14 +18821,14 @@ function wellInit(){ const W=WELLV, n=28, r=W.R/Math.cos(Math.PI/n)+0.001, P=[],
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setIndex(I); const m=W.im=new THREE.InstancedMesh(g,WELL_MAT,W.cap); m.count=0; m.frustumCulled=false; m.castShadow=m.receiveShadow=false; m.visible=false; m.matrixAutoUpdate=false; scene.add(m); }
 // each frame: which wells are near, the light over them, and whose face the water gives back
 function wellTick(dt){ const W=WELLV, P=camera.position, U=WELL_MAT.uniforms; if(!W.im) wellInit(); W.t-=dt||0;
-  if(W.t<=0||W.of!==CITIES){ W.t=0.3; W.of=CITIES; W.at=null; let n=0; const A=W.im.instanceMatrix.array; if(running&&!BM.open) for(const c of CITIES) if(c.mesh&&!c.bare) for(const w of [c.well,c.bwell]){ if(!w||n>=W.cap||Math.hypot(w.x-P.x,w.z-P.z)>W.far) continue; A.fill(0,n*16,n*16+16); A[n*16]=A[n*16+5]=A[n*16+10]=A[n*16+15]=1; A[n*16+12]=w.x; A[n*16+13]=w.y; A[n*16+14]=w.z; if(!W.at||Math.hypot(w.x-P.x,w.z-P.z)<Math.hypot(W.at.x-P.x,W.at.z-P.z)) W.at=w; n++; } W.n=W.im.count=n; W.im.visible=n>0; if(n) W.im.instanceMatrix.needsUpdate=true; }
+  if(W.t<=0||W.of!==CITIES){ W.t=0.3; W.of=CITIES; W.at=null; let n=0; const A=W.im.instanceMatrix.array; if(running&&!BM.open) for(const w of owlWells()){ if(!w||n>=W.cap||Math.hypot(w.x-P.x,w.z-P.z)>W.far) continue; A.fill(0,n*16,n*16+16); A[n*16]=A[n*16+5]=A[n*16+10]=A[n*16+15]=1; A[n*16+12]=w.x; A[n*16+13]=w.y; A[n*16+14]=w.z; if(!W.at||Math.hypot(w.x-P.x,w.z-P.z)<Math.hypot(W.at.x-P.x,W.at.z-P.z)) W.at=w; n++; } W.n=W.im.count=n; W.im.visible=n>0; if(n) W.im.instanceMatrix.needsUpdate=true; }
   if(!W.n) return; U.uT.value=(performance.now()*0.001)%3600; U.uAmb.value.copy(hemi.color).multiplyScalar(hemi.intensity); U.uSun.value.copy(sun.color).multiplyScalar(sun.intensity); if(scene.fog) U.uRim.value.copy(scene.fog.color);
   const L=W.last||(W.last=new THREE.Vector3()); U.uStill.value=L.distanceToSquared(P)>4e-6?0:1; L.copy(P);
   const w=W.at, me=w&&player&&!BM.open&&Math.hypot(player.x-w.x,player.z-w.z)<3; if(me){ const f=FPK>0.5; U.uHead.value.set((f?P.x:player.x)-w.x,(f?P.y:player.y+1.62)-w.y,(f?P.z:player.z)-w.z,1); } else U.uHead.value.w=0; }
 // ---- leaning over it ----
 // In your own eyes by a well, look down and you lean out over its coping: k how far (0 to 1), dx dz how far your eyes go with it. Clear of its two
 // posts: there you stand as you are. The key at the well does the same from the view behind you, until you step away
-const wellBy=()=>{ const P=player; if(!P||P.riding||P.boat||P.alive===false||!CITIES.length) return null; const c=cityOf(P.x,P.z,4), by=w=>w&&Math.hypot(P.x-w.x,P.z-w.z)<2.25&&Math.abs(P.y-w.y)<1.3; return c?by(c.well)?c.well:by(c.bwell)?c.bwell:null:null; };
+const wellBy=()=>{ const P=player; if(!P||P.riding||P.boat||P.alive===false) return null; const c=CITIES.length?cityOf(P.x,P.z,4):null, by=w=>w&&Math.hypot(P.x-w.x,P.z-w.z)<2.25&&Math.abs(P.y-w.y)<1.3; return (c?by(c.well)?c.well:by(c.bwell)?c.bwell:null:null)||owlWell(by); };
 function wellLook(){ const W=WELLV, L=W.look; if(!L) return false; const P=player; if(Math.hypot(P.x-L.x,P.z-L.z)>0.3||wellBy()!==L.w||BM.open){ W.look=null; cam.pitch=L.p; return false; } return true; }
 function wellLean(dt){ const W=WELLV, P=player, w=FPON?wellBy():null; dt=Math.min(dt||0.016,0.1); let to=0;
   if(w){ const x=P.x-w.x, z=P.z-w.z, r=Math.hypot(x,z)||1, L=W.look; if(L&&L.t<1){ L.t+=dt; const a=Math.atan2(-x,-z), e=1-Math.exp(-7*dt); cam.yaw+=Math.atan2(Math.sin(a-cam.yaw),Math.cos(a-cam.yaw))*e; cam.pitch+=(1.2-cam.pitch)*e; }
@@ -21656,20 +21659,20 @@ function damageStruct(s,dmg,byFac){
 function captureTower(t,fid){
   ASL.delete(t.id);   // (edits112)
   const old=t.fac; const nf=facById[fid]; battleWon(fid,old); wonFire(old,fid,t);
-  t.fac=fid; t.reserve=0; t.hp=t.maxHp*0.4; t.fuel=Math.max(t.fuel,TIERS[t.tier].cap*0.3); buildTowerMesh(t); updateClaim(t,true);
+  t.fac=fid; t.reserve=0; t.hp=t.maxHp*0.4; t.fuel=Math.max(t.fuel,TIERS[t.tier].cap*0.3); owlMark(t); buildTowerMesh(t); updateClaim(t,true);
   if(!old) return;
   const of=facById[old];
   if(t.isCapital){ t.isCapital=false; conquer(of,nf); return; }
   // workplaces on the captured land change hands too
   let taken=0;
-  for(const s of structs){ if(!(WORK_IDS.has(rseOf(s.type))||SETD[rseOf(s.type)]||s.rz!==undefined)||s.fac!==old||Math.hypot(s.x-t.x,s.z-t.z)>(SETD[rseOf(s.type)]?NEIGHBOURHOOD:TIERS[t.tier].radius)||SETD[rseOf(s.type)]&&facTowers(old).some(f=>f!==t&&Math.hypot(f.x-s.x,f.z-s.z)<Math.hypot(t.x-s.x,t.z-s.z))) continue; s.fac=fid; OWNT.v=-1; s.workers=[]; for(const m of mobs) if(m.job===s) m.job=null; taken++; }
+  for(const s of structs){ if(!(WORK_IDS.has(rseOf(s.type))||SETD[rseOf(s.type)]||s.rz!==undefined)||s.fac!==old||Math.hypot(s.x-t.x,s.z-t.z)>(SETD[rseOf(s.type)]?NEIGHBOURHOOD:owlReach(t))||SETD[rseOf(s.type)]&&facTowers(old).some(f=>f!==t&&Math.hypot(f.x-s.x,f.z-s.z)<Math.hypot(t.x-s.x,t.z-s.z))) continue; s.fac=fid; OWNT.v=-1; s.workers=[]; for(const m of mobs) if(m.job===s) m.job=null; taken++; }
   if(taken&&(old===player.fac||fid===player.fac)) note(nf.name+' seized '+taken+' workplace'+(taken>1?'s':'')+' from '+of.name+'.',nf.color,true);
   const near=Math.hypot(t.x-player.x,t.z-player.z)<120;
   if(near||old===player.fac||fid===player.fac) note(nf.name+' captured a '+TIERS[t.tier].name+' of '+of.name+'.',nf.color);
   checkFallen(of);
 }
 function conquer(O,N){
-  for(const t of towers) if(t.fac===O.id){ t.fac=N.id; t.isCapital=false; buildTowerMesh(t); updateClaim(t,true); }
+  for(const t of towers) if(t.fac===O.id){ t.fac=N.id; t.isCapital=false; owlMark(t); buildTowerMesh(t); updateClaim(t,true); }
   for(const s of structs) if(s.fac===O.id) s.fac=N.id;
   for(const m of mobs){ if(m.dead||m.fac!==O.id) continue; if(m.kind==='king'){ m.dead=true; scene.remove(m.rig.g); } else setUnitFaction(m,N.id); }
   // the conquered stockpile goes to the victor
@@ -21909,7 +21912,7 @@ function aslTick(){
   for(const A of [...ASL.values()]){
     const t=A.t, F=facById[A.fac];
     if(!F||F.fallen||t.fac!==A.fac||structs.indexOf(t)<0){ ASL.delete(t.id); continue; }
-    const reach=ASL_NEAR+(t.city?t.city.R:TIERS[t.tier].radius);
+    const reach=ASL_NEAR+(t.city?t.city.R:owlReach(t));
     for(const [uid,seen] of [...A.by]){
       const h=uid===MY_ID?(player.alive?player:null):net.avatars.find(a=>a.uid===uid&&!a.gone);
       if(h&&h!==player&&h.alive===false){ A.by.delete(uid); continue; }   // a friend seen dead (their own word may come late)
@@ -23157,7 +23160,7 @@ function fireSpot(t,r){ const ct=t.city&&t.city.court; return ct?{x:ct.x+rand(-r
 function setTier(t,tier){
   t.tier=tier; const T=TIERS[tier]; const fr=t.hp/t.maxHp;
   t.maxHp=T.hp; t.hp=T.hp*Math.max(fr,0.6); t.fuel=Math.min(T.cap,t.fuel+T.cap*0.3);
-  clearArea(t.x,t.z,TOWER_CLEAR[tier]);
+  clearArea(t.x,t.z,t.open&&!t.city&&tier>=4?OWP+0.6:TOWER_CLEAR[tier]);
   towerSoon(t); updateClaim(t,true);
   // a settlement big enough for a brazier wears a trail to its neighbours
   if(t.fac&&tier>=1) linkTown(t);
@@ -23168,7 +23171,7 @@ function expand(f,own){
   // push the border toward whatever the kingdom is short of: clay, fields, ore, timber or caves
   const short=shortOf(f); let best=null, bs=-1;
   for(let k=0;k<14;k++){
-    const b=own[(Math.random()*own.length)|0], a=Math.random()*6.283, d=TIERS[b.tier].radius+rand(8,16);
+    const b=own[(Math.random()*own.length)|0], a=Math.random()*6.283, d=owlReach(b)+rand(8,16);
     const x=b.x+Math.cos(a)*d, z=b.z+Math.sin(a)*d;
     if(!isLand(x,z)) continue;
     const o=ownerAt(x,z); if(o&&o!==f.id) continue;
@@ -23230,7 +23233,7 @@ function* foundGen(f,cap){
     const s=yield* findCityGen(cap.x+Math.cos(a)*dd,cap.z+Math.sin(a)*dd,kind,{x:player.x,z:player.z}); if(!s) continue; yield; while(TURN.on&&growJob) yield 1;
     if(towers.some(t=>Math.hypot(t.x-s.x,t.z-s.z)<K.R+30)||structs.some(o=>o.type!=='vent'&&Math.hypot(o.x-s.x,o.z-s.z)<K.R+6)) continue;
     if(Math.hypot(s.x-player.x,s.z-player.z)<K.R+60) continue;
-    if(towers.some(o=>!o.city&&humanRealm(facById[o.fac])&&Math.hypot(o.x-s.x,o.z-s.z)<K.R+cityK('town').R+20)) continue;
+    if(towers.some(o=>!o.city&&humanRealm(facById[o.fac])&&Math.hypot(o.x-s.x,o.z-s.z)<K.R+Math.max(cityK('town').R+20,(o.r||0)+8))) continue;
     if(GEN>=14&&CITIES.some(c=>Math.hypot(c.x-s.x,c.z-s.z)<c.R+K.R+(GEN>=23?290:140))) continue;
     // (world version 22) a mountain trail the new town's ground reaches moves down or up with the ground, and the roads
     // round it are laid again on it, as when a town grows (the shelves are noted before the town is on the land)
@@ -23710,7 +23713,7 @@ const GOODS=['wood','stone','iron','coal','grain','fiber','meat','bread','planks
 const GOOD_ICON={fish:'🐟',wood:'🪵',stone:'🪨',iron:'⛓',coal:'⚫',grain:'🌾',fiber:'🧵',meat:'🥩',bread:'🍞',planks:'🪚',bricks:'🧱',silver:'🥈',gold:'🥇',coins:'🪙',steel:'🔩',clay:'🏺',veg:'🥕'};
 const OUTLAW_NAMES=['Black Odo','Red Maud','Grim Aldric','Silent Wenna','Tobin the Knife','Mother Hask','Crooked Piers','Ivo Ashhand'];
 const cityName=c=>c?townName(c):'the town';
-const cityIdx=c=>CITIES.indexOf(c);
+const cityIdx=c=>c.own?-2-(c.t.id|0):CITIES.indexOf(c);   // (edits225: cityBy)
 function jobsState(){ colony.jobs=colony.jobs||[]; colony.bank=colony.bank||0; colony.visited=colony.visited||[]; return colony; }
 // ---- the notice board: four jobs a day in each town ----
 // ---- lost things: the job marks a spot only roughly; the thing glints on the ground once you are near (it shows
@@ -23723,7 +23726,7 @@ function lostTick(dt){
     if(r.prop&&ds>140){ scene.remove(r.prop); r.prop=null; }
     if(r.spark){ const k=0.6+0.4*Math.sin(t*5+j.spot.x); r.spark.scale.setScalar(0.12+0.16*k); r.spark.position.y=0.3+0.1*Math.sin(t*2); } }
 }
-function pickLost(j){ j.got=1; const r=JR(j); if(r.prop){ scene.remove(r.prop); r.prop=null; r.spark=null; } const C=CITIES[j.city]; if(C) j.to={x:C.anchor.x,z:C.anchor.z}; note('✨ You found '+j.item+' · take it back to '+(C?cityName(C):'its owner'),'#d8ae57',true); }
+function pickLost(j){ j.got=1; const r=JR(j); if(r.prop){ scene.remove(r.prop); r.prop=null; r.spark=null; } const C=cityBy(j.city); if(C) j.to={x:C.anchor.x,z:C.anchor.z}; note('✨ You found '+j.item+' · take it back to '+(C?cityName(C):'its owner'),'#d8ae57',true); }
 function campSpot(c,r0,r1,salt){
   for(let k=0;k<40;k++){ const a=hash2(k,salt,7)*6.283, r=r0+hash2(salt,k,9)*(r1-r0), x=c.x+Math.cos(a)*r, z=c.z+Math.sin(a)*r;
     if(groundAt(x,z)<0.3||slopeAt(x,z)>0.5||cityOf(x,z,25)||featAt(x,z)) continue; return {x,z}; }
@@ -23836,7 +23839,7 @@ function takeJob(c,j){
 }
 function payJob(j,why){
   const S=jobsState(); S.jobs=S.jobs.filter(o=>o!==j); tally('jobdone'); findDeed(j.kind); renown(25); give('coins',j.reward); knSaw(); addXp(j.kind==='deliver'||j.kind==='gather'||j.kind==='envoy'||j.kind==='race'?'athletics':'combat',4); { const r=JR(j); if(r.prop){ scene.remove(r.prop); r.prop=null; } }
-  const c=CITIES[j.city], F=c&&facById[c.builtFac]; if(F&&player.fac===F.id) gainStanding(F,6);
+  const c=cityBy(j.city), F=c&&facById[c.builtFac]; if(F&&player.fac===F.id) gainStanding(F,6);
   note('✓ '+j.icon+' '+(why||j.title)+' · +'+j.reward+' 🪙','#d8ae57',true); renderRes(); renderJobChip();
 }
 function dropJob(j){ const S=jobsState(); S.jobs=S.jobs.filter(o=>o!==j); { const r=JR(j); if(r.prop){ scene.remove(r.prop); r.prop=null; } } if(JR(j).units) for(const m of JR(j).units) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } renderJobChip(); renderTown(); }
@@ -23865,10 +23868,10 @@ function workTick(dt){
       if(JR(j).units){ const live=JR(j).units.filter(m=>!m.dead&&!m.captive); if(!live.length){ JR(j).units=null; pouchFreeJob(j); payJob(j,j.kind==='bounty'?j.boss+' is dead':'Bandit camp cleared'); } else if(d>320){ for(const m of live){ m.dead=true; scene.remove(m.rig.g); } JR(j).units=null; } }
     }
     // a lost thing, found: paid for once it is back in the town
-    if(j.kind==='lost'&&j.got){ const C=CITIES[j.city]; if(C&&Math.hypot(C.anchor.x-player.x,C.anchor.z-player.z)<30){ payJob(j,'You return '+j.item); continue; } }
+    if(j.kind==='lost'&&j.got){ const C=cityBy(j.city); if(C&&Math.hypot(C.anchor.x-player.x,C.anchor.z-player.z)<30){ payJob(j,'You return '+j.item); continue; } }
     // a cart to escort: its road is found a little at a time once you are near, then it sets off (waiting for you if
     // you fall behind); outlaws strike somewhere along the way; paid when it reaches the town, lost if it is smashed
-    if(j.kind==='escort'){ const r=JR(j), C=CITIES[j.city], D=CITIES[j.dest];
+    if(j.kind==='escort'){ const r=JR(j), C=cityBy(j.city), D=cityBy(j.dest);
       if(!C||!D){ dropJob(j); continue; }
       if(!r.cart&&!r.route){ if(!r.gen&&d<150) r.gen=astarGen(C.anchor.x,C.anchor.z,D.anchor.x,D.anchor.z,'road',400000,undefined,new Map());
         if(r.gen){ const t0=performance.now(); let res; do{ res=r.gen.next(); } while(!res.done&&performance.now()-t0<6);
@@ -23890,7 +23893,7 @@ function workTick(dt){
           note('⚔ Outlaws on the road! Guard the cart','#d0614f',true); } }
     }
     // a friend in another realm's dungeon: put there as you come near, freed at the cell (E), brought home
-    if(j.kind==='rescue'){ const T=structById.get(j.keep), r=JR(j), C=CITIES[j.city];
+    if(j.kind==='rescue'){ const T=structById.get(j.keep), r=JR(j), C=cityBy(j.city);
       if(r.pris&&r.pris.dead){ r.pris=null; dropJob(j); note('✗ 🔓 '+j.who+' did not live to see home','#d0614f'); continue; }
       if(!r.pris&&T&&T.stations&&d<220&&facById[j.home]){ const cell=freeCells(T)[0]; if(cell){ const m=spawnUnit('soldier',j.home,cell.x,cell.z+cell.pdz,'captive',{jailed:T}); m.y=T.y+0.15; T.jail[cell.cell]=m; r.pris=m; } }
       if(r.pris&&r.pris.rescued&&C){ j.to={x:C.anchor.x,z:C.anchor.z}; if(Math.hypot(C.anchor.x-player.x,C.anchor.z-player.z)<30&&Math.hypot(C.anchor.x-r.pris.x,C.anchor.z-r.pris.z)<45){ r.pris.dead=true; scene.remove(r.pris.rig.g); r.pris=null; payJob(j,j.who+' is home'); } }
@@ -27920,7 +27923,7 @@ function buildFor(owner,fac,d,now){
     const s=addStruct(id,d.x,d.z,{owner,fac,face:+d.face||0,noClear:true,seg:sg?[d.city,d.seg]:undefined});
     return s;
   }
-  const s=addStruct(id,d.x,d.z,{owner,fac,rot:d.rot,face:(id==='hut'||id==='hitch'||SETD[id])&&d.face!==undefined?+d.face:undefined,noClear:id==='gaswell'||!!now});
+  const s=addStruct(id,d.x,d.z,{owner,fac,rot:d.rot,face:(id==='hut'||id==='hitch'||SETD[id]||OWK[id])&&d.face!==undefined?+d.face:undefined,noClear:id==='gaswell'||!!now});
   if(id==='woodstore') s.store=0;
   if(id==='hut'){ const n=clamp(d.hutN||2,2,3); for(let i=0;i<n;i++){ const p=rotL(d.x,d.z,s.ry||0,-1+i,4.2); const v=spawnUnit('villager',fac,p[0],p[1]); v.hut=s; } }
   return s;
@@ -28192,7 +28195,7 @@ const AIM_ST={
   stable:st=>st.inn?aimIn({x:st.inn.x,z:st.inn.z,y:st.y,ry:st.inn.face},STB.x,STB.z,0.05,2.5,STB.w/2,STB.d/2,0):null,
   dock:st=>{ const d=DOCKS.find(d=>d.stations.includes(st)), h=d&&{x:d.x,z:d.z,y:d.y,ry:d.face}; return h?[aimIn(h,0.6,7.4,-0.35-d.y,0.55-d.y,0.55,1.3,0),aimIn(h,0,3.4,0.16-d.y,0.36-d.y,1.1,3,0)]:null; } };
 // a stand on the square: the spot it stands on, with the way it faces
-const aimSpot=(st,f)=>{ const s=st.city&&townSpots(st.city).find(s=>s.kind===st.kind); return s?f(s):null; };
+const aimSpot=(st,f)=>{ if(st.spot) return f(st.spot); const s=st.city&&townSpots(st.city).find(s=>s.kind===st.kind); return s?f(s):null; };
 const aimSize=s=>BSIZE[s.type]||[3,3];
 // what moves has its boxes worked out each time; what stands keeps them
 function aimBoxes(o){
@@ -28200,6 +28203,7 @@ function aimBoxes(o){
   if(o.aim) return Array.isArray(o.aim)?o.aim:o.type==='tower'?[o.aim,aimTower(o)]:[o.aim];
   if(o.leaf) return aimDoor(o);
   if(o.hy!==undefined) return o._ab||(o._ab=[aimB(o.x,o.z,o.y-o.hy,o.y+o.hy,o.hx,o.hz,o.ry)]);   // (a garden bed: its middle and half its height)
+  if(o.uid!==undefined&&o.alive!==undefined&&o.type===undefined&&player&&o!==player&&Math.hypot(o.x-player.x,o.z-player.z)<0.36) return [];   // (edits225)
   if(o.rig||FAUNA[o.kind]||o.kind==='dragon') return [aimMob(o)];
   if(o.uid!==undefined&&o.alive!==undefined&&o.type===undefined) return [aimB(o.x,o.z,o.y+0.03,o.y+1.95,0.34,0.32,o.face||0)];
   if(o.crates){ const y=Math.max(groundAt(o.x,o.z),-0.3), a=o.yaw||0, p=rotL(o.x,o.z,a,0,2.1); return [aimB(o.x,o.z,y+0.06,y+1.25+(o.crates.length?0.6:0),1.0,1.24,a),aimB(p[0],p[1],y+0.6,y+0.84,0.5,1.12,a)]; }
@@ -28382,7 +28386,7 @@ const stkCard=(stn,t,c)=>{ const n=stkLeft(stn,t); if(n===0) return Object.assig
 function stkBuy(stn,t){ if(stkLeft(stn,t)===0||!hasCost(t.give)) return shopTrade(t); shopTrade(t); stkSold(stn,t); }
 // hold E at a stall or a shop's board: the thing under your eye, when it is not yours to take
 // (a stand on the square: the spot it stands on)
-const stkStand=stn=>{ const s=stn.city&&!stn.in&&['market','bank','coach'].includes(stn.kind)&&townSpots(stn.city).find(s=>s.kind===stn.kind&&Math.abs(s.x-stn.x)+Math.abs(s.z-stn.z)<1); return s?[s,'s',squareSet]:null; };
+const stkStand=stn=>{ const s=stn.city&&!stn.in&&!stn.spot&&['market','bank','coach'].includes(stn.kind)&&townSpots(stn.city).find(s=>s.kind===stn.kind&&Math.abs(s.x-stn.x)+Math.abs(s.z-stn.z)<1); return s?[s,'s',squareSet]:null; };
 function stkLift(stn,acts){
   if(AIM.near) return; const A=stkCounter(stn)||stkStand(stn); if(!A||stkShop(A[0])) return; const W=stkTown(A[0]); if(W.free) return; const L=stkSet(A[0],A[2]); let b=null, bd=1e9; aimEye(); const O=AIM.o, D=AIM.d;
   for(const p of L){ if(p.off||!stkLoot(p)) continue; const q=stkAt(A[0],p), x=q.x-O[0], y=(q.y0+q.y1)/2-O[1], z=q.z-O[2], t=Math.max(0,x*D[0]+y*D[1]+z*D[2]), d=(x-D[0]*t)**2+(AIM.flat?0:(y-D[1]*t)**2)+(z-D[2]*t)**2; if(d<bd){ bd=d; b=p; } }
@@ -28434,7 +28438,7 @@ function getActions(){
   const near23=(L,k)=>L.filter(s=>Math.hypot(s.x-player.x,s.z-player.z)<k).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0], sts=stationsNear(player.x,player.z,AIM.near?2.3:3.6).filter(s=>s.kind!=='seat'&&s.kind!=='sign'&&Math.abs(s.y-player.y)<2.2&&keepSee(s)), stn=aimOne(sts,2.9)||near23(sts,2.3); AIM.th=stn||'self';
   if(stn&&KEEPK.has(stn.kind)) keepActs[stn.kind](stn,acts);   // (edits189)
   else if(stn&&lawShut(stn)) acts.push(lawNo(stn));   // (edits178)
-  else if(stn&&TOWN_KIND[stn.kind]){ const T=TOWN_KIND[stn.kind], run=()=>openTown(stn.city||bankOwn(stn),T.tab); acts.push({of:stn,key:'E',label:T.w,say:T.w,ok:true,run},{key:'',more:1,label:PLACES[T.tab].n+' · '+T.v,ok:true,of:stn,run}); stkLift(stn,acts); }   // (edits181)
+  else if(stn&&TOWN_KIND[stn.kind]&&(!stn.spot||stn.city)){ const T=TOWN_KIND[stn.kind], run=()=>openTown(stn.city||bankOwn(stn),T.tab); acts.push({of:stn,key:'E',label:T.w,say:T.w,ok:true,run},{key:'',more:1,label:PLACES[T.tab].n+' · '+T.v,ok:true,of:stn,run}); stkLift(stn,acts); }   // (edits181)
   else if(stn&&stn.kind==='shop'){ counterActs(stn,acts); stkLift(stn,acts); }
   else if(stn&&stn.kind==='altar') acts.push({key:'E',label:(player.prayDay===Math.floor(time)?'🕯 You have prayed here today':'🕯 Light a candle and pray · healed and warmed'),ok:player.prayDay!==Math.floor(time),run:()=>{ player.prayDay=Math.floor(time); player.hp=Math.min(100,player.hp+50); player.warm=100; player.food=Math.min(100,player.food+10); note('🕯 A quiet moment by candlelight. You feel restored.','#f2d36a'); if(player.fac&&facById[player.fac]&&!playerRules()) gainStanding(facById[player.fac],1); }});
   else if(stn&&stn.kind==='craft') counterActs(stn,acts);
@@ -28443,7 +28447,7 @@ function getActions(){
     else if(player.fac&&player.fac!==F.id&&atWar(player.fac,F.id)) acts.push({key:'',label:'🔒 The jailer of '+F.name+' will not deal with an enemy',ok:false});
     else acts.push({key:'E',label:L.length?'🔒 Hand '+L.length+' captive'+(L.length>1?'s':'')+' to the jailer · +'+pay+' 🪙':'🔒 The jailer · bring beaten outlaws and enemy soldiers here, bound',ok:L.length>0,run:()=>jailCaptives(stn)}); }
   else if(stn&&stn.kind==='cell'){ const T=stn.t, held=T&&T.jail&&T.jail[stn.cell], J=held&&!held.dead&&jobsState().jobs.find(j=>j.kind==='rescue'&&JR(j).pris===held);
-    if(J) acts.push({key:'E',label:'🔓 Open the cell · free '+J.who,ok:true,run:()=>{ T.jail[stn.cell]=null; held.jailed=null; held.x=stn.x; held.z=stn.z; held.captive=true; held.rescued=true; const C=CITIES[J.city]; note('🔓 '+J.who+' is free. Lead them home to '+(C?cityName(C):'their town')+'.','#d8ae57',true); }});
+    if(J) acts.push({key:'E',label:'🔓 Open the cell · free '+J.who,ok:true,run:()=>{ T.jail[stn.cell]=null; held.jailed=null; held.x=stn.x; held.z=stn.z; held.captive=true; held.rescued=true; const C=cityBy(J.city); note('🔓 '+J.who+' is free. Lead them home to '+(C?cityName(C):'their town')+'.','#d8ae57',true); }});
     else if(held&&!held.dead) acts.push({key:'',label:'🔒 A prisoner of '+(facById[T.fac]?facById[T.fac].name:'the keep'),ok:false}); }
   else if(stn&&stn.kind==='warmap'){ const F=stn.t&&facById[stn.t.fac]; acts.push({key:'E',label:'🗺 Study the war plans'+(F?' of '+F.name:'')+' · its armies and enemies on your map',ok:!!F,run:()=>studyPlans(stn)}); }
   // chests and cupboards: yours to use in a town you rule (another family's are theirs); any town's well gives a drink
@@ -28581,6 +28585,7 @@ function upgradeTower(t){
 function playerTown(t,friend){
   if(!t.fac||!(rulesFac(t.fac)||friend)||t.tier<3) return;   // (edits133) or the host raising a friend's
   if(t.city){ growCity(t.city); return; }
+  if(t.open||owlOn()){ owlOpen(t,friend); return; }   // (edits225)
   for(const kind of ['town','village']){
     const K=cityK(kind), g0=groundAt(t.x,t.z);
     if(CITIES.some(c=>Math.hypot(c.x-t.x,c.z-t.z)<c.R+K.R+20)) continue;
@@ -28885,7 +28890,7 @@ const GUIDE=[
  {id:'land',name:'Fire and land',html:()=>`
   <h3>One fire for each neighbourhood</h3>
   <p>Your realm grows from a single fire. You don't light more torches beside it: you <b>raise</b> it (U) and it grows, with a bigger flame and wider land each time:</p>
-  <table class="gtable"><tr><th>Fire</th><th>Claims</th><th>Unlocks</th></tr>${TIERS.map(T=>`<tr><td>${T.name}</td><td>${T.radius} steps</td><td>${T.unlock||''}</td></tr>`).join('')}</table>
+  <table class="gtable"><tr><th>Fire</th><th>Claims</th><th>Unlocks</th></tr>${TIERS.map(T=>`<tr><td>${T.name}</td><td>${owlOn()?Math.max(T.radius,OWL_R[Math.min(TIERS.indexOf(T),8)]||0):T.radius} steps</td><td>${T.unlock||''}</td></tr>`).join('')}</table>
   <p>A second fire may only be lit at least ${NEIGHBOURHOOD} steps from your first: a new neighbourhood.</p>
   <h3>Growing outward</h3>
   <p>Houses, workplaces, barracks and roosts you build at the edge of your land widen it by about ${DISTRICT_R} steps around each, as long as your fire burns.</p>
@@ -30259,7 +30264,7 @@ function serialize(){
     inv:Object.assign({},inv), stash:Object.assign({},stash), spawn:spawnPt, far:FAR, great:GREAT, union:UNION,
     factions:factions.map(f=>({id:f.id,name:f.name,color:f.color,res:r2(f.res),grudge:r2(f.grudge),grudges:f.grudges,law:lawSave(f),fallen:f.fallen,fallenAt:r2(f.fallenAt),standing:r2(f.standing||0),away:f.away||undefined,keyHeld:f.keyHeld||undefined,ruler:f.ruler,aggression:f.aggression,maxOut:f.maxOut,lastOffer:f.lastOffer,kingDeadAt:r2(f.kingDeadAt),maxTowers:f.maxTowers,stock:f.stock?Object.fromEntries(Object.entries(f.stock).map(([k,v])=>[k,r2(v)])):undefined,tech:f.tech,foodDebt:r2(f.foodDebt||0),garrison:f.garrison===undefined?undefined:r2(f.garrison+(f.tp?0:armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0))),tp:f.tp?{army:r2((f.tp.army||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+a.n,0)),archers:(f.tp.archers||0)+armies.filter(a=>a.fac===f.id&&!a.gone).reduce((s,a)=>s+Math.min(Math.floor(a.n),Math.floor(a.arch||0)),0)}:undefined,turned:f.turned,claim:f.claim,heirSince:f.heirSince,md:f.md,wl:f.wl,cu:f.cu})),
     rel:Object.keys(rel), pacts:Object.keys(pacts), embargo:Object.keys(embargo), shops:SHOPS, beds:BEDT.m, tth:TTH.gone, keep:KEEP.m, finds:KEEP.got, stk:STK.m, chron:chronicle.slice(-120),
-    structs:structs.filter(s=>s.type!=='feast').map(s=>({iv:s.iv,hr:s.hr,ur:s.ur,us:s.us,td:s.td&&r2(s.td),id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs,lvl:s.lvl,herd:s.herd,mem:s.mem,rz:s.rz!==undefined?r2(s.rz):undefined,rn:s.rn,pk:s.pk,hutN:s.hutN})),
+    structs:structs.filter(s=>s.type!=='feast').map(s=>({iv:s.iv,hr:s.hr,ur:s.ur,us:s.us,td:s.td&&r2(s.td),id:s.id,type:s.type,x:r2(s.x),z:r2(s.z),rot:s.rot||0,tier:s.tier,fuel:s.fuel!==undefined?r2(s.fuel):undefined,fac:s.fac||null,owner:s.owner||null,hp:r2(s.hp),isCapital:!!s.isCapital,ruinName:s.ruinName||null,store:s.store!==undefined?r2(s.store):undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:s.adit||undefined,aditZ:s.aditZ,guard:s.guard!==undefined?Math.round(s.guard):undefined,reserve:s.reserve||undefined,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs,lvl:s.lvl,herd:s.herd,mem:s.mem,rz:s.rz!==undefined?r2(s.rz):undefined,rn:s.rn,pk:s.pk,hutN:s.hutN,open:s.open})),
     cities:CITIES.map(c=>({x:r2(c.x),z:r2(c.z),kind:c.kind,h:r2(c.h),an:c.v23?c.angles.map(a=>Math.round(a*1e4)/1e4):undefined,gd:c.v23&&c.grid?1:undefined,rv:c.rv24?1:undefined,hl:c.hl25?[c.hl25.gx,c.hl25.gz]:undefined,site:c.site||undefined,cwi:c.site?c.cwi:undefined,hb:c.harbour?[c.harbour.x,c.harbour.z]:undefined,rc:c.Rcap,qr:c.quarrel||undefined,gb:c.gates.map((g,i)=>g.broken?i:-1).filter(i=>i>=0),sb:c.segs.map((s,i)=>s.broken?i:-1).filter(i=>i>=0)})),
     wagons:wagSave(), mobs:mobs.filter(m=>!m.dead&&!m.traffic&&m.kind!=='caravan'&&!m.jailed&&!m.captive&&!m.yielded&&m.kind!=='citizen'&&(m.fac||m.tamed)).map(m=>({coat:m.coat,hn:m.kind==='horse'?horseNum(m):undefined,tamed:m.tamed,owner:m.owner,kind:m.kind,fac:m.fac,x:r2(m.x),z:r2(m.z),hp:r2(m.hp),role:m.role,swayed:!!m.swayed,roll:r2(m.roll),hiredUntil:m.hiredUntil,hiredFrom:m.hiredFrom,route:m.kind==='caravan'?m.route.slice(m.idx).flat().map(v=>Math.round(v)):undefined,cargo:m.cargo,dest:m.dest,hr:m.kind==='horse'&&m.hr||undefined,tth:m.kind==='horse'&&(m.tth||m.tpk||m.tht||m.stl)?tthOut(m):undefined,rt:m.kind==='horse'&&m.rentedTill||undefined,dg:m.kind==='dragon'?{col:m.col,age:r2(m.age),sex:m.sex,name:m.name,hunger:r2(m.hunger),roost:m.roost,lastLay:r2(m.lastLay),hp:r2(m.hp)}:undefined})),
     harvested, clear:clearZones.map(c=>[c.x,c.z,c.r]),
@@ -30296,7 +30301,7 @@ function loadGame(d){
   for(const s of d.structs){
     const o={id:s.id,rot:s.rot,fac:s.fac,owner:s.owner,hp:s.hp,noClear:true,face:s.face,rich:s.rich,current:s.current,ores:s.ores,field:s.field,linked:s.linked,adit:!!s.adit,aditZ:s.aditZ,guard:s.guard,reserve:s.reserve,seg:s.seg,egg:s.egg,eggAt:s.eggAt,guarded:s.guarded,eggs:s.eggs,lvl:s.lvl,herd:s.herd&&typeof s.herd==='object'?cleanHerd(s.herd):undefined,...(TY.SITES.has(s.type)?tyClean(s):{}),mem:memClean(s.mem),...rseClean(s)};
     if(WORK_IDS.has(s.type)) o.workers=[];
-    if(s.type==='tower') Object.assign(o,{tier:s.tier,fuel:s.fuel,isCapital:s.isCapital,ruinName:s.ruinName||undefined});
+    if(s.type==='tower') Object.assign(o,{tier:s.tier,fuel:s.fuel,isCapital:s.isCapital,ruinName:s.ruinName||undefined,open:s.open?1:undefined});
     if(s.type==='woodstore') o.store=s.store||0;
     if(s.type==='ruin'||s.type==='treehouse'){ o.len=s.len; o.h=s.h; }
     addStruct(s.type,s.x,s.z,o);
@@ -30307,6 +30312,7 @@ function loadGame(d){
     cityLayout(c); const cd=(d.cities||[])[CITIES.indexOf(c)]; if(cd){ if(cd.hb) c.harbour={x:cd.hb[0],z:cd.hb[1]}; for(const i of cd.gb||[]) if(c.gates[i]) c.gates[i].broken=true; for(const i of cd.sb||[]) if(c.segs[i]) c.segs[i].broken=true; const b=cityBreaches(c); c.breached=b.outer&&(!b.hasInner||b.inner); c.outerNoted=b.outer; }
     if(t){ t.city=c; buildTowerMesh(t); updateClaim(t,true); } buildCityMesh(c);
   }
+  for(const t of towers) owlMark(t);   // (edits225)
   for(const c of CITIES) absorbStructs(c);   // (v114) a world saved with a watch-fire standing in a town's wall is put right
   for(const s of structs) if(s.type==='ladder'&&Array.isArray(s.seg)){ const c=CITIES[s.seg[0]], sg=c&&c.segs[s.seg[1]]; if(sg){ sg.ladder=s.fac; if(!s.lad){ ladderOn(s); if(s.group) scene.remove(s.group); buildStructMesh(s); } } }   // (edits124)
   // trails: restore the network, or grow one for saves made before trails existed
@@ -31818,8 +31824,8 @@ function hostSendMobs(slow){
   }
   sendChunks({t:'mobs',ts:Math.round(performance.now())},{g:gone,a});
 }
-function structSig(s){ return (s.egg===undefined?'':s.egg)+'|'+(s.fac||'')+'|'+(s.tier===undefined?'':s.tier)+'|'+Math.round(s.hp)+'|'+(s.fuel===undefined?'':Math.round(s.fuel))+'|'+(s.isCapital?1:0)+'|'+(s.store===undefined?'':Math.round(s.store))+'|'+(s.rich===undefined?'':Math.round(s.rich))+'|'+(s.owner||'')+'|'+(s.guard?Math.round(s.guard):'')+'|'+(s.reserve||'')+'|'+(s.lvl||'')+'|'+(s.herd?JSON.stringify(s.herd):'')+(s.iv||s.hr!==undefined||s.ur||s.td?JSON.stringify([s.iv,s.hr,s.ur,Math.round((s.td||0)*2)]):'')+(s.mem?JSON.stringify(s.mem):'')+(s.rz!==undefined?'|'+Math.ceil(s.rz/s.rn*12)+','+Math.round((s.rr||0)*2):''); }
-function structUpd(s){ return {id:s.id,egg:s.egg,fac:s.fac||null,tier:s.tier,hp:Math.round(s.hp),fuel:s.fuel!==undefined?Math.round(s.fuel):undefined,isCapital:s.isCapital?1:0,store:s.store!==undefined?Math.round(s.store):undefined,rich:s.rich!==undefined?Math.round(s.rich):undefined,owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined,reserve:s.reserve||undefined,lvl:s.lvl||undefined,herd:s.herd||undefined,iv:s.iv,hr:s.hr,ur:s.ur,us:s.us,td:s.td&&r2(s.td),mem:s.mem||undefined,rz:s.rz!==undefined?r2(s.rz):undefined,rr:s.rr?r2(s.rr):undefined}; }
+function structSig(s){ return (s.egg===undefined?'':s.egg)+'|'+(s.fac||'')+'|'+(s.tier===undefined?'':s.tier)+'|'+Math.round(s.hp)+'|'+(s.fuel===undefined?'':Math.round(s.fuel))+'|'+(s.isCapital?1:0)+'|'+(s.store===undefined?'':Math.round(s.store))+'|'+(s.rich===undefined?'':Math.round(s.rich))+'|'+(s.owner||'')+'|'+(s.guard?Math.round(s.guard):'')+'|'+(s.reserve||'')+'|'+(s.lvl||'')+'|'+(s.herd?JSON.stringify(s.herd):'')+(s.iv||s.hr!==undefined||s.ur||s.td?JSON.stringify([s.iv,s.hr,s.ur,Math.round((s.td||0)*2)]):'')+(s.mem?JSON.stringify(s.mem):'')+(s.rz!==undefined?'|'+Math.ceil(s.rz/s.rn*12)+','+Math.round((s.rr||0)*2):'')+(s.open?'|o':''); }
+function structUpd(s){ return {open:s.open,id:s.id,egg:s.egg,fac:s.fac||null,tier:s.tier,hp:Math.round(s.hp),fuel:s.fuel!==undefined?Math.round(s.fuel):undefined,isCapital:s.isCapital?1:0,store:s.store!==undefined?Math.round(s.store):undefined,rich:s.rich!==undefined?Math.round(s.rich):undefined,owner:s.owner||null,guard:s.guard?Math.round(s.guard):undefined,reserve:s.reserve||undefined,lvl:s.lvl||undefined,herd:s.herd||undefined,iv:s.iv,hr:s.hr,ur:s.ur,us:s.us,td:s.td&&r2(s.td),mem:s.mem||undefined,rz:s.rz!==undefined?r2(s.rz):undefined,rr:s.rr?r2(s.rr):undefined}; }
 function structFull(s){ return Object.assign(structUpd(s),{type:s.type,seg:s.type==='ladder'?s.seg:undefined,x:r2(s.x),z:r2(s.z),rot:s.rot||0,ruinName:s.ruinName||undefined,len:s.len,h:s.h,face:s.face!==undefined?r2(s.face):undefined,current:s.current,ores:s.ores,field:s.field,adit:s.adit?1:undefined,aditZ:s.aditZ,rn:s.rn,pk:s.pk,hutN:s.hutN}); }
 function hostSendStructs(){
   const add=[],upd=[],rm=[],cur=new Set();
@@ -32031,7 +32037,7 @@ function applyStructFull(d){
   const o={id:d.id,rot:d.rot,fac:d.fac,owner:d.owner,hp:d.hp,face:d.face,rich:d.rich,current:d.current,ores:d.ores,field:d.field,adit:!!d.adit,aditZ:+d.aditZ||undefined,egg:d.egg,lvl:d.lvl|0||undefined,herd:d.herd&&typeof d.herd==='object'?cleanHerd(d.herd):undefined,...(TY.SITES.has(d.type)?tyClean(d):{}),mem:memClean(d.mem),...rseClean(d)};
   if(d.type==='feast') o.noClear=true;
   if(WORK_IDS.has(d.type)) o.workers=[];
-  if(d.type==='tower') Object.assign(o,{tier:d.tier,fuel:d.fuel,isCapital:!!d.isCapital,ruinName:d.ruinName,guard:d.guard||0,reserve:d.reserve||0});
+  if(d.type==='tower') Object.assign(o,{open:d.open?1:undefined,tier:d.tier,fuel:d.fuel,isCapital:!!d.isCapital,ruinName:d.ruinName,guard:d.guard||0,reserve:d.reserve||0});
   if(d.type==='woodstore') o.store=d.store||0;
   if(d.type==='ruin'){ o.len=d.len; o.h=d.h; o.noClear=true; }
   if(d.type==='treehouse'){ o.len=d.len; o.h=d.h; }
@@ -32053,8 +32059,8 @@ function applyStructUpd(d){
   if(s.type==='tower'){ s.guard=d.guard||0; s.reserve=d.reserve||0; }
   const fac=d.fac&&facById[d.fac]?d.fac:null;
   if(s.type==='tower'){
-    let rebuild=false;
-    if(d.tier!==undefined&&d.tier!==s.tier&&TIERS[d.tier]){ const up=d.tier>s.tier; s.tier=d.tier; s.maxHp=TIERS[d.tier].hp; clearArea(s.x,s.z,TOWER_CLEAR[d.tier]); rebuild=true; s.upPending=0; if(up&&s.city) growCity(s.city); /* (edits133) its town grows as the host's */ }
+    let rebuild=false; if(!!d.open!==!!s.open){ s.open=d.open?1:undefined; rebuild=true; wallsFor=-1; OWNT.v=-1; }   // (edits225)
+    if(d.tier!==undefined&&d.tier!==s.tier&&TIERS[d.tier]){ const up=d.tier>s.tier; s.tier=d.tier; s.maxHp=TIERS[d.tier].hp; clearArea(s.x,s.z,s.open&&!s.city&&d.tier>=4?OWP+0.6:TOWER_CLEAR[d.tier]); rebuild=true; s.upPending=0; if(up&&s.city) growCity(s.city); /* (edits133) its town grows as the host's */ }
     if(fac!==(s.fac||null)){ wonFire(s.fac,fac,s); s.fac=fac; rebuild=true; }
     if(d.isCapital!==undefined&&!!d.isCapital!==!!s.isCapital){ s.isCapital=!!d.isCapital; rebuild=true; }
     if(d.fuel!==undefined) s.fuel=d.fuel;
@@ -32638,7 +32644,7 @@ const good=f=>(pth().good&&pth().good[f.id])||0;
 function allyChance(f){ const me=player.fac; if(!me) return 0; const common=factions.some(c=>!c.fallen&&atWar(me,c.id)&&atWar(f.id,c.id)); return clamp((common?0.65:0.2)-f.aggression*0.3+(facTowers(me).length>=facTowers(f.id).length?0.1:0)+good(f)/100,0.03,0.97); }
 const GIFT_COST=15;
 function sendGift(f){ if((inv.coins||0)<GIFT_COST) return; inv.coins-=GIFT_COST; const p=pth(); p.good=p.good||{}; p.good[f.id]=Math.min(100,(p.good[f.id]||0)+Math.round(22-f.aggression*14)); setGrudge(f,MY_ID,-1); sfx('coin'); renderRes(); renderRealm(); }
-const boardAt=()=>{ const c=nearTown(); if(!c) return null; if(!cityOf(player.x,player.z,0)) return gateOf(c); return townSpots(c).find(s=>s.kind==='board')||gateOf(c); };
+const boardAt=()=>{ const c=nearTown(), own=owlNear('board'), q=!c?null:!cityOf(player.x,player.z,0)?gateOf(c):townSpots(c).find(s=>s.kind==='board')||gateOf(c); return own&&q?near([own,q]):own||q; };
 const studied=()=>colony&&colony.research?TECHS.find(t=>t.id===colony.research):null, studying=()=>!!studied()&&myWorks().some(s=>s.type==='school'&&s.workers&&s.workers.length);
 // a chest by the walk to it, one in a cave counting its way down as well (and the first of all in the open, if there is one)
 function chestGoal(first){ const under=player.y<groundAt(player.x,player.z)-2.5; let b=null, bd=1e12;
@@ -32646,10 +32652,10 @@ function chestGoal(first){ const under=player.y<groundAt(player.x,player.z)-2.5;
 const wildHorse=()=>near(mobs,m=>m.kind==='horse'&&!m.dead&&!m.ridden&&(!m.tamed||m.owner===MY_ID));
 // a place in the nearest town that has it: its gate, then the place itself once you are within the walls
 const inTown=(has)=>{ for(const c of CITIES.filter(c=>c.t&&c.t.fac&&!gateHostile(c,player)).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))){ const s=has(c); if(s) return cityOf(player.x,player.z,0)===c?s:gateOf(c); } return null; };
-const stableAt=()=>near([inTown(c=>townSpots(c).find(s=>s.kind==='coach')),...INNS.map(n=>n.stations.find(s=>s.kind==='stable'))].filter(Boolean));
+const stableAt=()=>near([owlNear('coach'),inTown(c=>townSpots(c).find(s=>s.kind==='coach')),...INNS.map(n=>n.stations.find(s=>s.kind==='stable'))].filter(Boolean));
 const anvilAt=()=>near([inTown(c=>near(cityStations(c),s=>s.kind==='anvil')),...structs.filter(s=>s.stations&&player.fac&&s.fac===player.fac).map(s=>s.stations.find(q=>q.kind==='anvil'))].filter(Boolean));
 // (edits106) where a good the path asks for comes from: your own source for it, else the nearest trading post
-const postAt=()=>{ const c=nearTown(); if(!c) return null; if(cityOf(player.x,player.z,0)!==c) return gateOf(c); return townSpots(c).find(s=>s.kind==='market')||gateOf(c); };
+const postAt=()=>{ const c=nearTown(), own=owlNear('market'), q=!c?null:cityOf(player.x,player.z,0)!==c?gateOf(c):townSpots(c).find(s=>s.kind==='market')||gateOf(c); return own&&q?near([own,q]):own||q; };
 const myWork=(t,f)=>near(structs,s=>s.type===t&&(s.owner===MY_ID||(!!player.fac&&s.fac===player.fac))&&(!f||f(s)));
 const sawAt=()=>{ const s=myWork('lumber'); return s&&s.stations&&s.stations.find(q=>q.kind==='saw')||null; };
 // (the land near you as made: asked every 0.4 s for as long as a fire's goal lasts, so no land is made for it on the spot)
@@ -33132,7 +33138,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:224,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:225,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -33736,10 +33742,10 @@ $('shop-body').addEventListener('click',e=>{ const b=e.target.closest('[data-sho
   const q=counterList(stn).find(q=>q.k===k&&q.ok); if(!q) return; if(q.shut){ hideOverlay('shop'); requestLock(); } q.run(); renderShop(); });
 // ---- the fire: what it is and what it would be ----
 const ownFires=()=>ownsRealm()?facTowers(player.fac):[];
-const fireV=(a,b)=>a.radius+' → '+b.radius;
+const fireV=t=>owlNext(t).join(' → ');
 function fireCards(t){
   const out=[]; if(!t||t.tier>=TOP_TIER) return out; const N=TIERS[t.tier+1], Q=TIERS[t.tier+2], wait=t.upPending>performance.now();
-  out.push({id:'fire-'+(t.tier+1),ic:firePic(t.tier+1),n:N.name,v:fireV(TIERS[t.tier],N),s:'steps of land',c:N.cost,b:'Raise',st:wait?'off':hasCost(N.cost)?'can':'dear'});
+  out.push({id:'fire-'+(t.tier+1),ic:firePic(t.tier+1),n:N.name,v:fireV(t),s:'steps of land',c:N.cost,b:'Raise',st:wait?'off':hasCost(N.cost)?'can':'dear'});
   if(Q) out.push({id:'fire-'+(t.tier+2),ic:firePic(t.tier+2),st:'lock',why:['Fire',N.name]}); return out; }
 // ---- the places round a town's square: one panel each, and nothing else in it ----
 const PLACES={
@@ -33759,7 +33765,7 @@ function townDo(d,c){
   else if(d.bank){ const v=d.bank; if(v==='in10') bankDo('in',10); else if(v==='inall') bankDo('in',inv.coins||0); else if(v==='out10') bankDo('out',10); else if(v==='outall') bankDo('out',S.bank); else bankDo('repay'); }
   else if(d.loan) bankDo('loan',+d.loan); else if(d.crate) crateDo(c,d.crate,true); else if(d.crsell!==undefined) crateDo(c,+d.crsell,false);
   else if(d.cart){ const p=st(); if(d.cart==='buy') buyCart(p.x+1.5,p.z-1.5); else if(d.cart==='grow') cartGrow(); else if(KIT[d.cart]) kitUp(d.cart); else { const f=fetchCartFee(); if((inv.coins||0)>=f){ inv.coins-=f; S.cart.x=p.x+1.5; S.cart.z=p.z-1.5; S.cart.hitched=false; note('🛒 Your cart waits by the stable','#d8ae57'); renderRes(); } } }
-  else if(d.coach!==undefined) coachTo(CITIES[+d.coach]); else if(d.horse==='pack') tthBuy(); else if(d.horse){ hideOverlay('town'); requestLock(); rentHorse(st(),d.horse==='buy'); }
+  else if(d.coach!==undefined) coachTo(cityBy(+d.coach)); else if(d.horse==='pack') tthBuy(); else if(d.horse){ hideOverlay('town'); requestLock(); rentHorse(st(),d.horse==='buy'); }
   else if(d.learn) learn(d.learn); else if(d.hire) hireDo(c); else if(d.shopbuy){ const s=shopBy(d.shopbuy); if(s&&shopBuy(s)){ pth().wp={x:r2(s.cx),z:r2(s.cz)}; BIGMAP.key=''; } }
   renderTown(); }
 const farTxt=d=>d>999?(d/1000).toFixed(1)+' km':Math.round(d)+' m', coinV=n=>'+'+n+' '+resIc('coins');
@@ -33780,7 +33786,7 @@ const POST2=['flour','berries','mushrooms','cooked','milk','eggs','ice'], MAKER=
 const POST_ROWS=[['Raw goods',['wood','stone','clay','coal','iron','fiber','grain','silver','gold']],['Worked goods',['planks','bricks','steel']],['Food',['meat','fish','bread','flour','veg','berries','mushrooms','cooked','milk','eggs','ice']]];
 const postIdx=k=>{ const i=GOODS.indexOf(k); return i<0?GOODS.length+POST2.indexOf(k):i; }, postSells=(c,k)=>(GOODS.includes(k)||k==='flour')&&!(MAKER[k]&&townHas(c,MAKER[k]));
 function postCards(c){
-  const S=jobsState(), seen=S.visited.map(i=>CITIES[i]).filter(o=>o&&o!==c), coins=inv.coins||0, coin=resIc('coins'), out=[], top=(k,f)=>{ let b=null,bp=0; for(const o of seen){ const p=f(o,k); if(p>bp){ bp=p; b=o; } } return b&&[b,bp]; };
+  const S=jobsState(), seen=S.visited.map(i=>CITIES[i]).filter(o=>o&&o!==c).concat(owlHave('market',c)), coins=inv.coins||0, coin=resIc('coins'), out=[], top=(k,f)=>{ let b=null,bp=0; for(const o of seen){ const p=f(o,k); if(p>bp){ bp=p; b=o; } } return b&&[b,bp]; };
   for(const [name,L] of POST_ROWS){ const R=[];
     for(const k of L){ const have=Math.floor(inv[k]||0), sells=postSells(c,k); if(have>0) TCV.seen.add(k); if(!sells&&!TCV.seen.has(k)) continue;
       const b=sells?buyPrice(c,k):0, s=sellPrice(c,k), m=top(k,sellPrice), up=m&&m[1]>(b||s);
@@ -33816,7 +33822,7 @@ function stableCards(c){
   else { const f=fetchCartFee(), away=Math.hypot(S.cart.x-player.x,S.cart.z-player.z)>40; out.push(tcard(away?{id:'cart1',ic:cic('cart'),n:'Your cart',v:farTxt(Math.hypot(S.cart.x-player.x,S.cart.z-player.z))+' off',c:{coins:f},b:'Fetch',st:st(f),a:{'data-cart':'fetch'}}:{id:'cart1',ic:cic('cart'),n:'Your cart',v:cartMax()+' crates',s:'It is here',st:'own'})); }
   { const n=Math.max(1,cartLv()), me=myStep(); let q=0; for(let i=n+1;i<=3&&q<2;i++,q++){ const U=CART_UP[i]; if(me.i<U.i||i>n+1||!S.cart) out.push(tcard({id:'cart'+i,ic:cic('cart'),st:'lock',why:!S.cart||(i>n+1&&me.i>=U.i)?['Cart',i===2?'Yours first':'9 crates first']:['Rank',STEPS[U.i].n],bar:S.cart&&me.i<U.i?me.pts/STEPS[U.i].at:undefined})); else out.push(tcard({id:'cart'+i,ic:cic('cart'),n:i===2?'Long cart':'Great wagon',v:cartMax()+' → '+(3+3*i),s:'crates',c:U.c,b:'Buy',st:hasCost(U.c)?'can':'dear',a:{'data-cart':'grow'}})); if(!S.cart) break; } }
   out.push(tcHead('wagons','Your caravans')); if(!player.fac||!playerRules()||!hasWork('market')) out.push(tcard({id:'wg',ic:cic('cart'),st:'lock',why:!player.fac||!playerRules()?['Fire','Torch']:['Market','Yours first']})); else for(const q of wagCards()) out.push(tcard(q.up?Object.assign(q,{a:{'data-cart':q.up}}):q));
-  const known=S.visited.map(i=>CITIES[i]).filter(o=>o&&o!==c), D=o=>Math.hypot(o.anchor.x-player.x,o.anchor.z-player.z); out.push(tcHead('coach','Coach'));
+  const known=S.visited.map(i=>CITIES[i]).filter(o=>o&&o!==c).concat(owlHave('coach',c)), D=o=>Math.hypot(o.anchor.x-player.x,o.anchor.z-player.z); out.push(tcHead('coach','Coach'));
   for(const o of known.sort((a,b)=>D(a)-D(b))){ const f=coachFare(o); out.push(tcard({id:'to'+cityIdx(o),ic:cic('coach'),n:esc(cityName(o)),v:farTxt(D(o)),c:{coins:f},b:'Go',st:st(f),a:{'data-coach':cityIdx(o)}})); }
   const next=CITIES.filter(o=>o!==c&&!known.includes(o)).sort((a,b)=>D(a)-D(b)).slice(0,known.length?1:2); for(const o of next) out.push(tcard({id:'to'+cityIdx(o),ic:cic('coach'),st:'lock',why:['First on foot',o.found?cityName(o):farTxt(D(o))]}));
   return out; }
@@ -33854,7 +33860,7 @@ const WGIVE={torch:()=>TIERS[0].radius+' <small>steps of land</small>',campfire:
   hatchet:()=>'×3 '+resIc('wood'),pickaxe:()=>'×3 '+resIc('stone'),ipick:()=>'×2 '+resIc('stone')+resIc('iron'),shovel:()=>'Digs',sword:()=>'24 <small>damage</small>',gear:()=>'Climbs cliffs',glider:()=>'Glides',cook:()=>'+30 <small>food</small>',bread:()=>'+40 <small>food</small>',stew:()=>'+35 <small>food</small>',levy:()=>'+1 <small>soldier</small>'};
 // the one thing that opens it: [what, which], or null
 function cardLock(it){
-  if(SETD[it.id]) return townLock(it);
+  if(SETD[it.id]||OWK[it.id]) return townLock(it);
   if(WORK_IDS.has(it.id)){ if(!player.fac||!playerRules()) return ['Fire','Torch']; if(it.id==='bank'&&!bankFire(player.fac)) return ['Fire','Town Square']; if(it.id==='warroom'){ const w=wrNeed(player.fac); if(w) return w==='Needs a barracks'?['Build','Barracks']:w==='Needs a Town Square'?['Fire','Town Square']:['Yours','One is enough']; } if(it.stat&&colony.tech[it.tech]&&colony.stats[it.stat[0]]<it.stat[1]) return ['Trade',it.stat[1]]; }
   if(it.tech&&!colony.tech[it.tech]) return ['Learn',TECHS.find(t=>t.id===it.tech).name];
   if(it.id==='hut'&&!towers.some(t=>t.fac&&t.fac===player.fac&&t.tier>=3)) return ['Fire','Town Square'];
@@ -33997,18 +34003,21 @@ const OWNT={v:-1,n:-1,L:[],all:null,cn:-1,by:new Map(),of:new Map()};
 const setKey=()=>structVer+claimVersion*1e6;
 function setTownsMake(){
   const T=OWNT, old=T.of, M=T.of=new Map(); T.v=setKey(); T.n=structs.length; T.L=[]; T.by=new Map(); T.all=null;
-  for(const s of structs){ const h=SETD[s.type]&&s.mini&&s.mini.houses[0]; if(!h) continue; let t=null, bd=1e9; for(const f of towers){ const d=Math.hypot(f.x-s.x,f.z-s.z)-(f.fac===s.fac?1e5:0); if(d<bd){ bd=d; t=f; } }
-    const id=t?t.id:0; let c=M.get(id); if(!c){ const o=old.get(id); c=o&&o.t===t?o:setTownNew(t||{fac:s.fac,x:s.x,z:s.z,tier:2}); c.was=c.houses; c.set=[]; M.set(id,c); T.L.push(c); } c.set.push(s); }
-  for(const c of T.L){ c.set.sort((a,b)=>a.id-b.id); const H=c.set.map(s=>s.mini.houses[0]), n={}; if(H.length!==c.was.length||H.some((h,i)=>h!==c.was[i])){ c.houses=H; c.stations=null; c._tavH=undefined; } c.was=null; c.R=0; c.folk=c.folk.filter(m=>!m.dead&&mobs.includes(m));
+  const at=(t,s)=>{ const id=t?t.id:0; let c=M.get(id); if(!c){ const o=old.get(id); c=o&&o.t===t?o:setTownNew(t||{fac:s.fac,x:s.x,z:s.z,tier:2}); c.was=c.houses; c.set=[]; c.pub=[]; M.set(id,c); T.L.push(c); } return c; };   // (edits225: pub, its stands)
+  for(const t of towers) if(t.open&&t.fac&&humanRealm(facById[t.fac])) at(t);
+  for(const s of structs){ const h=SETD[s.type]&&s.mini&&s.mini.houses[0]; if(!h&&!owlPub(s)) continue; let t=null, bd=1e9; for(const f of towers){ const d=Math.hypot(f.x-s.x,f.z-s.z)-(f.fac===s.fac?1e5:0); if(d<bd){ bd=d; t=f; } }
+    const c=at(t,s); (h?c.set:c.pub).push(s); }
+  for(const c of T.L){ c.set.sort((a,b)=>a.id-b.id); const H=c.set.map(s=>s.mini.houses[0]), n={}; if(H.length!==c.was.length||H.some((h,i)=>h!==c.was[i])){ c.houses=H; c.stations=null; c._tavH=undefined; } c.was=null; c.R=c.t.open&&!c.t.city?c.t.r||0:0;
+    { const Q=c.pub.sort((a,b)=>a.id-b.id).flatMap(s=>s.spots||[]); if(Q.length!==c.townSpots.length||Q.some((q,i)=>q!==c.townSpots[i])){ c.townSpots=Q; c.stations=null; } for(const q of Q) c.R=Math.max(c.R,Math.hypot(q.x-c.x,q.z-c.z)+8); } c.folk=c.folk.filter(m=>!m.dead&&mobs.includes(m));
     for(const s of c.set){ c.R=Math.max(c.R,Math.hypot(s.x-c.x,s.z-c.z)+8); s.nth=n[s.type]=(n[s.type]||0)+1; } for(const q of shopList(c)){ q.set=c.set.find(s=>shopKey(s.x,s.z)===q.k); if(q.set) T.by.set(q.k,q); } }
   for(const [id,c] of old) if(M.get(id)!==c) for(const m of c.folk) if(!m.dead){ m.dead=true; scene.remove(m.rig.g); } }
 // (its name is the town's that has grown there, else its realm's; it takes what a town of its fire's stage would)
 const setTownNew=t=>({own:true,t,x:t.x,z:t.z,anchor:t,R:0,houses:[],stalls:[],outsk:[],townSpots:[],well:null,stations:null,folk:[],spawned:true,seed:Math.round(t.x*7)^Math.round(t.z*13),
-  get folkFac(){ return t.fac; }, get kind(){ return t.city?t.city.kind:t.tier>=5?'city':t.tier>=4?'town':'village'; }, get name(){ const F=facById[t.fac]; return t.city?townName(t.city):F?F.name:'the wilds'; }});
+  get folkFac(){ return t.fac; }, get builtFac(){ return t.fac; }, get kind(){ return t.city?t.city.kind:t.open?cityKindFor(t.tier)||'village':t.tier>=5?'city':t.tier>=4?'town':'village'; }, get name(){ const F=facById[t.fac]; return t.city?townName(t.city):F?F.name:'the wilds'; }});
 const ownTowns=()=>{ if(OWNT.v!==setKey()||OWNT.n!==structs.length) setTownsMake(); return OWNT.L; };
 // every town, those you have made among them
 function setTowns(){ const L=ownTowns(); if(!L.length) return CITIES; if(!OWNT.all||OWNT.cn!==CITIES.length||OWNT.c0!==CITIES[0]){ OWNT.all=[...CITIES,...L]; OWNT.cn=CITIES.length; OWNT.c0=CITIES[0]; } return OWNT.all; }
-function setTown(s){ ownTowns(); for(const c of OWNT.L) if(c.set.includes(s)) return c; return null; }
+function setTown(s){ ownTowns(); for(const c of OWNT.L) if(c.set.includes(s)||c.pub.includes(s)) return c; return null; }
 function setBy(k){ ownTowns(); return OWNT.by.get(k)||null; }
 // how many a player holds in the realms' towns: only those count against the rank's limit
 const shopsHeld=()=>shopsMine().filter(k=>!setBy(k));
@@ -34038,7 +34047,7 @@ function setDown(s){ if(!s||structs.indexOf(s)<0) return; burst(s.x,s.y+1.6,s.z,
 // Your houses, bakery, school and the other buildings that ask nothing of the land but room stand where you look, too, and turn the same way (what belongs by a river, a hillside,
 // a wood or a cave's mouth finds its place as before). SET_ROW: those with a front, which line up along a street
 const SETF=new Set(['hut','bank','bakery','florist','market','school','library','chapel','healer','mint','barracks','warroom','statue','yard','farm','pasture','stable','hitch']), SET_ROW=new Set(['hut','bank','bakery','florist','school','library','chapel','healer','mint',...Object.keys(SETD)]);
-const setWay=id=>!!SETD[id]||!AIM.near&&SETF.has(id);
+const setWay=id=>!!SETD[id]||!!OWK[id]||!AIM.near&&SETF.has(id);
 // SDN.ry: the heading you gave it (null: its door toward you); w: what the mouse wheel has turned and not yet used; g: the ghost
 const SDN={news:new Set(),sent:[],id:null,ry:null,w:0,wt:0,g:null,q:null,G:new Map(),M:new Map(),x:0,z:0,f:0};
 // the point of the ground you look at, from your own eyes or, from behind you, through the middle of the picture; no nearer than its own depth asks, no farther than 26 m (looking up: the farthest)
@@ -34054,7 +34063,7 @@ function rectsMeet(a,b,m){
   return true; }
 const setRect=s=>BSIZE[s.type]?[s.x,s.z,s.ry!==undefined?s.ry:s.face||0,BSIZE[s.type][0]/2,BSIZE[s.type][1]/2]:null;
 // the ground before a front is cleared, as the ground under it is: no boulder or stump on a doorstep or where customers stand
-const SET_DOOR=new Set([...SET_ROW,'market','barracks','warroom']);
+const SET_DOOR=new Set([...SET_ROW,'market','barracks','warroom','t_board','t_coach','t_guild']);
 function setFront(s){ const [w,d]=BSIZE[s.type], f=s.face!==undefined?s.face:s.rot?Math.PI/2:0, b=d/2+0.5; clearArea(s.x+Math.sin(f)*b,s.z+Math.cos(f)*b,w/2); }
 // what the building itself asks, before any place is looked at
 function setAsks(id,b,cost){
@@ -34065,19 +34074,19 @@ function setAsks(id,b,cost){
   return id==='warroom'&&wrNeed(player.fac)||id==='bank'&&!bankFire(player.fac)&&'Needs a Town Square'||''; }
 // why it cannot stand there ('' if it can)
 function setBad(id,x,z,ry){
-  const D=SETD[id], [w,d]=BSIZE[id], c=Math.cos(ry), n=Math.sin(ry), hw=w/2, hd=d/2, at=(a,b)=>[x+a*c+b*n,z-a*n+b*c], tier=D?D.tier:id==='hut'?3:0, front=SET_ROW.has(id)?1.3:0.2;
+  const D=SETD[id], [w,d]=BSIZE[id], c=Math.cos(ry), n=Math.sin(ry), hw=w/2, hd=d/2, at=(a,b)=>[x+a*c+b*n,z-a*n+b*c], tier=D?D.tier:id==='hut'||OWK[id]?3:0, front=SET_ROW.has(id)?1.3:0.2;
   if(tier&&!towers.some(t=>t.fac===player.fac&&t.tier>=tier&&Math.hypot(t.x-x,t.z-z)<NEIGHBOURHOOD)) return 'Needs a '+FIRE_AT[tier]+' of yours nearby';
   if(id!=='hitch'&&ownerAt(x,z)!==player.fac) return 'Build this inside your own land';   // (its middle; a corner may reach past the edge of your land, not into another's)
   let lo=1e9, hi=-1e9; const mid=groundAt(x,z); for(let i=-2;i<=2;i++) for(let j=-2;j<=3;j++){ const p=at(i/2*(hw+0.2),j===3?hd+front:j/2*(hd+0.2)), g=groundAt(p[0],p[1]); lo=Math.min(lo,g); hi=Math.max(hi,g); if(g<0.6) return 'Cannot build on water'; const o=ownerAt(p[0],p[1]); if(o&&o!==player.fac) return 'This land belongs to '+facById[o].name; }
   if(id==='farm'||id==='pasture'){ if(slopeAt(x,z)>(id==='farm'?0.35:0.5)||hi-lo>(id==='farm'?3.4:6)) return id==='farm'?'Farms need flat ground':'A paddock needs gentle ground'; if(id==='pasture'&&penHouseBad(x,z,ry)) return 'The farmhouse needs level ground'; }
-  else if(hi-lo>2.4||Math.max(hi-mid,mid-lo)>1.7) return 'Too steep to build here';
+  else if(OWK[id]?hi-lo>0.75:hi-lo>2.4||Math.max(hi-mid,mid-lo)>1.7) return OWK[id]?'Needs level ground':'Too steep to build here';
   if(id==='stable'){ const w=stableBad(x,z,ry); if(w) return w; }
   const ku=Math.max(1,Math.ceil(hw/3)), kv=Math.max(1,Math.ceil(hd/3)); for(let i=-ku;i<=ku;i++) for(let j=-kv;j<=kv;j++){ const p=at(i/ku*hw,j/kv*hd); if(featAt(p[0],p[1])) return 'Not here: the rock is broken and hollow'; if(onRoad(p[0],p[1],1.2)) return 'Keep the road clear'; if(CITIES.length&&cityBlocks(p[0],p[1],1)) return 'There is no room here among the city’s streets and houses'; if(findFoot(p[0],p[1],0.8)) return 'Something is in the way'; const q=innAt(p[0],p[1]); if(q&&innClose(q,p[0],p[1],1)) return 'Something is in the way'; }
   const R=[x,z,ry,hw,hd]; if(SDN.sent.length){ const now=performance.now(); SDN.sent=SDN.sent.filter(q=>now-q.t<4000); if(SDN.sent.some(q=>rectsMeet(R,q.r,0.6))) return 'Something is in the way'; }
   for(const s of structs){ if(s.type==='vent'||Math.abs(s.x-x)>44||Math.abs(s.z-z)>44) continue;
-    if(s.type==='tower'){ const k=TOWER_CLEAR[Math.min(s.tier,TOWER_CLEAR.length-1)]+0.6; if(rectsMeet(R,[s.x,s.z,0,k*0.8,k*0.8],0)) return 'Too close to the fire'; continue; }
+    if(s.type==='tower'){ const k=s.tier>=2&&!s.city&&(s.open||owlOn())&&s.fac&&humanRealm(facById[s.fac])?13:TOWER_CLEAR[Math.min(s.tier,TOWER_CLEAR.length-1)]+0.6; if(rectsMeet(R,[s.x,s.z,0,k*0.8,k*0.8],0)) return 'Too close to the fire'; continue; }
     const q=setRect(s); if(q?rectsMeet(R,q,0.6):s.type==='cave'?Math.hypot(s.x-x,s.z-z)<3+hd:rectsMeet(R,[s.x,s.z,s.ry||0,1,1],0.4)) return 'Something is in the way'; }
-  { const w=signBars(id,x,z,ry,R); if(w) return w; }
+  { const w=signBars(id,x,z,ry,R)||owlBars(id,x,z,ry,R); if(w) return w; }
   if(blocks.size) for(const b of blocks.values()) if(Math.abs(b.i-x)<16&&Math.abs(b.j-z)<16&&insideBox(b.i,b.j,x,z,ry,hw+0.8,hd+0.8)) return 'Something is in the way';
   if(insideBox(player.x,player.z,x,z,ry,hw+0.5,hd+0.5)&&id!=='farm'&&id!=='pasture') return 'Step back';
   return tthSetBad(id,x,z,ry); }
@@ -34334,6 +34343,108 @@ function rseHelp(dt){ const P=player; if(!P||!P.rsb) return; const s=structById.
   const w=RSE_ME*skillMul('building')*dt; s.rz=Math.max(net.guest()?0.02:0,s.rz-w); if(net.guest()){ P.rsW+=w; if(performance.now()-P.rsS>900){ P.rsS=performance.now(); net.req({op:'raise',id:s.id,n:r2(P.rsW)}); P.rsW=0; } } }
 // (the host: work a friend has done, no more than two pairs of hands could)
 function rseAsk(uid,d){ const s=structById.get(d.id), a=avByUid(uid); if(!s||s.rz===undefined||!s.rg||!a||rseOff(s,a.x,a.z)>7) return; const t=simT, most=(t-(a.rsAt===undefined?t-1.2:a.rsAt))*RSE_ME*2+1; a.rsAt=t; s.rz=Math.max(0,s.rz-clamp(+d.n||0,0,Math.min(most,12))); }
+
+// ================= the land round your own Town Square stays open (edits225) =================
+// (the owner, 31 December: "I don't like the way that the markets are positioned ... They shouldn't just be random stands next to the fire, period. They should be
+// things that somebody can buy that will be added to their land wherever they place them ... a player should be able to add or construct their city or town or
+// buildings however they want") A fire that a player raised to a Town Square grew a whole town of its own round it: streets, some seventy homes, stands and a wall of
+// its own, on ground levelled for it. What was left of the land was a ring a dozen metres deep. Now it grows none. The ground, the trees and the space stay as they
+// are; the land is yours out to ninety metres and further with each greater fire (OWL_R), as wide while the fire burns at all; the realm's wall stands at its edge.
+// What stood on the grown town's square is yours to buy and set down (OWK), your market is a trading post, the bank is a building. A fire that is so is marked (t.open),
+// saved and told to friends with it. Towns that grew in older worlds stay, and grow on (t.city); so do those of the realms the game rules.
+// (OWL.all: open in the tests' pages too, which keep the old way of building for all else: AIM.near)
+const OWL={on:true,all:false}, owlOn=()=>OWL.on&&(OWL.all||!AIM.near);
+const OWL_R=[0,0,0,92,104,116,126,134,140];
+// how far such a fire's land reaches: by its stage, ending twenty metres before a town, though never nearer than any fire of its stage reaches
+function owlR(t){ let r=OWL_R[Math.min(t.tier,8)]||0; for(const c of CITIES) r=Math.min(r,Math.hypot(c.x-t.x,c.z-t.z)-c.R-20); return Math.round(Math.max(r,TIERS[t.tier].radius)); }
+// how far any fire's own ground reaches (its neighbourhood, for all that asks: attackers, the people who defend it, what falls with it)
+const owlReach=t=>t.open&&!t.city?Math.max(TIERS[t.tier].radius,t.r||0):TIERS[t.tier].radius;
+// what its land will be one stage up, for the card (from, to)
+const owlNext=t=>{ const at=n=>{ const o={tier:n,x:t.x,z:t.z}; return n>=3&&(t.open||owlOn()&&!t.city)?owlR(o):TIERS[n].radius; }; return [t.city?Math.round(t.r):at(t.tier),t.city?Math.round(Math.max(t.r,TIERS[t.tier+1].radius)):at(t.tier+1)]; };
+function owlOpen(t,friend){ const first=!t.open; t.open=1; updateClaim(t,true); wallsFor=-1; OWNT.v=-1; if(first&&friend) noteFac(t.fac,'Room to build a town of your own',facById[t.fac].color,true); }
+// a player's Town Square without a town, from an older world or taken from another realm: its land opens too
+function owlMark(t){ if(!t.open&&!t.city&&t.tier>=3&&t.fac&&!net.guest()&&owlOn()&&humanRealm(facById[t.fac])) owlOpen(t); }
+
+// ---- the square at the fire itself ---- (its well was a tub under a pointed hat, its benches were planks on two blocks, one of them stood in the well)
+// where something of the square may stand: at an angle and so far from the fire, or the nearest place beside it that no building and nothing else of it takes
+function owlSpot(t,L,a,d,r){ for(let k=0;k<25;k++){ const q=a+(k&1?1:-1)*Math.ceil(k/2)*0.26, x=t.x+Math.cos(q)*d, z=t.z+Math.sin(q)*d; if(L.some(o=>Math.hypot(o[0]-x,o[1]-z)<o[2]+r)) continue; if(structs.some(s=>{ if(s===t||Math.abs(s.x-x)>16||Math.abs(s.z-z)>16) return false; const R=setRect(s); return !!R&&rectsMeet([x,z,q,r,r],R,0); })) continue; L.push([x,z,r]); return [Math.cos(q)*d,Math.sin(q)*d]; } return null; }
+// the towns' own well, that one looks down into and drinks from, and their benches, each on the ground at its place; all of it holds you. dw, db: how far off they stand; P0, C0: the fire's own stone and what holds you of it
+function owlSquare(t,g,gy,gLo,gHi,dw,db,P0,C0){
+  const P=P0||[], C=C0||[{x:t.x,z:t.z,post:true,pr:TIERS[3].col,br:3}], S=[], L=[], put=(B,G,x,y,z,r,sx,sy,sz,c)=>{ const m=TRS(x,y,z,r,sx,sy,sz); if(B) m.premultiply(B); P.push({g:G,m,c,surf:PSURF}); }, p0=PSURF;
+  const w=owlSpot(t,L,-0.5713,dw,1.25); t.well=null; if(w){ const [x,z]=w, lo=gLo(x,z,1.2), hi=gHi(x,z,1.0), y=hi+0.1; wellParts(TRS(x,y,z,0,1,1,1),put); PSURF=STONE_S; if(y-lo>0.14) put(null,CGEO.cyl,x,(lo-0.12+y+0.015)/2,z,0,1.34,y+0.015-lo+0.12,1.34,'#8d867a');   // (on a slope: a kerb of stone under it, down to the low side)
+    t.well={x:t.x+x,y:t.y+y,z:t.z+z}; C.push({x:t.x+x,z:t.z+z,post:true,pr:1.25,br:3}); S.push({kind:'well',x:t.x+x,z:t.z+z,y:t.y+y,s:t}); }
+  for(let i=0;i<3;i++){ const q=owlSpot(t,L,i*1.571+1.0,db,0.6); if(!q) continue; const [x,z]=q, a=Math.atan2(z,x), r=-a+Math.PI/2, c=Math.cos(r), n=Math.sin(r), u=gy(x-c*0.72,z+n*0.72), v=gy(x+c*0.72,z-n*0.72), k=clamp(Math.atan2(v-u,1.44),-0.35,0.35), y=(u+v)/2+0.1; PSURF=2; put(TRS(x,y,z,r,1,1,1).multiply(new THREE.Matrix4().makeRotationZ(k)),YD.bench(),0,0,0,0,1,1,1,YC.elm);
+    C.push({x:t.x+x,z:t.z+z,rot:r,hx:0.92,hz:0.2,br:2.2,house:true,hi:t.y+y+0.5}); S.push({kind:'seat',x:t.x+x,z:t.z+z,y:t.y+y,face:Math.atan2(-x,-z),two:true,s:t}); }
+  PSURF=p0; const m=new THREE.Mesh(mergeIdx(P),cityMat); m.customDepthMaterial=cityDepthMat; m.castShadow=m.receiveShadow=true; g.add(m); t._sq=[C,S,L]; }
+// ---- the great fire, from the City Center on ---- (on a grown town a castle bore it; without one it was a ring of pillars on three slabs, and a stage later four blocks on one another)
+// a round place with the well, the benches and the lamps of the square; steps, as many more as the ground falls away; on them a carved pier with the realm's cloths on it, higher with each stage, that bears the bowl
+const OWP=11.2, owlPave=t=>t.open&&!t.city&&t.tier>=4?OWP+0.1:FIRE_PAVE[Math.min(t.tier|0,5)];
+function owlFire(t,g,gy,gLo,gHi,lampPost,flag,pave,pave2){
+  const big=t.tier>=5, K=casKit(), n=44, W2=Math.PI*2, r0=big?3.9:3.2, Rm=6.7, hi=r=>Math.max(0,gHi(0,0,r),gHi(0,0,r*0.55)), lo=r=>Math.min(gLo(0,0,r),gLo(0,0,r*0.55));
+  // how many steps, how high, how deep: as stately as the fall of the ground across it allows, so that one steps onto the lowest from the low side too
+  let hs, ds, m, N, T; for(const q of [[0.2,0.46,big?5:4],[0.2,0.46,big?4:3],[0.2,0.46,big?3:2],[0.2,0.46,2],[0.2,0.38,2],[0.24,0.36,2],[0.28,0.34,2],[0.3,0.32,1]]){ [hs,ds,m]=q; N=Math.floor((Rm-r0)/ds+0.001)+1; T=hi(r0+(m-1)*ds)+0.1+hs*m; if(T-hs*(N-1)<=lo(r0+(N-1)*ds)+0.3) break; }
+  const F={w:'#a39c8f',d:'#bcb3a3',f:'#857e73',p:'#928b7f',q:'#9b9487'}, C=[], St=[], turn=(L,k)=>K.turn(0,0,L.map(([r,y])=>[r,T+y]),k||n);
+  g.add(drapeOct(gy,0,OWP-0.55,0.1,pave)); g.add(drapeOct(gy,OWP-0.55,OWP,0.05,pave2));
+  for(let i=0;i<N;i++){ const r=r0+i*ds, y=T-i*hs; if(i>=m&&y<lo(r)+0.12) break; St.push([r,y]); }
+  St.forEach(([r,y],i)=>{ const yb=i+1<St.length?y-hs-0.03:Math.min(y-hs,gLo(0,0,r)-0.1); K.ink(i&1?F.q:F.p,1); K.turn(0,0,[[r,yb],[r,y-0.04],[r-0.012,y-0.012],[r-0.04,y]],n); K.disc(0,0,r-0.04,y,true,n,i?St[i-1][0]-0.03:0.8); C.push({x:t.x,z:t.z,post:true,pr:r,hi:t.y+y,walk:true,br:r+1.6}); });
+  // small pillars standing round it
+  const ring=(k,rr,r,y0,y1)=>{ K.ink(F.d,1); for(let i=0;i<k;i++){ const a=(i+0.5)/k*W2; K.turn(Math.cos(a)*rr,Math.sin(a)*rr,[[r*1.55,T+y0],[r*1.55,T+y0+r*0.7],[r,T+y0+r*1.5],[r,T+y1-r*1.7],[r*1.6,T+y1-r*0.6],[r*1.6,T+y1]],10); } };
+  let top, rim, heap;
+  if(!big){
+    K.ink(F.d,1); turn([[1.7,0],[1.7,0.16],[1.62,0.22],[1.5,0.24],[1.42,0.36],[1.2,0.45],[1.02,0.5]]); K.ink(F.w,1); turn([[0.95,0.48],[0.95,1.34]]); ring(8,1.0,0.1,0.49,1.33);
+    K.ink(F.d,1); turn([[0.95,1.3],[1.12,1.33],[1.16,1.42],[1.16,1.5],[1.02,1.57],[1.14,1.67],[1.5,1.87],[1.72,2.05],[1.84,2.21],[1.84,2.31],[1.7,2.33]]); top=T+2.3; rim=1.73; C.push({x:t.x,z:t.z,post:true,pr:1.5,br:3.4}); }
+  else { const H=7+0.45*Math.min(t.tier-5,12), r1=2.1, r2=1.42, rb=r1-0.2, a=0.5, y0=T+0.74, ys=T+1.5, R=0.64, o=u=>Math.sqrt(Math.max(0.01,r1*r1-u*u)), ib=u=>Math.sqrt(Math.max(0.01,rb*rb-u*u))-0.012, ops=[];
+    K.ink(F.d,1); turn([[2.75,0],[2.75,0.2],[2.66,0.27],[2.5,0.3],[2.4,0.44],[2.22,0.53],[r1,0.6]]);
+    // its foot, eight blind arches between the pillars
+    for(let i=0;i<8;i++){ const q=i/8*W2, L=casRim(a,y0,ys,R,5).slice(1,-1), E=casWay(0,0,q,0,1); ops.push({U:L.map(p=>q+Math.asin(p[0]/r1)),S:L.map(()=>y0),T:L.map(p=>p[1])});
+      K.ink(F.d,1); casTrim(K,E,0,[[a+0.13,y0,ys,R+0.13,o],[a+0.13,y0,ys,R+0.13,u=>o(u)+0.045],[a,y0,ys,R,u=>o(u)+0.045],[a,y0,ys,R,ib]],5); K.quad(E.P(-a,y0,o(a)+0.045),E.P(a,y0,o(a)+0.045),E.P(a,y0,ib(a)),E.P(-a,y0,ib(a)),[0,1,0]); }
+    K.ink(F.w,1); casFace(K,casRound(0,0,r1,1),-W2/16,W2*15/16,T+0.58,T+2.52,ops,{su:W2/n}); K.ink(F.f,1); turn([[rb,0.6],[rb,2.4]]); ring(8,r1+0.02,0.14,0.58,2.5);
+    K.ink(F.d,1); turn([[r1,2.48],[r1+0.2,2.56],[r1+0.28,2.68],[r1+0.28,2.8],[r1+0.1,2.88],[r2+0.16,3.3],[r2,3.4]]);
+    // its shaft in courses, the bowl over it
+    K.ink(F.w,1); turn([[r2,3.36],[r2,H+0.02]]); const k=Math.max(1,Math.round((H-3.4)/2.5)); K.ink(F.d,1); for(let i=1;i<k;i++){ const y=3.4+(H-3.4)*i/k; turn([[r2,y-0.1],[r2+0.09,y-0.03],[r2+0.09,y+0.06],[r2,y+0.15]]); } ring(8,r2+0.01,0.1,3.4,H-0.02);
+    K.ink(F.d,1); turn([[r2,H-0.04],[r2+0.2,H+0.04],[r2+0.26,H+0.16],[r2+0.26,H+0.27],[r2+0.1,H+0.35],[1.78,H+0.52],[2.18,H+0.84],[2.42,H+1.1],[2.55,H+1.34],[2.55,H+1.47],[2.36,H+1.5]]); top=T+H+1.46; rim=2.4; C.push({x:t.x,z:t.z,post:true,pr:2.55,br:4.4}); }
+  K.ink('#3a3632',STONE_S); K.disc(0,0,rim*0.99,top-0.05,true,24);
+  const P=K.parts(), p0=PSURF, put=(B,G,x,y,z,r,sx,sy,sz,c)=>{ const M=TRS(x,y,z,r,sx,sy,sz); M.premultiply(B); P.push({g:G,m:M,c,surf:PSURF}); };
+  if(big&&t.fac){ const H=top-T-1.46, fc=facById[t.fac].color, [dc,dk]=bannerDev(fc), l=Math.round(Math.min(3.4,H-4.2)*5)/5; for(let i=0;i<4;i++){ const B=TRS(0,0,0,i*Math.PI/2,1,1,1), y=T+H-0.35, z=1.42+0.24; PSURF=2; put(B,bannerRod(1.2),0,y,z,0,1,1,1,'#4f4031'); PSURF=CLOTH_S; for(const d of [0,1]) put(B,wallBanner(1.2,l,dk,d),0,y,z,0,1,1,1,d?dc:fc); } PSURF=p0; }
+  owlSquare(t,g,gy,gLo,gHi,8.7,8.3,P,C); const L=t._sq[2]; for(let i=0;i<4;i++){ const q=owlSpot(t,L,i*1.571+0.4,9.5,0.3); if(q) lampPost(q[0],q[1]); } for(let i=0;i<4;i++){ const q=owlSpot(t,L,i*1.571+1.185,10,0.15); if(q) flag(q[0],0,q[1],big?6:5.6,big?1.5:1.3,1); }
+  return {top,heap:[PILE_K[big?5:4],PILE_HK[big?5:4],top+0.005,null],rim}; }
+// after the fire is made: what holds you there and what one does there. Without a square of its own, none of it is left over
+function owlMade(t){ const q=t._sq; t._sq=null; if(q){ t.cols=q[0]; t.stations=q[1]; if(t.tier>=4) t.big=160; t.mini={houses:[],stalls:[],outsk:[],well:t.well}; } else if(t.well){ t.well=null; t.mini=null; } else return; MINI.ver=-1; WELLV.t=0;
+  // (no flower or fern stands on its paving)
+  if(q&&t._dk!==t.tier){ t._dk=t.tier; const R=owlPave(t); for(const c of chunks.values()) if((c.decor||dJob&&dJob.c===c)&&Math.abs((c.cx+0.5)*CHUNK-t.x)<CHUNK/2+R&&Math.abs((c.cz+0.5)*CHUNK-t.z)<CHUNK/2+R) disposeDecor(c); } }
+// every well there is, for the water in them and whoever leans over one
+function owlWells(){ const L=[]; for(const c of CITIES) if(c.mesh&&!c.bare) L.push(c.well,c.bwell); for(const t of towers) if(t.well) L.push(t.well); return L; }
+const owlWell=by=>{ for(const t of towers) if(t.well&&by(t.well)) return t.well; return null; };
+
+// ---- what stood on a grown town's square, to buy and set down ----
+const OWK={t_board:{kind:'board',n:'Notice board',w:3.0,d:1.1,cost:{wood:14,planks:4},v:'Work',say:'Work from your people and your neighbours, paid in coins'},
+  t_coach:{kind:'coach',n:'Coach stand',w:2.7,d:1.5,cost:{wood:24,iron:4},v:'Horses, the coach',say:'Hire or buy a horse, and the coach to every town you know'},
+  t_guild:{kind:'guild',n:'Guild table',w:3.1,d:1.2,cost:{wood:20,coins:30},v:'Rank, lessons',say:'Your rank, lessons and workers for hire'}};
+for(const [id,q] of Object.entries(OWK)){
+  const it={id,name:q.n,cost:q.cost,desc:q.say+'.',tier:3}; Object.defineProperty(it.cost,'firm',{value:1}); TOWNB.push(it); ALLB.push(it);
+  STRUCT[id]={name:q.n,hp:160}; BSIZE[id]=[q.w,q.d]; WGIVE[id]=()=>q.v; ICONS[id]=cic(q.kind); SET_TELLS[id]=q.say; BUILT[id]=(s,K)=>{ s.spots=[]; owlStand(s,K,q.kind,0,0); }; }
+WSEC.town.unshift(['Square',Object.keys(OWK)]);
+// one of them as it stands on a town's square (squareParts, squareSet, squareHold), on the ground at its own place. Its spot is what a town's stand is to all that asks
+// for one: who stands beside it, what lies on it, what E opens there
+function owlStand(s,K,kind,x,z){
+  const [w,d]=SQROOM[kind], P=[]; let lo=1e9, hi=-1e9; for(const a of [-1,0,1]) for(const b of [-1,0,1]){ const g=K.gy(x+a*(w-0.2),z+b*(d-0.1)); lo=Math.min(lo,g); hi=Math.max(hi,g); } const y=lo+Math.min(0.32,hi-lo); K.thing();   // (their feet go down a third of a metre)
+  if(kind==='guild') guildProp(P,{x,y,z,face:0}); else for(const [g,c,surf,x1,y1,z1,ry,q] of squareParts({kind,x:0,y:0,z:0,face:0,bell:0},K.fc)){ const X=Array.isArray(x1)?x1[0]:x1||0, k=Array.isArray(x1)?x1[1]:1, [a,b,e]=q||[k,k,k]; P.push({g,c,surf,m:TRS(x+X,y+(y1||0),z+(z1||0),ry||0,a,b,e)}); }
+  const p0=PSURF; for(const q of P){ PSURF=q.surf; K.put(q.m,q.g,0,0,0,0,1,1,1,q.c); } PSURF=p0; if(s._ghost) return;
+  const p=K.W(x,z), o={kind,x:p[0],y:s.y+y,z:p[1],face:s.ry,ry:s.ry,bell:0,s}; s.spots.push(o); OWNT.v=-1; for(const [hx,hz,dz,h] of SQHOLD[kind]) K.col(x,z+dz,hx,hz,0,y-0.6,y+h);
+  if(kind!=='board'&&kind!=='guild') K.mini.outsk.push({t:'sacks',x:o.x,z:o.z,ry:o.ry,_gf:{x:o.x,y:o.y,z:o.z,ry:o.ry},_go:squareSet(o)});
+  K.station(kind,x,z,y,{spot:o}); const q=K.st[K.st.length-1]; Object.defineProperty(q,'city',{configurable:true,get:()=>owlTown(s)}); if(kind==='guild') q.aim={x:o.x,z:o.z,y0:o.y,y1:o.y+1.15,hx:1.08,hz:0.44,ry:o.face}; }
+// whose page a stand of yours opens: beside a town that grew in an older world, that town's (one place has one price); else your own
+function owlTown(s){ const c=setTown(s); return c&&c.t.city||c; }
+// what stands for a town's square in one of your own: its stands and trading posts
+const owlPub=s=>!!OWK[s.type]||s.type==='market'&&!!(s.fac&&facById[s.fac]&&humanRealm(facById[s.fac]));
+// the nearest of yours of a kind, for the path and the coach
+const owlNear=kind=>{ let b=null, bd=1e9; if(player&&player.fac) for(const c of ownTowns()) if(c.t.fac===player.fac) for(const o of c.townSpots) if(o.kind===kind){ const d=Math.hypot(o.x-player.x,o.z-player.z); if(d<bd){ bd=d; b=o; } } return b; };
+const owlHave=(kind,not)=>ownTowns().filter(c=>c!==not&&!c.t.city&&player.fac&&c.t.fac===player.fac&&c.townSpots.some(o=>o.kind===kind));
+// why another building may not stand here for a stand's sake: people stand before it
+function owlBars(id,x,z,ry,R){ const F=(x,z,f,w,d)=>[x+Math.sin(f)*(d/2+0.65),z+Math.cos(f)*(d/2+0.65),f,w/2,0.65], me=OWK[id]?F(x,z,ry,OWK[id].w,OWK[id].d):null;
+  for(const s of structs){ const q=OWK[s.type]; if(!q&&!me||Math.abs(s.x-x)>24||Math.abs(s.z-z)>24) continue; if(q&&rectsMeet(R,F(s.x,s.z,s.ry||0,q.w,q.d),0)) return 'Keep the front of it clear'; const r=me&&setRect(s); if(r&&rectsMeet(me,r,0)) return 'Its front needs room'; } return ''; }
+// a town by its number: those of the land as ever, your own ones below nothing (their fire's)
+const cityBy=i=>+i<=-2?(ownTowns(),OWNT.of.get(-2-i))||null:CITIES[i];
 
 // ================= title & boot =================
 function newSeed(){ return (Math.random()*999999)|0; }
@@ -34943,7 +35054,8 @@ const BOTS=(()=>{
     // stand on open level ground for it
     const up=()=>{ const N=TIERS[t.tier+1]; for(const k in N.cost) give(k,N.cost[k]); upgradeTower(t); };
     while(t.tier<3) up();
-    if(!t.city) bad.push('no town grew round your Town Square'+(t.noTownNote?' (ground too steep or crowded)':''));
+    if(t.open&&!t.city){ const r3=t.r; while(t.tier<8) up(); if(r3<60||t.r<r3) bad.push('the open land of your fire: '+Math.round(r3)+' m at a Town Square, '+Math.round(t.r)+' m now'); }   // (edits225)
+    else if(!t.city) bad.push('no town grew round your Town Square'+(t.noTownNote?' (ground too steep or crowded)':''));
     else {
       const h3=t.city.houses.filter(h=>h.kind==='house').length;
       while(t.tier<11) up();
@@ -34953,7 +35065,7 @@ const BOTS=(()=>{
       if(two<homes.length*0.5) bad.push('few tall homes at stage 11 ('+two+'/'+homes.length+')');
       await tick(30); const w=await goTo(t.city.anchor.x,t.city.anchor.z,{label:'Walking into your town',r:3}); if(!w.ok) bad.push('could not walk into your own town: '+w.why);
     }
-    return {ok:!bad.length, info:bad.join('; ')||n+' towns in the land; your fire grew a '+t.city.kind+' of '+t.city.houses.length+' buildings'};
+    return {ok:!bad.length, info:bad.join('; ')||n+' towns in the land; '+(t.city?'your fire grew a '+t.city.kind+' of '+t.city.houses.length+' buildings':'the land of your fire lies open for '+Math.round(t.r)+' m')};
   };
   // the place itself must never hurt you: the bot stands on stairs, landings, upper floors and wall tops and walks
   // hard at every open side. Coming off anything built without jumping (a slip), or being hurt by a short fall,
