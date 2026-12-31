@@ -758,7 +758,7 @@
     const picture = showing || (act && act.phase === 'ready') || teacher.pictured(bar, seg), from = st ? teacher.chordBefore : null;
     $('stage').className = 'song teaching';
     $('name').textContent = c.name; $('name').classList.toggle('wide', c.name.length > 4); $('name').classList.remove('good');
-    $('task').textContent = s.kind === 'listen' ? 'Hear the loop' : showing ? (s.kind === 'stroke' ? 'Watch the strum' : `Watch ${c.name}`) : st ? (st.up ? 'Up, towards you' : 'Down, to the floor') : s.hide ? 'From memory' : 'Keep it going';
+    $('task').textContent = s.kind === 'listen' ? 'Hear the loop' : showing ? (s.kind === 'stroke' ? 'Watch the strum' : `Watch ${c.name}`) : st ? (st.up ? 'Up, towards your face' : 'Down, away from you') : s.hide ? 'From memory' : 'Keep it going';
     $('detail').textContent = s.kind === 'stroke' && st ? 'I can hear a strum, but not which way it went.' : song.sections.length > 1 && s.name ? `${song.title} · ${s.name}` : song.title;
     guitar.setCapo(capo.at, Math.max(...Songs.chordsIn(song).flatMap((q) => CHORDS[q].frets.filter((f) => f !== 'x'))));
     guitar.set({ chord: c, fingers: null, picture, pluck: null, from: from ? CHORDS[from] : null, like: null, ask: null, plain: false, blank: picture ? false : teacher.hinted(bar, seg) ? 'half' : true, tuned: 0, talk: showing ? 'show' : false, lift: false, count: null });

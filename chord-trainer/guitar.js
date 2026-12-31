@@ -318,7 +318,13 @@
         const y = f1(this.y(s, x)), c = this.r * 0.34;
         if (chord.frets[s] !== 'x') return `<circle data-s="${s}" cx="${this.X(x)}" cy="${y}" r="${f1(this.r * 0.4)}"/>`;
         return picture ? `<path class="leave" d="${this.path(`M${x - c},${y - c} L${x + c},${+y + c} M${x + c},${y - c} L${x - c},${+y + c}`)}"/>` : '';
-      }).join('');
+      }).join('') + this.ends(up);
+    }
+    // Which end is which: your face is at the bottom of the picture, your feet are past the top. Down goes away from you, up comes back to your face.
+    ends(up) {
+      const x = this.X(this.pickX), k = f1((this.r * 1.6 / 24) * 100) / 100, at = (y, on, art, dx = 0) => `<g class="end${on ? ' on' : ''}" transform="translate(${f1(x + dx)},${f1(y)}) scale(${k})"><g>${art}</g></g>`;
+      return at(this.y(0, this.pickX) + this.r * 2.1, up, '<circle r="11"/><path d="M-4,-3v.01M4,-3v.01M-5,3q5,5 10,0"/>') +
+        at(this.y(5, this.pickX) - this.r * 1.5, !up, `<path class="shoe" d="M-11,-9h8q1,7 6,8 8,1 8,8v2h-22z"${this.lefty ? '' : ' transform="scale(-1,1)"'}/>`, this.r * (this.lefty ? -1.9 : 1.9));
     }
     light(on) {                                           // on: which strings the pick has passed
       for (let s = 0; s < 6; s++) if (!!this.lit[s] !== !!on[s]) {

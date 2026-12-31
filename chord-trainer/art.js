@@ -156,11 +156,11 @@
       const b = t.getContext('2d'), px = (v) => v * w, py = (v) => v * h, at = (fn, color) => { b.fillStyle = color; b.beginPath(); fn(b); b.closePath(); b.fill(); };
       const floor = b.createLinearGradient(0, 0, px(0.6), 0); floor.addColorStop(0, '#2c1c12'); floor.addColorStop(1, '#59402a'); b.fillStyle = floor; b.fillRect(0, 0, w, h);
       for (let i = 0; i < 26; i++) { b.fillStyle = `rgba(${rnd() > 0.5 ? '20,10,4' : '150,112,76'},.13)`; b.fillRect(0, rnd() * h, w, 0.6 + rnd() * 1.6); }
-      at((p) => { p.moveTo(px(0.6), 0); p.lineTo(w, 0); p.lineTo(w, h); p.lineTo(px(0.6), h); }, '#10233f');
+      at((p) => { p.moveTo(px(0.6), 0); p.lineTo(w, 0); p.lineTo(w, h); p.lineTo(px(0.6), h); }, '#15130f');
       const leg = (x0, x1, y0, tone) => { at((p) => { p.moveTo(px(x0 + 0.05), py(-0.1)); p.bezierCurveTo(px(x0 - 0.01), py(0.3), px(x0 - 0.05), py(0.7), px(x0 - 0.06), py(1.1)); p.lineTo(px(x1 + 0.02), py(1.1)); p.bezierCurveTo(px(x1 + 0.03), py(0.6), px(x1 + 0.02), py(0.2), px(x1), py(-0.1)); }, tone); };
-      leg(0.4, 0.67, 0, '#4d6880'); leg(0.8, 1.05, 0, '#47617a');
-      b.globalAlpha = 0.35; leg(0.45, 0.58, 0, '#8ba6ba'); leg(0.86, 0.95, 0, '#7d99ae'); b.globalAlpha = 1;
-      for (let i = 0; i < 700; i++) { b.fillStyle = `rgba(${rnd() > 0.5 ? '190,210,224' : '16,28,42'},.10)`; b.fillRect(px(0.36 + rnd() * 0.64), rnd() * h, 0.8, 1.8); }
+      leg(0.4, 0.67, 0, '#4a463d'); leg(0.8, 1.05, 0, '#444037');
+      b.globalAlpha = 0.35; leg(0.45, 0.58, 0, '#8f8775'); leg(0.86, 0.95, 0, '#837b69'); b.globalAlpha = 1;
+      for (let i = 0; i < 700; i++) { b.fillStyle = `rgba(${rnd() > 0.5 ? '220,208,180' : '20,17,10'},.10)`; b.fillRect(px(0.36 + rnd() * 0.64), rnd() * h, 0.8, 1.8); }
       c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(t, 0, 0, W, H);
       c.fillStyle = 'rgba(16,6,3,.34)'; c.fillRect(0, 0, W, H);
     }

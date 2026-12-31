@@ -69,6 +69,10 @@ Everything a lesson asks for is shown on the guitar, not only written:
   dashes along strings that weren't heard, rings closing on a finger that isn't down,
   a red dot lifting away where an extra finger sits, and a red patch letting go where a
   finger leans on the string next to it.
+- Black and polished gold. Anything you can press is white with black text; the one to
+  press next is gold.
+- At the sound hole a face marks your end and a shoe the far end. A downstroke goes away
+  from you, up the screen, to the shoe. An upstroke comes back down the screen to the face.
 - Until you start, the guitar is dark and still with one gold button on it.
 - White is the app showing you, green is something the microphone heard you play
   right, red is a mistake, and gold rings from the sound hole mean the app is making
