@@ -1,5 +1,5 @@
 {
-  const { CHORDS, LEVELS, STRING_NAMES, FINGER_NAMES, OPEN_MIDI, placements, anchors } = Chords;
+  const { CHORDS, LEVELS, STRING_NAMES, FINGER_NAMES, OPEN_MIDI, moves } = Chords;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -58,7 +58,7 @@
   // --- hearing it back -------------------------------------------------------
   // Whatever a lesson plays through the speaker goes through tell(), so the
   // microphone knows when it is hearing the app and not the guitar.
-  let talkUntil = 0, lastStep = null, look = null, yourTurn = false;
+  let talkUntil = 0, deafUntil = 0, lastStep = null, look = null, yourTurn = false, family = null, held = null;
   const MODEL = 1.7;                                       // seconds a demonstrated chord rings
   function tell(words, { model = null, only = null, pause = 0.12, changed = false } = {}) {
     if (!ctx || (!model && !(prefs.voice && speaker.ready && words.length))) return;
@@ -67,6 +67,7 @@
     if (model) { strumSound(model, { at, only, gap: 0.05, length: MODEL }); at += MODEL; }
     talkUntil = performance.now() + (at - ctx.currentTime + (ctx.outputLatency || 0.03) + 0.12) * 1000;   // plus a little echo
     if (ear) ear.talkOver(talkUntil, changed && !model);
+    deafUntil = ear && changed && !model ? 0 : talkUntil;
     yourTurn = !!model;                                    // it can't hear you over a demonstration, so say when it's done
   }
 
@@ -74,13 +75,14 @@
   // comes next when you have to produce it from memory.
   function cue(was = null) {
     const s = coach.step, id = coach.chordId, fresh = s !== lastStep, same = !!was && was.id === id, words = was ? [was.id] : [];
-    lastStep = s; look = null;
+    const met = lastStep && lastStep.kind === 'kin'; lastStep = s; look = family = null;
     if (fresh && prefs.voice && speaker.ready && coach.lookBack) return listenBack(words, coach.lookBack);
+    if (s.kind === 'kin') { say(''); family = { step: s, on: false }; tell([...words, s.from], prefs.voice ? { model: CHORDS[s.from] } : {}); family.next = Math.max(talkUntil + 150, performance.now() + 2600); return; }
     if (!id) return tell(words);
     const name = () => words.push(...(was ? ['_next'] : []), id);
     let model = null;
     if (s.kind === 'echo') { model = CHORDS[id]; if (fresh) words.push('_which'); }
-    else if (s.kind === 'meet') { if (fresh && !s.helping) { name(); if (prefs.voice) model = CHORDS[id]; } }
+    else if (s.kind === 'meet') { if (fresh && !s.helping) { if (!met) { name(); if (prefs.voice) model = CHORDS[id]; } } }
     else if (!same && (fresh || ['recall', 'mix', 'review'].includes(s.kind))) name();
     tell(words, { model, pause: s.kind === 'echo' ? 0.5 : 0.12, changed: !same });
   }
@@ -99,6 +101,17 @@
     else { const id = look.chords[look.i]; tell([id], { model: CHORDS[id] }); look.next = talkUntil + 200; }
     render();
   }
+
+  // "You already know this": first the shape you know, then how it turns into
+  // the new one.
+  function familyTick(t) {
+    if (family.step !== coach.step) { family = null; return; }
+    if (family.on || t < family.next) return;
+    family.on = family.step.open = true; arm(); render(); tell([family.step.to], prefs.voice ? { model: CHORDS[family.step.to] } : {});
+  }
+
+  // Keep the chord you just played on screen for as long as its name takes to say.
+  function hold(id, tone, picks = null) { held = { id, tone, picks, until: performance.now() + Math.max(1000, prefs.voice ? speaker.length([id]) * 1000 + 200 : 0), show: tone === 'good' }; }
 
   async function openMic() {
     if (mic === 'on') return true;
@@ -154,6 +167,11 @@
     if (look && look.i >= 0) return [CHORDS[look.chords[look.i]].name, s.kind === 'done' ? `Level ${coach.p.level} done. Hear your pattern` : 'Listen back', 'Rest your hand. Say each name out loud as you hear it.'];
     switch (s.kind) {
       case 'tune': return ['Tune', tuner ? `Pluck the ${theString(tuner.s)}` : 'Tune up', 'An out-of-tune guitar sounds wrong even when your fingers are right.'];
+      case 'kin': {
+        const a = CHORDS[s.from], b = CHORDS[s.to];
+        return [family && family.on ? b.name : a.name, family && family.on ? `Now it's ${b.name}` : `You know ${a.name}`,
+          { dot: `${b.name} is ${a.name} with one small change.`, over: `${b.name} is the same shape on the next strings.`, finger: `Only one finger moves.`, nut: `${b.name} is ${a.name} pushed up the neck, with your index finger flat behind it.` }[s.like]];
+      }
       case 'meet': {
         const str = coach.order[coach.k], fr = c.frets[str], f = c.fingers[str], lead = s.helping && !coach.k ? "Let's slow it down. " : '';
         const isBarre = c.barre && f === c.barre.finger;
@@ -171,8 +189,9 @@
         return [coach.shown ? c.name : '?', 'Which chord is this?', coach.shown ? `It's ${c.say}. Play it back.` : `Listen, then play it back.${kinds.size > 1 ? ' Minor chords sound darker. Major chords sound brighter.' : ''}`];
       }
       case 'switch': case 'song': {
-        const p = coach.prevId, keep = p ? anchors(CHORDS[p], c) : [];
-        const tip = !p ? strumText(c) : keep.length ? `Keep your ${keep.map((f) => FINGER_NAMES[f]).join(' and ')} finger${keep.length > 1 ? 's' : ''} planted. Only the rest move.` : 'Move all your fingers together, not one by one.';
+        const p = coach.prevId, m = p && moves(CHORDS[p], c), names = (list) => `${list.map((f) => FINGER_NAMES[f]).join(' and ')} finger${list.length > 1 ? 's' : ''}`;
+        const tip = !m ? strumText(c) : m.stay.length ? `Keep your ${names(m.stay)} planted. Only the rest move.` : m.slide.length ? `Slide your ${names(m.slide)} along its string without lifting.`
+          : m.block ? `Your ${names(m.block.fingers)} hop together, in the same shape.` : 'Move all your fingers together, not one by one.';
         return [c.name, p && p !== id ? `Change to ${c.name}` : `Strum ${c.name}`, s.kind === 'song' ? `${s.label}. ${tip}` : tip];
       }
       case 'timed': return [c.name, coach.began ? `${left} seconds left` : 'One-minute changes', coach.began ? `Goal: ${s.goal} clean changes` : `Swap between ${CHORDS[s.pair[0]].name} and ${CHORDS[s.pair[1]].name}. The clock starts on your first strum. Goal: ${s.goal}.`];
@@ -189,43 +208,56 @@
   function render() {
     if (view === 'songs') return renderSong();
     if (look && look.step !== coach.step) look = null;
-    const s = coach.step, id = coach.chordId, c = id && CHORDS[id], [big, head, detail] = words();
-    $('name').textContent = big; $('name').classList.toggle('wide', big.length > 4); $('task').textContent = head; $('detail').textContent = detail;
+    const s = coach.step, id = coach.chordId, c = id && CHORDS[id], [big, head, detail] = words(), kept = held && held.show ? CHORDS[held.id] : null;
+    $('name').textContent = kept ? kept.name : big; $('name').classList.toggle('wide', $('name').textContent.length > 4); $('name').classList.toggle('good', !!kept); $('task').textContent = kept ? `That was ${kept.say}` : head; $('detail').textContent = kept ? '' : detail;
     const meet = s.kind === 'meet', str = meet ? coach.order[coach.k] : null;
     // While building a shape, only the fingers placed so far are down.
     const fingers = meet ? [...new Set(coach.order.slice(0, coach.k + 1).map((q) => c.fingers[q]).filter(Boolean))] : null;
-    const nid = coach.nextId, moving = ['switch', 'song', 'timed'].includes(s.kind);
-    const heard = look && look.i >= 0 ? CHORDS[look.chords[look.i]] : null, secret = s.kind === 'echo' && !coach.shown;
-    const show = heard || c || (nid && CHORDS[nid]) || CHORDS[coach.level.chords[0]];
-    guitar.set({ chord: s.kind === 'tune' ? { frets: [0, 0, 0, 0, 0, 0], fingers: [0, 0, 0, 0, 0, 0] } : show, fingers, picture: s.kind !== 'tune' && (!!heard || (!!c && coach.picture)) && prefs.hand,
-      pluck: s.kind === 'tune' ? (tuner ? tuner.s : 0) : str, ghost: moving && s.kind !== 'timed' && nid && nid !== id ? CHORDS[nid] : null, pick: s.kind === 'tune' || meet ? 'pluck' : c && !secret ? 'strum' : null });
-    $('next').hidden = !(nid && nid !== id && coach.picture);
-    if (!$('next').hidden) $('nextpic').innerHTML = Guitar.mini(CHORDS[nid], prefs.lefty);
-    fingerKey(!look && s.kind !== 'echo' && coach.picture && c);
-    picks(s.kind === 'echo' ? s.picks : look ? look.chords : null, s.kind === 'echo' ? (coach.shown ? s.picks.indexOf(id) : -1) : look ? look.i : -1);
+    const nid = coach.nextId, moving = ['switch', 'song'].includes(s.kind), kin = s.kind === 'kin' ? s : null, grown = kin && family && family.on;
+    const heard = look && look.i >= 0 ? CHORDS[look.chords[look.i]] : null, secret = s.kind === 'echo' && !coach.shown, asking = running && !kept && coach.thinking > 0;
+    const show = kept || heard || (kin && CHORDS[grown ? kin.to : kin.from]) || c || (nid && CHORDS[nid]) || CHORDS[coach.level.chords[0]];
+    const change = moving && !kept && coach.prevId && coach.prevId !== id ? CHORDS[coach.prevId] : grown ? CHORDS[kin.from] : null;
+    guitar.set({ chord: s.kind === 'tune' ? { frets: [0, 0, 0, 0, 0, 0], fingers: [0, 0, 0, 0, 0, 0] } : show, fingers: kept ? null : fingers, picture: s.kind !== 'tune' && (!!kept || !!heard || !!kin || (!!c && coach.picture)) && prefs.hand,
+      from: change, like: grown ? kin.like : null, ask: asking ? () => (running ? coach.thinking : 1) : null, plain: secret, count: null,
+      pluck: s.kind === 'tune' ? (tuner ? tuner.s : 0) : kept ? null : str, pick: kept ? null : s.kind === 'tune' || meet ? 'pluck' : c || grown ? 'strum' : null });
+    $('lap').classList.toggle('rest', ['rest', 'back'].includes(s.kind) && !look);
+    const after = s.kind === 'done' && !look ? LEVELS[coach.p.level] : null, soon = after ? after.chords[0] : !kept && nid && nid !== id && coach.picture ? nid : null;
+    $('next').hidden = !soon;
+    if (soon) { $('nextword').textContent = after ? 'Next level' : 'Next'; $('nextpic').innerHTML = Guitar.mini(CHORDS[soon], prefs.lefty); }
+    fingerKey(!look && !kin && s.kind !== 'echo' && c, meet && c.fingers[str], coach.picture || kept);
+    if (held && held.picks) picks(held.picks, held.picks.indexOf(held.id), held.tone);
+    else picks(s.kind === 'echo' ? s.picks : look ? look.chords : kin ? [kin.from, kin.to] : null, s.kind === 'echo' ? (coach.shown ? s.picks.indexOf(id) : -1) : look ? look.i : kin ? +!!grown : -1);
     const p = coach.progress;
-    $('pips').innerHTML = s.kind === 'timed' ? `<b>${Math.max(0, coach.count - 1)}</b>` : p && c ? Array.from({ length: p[1] }, (_, i) => `<i class="${i < p[0] ? 'done' : i === p[0] ? 'now' : ''}"></i>`).join('') : '';
-    $('tuner').hidden = s.kind !== 'tune'; $('stripnote').hidden = $('strip').hidden = $('chart').hidden = $('songcontrols').hidden = true; $('controls').hidden = false;
+    const dots = (n, cls) => Array.from({ length: n }, (_, i) => `<i class="${cls(i)}"></i>`).join(''), changes = s.kind === 'timed' ? Math.max(0, coach.count - 1) : s.report ? s.report.n : 0;
+    $('pips').innerHTML = s.kind === 'timed' || s.report ? `<b>${changes}</b>${dots(s.goal || s.report.goal, (i) => (i < changes ? 'done' : ''))}`
+      : s.kind === 'done' ? dots(LEVELS.length, (i) => (i + 1 === coach.p.level ? 'done pop' : coach.p.done.includes(i + 1) ? 'done' : ''))
+      : p && c ? dots(p[1], (i) => (i < p[0] ? (coach.skipped.includes(i) ? 'missed' : 'done') : i === p[0] ? 'now' : '')) : '';
+    $('tuner').hidden = s.kind !== 'tune'; $('stripnote').hidden = $('strip').hidden = $('chart').hidden = $('songcontrols').hidden = $('songsettings').hidden = true; $('controls').hidden = false;
     $('go').hidden = running && mic === 'on'; $('go').textContent = mic === 'on' || pausedAt ? 'Carry on' : 'Start listening';
-    $('go').className = running ? '' : 'main'; $('manual').hidden = running || mic === 'on'; $('played').hidden = !(running && c); $('skip').hidden = $('pause').hidden = !running;
+    $('go').className = running ? '' : 'main'; $('manual').hidden = running || mic === 'on'; $('played').hidden = !(running && (c || grown)); $('skip').hidden = $('pause').hidden = !running;
     $('played').className = mic === 'on' ? '' : 'main'; $('played').textContent = mic === 'on' ? 'Count it anyway' : 'I played it';
     $('listen').hidden = !c; $('listen').textContent = s.kind === 'echo' ? 'Hear it again' : 'Hear it'; $('peek').hidden = !c || secret; $('peek').textContent = prefs.hand ? 'Hide fingers' : 'Show fingers';
     $('ear').classList.toggle('on', running && mic === 'on');
     levels();
   }
 
-  // Which number is which finger, with the ones this shape needs lit up.
-  function fingerKey(chord) {
+  // Which number is which finger: longest finger, tallest bar. The ones this
+  // shape needs are lit, and the one to put down now bounces. When you play from
+  // memory the bars wait here for you to put them on the neck yourself.
+  function fingerKey(chord, now = 0, placed = true) {
     $('key').hidden = !chord || !prefs.hand;
-    if (chord) $('key').innerHTML = [1, 2, 3, 4].map((f) => `<span class="${chord.fingers.includes(f) ? '' : 'idle'}"><b style="--c:${Guitar.COLORS[f]}">${f}</b>${cap(FINGER_NAMES[f])}</span>`).join('');
+    if (!chord) return;
+    const html = [1, 2, 3, 4].map((f) => `<span class="${f === now ? 'now' : chord.fingers.includes(f) ? '' : 'idle'}"><b style="--c:${Guitar.COLORS[f]}">${f}</b>${cap(FINGER_NAMES[f])}</span>`).join('');
+    if (fingerKey.last !== html) $('key').innerHTML = fingerKey.last = html;
+    $('key').classList.toggle('waiting', !placed);
   }
 
   // A row of shapes: the choices when naming a chord, or the pattern being replayed.
-  function picks(list, on) {
+  function picks(list, on, tone = 'now') {
     $('picks').hidden = !list; if (!list) return;
     const key = list.join() + prefs.lefty;
     if (picks.key !== key) { picks.key = key; $('picks').innerHTML = list.map((id) => `<div>${CHORDS[id].name}${Guitar.mini(CHORDS[id], prefs.lefty)}</div>`).join(''); }
-    [...$('picks').children].forEach((d, i) => d.classList.toggle('now', i === on));
+    [...$('picks').children].forEach((d, i) => (d.className = i === on ? tone : ''));
   }
 
   function levels() {
@@ -244,25 +276,35 @@
     say(text);
     return c;
   }
+  const HIDDEN = Coach.HIDDEN;
+  function shake() { $('name').classList.remove('no'); void $('name').offsetWidth; $('name').classList.add('no'); }
   const PRAISE = ['Yes, that rang out.', 'Got it.', 'Clean.', "That's the one.", 'Lovely.'];
   let praise = 0;
 
   function verdict(ok, v = {}) {
     if (!running || view !== 'lessons') return;
     const was = CHORDS[coach.chordId], step = coach.step, kind = step.kind, str = kind === 'meet' ? coach.order[coach.k] : null;
+    if (kind === 'kin') {                                  // you're welcome to try the new shape, and there's no wrong here
+      const c = CHORDS[step.to];
+      if (!ok || !coach.hear(true)) return;
+      guitar.strike([0, 1, 2, 3, 4, 5].filter((s) => c.frets[s] !== 'x'), 1, 'good'); good(`${PRAISE[praise++ % PRAISE.length]} That was ${c.say}.`); after(); cue(c); return;
+    }
     if (!was) return;
-    if (!ok && kind !== 'echo' && v.chroma && coach.prevId && coach.prevId !== coach.chordId && Listen.check(v.chroma, CHORDS[coach.prevId], prefs.strict).ok) { say(`Still ${CHORDS[coach.prevId].name}. Now change to ${was.name}.`); return; }
-    const out = coach.hear(ok, v.hint);
-    guitar.mend(!ok && out === 'miss' && coach.picture ? v.hint : null, was);
+    if (!ok && kind !== 'echo' && v.chroma && coach.prevId && coach.prevId !== coach.chordId && Listen.check(v.chroma, CHORDS[coach.prevId], prefs.strict).ok) { say(`Still ${CHORDS[coach.prevId].name}. Now change to ${was.name}.`); shake(); guitar.again(); return; }
+    const out = coach.hear(ok, v.hint), shown = !ok && out === 'miss' && coach.picture && kind !== 'echo' && v.hint && v.hint.string !== undefined;
+    guitar.mend(shown ? v.hint : null, was); held = null;
+    if (!ok) { shake(); if (!shown) guitar.strike([0, 1, 2, 3, 4, 5], 1, 'bad'); }
     if (out === 'miss' && kind === 'echo') {
       const other = v.chroma && step.picks.find((p) => p !== was.id && Listen.check(v.chroma, CHORDS[p], prefs.strict).ok);
       say(v.hint && v.hint.kind === 'single' ? 'I only heard one note. Strum all the strings.' : coach.shown ? `It's ${was.say}. Here it is again.` : other ? `That was ${CHORDS[other].say}. Listen again.` : 'Not that one. Listen again.');
+      if (other) hold(other, 'bad', step.picks);
       after(); tell(coach.shown ? [was.id] : [], { model: was }); return;
     }
     if (ok) {
-      guitar.strike(str === null ? [0, 1, 2, 3, 4, 5].filter((s) => was.frets[s] !== 'x') : [str]);
+      guitar.strike(str === null ? [0, 1, 2, 3, 4, 5].filter((s) => was.frets[s] !== 'x') : [str], 1, 'good');
+      if (kind !== 'meet' && (HIDDEN.includes(kind) || HIDDEN.includes(coach.step.kind))) hold(was.id, 'good', kind === 'echo' ? step.picks : null);
       good(str === null ? `${PRAISE[praise++ % PRAISE.length]} That was ${was.say}.` : `Good, that's ${Chords.noteName(Chords.midiAt(was, str))}.`);
-      if (['strum', 'recall'].includes(coach.step.kind) && coach.k) { guitar.set({ lift: true }); clearTimeout(liftTimer); liftTimer = setTimeout(() => guitar.set({ lift: false }), 900); }
+      if (coach.step.kind === 'strum' && coach.k) { guitar.set({ lift: true }); clearTimeout(liftTimer); liftTimer = setTimeout(() => guitar.set({ lift: false }), 900); }
     } else say(out === 'help' ? "Let's take it one string at a time." : out === 'moved' || out === 'step' ? "We'll come back to that one." : hintText(v.hint, was));
     after();
     const whole = ok && (kind !== 'meet' || coach.step !== step);          // one string is not a chord yet
@@ -274,7 +316,7 @@
   }
   function nextStep() {
     if (coach.step.kind === 'back' && afterSong) { const s = afterSong; afterSong = null; coach.start(); running = false; setView('songs', s); return; }
-    coach.next(); guitar.mend(); guitar.set({ lift: false }); say(''); after(); cue();
+    coach.next(); held = null; guitar.mend(); guitar.set({ lift: false }); say(''); after(); cue();
   }
 
   // --- songs -------------------------------------------------------------------
@@ -282,7 +324,7 @@
   const arrow = (d) => `<svg viewBox="0 0 28 44" aria-hidden="true"><path d="${d ? 'M14 5V38M5 29L14 38L23 29' : 'M14 39V6M5 15L14 6L23 15'}"/></svg>`;
   function openSong(s) {
     stopSong(); song = s; player = new Songs.Player(song, { speed: prefs.speed / 100, hold: prefs.hold });
-    $('strip').innerHTML = [...s.strum].map((ch, i) => `<div class="${ch === '-' ? 'miss' : ch}">${arrow(i % 2 === 0)}<span>${ch === 'D' ? 'Down' : ch === 'U' ? 'Up' : 'miss'}</span><span>${(COUNT[s.strum.length] || [])[i] || ''}</span></div>`).join('');
+    $('strip').innerHTML = [...s.strum].map((ch, i) => `<div class="${i % 2 ? 'U' : 'D'}${ch === '-' ? ' miss' : ''}" aria-label="${ch === 'D' ? 'Down' : ch === 'U' ? 'Up' : 'Miss'}">${arrow(i % 2 === 1)}<span>${(COUNT[s.strum.length] || [])[i] || ''}</span></div>`).join('');
     let n = 0;
     $('chart').innerHTML = s.sections.map((sec) => `<h3>${esc(sec.name)}</h3><div class="bars">${sec.bars.map((bar) => `<button data-bar="${n++}">${bar.split(' ').map((c) => `<span>${esc(CHORDS[c].name)}</span>`).join('')}</button>`).join('')}</div>`).join('') +
       `<p>${esc([s.note, s.asked ? 'Claude worked this version out, so check it against the recording by ear.' : 'An easy version for learning. The record may differ.'].filter(Boolean).join(' '))}${(s.sources || []).map((u) => ` <a href="${esc(u)}">${esc(new URL(u).hostname)}</a>`).join('')}</p>`;
@@ -297,14 +339,15 @@
     $('name').textContent = c.name; $('name').classList.toggle('wide', c.name.length > 4);
     $('task').textContent = song.artist ? `${song.title}, ${song.artist}` : song.title;
     const counting = on && now.slot < 0;
-    $('detail').textContent = counting ? `Count in: ${Math.min(song.beats, song.beats + Math.floor(now.slot / 2) + 1)}`
-      : [song.capo ? `Capo on fret ${song.capo}.` : '', 'Keep your hand swinging down and up the whole time, even when you miss the strings.'].join(' ').trim();
+    $('detail').textContent = [song.capo ? `Capo on fret ${song.capo}.` : '', 'Keep your hand swinging down and up the whole time, even when you miss the strings.'].join(' ').trim();
     const nid = now.next || (player.bars[player.bar + 1] || player.bars[0]).chords[0];
     $('next').hidden = nid === now.chord; if (!$('next').hidden && renderSong.nid !== nid + prefs.lefty) { $('nextpic').innerHTML = Guitar.mini(CHORDS[nid], prefs.lefty); renderSong.nid = nid + prefs.lefty; }
-    guitar.set({ chord: c, fingers: null, picture: prefs.hand, pluck: null, ghost: null, lift: false });
+    guitar.set({ chord: c, fingers: null, picture: prefs.hand, pluck: null, from: null, like: null, ask: null, plain: false, talk: false, lift: false,
+      count: counting ? Math.min(song.beats, song.beats + Math.floor(now.slot / 2) + 1) : null });
+    $('lap').classList.remove('rest'); $('time').hidden = true; $('nextword').textContent = 'Next';
     if (!on) guitar.set({ pick: 'strum' });
-    fingerKey(c);
-    $('tuner').hidden = $('controls').hidden = true; $('stripnote').hidden = $('strip').hidden = $('chart').hidden = $('songcontrols').hidden = false; $('pips').innerHTML = '';
+    fingerKey(c); picks(null); $('name').classList.remove('good');
+    $('tuner').hidden = $('controls').hidden = true; $('stripnote').hidden = $('strip').hidden = $('chart').hidden = $('songcontrols').hidden = $('songsettings').hidden = false; $('pips').innerHTML = '';
     $('playalong').textContent = on && !demo ? 'Stop' : 'Play along'; $('demo').textContent = on && demo ? 'Stop' : 'Hear it';
     $('ear').classList.toggle('on', on && !demo && mic === 'on');
     document.querySelectorAll('#chart button').forEach((b, i) => {
@@ -323,7 +366,7 @@
     demo = asDemo; player.hold = !asDemo && prefs.hold && mic === 'on'; player.start(performance.now(), bar);
     if (mic === 'on' || asDemo) say(asDemo ? 'Watch the pick and the arrows.' : prefs.hold ? 'Each bar waits until I hear its chord.' : 'Play in time. Bars light up when I hear them.');
     if (ear) ear.expect(null);
-    render();
+    render(); if (!bar) $('stage').scrollIntoView({ block: 'start' });
   }
   let recent = [], lastFollow = 0, named = null;
   // Name a chord in a song, but only if there's time before the next one is due.
@@ -403,12 +446,17 @@
   // --- heartbeat --------------------------------------------------------------
   function meter(x) { let e = 0; for (let i = x.length - 2048; i < x.length; i++) e += x[i] * x[i]; const l = Math.sqrt(e / 2048); meter.level = l; $('ear').style.setProperty('--v', Math.min(1, Math.max(0, (20 * Math.log10(l + 1e-6) + 62) / 46)).toFixed(2)); }
   let lastSecond = null, lastTune = 0;
+  function timeBar() { const n = coach.timeLeft; $('time').hidden = n === null || !running; if (n !== null) $('time').firstElementChild.style.transform = `scaleX(${n.toFixed(4)})`; }
   setInterval(() => {
     const t = performance.now();
     if (view === 'songs') { songTick(t); return; }
     if (!running) return;
     $('ear').classList.toggle('talk', t < talkUntil);
+    guitar.view.talk = t < deafUntil && !look && coach.step.kind !== 'kin' && !held;
+    if (held && t >= held.until) { held = null; render(); }
+    timeBar();
     if (look) lookTick(t);
+    else if (family) familyTick(t);
     else if (yourTurn && t >= talkUntil) { yourTurn = false; if (coach.goal) say('Your turn.'); }
     if (mic === 'on') {
       analyser.getFloatTimeDomainData(buf); meter(buf);
@@ -432,12 +480,12 @@
     try { lock = await navigator.wakeLock.request('screen'); } catch { /* not offered here */ }
     arm(); render(); cue();
   }
-  function pause() { if (!running) return; running = false; guitar.mend(); speaker.stop(); hush(); look = null; talkUntil = 0; $('ear').classList.remove('talk'); pausedAt = performance.timeOrigin + performance.now(); if (ear) ear.expect(null); say('Paused.'); save(); render(); if (lock) lock.release().catch(() => {}); }
+  function pause() { if (!running) return; running = false; guitar.mend(); speaker.stop(); hush(); look = family = held = null; talkUntil = deafUntil = 0; guitar.view.talk = false; $('ear').classList.remove('talk'); pausedAt = performance.timeOrigin + performance.now(); if (ear) ear.expect(null); say('Paused.'); save(); render(); if (lock) lock.release().catch(() => {}); }
   function setView(v, s) {
     if (v === view && !s) return;
     if (view === 'lessons' && running) pause(); else stopSong();
     view = v; $('tab-lessons').setAttribute('aria-pressed', v === 'lessons'); $('tab-songs').setAttribute('aria-pressed', v === 'songs');
-    $('lessons').hidden = v !== 'lessons'; $('songs').hidden = v !== 'songs'; say(''); guitar.set({ pluck: null, ghost: null, lift: false });
+    $('lessons').hidden = v !== 'lessons'; $('songs').hidden = v !== 'songs'; say(''); held = family = null; guitar.mend(); guitar.set({ pluck: null, from: null, like: null, ask: null, talk: false, plain: false, lift: false });
     if (v === 'songs') openSong(s || song || Songs.SONGS[0]); else render();
     history.replaceState(null, '', v === 'songs' ? '#songs' : '#lessons');
   }
@@ -456,9 +504,9 @@
   $('tune').onclick = async () => { if (view === 'songs') setView('lessons'); if (!(await openMic())) return; if (!running) { if (pausedAt) { coach.resume(performance.timeOrigin + performance.now() - pausedAt); pausedAt = 0; } running = true; } tuner = null; if (coach.step.kind !== 'tune') coach.tuneNow(); say(''); arm(); render(); };
   const paintLefty = () => { $('lefty').setAttribute('aria-checked', prefs.lefty); guitar.setLefty(prefs.lefty); renderSong.nid = null; library(); render(); };
   $('lefty').onclick = () => { prefs.lefty = !prefs.lefty; save(); paintLefty(); };
-  $('levels').onclick = (e) => { const b = e.target.closest('[data-level]'); if (!b) return; coach.goTo(+b.dataset.level); guitar.mend(); pausedAt = 0; say(LEVELS[+b.dataset.level - 1].why); afterSong = null; after(); if (running) cue(); else pausedAt = performance.timeOrigin + performance.now(); $('stage').scrollIntoView({ block: 'start' }); };
+  $('levels').onclick = (e) => { const b = e.target.closest('[data-level]'); if (!b) return; coach.goTo(+b.dataset.level); held = null; guitar.mend(); pausedAt = 0; say(LEVELS[+b.dataset.level - 1].why); afterSong = null; after(); if (running) cue(); else pausedAt = performance.timeOrigin + performance.now(); $('stage').scrollIntoView({ block: 'start' }); };
   function library() { $('library').innerHTML = Object.values(CHORDS).map((c) => `<button data-chord="${c.id}">${c.name}${Guitar.mini(c, prefs.lefty)}</button>`).join(''); }
-  $('library').onclick = (e) => { const b = e.target.closest('[data-chord]'); if (!b) return; coach.practise(b.dataset.chord); guitar.mend(); say(''); after(); if (running) cue(); else pausedAt = performance.timeOrigin + performance.now(); $('stage').scrollIntoView({ block: 'start' }); };
+  $('library').onclick = (e) => { const b = e.target.closest('[data-chord]'); if (!b) return; coach.practise(b.dataset.chord); held = null; guitar.mend(); say(''); after(); if (running) cue(); else pausedAt = performance.timeOrigin + performance.now(); $('stage').scrollIntoView({ block: 'start' }); };
   $('tab-lessons').onclick = () => setView('lessons');
   $('tab-songs').onclick = () => setView('songs');
   $('songlist').onclick = (e) => { const b = e.target.closest('[data-song]'); if (!b) return; say(''); openSong([...mySongs, ...Songs.SONGS][+b.dataset.song]); $('stage').scrollIntoView({ block: 'start' }); };

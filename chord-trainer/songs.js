@@ -2,7 +2,8 @@
 // play-along clock. Chords and strum patterns only, never lyrics.
 //
 // strum: one character per slot. D = down, U = up, - = keep the hand moving but
-// miss the strings. Slots are eighth notes, so 4 beats = 8 slots.
+// miss the strings. Slots are eighth notes, so 4 beats = 8 slots. The hand keeps
+// swinging, so D only fits the even slots (on the beat) and U the odd ones.
 // bars:  one entry per bar; "G D" means the bar is shared by two chords.
 (function (root) {
   const C = root.Chords || (typeof require !== 'undefined' ? require('./chords.js') : null);
@@ -11,8 +12,8 @@
   const SONGS = [
     { title: "Knockin' on Heaven's Door", artist: 'Bob Dylan', bpm: 68, beats: 4, strum: 'D-DU-UDU', capo: 0,
       sections: [{ name: 'All the way through', bars: b('G D | Am | G D | C') }] },
-    { title: 'Three Little Birds', artist: 'Bob Marley', bpm: 74, beats: 4, strum: '-D-D-D-D', capo: 0,
-      note: 'Strum only between the beats. That gap is the reggae feel.',
+    { title: 'Three Little Birds', artist: 'Bob Marley', bpm: 74, beats: 4, strum: '-U-U-U-U', capo: 0,
+      note: 'Swing down past the strings and only catch them on the way up. That gap is the reggae feel.',
       sections: [{ name: 'Chorus', bars: b('A | A | D | A') }, { name: 'Verse', bars: b('A | E | A | D | A | E | D | A') }] },
     { title: 'Stand by Me', artist: 'Ben E. King', bpm: 116, beats: 4, strum: 'D-D-D-DU', capo: 2,
       note: 'The capo puts it in the key of the record. Leave it off if you have none.',
@@ -21,7 +22,7 @@
       sections: [{ name: 'All the way through', bars: b('D C | G') }] },
     { title: 'Zombie', artist: 'The Cranberries', bpm: 84, beats: 4, strum: 'D-DU-UDU', capo: 0,
       sections: [{ name: 'All the way through', bars: b('Em | C | G | D') }] },
-    { title: 'Riptide', artist: 'Vance Joy', bpm: 102, beats: 4, strum: 'D-D-UDU-', capo: 1,
+    { title: 'Riptide', artist: 'Vance Joy', bpm: 102, beats: 4, strum: 'D-D--UDU', capo: 1,
       sections: [{ name: 'Verse and chorus', bars: b('Am | G | C | C') }] },
     { title: 'Let It Be', artist: 'The Beatles', bpm: 72, beats: 4, strum: 'D-D-D-DU', capo: 0,
       note: 'Fmaj7 stands in for F until barre chords feel good.',
@@ -34,6 +35,7 @@
       sections: [{ name: 'All the way through', bars: b('G | D | D | G | G | C | G D | G') }] },
   ];
 
+  const swings = (strum) => [...strum].every((ch, i) => ch === '-' || ch === (i % 2 ? 'U' : 'D'));
   const FALLBACK = { 3: 'D-DUDU', 4: 'D-DU-UDU' };
   const chordsIn = (song) => [...new Set(song.sections.flatMap((s) => s.bars).flatMap((x) => x.split(' ')))];
   const flat = (song) => song.sections.flatMap((s, i) => s.bars.map((bar) => ({ chords: bar.split(' '), section: i })));
@@ -78,7 +80,7 @@ If you do not know the song or cannot tell which one is meant, answer {"found":f
     if (!sections.length) return { error: "I couldn't work out the chords for that one. Try adding the artist." };
     if (unknown.size) return { error: `That version needs ${[...unknown].slice(0, 3).join(', ')}, which I can't show yet.`, unknown: [...unknown] };
     let strum = text(raw.strum, 32).toUpperCase().replace(/[^DU-]/g, '');
-    if (strum.length !== beats * 2 || !/[DU]/.test(strum)) strum = FALLBACK[beats];
+    if (strum.length !== beats * 2 || !/[DU]/.test(strum) || !swings(strum)) strum = FALLBACK[beats];
     return { song: {
       title: text(raw.title, 80) || 'Your song', artist: text(raw.artist, 80), bpm: num(raw.bpm, 40, 200, 90), beats,
       capo: num(raw.capo, 0, 7, 0), strum, note: text(raw.note, 180), sections, asked: true,
@@ -122,6 +124,6 @@ If you do not know the song or cannot tell which one is meant, answer {"found":f
     }
   }
 
-  root.Songs = { SONGS, chordsIn, flat, slug, prompt, clean, Player };
+  root.Songs = { swings, SONGS, chordsIn, flat, slug, prompt, clean, Player };
   if (typeof module !== 'undefined') module.exports = root.Songs;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

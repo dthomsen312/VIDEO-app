@@ -82,7 +82,7 @@
       why: 'One finger flat across all six strings. Everyone finds this hard.',
       song: { chords: ['Am', 'C', 'D', 'F'], label: 'Same chords as House of the Rising Sun' } },
     { id: 10, title: 'Barre chords that move', chords: ['Bm', 'F#m'], goal: 18, pair: ['Bm', 'F#m'],
-      why: 'The same barre, slid up the neck, gives you new chords.',
+      why: 'Take an open shape, move it up and lay a finger flat behind it. That makes a new chord.',
       song: { chords: ['D', 'A', 'Bm', 'G'], label: 'The pop loop, now in D' } },
   ];
 
@@ -103,16 +103,43 @@
     return out;
   }
 
-  // Fingers that keep the same string and fret between two chords.
-  function anchors(a, b) {
-    return a.fingers
-      .map((f, s) => (f && f === b.fingers[s] && a.frets[s] === b.frets[s] ? f : 0))
-      .filter((f, i, all) => f && all.indexOf(f) === i);
+  // What each finger does between two chords. stay: it never leaves its string
+  // and fret. slide: it keeps its string and moves along it. block: fingers
+  // that jump across the strings together, keeping their frets and spacing
+  // ({ fingers, by } where by is how many strings, thin side positive).
+  function moves(a, b) {
+    const to = new Map(placements(b).map((p) => [p.finger, p])), stay = [], slide = [], jump = {};
+    for (const p of placements(a)) {
+      const q = to.get(p.finger);
+      if (!q) continue;
+      if (p.strings.join() === q.strings.join() && p.barre === q.barre) (p.fret === q.fret ? stay : slide).push(p.finger);
+      else if (!p.barre && !q.barre && p.fret === q.fret) { const by = q.strings[0] - p.strings[0]; (jump[by] = jump[by] || []).push(p.finger); }
+    }
+    const block = Object.entries(jump).map(([by, fingers]) => ({ fingers, by: +by })).filter((m) => m.fingers.length > 1)[0] || null;
+    return { stay, slide, block };
+  }
+  const anchors = (a, b) => moves(a, b).stay;
+
+  // A shape you know that this one grows out of, and how. dot: one fingertip's
+  // worth of difference. over: the same shape on other strings. finger: only one
+  // finger moves. nut: an open shape pushed up the neck with a barre behind it.
+  function likeness(a, b) {
+    const differ = a.frets.filter((f, s) => f !== b.frets[s]), pa = placements(a), pb = placements(b), m = moves(a, b);
+    if (a.barre) return null;
+    if (b.barre) return a.frets.every((f, s) => b.frets[s] === (f === x ? x : f + b.barre.fret)) ? 'nut' : null;
+    if (differ.length === 1 && b.frets.every((f, s) => (f === x) === (a.frets[s] === x))) return 'dot';
+    if (m.block && m.block.fingers.length === pa.length && pa.length === pb.length) return 'over';
+    if (pa.length === pb.length && m.stay.length === pa.length - 1) return 'finger';
+    return null;
+  }
+  function kin(id, known) {
+    for (const like of ['dot', 'over', 'finger', 'nut']) { const from = known.find((k) => k !== id && likeness(CHORDS[k], CHORDS[id]) === like); if (from) return { from, to: id, like }; }
+    return null;
   }
 
   const chordsUpTo = (level) => LEVELS.filter((l) => l.id <= level).flatMap((l) => l.chords);
 
   root.Chords = { OPEN_MIDI, STRING_NAMES, NOTE_NAMES, FINGER_NAMES, CHORDS, LEVELS,
-    midiAt, pitchClasses, noteName, placements, anchors, chordsUpTo };
+    midiAt, pitchClasses, noteName, placements, moves, anchors, kin, chordsUpTo };
   if (typeof module !== 'undefined') module.exports = root.Chords;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

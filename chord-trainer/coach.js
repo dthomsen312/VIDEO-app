@@ -3,6 +3,7 @@
 (function (root) {
   const C = root.Chords || (typeof require !== 'undefined' ? require('./chords.js') : null);
   const DAY = 864e5, GAP = [0, 1, 3, 7, 14, 30];       // days until a chord comes back for review
+  const ECHO = 20000;                                   // the same, when naming a chord by ear
   const REVEAL = 5000;                                  // ms of thinking time before the picture returns
   const HIDDEN = ['recall', 'mix', 'review', 'echo'];   // steps played without the picture
 
@@ -46,7 +47,7 @@
       const L = C.LEVELS[n - 1], old = this.known(n - 1), q = [];
       const pair = L.pair || L.chords.slice(0, 2);
       L.chords.forEach((id, k) => {
-        q.push({ kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 2 });
+        q.push(...this.family(id, [...old, ...L.chords.slice(0, k)]), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 2 });
         if (k < L.chords.length - 1) q.push({ kind: 'rest', secs: 12 });
       });
       q.push({ kind: 'rest', secs: 12 }, { kind: 'switch', seq: this.alternate(pair, 8) });
@@ -63,6 +64,9 @@
       q.forEach((s, k) => (s.mark = k));               // where to pick up again next time
       return q;
     }
+
+    // If a new chord grows out of one you know, show that first.
+    family(id, known) { const k = C.kin(id, known); return k ? [{ kind: 'kin', ...k, secs: 13 }] : []; }
 
     alternate(pair, n) { return Array.from({ length: n }, (_, k) => pair[k % 2]); }
 
@@ -127,7 +131,8 @@
     learnSong(ids, order, label) {
       this.mode = 'free';
       const isNew = ids.filter((id) => this.strength(id) === 0);
-      this.queue = [...isNew.flatMap((id) => [{ kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 2 }]),
+      const have = ids.filter((id) => !isNew.includes(id)).concat(this.known(C.LEVELS.length).filter((id) => this.strength(id) > 0));
+      this.queue = [...isNew.flatMap((id) => [...this.family(id, have), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 2 }]),
         { kind: 'song', seq: order, label }, { kind: 'back', secs: 4 }];
       this.i = 0; this.enter();
     }
@@ -140,7 +145,7 @@
     // --- moving through a step -------------------------------------------------
     enter() {
       const s = this.step;
-      Object.assign(this, { k: 0, misses: 0, shown: false, hint: null, count: 0, began: null, since: this.now(), result2: null });
+      Object.assign(this, { k: 0, misses: 0, shown: false, hint: null, count: 0, began: null, since: this.now(), skipped: [] });
       if (s.kind === 'meet') this.order = buildOrder(C.CHORDS[s.chord]);
       if (s.kind === 'done') this.finishLevel();
       if (this.mode === 'level' && s.mark !== undefined) this.p.at = s.kind === 'done' ? 0 : s.mark;
@@ -183,6 +188,7 @@
     // What the ear should be listening for right now.
     get goal() {
       const s = this.step, id = this.chordId;
+      if (s.kind === 'kin') return s.open ? { chord: C.CHORDS[s.to] } : null;
       if (!id) return null;
       return s.kind === 'meet' ? { chord: C.CHORDS[id], string: this.order[this.k] } : { chord: C.CHORDS[id] };
     }
@@ -215,8 +221,19 @@
       const s = this.step, gone = this.now() - this.since;
       if (s.secs && s.kind !== 'timed' && gone >= s.secs * 1000) { this.next(); return 'step'; }
       if (s.kind === 'timed' && this.began && this.now() - this.began >= s.secs * 1000) return this.endTimed();
-      if (HIDDEN.includes(s.kind) && !this.shown && gone > (s.kind === 'echo' ? 20000 : REVEAL)) { this.shown = true; return 'reveal'; }
+      if (HIDDEN.includes(s.kind) && !this.shown && gone > (s.kind === 'echo' ? ECHO : REVEAL)) { this.shown = true; return 'reveal'; }
       return null;
+    }
+
+    // How much of a wait is left, from 1 down to 0: thinking time before the
+    // picture comes back, and the length of a timed step.
+    get thinking() {
+      const kind = this.step.kind;
+      return HIDDEN.includes(kind) && !this.shown ? Math.max(0, 1 - (this.now() - this.since) / (kind === 'echo' ? ECHO : REVEAL)) : 0;
+    }
+    get timeLeft() {
+      const s = this.step, from = s.kind === 'timed' ? this.began : this.since;
+      return !s.secs ? null : from ? Math.max(0, 1 - (this.now() - from) / (s.secs * 1000)) : 1;
     }
 
     get secondsLeft() {
@@ -242,6 +259,7 @@
     // A verdict from the ear, or from the "I played it" button.
     hear(ok, hint = null) {
       const s = this.step, id = this.chordId;
+      if (s.kind === 'kin') return ok && s.open ? this.gotIt(s) : null;
       if (!id) return null;
       if (s.kind === 'timed' && !this.began) { if (!ok) { this.hint = hint; return 'miss'; } this.began = this.now(); }
       if (!ok) return this.miss(hint);
@@ -253,6 +271,15 @@
       const [k, of] = this.progress;
       if (k >= of) { this.next(); return 'step'; }
       return 'good';
+    }
+
+    // Played the new shape straight from the old one: no need to build it up
+    // string by string.
+    gotIt(s) {
+      const n = this.queue[this.i + 1];
+      if (n && n.kind === 'meet' && n.chord === s.to) this.i++;
+      this.next();
+      return 'step';
     }
 
     miss(hint) {
@@ -282,7 +309,7 @@
     moveOn() {
       const id = this.chordId;
       if (id && !['meet', 'echo'].includes(this.step.kind)) this.grade(id, false);
-      this.hint = null; this.misses = 0; this.shown = false; this.since = this.now(); this.k++;
+      this.hint = null; this.misses = 0; this.shown = false; this.since = this.now(); this.skipped.push(this.k); this.k++;
       const p = this.progress;
       if (!p || p[0] >= p[1]) { this.next(); return 'step'; }
       return 'moved';
@@ -298,6 +325,6 @@
   }
 
   root.Coach = Coach;
-  Coach.merge = merge; Coach.fresh = fresh; Coach.buildOrder = buildOrder; Coach.REVEAL = REVEAL;
+  Coach.merge = merge; Coach.fresh = fresh; Coach.buildOrder = buildOrder; Coach.REVEAL = REVEAL; Coach.HIDDEN = HIDDEN;
   if (typeof module !== 'undefined') module.exports = Coach;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

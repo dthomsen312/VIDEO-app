@@ -109,3 +109,23 @@ test('a rest looks back on what was just played, and a level ends with its patte
   play(c, clock, () => c.step.kind === 'done'); assert.deepEqual(c.lookBack, { pattern: true, chords: ['Em', 'E'] });
   const d = make({ v: 1, level: 1, at: 3, done: [], best: {}, chords: {}, last: 1e12 }).c; d.start(); assert.equal(d.step.kind, 'rest'); assert.equal(d.lookBack, null);
 });
+
+test('a new chord that grows out of a known one shows that first', () => {
+  const { c, clock } = make(); c.goTo(2);
+  assert.deepEqual([c.step.kind, c.step.from, c.step.to, c.step.like], ['kin', 'E', 'Am', 'over']);
+  assert.equal(c.goal, null); assert.equal(c.hear(true), null); assert.ok(c.timeLeft === 1);
+  c.step.open = true; assert.equal(c.goal.chord, C.CHORDS.Am); assert.equal(c.hear(false), null); assert.equal(c.step.kind, 'kin');
+  clock.t += 13001; assert.equal(c.tick(), 'step'); assert.equal(c.step.kind, 'meet');
+  c.goTo(2); c.step.open = true; assert.equal(c.hear(true), 'step'); assert.equal(c.step.kind, 'strum');   // played it at once
+});
+
+test('thinking time runs down until the picture comes back', () => {
+  const { c, clock } = make(); c.practise('C'); play(c, clock, () => c.step.kind === 'recall');
+  assert.equal(c.thinking, 1); clock.t += 2500; assert.equal(c.thinking, 0.5);
+  clock.t += 2600; assert.equal(c.tick(), 'reveal'); assert.equal(c.thinking, 0);
+});
+
+test('a chord skipped after too many misses is marked, not credited', () => {
+  const { c } = make(); c.practise('C'); for (let i = 0; i < 4; i++) c.hear(false);
+  assert.equal(c.k, 1); assert.deepEqual(c.skipped, [0]);
+});

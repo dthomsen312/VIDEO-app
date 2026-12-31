@@ -5,12 +5,17 @@
   const C = root.Chords;
   const COLORS = ['', '#ffd447', '#74d3ff', '#ff8f6b', '#d3b0ff'];
   const WIDTH = [4.8, 4, 3.3, 2.7, 1.9, 1.5];
+  const OPEN = { frets: [0, 0, 0, 0, 0, 0] };
   const f1 = (n) => Math.round(n * 10) / 10;
 
   class Guitar {
     constructor(svg) {
       this.svg = svg; this.lefty = false;
-      this.view = { chord: null, fingers: null, picture: true, pluck: null, ghost: null, pick: null, lift: false };
+      // from: the shape being left, so the change can be shown (like: which kind of
+      // family likeness to show instead). ask: a function giving the thinking time
+      // left, 0 to 1. talk: the app is making the sound. count: a number to count in.
+      this.view = { chord: null, fingers: null, picture: true, pluck: null, from: null, like: null, pick: null, plain: false, ask: null, talk: false, count: null, lift: false };
+      this.since = 0; this.trips = [];
       this.dots = [1, 2, 3, 4].map((f) => ({ f, x: 0, y: 0, on: 0, bar: 0 }));
       this.ring = [0, 0, 0, 0, 0, 0];
       this.still = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,16 +61,22 @@
           return `<g data-s="${s}"><path class="halo" stroke-width="${f1(w + 10 * thin)}"/><path class="core" stroke="${wound ? '#b5662f' : '#e6eaee'}" stroke-width="${f1(w)}"/>${wound ? `<path class="wind" stroke="#ffc48d" stroke-width="${f1(w * 0.72)}" stroke-dasharray="1.3 1.5"/>` : ''}</g>`;
         }).join('')}</g>
         <g class="names">${names.map((n, s) => `<g data-s="${s}" transform="translate(${X(nut * 0.46)},${f1(this.y(s, 0))})"><circle r="${f1(Math.min(13, this.r * 0.86))}"/><text>${n}</text><path class="no" d="M-6,-6L6,6M6,-6L-6,6"/></g>`).join('')}</g>
+        <g class="waves">${'<ellipse/>'.repeat(3)}</g>
         <g class="order"></g>
         <g class="fix"></g>
-        <g class="ghost"></g>
+        <g class="trail"></g>
         <g class="dots">${[1, 2, 3, 4].map((f) => `<g data-f="${f}"><path class="ringed"/><path class="dot" stroke="${COLORS[f]}"/><text>${f}</text></g>`).join('')}</g>
         <g class="fix"></g>
+        <g class="stay"></g>
+        <g class="wonder"><circle class="plate" r="${f1(this.h * 0.62)}"/><circle class="sand" r="${f1(this.h * 0.62)}" pathLength="1" transform="rotate(-90)"/><text font-size="${f1(this.h * 0.95)}">?</text></g>
         <ellipse class="spot"/>
+        <text class="count" x="${X(Math.min(this.hole.x, W * 0.86))}" y="${f1(this.cy)}" font-size="${f1(this.h * 1.5)}"></text>
         <g class="pick"><path d="M0,-15 C10,-15 17,-11 15,-4 C12,6 5,15 0,18 C-5,15 -12,6 -15,-4 C-17,-11 -10,-15 0,-15 Z"/></g>`;
       const q = (c) => this.svg.querySelector(c), all = (c) => [...this.svg.querySelectorAll(c)];
-      this.el = { strings: all('.strings g'), names: all('.names g'), ghost: q('.ghost'), dots: all('.dots g'), pick: q('.pick'), spot: q('.spot'), order: q('.order'), fix: all('.fix') };
-      this.lit = []; this.orderKey = null;
+      this.el = { strings: all('.strings g'), names: all('.names g'), trail: q('.trail'), stay: q('.stay'), shape: q('.dots'), waves: all('.waves ellipse'), wonder: q('.wonder'), count: q('.count'), dots: all('.dots g'), pick: q('.pick'), spot: q('.spot'), order: q('.order'), fix: all('.fix') };
+      this.lit = []; this.orderKey = this.trailKey = null;
+      this.el.wonder.setAttribute('transform', `translate(${X((this.nut + this.end) / 2)},${f1(this.cy)})`);
+      this.el.waves.forEach((e) => { e.setAttribute('cx', X(this.hole.x)); e.setAttribute('cy', f1(this.hole.y)); });
       this.el.strings.forEach((_, s) => this.string(s, 0));
       this.place(true); this.paint();
     }
@@ -99,27 +110,100 @@
       const { chord, fingers, picture, lift } = this.view, spots = chord ? this.spots(chord) : {};
       this.dots.forEach((h) => {
         const p = spots[h.f], on = p && picture && !lift && (!fingers || fingers.includes(h.f)) ? 1 : 0;
+        const stays = p && this.view.from && !this.view.like && C.anchors(this.view.from, chord).includes(h.f);
         const to = p ? { x: p.x, y: p.y, bar: p.barre ? p.top - p.y : 0, on } : { x: h.x, y: h.y, bar: h.bar, on: 0 };
         if (p && h.on < 0.05) Object.assign(h, { x: to.x, y: to.y, bar: to.bar });   // appear in place
-        h.to = to; if (jump || this.still) Object.assign(h, to);
+        h.to = to; if (jump || this.still || stays) Object.assign(h, to);
       });
       this.moving = true;
     }
 
     set(v) {
       const old = this.view; this.view = { ...old, ...v };
-      if (['chord', 'fingers', 'picture', 'lift'].some((k) => k in v && v[k] !== old[k])) this.place(!old.chord);
+      if (['chord', 'fingers', 'picture', 'lift', 'from'].some((k) => k in v && v[k] !== old[k])) this.place(!old.chord);
       this.paint();
     }
     setLefty(on) { this.lefty = on; this.build(); }
-    // Strings light up one after another, the way a pick reaches them.
-    strike(strings, force = 1) { strings.forEach((s, k) => setTimeout(() => { this.ring[s] = Math.max(this.ring[s], force); }, this.still ? 0 : k * 55)); }
+    // Strings light up one after another, the way a pick reaches them. White is
+    // the app playing, 'good' (green) is you getting it right, 'bad' is red.
+    strike(strings, force = 1, tone = '') {
+      strings.forEach((s, k) => setTimeout(() => { this.ring[s] = Math.max(this.ring[s], force); this.el.strings[s].dataset.tone = tone; }, this.still || tone === 'bad' ? 0 : k * 55));
+    }
+    again() { this.since = performance.now(); }           // replay the change from the start
+
+    // How every dot gets from one shape to the next. A change follows the
+    // fingers. A likeness between shapes follows the strings, because two shapes
+    // that look alike often use different fingers.
+    journeys(a, b, like) {
+      const out = [], pale = '#fff3e4';
+      if (like === 'dot' || like === 'nut') {
+        const cell = (s, f) => { const l = this.fret(f - 1), x = l + (this.fret(f) - l) * 0.62; return { x, y: this.y(s, x), d: 0 }; };
+        b.frets.forEach((f, s) => {
+          const was = a.frets[s];
+          if (f === 'x' || was === 'x' || (like === 'nut' ? !was : !was && !f)) return;
+          out.push({ kind: !was ? 'land' : !f ? 'lift' : f === was ? 'stay' : 'move', color: pale, a: cell(s, was || f), b: cell(s, f || was) });
+        });
+        if (like === 'nut') {                              // the nut itself becomes your index finger
+          const { from: lo, to: hi, fret } = b.barre, x = cell(lo, fret).x, bar = (at) => ({ x: at, y: this.y(lo, at), d: this.y(hi, at) - this.y(lo, at) });
+          out.push({ kind: 'move', color: COLORS[1], a: bar(this.nut), b: bar(x) });
+        }
+        return out;
+      }
+      const p = this.spots(a), q = this.spots(b), m = C.moves(a, b), at = (o) => ({ x: o.x, y: o.y, d: o.top - o.y });
+      for (let f = 1; f <= 4; f++) if (p[f] || q[f]) {
+        const kind = !p[f] ? 'land' : !q[f] ? 'lift' : m.stay.includes(f) ? 'stay' : m.slide.includes(f) ? 'slide' : 'move';
+        out.push({ f, kind, color: COLORS[f], a: at(kind === 'stay' ? q[f] : p[f] || q[f]), b: at(q[f] || p[f]) });
+      }
+      return out;
+    }
+
+    // Draw the change: fingers that stay glow, fingers that slide get a rail,
+    // fingers that jump together travel inside one outline.
+    trail() {
+      const { chord, from, like, picture } = this.view, key = from && chord && picture ? [from.id, chord.id, like].join() : '';
+      if (key === this.trailKey) return;
+      this.trailKey = key; this.again(); this.trips = []; this.el.trail.innerHTML = this.el.stay.innerHTML = ''; this.el.shape.style.opacity = 1;
+      if (!key) return;
+      const R = this.r, trips = this.journeys(from, chord, like), block = like === 'dot' || like === 'nut' ? null : C.moves(from, chord).block, team = block ? trips.filter((t) => block.fingers.includes(t.f)) : [];
+      const bar = (p) => this.path(`M${p.x},${p.y} L${p.x},${p.y + p.d - 0.01}`), line = (a, b) => this.path(`M${a.x},${a.y + a.d / 2} L${b.x},${b.y + b.d / 2}`);
+      const mid = (k) => ({ x: team.reduce((n, t) => n + t[k].x, 0) / team.length, y: team.reduce((n, t) => n + t[k].y, 0) / team.length, d: 0 });
+      let o = '', stay = '';
+      for (const t of trips) {
+        if (t.kind === 'stay') { if (!like) stay += `<circle cx="${this.X(t.b.x)}" cy="${f1(t.b.y)}" r="${f1(R * 1.36)}"/>`; }
+        else if (t.kind === 'slide') o += `<path class="rail" stroke="${t.color}" stroke-width="${f1(R * 0.8)}" d="${line(t.a, t.b)}"/>`;
+        else if (t.kind === 'move' && !team.includes(t) && !like) o += `<path class="way" stroke="${t.color}" d="${line(t.a, t.b)}"/>`;
+        if (['move', 'slide'].includes(t.kind)) o += `<path class="left" stroke="${t.color}" stroke-width="${f1(R * 2)}" d="${bar(t.a)}"/>`;
+      }
+      if (team.length) o += `<path class="way" stroke="#fff3e4" d="${line(mid('a'), mid('b'))}"/><path class="team" stroke-width="${f1(R * 2 + 16)}"/>`;
+      o += trips.map((t) => (t.kind === 'land' || t.kind === 'lift' ? `<circle class="go tap" stroke="${t.color}"/>` : t.kind === 'stay' && !like ? '<g class="go"></g>' : `<path class="go" stroke="${t.color}" stroke-width="${f1(R * 2)}"/>`)).join('');
+      this.el.trail.innerHTML = o; this.el.stay.innerHTML = stay;
+      const go = this.el.trail.querySelectorAll('.go'), box = this.el.trail.querySelector('.team');
+      this.trips = trips.map((t, i) => ({ ...t, el: go[i], bar })); this.team = box && { el: box, team };
+    }
+
+    // One round of showing a change: hold, travel, land, then the strum.
+    round(t) { return !this.trips.length ? null : this.still ? 0.05 : ((t - this.since) % 4600) / 4600; }
+    trailFrame(t) {
+      const q = this.round(t); if (q === null) return;
+      const e = Math.max(0, Math.min(1, (q - 0.08) / 0.28)), k = e * e * (3 - 2 * e), fade = q < 0.4 ? 1 : Math.max(0, 1 - (q - 0.4) / 0.06), mix = (a, b) => a + (b - a) * k;
+      const now = (j) => ({ x: mix(j.a.x, j.b.x), y: mix(j.a.y, j.b.y), d: mix(j.a.d, j.b.d) });
+      this.el.trail.style.opacity = f1(fade * 10) / 10;
+      if (this.view.like) this.el.shape.style.opacity = this.still ? 1 : f1((1 - fade) * 10) / 10;
+      if (fade <= 0) return;
+      for (const j of this.trips) {
+        if (j.kind === 'land' || j.kind === 'lift') {
+          const u = j.kind === 'land' ? 1 - k : k, big = this.r * (1 + u * 1.1);
+          j.el.setAttribute('cx', this.X(j.b.x)); j.el.setAttribute('cy', f1(j.b.y + j.b.d / 2)); j.el.setAttribute('r', f1(big)); j.el.style.opacity = f1((1 - u) * 10) / 10;
+        } else if (j.el.tagName === 'path') j.el.setAttribute('d', j.bar(now(j)));
+      }
+      if (this.team) this.team.el.setAttribute('d', this.path(this.team.team.map((j, i) => { const p = now(j); return `${i ? 'L' : 'M'}${p.x},${p.y}`; }).join(' ')));
+    }
 
     // Show what went wrong on the guitar itself: the string, the finger, and
     // which way to move it. Call with nothing to clear it.
     mend(hint, chord = this.view.chord) {
       if (!hint || hint.string === undefined || !chord) { this.el.fix.forEach((g) => (g.innerHTML = '')); return; }
-      const s = hint.kind === 'string' && hint.other >= 0 ? hint.other : hint.string, R = this.r, p = hint.finger && this.spots(chord)[hint.finger];
+      const s = hint.kind === 'string' && hint.other >= 0 ? hint.other : hint.string, R = this.r, p = hint.kind !== 'string' && hint.finger && this.spots(chord)[hint.finger];
       this.el.fix[0].innerHTML = `<path class="wrong" stroke-width="${f1(R * 0.9)}" d="${this.path(`M${this.nut},${this.y(s, this.nut)} L${this.W + 6},${this.y(s, this.W)}`)}"/>`;
       let o = '';
       if (p) {
@@ -155,32 +239,23 @@
     }
 
     paint() {
-      const { chord, pluck, ghost, picture } = this.view;
+      const { chord, pluck, picture } = this.view;
       this.el.strings.forEach((g, s) => {
         const off = chord && chord.frets[s] === 'x';
         g.setAttribute('class', `${this.lit[s] ? 'lit' : ''} ${off && picture ? 'off' : ''} ${pluck === s ? 'target' : ''} ${pluck !== null && pluck !== s ? 'dim' : ''}`);
         this.el.names[s].setAttribute('class', off && picture ? 'off' : pluck === s ? 'target' : '');
       });
-      let out = '';
-      if (ghost && chord && picture) {
-        const a = this.spots(chord), z = this.spots(ghost);
-        for (const f in z) {
-          const p = z[f], q = a[f];
-          if (q && Math.abs(q.x - p.x) < 1 && Math.abs(q.y - p.y) < 1) continue;
-          if (q) out += `<path d="${this.path(`M${q.x},${q.y} L${p.x},${p.y}`)}" stroke="${COLORS[f]}" class="move"/>`;
-          out += `<path d="${this.path(`M${p.x},${p.y} L${p.x},${p.top - 0.01}`)}" stroke="${COLORS[f]}" stroke-width="${f1(this.r * 2)}" class="there"/><path d="${this.path(`M${p.x},${p.y} L${p.x},${p.top - 0.01}`)}" stroke="#3a2016" stroke-width="${f1(this.r * 2 - 5)}" class="there"/><text x="${this.X(p.x)}" y="${f1((p.y + p.top) / 2)}" fill="${COLORS[f]}">${f}</text>`;
-        }
-      }
-      this.el.ghost.innerHTML = out;
+      this.el.count.textContent = this.view.count || '';
+      this.trail();
     }
 
     frame(t) {
       for (let s = 0; s < 6; s++) if (this.ring[s] > 0.01) {
         this.ring[s] *= 0.95; this.string(s, this.still ? 0 : Math.sin(t / 9 + s) * 11 * this.ring[s]);
         this.el.strings[s].style.setProperty('--ring', f1(this.ring[s] * 10) / 10);
-        if (this.ring[s] <= 0.01) { this.ring[s] = 0; this.string(s, 0); this.el.strings[s].style.setProperty('--ring', 0); }
+        if (this.ring[s] <= 0.01) { this.ring[s] = 0; this.string(s, 0); this.el.strings[s].style.setProperty('--ring', 0); this.el.strings[s].dataset.tone = ''; }
       }
-      this.pickFrame(t);
+      this.pickFrame(t); this.trailFrame(t);
       if (!this.moving) return;
       let far = 0;
       for (const h of this.dots) for (const k in h.to) { const d = h.to[k] - h[k]; h[k] += d * 0.2; far = Math.max(far, Math.abs(d) * (k === 'on' ? 40 : 1)); }
@@ -197,11 +272,18 @@
     // pick: null, 'pluck' (one string, over the sound hole), 'strum' (keeps
     // showing the stroke) or { at: 0..1 across the strings, on: touching them }
     pickFrame(t) {
-      const { pick, pluck, chord } = this.view, { pick: el, spot } = this.el, x = this.pickX, size = Math.max(0.8, this.h / 74);
+      const { pluck, ask, talk, plain } = this.view, pick = talk || this.view.count ? null : this.view.pick, chord = plain ? OPEN : this.view.chord, { pick: el, spot, wonder, waves } = this.el, x = this.pickX, size = Math.max(0.8, this.h / 74);
       spot.style.opacity = 0;
+      const left = ask ? ask() : 0;                        // thinking time drains away round the question mark
+      wonder.style.opacity = left > 0 ? 1 : 0; if (left > 0) wonder.children[1].setAttribute('stroke-dasharray', `${left} 1`);
+      waves.forEach((w, i) => {                            // sound coming out of the hole: listen, don't play yet
+        const p = this.still ? i / 3 : (t / 1500 + i / 3) % 1; w.style.opacity = talk ? f1((1 - p) * 9) / 10 : 0;
+        if (talk) { w.setAttribute('rx', f1(this.hole.rx * (0.3 + p * 0.95))); w.setAttribute('ry', f1(this.hole.ry * (0.3 + p * 0.95))); }
+      });
       const sweep = pick && chord && pick !== 'pluck';
       this.el.order.style.opacity = sweep ? 1 : 0;
-      if (sweep) this.beads(chord, this.view.picture, !!pick.up); else this.light([]);
+      if (sweep) this.beads(chord, this.view.picture && !plain, !!pick.up); else this.light([]);
+      el.classList.toggle('up', !!(pick && pick.up));
       if (!pick || !chord) { el.style.opacity = 0; return; }
       const first = chord.frets.findIndex((f) => f !== 'x'), a = this.y(first, x) + 14, z = this.y(5, x) - 14;
       let y, on = 1;
@@ -213,8 +295,8 @@
         spot.setAttribute('cx', this.X(x)); spot.setAttribute('cy', f1(mid)); spot.setAttribute('rx', f1(this.r * (1.5 + grow * 1.6))); spot.setAttribute('ry', f1(this.r * (1.1 + grow * 1.2)));
         spot.style.opacity = this.still ? 0.9 : f1((1 - grow) * 9) / 10;
       } else if (pick === 'strum') {                     // slow enough to see each string take its turn
-        const p = this.still ? 0.6 : (t % 2900) / 2900, at = Math.max(0, Math.min(1, (p - 0.08) / 0.46));
-        y = a + (z - a) * at; on = p < 0.6 ? 1 : p < 0.7 ? 1 - (p - 0.6) / 0.1 : 0;
+        const q = this.round(t), p = this.still ? 0.6 : q === null ? (t % 2900) / 2900 : q < 0.46 ? 0 : 0.06 + ((q - 0.46) / 0.54) * 0.94, at = Math.max(0, Math.min(1, (p - 0.08) / 0.46));
+        y = a + (z - a) * at; on = q !== null && q < 0.44 && !this.still ? 0 : p < 0.6 ? 1 : p < 0.7 ? 1 - (p - 0.6) / 0.1 : 0;
         this.light([0, 1, 2, 3, 4, 5].map((s) => chord.frets[s] !== 'x' && p < 0.86 && p > 0.08 && y <= this.y(s, x) + 2));
       } else {
         y = a + (z - a) * pick.at; on = pick.on ? 1 : 0.35;

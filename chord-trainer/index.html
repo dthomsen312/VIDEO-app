@@ -29,10 +29,18 @@
     <div class="ask">
       <div class="big" id="name" aria-live="polite">Em</div>
       <div class="words"><h2 id="task"></h2><p id="detail"></p></div>
-      <div class="next" id="next" hidden><span>Next</span><div id="nextpic"></div></div>
+      <div class="next" id="next" hidden><span id="nextword">Next</span><div id="nextpic"></div></div>
     </div>
 
-    <div id="lap"><svg id="guitar" role="img" aria-label="Guitar seen from above, as it sits in your lap"></svg></div>
+    <div id="lap"><svg id="guitar" role="img" aria-label="Guitar seen from above, as it sits in your lap"></svg><div id="time" hidden><i></i></div></div>
+
+    <div class="controls" id="songcontrols" hidden>
+      <button id="playalong" class="main">Play along</button>
+      <button id="demo">Hear it</button>
+      <button id="learn">Learn the chords first</button>
+    </div>
+    <div id="strip" hidden></div>
+    <p id="stripnote" hidden>The arrows go the way the pick goes in the picture. White is a downstroke, towards the floor. Gold is an upstroke, back towards you.</p>
 
     <div id="key" aria-label="Finger numbers"></div>
     <div id="picks" hidden></div>
@@ -41,9 +49,6 @@
       <div class="dial"><i></i><b id="needle"></b></div>
       <p id="tunesay"></p>
     </div>
-
-    <div id="strip" hidden></div>
-    <p id="stripnote" hidden>Down means towards the floor, thick strings to thin. In the picture that is away from you, up the screen.</p>
 
     <div class="say">
       <div class="ear" id="ear" aria-hidden="true"><i></i></div>
@@ -61,10 +66,7 @@
       <button id="pause" hidden>Pause</button>
     </div>
 
-    <div class="controls" id="songcontrols" hidden>
-      <button id="playalong" class="main">Play along</button>
-      <button id="demo">Hear it</button>
-      <button id="learn">Learn the chords first</button>
+    <div class="controls" id="songsettings" hidden>
       <label class="range">Speed <input id="speed" type="range" min="40" max="110" step="5" value="70"><output id="speedout">70%</output></label>
       <label class="tick"><input id="hold" type="checkbox" checked> Wait until I get each bar</label>
       <label class="tick"><input id="click" type="checkbox"> Click</label>
