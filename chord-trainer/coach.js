@@ -154,14 +154,15 @@
       if (s.kind === 'meet') this.order = buildOrder(C.CHORDS[s.chord]);
       if (s.kind === 'done') this.finishLevel();
       if (this.mode === 'level' && s.mark !== undefined) this.p.at = s.kind === 'done' ? 0 : s.mark;
-      this.p.last = this.now();
     }
 
+    // `last` is when you last practised. Opening the page doesn't count, or a new
+    // device would look like the one that knows best.
     next() {
-      const s = this.step;
+      const s = this.step; this.p.last = this.now();
       this.before = this.k > 0 || this.count > 1 ? s : null;          // what there is to look back on
       if (s.kind === 'done') { if (this.p.level < C.LEVELS.length) this.goTo(this.p.level + 1); else this.keepFresh(); return; }
-      if (s.kind === 'back') { this.p.last = this.now(); this.start(); return; }
+      if (s.kind === 'back') { this.start(); return; }
       if (s.kind === 'tune') this.p.tuned = this.now();
       if (this.i < this.queue.length - 1) this.i++;
       this.enter();

@@ -136,13 +136,15 @@ test('the capo: believes the song, changes its mind on good evidence, and never 
   const play = (capo, played, fret, want) => capo.judge(C.CHORDS[want], real(played, fret)(want));
   // Capo on fret 2, and C played where D was wanted: they sound alike, so it must not pass.
   const on = new L.Capo(2, shapes); assert.equal(play(on, 'G', 2, 'G'), 'yes'); assert.equal(play(on, 'C', 2, 'C'), 'yes');
-  for (let i = 0; i < 4; i++) assert.equal(play(on, 'C', 2, 'D'), 'no'); assert.equal(play(on, 'D', 2, 'D'), 'yes'); assert.equal(on.on, true);
+  assert.deepEqual([1, 2, 3, 4].map(() => play(on, 'C', 2, 'D')), ['no', 'no', 'maybe', 'no']); assert.equal(play(on, 'D', 2, 'D'), 'yes'); assert.equal(on.on, true);
   // No capo at all: it notices on the first G and says so.
   const off = new L.Capo(2, shapes); assert.equal(play(off, 'G', 0, 'G'), 'yes'); assert.equal(off.changed, true); assert.equal(off.at, 0);
   for (const id of ['Em', 'C', 'D', 'G']) assert.equal(play(off, id, 0, id), 'yes');
   assert.equal(play(off, 'D', 0, 'C'), 'no');
   // Capo put on halfway: right shapes are refused at most once before it catches on.
   const late = [1, 2, 3].map(() => play(off, 'G', 2, 'G')); assert.deepEqual(late, ['maybe', 'yes', 'yes']); assert.equal(off.at, 2);
+  // Picked up again with the capo as it was last time, but it has been taken off since: asked twice, then believed.
+  const again = new L.Capo(2, shapes); again.set(true); again.sure = 0; assert.deepEqual([1, 2, 3].map(() => play(again, 'D', 0, 'D')), ['maybe', 'maybe', 'yes']); assert.equal(again.at, 0);
   // Starting cold on a chord with a neighbour: ask rather than accept.
   const cold = new L.Capo(2, shapes); assert.equal(play(cold, 'D', 0, 'D'), 'maybe'); assert.equal(play(cold, 'D', 2, 'D'), 'yes');
   const none = new L.Capo(0, shapes); assert.equal(play(none, 'G', 0, 'G'), 'yes'); assert.equal(play(none, 'C', 0, 'D'), 'no');

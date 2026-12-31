@@ -138,3 +138,10 @@ test('taking your time still counts as knowing the chord, and a star is never lo
   const a = { v: 1, last: 1, songs: { z: { at: 0, done: true, t: 1 } }, chords: { G: { s: 0, met: true, t: 1 } } }, b = { v: 1, last: 2, songs: { z: { at: 5, done: false, t: 2 } }, chords: { G: { s: 1, t: 2 } } };
   for (const m of [Coach.merge(a, b), Coach.merge(b, a)]) { assert.equal(m.songs.z.done, true); assert.equal(m.songs.z.at, 5); assert.equal(m.chords.G.met, true); assert.equal(m.chords.G.s, 1); }
 });
+
+test('opening the page does not count as practising, so a new device takes over your level', () => {
+  let t = 1e12; const now = () => t, old = new Coach(null, { now }); old.start(); old.goTo(3); old.next(); const saved = JSON.parse(JSON.stringify(old.p)); assert.ok(saved.last >= 1e12);
+  t += 9e5; const fresh = new Coach(null, { now }); fresh.start(); assert.equal(fresh.p.last, 0);
+  const m = Coach.merge(fresh.p, saved); assert.equal(m.level, 3); assert.equal(m.at, saved.at);
+  fresh.next(); assert.equal(fresh.p.last, t);
+});

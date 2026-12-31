@@ -342,7 +342,7 @@
   // good evidence. That matters because with a capo on fret 2 a C sounds just like a
   // D without one: a neighbouring shape must never pass for the right one.
   class Capo {
-    constructor(fret, shapes) { this.fret = fret || 0; this.shapes = shapes; this.on = !!fret; this.sure = this.doubt = 0; }
+    constructor(fret, shapes) { this.fret = fret || 0; this.shapes = shapes; this.on = !!fret; this.sure = this.doubt = this.refused = 0; }
     get at() { return this.on ? this.fret : 0; }
     get other() { return this.on ? 0 : this.fret; }
     set(on) { this.on = on && !!this.fret; this.sure = 3; this.doubt = 0; }
@@ -362,13 +362,14 @@
     // has just changed its mind.
     judge(want, fits) {
       this.changed = false;
-      if (fits(this.at)) { if (!this.twin(want, this.at - this.other)) this.sure = Math.min(3, this.sure + 1); this.doubt = 0; return 'yes'; }
+      if (fits(this.at)) { if (!this.twin(want, this.at - this.other)) this.sure = Math.min(3, this.sure + 1); this.doubt = this.refused = 0; return 'yes'; }
       if (!this.fret || !fits(this.other)) return 'no';
       const twin = this.twin(want, this.other - this.at);
-      if (twin && this.sure) return 'no';                                  // far likelier the neighbouring shape
+      // Far likelier the neighbouring shape. But if it keeps coming, ask: the capo may have been moved.
+      if (twin && this.sure) { this.refused = this.asked === want.id ? this.refused + 1 : 1; this.asked = want.id; return this.refused % 3 ? 'no' : 'maybe'; }
       this.doubt += twin ? 1 : 2;
       if (this.doubt < (this.sure ? 4 : twin ? 3 : 2)) return 'maybe';
-      this.on = !this.on; this.sure = twin ? 0 : 1; this.doubt = 0; this.changed = true; return 'yes';
+      this.on = !this.on; this.sure = twin ? 0 : 1; this.doubt = this.refused = 0; this.changed = true; return 'yes';
     }
   }
 
