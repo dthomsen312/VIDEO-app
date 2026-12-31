@@ -55,6 +55,6 @@ const PLACES = {
 for (const [name, find] of Object.entries(PLACES)) test('the thick grass has the tone of its ground, near and far: ' + name, T, async () => {
   const r = await page.evaluate(async find => { const R = realmstead, E = __E, N = __N, f = new Function('R', 'E', 'N', 'return ' + find)(R, E, N), out = { at: f.map(v => +(+v).toFixed(1)) }; if (f.length < 4) return out; for (const l of [2, 5]) { await N.go(f[1], f[2], f[3], l); out['size' + l] = N.tone(); } return out; }, find);
   console.log(name, J(r)); assert.ok(r.at.length === 4, 'such a place: ' + J(r));
-  for (const k of ['size2', 'size5']) { const L = r[k].filter(b => b[1] > 0.04).map(b => b[0]); assert.ok(L.length >= 3, 'grass to look at: ' + J(r)); assert.ok(L.every(v => v > 0.85 && v < 1.95), 'neither pale nor dark beside its ground: ' + J(r)); assert.ok(Math.max(...L) / Math.min(...L) < 1.75, 'and alike from three metres to twenty: ' + J(r)); }
+  for (const k of ['size2', 'size5']) { const L = r[k].filter(b => b[1] > 0.025).map(b => b[0]); assert.ok(L.length >= 3, 'grass to look at: ' + J(r)); assert.ok(L.every(v => v > 0.85 && v < 1.95), 'neither pale nor dark beside its ground: ' + J(r)); assert.ok(Math.max(...L) / Math.min(...L) < 1.75, 'and alike from three metres to twenty: ' + J(r)); }
   assert.deepEqual(errors, []);
 });

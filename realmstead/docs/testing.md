@@ -34,7 +34,8 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   stone, log, bench, lamp and flag rests on the ground under it or on the fire's paving, none more than 5 cm in the air and
   no small part more than 60% buried, and a plinth or paved square reaches the ground; 21 kinds of building placed on a
   slope have no part in the air, read against the same building on level ground; on level ground a fire is built as it
-  always was; no grass grows through a fire's paving; about 5 minutes),
+  always was; no grass grows through a fire's paving; each step up to a City Center's fire is there to be seen where you
+  stand on it; about 5 minutes),
   `blocks.test.mjs` (with a block in hand, real presses on the canvas and the first-person aim: a press drawn along the
   ground lays a straight unbroken row from where you pressed to where you let go, nothing built before you let go, a stone
   paid a block; lifting the aim raises it into a wall of even columns; pressed on a wall's end and drawn outward it grows

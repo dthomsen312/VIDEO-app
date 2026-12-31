@@ -2231,4 +2231,5 @@ of the code you are about to touch; add one for each new edits file.
   again, a browser that refuses it lets the bare mouse turn the view, and its pointer shows only when there is something to point at (`body.play`), or after Escape. *One treasure convoy at a time*, and none for two minutes after one set
   out (`WAG.strongT`): three trains had set out in a row, each with its own message. *The thick grass has the tone of its ground* (`mdwSoil`): a tuft was drawn up to five times darker the smaller it came out in the picture, and wore the ground's
   tint whole where the ground itself wears it by how grassy it is, so on a town's lawn it stood as dark stars and in the cold woods as pale plumes. Now it reads the drawn ground under it and keeps to that at every distance and every
-  size of the picture; greener than bare earth, lighter towards its tips.
+  size of the picture; greener than bare earth, lighter towards its tips. A square of land that gets other colours has its tufts laid again (`mdwGround`), one coloured again as it was does not. *The City Centre's
+  steps*: two of its three broad steps carried you but had not been drawn since edits122, a remark in the middle of a line had swallowed them.

@@ -126,8 +126,10 @@ test('the taiga\'s grass in spring is drawn green, not frosted white (seed 31337
   await standAt(spot.x, spot.z);
   const r = await page.evaluate(sp => {
     const R = realmstead, M = R.MDW, out = { tufts: 0, pale: 0, pl: [] };
+    // (since edits217 a tuft carries how light its ground is and how grassy; the colour it is drawn in comes with the grass's tint, as its shader lays it)
+    const T = M.tint, LM = [0.2126, 0.7152, 0.0722], dot = v => v[0] * LM[0] + v[1] * LM[1] + v[2] * LM[2], drawn = (c, w) => { const g = Math.floor(w / 1000), a0 = c.map((v, i) => v * v * [0.87, 0.91, 0.66][i] * 0.86), a1 = a0.map((v, i) => v * T[i] * (1 + T[3] * 0.25)), f = 0.08 + 0.45 * (1 - g / 15), q = dot(a1) / dot(a0); return a1.map((v, i) => Math.sqrt(v * (1 - f) + a0[i] * q * f)); };
     for (let k = 0; k < M.n; k++) { const o = k * 4; if (!(M.p4[o + 3] > 0)) continue; const x = M.p4[o], z = M.p4[o + 2]; if (Math.hypot(x - sp.x, z - sp.z) > 10) continue;
-      out.tufts++; const c = [M.c4[o], M.c4[o + 1], M.c4[o + 2]]; if (Math.min(...c) > 0.75) { out.pale++; if (out.pl.length < 4) out.pl.push(c.map(v => +v.toFixed(2))); } }
+      out.tufts++; const c = drawn([M.c4[o], M.c4[o + 1], M.c4[o + 2]], M.c4[o + 3]); if (Math.min(...c) > 0.5 || Math.min(...c) > 0.7 * Math.max(...c)) { out.pale++; if (out.pl.length < 4) out.pl.push(c.map(v => +v.toFixed(2))); } }
     return out;
   }, spot);
   console.log('taiga spot', JSON.stringify(spot), JSON.stringify(r));

@@ -189,3 +189,16 @@ test('no grass grows up through a fire\'s paving', { timeout: 120000 }, async ()
   for (const q of r) { assert.ok(!q.none, 'a spot for a fire of tier ' + q.tier); assert.equal(q.tufts, 0, 'tufts of grass on the paving of a fire of tier ' + q.tier + ' (slope ' + q.slope + ')'); }
   assert.deepEqual(errors, []);
 });
+
+// the City Centre's fire stands on three steps, each narrower than the last: one climbed two of them on nothing one could see
+test('each step up to a City Centre’s fire is there to see where you stand on it', { timeout: 120000 }, async () => {
+  const r = await page.evaluate(() => { const R = realmstead, p = window.__spot(0, 0.06); if (!p) return null;
+    const s = __E('addStruct')('tower', p.x, p.z, { noClear: true, tier: 4, fac: R.player.fac || null }), ray = new THREE.Raycaster(), D = new THREE.Vector3(0, -1, 0), out = [];
+    const L = []; s.group.updateMatrixWorld(true); s.group.traverse(m => { if (m.isMesh) L.push(m); });
+    s.dais.forEach((d, i) => { const inner = s.dais[i + 1] ? s.dais[i + 1].r : 1.6, q = (d.r + inner) / 2;
+      for (const a of [0.39, 1.96, 4.3]) { ray.set(new THREE.Vector3(s.x + Math.cos(a) * q, s.y + d.top + 0.6, s.z + Math.sin(a) * q), D); const h = ray.intersectObjects(L, false)[0]; out.push({ step: i, stands: d.top, seen: h ? +(h.point.y - s.y).toFixed(3) : null }); } });
+    return out; });
+  assert.ok(r && r.length === 9, 'a City Centre with three steps: ' + JSON.stringify(r));
+  for (const q of r) assert.ok(q.seen !== null && Math.abs(q.seen - q.stands) < 0.06, 'the step one stands on is drawn at that height: ' + JSON.stringify(r));
+  assert.deepEqual(errors, []);
+});

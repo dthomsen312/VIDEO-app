@@ -34,6 +34,8 @@ after(async () => { if (browser) await browser.close(); });
 test('standing still the grass is not sent again; walking, the cells that changed are within what is sent; worked out again, nothing changes', { timeout: 600000 }, async () => {
   const r = await page.evaluate(() => {
     const M = realmstead.MDW, R = realmstead, fill = () => { for (let i = 0; i < 4000 && M.ptr < M.off.length; i++) __pump(1, 16.7); __pump(5, 16.7); };
+    // (the grass has the tone of its ground: a world just begun still colours its land)
+    for (let i = 0, q = 0, was = ''; i < 1500 && q < 90; i++) { __pump(1, 16.7); const now = [...R.chunks.values()].filter(c => Math.abs((c.cx + 0.5) * 48 - R.player.x) < 62 && Math.abs((c.cz + 0.5) * 48 - R.player.z) < 62).map(c => c.colorKey).join(); q = now === was && !now.split(',').includes('') && M.ptr >= M.off.length ? q + 1 : 0; was = now; }
     fill();
     // standing still for two seconds
     // (the grass is kept in blocks, each its own drawing over its own part of the arrays: its cells k0..k0+n-1)
