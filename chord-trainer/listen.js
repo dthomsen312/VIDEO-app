@@ -123,9 +123,9 @@
   // Is this the chord we asked for? Returns a verdict plus, when it isn't, the
   // most likely reason in terms of strings and fingers.
   const LEVELS = {
-    forgiving: { want: 0.15, extra: 0.55, share: 0.6 },
-    normal:    { want: 0.2, extra: 0.42, share: 0.68 },
-    strict:    { want: 0.25, extra: 0.34, share: 0.74 },
+    forgiving: { want: 0.15, extra: 0.55, share: 0.6, slip: 0.32 },
+    normal:    { want: 0.2, extra: 0.42, share: 0.68, slip: 0.24 },
+    strict:    { want: 0.25, extra: 0.34, share: 0.74, slip: 0.18 },
   };
   function check(chr, chord, strictness = 'normal') {
     const lim = LEVELS[strictness] || LEVELS.normal;
@@ -173,6 +173,68 @@
     return { kind: 'other' };
   }
 
+  // --- which finger? ---------------------------------------------------------------
+  // The names of the notes alone can't tell an open low E from an open high E, and
+  // hide a lifted finger behind another string with the same note. So each easy slip
+  // is tried in turn: play the shape with that one thing wrong, and see how much
+  // better that explains the sound than the shape itself does.
+  const likeness = (semi) => { let all = 0; for (let i = 0; i < BINS; i++) all += semi[i] * semi[i]; return { all, on: TEMPLATES.map((t) => { let s = 0; for (let i = 0; i < BINS; i++) s += t[i] * semi[i]; return s; }) }; };
+  // How much of the sound these notes leave unexplained, 0 to 1, and how strongly each one sounds.
+  function leftover(like, midis, rounds = 40) {
+    const ks = midis.map((m) => m - NOTE_LO), a = ks.map(() => 0.3); let e = like.all;
+    for (let r = 0; r < rounds; r++) ks.forEach((k, i) => { let d = like.on[k]; for (let j = 0; j < ks.length; j++) if (j !== i) d -= GRAM[k][ks[j]] * a[j]; a[i] = Math.max(0, d); });
+    ks.forEach((k, i) => { e -= 2 * a[i] * like.on[k]; for (let j = 0; j < ks.length; j++) e += a[i] * a[j] * GRAM[k][ks[j]]; });
+    return { e: Math.max(1e-6, e / (like.all || 1)), a };
+  }
+  const notesOf = (chord) => chord.frets.map((f, s) => (f === 'x' ? null : C.OPEN_MIDI[s] + f));
+  const some = (list) => [...new Set(list.filter((m) => m !== null && m >= NOTE_LO && m <= NOTE_HI))];
+  function closest(semi, chord) {
+    const like = likeness(semi), want = notesOf(chord), rang = []; let base = leftover(like, some(want)).e;
+    const swap = (s, m) => leftover(like, some([...want.map((v, i) => (i === s ? m : v)), ...rang.map((r) => C.OPEN_MIDI[r])])).e;
+    const right = base;
+    // A string that should have been left out is set aside first, so it isn't blamed on a finger.
+    for (let s = 0; s < 6; s++) if (chord.frets[s] === 'x') { const e = swap(s, C.OPEN_MIDI[s]); if (e < base * 0.88) { rang.push(s); base = e; } }
+    let slip = null;
+    chord.frets.forEach((f, s) => {
+      if (f === 'x') return;
+      const tries = f > 0 ? [['open', C.OPEN_MIDI[s]], ...(f > 1 ? [['low', want[s] - 1]] : []), ['high', want[s] + 1]] : [['extra', want[s] + 1], ['extra', want[s] + 2], ['extra', want[s] + 3]];
+      for (const [kind, m] of tries) { const e = swap(s, m); if (!slip || e < slip.e) slip = { kind, string: s, finger: chord.fingers[s], e }; }
+    });
+    if (slip) slip.gain = 1 - slip.e / base;
+    // How strongly each pressed string sounds, with its open string allowed for as well.
+    const list = some([...want, ...C.OPEN_MIDI]), { a } = leftover(like, list), top = Math.max(...a) || 1;
+    const thick = want.slice(0, 3).filter((m, s) => m !== null && chord.frets[s] > 0).map((m) => a[list.indexOf(m)] / top);
+    return { right, base, rang, slip, thick: thick.length ? Math.max(...thick) : 1 };
+  }
+  // The judgement used for a strum: the right notes, and no finger clearly out of place.
+  // h: { chroma, semi } as hear() gives it. fret: where a capo is. full: the whole
+  // shape was asked for, so the thin strings alone, which may need no finger, won't do.
+  function judge(h, chord, strictness = 'normal', fret = 0, full = false) {
+    const chroma = fret ? uncapo(h.chroma, fret) : h.chroma, r = { chroma, ...check(chroma, chord, strictness) }; if (!h.semi) return r;
+    const semi = fret ? h.semi.map((_, i) => h.semi[i + fret] || 0) : h.semi, lim = LEVELS[strictness] || LEVELS.normal, c = closest(semi, chord), { slip } = c, wanted = C.pitchClasses(chord);
+    const as = ({ kind, string, finger }) => ({ kind, string, finger });
+    if (r.ok) {
+      if (slip && slip.gain > lim.slip && slip.kind !== 'extra') return { ...r, ok: false, out: true, hint: as(slip) };
+      if (full && c.thick < 0.24) return { ...r, ok: false, hint: { kind: 'part', silent: [0, 1, 2].filter((s) => chord.frets[s] !== 'x') } };
+      return r;
+    }
+    const loud = c.rang.find((s) => !wanted.includes(C.OPEN_MIDI[s] % 12));
+    if (slip && slip.gain > 0.2) return { ...r, out: slip.gain > lim.slip, hint: as(slip) };
+    if (loud !== undefined) return { ...r, hint: { kind: 'skip', string: loud } };
+    return r;
+  }
+
+  // The low string left ringing from the chord before isn't a mistake in this strum. If it
+  // was sounding about as strongly already, take it out of what was heard and look again.
+  function letRing(h, before, chord, string, strictness, fret, full) {
+    if (!before || !before.semi || !h.level) return null;
+    const open = C.OPEN_MIDI[string] + fret, size = (x, notes) => { const list = some(notes); return leftover(likeness(x.semi), list).a[list.indexOf(open)] * Math.sqrt(x.level); };
+    const was = size(before, [...C.OPEN_MIDI.map((m) => m + fret), ...notesOf(chord).map((m) => m && m + fret)]), list = some([open, ...notesOf(chord).map((m) => m && m + fret)]), a = leftover(likeness(h.semi), list).a[0];
+    if (a * Math.sqrt(h.level) > was * 1.3) return null;
+    const semi = h.semi.map((v, i) => Math.max(0, v - a * TEMPLATES[open - NOTE_LO][i]));
+    return judge({ semi, chroma: chroma(activations(semi)) }, chord, strictness, fret, full);
+  }
+
   // What a capo does, undone: the notes as if the shape were played without it.
   const uncapo = (chr, fret) => chr.map((_, p) => chr[(p + fret) % 12]);
 
@@ -182,6 +244,10 @@
     const top = Math.max(...out);
     return top ? out.map((v) => v / top) : out;
   };
+
+  // Only one string was plucked: the others.
+  function quietOf(h, chord) { const want = notesOf(chord), list = some(want), { a } = leftover(likeness(h.semi), list), top = list[a.indexOf(Math.max(...a))]; return want.map((m, s) => (m !== null && m !== top ? s : -1)).filter((s) => s >= 0); }
+  const blend = (list) => ({ chroma: average(list.map((h) => h.chroma)), semi: list[0].semi.map((_, i) => list.reduce((s, h) => s + h.semi[i], 0) / list.length), level: list.reduce((s, h) => s + h.level, 0) / list.length });
 
   // One string on its own, possibly with others still ringing: subtract what was
   // sounding just before the pluck and see which note is left.
@@ -261,7 +327,7 @@
       this.capo = null;                                                   // in a song with one: decides whether it is on
       this.quiet = []; this.goal = null; this.deafUntil = 0; this.mask = 0; this.reset();
     }
-    reset() { this.onset = null; this.later = null; this.frames = []; this.peak = 0; }
+    reset() { this.onset = null; this.later = null; this.frames = []; this.peak = 0; this.slips = null; }
     expect(goal) { this.goal = goal; this.reset(); this.before = null; }
     deafen(until) { this.deafUntil = until; this.mask = 0; this.reset(); }
     // The app is about to say something out loud, and the microphone will hear
@@ -297,7 +363,7 @@
       if (!this.goal) return { type: 'level', level };
       if (this.onset === null) {
         if (!hit) {
-          if (lone && (this.count = (this.count || 0) + 1) % 4 === 0) this.last = rms(x, n - this.size, n) > gate * 0.3 ? hear(x, this.sr, this.size) : null;
+          if ((this.count = (this.count || 0) + 1) % 4 === 0) this.last = rms(x, n - this.size, n) > gate * 0.3 ? hear(x, this.sr, this.size) : null;
           return { type: 'level', level };
         }
         this.onset = t; this.later = null; this.frames = []; this.peak = level; this.before = this.last || null;
@@ -321,18 +387,23 @@
         if (since > this.window + 260) { this.reset(); this.last = h; return r.faint ? { type: 'noise', level } : { type: 'verdict', ...r }; }
         return { type: 'level', level };
       }
-      this.frames.push(h.chroma);
-      const heard = average(this.frames.slice(-3)), as = (fret) => { const chroma = fret ? uncapo(heard, fret) : heard; return { chroma, ...check(chroma, this.goal.chord, this.strictness) }; };
+      this.frames.push(h);
+      const heard = blend(this.frames.slice(-3)), as = (fret) => { const r = judge(heard, this.goal.chord, this.strictness, fret, this.goal.full); return (!r.ok && r.hint.kind === 'skip' && letRing(heard, this.before, this.goal.chord, r.hint.string, this.strictness, fret, this.goal.full)) || r; };
       let r = as(this.capo ? this.capo.at : 0); const recent = r.chroma;
-      if (r.ok && this.frames.length > 2) { if (this.capo) this.capo.judge(this.goal.chord, () => true); this.reset(); return { type: 'verdict', ...r, cents: h.cents, chroma: recent }; }
+      // A wrong note heard plainly while the strum is fresh settles it, though that string may fade first.
+      if (!r.ok && r.out && !this.capo) {
+        this.slips = this.slips && this.slips.key === r.hint.kind + r.hint.string ? { key: this.slips.key, n: this.slips.n + 1 } : { key: r.hint.kind + r.hint.string, n: 1 };
+        if (this.slips.n >= 4) { this.reset(); return { type: 'verdict', ...r, cents: h.cents, chroma: recent, semi: heard.semi }; }
+      }
+      if (r.ok && this.frames.length > 2) { if (this.capo) this.capo.judge(this.goal.chord, () => true); this.reset(); return { type: 'verdict', ...r, cents: h.cents, chroma: recent, semi: heard.semi }; }
       if (since > this.window + 420) {
         if (this.later) { this.onset = this.later; this.later = null; this.frames = []; return { type: 'level', level }; }
         this.reset();
         const thin = recent.filter((v) => v > 0.25).length < 2, far = !thin && !r.ok && this.capo ? this.capo.judge(this.goal.chord, (fret) => as(fret).ok) : '';
-        if (far === 'yes') return { type: 'verdict', ...as(this.capo.at), cents: h.cents, chroma: heard, capo: true };
+        if (far === 'yes') return { type: 'verdict', ...as(this.capo.at), cents: h.cents, chroma: heard.chroma, semi: heard.semi, capo: true };
         const slid = far === 'no' ? this.capo.slipped(this.goal.chord, (fret) => as(fret).ok) : null;
         if (far === 'maybe' || slid) r = { ...r, hint: { kind: 'capo', at: slid } };
-        return { type: 'verdict', ...r, hint: thin ? { kind: 'single' } : r.hint, cents: h.cents, chroma: recent };
+        return { type: 'verdict', ...r, hint: thin ? { kind: 'single', silent: quietOf(heard, this.goal.chord) } : r.hint, cents: h.cents, chroma: recent, semi: heard.semi };
       }
       return { type: 'level', level };
     }
@@ -413,7 +484,23 @@
   }
   const LIMIT = { least: 0.14, times: 3, wide: 0.33, loud: 0.05, squash: 150 }   // tuned on real strumming;
 
-  const api = { Strokes, Capo, share, LIMIT, uncapo, check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
+  const alike = (a, b) => { let ab = 0, aa = 0, bb = 0; for (let i = 0; i < a.length; i++) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; } return ab / Math.sqrt(aa * bb || 1); };
+  // Strings keep their notes while they ring; a voice slides about. True while
+  // the last half second or so held steady notes.
+  class Ringing {
+    constructor(sampleRate) { this.sr = sampleRate; this.n = 8192; this.last = null; this.next = 0; this.until = -1; }
+    tick(x, t) {
+      if (t < this.next) return t < this.until;
+      this.next = t + 100;
+      const cut = x.subarray(x.length - this.n); let e = 0; for (const v of cut) e += v * v;
+      if (Math.sqrt(e / this.n) < 0.0015) { this.last = null; return t < this.until; }
+      const h = hear(cut, this.sr, this.n), was = this.last; this.last = h.semi;
+      if (was && h.flat < 0.06 && alike(h.semi, was) > 0.9) this.until = t + 450;
+      return t < this.until;
+    }
+  }
+
+  const api = { Ringing, judge, closest, blend, Strokes, Capo, share, LIMIT, uncapo, check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
   root.Listen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

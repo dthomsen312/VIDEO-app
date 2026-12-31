@@ -2,7 +2,8 @@
 // at a time, then one bar, then bars joined up, then the loop up to speed, then
 // from memory. Decides what comes next and when it is right. No page code here.
 (function (root) {
-  const C = root.Chords || (typeof require !== 'undefined' ? require('./chords.js') : null);
+  const need = (name, file) => root[name] || (typeof require !== 'undefined' ? require(file) : null);
+  const C = need('Chords', './chords.js'), S = need('Songs', './songs.js');
 
   // The shortest stretch that repeats: eight bars that say the same four twice
   // are taught as four.
@@ -23,7 +24,7 @@
   function strokes(bars, strum) {
     const out = []; let was = null;
     bars.forEach((bar, b) => { const list = bar.split(' '); [...strum].forEach((ch, slot) => {
-      if (ch === '-') return; const seg = Math.min(list.length - 1, Math.floor((slot * list.length) / strum.length)), key = b + '/' + list[seg];
+      if (ch === '-') return; const seg = S.segAt(slot / strum.length, list.length, strum.length / 2), key = b + '/' + list[seg];
       out.push({ bar: b, slot, up: ch === 'U', chord: list[seg], seg, fresh: key !== was, changed: !!out.length && list[seg] !== out[out.length - 1].chord }); was = key;
     }); });
     return out;
@@ -91,7 +92,7 @@
       this.list = s.bars ? strokes(s.bars, s.strum) : [];
       this.begin();
     }
-    begin() { this.k = 0; this.sure = {}; this.hits = {}; }              // sure: chords heard. hits: strokes heard.
+    begin() { this.k = 0; this.sure = {}; this.hits = {}; this.gone = {}; }              // sure: chords heard. hits: strokes heard. gone: strokes the app played for you.
     next(won = false) { if (won) this.got.add(this.i); if (this.i < this.steps.length - 1) this.i++; this.enter(); return 'step'; }
     earned(n) { const s = this.steps[n]; return s.kind === 'shapes' ? s.ids.every((id) => this.known(id)) : this.got.has(n); }
     back() { if (this.i) this.i--; this.enter(); return 'step'; }
@@ -114,12 +115,12 @@
       if (s.fresh && listening) this.sure[key] = true;
       this.misses = 0; this.k++;
       if (this.k < this.list.length) return 'good';
-      this.passes++; this.marks.push(this.right = this.list.every((q) => this.sure[q.bar + '/' + q.seg]));
+      this.passes++; this.marks.push(this.right = this.list.every((q, k) => this.sure[q.bar + '/' + q.seg] && !this.gone[k]));
       if (this.passes >= this.step.need) return this.next(this.right);
       this.begin(); return 'again';
     }
     miss() { this.misses++; if (this.misses < 8) return 'miss'; const r = this.pass(); return r; }
-    pass() { this.misses = 0; this.k++; if (this.k < this.list.length) return 'moved'; this.passes++; this.marks.push(this.right = false); if (this.passes >= this.step.need) return this.next(); this.begin(); return 'moved'; }
+    pass() { this.misses = 0; this.gone[this.k] = true; this.k++; if (this.k < this.list.length) return 'moved'; this.passes++; this.marks.push(this.right = false); if (this.passes >= this.step.need) return this.next(); this.begin(); return 'moved'; }
 
     // --- in time ----------------------------------------------------------------
     chordHeard(bar, seg) { this.sure[bar + '/' + seg] = true; }

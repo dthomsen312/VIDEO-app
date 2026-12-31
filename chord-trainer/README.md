@@ -6,8 +6,8 @@ when it hears the right chord.
 
 ## Using it
 
-Open it in Safari or Chrome, prop it up where you can see it, and press **Start
-listening**. After that your hands can stay on the guitar.
+Open it in Safari or Chrome, prop it up where you can see it, and press the gold
+button on the sound hole. After that your hands can stay on the guitar.
 
 - **Lessons**: ten levels, from Em and E to barre chords. Each one goes: place
   the fingers one string at a time, strum, play from memory, switch between two
@@ -23,7 +23,9 @@ listening**. After that your hands can stay on the guitar.
 - **Teach me** takes a song apart. Any shapes you haven't met come first. Then you
   hear the loop, learn the strum one stroke at a time, then each bar stroke by
   stroke, then bars joined up, then the loop faster, then from memory, then the
-  whole song. It starts slowly enough to think and slows down again if you miss.
+  whole song. It starts slowly enough to think and slows down again if you miss. After
+  a failed round the clock waits for each chord until you pass one. It keeps your
+  place, and opens on your song next time.
 - **Play along** waits on each bar until it hears the right chord. **Play with the
   record** keeps the pictures in step with a record you have played it.
 - **Tuner**: runs at the start of a session. The listening depends on it.
@@ -52,6 +54,10 @@ Everything a lesson asks for is shown on the guitar, not only written:
   picture comes back. Halfway there the outline returns alone, as half a hint.
 - In the tuner, chevrons point the way the needle has to go and finished strings
   turn green.
+- A mistake is shown where it happened: a red cross on a string that shouldn't ring,
+  dashes along strings that weren't heard, rings closing on a finger that isn't down,
+  and a red bead with an arrow where a finger leans on the string next to it.
+- Until you start, the guitar is dark and still with one gold button on it.
 - White is the app showing you, green is something the microphone heard you play
   right, red is a mistake, and gold rings from the sound hole mean the app is making
   the sound. Anything passed by without being heard right stays tan.
@@ -65,8 +71,8 @@ bigger than the body, and it meets the body sooner than on a real guitar.
 Learning a song adds a few more:
 
 - A badge on the guitar says whose turn it is: a gold speaker, a gold frame and a
-  dimmed guitar while the app plays, and a pick that swells with your sound when
-  it's yours.
+  dimmed guitar while the app plays, and a pick that swells with ringing strings,
+  not with talking, when it's yours.
 - The strum is a row of arrows, each drawn across six small strings. A stroke fills
   in when it is heard and turns green only once the bar's chord is right too.
 - The loop is one row of cards on a track that runs back to the start. In time with
@@ -74,7 +80,8 @@ Learning a song adds a few more:
 - Over the last beat before a change, a ring in each finger's colour closes in on
   its next place, with a dotted path to it, and lands on the beat. Fingers that
   stay glow.
-- A bar you missed turns red as it goes by.
+- A bar you missed turns red as it goes by. After the round, strokes that came late
+  or not at all have a red edge, and a white tick shows where each one landed.
 - When the speed changes, the pick swings a bar at the new speed before you join in.
 - After a miss it holds up the shape you missed before going round again.
 - In a song with a capo it works out whether yours is on, draws the guitar to match
@@ -120,11 +127,19 @@ build step and nothing to install.
 
 The tests mix recordings of single notes from a real steel-string acoustic into
 strummed chords, with uneven strums, slight mistuning, a thin phone-style
-microphone and background noise. On that material, with full-quality recordings,
-it accepted every correct strum and wrongly accepted 1 in 116 wrong chords (Am
-as Fmaj7, which differ by one note). It has not been measured on live playing in
-a real room. If it feels too fussy or too easy there, change the listening
-setting at the bottom of the page.
+microphone and background noise. On that material, with full-quality recordings:
+
+| What was played | Accepted |
+|---|---|
+| The right chord | 232 of 232 |
+| The right chord, straight after another one still ringing | 258 of 260 |
+| One finger not down | 3 of 228 |
+| One finger not down, straight after another chord | 11 of 243 |
+
+When one finger was up it named the right string 223 times out of 228. Nylon
+strings do worse: it accepted 187 of 232 correct strums. None of this has been
+measured on live playing in a real room. If it feels too fussy or too easy there,
+change the listening setting at the bottom of the page.
 
 The microphone also hears the app's own voice. In simulated playing with the
 voice up to 2.5 times as loud as the guitar, it never counted the voice as a
@@ -132,8 +147,7 @@ strum, and it still caught 97 to 100% of chord changes strummed while it was
 talking or just after. If the same chord is wanted twice running, a strum that
 lands under the voice can be missed.
 
-When a chord is wrong it names a finger only if the sound points to one. That is
-a best guess and is sometimes the wrong finger.
+When a chord is wrong it names a finger only if the sound points to one.
 
 ## How the record listening was checked
 

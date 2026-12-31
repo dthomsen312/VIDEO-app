@@ -37,9 +37,9 @@ test('playing well carries you from level 1 to the end without a click', () => {
 });
 
 test('the picture hides for recall and returns after a pause or two misses', () => {
-  const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'recall');
+  const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'recall' && c.step.need > 1);
   assert.equal(c.picture, false);
-  clock.t += 5100; assert.equal(c.tick(), 'reveal'); assert.equal(c.picture, true);
+  clock.t += 4900; assert.equal(c.tick(), null); clock.t += 200; assert.equal(c.tick(), 'reveal'); assert.equal(c.picture, true);
   c.hear(true); assert.equal(c.picture, false);
   c.hear(false); assert.equal(c.picture, false); c.hear(false); assert.equal(c.picture, true);
 });
@@ -144,4 +144,33 @@ test('opening the page does not count as practising, so a new device takes over 
   t += 9e5; const fresh = new Coach(null, { now }); fresh.start(); assert.equal(fresh.p.last, 0);
   const m = Coach.merge(fresh.p, saved); assert.equal(m.level, 3); assert.equal(m.at, saved.at);
   fresh.next(); assert.equal(fresh.p.last, t);
+});
+
+test('thinking time stretches for a slower hand, and right but slow is not marked down', () => {
+  const { c, clock } = make(); c.p.pace = [5200, 5600, 6000]; c.start(); play(c, clock, () => c.step.kind === 'recall'); c.p.pace = [5200, 5600, 6000];
+  assert.equal(c.wait, 8400); const id = c.chordId; c.p.chords[id] = { s: 2, due: clock.t + 1e9, t: 0, met: true };
+  clock.t += 8500; assert.equal(c.tick(), 'reveal'); c.hear(true); assert.equal(c.p.chords[id].s, 2);
+  c.p.pace = [60000, 60000, 60000]; assert.equal(c.wait, 10000);
+});
+
+test('a level always brings its new chord round, and drills every change its song needs', () => {
+  for (let seed = 1; seed <= 20; seed++) for (const L of C.LEVELS) {
+    const c = new Coach(null, { random: rng(seed) }), q = c.plan(L.id), mix = q.filter((s) => s.kind === 'mix').pop();
+    if (L.id > 1) for (const id of L.chords) assert.ok(mix.seq.filter((x) => x === id).length >= 2, `${L.id} ${id} ${mix.seq}`);
+    mix.seq.forEach((id, k) => assert.notEqual(id, mix.seq[k - 1]));
+    const drilled = q.filter((s) => s.kind === 'switch' || s.kind === 'timed').flatMap((s) => { const l = s.pair || s.seq; return l.slice(1).map((b, k) => [l[k], b].sort().join()); });
+    L.song.chords.forEach((a, k, all) => { const b = all[(k + 1) % all.length]; if (a !== b) assert.ok(drilled.includes([a, b].sort().join()), `level ${L.id}: ${a}-${b}`); });
+  }
+});
+
+test('the one-minute goal follows your own best, and a pair that would not come opens the next session', () => {
+  const { c, clock } = make(); c.start();
+  for (let go = 0; go < 2; go++) { play(c, clock, () => c.step.kind === 'timed'); assert.equal(c.step.goal, go ? 5 : 12); for (let k = 0; k < 4; k++) c.hear(true); clock.t += 60000; c.tick(); }
+  assert.equal(c.report.last, true); assert.deepEqual(c.p.slow, ['Em', 'E']);
+  clock.t += 864e5; const d = new Coach(JSON.parse(JSON.stringify(c.p)), { now: () => clock.t, random: rng(4) }); d.start();
+  assert.ok(d.queue.some((s) => s.kind === 'switch' && s.mark === undefined)); assert.equal(d.p.slow, null);
+});
+
+test('chords learned only in songs come back for review too', () => {
+  const { c, clock } = make(); c.start(); c.next(); c.played('G', true); clock.t += 3 * 864e5; assert.ok(c.due().includes('G'));
 });

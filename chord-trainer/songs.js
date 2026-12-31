@@ -79,6 +79,10 @@
 
   const swings = (strum) => [...strum].every((ch, i) => ch === '-' || ch === (i % 2 ? 'U' : 'D'));
   const FALLBACK = { 3: 'D-DUDU', 4: 'D-DU-UDU' };
+  // Chords sharing a bar change on a beat: two in a waltz bar take beats 1 and 3, three in a bar of four take 1, 3 and 4.
+  // segAt: which of a bar's n chords is sounding, `part` (0 to 1) of the way through. segEnd: where that chord stops.
+  const segAt = (part, n, beats) => Math.max(0, Math.min(n - 1, Math.floor((Math.floor(part * beats + 1e-6) * n) / beats)));
+  const segEnd = (seg, n, beats) => Math.ceil(((seg + 1) * beats) / n) / beats;
   const chordsIn = (song) => [...new Set(song.sections.flatMap((s) => s.bars).flatMap((x) => x.split(' ')))];
   const flat = (song) => song.sections.flatMap((s, i) => s.bars.map((bar) => ({ chords: bar.split(' '), section: i })));
   const plain = (x) => String(x || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');        // accents off, other alphabets kept
@@ -86,8 +90,14 @@
   function slug(song) {
     const all = plain(`${song.title} ${song.artist}`), ascii = all.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60); let n = 0;
     if (/[^\x00-\x7f]/.test(all.replace(/[^\p{L}\p{N}]/gu, ''))) for (const ch of all) n = (n * 31 + ch.codePointAt(0)) >>> 0;
-    return [ascii, n && n.toString(36)].filter(Boolean).join('-') || 'song';
+    return [ascii, n && n.toString(36), song.version].filter(Boolean).join('-') || 'song';
   }
+  // The same song by the same artist, but a recording from another year.
+  const otherVersion = (a, b) => slug({ ...a, version: null }) === slug({ ...b, version: null }) && !!a.year && !!b.year && Math.abs(a.year - b.year) > 1;
+  // Did the answer come back as something else than was asked for?
+  function strayed(want, s) { const norm = (x) => plain(x).replace(/^the /, '').replace(/[^\p{L}\p{N}]/gu, ''), a = norm(s.artist), b = norm(want.artist); return !!(a && b && !a.includes(b) && !b.includes(a)) || !!(want.year && s.year && Math.abs(want.year - s.year) > 1); }
+  // A short mark for a chart's own chords and strum: a saved place only counts for the chart it was reached on.
+  function print(song) { const all = flat(song).map((b) => b.chords.join(' ')).join('|') + song.beats + song.strum; let n = 7; for (let i = 0; i < all.length; i++) n = (n * 31 + all.charCodeAt(i)) >>> 0; return n.toString(36); }
   // The song already here that was asked for. An artist or a year that doesn't match means a different song.
   function known(want, all) {
     const norm = (x) => plain(x).replace(/^the /, '').replace(/[^\p{L}\p{N} ]/gu, '').replace(/ +/g, ' ').trim(), near = (s) => !want.year || !s.year || Math.abs(want.year - s.year) < 2;
@@ -106,17 +116,20 @@
     return { title: tidy(t), artist: tidy(a), year: y ? +y : null, said };
   }
 
-  function prompt(want) {
+  // wrong: a chart given earlier that the player says is not right.
+  function prompt(want, wrong = null) {
     const w = typeof want === 'string' ? request(want) : want, name = [JSON.stringify(w.said || w.title), !w.said && w.artist && `by ${JSON.stringify(w.artist)}`, w.year && `(${w.year})`].filter(Boolean).join(' ');
     return `A beginner with an acoustic guitar in standard tuning wants an easy way to strum this song: ${name}
 
 Work out which recording they mean${w.year ? ' (the year tells versions and covers apart)' : ''} and give its real chord progression and a strum pattern that suits its groove.
 Use ONLY these chord names, because the app can draw and listen for just these: ${Object.keys(C.CHORDS).join(', ')}.
 If the original key needs other chords, transpose to a key where these fit and set "capo" (0 to 7) so it matches the recording. Prefer open chords. Replace rarer chords with the nearest one on the list.
-Do not include any lyrics.
+Do not include any lyrics.${wrong ? `
+An earlier answer gave ${wrong.sections.map((s) => `${s.name}: ${s.bars.join(' | ')}`).join('; ')} at ${wrong.bpm} bpm with capo ${wrong.capo}. The player says that is wrong. Check again from scratch, against more than one source if you can.` : ''}
 
 Answer with JSON only:
 {"found":true,"title":"","artist":"","year":1994,"bpm":90,"beats":4,"capo":0,"strum":"D-DU-UDU","note":"","sections":[{"name":"Verse","bars":["G","D","Em","C D"]}],"form":[0,0,1,0,1],"sources":["https://..."]}
+- "beats": 4, or 3 for a waltz. Write a bar of 6/8 as 3 beats, so its six eighths fill it, with "bpm" counted the same way.
 - "strum": one character per eighth note, exactly beats x 2 characters: D down, U up, - miss. Downs fall on the beat and ups between beats.
 - "bars": one string per bar. Two chords sharing a bar are separated by one space. If any bar is shared in 4/4, put a D on beat 3 so the second chord has a downstroke.
 - "sections": 1 to 5 sections, each 2 to 16 bars, in playing order, with no repeated sections.
@@ -129,33 +142,49 @@ If you do not know the song or cannot tell which one is meant, answer {"found":f
 
   const site = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
+  // Any way of writing a strum, fitted to n strokes. The rhythm is kept; the hand is made to swing down on the beat and up between.
+  function fitStrum(raw, n) {
+    let s = raw.toUpperCase().replace(/[^DU-]/g, '');
+    if (s.length === n * 2 && [...s].every((c, i) => !(i % 2) || c === '-')) s = [...s].filter((_, i) => !(i % 2)).join('');
+    if (s.length === n / 2) s = [...s].map((c) => `${c}-`).join('');
+    return s.length === n && /[DU]/.test(s) ? [...s].map((c, i) => (c === '-' ? '-' : i % 2 ? 'U' : 'D')).join('') : null;
+  }
+
   // Never trust the shape of an answer: check everything the player relies on.
   function clean(raw) {
     if (!raw || typeof raw !== 'object') return { error: "I couldn't read that answer. Try again." };
     const text = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
     if (raw.found === false) return { error: text(raw.note, 200) || "I don't know that one. Try adding the artist." };
-    const num = (v, lo, hi, d) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, Math.round(+v))) : d);
-    const beats = [3, 4].includes(+raw.beats) ? +raw.beats : +raw.beats === 6 ? 3 : 4, unknown = new Set();
+    const num = (v, lo, hi, d) => { const n = typeof v === 'string' ? parseFloat(v) : v; return typeof n === 'number' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d; };
+    // A bar here is three or four beats of two strokes each. Other ways of counting are rewritten so a bar still lasts as long as it does on the record.
+    const per = parseInt(raw.beats, 10) || 4, said = num(raw.bpm, 20, 400, 0), beats = per === 3 || per === 6 ? 3 : 4, unknown = new Set();
+    if (![2, 3, 4, 6, 8, 12].includes(per)) return { error: `That song counts ${per} to a bar, which I can't teach yet.` };
+    const bpm = !said ? 90 : per === 6 ? (said < 90 ? said * 1.5 : said / 2) : per === 8 ? said / 2 : per === 12 && said >= 150 ? said / 3 : said;
     const fix = (name) => {
       const n = name.replace('♯', '#').replace('♭', 'b').replace(/\/.*$/, '').replace(/^(.+?)(maj|M)$/, '$1');
       const id = { 'A#': 'Bb', Gbm: 'F#m' }[n] || n;
       if (!C.CHORDS[id]) unknown.add(name);
       return id;
     };
-    const sections = (Array.isArray(raw.sections) ? raw.sections : []).slice(0, 6).map((s) => ({
-      name: text(s && s.name, 40) || 'Part',
-      bars: (Array.isArray(s && s.bars) ? s.bars : []).slice(0, 24).filter((x) => typeof x === 'string' && x.trim())
-        .map((x) => x.trim().split(/\s+/).slice(0, beats === 3 ? 3 : 4).map(fix).join(' ')),
-    })).filter((s) => s.bars.length);
+    const pairs = (bars) => (per === 2 ? bars.flatMap((b, i) => (i % 2 ? [] : [[...new Set([b, bars[i + 1] || b])].join(' ')])) : bars);     // two bars of 2/4 make one bar of four
+    const places = [], sections = [];                      // places: where each section of the answer ended up
+    (Array.isArray(raw.sections) ? raw.sections : []).slice(0, 8).forEach((s, k) => {
+      const name = text(s && s.name, 40) || 'Part';
+      const bars = pairs((Array.isArray(s && s.bars) ? s.bars : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 64)
+        .map((x) => x.trim().split(/\s+/).slice(0, beats === 3 ? 3 : 4).map(fix).join(' ')));
+      places[k] = []; const cut = bars.length > 24 ? 16 : 24;    // a very long part is learned in pieces
+      for (let i = 0; i < bars.length && sections.length < 10; i += cut) { places[k].push(sections.length); sections.push({ name: i ? `${name} ${i / cut + 1}` : name, bars: bars.slice(i, i + cut) }); }
+    });
     if (!sections.length) return { error: "I couldn't work out the chords for that one. Try adding the artist." };
     if (unknown.size) return { error: `That version needs ${[...unknown].slice(0, 3).join(', ')}, which I can't show yet.`, unknown: [...unknown] };
-    let strum = text(raw.strum, 32).toUpperCase().replace(/[^DU-]/g, '');
-    if (strum.length !== beats * 2 || !/[DU]/.test(strum) || !swings(strum)) strum = FALLBACK[beats];
-    if (beats === 4 && strum[4] !== 'D' && sections.some((s) => s.bars.some((x) => x.split(' ').length === 2))) strum = 'D-DUD-DU';   // the second chord needs a downstroke to land on
+    const list = fitStrum(text(raw.strum, 32), beats * 2), given = !!list, needs = new Set(sections.flatMap((s) => s.bars.flatMap((x) => { const n = x.split(' ').length; return Array.from({ length: n - 1 }, (_, j) => Math.round(segEnd(j, n, beats) * beats * 2)); })));
+    let strum = list || FALLBACK[beats];
+    if (beats === 4 && needs.has(4) && strum[4] !== 'D') strum = 'D-DUD-DU';                       // the second chord needs a downstroke to land on
+    strum = [...strum].map((c, i) => (needs.has(i) ? 'D' : c)).join('');
     return { song: {
-      title: text(raw.title, 80) || 'Your song', artist: text(raw.artist, 80), year: Number.isInteger(+raw.year) && +raw.year > 1000 && +raw.year < 2100 ? +raw.year : null, bpm: num(raw.bpm, 40, 220, 90), beats,
+      title: text(raw.title, 80) || 'Your song', artist: text(raw.artist, 80), year: Number.isInteger(+raw.year) && +raw.year > 1000 && +raw.year < 2100 ? +raw.year : null, bpm: num(bpm, 40, 220, 90), beats, version: num(raw.version, 1000, 2100, null), ownStrum: raw.ownStrum === true || !given, shift: num(raw.shift, -6, 6, 0),
       capo: num(raw.capo, 0, 7, 0), strum, note: text(raw.note, 180), sections, asked: raw.asked !== false, byEar: raw.byEar === true,
-      form: (Array.isArray(raw.form) ? raw.form : []).filter((n) => Number.isInteger(n) && n >= 0 && n < sections.length).slice(0, 60),
+      form: (Array.isArray(raw.form) ? raw.form : []).flatMap((n) => (Number.isInteger(n) && places[n]) || []).slice(0, 60),
       heard: raw.heard && Number.isFinite(raw.heard.fit) ? { fit: Math.max(0, Math.min(1, raw.heard.fit)) } : null,
       sources: (Array.isArray(raw.sources) ? raw.sources : []).filter((u) => typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) && !!site(u)).slice(0, 3),
     } };
@@ -166,6 +195,13 @@ If you do not know the song or cannot tell which one is meant, answer {"found":f
   function longer(song, secs) {
     const once = (flat(song).length * song.beats * 60) / song.bpm, times = Math.max(1, Math.min(12, Math.ceil(secs / once - 0.15)));
     return times === 1 ? song : { ...song, sections: Array.from({ length: times }, () => song.sections).flat() };
+  }
+
+  // The song from start to end: its parts in the order they come on the record, if that is known.
+  function whole(song, secs, most = 260) {
+    const form = song.form || [], used = new Set(form); if (form.length < 2 || used.size < song.sections.length) return longer(song, secs);
+    const out = []; let t = 0; for (const n of form) { t += (song.sections[n].bars.length * song.beats * 60) / song.bpm; if (out.length && t > most) break; out.push({ ...song.sections[n], part: n }); }
+    return { ...song, sections: out };
   }
 
   class Player {
@@ -179,12 +215,12 @@ If you do not know the song or cannot tell which one is meant, answer {"found":f
     // Where the song is at time t. `slot` is negative while counting in.
     at(t) {
       const part = (t - this.t0) / this.barMs, list = this.bars[this.bar].chords;
-      const slot = Math.floor(part * this.song.strum.length), seg = Math.max(0, Math.min(list.length - 1, Math.floor(part * list.length)));
+      const slot = Math.floor(part * this.song.strum.length), seg = segAt(part, list.length, this.song.beats);
       return { part, slot, seg, chord: list[seg], next: list[seg + 1] || this.bars[(this.bar + 1) % this.bars.length].chords[0] };
     }
 
     // Which chord should be ringing in the third of a second just gone?
-    expecting(t) { const list = this.bars[this.bar].chords; const p = (t - 330 - this.t0) / this.barMs; return p < 0 ? -1 : Math.min(list.length - 1, Math.floor(p * list.length)); }
+    expecting(t) { const list = this.bars[this.bar].chords; const p = (t - 330 - this.t0) / this.barMs; return p < 0 ? -1 : segAt(p, list.length, this.song.beats); }
     mark(seg) { if (seg >= 0) this.heard[seg] = true; }
 
     tick(t) {
@@ -203,6 +239,6 @@ If you do not know the song or cannot tell which one is meant, answer {"found":f
     }
   }
 
-  root.Songs = { swings, request, known, SONGS, chordsIn, flat, longer, slug, prompt, clean, Player };
+  root.Songs = { swings, request, known, SONGS, chordsIn, flat, longer, whole, slug, otherVersion, strayed, print, segAt, segEnd, prompt, clean, Player };
   if (typeof module !== 'undefined') module.exports = root.Songs;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -4,7 +4,7 @@
   const C = root.Chords || (typeof require !== 'undefined' ? require('./chords.js') : null);
   const DAY = 864e5, GAP = [0, 1, 3, 7, 14, 30];       // days until a chord comes back for review
   const ECHO = 20000;                                   // the same, when naming a chord by ear
-  const REVEAL = 5000;                                  // ms of thinking time before the picture returns
+  const REVEAL = 5000, LONGEST = 10000;                 // ms of thinking time before the picture returns: it grows to fit a slower hand
   const HIDDEN = ['recall', 'mix', 'review', 'echo'];   // steps played without the picture
 
   const fresh = () => ({ v: 1, level: 1, at: 0, done: [], best: {}, chords: {}, songs: {}, last: 0, tuned: 0 });
@@ -55,10 +55,11 @@
       const L = C.LEVELS[n - 1], old = this.known(n - 1), q = [];
       const pair = L.pair || L.chords.slice(0, 2);
       L.chords.forEach((id, k) => {
-        q.push(...this.family(id, [...old, ...L.chords.slice(0, k)]), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 2 });
-        if (k < L.chords.length - 1) q.push({ kind: 'rest', secs: 12 });
+        q.push(...this.family(id, [...old, ...L.chords.slice(0, k)]), { kind: 'meet', chord: id }, { kind: 'strum', chord: id, need: 3 }, { kind: 'recall', chord: id, need: 1 }, { kind: 'rest', secs: 12 });
       });
-      q.push({ kind: 'rest', secs: 12 }, { kind: 'switch', seq: this.alternate(pair, 8) });
+      // Again from memory once the hand has been off the strings: that is the one that sticks.
+      q.push(L.chords.length > 1 ? { kind: 'mix', seq: this.alternate(L.chords, L.chords.length * 2) } : { kind: 'recall', chord: L.chords[0], need: 2 });
+      q.push({ kind: 'switch', seq: this.alternate(pair, 8) });
       if (L.chords.length > 2) q.push({ kind: 'switch', seq: this.alternate([L.chords[0], L.chords[2 - 1]], 6) });
       else if (L.pair && !(L.chords.every((id) => L.pair.includes(id)))) {
         const left = L.chords.find((id) => !L.pair.includes(id));
@@ -66,7 +67,11 @@
       }
       q.push({ kind: 'rest', secs: 12 }, { kind: 'mix', seq: this.shuffle(L.chords, old, 10) });
       q.push({ kind: 'rest', secs: 12 }, this.byEar(pair, [...L.chords, ...old]));
-      q.push({ kind: 'rest', secs: 12 }, { kind: 'timed', pair, secs: 60, goal: L.goal });
+      q.push({ kind: 'rest', secs: 12 }, { kind: 'timed', pair, secs: 60, goal: this.goalFor(n) });
+      // The song at the end may move between chords in ways not practised yet.
+      const same = (a, b) => a.join() === b.join() || a.join() === [...b].reverse().join(), drilled = q.filter((s) => s.kind === 'switch' || s.kind === 'timed').map((s) => s.pair || s.seq.slice(0, 2)), tune = L.song.chords;
+      const extra = []; tune.forEach((a, k) => { const m = [a, tune[(k + 1) % tune.length]]; if (a !== m[1] && ![...drilled, ...extra].some((d) => same(d, m))) extra.push(m); });
+      if (extra.length) q.push({ kind: 'rest', secs: 10 }, ...extra.map((m) => ({ kind: 'switch', seq: this.alternate(m, 4) })));
       q.push({ kind: 'rest', secs: 10 }, { kind: 'song', seq: [...L.song.chords, ...L.song.chords, ...L.song.chords], label: L.song.label, pattern: L.song.chords });
       q.push({ kind: 'done', secs: 12 });
       q.forEach((s, k) => (s.mark = k));               // where to pick up again next time
@@ -76,7 +81,9 @@
     // If a new chord grows out of one you know, show that first.
     family(id, known) { const k = C.kin(id, known); return k ? [{ kind: 'kin', ...k, secs: 13 }] : []; }
 
-    alternate(pair, n) { return Array.from({ length: n }, (_, k) => pair[k % 2]); }
+    alternate(ids, n) { return Array.from({ length: n }, (_, k) => ids[k % ids.length]); }
+    // The next goal is a little beyond your own best, never more than the level asks for.
+    goalFor(n, best = this.p.best[n] || 0) { const { goal } = C.LEVELS[n - 1]; return best ? Math.min(goal, Math.max(4, best + 2)) : goal; }
 
     // A shuffled run with no chord twice in a row. New and shaky chords come up
     // more often than ones you already know.
@@ -89,6 +96,9 @@
         let r = this.random() * can.reduce((s, id) => s + w(id), 0);
         out.push(can.find((id) => (r -= w(id)) <= 0) || can[can.length - 1]);
       }
+      // Chance alone can leave the new chord out. See that it comes round a few times.
+      const least = focus.length ? Math.min(3, Math.floor((n * 0.6) / focus.length)) : 0, count = (id) => out.filter((q) => q === id).length;
+      for (const id of focus) for (let i = 0; i < n && count(id) < least; i++) if (!focus.includes(out[i]) && out[i - 1] !== id && out[i + 1] !== id) out[i] = id;
       return out;
     }
 
@@ -101,27 +111,35 @@
       return { kind: 'echo', seq, picks };
     }
 
-    // Earlier chords that are due, weakest first.
+    // Earlier chords that are due, weakest first. That includes ones from songs, and from this level.
     due(limit = 4) {
       const t = this.now();
-      return this.known(this.p.level - 1)
+      return [...new Set([...this.known(this.p.level - 1), ...Object.keys(this.p.chords).filter((id) => C.CHORDS[id] && this.knows(id))])]
         .filter((id) => !this.p.chords[id] || (this.p.chords[id].due || 0) <= t)
         .sort((a, b) => this.strength(a) - this.strength(b)).slice(0, limit);
     }
 
     start({ tune = false } = {}) {
       this.mode = 'level'; this.before = null;
-      this.queue = this.plan(this.p.level);
+      const all = this.p.level === C.LEVELS.length && this.p.done.includes(this.p.level) && !this.p.at;
+      this.queue = all ? this.allIn() : this.plan(this.p.level);
       this.i = Math.max(0, Math.min(this.p.at, this.queue.length - 1));
       const lead = [];
       if (tune) lead.push({ kind: 'tune' });
-      const due = this.due();
-      if (due.length && this.now() - this.p.last > 6 * 36e5) lead.push({ kind: 'review', seq: due });
+      const due = this.due(), away = this.now() - this.p.last > 6 * 36e5;
+      if (due.length && away) lead.push({ kind: 'review', seq: due.length > 1 ? [...due, ...due] : due });       // round twice, so each comes back after the others
+      if (away && this.p.slow && this.p.slow.every((id) => this.knows(id))) { lead.push({ kind: 'switch', seq: this.alternate(this.p.slow, 6) }); this.p.slow = null; }
       this.queue.splice(this.i, 0, ...lead);
       this.enter();
     }
 
     goTo(n) { this.p.level = Math.max(1, Math.min(C.LEVELS.length, n)); this.p.at = 0; this.mode = 'level'; this.before = null; this.queue = this.plan(this.p.level); this.i = 0; this.enter(); }
+
+    // Every level done: a mixed round of everything you know, then the changes songs use most.
+    allIn() {
+      const many = this.known(C.LEVELS.length), a = [['C', 'G'], ['G', 'D'], ['Am', 'F'], ['Bm', 'G'], ['Em', 'C']][Math.floor(this.random() * 5)];
+      return [{ kind: 'mix', seq: this.shuffle([], many, 12) }, { kind: 'rest', secs: 12 }, { kind: 'switch', seq: this.alternate(a, 8) }, { kind: 'rest', secs: 12 }, this.byEar(a, many), { kind: 'back', secs: 6 }];
+    }
 
     practise(id) {
       this.mode = 'free';
@@ -150,7 +168,7 @@
     // --- moving through a step -------------------------------------------------
     enter() {
       const s = this.step;
-      Object.assign(this, { k: 0, misses: 0, shown: false, hint: null, count: 0, began: null, since: this.now(), skipped: [] });
+      Object.assign(this, { k: 0, misses: 0, shown: false, hint: null, count: 0, began: null, since: this.now(), skipped: [], late: false });
       if (s.kind === 'meet') this.order = buildOrder(C.CHORDS[s.chord]);
       if (s.kind === 'done') this.finishLevel();
       if (this.mode === 'level' && s.mark !== undefined) this.p.at = s.kind === 'done' ? 0 : s.mark;
@@ -194,9 +212,9 @@
     // What the ear should be listening for right now.
     get goal() {
       const s = this.step, id = this.chordId;
-      if (s.kind === 'kin') return s.open ? { chord: C.CHORDS[s.to] } : null;
+      if (s.kind === 'kin') return s.open ? { chord: C.CHORDS[s.to], full: true } : null;
       if (!id) return null;
-      return s.kind === 'meet' ? { chord: C.CHORDS[id], string: this.order[this.k] } : { chord: C.CHORDS[id] };
+      return s.kind === 'meet' ? { chord: C.CHORDS[id], string: this.order[this.k] } : { chord: C.CHORDS[id], full: true };
     }
 
     // While you rest or finish a level: the chords you just played, in order, to
@@ -227,15 +245,22 @@
       const s = this.step, gone = this.now() - this.since;
       if (s.secs && s.kind !== 'timed' && gone >= s.secs * 1000) { this.next(); return 'step'; }
       if (s.kind === 'timed' && this.began && this.now() - this.began >= s.secs * 1000) return this.endTimed();
-      if (HIDDEN.includes(s.kind) && !this.shown && gone > (s.kind === 'echo' ? ECHO : REVEAL)) { this.shown = true; return 'reveal'; }
+      if (HIDDEN.includes(s.kind) && !this.shown && gone > this.wait) { this.shown = this.late = true; return 'reveal'; }
       return null;
+    }
+
+    // How long to leave you thinking: half as long again as you have lately been taking.
+    get wait() {
+      if (this.step.kind === 'echo') return ECHO;
+      const list = [...(this.p.pace || [])].sort((a, b) => a - b);
+      return list.length < 3 ? REVEAL : Math.max(REVEAL, Math.min(LONGEST, list[list.length >> 1] * 1.5));
     }
 
     // How much of a wait is left, from 1 down to 0: thinking time before the
     // picture comes back, and the length of a timed step.
     get thinking() {
       const kind = this.step.kind;
-      return HIDDEN.includes(kind) && !this.shown ? Math.max(0, 1 - (this.now() - this.since) / (kind === 'echo' ? ECHO : REVEAL)) : 0;
+      return HIDDEN.includes(kind) && !this.shown ? Math.max(0, 1 - (this.now() - this.since) / this.wait) : 0;
     }
     get timeLeft() {
       const s = this.step, from = s.kind === 'timed' ? this.began : this.since;
@@ -253,10 +278,11 @@
       const s = this.step, n = Math.max(0, this.count - 1), lvl = this.p.level;   // first strum isn't a change
       this.p.best[lvl] = Math.max(this.p.best[lvl] || 0, n);
       const tries = (s.tries || 0) + 1, passed = n >= s.goal;
-      this.report = { n, goal: s.goal, passed, last: tries >= 3 };
-      if (!passed && tries < 3) {
+      this.report = { n, goal: s.goal, passed, last: tries >= 2 };
+      if (!passed && tries >= 2) this.p.slow = s.pair;                      // enough for today: this pair opens the next session
+      if (!passed && tries < 2) {
         this.queue.splice(this.i + 1, 0, { kind: 'rest', secs: 15, report: this.report }, { kind: 'switch', seq: this.alternate(s.pair, 6) },
-          { kind: 'rest', secs: 10 }, { ...s, tries });
+          { kind: 'rest', secs: 10 }, { ...s, tries, goal: this.goalFor(lvl) });
       } else if (this.queue[this.i + 1].kind === 'rest') this.queue[this.i + 1].report = this.report;
       this.next();
       return 'step';
@@ -269,9 +295,10 @@
       if (!id) return null;
       if (s.kind === 'timed' && !this.began) { if (!ok) { this.hint = hint; return 'miss'; } this.began = this.now(); }
       if (!ok) return this.miss(hint);
-      const clean = !this.misses && !this.shown;
-      if (['recall', 'mix', 'review'].includes(s.kind)) { this.grade(id, clean); this.meet(id); }
-      this.hint = null; this.misses = 0; this.shown = false; this.since = this.now();
+      const clean = !this.misses && !this.shown, took = this.now() - this.since;
+      if (!this.misses && ['recall', 'mix', 'review', 'switch'].includes(s.kind) && took > 300 && took < 15000) this.p.pace = [...(this.p.pace || []), Math.round(took)].slice(-12);
+      if (['recall', 'mix', 'review'].includes(s.kind)) { if (!this.late || this.misses) this.grade(id, clean); this.meet(id); }          // right, only slowly: neither better nor worse
+      this.hint = null; this.misses = 0; this.shown = this.late = false; this.since = this.now();
       if (s.kind === 'timed') { this.count++; return 'good'; }
       this.k++;
       const [k, of] = this.progress;
@@ -315,7 +342,7 @@
     moveOn() {
       const id = this.chordId;
       if (id && !['meet', 'echo'].includes(this.step.kind)) this.grade(id, false);
-      this.hint = null; this.misses = 0; this.shown = false; this.since = this.now(); this.skipped.push(this.k); this.k++;
+      this.hint = null; this.misses = 0; this.shown = this.late = false; this.since = this.now(); this.skipped.push(this.k); this.k++;
       const p = this.progress;
       if (!p || p[0] >= p[1]) { this.next(); return 'step'; }
       return 'moved';

@@ -157,3 +157,34 @@ test('the right shape with the capo on the wrong fret is noticed, unless it coul
   assert.equal(capo.slipped(C.CHORDS.B7, at(2)), null);
   assert.equal(new L.Capo(0, shapes).slipped(C.CHORDS.B7, at(4)), null);
 });
+
+test('a finger that is not down is noticed even when another string has the same note', () => {
+  const frets = (id, s, f) => C.CHORDS[id].frets.map((v, i) => (i === s ? f : v));
+  for (const [id, s] of [['Em', 1], ['E', 1], ['B7', 1], ['G', 1], ['C', 1], ['C', 4], ['G', 5]]) for (let seed = 1; seed <= 3; seed++) {
+    const v = listen(S.strum(bank, frets(id, s, 0), { seed, lead: 1 }), { chord: C.CHORDS[id], full: true })[0];
+    assert.equal(v.ok, false, `${id} ${s}`); assert.deepEqual([v.hint.kind, v.hint.string], ['open', s], `${id} ${s}`);
+  }
+});
+
+test('the low string that should be left out is named, not a finger', () => {
+  for (const id of ['D', 'Dm', 'D7']) for (let seed = 1; seed <= 3; seed++) {
+    const v = listen(S.strum(bank, [0, ...C.CHORDS[id].frets.slice(1)], { seed, lead: 1 }), { chord: C.CHORDS[id], full: true })[0];
+    if (!v.ok) assert.deepEqual([v.hint.kind, v.hint.string], ['skip', 0], id);
+  }
+});
+
+test('the thin strings alone are not the whole chord, unless only those were asked for', () => {
+  for (const id of ['Em', 'E', 'Am', 'A']) {
+    const x = S.strum(bank, C.CHORDS[id].frets.map((f, s) => (s < 3 ? 'x' : f)), { lead: 1 }), v = listen(x, { chord: C.CHORDS[id], full: true })[0];
+    assert.equal(v.ok, false, id); if (v.hint.kind === 'part') assert.ok(v.hint.silent.includes(2));
+  }
+  assert.equal(listen(S.strum(bank, ['x', 'x', 'x', 0, 0, 0], { lead: 1 }), { chord: C.CHORDS.Em })[0].ok, true);
+});
+
+test('only ringing strings move the badge, not a voice', () => {
+  const on = (x) => { const r = new L.Ringing(S.SR); let n = 0, all = 0; for (let i = 16384; i < x.length; i += Math.floor(S.SR * 0.025)) { all++; if (r.tick(x.subarray(i - 16384, i), i / S.SR * 1000)) n++; } return n / all; };
+  assert.ok(on(S.strum(bank, C.CHORDS.G.frets, { seed: 4, lead: 0, seconds: 1.8 })) > 0.7);
+  const voice = new Float32Array(S.SR * 2); let p = 0;   // a voice: a buzz that keeps sliding
+  for (let i = 0; i < voice.length; i++) { const s = i / S.SR; p += (150 + 45 * Math.sin(s * 9) + 20 * Math.sin(s * 23)) / S.SR; for (let k = 1; k < 12; k++) voice[i] += 0.05 / k * Math.sin(2 * Math.PI * p * k); }
+  assert.ok(on(voice) < 0.15);
+});

@@ -47,6 +47,7 @@
       this.r = Math.min(21, this.h * 0.84 * 0.4 * 0.54);
     }
 
+    spot() { const x = Math.min(this.hole.x, this.W * 0.86); return { x: (this.lefty ? this.W - x : x) / this.W * 100, y: this.cy / this.svg.clientHeight * 100 }; }   // the middle of the sound hole, in % of the picture
     build() {
       this.layout();
       const { W, H, nut } = this, X = (x) => this.X(x);
@@ -259,8 +260,14 @@
     // Show what went wrong on the guitar itself: the string, the finger, and
     // which way to move it. Call with nothing to clear it.
     mend(hint, chord = this.view.chord) {
-      const was = this.busy; this.busy = !!hint && hint.string !== undefined && !!chord; if (was && !this.busy) this.again(900);   // one thing to look at: the change waits until the correction is gone
-      if (!this.busy) { this.el.fix.forEach((g) => (g.innerHTML = '')); return; }
+      const was = this.busy; this.busy = !!hint && (hint.string !== undefined || hint.kind === 'move' || !!hint.silent) && !!chord; if (was && !this.busy) this.again(900);   // one thing to look at: the change waits until the correction is gone
+      if (!this.busy) { this.el.fix.forEach((g) => (g.innerHTML = '')); this.el.stay.style.opacity = ''; return; }
+      this.el.stay.style.opacity = hint.kind === 'move' ? 0 : '';
+      if (hint.silent) {                                   // the strings that never sounded are drawn broken, and the pick goes across them all again
+        this.el.fix[0].innerHTML = hint.silent.map((q) => `<path class="wrong dead" stroke-width="${f1(this.r * 0.4)}" d="${this.path(`M${this.nut},${this.y(q, this.nut)} L${this.W + 6},${this.y(q, this.W)}`)}"/>`).join('');
+        this.el.fix[1].innerHTML = ''; this.again(700); return;
+      }
+      if (hint.kind === 'move') return this.shift(hint.from, chord);
       const s = hint.kind === 'string' && hint.other >= 0 ? hint.other : hint.string, R = this.r, spots = this.spots(chord), p = hint.kind !== 'string' && hint.finger && spots[hint.finger];
       const way = p ? { high: 1, low: -1 }[hint.kind] : 0, dead = hint.kind === 'quiet' && !p;
       // Sliding is shown by the arrow alone. A string that didn't ring is drawn
@@ -276,12 +283,25 @@
           o += `<circle class="was" cx="${this.X(from)}" cy="${f1(this.y(s, from))}" r="${f1(R)}"/>` + twice(`M${from - way * R},${y} L${end},${y} M${end + way * h},${y - h} L${end},${y} L${end + way * h},${y + h}`, 'nudge');
         } else o += ring(p.x, y);
       } else if (dead) {                                   // the usual culprit is a finger next door leaning on it
-        for (const f in spots) if (!spots[f].barre && [s - 1, s + 1].includes(chord.fingers.indexOf(+f))) o += ring(spots[f].x, spots[f].y);
+        for (const f in spots) if (!spots[f].barre && [s - 1, s + 1].includes(chord.fingers.indexOf(+f))) {      // tip it away from the string it is touching
+          const { x, y } = spots[f], at = this.y(s, x), d = Math.sign(y - at), end = y + d * R * 2, h = R * 0.55;
+          o += `<circle class="touch" cx="${this.X(x)}" cy="${f1(at + d * R * 0.2)}" r="${f1(R * 0.5)}"/>`;
+          if (!Object.values(spots).some((q) => q !== spots[f] && Math.abs(q.x - x) < R * 2 && Math.abs(q.y - end) < R * 1.6)) o += twice(`M${x},${y + d * R * 1.15} L${x},${end} M${x - h},${end - d * h} L${x},${end} L${x + h},${end - d * h}`, 'nudge');
+        }
       } else if (['skip', 'extra', 'string'].includes(hint.kind)) {
         const x = hint.kind === 'extra' ? this.fret(1) - R : this.pickX, h = R * 0.75, y = this.y(s, x);
         o += twice(`M${x - h},${y - h} L${x + h},${y + h} M${x + h},${y - h} L${x - h},${y + h}`, '');
       }
       this.el.fix[1].innerHTML = o;
+    }
+
+    // The wrong shape was played. from: the chord it was, if that's known. A ring closes
+    // on each finger that still has to go down, and a cross marks one that has to come off.
+    shift(from, chord) {
+      const R = this.r, to = this.spots(chord), old = from ? this.spots(from) : {}, stay = from ? C.anchors(from, chord) : [], x4 = R * 0.75;
+      this.el.fix[0].innerHTML = '';
+      this.el.fix[1].innerHTML = Object.keys(to).filter((f) => !stay.includes(+f)).map((f) => { const p = to[f], end = p.barre ? p.top : p.y; return [...new Set([p.y, end])].map((y) => `<circle class="grab" cx="${this.X(p.x)}" cy="${f1(y)}" r="${f1(R * 1.5)}"/><circle class="press" cx="${this.X(p.x)}" cy="${f1(y)}" r="${f1(R * 1.5)}"/>`).join(''); }).join('')
+        + Object.keys(old).filter((f) => !(f in to)).map((f) => { const { x, y } = old[f], d = this.path(`M${x - x4},${y - x4} L${x + x4},${y + x4} M${x + x4},${y - x4} L${x - x4},${y + x4}`); return `<circle class="was" cx="${this.X(x)}" cy="${f1(y)}" r="${f1(R)}"/><path class="edge" d="${d}"/><path class="mark" d="${d}"/>`; }).join('');
     }
 
     // The strings a strum should touch, as a row of beads over the sound hole
@@ -354,7 +374,7 @@
     // pick: null, 'pluck' (one string, over the sound hole), 'strum' (keeps
     // showing the stroke) or { at: 0..1 across the strings, on: touching them }
     pickFrame(t) {
-      const { pluck, ask, talk, plain } = this.view, pick = talk === true || this.view.count ? null : this.view.pick, chord = plain ? OPEN : this.view.chord, { pick: el, spot, wonder, waves } = this.el, x = this.pickX, size = Math.max(0.8, this.h / 74);
+      const { pluck, ask, talk, plain } = this.view, pick = talk === true || this.view.count || this.asleep ? null : this.view.pick, chord = plain ? OPEN : this.view.chord, { pick: el, spot, wonder, waves } = this.el, x = this.pickX, size = Math.max(0.8, this.h / 74);
       spot.style.opacity = 0;
       const left = ask ? ask() : 0;                        // thinking time drains away round the question mark
       wonder.style.opacity = left > 0 || this.view.blank ? 1 : 0; wonder.children[1].setAttribute('stroke-dasharray', `${left > 0 ? left : 0} 1`);

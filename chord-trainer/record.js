@@ -3,7 +3,7 @@
 // it without a browser. Nothing here ever leaves the page.
 (function (root) {
   const need = (name, file) => root[name] || (typeof require !== 'undefined' ? require(file) : null);
-  const C = need('Chords', './chords.js'), L = need('Listen', './listen.js');
+  const C = need('Chords', './chords.js'), L = need('Listen', './listen.js'), Songs = need('Songs', './songs.js');
   const LO = 28, HI = 96, N = HI - LO + 1;                 // notes looked at, low E of a bass and up
   const KINDS = { maj: [0, 4, 7], min: [0, 3, 7] };
   const TIGHT = 500, BASS = 0.36, JUMP = 1.6, ROOT = 1.5;    // chosen by measuring against recordings with known chords
@@ -160,13 +160,13 @@
     const { x, sr } = shrink(raw, rate); await rest(0.15);
     const { env, low, fps, lag } = attacks(x, sr); await rest(0.45);
     const list = tempos(env, fps, hint); if (!list.length) return null;
-    const cents = tuning(x, sr), grids = [];
-    for (const { bpm } of list.slice(0, 2)) {
+    const cents = tuning(x, sr), grids = [], twice = !hint && list.slice(2).find((c) => c.bpm > 140 && Math.abs(c.bpm / list[0].bpm - 2) < 0.1);   // a quick song is easily taken for one at half its speed
+    for (const { bpm } of [...list.slice(0, 2), ...(twice ? [twice] : [])]) {
       if (grids.some((g) => Math.abs(g.bpm / bpm - 1) < 0.04)) continue;
       const at = beats(env, fps, bpm); if (at.length < 8) continue;
       const times = at.map((i) => i / fps + lag), gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b), felt = 60 / gaps[gaps.length >> 1];
       const strong = at.map((i) => Math.max(low[i - 1] || 0, low[i] || 0, low[i + 1] || 0, low[i + 2] || 0)), hits = at.map((i) => Math.max(env[i - 1] || 0, env[i] || 0, env[i + 1] || 0));
-      grids.push({ bpm: felt, times, strong, hits, harmony: harmony(x, sr, times, cents) }); await rest(0.45 + 0.27 * grids.length);
+      grids.push({ bpm: felt, times, strong, hits, harmony: harmony(x, sr, times, cents) }); await rest(Math.min(0.99, 0.45 + 0.27 * grids.length));
     }
     if (!grids.length) return null;
     for (const g of grids) {
@@ -185,7 +185,7 @@
   // Chord wanted on every beat of every bar of a song, section by section.
   function beatsOf(song) {
     const out = [];
-    song.sections.forEach((s, si) => s.bars.forEach((bar, bi) => { const list = bar.split(' '); for (let q = 0; q < song.beats; q++) out.push({ section: si, bar: bi, beat: q, chord: list[Math.min(list.length - 1, Math.floor((q * list.length) / song.beats))], first: !bi && !q, last: bi === s.bars.length - 1 && q === song.beats - 1 }); }));
+    song.sections.forEach((s, si) => s.bars.forEach((bar, bi) => { const list = bar.split(' '); for (let q = 0; q < song.beats; q++) out.push({ section: si, bar: bi, beat: q, chord: list[Songs.segAt(q / song.beats, list.length, song.beats)], first: !bi && !q, last: bi === s.bars.length - 1 && q === song.beats - 1 }); }));
     return out;
   }
 
@@ -259,9 +259,8 @@
   for (const id in EASE) { const k = plain(id); if (!SHAPE.has(k) || EASE[id] < EASE[SHAPE.get(k)]) SHAPE.set(k, id); }
   const shapeOf = (label, capo) => SHAPE.get((label >= 12 ? 12 : 0) + (((label % 12) - capo + 12) % 12));
 
-  function chart(heard, { known = [] } = {}) {
-    let g = heard.grids[0]; const slow = heard.grids[1];
-    if (slow && g.bpm > 150 && Math.abs(g.bpm / slow.bpm - 2) < 0.15) g = slow;
+  // The bars a run of beats falls into, in fours or threes, and how much of the record they explain.
+  function barsOf(g) {
     const n = g.table.length, logs = g.table.map((p) => p.map((v) => Math.log(v + 0.004))), mean = g.strong.reduce((a, b) => a + b, 0) / g.strong.length || 1;
     const over = (a, b) => { const t = new Float64Array(24); for (let i = a; i < b; i++) for (let c = 0; c < 24; c++) t[c] += logs[i][c]; let k = 0; t.forEach((v, c) => { if (v > t[k]) k = c; }); return { c: k, v: t[k] }; };
     let best = null;
@@ -275,7 +274,19 @@
       const worth = total / count; if (!best || worth > best.worth) best = { worth, per, phase, bars };
     }
     if (!best) return null;
-    const { per, bars } = best;
+    let right = 0, all = 0; best.bars.forEach((list, b) => { for (let q = 0; q < best.per; q++) { const p = g.table[best.phase + b * best.per + q]; all++; if (p[list[Songs.segAt(q / best.per, list.length, best.per)]] >= 0.8 * Math.max(...p)) right++; } });
+    return { ...best, g, right: right / all };
+  }
+  function chart(heard, { known = [] } = {}) {
+    const slow = barsOf(heard.grids[0]), twice = heard.grids.find((q) => Math.abs(q.bpm / heard.grids[0].bpm - 2) < 0.1), fast = twice && barsOf(twice), best = fast && (!slow || fast.right > slow.right + 0.05) ? fast : slow;
+    if (!best) return null;
+    const { per, g } = best, n = g.table.length; let { bars } = best, { bpm } = g;
+    // A very quick four is written at half speed, two of its bars to one: the same strums, counted at a pace a hand can follow.
+    if (bpm > 145 && per === 4) {
+      const first = (o) => { let s = 0; for (let i = best.phase + o * 4; i < n; i += 8) s += g.strong[i]; return s / Math.max(1, Math.floor((n - best.phase - o * 4) / 8)); }, o = first(1) > first(0) * 1.08 ? 1 : 0, out = [];
+      for (let i = o; i + 1 < bars.length; i += 2) { const a = bars[i][0], b = bars[i + 1][0]; out.push(a === b ? [a] : [a, b]); }
+      if (out.length >= 4) { bars = out; bpm /= 2; }
+    }
 
     // Find the loop: cut the song into equal blocks and see which block length
     // needs the fewest different blocks to tell the whole story.
@@ -308,7 +319,7 @@
     const all = Object.values(use).reduce((a, b) => a + b, 0); if (pick.lost > all * 0.2) return null;
     const near = (c) => shapeOf(c, pick.capo) || shapeOf(c < 12 ? 12 + ((c + 9) % 12) : (c + 3) % 12, pick.capo) || shapeOf(c < 12 ? c + 12 : c - 12, pick.capo) || shapeOf(+Object.keys(use).sort((a, b) => use[b] - use[a])[0], pick.capo);   // relative, parallel, or home
     const sections = parts.map((p, i) => ({ name: parts.length > 1 ? `Part ${'ABCD'[i]}` : 'All the way through', bars: p.map((b) => { const l = b.map(near); return l.length > 1 && l[0] !== l[1] ? l.join(' ') : l[0]; }) }));
-    return { bpm: Math.round(g.bpm), beats: per, capo: pick.capo, sections };
+    return { bpm: Math.round(bpm), beats: per, capo: pick.capo, sections };
   }
 
   // The same chart moved so that it sounds in the record's key: by capo if that
@@ -325,6 +336,9 @@
     return { ...song, capo: pick.capo, sections: song.sections.map((s) => ({ ...s, bars: s.bars.map((b) => b.split(' ').map((id) => pick.to[id]).join(' ')) })) };
   }
 
+  // How hard a chart's hardest shape is.
+  const effort = (song, known = []) => Math.max(...song.sections.flatMap((s) => s.bars).flatMap((b) => b.split(' ')).map((id) => (EASE[id] || 3) * (known.includes(id) ? 0.4 : 1)));
+
   // Is this a tune at all? Hiss and talking never settle on a chord, and a hum
   // never leaves one. (Measured: talking and hiss 0.47, real guitar 0.62 and up.)
   function musical(h) {
@@ -337,13 +351,20 @@
   // what chart would the record itself suggest?
   async function study(raw, rate, { song = null, known = [], tell = null } = {}) {
     let h = await hear(raw, rate, { hint: song ? song.bpm : 0, tell }); if (!h || !musical(h)) return null;
-    let made = chart(h, { known }), fit = made && match(made, h); const own = song ? match(song, h) : null;
-    const fits = !!own && (!fit || own.worth > fit.worth - 0.45) && own.agree * own.covered > 0.5 && own.breaks < 0.25;
-    // The wrong chart brings the wrong speed with it. Listen again without the hint.
-    if (song && !fits) { h = (await hear(raw, rate, { tell })) || h; made = chart(h, { known }); fit = made && match(made, h); }
+    let made = chart(h, { known }), fit = made && match(made, h), own = song ? match(song, h) : null;
+    const good = (o) => !!o && (!fit || o.worth > fit.worth - 0.45) && o.agree * o.covered > 0.5 && o.breaks < 0.25; let fits = good(own);
+    // A chart can have the right chords and the wrong speed. Where the record's own beat
+    // says something else, listen again without the chart's word for it.
+    const free = song ? tempos(h.env, h.fps)[0] : null, off = free && own ? Math.abs(Math.log2(free.bpm / own.bpm)) : 0;
+    if (song && (!fits || Math.abs(off - Math.round(off)) > 0.09)) {
+      h = (await hear(raw, rate, { tell })) || h; const made2 = chart(h, { known }), fit2 = made2 && match(made2, h);
+      let again = null; for (const g of h.grids) { const o = match({ ...song, bpm: g.bpm }, h); if (o && (!again || o.worth > again.worth)) again = o; }
+      const kept = own; if (!fits || (fit2 && fit2.worth > fit.worth)) { made = made2; fit = fit2; }
+      if (good(again) && (!fits || again.worth > kept.worth + 0.05)) { own = again; fits = true; } else fits = good(kept);
+    }
     return { seconds: h.seconds, cents: h.cents, own, made: made && { ...made, capo: fit.up <= 7 ? fit.up : made.capo }, fit, fits };
   }
 
-  root.Record = { hear, shrink, attacks, tempos, beats, tuning, harmony, chances, follow, keyOf, match, chart, refit, study, shapeOf, plain, LABELS };
+  root.Record = { hear, shrink, attacks, tempos, beats, tuning, harmony, chances, follow, keyOf, match, chart, refit, effort, study, shapeOf, plain, LABELS };
   if (typeof module !== 'undefined') module.exports = root.Record;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

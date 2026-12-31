@@ -70,3 +70,28 @@ test('finding a song you have minds the artist, the year and other alphabets', (
 test('a broken link in an answer is dropped', () => {
   const { song } = Songs.clean({ title: 'X', artist: 'Y', sections: [{ name: 'V', bars: ['G'] }], sources: ['https://%%%/x', 'https://exa[mple.com/', 'https://a.b/c'] }); assert.deepEqual(song.sources, ['https://a.b/c']);
 });
+
+const chart = (o) => Songs.clean({ found: true, title: 'T', artist: 'A', year: 2001, bpm: 104, beats: 4, strum: 'D-DU-UDU', sections: [{ name: 'Verse', bars: ['G', 'D', 'Em', 'C'] }], ...o });
+
+test('other ways of counting are turned into ones that can be taught', () => {
+  const six = chart({ beats: 6, bpm: 150, strum: 'D--D--D--D--' }).song; assert.deepEqual([six.beats, six.bpm, six.strum.length], [3, 75, 6]);
+  assert.equal(chart({ beats: '3/4', strum: 'D-D-D-' }).song.beats, 3);
+  const two = chart({ beats: 2, strum: 'D-DU' }).song; assert.equal(two.beats, 4); assert.deepEqual(two.sections[0].bars, ['G D', 'Em C']);
+  assert.match(chart({ beats: 5 }).error, /5/);
+});
+
+test('a chord always changes on a beat', () => {
+  assert.deepEqual([0, 0.3, 0.34, 0.66, 0.7].map((p) => Songs.segAt(p, 2, 3)), [0, 0, 0, 0, 1].map((v, i) => Songs.segAt([0, 0.3, 0.34, 0.66, 0.7][i], 2, 3)));
+  for (const beats of [3, 4]) for (const n of [1, 2, 3]) { let was = 0; for (let k = 0; k < beats * 8; k++) { const s = Songs.segAt(k / (beats * 8), n, beats); if (s !== was) { assert.equal(k % 8, 0, `${n} in ${beats}`); was = s; } } assert.equal(was, n - 1); }
+});
+
+test('a place is kept only for the very chart it was reached on, and two recordings of a song are two songs', () => {
+  const a = chart({}).song, b = chart({ sections: [{ name: 'Verse', bars: ['Am', 'E', 'Am', 'E'] }] }).song, c = chart({ year: 2017 }).song;
+  assert.equal(Songs.print(a), Songs.print(chart({}).song)); assert.notEqual(Songs.print(a), Songs.print(b));
+  assert.ok(Songs.otherVersion(a, c)); c.version = c.year; assert.notEqual(Songs.slug(a), Songs.slug(c));
+});
+
+test('the whole song goes through its parts in the order of the record', () => {
+  const s = chart({ sections: [{ name: 'Verse', bars: ['G', 'D'] }, { name: 'Chorus', bars: ['C', 'G'] }], form: [0, 1, 0, 1, 1] }).song;
+  assert.deepEqual(Songs.whole(s, 1).sections.map((p) => p.part), [0, 1, 0, 1, 1]);
+});
