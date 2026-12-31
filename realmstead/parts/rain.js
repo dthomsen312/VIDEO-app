@@ -4,7 +4,7 @@
 // are worked out by the graphics card from the clock alone and laid on the finished picture, on the canvas's own dots, before or behind what the drawn picture's depth
 // tells. A small map of what lies over the places round you (RAINM) keeps rooms dry and tells where a drop bursts: on paving and earth, in rings on water.
 // RAIN.wet: how wet the land is; it darkens in the rain and dries after it (TEXU.uWet).
-const RAIN={N:2600,S:420,on:true,wet:-1,t:0,off:new THREE.Vector4(),vel:new THREE.Vector3(),was:new THREE.Vector3(1e9,0,0),sc:new THREE.Scene(),drops:null,burst:null,shown:false};
+const RAIN={N:4400,S:620,on:true,wet:-1,t:0,off:new THREE.Vector4(),vel:new THREE.Vector3(),was:new THREE.Vector3(1e9,0,0),sc:new THREE.Scene(),drops:null,burst:null,shown:false};
 const RAINM={n:64,c:0.75,cx:1e9,cz:1e9,a:[new Float32Array(16384),new Float32Array(16384)],k:0,tex:null,job:null,t:0};
 const RAIN_U={tPl:{value:null},tTop:{value:null},uC:{value:new THREE.Vector3()},uV:{value:new THREE.Vector3()},uOff:{value:RAIN.off},uK:{value:new THREE.Vector4(1,0,0,0.026)},uTop:{value:new THREE.Vector4(0,0,1,0)},uRes:{value:new THREE.Vector2(1,1)},uJit:{value:new THREE.Vector2()},uPl:{value:new THREE.Vector4(0.1,1000,0,0)},uCol:{value:new THREE.Color(1,1,1)},uIn:{value:0}};
 const RAIN_VS=`attribute vec4 aS; uniform vec3 uC,uV; uniform vec4 uOff,uK,uTop; uniform vec2 uRes; uniform float uIn; uniform highp sampler2D tTop; varying vec3 vQ; varying float vA,vZ;

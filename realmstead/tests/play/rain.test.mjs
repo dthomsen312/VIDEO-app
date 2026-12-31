@@ -46,8 +46,11 @@ before(async () => {
     // where the two differ: share of the picture, and each mark's length and breadth in dots
     N.marks = () => { const A0 = N.shoot(false), A = N.shoot(false), B = N.shoot(true), { W, H } = A, on = new Uint8Array(W * H), own = new Uint8Array(W * H); let n = 0; for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { const i = y * W + x, o = i * 4; if (Math.max(Math.abs(A.d[o] - A0.d[o]), Math.abs(A.d[o + 1] - A0.d[o + 1]), Math.abs(A.d[o + 2] - A0.d[o + 2])) > 3) for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) own[i + v * W + u] = 1; } for (let i = 0; i < W * H; i++) { if (own[i]) continue; const o = i * 4, e = Math.max(Math.abs(A.d[o] - B.d[o]), Math.abs(A.d[o + 1] - B.d[o + 1]), Math.abs(A.d[o + 2] - B.d[o + 2])); if (e > 9) { on[i] = 1; n++; } }
       const M = [], st = []; for (let i = 0; i < W * H; i++) { if (on[i] !== 1) continue; st.push(i); on[i] = 2; let k = 0, x = 0, y = 0, xx = 0, yy = 0, xy = 0; while (st.length) { const j = st.pop(), a = j % W, b = (j / W) | 0; k++; x += a; y += b; xx += a * a; yy += b * b; xy += a * b; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const c = a + u, d = b + v; if (c < 0 || d < 0 || c >= W || d >= H) continue; const m = d * W + c; if (on[m] === 1) { on[m] = 2; st.push(m); } } }
-        if (k < 4) continue; x /= k; y /= k; xx = xx / k - x * x; yy = yy / k - y * y; xy = xy / k - x * y; const t = (xx + yy) / 2, r = Math.hypot((xx - yy) / 2, xy); M.push([Math.sqrt(12 * (t + r)) + 1, Math.sqrt(12 * Math.max(0, t - r)) + 1]); }
-      return { share: n / (W * H), M }; };
+        if (k < 4) continue; x /= k; y /= k; xx = xx / k - x * x; yy = yy / k - y * y; xy = xy / k - x * y; const t = (xx + yy) / 2, r = Math.hypot((xx - yy) / 2, xy); M.push([Math.sqrt(12 * (t + r)) + 1, Math.sqrt(12 * Math.max(0, t - r)) + 1, x, y]); }
+      return { share: n / (W * H), M, W, H }; };
+    // does the look through this dot leave the home by one of its windows or its door?
+    N.pane = (h, m, W, H) => { const V = E('THREE'), o = R.camera.position, q = new V.Vector3((m[2] + 0.5) / W * 2 - 1, 1 - (m[3] + 0.5) / H * 2, 0.5).unproject(R.camera).sub(o), c = Math.cos(h.ry), s = Math.sin(h.ry), ox = (o.x - h.x) * c - (o.z - h.z) * s, oz = (o.x - h.x) * s + (o.z - h.z) * c, dx = q.x * c - q.z * s, dz = q.x * s + q.z * c;
+      const tx = ((dx > 0 ? 1 : -1) * h.w / 2 - ox) / dx, tz = ((dz > 0 ? 1 : -1) * h.d / 2 - oz) / dz, t = Math.min(tx, tz), y = o.y + q.y * t - h.y, a = tz < tx ? ox + dx * t : oz + dz * t, K = E('homeWins')(h), L = (tz < tx ? (dz > 0 ? [K.front] : [K.back]) : [K.left, K.right, K.side, K.sides]).filter(Array.isArray).flat(); return L.some(w => y > w.b - 0.15 && y < w.t + 0.15 && Math.min(Math.abs(a - w.c), Math.abs(a + w.c)) < w.w / 2 + 0.15); };
     N.mid = L => L.slice().sort((a, b) => a - b)[Math.floor(L.length / 2)];
     N.light = (P, y0 = 0.55) => { let s = 0, n = 0; for (let y = Math.floor(P.H * y0); y < P.H; y++) for (let x = 0; x < P.W; x++) { const o = (y * P.W + x) * 4; s += P.d[o] + P.d[o + 1] + P.d[o + 2]; n += 3; } return s / n; };
     // a home of one floor in a village, and open ground before its town
@@ -65,11 +68,11 @@ test('rain falls in thin streaks, many and faint, never as balls', T, async () =
 
 test('no drop falls in a room; from its door you see it rain', T, async () => {
   const r = await page.evaluate(async () => { const R = realmstead, E = __E, N = __N, h = N.h, D = E('houseDoor')(h), c = Math.cos(h.ry), s = Math.sin(h.ry), at = (lx, lz) => [h.x + lx * c + lz * s, h.z - lx * s + lz * c], out = {}, [x, z] = at(0, -0.3), y = R.floorAt(x, h.y + 0.5, z) + 0.02; await N.go(x, y, z, 0, 0.02); await N.run(90, 1); out.in = R.player.indoors;
-    // round the room, three pictures each way: how many drops one sees
-    const L = []; for (let i = 0; i < 8; i++) { let k = 0; N.o[3] = i * Math.PI / 4; for (let j = 0; j < 3; j++) { await N.run(3, 1); k += N.marks().M.length; } L.push(k); } out.room = L;
+    // round the room, three pictures each way: every drop one sees falls outside, before a window
+    const L = []; for (let i = 0; i < 8; i++) { N.o[3] = i * Math.PI / 4; for (let j = 0; j < 3; j++) { await N.run(3, 1); const m = N.marks(); for (const q of m.M) L.push([i, Math.round(q[2]), Math.round(q[3]), N.pane(h, q, m.W, m.H)]); } } out.room = L; out.keys = Object.keys(E('homeWins')(h));
     // just inside the open door, looking out
     const hd = h.door || { x: 0, z: 0 }, q = Math.atan2(hd.x - h.x, hd.z - h.z); out.door = [hd.x, hd.z]; const dx = Math.sin(q), dz = Math.cos(q), px = hd.x - dx * 1.1, pz = hd.z - dz * 1.1; N.at(px, R.floorAt(px, h.y + 0.5, pz) + 0.02, pz, q, 0.02); for (const d of E('DOORL').get(h) || []) d.open = d.want = 1; await N.run(60, 1); out.see = +(N.marks().share * 100).toFixed(2); return out; });
-  console.log(J(r)); assert.equal(r.in, true); assert.ok(r.room.filter(k => k > 0).length <= 2, 'dry round the room, but for what falls before a window: ' + J(r.room)); assert.ok(r.see > 0.05, 'seen from the door: ' + J(r)); assert.deepEqual(errors, []);
+  console.log(J(r)); assert.equal(r.in, true); assert.ok(r.room.every(q => q[3]), 'dry round the room, but for what falls before a window: ' + J(r.room)); assert.ok(r.see > 0.05, 'seen from the door: ' + J(r)); assert.deepEqual(errors, []);
 });
 
 test('drops burst on the ground and on water, and under no roof', T, async () => {

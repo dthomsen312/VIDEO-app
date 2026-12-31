@@ -41,3 +41,24 @@ r("A*=mix(1.0,0.52,wet); ro=mix(ro,0.4,wet); sSpec=mix(0.03,0.05,wet);\n", """A*
     A*=mix(1.0,mix(0.58,0.80,gr),rn)*(1.0-0.3*pd); ro=mix(ro,mix(0.42,0.75,gr),rn); ro=mix(ro,0.09,pd); nw=normalize(mix(nw,N,0.92*pd)); sSpec=mix(sSpec,0.04,rn); A=mix(A,vec3(0.50,0.54,0.60),(0.24*rn*(1.0-gr)+0.62*pd)*gz); }
 """)
 r("  if(uSnow.w>0.0&&vSurf>3.5){ vec2 sd=vClayP.xz-uSnow.xy;", "  if(uWet>0.003&&vSurf>3.5&&vSurf<5.2){ float up=uWet*smoothstep(0.05,0.45,N.y); c*=1.0-0.30*up; sRough=mix(sRough,0.5,up); }\n  if(uSnow.w>0.0&&vSurf>3.5){ vec2 sd=vClayP.xz-uSnow.xy;")
+
+# ---- the thick grass takes the tone of the ground it stands on: how light that is, read from the drawn ground's own corners, near and far, at every picture size ----
+r("function mdwCell(i,j){ const M=MDW,", """// how light the ground a tuft stands on is, against what the tuft's own colour makes under thick grass (as a root, for the colour is squared), and
+// how grassy it is, 0 to 15 (false while that ground is not made, or is carved)
+const _ms=[1,15], MDW_T=[[0.225,0.36,0.053],[0.40,0.545,0.11]];
+const mdwLay=(r,g,b,k)=>{ const d=smooth(0.72,1.12,r/Math.max(g,0.001)), u=0.2126*0.87*r, v=0.7152*0.91*g, w=0.0722*0.66*b, A=MDW_T[0], B=MDW_T[1]; return 0.86*((1-k)*(u+v+w)+k*1.2*(u*lerp(A[0],B[0],d)+v*lerp(A[1],B[1],d)+w*lerp(A[2],B[2],d))); };
+function mdwSoil(x,z,C){ const ux=x/CELL, uz=z/CELL, i=Math.floor(ux), j=Math.floor(uz), cx=Math.floor(i/CS), cz=Math.floor(j/CS), c=chunks.get(ck(cx,cz)), G=c&&c.colorKey&&c.terrain&&c.terrain.geometry.attributes; if(!G||!G.grow||cellFeat(i,j)) return false;
+  let f=((j-cz*CS)*CS+i-cx*CS)*2; if(c.nf!==CS*CS*2){ if(!c.soilF||c.soilF.of!==c.fcell){ const m=new Map(); for(let n=0;n<c.nf;n++) if(!m.has(c.fcell[n])) m.set(c.fcell[n],n); c.soilF={of:c.fcell,m}; } f=c.soilF.m.get(gk(i,j)); if(f===undefined) return false; }
+  const fx=ux-i, fz=uz-j, up=fx+fz<=1, o=(up?f:f+1)*3, wa=up?1-fx-fz:1-fz, wb=up?fz:1-fx, wc=up?fx:fx+fz-1, a=G.color.array, g=G.grow.array, p=G.pave.array, at=k=>wa*a[o*3+k]+wb*a[o*3+3+k]+wc*a[o*3+6+k];
+  const r=at(0), q=at(1), b=at(2), gr=clamp(wa*g[o]+wb*g[o+1]+wc*g[o+2],0,1), rd=smooth(0.3,0.62,-(wa*p[o]+wb*p[o+1]+wc*p[o+2])), R=r*r, Q=q*q, B=b*b, l=0.2126*R+0.7152*Q+0.0722*B, gq=q/Math.max(r,0.02), br=b/Math.max(r,0.02), wG=Math.max(smooth(0.93,1.04,gq),smooth(0.46,0.36,br)*smooth(0.66,0.76,gq));
+  const L=(1-rd)*(wG*mdwLay(R,Q,B,gr)+(1-wG)*l)+rd*(0.34*l+0.055), own=mdwLay(C.r*C.r,C.g*C.g,C.b*C.b,1); _ms[0]=Math.sqrt(clamp(L/Math.max(own,1e-4),0.3,5)); _ms[1]=Math.round(gr*15); return _ms; }
+function mdwCell(i,j){ const M=MDW,""")
+r("const v=0.95+0.16*hash2(i,j,615), q=k*4, c0=Math.fround(_mc.r*v), c1=Math.fround(_mc.g*v), c2=Math.fround(_mc.b*v*0.95), c3=Math.fround(r1*6.283+crop);",
+  "const so=crop?false:mdwSoil(x,z,_mc), v=(0.95+0.16*hash2(i,j,615))*(so?so[0]:1), q=k*4, c0=Math.fround(_mc.r*v), c1=Math.fround(_mc.g*v), c2=Math.fround(_mc.b*v*0.95), c3=Math.fround(r1*6.283+crop+(crop?0:1000*(so?so[1]:15)));")
+r("uniform float uT,uR,uW,uA; uniform vec4 uMe,uCK; varying float vH;", "uniform float uT,uR,uW,uA; uniform vec4 uMe,uCK,uGF; varying float vH;")
+r("vH=aH; vMu=uv; { float crp=step(50.0,aC.w), n1=", "vH=aH; vMu=uv; float gw9=floor(aC.w*0.001), aw9=aC.w-gw9*1000.0; { float crp=step(50.0,aw9), n1=")
+r("'vG=mix(mix(g2*vec3(1.08,0.96,0.66),g2*vec3(0.66,0.86,0.66),n2),g2*uCK.xyz,crp)*(0.74+0.34*n1+0.18*n2);",
+  "'vec3 LM=vec3(0.2126,0.7152,0.0722), a0=mix(g2*vec3(1.08,0.96,0.66),g2*vec3(0.66,0.86,0.66),n2)*0.86, a1=a0*mix(uGF.xyz,vec3(0.40,0.545,0.11),dk)*(1.0+uGF.w*0.5*smoothstep(0.17,0.42,normalize(cameraPosition-aP.xyz).y)); a1=mix(a1,a0*dot(a1,LM)/max(dot(a0,LM),0.00001),0.08+0.45*(1.0-gw9/15.0));',\n        'vG=mix(a1,g2*uCK.xyz,crp)*(0.74+0.34*n1+0.18*n2);")
+r("float cr=cos(aC.w),sr=sin(aC.w);", "float cr=cos(aw9),sr=sin(aw9);")
+r("'vec3 t2=t.rgb*t.rgb*mix(0.92,0.17,smoothstep(0.5,6.0,lg)); t2=mix(t2,vec3(dot(t2,vec3(0.2126,0.7152,0.0722))),vDk.x); diffuseColor.rgb=sqrt(vG*t2*mix(2.1,4.4,vH));',",
+  "'vec3 t2=t.rgb*t.rgb; t2=mix(t2,vec3(dot(t2,vec3(0.2126,0.7152,0.0722))),vDk.x); vec3 own=t2*vec3(1.93,1.93,2.16)*mix(0.92,1.95,vH)*mix(1.0,0.87,smoothstep(5.0,24.0,1.0/gl_FragCoord.w));',\n      'diffuseColor.rgb=sqrt(vG*mix(own,t2*mix(0.92,0.17,smoothstep(0.5,6.0,lg))*mix(2.1,4.4,vH),step(vDk.y,0.99)))*(1.0-0.10*uWet);',")
