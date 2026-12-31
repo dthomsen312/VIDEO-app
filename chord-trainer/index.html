@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guitar chord trainer</title>
+<meta name="claude:search" content="A guitar chord trainer that listens through the microphone. It draws a guitar the way you see it in your own lap, shows where each finger goes, waits until it hears the right chord, and moves you up ten levels by itself. Includes a tuner, a left-handed view, and songs with chords and strum patterns, like a play-along chord chart or guitar learning game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Chord trainer</h1>
+  <nav aria-label="Views">
+    <button id="tab-lessons" aria-pressed="true">Lessons</button>
+    <button id="tab-songs" aria-pressed="false">Songs</button>
+  </nav>
+  <div class="tools">
+    <button id="tune">Tuner</button>
+    <button id="lefty" role="switch" aria-checked="false">Left-handed</button>
+    <claude-share></claude-share>
+  </div>
+</header>
+
+<main>
+  <section id="stage" aria-label="Practice">
+    <div class="ask">
+      <div class="big" id="name" aria-live="polite">Em</div>
+      <div class="words"><h2 id="task"></h2><p id="detail"></p></div>
+      <div class="next" id="next" hidden><span>Next</span><div id="nextpic"></div></div>
+    </div>
+
+    <svg id="guitar" role="img" aria-label="Guitar seen from above, as it sits in your lap"></svg>
+
+    <div id="key" aria-label="Finger numbers"></div>
+
+    <div id="tuner" hidden>
+      <div class="dial"><i></i><b id="needle"></b></div>
+      <p id="tunesay"></p>
+    </div>
+
+    <div id="strip" hidden></div>
+    <p id="stripnote" hidden>Down means towards the floor, thick strings to thin. In the picture that is away from you, up the screen.</p>
+
+    <div class="say">
+      <div class="ear" id="ear" aria-hidden="true"><i></i></div>
+      <p id="msg" role="status"></p>
+      <div class="pips" id="pips"></div>
+    </div>
+
+    <div class="controls" id="controls">
+      <button id="go" class="main">Start listening</button>
+      <button id="manual">Practise without the mic</button>
+      <button id="played" hidden>I played it</button>
+      <button id="listen">Hear it</button>
+      <button id="peek">Hide fingers</button>
+      <button id="skip" hidden>Skip</button>
+      <button id="pause" hidden>Pause</button>
+    </div>
+
+    <div class="controls" id="songcontrols" hidden>
+      <button id="playalong" class="main">Play along</button>
+      <button id="demo">Hear it</button>
+      <button id="learn">Learn the chords first</button>
+      <label class="range">Speed <input id="speed" type="range" min="40" max="110" step="5" value="70"><output id="speedout">70%</output></label>
+      <label class="tick"><input id="hold" type="checkbox" checked> Wait until I get each bar</label>
+      <label class="tick"><input id="click" type="checkbox"> Click</label>
+    </div>
+    <div id="chart" hidden></div>
+  </section>
+
+  <section id="lessons">
+    <h2>Your levels</h2>
+    <p class="lead">It moves you up by itself. Tap any level to jump.</p>
+    <ol id="levels"></ol>
+    <h2>Practise one chord</h2>
+    <div id="library"></div>
+  </section>
+
+  <section id="songs" hidden>
+    <h2>Name a song</h2>
+    <form id="find">
+      <label for="song">Song and artist</label>
+      <div><input id="song" autocomplete="off" placeholder="Wagon Wheel, Old Crow Medicine Show"><button class="main">Show me how</button></div>
+      <p id="findsay" role="status"></p>
+    </form>
+    <h2>Ready to play</h2>
+    <div id="songlist"></div>
+  </section>
+
+  <section id="why">
+    <h2>Why it teaches this way</h2>
+    <dl>
+      <div><dt>The picture matches your lap</dt><dd>Beginners shown finger positions on the neck itself did better than those using paper diagrams, and still remembered more two weeks later. This page can't light up your guitar, so it draws what you see when you look down. <a href="https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2014.00471/full">Keebler and others, 2014</a></dd></div>
+      <div><dt>Then the picture hides</dt><dd>Help that never goes away can become a crutch. Once a shape is in your hand you play it from memory, and the picture returns if you pause or miss twice. <a href="https://doi.org/10.3758/s13423-012-0333-8">Sigrist and others, 2013</a></dd></div>
+      <div><dt>Chords come back in mixed order</dt><dd>It feels harder than repeating one chord. In a study of 41 beginner clarinet players, mixed practice made no difference on the day but gave faster playing when they were tested later. <a href="https://digitalcommons.georgiasouthern.edu/music-facpubs/2">Stambaugh, 2011</a></dd></div>
+      <div><dt>Short rests are part of the work</dt><dd>In finger-tapping studies, most early improvement showed up during breaks of a few seconds. That was tapping, not guitar, but your fingertips will be glad of it too. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7272649">Bönstrup and others, 2020</a></dd></div>
+      <div><dt>One-minute changes finish each level</dt><dd>Counting clean changes for 60 seconds is a well-known beginner drill. Goals here start at 12 and build up. A steady 60 is a good long-term aim. <a href="https://justinguitar.com/guitar-lessons/one-minute-changes-exercise-b1-110">JustinGuitar</a></dd></div>
+    </dl>
+    <div class="setup">
+      <label for="strict">How picky should the listening be?</label>
+      <select id="strict"><option value="forgiving">Forgiving</option><option value="normal" selected>Normal</option><option value="strict">Strict</option></select>
+      <p>Sound is checked on your device and never recorded or sent anywhere.</p>
+    </div>
+  </section>
+</main>
+
+<script src="chords.js"></script>
+<script src="listen.js"></script>
+<script src="coach.js"></script>
+<script src="songs.js"></script>
+<script src="guitar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

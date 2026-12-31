@@ -1,0 +1,315 @@
+// Hearing the guitar. Everything here is plain maths on arrays of samples, so
+// the tests can run it on recordings without a browser.
+(function (root) {
+  const C = root.Chords || (typeof require !== 'undefined' ? require('./chords.js') : null);
+  const LOW = 36, HIGH = 100;          // semitone range kept from the spectrum (C2..E7)
+  const NOTE_LO = 38, NOTE_HI = 80;    // notes a guitar in the first frets can make
+  const BINS = HIGH - LOW + 1, NOTES = NOTE_HI - NOTE_LO + 1;
+  const plans = new Map();
+
+  function plan(n) {
+    if (plans.has(n)) return plans.get(n);
+    const win = new Float64Array(n), cos = new Float64Array(n / 2), sin = new Float64Array(n / 2), rev = new Uint32Array(n);
+    for (let i = 0; i < n; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1));
+    for (let i = 0; i < n / 2; i++) { cos[i] = Math.cos((2 * Math.PI * i) / n); sin[i] = Math.sin((2 * Math.PI * i) / n); }
+    const bits = Math.log2(n);
+    for (let i = 0; i < n; i++) { let r = 0; for (let b = 0; b < bits; b++) if (i & (1 << b)) r |= 1 << (bits - 1 - b); rev[i] = r; }
+    const p = { win, cos, sin, rev, re: new Float64Array(n), im: new Float64Array(n), mag: new Float64Array(n / 2) };
+    plans.set(n, p);
+    return p;
+  }
+
+  // Magnitude spectrum of the last n samples of x.
+  function spectrum(x, n) {
+    const { win, cos, sin, rev, re, im, mag } = plan(n), off = x.length - n;
+    for (let i = 0; i < n; i++) { re[rev[i]] = x[off + i] * win[i]; im[i] = 0; }
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let i = 0; i < n; i += size) {
+        for (let j = 0, k = 0; j < half; j++, k += step) {
+          const a = i + j, b = a + half;
+          const tr = re[b] * cos[k] + im[b] * sin[k], ti = im[b] * cos[k] - re[b] * sin[k];
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        }
+      }
+    }
+    for (let i = 0; i < n / 2; i++) mag[i] = Math.hypot(re[i], im[i]);
+    return mag;
+  }
+
+  // Loudness of each semitone, taken from spectral peaks. Reading peaks rather
+  // than raw bins keeps neighbouring low notes apart.
+  function semitones(x, sr, n, cents) {
+    const mag = spectrum(x, n), hz = sr / n, out = new Float64Array(BINS);
+    const loBin = Math.max(2, Math.floor(62 / hz)), hiBin = Math.min(n / 2 - 2, Math.ceil(2700 / hz));
+    let top = 0;
+    let logs = 0, sum = 0;
+    for (let i = loBin; i < hiBin; i++) { const m = mag[i]; if (m > top) top = m; logs += Math.log(m * m + 1e-20); sum += m * m; }
+    if (!top) return { out, dev: [], top, flat: 1 };
+    const flat = Math.exp(logs / (hiBin - loBin)) / (sum / (hiBin - loBin)); // near 0 for notes, towards 1 for hiss
+    const floor = top * 0.004, dev = [];
+    for (let i = loBin; i < hiBin; i++) {
+      const m = mag[i];
+      if (m < floor || m < mag[i - 1] || m <= mag[i + 1]) continue;
+      const a = Math.log(mag[i - 1] + 1e-12), b = Math.log(m), c = Math.log(mag[i + 1] + 1e-12);
+      const f = (i + (0.5 * (a - c)) / (a - 2 * b + c || 1)) * hz;
+      const note = 69 + 12 * Math.log2(f / 440) - cents / 100, near = Math.round(note);
+      if (near < LOW || near > HIGH) continue;
+      const off = note - near;
+      dev.push([off, m]);
+      const v = Math.sqrt(m / top) * (1 - 0.6 * Math.abs(off) * 2);
+      if (v > out[near - LOW]) out[near - LOW] = v;
+    }
+    return { out, dev, top, flat };
+  }
+
+  // How far the whole guitar sits from concert pitch, in cents. A guitar that
+  // is in tune with itself should still be understood.
+  function tuningOffset(dev) {
+    let s = 0, c = 0;
+    for (const [off, m] of dev) { const w = Math.sqrt(m); s += w * Math.sin(2 * Math.PI * off); c += w * Math.cos(2 * Math.PI * off); }
+    return s || c ? (Math.atan2(s, c) / (2 * Math.PI)) * 100 : 0;
+  }
+
+  // Each played note also sounds its overtones. These templates describe that,
+  // so an overtone isn't mistaken for a finger in the wrong place.
+  const TEMPLATES = (() => {
+    const t = [];
+    for (let k = 0; k < NOTES; k++) {
+      const v = new Float64Array(BINS);
+      for (let h = 1; h <= 10; h++) {
+        const bin = Math.round(NOTE_LO + k + 12 * Math.log2(h)) - LOW;
+        if (bin < BINS) v[bin] = Math.max(v[bin], Math.pow(0.8, h - 1));
+      }
+      const len = Math.hypot(...v);
+      t.push(v.map((q) => q / len));
+    }
+    return t;
+  })();
+  const GRAM = TEMPLATES.map((a) => TEMPLATES.map((b) => a.reduce((s, v, i) => s + v * b[i], 0)));
+
+  // Which notes, at which strengths, best explain what was heard?
+  // (Non-negative least squares by multiplicative updates.)
+  function activations(semi, rounds = 80) {
+    const want = TEMPLATES.map((t) => { let s = 0; for (let i = 0; i < BINS; i++) s += t[i] * semi[i]; return s; });
+    const a = new Float64Array(NOTES).fill(0.1);
+    for (let r = 0; r < rounds; r++) {
+      for (let k = 0; k < NOTES; k++) {
+        let d = 1e-9 + 0.02;
+        const g = GRAM[k];
+        for (let j = 0; j < NOTES; j++) d += g[j] * a[j];
+        a[k] *= want[k] / d;
+      }
+    }
+    return a;
+  }
+
+  function chroma(act) {
+    const c = new Float64Array(12);
+    for (let k = 0; k < NOTES; k++) c[(NOTE_LO + k) % 12] += act[k];
+    const top = Math.max(...c);
+    return top ? c.map((v) => v / top) : c;
+  }
+
+  // Listen to one window of sound.
+  function hear(x, sr, n) {
+    let s = semitones(x, sr, n, 0);
+    const cents = tuningOffset(s.dev);
+    if (Math.abs(cents) > 4) s = semitones(x, sr, n, cents);
+    const act = activations(s.out);
+    return { act, chroma: chroma(act), semi: s.out, cents, level: s.top, flat: s.flat };
+  }
+
+  // Is this the chord we asked for? Returns a verdict plus, when it isn't, the
+  // most likely reason in terms of strings and fingers.
+  const LEVELS = {
+    forgiving: { want: 0.15, extra: 0.55, share: 0.6 },
+    normal:    { want: 0.2, extra: 0.42, share: 0.68 },
+    strict:    { want: 0.25, extra: 0.34, share: 0.74 },
+  };
+  function check(chr, chord, strictness = 'normal') {
+    const lim = LEVELS[strictness] || LEVELS.normal;
+    const wanted = C.pitchClasses(chord);
+    let total = 0, inside = 0, extra = 0, extraPc = -1, weak = 1, weakPc = -1;
+    for (let p = 0; p < 12; p++) {
+      total += chr[p];
+      if (wanted.includes(p)) { inside += chr[p]; if (chr[p] < weak) { weak = chr[p]; weakPc = p; } }
+      else if (chr[p] > extra) { extra = chr[p]; extraPc = p; }
+    }
+    const share = total ? inside / total : 0;
+    // F next to E, say: a strong neighbour leaks a little, so ask for a bit more.
+    const beside = wanted.includes((weakPc + 1) % 12) || wanted.includes((weakPc + 11) % 12);
+    const missing = weak < lim.want * (beside ? 1.1 : 1), wrong = extra > lim.extra;
+    const ok = !missing && !wrong && share >= lim.share;
+    return { ok, share, weak, weakPc, extra, extraPc, missing, wrong, hint: ok ? null : explain(chr, chord, lim, { missing, wrong, weakPc, extraPc }) };
+  }
+
+  // Try each easy slip (a finger that isn't pressing, a finger one fret out, a
+  // muted string) and keep the one that accounts for what was heard.
+  function explain(chr, chord, lim, r) {
+    const wanted = C.pitchClasses(chord);
+    const makes = (s) => (chord.frets[s] === 'x' ? -1 : (C.OPEN_MIDI[s] + chord.frets[s]) % 12);
+    const only = (s) => chord.frets.every((f, t) => t === s || makes(t) !== makes(s));
+    if (r.wrong) {
+      for (let s = 0; s < 6; s++) {
+        const f = chord.frets[s];
+        if (f !== 'x' && f > 0 && C.OPEN_MIDI[s] % 12 === r.extraPc && (!r.missing || makes(s) === r.weakPc)) return { kind: 'open', string: s, finger: chord.fingers[s] };
+      }
+      for (let s = 0; s < 6; s++) if (chord.frets[s] === 'x' && C.OPEN_MIDI[s] % 12 === r.extraPc) return { kind: 'skip', string: s };
+      if (r.missing) for (let s = 0; s < 6; s++) {
+        const f = chord.frets[s];
+        if (f === 'x' || makes(s) !== r.weakPc || !only(s)) continue;
+        const d = (r.extraPc - makes(s) + 12) % 12;
+        if (f === 0) { if (d >= 1 && d <= 3) return { kind: 'extra', string: s, finger: 0 }; continue; }
+        if (d === 1 || d === 11) return { kind: d === 1 ? 'high' : 'low', string: s, finger: chord.fingers[s] };
+      }
+      return { kind: 'other' };
+    }
+    if (r.missing) for (let s = 0; s < 6; s++) if (makes(s) === r.weakPc && only(s)) {
+      const open = C.OPEN_MIDI[s] % 12, leak = chord.frets[s] > 0 && !wanted.includes(open) && chr[open] > 0.2;
+      const added = chord.frets[s] === 0 && [1, 2, 3].some((d) => !wanted.includes((open + d) % 12) && chr[(open + d) % 12] > 0.2);
+      return { kind: leak ? 'open' : added ? 'extra' : 'quiet', string: s, finger: chord.fingers[s] };
+    }
+    return { kind: 'other' };
+  }
+
+  const average = (list) => {
+    const out = new Float64Array(12);
+    for (const c of list) for (let p = 0; p < 12; p++) out[p] += c[p] / list.length;
+    const top = Math.max(...out);
+    return top ? out.map((v) => v / top) : out;
+  };
+
+  // One string on its own, possibly with others still ringing: subtract what was
+  // sounding just before the pluck and see which note is left.
+  function checkNote(now, before, chord, string) {
+    const diff = new Float64Array(BINS);
+    let top = 0, most = 0;
+    for (let i = 0; i < BINS; i++) {
+      most = Math.max(most, now.semi[i] * Math.sqrt(now.level));
+      const v = now.semi[i] * Math.sqrt(now.level) - (before ? before.semi[i] * Math.sqrt(before.level) : 0);
+      diff[i] = Math.max(0, v); if (diff[i] > top) top = diff[i];
+    }
+    if (top < most * 0.12 || !most) return { ok: false, faint: true, hint: { kind: 'muffled', string } };
+    const act = activations(diff.map((v) => v / top)), at = (m) => act[m - NOTE_LO] || 0;
+    const target = C.midiAt(chord, string), open = C.OPEN_MIDI[string], fret = chord.frets[string], finger = chord.fingers[string];
+    let best = NOTE_LO;
+    for (let m = NOTE_LO; m <= NOTE_HI; m++) if (at(m) > at(best)) best = m;
+    const near = Math.max(at(target - 1), at(target + 1));
+    const ok = (best === target || Math.abs(best - target) === 12 || at(target) > 0.6 * at(best)) &&
+      Math.max(at(target), at(target + 12), at(target - 12)) > near * 1.3;
+    if (ok) return { ok, heard: best };
+    let kind = 'other', other;
+    if (fret > 0 && best === open) kind = 'open';
+    else if (best === target + 1) kind = 'high';
+    else if (best === target - 1) kind = 'low';
+    else {
+      other = chord.frets.findIndex((f, s) => s !== string && (best === C.OPEN_MIDI[s] || (f !== 'x' && best === C.OPEN_MIDI[s] + f)));
+      if (other >= 0) kind = 'string';
+    }
+    return { ok, heard: best, hint: { kind, string, finger, other } };
+  }
+
+  // Pitch of a single string for the tuner (McLeod pitch method).
+  function pitch(x, sr, size = 4096) {
+    const off = x.length - size, maxLag = Math.min(size >> 1, Math.floor(sr / 60)), minLag = Math.floor(sr / 420);
+    let e = 0; for (let i = off; i < x.length; i++) e += x[i] * x[i];
+    if (Math.sqrt(e / size) < 0.0008) return null;
+    const nsdf = new Float64Array(maxLag + 1);
+    let top = 0;
+    for (let lag = minLag - 1; lag <= maxLag; lag++) {
+      let ac = 0, m = 0;
+      for (let i = off, end = x.length - lag; i < end; i++) { ac += x[i] * x[i + lag]; m += x[i] * x[i] + x[i + lag] * x[i + lag]; }
+      nsdf[lag] = m ? (2 * ac) / m : 0;
+      if (nsdf[lag] > top) top = nsdf[lag];
+    }
+    if (top < 0.8) return null;
+    for (let l = minLag; l < maxLag; l++) {
+      if (nsdf[l] > 0.92 * top && nsdf[l] >= nsdf[l - 1] && nsdf[l] > nsdf[l + 1]) {
+        const a = nsdf[l - 1], b = nsdf[l], c = nsdf[l + 1];
+        const midi = 69 + 12 * Math.log2(sr / (l + (0.5 * (a - c)) / (a - 2 * b + c || 1)) / 440);
+        return { midi, clarity: b };
+      }
+    }
+    return null;
+  }
+
+  // Loudness with the low hum turned down, so a new pluck stands out even while
+  // other strings are still ringing.
+  const edge = (x, from, to) => { let e = 0; for (let i = from + 1; i < to; i++) { const d = x[i] - x[i - 1]; e += d * d; } return Math.sqrt(e / (to - from - 1)); };
+  // What to say about a pitch while tuning string s. Being told to tighten the
+  // wrong string can snap it, so anything that may be another string is 'other'.
+  function tuneAdvice(midi, s) {
+    const cents = (midi - C.OPEN_MIDI[s]) * 100;
+    if (Math.abs(cents) > 350 || C.OPEN_MIDI.some((m, i) => i !== s && Math.abs(midi - m) < 1.2)) return { kind: 'other', cents };
+    if (Math.abs(cents) <= 7) return { kind: 'good', cents };
+    return { kind: cents < 0 ? (cents < -60 ? 'very-low' : 'low') : cents > 60 ? 'very-high' : 'high', cents };
+  }
+
+  const rms = (x, from, to) => { let e = 0; for (let i = from; i < to; i++) e += x[i] * x[i]; return Math.sqrt(e / (to - from)); };
+
+  // Turns a live signal into verdicts. Call tick() many times a second with the
+  // newest samples; it answers with an event when something worth saying happens.
+  class Ear {
+    constructor(sr, strictness = 'normal') {
+      this.sr = sr; this.strictness = strictness;
+      this.size = sr > 64000 ? 32768 : sr > 30000 ? 16384 : 8192;   // about a third of a second
+      this.window = (this.size / sr) * 1000;
+      this.quiet = []; this.goal = null; this.deafUntil = 0; this.reset();
+    }
+    reset() { this.onset = null; this.later = null; this.frames = []; this.peak = 0; }
+    expect(goal) { this.goal = goal; this.reset(); this.before = null; }
+    deafen(until) { this.deafUntil = until; this.reset(); }
+    tick(x, t) {
+      const n = x.length, s = this.sr / 48000, short = Math.floor(1024 * s), gap = Math.floor(2048 * s);
+      const level = rms(x, n - short, n), prior = rms(x, n - short - 2 * gap, n - short - gap);
+      if (t < this.deafUntil) return { type: 'level', level };
+      this.quiet.push(level); if (this.quiet.length > 240) this.quiet.shift();
+      if (!(this.quiet.length % 12)) this.floor = [...this.quiet].sort((a, b) => a - b)[Math.floor(this.quiet.length * 0.15)];
+      const gate = Math.max(0.0012, Math.min((this.floor || 0) * 3, 0.012));
+      const lone = this.goal && this.goal.string !== undefined;
+      const hit = level > gate && (level > prior * 1.8 ||
+        (level > prior * 1.2 && edge(x, n - short, n) > (lone ? 1.6 : 2.2) * edge(x, n - short - 2 * gap, n - short - gap)));
+      if (!this.goal) return { type: 'level', level };
+      if (this.onset === null) {
+        if (!hit) {
+          if (lone && (this.count = (this.count || 0) + 1) % 4 === 0) this.last = rms(x, n - this.size, n) > gate * 0.3 ? hear(x, this.sr, this.size) : null;
+          return { type: 'level', level };
+        }
+        this.onset = t; this.later = null; this.frames = []; this.peak = level; this.before = this.last || null;
+        return { type: 'strum', level };
+      }
+      const since = t - this.onset;
+      this.peak = Math.max(this.peak, level);
+      if (hit && since > 260) this.later = t;
+      if (since < this.window + 60) return { type: 'level', level };
+      if (level < this.peak * 0.04 || level < gate * 0.4) {             // a knock, a word, a dead thud
+        this.reset();
+        return lone ? { type: 'verdict', ok: false, soft: true, hint: { kind: 'muffled', string: this.goal.string, finger: this.goal.chord.fingers[this.goal.string] } } : { type: 'noise', level };
+      }
+      const h = hear(x, this.sr, this.size);
+      if (h.flat > 0.06) { this.reset(); return { type: 'noise', level }; }   // hiss or a bang, not strings
+      if (lone) {
+        const r = checkNote(h, this.before, this.goal.chord, this.goal.string);
+        this.frames.push(r.ok);
+        if (r.ok && this.frames.filter(Boolean).length > 1) { this.reset(); this.last = h; return { type: 'verdict', ok: true }; }
+        if (since > this.window + 260) { this.reset(); this.last = h; return r.faint ? { type: 'noise', level } : { type: 'verdict', ...r }; }
+        return { type: 'level', level };
+      }
+      this.frames.push(h.chroma);
+      const recent = average(this.frames.slice(-3)), r = check(recent, this.goal.chord, this.strictness);
+      if (r.ok && this.frames.length > 2) { this.reset(); return { type: 'verdict', ...r, cents: h.cents, chroma: recent }; }
+      if (since > this.window + 420) {
+        if (this.later) { this.onset = this.later; this.later = null; this.frames = []; return { type: 'level', level }; }
+        this.reset();
+        const thin = recent.filter((v) => v > 0.25).length < 2;
+        return { type: 'verdict', ...r, hint: thin ? { kind: 'single' } : r.hint, cents: h.cents, chroma: recent };
+      }
+      return { type: 'level', level };
+    }
+  }
+
+  const api = { check, checkNote, pitch, tuneAdvice, Ear, average, STRICTNESS: LEVELS, spectrum, semitones, activations, chroma, hear, tuningOffset, LOW, HIGH, NOTE_LO, NOTE_HI };
+  root.Listen = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

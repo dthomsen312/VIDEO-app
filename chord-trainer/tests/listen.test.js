@@ -1,0 +1,69 @@
+// Runs on the recordings in fixtures/. For full-quality ones, point
+// GUITAR_SAMPLES at a folder of raw 48 kHz mono float files named E2.f32 etc.
+const test = require('node:test'), assert = require('node:assert');
+const C = require('../chords.js'), L = require('../listen.js'), S = require('./guitar-sim.js');
+const bank = S.loadBank(process.env.GUITAR_SAMPLES);
+
+function listen(x, goal) {                       // feed a recording the way the page does
+  const ear = new L.Ear(S.SR), step = Math.floor(S.SR * 0.025), out = []; ear.expect(goal);
+  for (let i = ear.size; i <= x.length; i += step) { const e = ear.tick(x.subarray(i - ear.size, i), (i / S.SR) * 1000); if (e.type === 'verdict') out.push(e); }
+  return out;
+}
+const only = (frets, s) => frets.map((f, i) => (i === s ? f : 'x'));
+
+test('accepts each chord, quickly', () => {
+  let ok = 0, n = 0;
+  for (const id in C.CHORDS) for (let seed = 1; seed <= 2; seed++) {
+    const v = listen(S.strum(bank, C.CHORDS[id].frets, { seed, lead: 1, snr: 24, spread: seed * 0.018 }), { chord: C.CHORDS[id] })[0];
+    n++; if (v && v.ok) ok++;
+  }
+  assert.ok(ok / n >= 0.97, `${ok}/${n}`);
+});
+
+test('refuses the wrong chord', () => {
+  const ids = Object.keys(C.CHORDS); let bad = 0, n = 0;
+  ids.forEach((id, i) => [1, 5].forEach((d) => {
+    const want = ids[(i + d) % ids.length], v = listen(S.strum(bank, C.CHORDS[id].frets, { seed: i + 1, lead: 1, snr: 24 }), { chord: C.CHORDS[want] });
+    n++; if (v.some((e) => e.ok)) bad++;
+  }));
+  assert.ok(bad / n <= 0.03, `${bad}/${n}`);
+});
+
+test('says which finger is not pressing', () => {
+  const v = listen(S.strum(bank, [0, 2, 2, 0, 0, 0], { lead: 1 }), { chord: C.CHORDS.E })[0];
+  assert.equal(v.ok, false); assert.deepEqual([v.hint.kind, v.hint.string, v.hint.finger], ['open', 3, 1]);
+});
+
+test('says when an extra finger is down', () => {
+  const v = listen(S.strum(bank, C.CHORDS.E.frets, { lead: 1 }), { chord: C.CHORDS.Em })[0];
+  assert.equal(v.ok, false); assert.deepEqual([v.hint.kind, v.hint.string], ['extra', 3]);
+});
+
+test('checks one string at a time', () => {
+  for (const id of ['Em', 'C', 'G', 'F']) C.CHORDS[id].frets.forEach((f, s) => {
+    if (f === 'x') return;
+    const goal = { chord: C.CHORDS[id], string: s };
+    assert.equal(listen(S.strum(bank, only(C.CHORDS[id].frets, s), { seed: s + 2, lead: 1 }), goal)[0].ok, true, `${id} ${s}`);
+    if (f > 0) { const v = listen(S.strum(bank, only([0, 0, 0, 0, 0, 0], s), { seed: s + 2, lead: 1 }), goal)[0]; assert.equal(v.ok, false); assert.equal(v.hint.kind, 'open'); }
+  });
+});
+
+test('stays silent for hiss and knocks', () => {
+  const r = S.rng(9), n = S.SR * 4;
+  const hiss = Float32Array.from({ length: n }, () => 0.02 * (r() - 0.5));
+  const knock = Float32Array.from({ length: n }, (_, i) => { const t = i / S.SR; return 0.004 * (r() - 0.5) + (t % 1 < 0.03 && t > 0.9 ? 0.5 * (r() - 0.5) * Math.exp(-(t % 1) * 120) : 0); });
+  for (const x of [hiss, knock]) assert.equal(listen(x, { chord: C.CHORDS.G }).length, 0);
+});
+
+test('tuner reads each open string', () => {
+  for (let s = 0; s < 6; s++) for (const cents of [-35, 0, 20]) {
+    const p = L.pitch(S.strum(bank, only([0, 0, 0, 0, 0, 0], s), { wobble: 0, detune: cents }).subarray(0, S.SR * 0.8), S.SR);
+    assert.ok(p && Math.abs((p.midi - C.OPEN_MIDI[s]) * 100 - cents) < 15, `string ${s} ${cents}: ${p && p.midi}`);
+  }
+});
+
+test('tuner never tells you to tighten while the last string is still ringing', () => {
+  for (let s = 1; s < 6; s++) assert.equal(L.tuneAdvice(C.OPEN_MIDI[s - 1] + 0.1, s).kind, 'other');
+  assert.equal(L.tuneAdvice(45, 1).kind, 'good'); assert.equal(L.tuneAdvice(44.7, 1).kind, 'low'); assert.equal(L.tuneAdvice(45.4, 1).kind, 'high');
+  assert.equal(L.tuneAdvice(43, 1).kind, 'very-low'); assert.equal(L.tuneAdvice(52, 1).kind, 'other');
+});

@@ -86,3 +86,8 @@ HandsFreeRecorder/
   RecordingController.swift    Capture session + the repeating clip schedule
   ClipStorage.swift            Folder location, timestamped filenames, free space
 ```
+
+## Also in this repository
+
+[`chord-trainer/`](chord-trainer/) is a separate web app for learning guitar chords. It
+shares no code with the recorder.

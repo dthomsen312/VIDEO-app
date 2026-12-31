@@ -1,0 +1,88 @@
+const test = require('node:test'), assert = require('node:assert');
+const C = require('../chords.js'), Coach = require('../coach.js'), { rng } = require('./guitar-sim.js');
+
+function make(saved) { const clock = { t: 1e12 }; const c = new Coach(saved, { now: () => clock.t, random: rng(3) }); return { c, clock }; }
+// Play a whole step (or level) perfectly.
+function play(c, clock, until, max = 4000) {
+  while (max-- && !until()) { if (c.goal) { clock.t += 1500; if (c.tick() !== 'step') c.hear(true); } else if (c.step.secs) { clock.t += 1000; c.tick(); } else c.next(); }
+  assert.ok(max > 0, 'never got there');
+}
+
+test('every shape matches its name', () => {
+  const pcs = { Em: 'E G B', E: 'E G# B', Am: 'A C E', A: 'A C# E', D: 'D F# A', C: 'C E G', G: 'G B D', Dm: 'D F A', Fmaj7: 'F A C E',
+    E7: 'E G# B D', A7: 'A C# E G', D7: 'D F# A C', G7: 'G B D F', B7: 'B D# F# A', F: 'F A C', Bm: 'B D F#', 'F#m': 'F# A C#',
+    Em7: 'E G B D', Am7: 'A C E G', Cadd9: 'C E G D', Cmaj7: 'C E G B', C7: 'C E A#', Dsus4: 'D G A', Dsus2: 'D E A', Asus4: 'A D E', Asus2: 'A B E',
+    B: 'B D# F#', Bb: 'A# D F', Gm: 'G A# D' };
+  for (const id in C.CHORDS) {
+    const got = C.pitchClasses(C.CHORDS[id]).map(C.noteName).sort().join(' ');
+    assert.equal(got, pcs[id].split(' ').sort().join(' '), id);
+    C.CHORDS[id].frets.forEach((f, s) => assert.equal(f !== 'x' && f > 0, C.CHORDS[id].fingers[s] > 0, `${id} string ${s}`));
+  }
+});
+
+test('levels and songs only use chords already taught', () => {
+  for (const L of C.LEVELS) {
+    const known = C.chordsUpTo(L.id);
+    for (const id of [...L.chords, ...(L.pair || []), ...L.song.chords]) assert.ok(known.includes(id), `level ${L.id} uses ${id}`);
+  }
+  assert.deepEqual([...new Set(C.chordsUpTo(10))].sort(), Object.keys(C.CHORDS).filter((id) => !C.CHORDS[id].extra).sort());
+});
+
+test('playing well carries you from level 1 to the end without a click', () => {
+  const { c, clock } = make(); c.start({ tune: true });
+  assert.equal(c.step.kind, 'tune'); c.next(); assert.equal(c.step.kind, 'meet');
+  play(c, clock, () => c.p.done.length === 10, 9000);
+  assert.deepEqual(c.p.done, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  c.next(); assert.equal(c.mode, 'free');
+});
+
+test('the picture hides for recall and returns after a pause or two misses', () => {
+  const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'recall');
+  assert.equal(c.picture, false);
+  clock.t += 5100; assert.equal(c.tick(), 'reveal'); assert.equal(c.picture, true);
+  c.hear(true); assert.equal(c.picture, false);
+  c.hear(false); assert.equal(c.picture, false); c.hear(false); assert.equal(c.picture, true);
+});
+
+test('four misses in a row switches to one string at a time, then carries on', () => {
+  const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'strum'); c.hear(true);
+  for (let i = 0; i < 3; i++) assert.equal(c.hear(false), 'miss');
+  assert.equal(c.hear(false), 'help'); assert.equal(c.step.kind, 'meet');
+  play(c, clock, () => c.step.kind !== 'meet'); assert.equal(c.step.kind, 'strum'); assert.deepEqual(c.progress, [0, 2]);
+});
+
+test('nobody gets stuck: endless misses still move forward', () => {
+  const { c, clock } = make(); c.start(); let n = 0;
+  while (c.p.level === 1 && n++ < 3000) { clock.t += 1000; if (c.tick() !== 'step') { if (c.step.kind === 'timed' && !c.began) c.hear(true); else c.goal ? c.hear(false) : 0; } }
+  assert.equal(c.p.level, 2);
+});
+
+test('missing the timed goal gives more practice and another go', () => {
+  const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'timed');
+  c.hear(true); c.hear(true); clock.t += 60000; assert.equal(c.tick(), 'step');
+  assert.equal(c.p.best[1], 1); assert.equal(c.step.kind, 'rest'); assert.equal(c.step.report.passed, false);
+  play(c, clock, () => c.step.kind === 'timed'); assert.equal(c.step.tries, 1);
+});
+
+test('mixed practice never repeats a chord back to back', () => {
+  const { c } = make(); for (let i = 0; i < 50; i++) { const s = c.shuffle(['G'], ['Em', 'E', 'Am', 'A'], 10); s.forEach((id, k) => assert.notEqual(id, s[k - 1])); }
+});
+
+test('coming back later resumes the same step after a review of due chords', () => {
+  const { c, clock } = make(); c.start(); play(c, clock, () => c.p.level === 3 && c.step.kind === 'switch');
+  const saved = JSON.parse(JSON.stringify(c.p)), at = saved.at; clock.t += 3 * 864e5;
+  const d = new Coach(saved, { now: () => clock.t, random: rng(5) }); d.start({ tune: true });
+  assert.equal(d.step.kind, 'tune'); d.next(); assert.equal(d.step.kind, 'review'); assert.ok(d.step.seq.length);
+  play(d, clock, () => d.step.kind !== 'review'); assert.equal(d.step.mark, at); assert.equal(d.step.kind, 'switch');
+});
+
+test('practising one chord returns you to where you were', () => {
+  const { c, clock } = make(); c.start(); play(c, clock, () => c.step.kind === 'switch'); const at = c.p.at;
+  c.practise('G'); play(c, clock, () => c.step.kind === 'back'); c.next(); assert.equal(c.step.mark, at);
+});
+
+test('progress from two devices keeps the best of both', () => {
+  const a = { v: 1, level: 3, at: 2, done: [1, 2], best: { 1: 20 }, chords: { Em: { s: 2, due: 5, t: 10 } }, last: 50 };
+  const b = { v: 1, level: 2, at: 0, done: [1], best: { 1: 25 }, chords: { Em: { s: 1, due: 9, t: 20 }, Zz: { s: 1 } }, last: 40 };
+  const m = Coach.merge(a, b); assert.equal(m.level, 3); assert.equal(m.best[1], 25); assert.equal(m.chords.Em.s, 1); assert.ok(!m.chords.Zz);
+});
