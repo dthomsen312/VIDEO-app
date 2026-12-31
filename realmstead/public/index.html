@@ -2344,6 +2344,8 @@ const _eyeM=new THREE.Matrix4(), _sunP=new THREE.Vector3(), _vp=new THREE.Matrix
 function fxPass(m,to){ postQuad.material=m; renderer.setRenderTarget(to); renderer.render(postScene,postCam); }
 // (edits88) what the last picture was drawn with, so the drawing sizes can be timed drawing it again (qualMeasure)
 const RFA={dl:1,dusk:0};
+const DRW={i:0,t:0,a:[0,0,0,0]};
+function drwAt(k){ const D=DRW; if(D.i!==k) return; const n=performance.now(); D.a[k-1]=D.a[k-1]*0.95+(n-D.t)*0.05; D.t=n; D.i=k+1; }
 function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   if(window.__noDraw) return;
   pplLodTick(); hidSee(); seenLook(); farLook(); wallCull(); hidLook(); clkBegin();
@@ -2352,7 +2354,7 @@ function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   camera.updateMatrixWorld(); _vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); if(_prevCam.distanceTo(camera.position)>12) POST.reset=true; _prevCam.copy(camera.position);
   if(taa){ const j=dotAt(N); fxTAA.uniforms.jit.value.set(j[0]-0.5,j[1]-0.5); PM[8]+=(j[0]-0.5)*2/POST.W; PM[9]+=(j[1]-0.5)*2/POST.H; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
   PU.value.set(PM[0],PM[5],camera.near,camera.far);
-  renderer.setRenderTarget(POST.rt); SHC.in=HID.in=true; try{ renderer.render(scene,camera); } finally{ SHC.in=HID.in=false; hidEnd(); } if(CLK.f) clkTo('w'); POST.dc=renderer.info.render.calls; POST.tri=renderer.info.render.triangles;
+  renderer.setRenderTarget(POST.rt); SHC.in=HID.in=true; DRW.i=1; DRW.t=performance.now(); try{ renderer.render(scene,camera); } finally{ SHC.in=HID.in=false; hidEnd(); drwAt(4); DRW.i=0; } if(CLK.f) clkTo('w'); POST.dc=renderer.info.render.calls; POST.tri=renderer.info.render.triangles;
   let src=POST.rt;
   if(WATR.on){ fxCopy.uniforms.t.value=POST.rt.texture; fxPass(fxCopy,POST.w); const ac=renderer.autoClear; renderer.autoClear=false; const U=WATR.U; U.tS.value=POST.rt.texture; U.tD.value=POST.rt.depthTexture; U.res.value.set(POST.W,POST.H); U.VP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); U.ssr.value=QUAL.lvl>=2?0:1; renderer.setRenderTarget(POST.w); renderer.render(WATR.scene,camera); renderer.autoClear=ac; src=POST.w; }
   clkFi('b'); const ao=taa&&QUAL.lvl<3; SEE.shade.value=ao?0.33:1; if(ao){ fxAO.uniforms.tD.value=POST.rt.depthTexture; fxAO.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxAO.uniforms.full.value.set(POST.rt.width,POST.rt.height); fxAO.uniforms.fr.value=N%64; fxPass(fxAO,POST.ao0); fxAOB.uniforms.t.value=POST.ao0.texture; fxAOB.uniforms.tD.value=POST.rt.depthTexture; fxAOB.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxPass(fxAOB,POST.ao); }
@@ -4128,9 +4130,9 @@ function groundRun(pcx,pcz){
 let dJob=null;
 function streamChunks(px,pz,budget){
   const pcx=Math.floor(px/CHUNK), pcz=Math.floor(pz/CHUNK);
-  const want=[];
+  let want=CHW.want; if(!want||CHW.wx!==pcx||CHW.wz!==pcz){ want=CHW.want=[]; CHW.wx=pcx; CHW.wz=pcz;
   for(let dz=-LOAD_R;dz<=LOAD_R;dz++) for(let dx=-LOAD_R;dx<=LOAD_R;dx++){ const d2=dx*dx+dz*dz; if(d2>LOAD_R*LOAD_R+2) continue; want.push([d2,pcx+dx,pcz+dz]); }
-  want.sort((a,b)=>a[0]-b[0]);
+  want.sort((a,b)=>a[0]-b[0]); }
   let built=0;
   for(const w of want){
     let c=chunks.get(ck(w[1],w[2])); if(!c||!c.objs){ c=budget<=1&&w[0]>2?objReady(w[1],w[2],jobMs(1.5,0.3)):chunkAt(w[1],w[2]); if(!c) break; }   // (edits84)
@@ -4547,11 +4549,12 @@ const RANKS=[{name:'Citizen',at:0},{name:'Soldier',at:60},{name:'Knight',at:220}
 let factions=[], facById={}, rel={}, structs=[], towers=[], mobs=[], vents=[], duel=null, structSeq=0, mobSeq=0, structVer=0;
 // (edits81) the buildings' places and reach side by side, so pushOut's look over them reads plain numbers (read from the
 // buildings, objects of many shapes, each was boxed): made again each tick of the clock and when a building comes or goes
-const SPOS={x:new Float64Array(256),z:new Float64Array(256),r:new Float64Array(256),n:-1,list:null,t:NaN,v:-1};
+const SPOS={x:new Float64Array(256),z:new Float64Array(256),r:new Float64Array(256),c:new Float64Array(256),f:new Float64Array(256),k:0,n:-1,list:null,t:NaN,v:-1};
 function structPos(){ const S=SPOS, L=structs;
   if(S.list===L&&S.n===L.length&&S.v===structVer&&S.t===time) return S;
-  const n=L.length; if(n>S.x.length){ const c=Math.max(n,S.x.length*2); S.x=new Float64Array(c); S.z=new Float64Array(c); S.r=new Float64Array(c); }
-  for(let i=0;i<n;i++){ const s=L[i]; S.x[i]=s.x; S.z[i]=s.z; S.r[i]=s.big||(s.cols?120:400); }
+  const n=L.length; if(n>S.x.length){ const c=Math.max(n,S.x.length*2); S.x=new Float64Array(c); S.z=new Float64Array(c); S.r=new Float64Array(c); S.c=new Float64Array(c); S.f=new Float64Array(c); }
+  const all=S.list!==L||S.n!==n||S.v!==structVer||((S.k=(S.k+1)&15)===0);
+  for(let i=0;i<n;i++){ const s=L[i], r=s.big||(s.cols?120:400); S.x[i]=s.x; S.z[i]=s.z; if(all||S.r[i]!==r){ const b=BSIZE[s.type]; S.r[i]=r; S.c[i]=s.cols?s.big?Math.sqrt(s.big)+10:16:-1; S.f[i]=b?Math.hypot(b[0],b[1])/2+(s.mini||s.bare?2:0):-1e9; } }
   S.n=n; S.list=L; S.v=structVer; S.t=time; return S; }
 // (edits81) people's 2 m squares for pushing apart, kept from frame to frame: a list for each square's hash (head, tail,
 // next), each in the order of mobs; a square's people are the ones of its hash's list standing in it (ci, cj)
@@ -5177,7 +5180,7 @@ const CAMV={fp:false,always:false};
 try{ CAMV.always=localStorage.getItem('realmstead.fp')==='always'; }catch(e){}
 function structFootAt(x,z,pad){
   pad=pad||0;
-  for(const s of structs){ const b=BSIZE[s.type]; if(!b) continue; const dx=x-s.x, dz=z-s.z, R=Math.hypot(b[0],b[1])/2+pad+(s.mini||s.bare?2:0); if(dx*dx+dz*dz>R*R) continue; if(s.bare) for(const q of s.bare) if(insideBox(x,z,q[0],q[1],q[4],q[2]+pad,q[3]+pad)) return s; if(s.type==='pasture'&&penFoot(s,x,z,pad)) return s; const r=s.ry||0, lx=dx*Math.cos(r)-dz*Math.sin(r), lz=dx*Math.sin(r)+dz*Math.cos(r); if(s.mini&&s.ramps) for(const q of s.ramps){ const u=x-q.x, v=z-q.z, c=Math.cos(q.rot), n=Math.sin(q.rot); if(Math.abs(u*c-v*n)<q.hx+0.45+pad&&Math.abs(u*n+v*c)<q.hz+0.3+pad) return s; } if(s.type==='pasture'||(s.type==='farm'&&!farmBare(lx,lz))) continue; if(Math.abs(lx)<b[0]/2+pad&&Math.abs(lz)<b[1]/2+pad) return s; }
+  const S=structPos(), X=S.x, Z=S.z, F=S.f; for(let i=0,n=S.n;i<n;i++){ const dx=x-X[i], dz=z-Z[i], R=F[i]+pad; if(R<0||dx*dx+dz*dz>R*R) continue; const s=structs[i], b=BSIZE[s.type]; if(s.bare) for(const q of s.bare) if(insideBox(x,z,q[0],q[1],q[4],q[2]+pad,q[3]+pad)) return s; if(s.type==='pasture'&&penFoot(s,x,z,pad)) return s; const r=s.ry||0, lx=dx*Math.cos(r)-dz*Math.sin(r), lz=dx*Math.sin(r)+dz*Math.cos(r); if(s.mini&&s.ramps) for(const q of s.ramps){ const u=x-q.x, v=z-q.z, c=Math.cos(q.rot), n=Math.sin(q.rot); if(Math.abs(u*c-v*n)<q.hx+0.45+pad&&Math.abs(u*n+v*c)<q.hz+0.3+pad) return s; } if(s.type==='pasture'||(s.type==='farm'&&!farmBare(lx,lz))) continue; if(Math.abs(lx)<b[0]/2+pad&&Math.abs(lz)<b[1]/2+pad) return s; }
   return null;
 }
 function BB(){ return {P:[],R:[],cols:[],
@@ -7709,7 +7712,8 @@ function cityRoadMul(x,z){
   return 25;
 }
 let COLV27=0;
-function cellPush27(e,L){ const n=L.length; let q=L.q; if(L.qv!==COLV27){ if(!q||q.length!==n*3) q=L.q=new Float64Array(n*3); for(let i=0;i<n;i++){ const w=L[i], b=w.br||3; q[i*3]=w.x; q[i*3+1]=w.z; q[i*3+2]=b*b; } L.qv=COLV27; }
+function colsQuick(L){ const n=L.length; let q=L.q; if(!q||q.length!==n*3) q=L.q=new Float64Array(n*3); for(let i=0;i<n;i++){ const w=L[i], b=w.br||3; q[i*3]=w.x; q[i*3+1]=w.z; q[i*3+2]=b*b; } L.qv=COLV27; return q; }
+function cellPush27(e,L){ const n=L.length, q=L.qv===COLV27?L.q:colsQuick(L);
   let x=e.x, z=e.z; for(let i=0;i<n;i++){ const dx=x-q[i*3], dz=z-q[i*3+1]; if(dx*dx+dz*dz>q[i*3+2]) continue; collideW(e,L[i]); x=e.x; z=e.z; } }
 function addCol(c,w){
   COLV27++;
@@ -15167,7 +15171,7 @@ function ordSort(a,b){ if(a.groupOrder!==b.groupOrder) return a.groupOrder-b.gro
   const p=a.object, q=b.object; if(p.zf!==ORD.n) ordOf(p,a); if(q.zf!==ORD.n) ordOf(q,b);
   return p.zr-q.zr||a.material.id-b.material.id||p.zn-q.zn||a.id-b.id; }
 renderer.setOpaqueSort(ordSort);
-scene.onBeforeRender=function(r,s,c){ ORD.n++; ORD.at.setFromMatrixPosition(c.matrixWorld); if(GEAR.on&&c===camera) try{ gearBefore(); }catch(e){ GEAR.on=false; gearAfter(); console.error(e); } };   // (should it ever fail, the gear is drawn as before)
+scene.onBeforeRender=function(r,s,c){ drwAt(1); ORD.n++; ORD.at.setFromMatrixPosition(c.matrixWorld); if(GEAR.on&&c===camera) try{ gearBefore(); }catch(e){ GEAR.on=false; gearAfter(); console.error(e); } };   // (should it ever fail, the gear is drawn as before)
 { const RR=renderer.render; renderer.render=function(scn,cam){ try{ return RR.call(this,scn,cam); } finally{ if(GEAR.hid.length||GEAR.live.length) gearAfter(); } }; }
 function makeModelRig(key,o){ o=o||{}; if(!pplInit()) return null; const B=PEOPLE.bodies[key]; if(!B) return null;
   const bones=B.names.map((n,i)=>{ const b=new THREE.Bone(), r=B.rest[i]; b.name=n; b.position.set(r[0],r[1],r[2]); b.quaternion.set(r[3],r[4],r[5],r[6]); b.scale.set(r[7],r[8],r[9]); return b; });
@@ -15322,7 +15326,7 @@ function pplWear(F,m){ const L=m.rig.pl||pplAdopt(m), B=F.model.B, coat=F.key===
   F.mesh.material.forEach((x,i)=>{ const k=B.groups[i].k, t=L.alt&&B.alt[i]?B.alt[i]:B.texs[i]; if(t&&x.map!==t) x.map=t;
     if(coat.test(k)) x.color.copy(L.coat); else if(/Hair/.test(k)){ x.color.copy(L.hairT); x.visible=!L.helm&&!L.hood; } else if(/Regular_|Superhero_/.test(k)) x.color.copy(L.skinT); });
   F.mesh.scale.setScalar(L.sc); F.sc0=L.sc; wearOn(F,m,L); }
-function pplLend(F,m){ F.m=m; m.ppl=F; m.rig.mesh.visible=false; F.g.visible=true; const M=F.model; M.lx=undefined; M.spd=0; crowdGive(M,m); m.nearK=0.5;   // (faded or not, worked out again this frame)
+function pplLend(F,m){ F.m=m; m.ppl=F; m.rig.mesh.visible=false; F.g.visible=true; F.vo=false; const M=F.model; M.lx=undefined; M.spd=0; crowdGive(M,m); m.nearK=0.5;   // (faded or not, worked out again this frame)
   F.mesh.visible=true; for(const x of F.mesh.material){ x.transparent=false; x.opacity=1; x.depthWrite=true; }
   if(m.toolMesh){ F.handR.add(m.toolMesh); }
   // the person's own look (pplWear), and what they carry: a soldier's arms, the ruler's crown, the townsfolk's tools,
@@ -15600,7 +15604,7 @@ function shcFrame(SM,draw,l,s,c){ const S=SHC, sh=sun.shadow, C=sh.camera, W=sh.
   else { if(!S.next) S.next=shcBegin(want); shcPart(S.next); if(S.next.k>=S.N) shcTurn(); }
   const q=S.ready, off=S.off, clear=renderer.clear; shcHold(q); shcCopy(q.map,sh.map); const now=performance.now(); for(const m of q.L) if(m.castShadow&&shcStill(m,now)){ m.castShadow=false; off.push(m); } renderer.clear=shcNoClear; SM.needsUpdate=true;
   try{ draw.call(SM,l,s,c); } finally{ renderer.clear=clear; for(const m of off) m.castShadow=true; off.length=0; sun.position.copy(want.p); sun.target.position.copy(want.t); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); renderer.setRenderTarget(was); } }
-{ const SM=renderer.shadowMap, R5=SM.render; SM.render=function(l,s,c){ const ly=c.layers.mask; c.layers.enable(SHADOW_ONLY); try{ return R6.call(this,l,s,c); } finally{ c.layers.mask=ly; } }; function R6(l,s,c){
+{ const SM=renderer.shadowMap, R5=SM.render; SM.render=function(l,s,c){ drwAt(2); const ly=c.layers.mask; c.layers.enable(SHADOW_ONLY); try{ return R6.call(this,l,s,c); } finally{ c.layers.mask=ly; drwAt(3); } }; function R6(l,s,c){
     if(!SM.enabled||!SM.needsUpdate&&!SM.autoUpdate||!l.length) return R5.call(this,l,s,c);
     if(SHC.on&&SHC.in&&s===scene&&c===camera&&l.length===1&&l[0]===sun&&renderer.capabilities.isWebGL2) return shcFrame(this,R5,l,s,c);
     // (any other picture, a bench's or a check's: all at once, the houses whole)
@@ -19090,7 +19094,7 @@ function soldierAI(m,dt){
     if(player.alive&&!m.swayed&&hostileToPlayer(m.fac,m)){ const d2=(player.x-m.x)**2+(player.z-m.z)**2; if(d2<bd&&Math.abs(player.y-m.y)<(m.archer?48:12)){bd=d2;m.enemy=player;} }
     for(const a of net.avatars){ if(!a.alive||m.swayed||!hostileTo(a,m.fac,m)) continue; const d2=(a.x-m.x)**2+(a.z-m.z)**2; if(d2<bd){bd=d2;m.enemy=a;} }
     for(const o of mobs){
-      if(o===m||o.dead) continue;
+      if(o===m||o.dead) continue; const fx=o.x-m.x, fz=o.z-m.z; if(fx*fx+fz*fz>=bd) continue;
       const foe=!(o.vth&&vaultHid(o,m))&&!m.duelist&&!o.duelist&&!o.jailed&&!o.captive&&!o.yielded&&((o.fac&&o.fac!==m.fac&&atWar(m.fac,o.fac)&&(o.kind==='villager'?(o.armed===true||o.exposed===true&&!m.troop&&!m.myTroop&&!humanRealm(facById[m.fac])&&!lossCool(o.fac)):o.kind!=='citizen'))||beast(o))||(o.kind==='dragon'&&o.wild&&Math.abs(o.x-m.x)<sight&&Math.abs(o.z-m.z)<sight);
       if(foe){ const d2=(o.x-m.x)**2+(o.z-m.z)**2; if(d2<bd){bd=d2;m.enemy=o;} }
     }
@@ -25485,12 +25489,12 @@ function wagPose(m,dt){ const R=m.rig, w=R.wag||wagNew(m), c=w.cart, D=c?WAGN.ca
   let F=w.F, Q=w.R; if(!F||Math.hypot(hx-F[0],hz-F[1])>D+3||Math.hypot(hx-F[0],hz-F[1])<0.3){ F=w.F=[hx-Math.sin(m.face)*D,hz-Math.cos(m.face)*D]; Q=w.R=c?F:[F[0]-Math.sin(m.face)*2*WAGN.ax,F[1]-Math.cos(m.face)*2*WAGN.ax]; }
   { const x=F[0], z=F[1], l=Math.hypot(x-hx,z-hz); F[0]=hx+(x-hx)/l*D; F[1]=hz+(z-hz)/l*D; const ux=(hx-F[0])/D, uz=(hz-F[1])/D; w.turn[c?1:0]+=((F[0]-x)*ux+(F[1]-z)*uz)/(c?WAGN.cart.r:WAGN.rf); if(!c){ const X=Q[0], Z=Q[1], L=Math.hypot(X-F[0],Z-F[1])||1, B=2*WAGN.ax; Q[0]=F[0]+(X-F[0])/L*B; Q[1]=F[1]+(Z-F[1])/L*B; w.turn[1]+=((Q[0]-X)*(F[0]-Q[0])+(Q[1]-Z)*(F[1]-Q[1]))/B/WAGN.rr; } }
   if(!w.on){ if(see) wagMake(w); } else if(d<150) wagFill(w);
-  const on=w.on&&see; w.g.visible=on; if(w.fg) w.fg.visible=on;
+  const far=Math.hypot(hx-Q[0],hz-Q[1])/2+2.8, out=VCUL.on&&!!player&&player.riding!==m&&vculBall((hx+Q[0])/2,m.y+1.2,(hz+Q[1])/2,far,d<130?4+far:0), on=w.on&&see&&!out; w.shown=w.on&&see; w.g.visible=on; if(w.fg) w.fg.visible=on; if(out) VCUL.n++;
   if(on){ const af=Math.atan2(hx-F[0],hz-F[1]), pair=(p,y)=>{ const cx=Math.cos(y)*tr, sz=Math.sin(y)*tr; if(d>170){ const h=wagLow(p[0],p[1]); return [h,0]; } const l=wagLow(p[0]+cx,p[1]-sz), r=wagLow(p[0]-cx,p[1]+sz); return [(l+r)/2,Math.asin(clamp((l-r)/(2*tr),-0.5,0.5))]; }, f=pair(F,af), hh=wagLow(hx,hz), pf=-Math.asin(clamp((hh-f[0])/D,-0.6,0.6));
     if(c){ w.g.position.set(F[0],f[0],F[1]); w.g.rotation.set(pf,af,f[1]); } else { const ab=Math.atan2(F[0]-Q[0],F[1]-Q[1]), r=pair(Q,ab); w.g.position.set((F[0]+Q[0])/2,(f[0]+r[0])/2,(F[1]+Q[1])/2); w.g.rotation.set(-Math.asin(clamp((f[0]-r[0])/(2*WAGN.ax),-0.6,0.6)),ab,r[1]); w.fg.position.set(F[0],f[0],F[1]); w.fg.rotation.set(pf,af,f[1]); w.wf.rotation.x=w.turn[0]; }
     w.wr.rotation.x=w.turn[1]; wagLook(w,d,!!m.moving); }
   // the team: two abreast, a pair of one coat; before a cart one
-  const n=c?1:2, y0=m.y; for(let i=0;i<n;i++){ let h=w.H[i]; if(!h){ if(i&&(!see||!appearOk())) continue; const t=performance.now(), r=i?makeAnimal('horse',m.coat):R; r.cart=r.hns=true; h=w.H[i]={R:r,m:{kind:'horse',id:(m.id||0)*2+i,coat:m.coat,hn:wagHn(m,i),hurt:0,swing:0,stuck:0,roll:0}}; if(i) appearMade(t); } const r=h.R, q=h.m, s=n<2?0:i?-WAGN.T:WAGN.T; q.x=hx+Math.cos(a)*s; q.z=hz-Math.sin(a)*s; q.face=q.faceS=a; q.y=see?wagLow(q.x,q.z):y0; q.moving=!!m.moving; q.walk=(m.walk||0)+i*0.31; r.g.visible=see; r.g.position.set(q.x,q.y,q.z); r.g.rotation.y=a; if(!see) continue; r.mov=q.moving; if(!beastStep(r,q,dt)) animAnimal(r,q,dt); horseDress(r,q); }
+  const n=c?1:2, y0=m.y; for(let i=0;i<n;i++){ let h=w.H[i]; if(!h){ if(i&&(!see||!appearOk())) continue; const t=performance.now(), r=i?makeAnimal('horse',m.coat):R; r.cart=r.hns=true; h=w.H[i]={R:r,m:{kind:'horse',id:(m.id||0)*2+i,coat:m.coat,hn:wagHn(m,i),hurt:0,swing:0,stuck:0,roll:0}}; if(i) appearMade(t); } const r=h.R, q=h.m, s=n<2?0:i?-WAGN.T:WAGN.T; q.x=hx+Math.cos(a)*s; q.z=hz-Math.sin(a)*s; q.face=q.faceS=a; q.y=see?wagLow(q.x,q.z):y0; q.moving=!!m.moving; q.walk=(m.walk||0)+i*0.31; r.g.visible=see&&!out; r.g.position.set(q.x,q.y,q.z); r.g.rotation.y=a; if(!see) continue; if(out){ const B=r.beast; if(B){ B.lx=q.x; B.lz=q.z; if(player&&Math.hypot(q.x-player.x,q.z-player.z)>BFAR) beastDrop(r); } continue; } r.mov=q.moving; if(!beastStep(r,q,dt)) animAnimal(r,q,dt); horseDress(r,q); }
   if(m.pup) wagPup(m,dt); if(m.drv&&m.drv.seat===m) wagSeat(m.drv,m); }
 function wagLook(w,d,mov){ const far=d>130, rein=!far&&!!(w.m.drv&&w.m.drv.seat===w.m&&w.m.drv.pose==='sit'); w.reins.visible=rein; for(const q of w.load) q.visible=!far&&!w.left; if(w.mov!==mov){ w.mov=mov; for(const q of w.parts) q.material=mov?vcMov:vcMat; for(const q of w.load) q.material=q.isInstancedMesh?mov?furnMov():FURN.mat:q.fk?wagRareMat(q.fk,mov):mov?vcMov:vcMat; } }
 // a friend's page: who sits up there is told only as somebody sitting so high; the one nearest the bench is its driver
@@ -25498,13 +25502,13 @@ function wagPup(m,dt){ const d=m.drv; if(d){ if(d.dead||!d.fsat){ d.seat=null; m
 // ---- their lanterns by night ---- each throws its light on the road and on who walks beside it (the six nearest you: the lamps' own lights, free while you are out of doors); its flame
 // and its glow are seen as far as the wagon is (edits194)
 const WLSP=(()=>{ const N=48, g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',LSPR.g.attributes.position); g.setIndex(LSPR.g.index); const a=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4), b=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA',a); g.setAttribute('iB',b); g.instanceCount=0; const M=new THREE.Mesh(g,LSPR.m); M.frustumCulled=false; M.renderOrder=4; M.visible=false; scene.add(M); return {N,g,a,b,M,v:new THREE.Vector3(),L:[]}; })();
-function wagLamps(){ const S=WLSP, U=LMP.U, P=camera.position, e=U.e.value, L=S.L; L.length=0; let n=0; if(running&&renderer.capabilities.isWebGL2&&e<0.24) for(const w of WAG.list){ if(!w.on||w.left||!w.g.visible) continue; const l=WLAN[wgLan(w.m.size,w.bare)], v=S.v.set(l[0],l[1]-FSZ.lantern[1]*WLSZ*0.58,l[2]).applyEuler(w.g.rotation).add(w.g.position), d=v.distanceTo(P), sd=gFr((w.m.id||0)*0.618034), on=lampOn(sd,e); if(on<=0) continue;
+function wagLamps(){ const S=WLSP, U=LMP.U, P=camera.position, e=U.e.value, L=S.L; L.length=0; let n=0; if(running&&renderer.capabilities.isWebGL2&&e<0.24) for(const w of WAG.list){ if(!w.on||w.left||!w.shown) continue; const l=WLAN[wgLan(w.m.size,w.bare)], v=S.v.set(l[0],l[1]-FSZ.lantern[1]*WLSZ*0.58,l[2]).applyEuler(w.g.rotation).add(w.g.position), d=v.distanceTo(P), sd=gFr((w.m.id||0)*0.618034), on=lampOn(sd,e); if(on<=0) continue;
     const put=(y,s,k)=>{ if(n<S.N){ S.a.setXYZW(n,v.x,y,v.z,s); S.b.setXYZW(n++,k,sd,1,1); } }; if(d<60) put(v.y,0.085,1); put(v.y+0.03,1.1,0); if(d<90) L.push([d,v.x,v.y,v.z,3.2*on*(1-smooth(60,90,d))]); }
   if(running&&renderer.capabilities.isWebGL2&&e<0.24) n=handLamps(S,L,P,e,n);   // (edits202)
   S.g.instanceCount=n; S.M.visible=n>0; if(n){ imSend(S.a,n); imSend(S.b,n); }
   if(L.length&&U.n.value.x===0){ L.sort((a,b)=>a[0]-b[0]); for(let i=0;i<6;i++){ const q=L[i], o=U.own.value[i]; if(q) o.set(q[1],q[2],q[3],q[4]); else o.set(0,0,0,0); } U.n.value.x=-1; } }
 // after everyone is placed: wagons whose people are gone go too; a robbed one stands a while, till nobody is by
-function wagsTick(dt){ const L=WAG.near; L.length=0; for(const m of WAG.mobs) if(m.dead) WAG.mobs.delete(m); for(const w of WAG.list){ const m=w.m; if(m.dead||!mobs.includes(m)){ if(!w.left){ if(m.killed&&w.on&&running){ w.left=true; w.t=0; m.moving=false; wagLook(w,0,false); const h=w.H[1]; if(h) scene.remove(h.R.g); } else { wagDrop(w); continue; } } else { w.t+=dt; const h=nearestHuman(w.g.position.x,w.g.position.z).d; if(h>160||w.t>110&&h>70){ wagDrop(w); continue; } } }
+function wagsTick(dt){ const L=WAG.near; L.length=0; for(const m of WAG.mobs) if(m.dead) WAG.mobs.delete(m); for(const w of WAG.list){ const m=w.m; if(m.dead||!mobs.includes(m)){ if(!w.left){ if(m.killed&&w.on&&running){ w.left=true; w.t=0; w.g.visible=true; if(w.fg) w.fg.visible=true; m.moving=false; wagLook(w,0,false); const h=w.H[1]; if(h) scene.remove(h.R.g); } else { wagDrop(w); continue; } } else { w.t+=dt; const h=nearestHuman(w.g.position.x,w.g.position.z).d; if(h>160||w.t>110&&h>70){ wagDrop(w); continue; } } }
     const p=w.g.position; if(w.on&&player&&Math.abs(p.x-player.x)+Math.abs(p.z-player.z)<120) L.push(w); } wagLamps(); }
 function wagDrop(w){ WAG.list.delete(w); scene.remove(w.g); if(w.fg) scene.remove(w.fg); for(const q of w.load) q.isInstancedMesh?q.dispose():q.geometry.dispose(); const h=w.H[1]; if(h) scene.remove(h.R.g); if(w.m.drv&&w.m.drv.seat===w.m&&w.m.dead) w.m.drv.seat=null; w.m.rig.wag=null; }
 function wagsClear(){ for(const w of [...WAG.list]) wagDrop(w); WAG.mobs.clear(); WAG.near.length=0; WAG.q=[]; WAG.out=0; WAG.trips=null; WAG.key=''; WAG.pairs=[]; WAG.gen=null; WAG.next=null; }
@@ -28655,13 +28659,15 @@ function sunHidden(x,y,z){
   const d=sunDirV; for(let s=0.7;s<10;s+=0.6){ const px=x+d.x*s, py=y+0.9+d.y*s, pz=z+d.z*s; if(camHit(px,py,pz)||camWall(px,py,pz)) return true; if(py-y>12) break; }
   return false;
 }
+const SUNQ=[];   // (edits212) who waits to be asked whether they stand in the sun
 function blobTick(){
   const n=[0,0]; if(!player){ BLOBS[0].count=BLOBS[1].count=0; return; }
   const now=performance.now(), put=(x,y,z,r,k)=>{ if(n[k]<BLOB_MAX){ _blobM.makeScale(r,1,r*0.82).setPosition(x,y+0.05,z); BLOBS[k].setMatrixAt(n[k]++,_blobM); } };
-  const shade=o=>{ if(!(o._shT>now)){ o._shT=now+260+Math.random()*240; o._sh=sunHidden(o.x,o.y,o.z); } return o._sh?0:1; };
+  const shade=o=>{ if(!(o._shT>now)&&!o._shQ){ o._shQ=1; if(o===player||o._shT===undefined) SUNQ.unshift(o); else SUNQ.push(o); } return o._sh?0:1; };
   if(player.alive&&!player.riding&&!player.swimming&&!player.gliding&&player.grounded!==false) put(player.x,player.y,player.z,FPK>0.6?1.1:1.55,FPK>0.6?1:player.indoors?0:shade(player));
   for(const m of mobs){ if(m.dead||m.hidden||!m.rig||!m.rig.g||(!m.rig.g.visible&&!m.rig.far)||m.pose||m.kind==='fish'||m.kind==='bird'||m.kind==='dragon'||m.y===undefined) continue;
     if(Math.abs(m.x-player.x)+Math.abs(m.z-player.z)>45) continue; put(m.x,m.y,m.z,(m.r||0.4)*3.6,shade(m)); }
+  for(let k=0;SUNQ.length&&k<(SUNQ[0]._shT===undefined?12:4);){ const o=SUNQ.shift(); o._shQ=0; if(o.dead||Math.abs(o.x-player.x)+Math.abs(o.z-player.z)>60) continue; k++; o._shT=now+260+Math.random()*240; o._sh=sunHidden(o.x,o.y,o.z); }
   for(let k=0;k<2;k++){ BLOBS[k].count=n[k]; imSend(BLOBS[k].instanceMatrix,n[k]); }
   propBlobs(); homeBlobs(); lampPools();
 }
@@ -28724,9 +28730,14 @@ function vculFrame(){ const L=VCUL.L.subVectors(sun.target.position,sun.position
 // can neither the figure (a ball of R about a point a metre over its feet: a spear held upright, a sleeper lying and the
 // picture's shift of under a pixel all inside it) nor its shadow (that ball swept down the sun's rays to FLOOR under its feet,
 // when it casts one) reach the view? (all of the sweep outside one of the view's planes by more than R)
-function vculOut(R){ const p=R.g.position, x=p.x, y=p.y+1, z=p.z, r=VCUL.R, P=frustum.planes, L=VCUL.L, T=R.sh!==false?Math.min(400,(1+r+VCUL.FLOOR)/VCUL.dn):0;
+function vculOut(R){ const p=R.g.position; return vculBall(p.x,p.y+1,p.z,VCUL.R,R.sh!==false?1+VCUL.R+VCUL.FLOOR:0); }
+// (edits212) the same for one near you, whose shadow is followed 2.5 m under its feet where the ground it falls on is no lower
+function vculGone(R,r){ const p=R.g.position, L=VCUL.L, k=3.5/VCUL.dn; r=r||VCUL.R; return vculBall(p.x,p.y+1,p.z,r,R.sh===false?0:1+r+(groundAt(p.x+L.x*k,p.z+L.z*k)<p.y-2?VCUL.FLOOR:2.5)); }
+function vculBall(x,y,z,r,fall){ const P=frustum.planes, L=VCUL.L, T=Math.min(400,fall/VCUL.dn);
   for(let i=0;i<6;i++){ const q=P[i], n=q.normal, a=n.x*x+n.y*y+n.z*z+q.constant; if(a<-r&&a+T*(n.x*L.x+n.y*L.y+n.z*L.z)<-r) return true; }
   return false; }
+// (an animal nobody sees: its lent shape rests where it is, so it does not think it leapt here when it is seen again; far off it is given back)
+function vculBeast(R,m){ const o=VCUL.on&&!!player&&!m.ridden&&vculGone(R); if(o!==!!R.vo){ R.vo=o; R.g.visible=!o; } if(!o) return false; const B=R.beast; if(B){ B.lx=m.x; B.lz=m.z; if(Math.hypot(m.x-player.x,m.z-player.z)>BFAR) beastDrop(R); } return true; }
 const shSphere=new THREE.Sphere();
 function rigShadows(){
   if(!player) return;
@@ -28898,7 +28909,7 @@ function update(dt){
     let mdt=dt;
     if(m.kind!=='dragon'&&!m.ridden&&m.enemy!==player){
       let near=1e9; for(const h of hs){ const d=Math.abs(h.x-m.x)+Math.abs(h.z-m.z); if(d<near) near=d; }
-      const lodM=near>110?3:near>45&&m.kind==='citizen'?1:0; if(lodM){ if(m.lodS===undefined) m.lodS=(Math.random()*4)|0; m.lodT=(m.lodT||0)+dt; if((m.lodS&lodM)!==(lodF&lodM)) continue; mdt=Math.min(0.25,m.lodT); m.lodT=0; }
+      const lodM=near>110?3:near>45&&m.kind==='citizen'||near>24&&m.rig&&(m.rig.vc===1||m.rig.vo)?1:0; if(lodM){ if(m.lodS===undefined) m.lodS=(Math.random()*4)|0; m.lodT=(m.lodT||0)+dt; if((m.lodS&lodM)!==(lodF&lodM)) continue; mdt=Math.min(0.25,m.lodT); m.lodT=0; }
       else m.lodT=0;
     }
     m.hurt-=mdt; m.swing=Math.max(0,(m.swing||0)-mdt/0.32);
@@ -29031,15 +29042,15 @@ function cutRings(list){
 }
 // (skip, v127: a town home whose own walls and furniture do not count: the one you are standing in)
 function camWall(x,y,z,skip){
-  const inBox=w=>{ if(w.rd){ const d=Math.hypot(x-w.x,z-w.z); return d<w.rd.r+0.15&&(w.rd.full||d>w.rd.ri-0.15); } if(w.post) return (x-w.x)**2+(z-w.z)**2<((w.pr||0.55)+0.15)**2; const dx=x-w.x, dz=z-w.z, c=Math.cos(w.rot||0), s=Math.sin(w.rot||0), lx=dx*c-dz*s, lz=dx*s+dz*c; return Math.abs(lx)<(w.hx||1.25)+0.15&&Math.abs(lz)<(w.hz||0.42)+0.15; };
-  const tall=w=>{ const g=groundAt(x,z); if(w.lo!==undefined&&y<w.lo) return false; return y<(w.hi!==undefined?w.hi:g+(w.wall?12:6.5)); };
-  if(CITIES.length){ const L=cityColsAt(x,z); if(L) for(const w of L) if(!w.gate&&!w.animal&&!w.chain&&(!skip||w.own!==skip)&&inBox(w)&&tall(w)) return true; }
-  if(innGrid.size){ const L=innGrid.get((Math.floor(x/WG)+5000)*10007+(Math.floor(z/WG)+5000)); if(L) for(const w of L) if((!skip||w.own!==skip)&&inBox(w)&&tall(w)) return true; }   // (edits172)
-  for(const s of structs){ if(!s.cols||Math.abs(s.x-x)+Math.abs(s.z-z)>(s.big?Math.sqrt(s.big)+10:16)) continue;
+  if(CITIES.length){ const L=cityColsAt(x,z); if(L){ const q=L.qv===COLV27?L.q:colsQuick(L); for(let i=0,k=0,n=L.length;i<n;i++,k+=3){ const dx=x-q[k], dz=z-q[k+1]; if(dx*dx+dz*dz>q[k+2]) continue; const w=L[i]; if(!w.gate&&!w.animal&&!w.chain&&(!skip||w.own!==skip)&&camIn(w,x,z)&&camTall(w,x,y,z)) return true; } } }
+  if(innGrid.size){ const L=innGrid.get((Math.floor(x/WG)+5000)*10007+(Math.floor(z/WG)+5000)); if(L) for(const w of L) if((!skip||w.own!==skip)&&camIn(w,x,z)&&camTall(w,x,y,z)) return true; }   // (edits172)
+  const S=structPos(), X=S.x, Z=S.z, C=S.c; for(let i=0,n=S.n;i<n;i++){ if(Math.abs(X[i]-x)+Math.abs(Z[i]-z)>C[i]) continue; const s=structs[i];
     const L=s.cols.length>24?(structGrid(s).get((Math.floor(x/WG)+5000)*10007+(Math.floor(z/WG)+5000))||{c:[]}).c:s.cols;
-    for(const w of L) if(inBox(w)&&tall(w)) return true; }
+    for(const w of L) if(camIn(w,x,z)&&camTall(w,x,y,z)) return true; }
   return false;
 }
+function camTall(w,x,y,z){ if(w.lo!==undefined&&y<w.lo) return false; return y<(w.hi!==undefined?w.hi:groundAt(x,z)+(w.wall?12:6.5)); }
+function camIn(w,x,z){ if(w.rd){ const d=Math.hypot(x-w.x,z-w.z); return d<w.rd.r+0.15&&(w.rd.full||d>w.rd.ri-0.15); } if(w.post) return (x-w.x)**2+(z-w.z)**2<((w.pr||0.55)+0.15)**2; const dx=x-w.x, dz=z-w.z, c=Math.cos(w.rot||0), s=Math.sin(w.rot||0), lx=dx*c-dz*s, lz=dx*s+dz*c; return Math.abs(lx)<(w.hx||1.25)+0.15&&Math.abs(lz)<(w.hz||0.42)+0.15; }
 // how long each part of a frame takes (a running average, in ms): the bots' perf test reports the costliest
 // (v127) how much direct sun there is (0 to 1), how much daylight, and how far the light has settled to "indoors" (in a town home the sky's fill is a tenth stronger, as eyes and a room's pale walls make it)
 let SUNLIT=0, DAYK=1, INDOOR_K=0;
@@ -29048,7 +29059,7 @@ let FPK=0; const _fpT=new THREE.Vector3();   // (v163) how far the camera has go
 let camD=0, lookSeen=false, lookT=0, INPITCH=0;   // (v117) the camera boom's eased length; whether the look hint has done its job
 // (edits87) the aim 12 ms of a frame (it was 14), so what varies has room before a 60 Hz screen's 16.7
 const JOB={t0:0,te:0,end:0,after:6,tgt:12,floor:2,stop:0};   // (edits69) a frame's start, when its jobs ended, their end time, the average time after them, its aim
-function jobMs(nom,min){ if(!running||window.__noDraw) return nom; const now=performance.now(); if(!JOB.end) JOB.end=Math.max(JOB.t0+JOB.tgt-JOB.after,now+JOB.floor);
+function jobMs(nom,min){ if(!running||window.__noDraw) return nom; const now=performance.now(); if(!JOB.end) JOB.end=Math.max(JOB.t0+JOB.tgt-JOB.after,now+clamp(14.5-JOB.after-(now-JOB.t0),0.7,JOB.floor));
   const left=JOB.end-now; return left>=nom?nom:left>min?left:min; }
 const FRAME_MS={}; let rt0=0; const rtMark=k=>{ const n=performance.now(); if(k) FRAME_MS[k]=(FRAME_MS[k]||0)*0.9+(n-rt0)*0.1; rt0=n; };
 function render(dt){ rtMark(); introTick(dt);
@@ -29268,10 +29279,11 @@ function render(dt){ rtMark(); introTick(dt);
       if(R.vc===3) crowdAdd(m,dt); else if(R.later&&R.g.visible&&!m.ppl&&(!cwOn||RIGW.n++<2)) rigWhole(R);
       if(R.g.visible||R.model) animRig(R,m.walk*0.55,m.moving,m.swing,cl,dt,false,(m.speedNow||0)>4); else rigEase(R,m.moving,dt,(m.speedNow||0)>4);
       rigFlash(R,m.hurt>0);
-      if(m.ppl) pplFollow(m,dt);
+      if(m.ppl){ const F=m.ppl, o=VCUL.on&&!!player&&vculGone(R); if(o!==!!F.vo){ F.vo=o; F.g.visible=!o; } if(o){ F.model.lx=m.x; F.model.lz=m.z; VCUL.n++; } else pplFollow(m,dt); }
       pplNear(m);
     }
     else if(R.dragon){ R.mov=true; animDragon(R,m,dt); }
+    else if(vculBeast(R,m)) VCUL.n++;
     else { R.mov=!!m.moving||m.swing>0; if(!beastStep(R,m,dt)){ animAnimal(R,m,dt); rigFlash(R,m.hurt>0); } if(m.kind==='horse'&&(m.hr||R.bard)){ horseDress(R,m); horsePose(R,m,dt); } if(R.wheels) for(const w of R.wheels) w.rotation.x=-m.walk*2.4; }
   }
   if(cwOn) crowdSend();
@@ -31151,13 +31163,13 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:210,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:212,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
     cores:navigator.hardwareConcurrency||0,
     bl:QUAL.bench?QUAL.bench.lvl:-1,bt:QUAL.bench?Math.round(QUAL.bench.t0):0,min:q(iv,0),p10:q(iv,0.1),   // (edits88)
-    pic:q(pic,0.5),pic90:q(pic,0.9),nw:QUAL.nw,np:QUAL.np,base:QUAL.base,dc:POST.dc||0,tri:Math.round((POST.tri||0)/1000),gp:CLK.on?[CLK.ms,CLK.m.length?clkMid(CLK.m):0,CLK.s.length?clkMid(CLK.s):0,QUAL.okG].map(v=>Math.round(v*10)/10):0,tr:QUAL.tr,wa:WATR.on?1:0,pa:CLK.on&&CLK.pa?CLK.pa.map(v=>Math.round(v*10)/10):0,ups:[QUAL.ups,QUAL.uf,Math.round(QUAL.wait)],bm:QUAL.bench?QUAL.bench.ms:0,seg};   // (edits173: gp, a picture's time by the card's own clock: in all, without shadows, with, and the most told while all was on time; tr: late frames each half second and the sizes; wa: water in view)
+    pic:q(pic,0.5),pic90:q(pic,0.9),nw:QUAL.nw,np:QUAL.np,base:QUAL.base,dc:POST.dc||0,tri:Math.round((POST.tri||0)/1000),gp:CLK.on?[CLK.ms,CLK.m.length?clkMid(CLK.m):0,CLK.s.length?clkMid(CLK.s):0,QUAL.okG].map(v=>Math.round(v*10)/10):0,tr:QUAL.tr,wa:WATR.on?1:0,pa:CLK.on&&CLK.pa?CLK.pa.map(v=>Math.round(v*10)/10):0,ups:[QUAL.ups,QUAL.uf,Math.round(QUAL.wait)],dw:DRW.a.map(v=>Math.round(v*10)/10),bm:QUAL.bench?QUAL.bench.ms:0,seg};   // (edits173: gp, a picture's time by the card's own clock: in all, without shadows, with, and the most told while all was on time; tr: late frames each half second and the sizes; wa: water in view)
     // (edits141) the drawing's time; late frames the work explains, and the rest; what is drawn (tri in thousands); a frame's longest parts
   QUAL.nw=QUAL.np=QUAL.ups=QUAL.uf=0; QUAL.tr='';
   try{ fetch('/perf',{method:'POST',body:JSON.stringify(o),keepalive:true}).catch(()=>{}); }catch(e){}

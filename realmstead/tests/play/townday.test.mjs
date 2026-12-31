@@ -143,7 +143,7 @@ test('a town that grows keeps its people in their homes and its regulars in thei
 });
 
 test('when a new home makes the way longer, they leave the tavern in time all the same', { timeout: 200000 }, async () => {
-  const r = await page.evaluate(() => { const D = __D, R = realmstead, E = __E, c = R.cities[2]; D.set(c, 3, 0.2); const h = E('tavernOf')(c), L = D.folk(c).filter(m => m.nm.reg >= 0); for (const m of L) m.nm.own = 0.66; E('folkGrown')(c); D.run(2);
+  const r = await page.evaluate(() => { const D = __D, R = realmstead, E = __E, c = R.cities[2]; D.set(c, 3, 0.2); const h = E('tavernOf')(c), L = D.folk(c).filter(m => m.nm.reg >= 0); for (const m of L) m.nm.own = 0.66; E('folkGrown')(c); D.run(2); for (let k = 0; k < 20 && E('DAYT').ways.length; k++) D.run(0.5);   // (one way a step is measured, and the towns seen before have theirs waiting too)
     return L.map(m => { let w = 0, a = h.door; for (const p of E('cityRoute')(c, a.x, a.z, m.home.door.x, m.home.door.z)) { w += Math.hypot(p.x - a.x, p.z - a.z); a = p; } return { own: +m.nm.own.toFixed(3), way: Math.round(w), in: +(m.nm.own + w / (m.nm.sp * 600)).toFixed(3) }; }); });
   console.log(JSON.stringify(r)); assert.ok(r.length >= 3); for (const q of r) assert.ok(q.in <= 0.676, 'home at: ' + JSON.stringify(q));
 });

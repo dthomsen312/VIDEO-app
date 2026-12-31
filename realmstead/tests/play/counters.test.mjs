@@ -105,7 +105,8 @@ test('people who meet stop, turn to each other and talk by turns, never in a doo
       for (const m of T) { const o = L.find(o => o !== m && Math.hypot(o.x - m.x, o.z - m.z) < 2.7 && Math.cos(Math.atan2(o.x - m.x, o.z - m.z) - m.face) > 0.8 && Math.cos(Math.atan2(m.x - o.x, m.z - o.z) - o.face) > 0.6); if (!o) continue; g++; const k = [c.folk.indexOf(m), c.folk.indexOf(o)].sort((a, b) => a - b).join('/'), p = pairs.get(k) || { n: 0, who: new Set() }; p.n++; p.who.add(c.folk.indexOf(m)); pairs.set(k, p); if (D.some(d => Math.hypot(d.x - m.x, d.z - m.z) < 1.2)) door++; }
       most = Math.max(most, g); }
     const L = [...pairs.values()]; return { each: [...pairs].map(([k, p]) => k.split('/').map(i => (c.folk[i] || {}).job + (c.folk[i] && c.folk[i].kp ? '*' : '')).join('+') + ' ' + p.n + ' ' + p.who.size).join(', '), pairs: L.length, long: L.filter(p => p.n >= 8).length, turns: L.filter(p => p.who.size > 1).length, most, door }; });
-  console.log(JSON.stringify(r)); assert.ok(r.long >= 3, 'pairs who talked for four seconds and more: ' + r.long + ' of ' + r.pairs); assert.ok(r.turns >= 2, 'both had their say: ' + r.turns); assert.ok(r.most <= 6, 'groups at once ' + r.most); assert.equal(r.door, 0, 'in a doorway');
+  console.log(JSON.stringify(r)); assert.ok(r.long >= 3, 'pairs who talked for four seconds and more: ' + r.long + ' of ' + r.pairs); assert.ok(r.turns >= 2, 'both had their say: ' + r.turns); assert.ok(r.most <= 7, 'groups at once ' + r.most);   // (five talks, and a trader or two with a customer)
+  assert.equal(r.door, 0, 'in a doorway');
 });
 
 test('what they cost: a dozen more people at most, and next to nothing a frame', { timeout: 200000 }, async () => {

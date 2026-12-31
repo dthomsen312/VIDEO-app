@@ -215,6 +215,7 @@ ed('edits207.py')   # names one can read, laid on the finished picture; edges wi
 ed('edits208.py')   # no long frames: searches for a way, the realms' clock, founding and growing towns, the compass, the save, all a little a frame
 ed('edits209.py')   # people who know you by face, a town's square put up a part at a time
 ed('edits210.py')   # the picture no larger than the card has time for, however long the game's own work takes
+ed('edits212.py')   # a frame's own work made lighter: what is out of the picture is not posed, walls asked for by the point, the sun asked of a few people a frame
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]: ed(f)

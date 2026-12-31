@@ -32,7 +32,10 @@ before(async () => {
   await page.evaluate(() => { const R = realmstead, P = R.player; if (R.CROWD) R.CROWD.on = false;   // (the gear of the figures lent; the crowd's is checked in figures.test.mjs)
     window.__noDraw = true; __pump(5); R.INTRO.on = false;
     let best = null, bd = 1e9; for (const c of R.cities) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } }
-    P.x = best.x + 6; P.z = best.z + 6; Object.assign(R.cam, { dist: 8, pitch: 0.32 }); __pump(240, 16.7); });
+    P.x = best.x + 6; P.z = best.z + 6; Object.assign(R.cam, { dist: 8, pitch: 0.32 }); __pump(240, 16.7);
+    // (and ten soldiers of one realm about you, armed alike: only the twelve nearest carry their things in their own hands, and of
+    // those only who is seen or throws a shadow into the picture)
+    const f = R.factions.find(f => f.id !== 'outlaws' && f.id !== P.fac); for (let i = 0; i < 10; i++) { const a = i * 0.628, r = 2.6 + (i % 2) * 1.6; R.spawnUnit('soldier', f.id, P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 'patrol', {}); } __pump(30, 16.7); });
 });
 after(async () => { if (browser) await browser.close(); });
 
@@ -93,8 +96,7 @@ test('the people\'s gear is drawn in a draw for each shape, in the picture and t
     assert.ok(r.sh.inst <= r.castKeys, 'a draw in the shadow picture for each shape: ' + JSON.stringify(r));
   }
   console.log(JSON.stringify({ pieces, inView, draws, shDraws }));
-  // (only the twelve nearest carry their things in their own hands, and of those only who is seen or throws a shadow into the picture)
-  assert.ok(pieces >= 12 && inView >= 6, `gear round the town: ${pieces} pieces shown, ${inView} in view`);
+  assert.ok(pieces >= 30 && inView >= 12, `gear round the town: ${pieces} pieces shown, ${inView} in view`);
   // (in place of a draw for each piece in view, and for each piece in the shadow picture)
   assert.ok(draws < inView * 0.6 && shDraws < pieces / 2, `the gear in ${draws} draws for ${inView} pieces in view, ${shDraws} in the shadow picture for ${pieces}`);
   assert.deepEqual(errors, []);
