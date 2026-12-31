@@ -625,6 +625,7 @@ button.tc.can[data-on],.tgrid button.tc.can:hover,.tcol button.tc.can:hover{bord
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><label class="muted" style="display:flex;gap:8px;align-items:center">View <input type="range" id="fov" min="65" max="100" step="1" style="width:220px"><b id="fov-v"></b></label></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="btn" id="snd-mute">🔊 Sound: on</button><button class="btn" id="snd-music">🎵 Music: on</button><label class="muted" style="display:flex;gap:8px;align-items:center">Volume <input type="range" id="snd-vol" min="0" max="100" step="5" style="width:160px"></label></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" id="resume">Resume</button><button class="btn" id="totitle">Back to title</button></div>
+    <div class="muted" id="beat" style="margin-top:12px;font-size:14px" hidden></div>
   </div>
 </section>
 
@@ -2362,7 +2363,7 @@ function renderFrame(dl,dusk){ RFA.dl=dl; RFA.dusk=dusk;
   let src=POST.rt;
   if(WATR.on){ fxCopy.uniforms.t.value=POST.rt.texture; fxPass(fxCopy,POST.w); const ac=renderer.autoClear; renderer.autoClear=false; const U=WATR.U; U.tS.value=POST.rt.texture; U.tD.value=POST.rt.depthTexture; U.res.value.set(POST.W,POST.H); U.VP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); U.ssr.value=QUAL.lvl>=2?0:1; renderer.setRenderTarget(POST.w); renderer.render(WATR.scene,camera); renderer.autoClear=ac; src=POST.w; }
   clkFi('b'); const ao=taa&&QUAL.lvl<3; SEE.shade.value=ao?0.33:1; if(ao){ fxAO.uniforms.tD.value=POST.rt.depthTexture; fxAO.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxAO.uniforms.full.value.set(POST.rt.width,POST.rt.height); fxAO.uniforms.fr.value=N%64; fxPass(fxAO,POST.ao0); fxAOB.uniforms.t.value=POST.ao0.texture; fxAOB.uniforms.tD.value=POST.rt.depthTexture; fxAOB.uniforms.res.value.set(POST.ao.width,POST.ao.height); fxPass(fxAOB,POST.ao); }
-  if(taa){ const U=fxTAA.uniforms; const eye=camera.matrixWorld.elements, ex=eye[12], ey=eye[13], ez=eye[14]; _eyeM.copy(camera.matrixWorldInverse).setPosition(0,0,0); U.iVP.value.multiplyMatrices(camera.projectionMatrix,_eyeM).invert(); U.pVP.value.multiplyMatrices(_prevVP,_eyeM.makeTranslation(ex,ey,ez)); U.k.value=POST.reset?1:0.2; let dv=0; const a=_prevVP.elements, b=_vp.elements; for(let i=0;i<16;i++) dv=Math.max(dv,Math.abs(a[i]-b[i])); POST.still=dv<1e-4?Math.min(1,(POST.still||0)+0.1):0; U.still.value=POST.still; const p=player, s=sun.position, g=sun.target.position; if(p) U.shP.value.set(p.x-ex,p.y-ey,p.z-ez,p.riding?1.3:0.45); else U.shP.value.y=-1e4; U.shD.value.set(s.x-g.x,s.y-g.y,s.z-g.z).normalize(); } else POST.reset=true;
+  if(taa){ const U=fxTAA.uniforms; const eye=camera.matrixWorld.elements, ex=eye[12], ey=eye[13], ez=eye[14]; _eyeM.copy(camera.matrixWorldInverse).setPosition(0,0,0); U.iVP.value.multiplyMatrices(camera.projectionMatrix,_eyeM).invert(); U.pVP.value.multiplyMatrices(_prevVP,_eyeM.makeTranslation(ex,ey,ez)); U.k.value=POST.reset?1:QUAL.V>20?0.32-0.12*(POST.still||0):0.2; let dv=0; const a=_prevVP.elements, b=_vp.elements; for(let i=0;i<16;i++) dv=Math.max(dv,Math.abs(a[i]-b[i])); POST.still=dv<1e-4?Math.min(1,(POST.still||0)+0.1):0; U.still.value=POST.still; const p=player, s=sun.position, g=sun.target.position; if(p) U.shP.value.set(p.x-ex,p.y-ey,p.z-ez,p.riding?1.3:0.45); else U.shP.value.y=-1e4; U.shD.value.set(s.x-g.x,s.y-g.y,s.z-g.z).normalize(); } else POST.reset=true;
   PM[8]=e8; PM[9]=e9; if(taa) camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); _prevVP.copy(_vp);
   const col=src, bl=QUAL.lvl<5; let t=col; if(bl) for(let i=0;i<6;i++){ fxDown.uniforms.t.value=t.texture; fxDown.uniforms.px.value.set(0.5/t.width,0.5/t.height).multiplyScalar(i?1:1); fxDown.uniforms.th.value=i?0:0.0001; fxPass(fxDown,POST.dn[i]); t=POST.dn[i]; }
   if(bl) for(let i=4;i>=0;i--){ fxUp.uniforms.t.value=POST.dn[i].texture; fxUp.uniforms.u.value=t.texture; fxUp.uniforms.px.value.set(1/t.width,1/t.height); fxPass(fxUp,POST.up[i]); t=POST.up[i]; }
@@ -27293,7 +27294,7 @@ window.addEventListener('keydown',e=>{
   if(c==='Space'||c==='Tab') e.preventDefault();
 });
 window.addEventListener('keyup',e=>{ keys[e.code]=false; if(e.code==='KeyV') owClose(true); if(e.code==='KeyE') aimUp(); });
-function pauseGame(){ paused=true; if(document.pointerLockElement) document.exitPointerLock(); showOverlay('pause'); $('save1').hidden=$('save2').hidden=net.active; $('pause-seed').textContent='Seed '+SEED; $('save-status').textContent=''; saveGame('auto'); }
+function pauseGame(){ paused=true; pauseBeat(); if(document.pointerLockElement) document.exitPointerLock(); showOverlay('pause'); $('save1').hidden=$('save2').hidden=net.active; $('pause-seed').textContent='Seed '+SEED; $('save-status').textContent=''; saveGame('auto'); }
 function resume(){ paused=false; hideOverlay('pause'); requestLock(); }
 
 // ================= overlays =================
@@ -29176,7 +29177,7 @@ let FPK=0; const _fpT=new THREE.Vector3();   // (v163) how far the camera has go
 let camD=0, lookSeen=false, lookT=0, INPITCH=0;   // (v117) the camera boom's eased length; whether the look hint has done its job
 // (edits87) the aim 12 ms of a frame (it was 14), so what varies has room before a 60 Hz screen's 16.7
 const JOB={t0:0,te:0,end:0,after:6,tgt:12,floor:2,stop:0};   // (edits69) a frame's start, when its jobs ended, their end time, the average time after them, its aim
-function jobMs(nom,min){ if(!running||window.__noDraw) return nom; const now=performance.now(); if(!JOB.end) JOB.end=Math.max(JOB.t0+JOB.tgt-JOB.after,now+clamp(14.5-JOB.after-(now-JOB.t0),0.7,JOB.floor));
+function jobMs(nom,min){ if(!running||window.__noDraw) return nom; const now=performance.now(), k=QUAL.V>20?1.8:1; nom*=k; if(!JOB.end) JOB.end=Math.max(JOB.t0+JOB.tgt*k-JOB.after,now+clamp(14.5*k-JOB.after-(now-JOB.t0),0.7,JOB.floor*k));
   const left=JOB.end-now; return left>=nom?nom:left>min?left:min; }
 const FRAME_MS={}; let rt0=0; const rtMark=k=>{ const n=performance.now(); if(k) FRAME_MS[k]=(FRAME_MS[k]||0)*0.9+(n-rt0)*0.1; rt0=n; };
 function render(dt){ rtMark(); introTick(dt);
@@ -29419,7 +29420,7 @@ function render(dt){ rtMark(); introTick(dt);
   updateParts(dt); hitTick(dt); snowTick(); meadowTick(dt); moteTick(dt); smokeTick(dt);
   updateWeather(running&&!paused?dt:0); rtMark('effects');
   // with the world map open the land behind it is drawn less often, leaving the time to the map
-  const mapOpen=!$('mapview').hidden; if(!mapOpen||(mapFrameN=(mapFrameN+1)%3)===0){ const q0=performance.now(); if(!window.__noDraw) cloudTick(dt); seenTick(); sendTick(); renderFrame(dl,dusk); QUAL.pic=performance.now()-q0; pinShaders(); } rtMark('draw');
+  const mapOpen=!$('mapview').hidden; if(!QUAL.hush&&(!mapOpen||(mapFrameN=(mapFrameN+1)%3)===0)){ const q0=performance.now(); if(!window.__noDraw) cloudTick(dt); seenTick(); sendTick(); renderFrame(dl,dusk); QUAL.pic=performance.now()-q0; pinShaders(); } rtMark('draw');
   if(BM.open) bmDraw();
   if(running&&player){ if((miniTick=(miniTick+1)&1)===0) drawMap(minimap,$('mini'),true); if(WR.s) wrFrame(dt); if(!$('mapview').hidden) bigMapFrame($('bigmap')); updateHUD(dt); aimTick(dt); pathFrame(dt); } rtMark('hud');
 }
@@ -29444,26 +29445,56 @@ function render(dt){ rtMark(); introTick(dt);
 // CLK, the card's own clock, is a hint and no more: an Apple card counts the time its passes overlap twice and slows down when it has little to do, so it told 19
 // ms for pictures that were all in time. `okG` is the most it has told while every frame was on time: that much is no sign of a picture too heavy.
 const QUAL={own:0,pic:0,picMax:8,over:3,base:-1,kept:-1,lvl:0,steps:[[1,2048],[0.85,2048],[0.7,2048],[0.55,1024],[0.47,1024],[0.4,1024],[0.33,512]],clock:0,longN:0,ema:16,easy:0,wait:6,block:0,
-  sl:{s:0,a:0,n:0,k:0,t:0},S:[],un:-1,uh:0,um:0,ur:0,chk:0,fail:0,jump:1,p0:0,was:0,ta:0,tn:0,tm:0,tt:0,upAt:-1e9,upL:-1,downAt:-1e9,tri:0,ft:0,odd:0,okG:0,no:[],nw:0,np:0,ups:0,uf:0,tr:''};
+  sl:{s:0,a:0,n:0,k:0,t:0},V:1000/60,hush:0,hn:0,hc:0,tw:0,pw:0,pbAt:0,pb:0,pn:0,l2:0,l60:0,top:0,fa:0,sk:0,st:0,vt:0,said:0,asks:0,S:[],un:-1,uh:0,um:0,ur:0,chk:0,fail:0,jump:1,p0:0,was:0,ta:0,tn:0,tm:0,tt:0,upAt:-1e9,upL:-1,downAt:-1e9,tri:0,ft:0,odd:0,okG:0,no:[],nw:0,np:0,ups:0,uf:0,tr:''};
 const qualTells=q=>q.n>=8||q.n>=q.a*0.5, qualHeavy=q=>qualTells(q)&&q.k>=q.n*0.2, qualLate=q=>qualTells(q)&&q.k>0;
 function qualSet(l){ const Q=QUAL, s=Q.sl; Q.lvl=l; Q.easy=0; Q.S.length=0; s.s=s.a=s.n=s.k=s.t=0; Q.tr+='|'+l+'|'; applyQuality(); }
 // a new world: nothing known of it yet
-function qualFresh(){ const Q=QUAL, s=Q.sl; Q.clock=Q.easy=Q.chk=0; Q.un=-1; Q.S.length=0; s.s=s.a=s.n=s.k=s.t=0; }
+function qualFresh(){ const Q=QUAL, s=Q.sl; Q.clock=Q.easy=Q.chk=Q.hush=Q.tw=Q.pw=Q.pbAt=0; Q.un=-1; Q.S.length=0; s.s=s.a=s.n=s.k=s.t=0; }
 // once a frame: ms since the last one, `own` the game's work in it, `pic` what of that was spent in drawing calls (waiting for the card, where it is long)
 // (edits210) the most this card told of a picture it had in time (`okG`; 18 while nothing is known of it). The Apple one counts passes that overlap twice, so up to 22 ms are in time; a reading of
 // 36 beside frames that were (another program at work on the card) is no measure, hence never over 24. A sixth more than that is too much, whatever the game's own work takes
-const qualFit=()=>clamp(QUAL.okG||18,14.5,24), qualOver=G=>G>1.15*clamp(QUAL.okG,22.5,24);
+const qualFit=()=>qualK()*clamp(QUAL.okG/qualK()||18,14.5,24), qualOver=G=>G>1.15*qualK()*clamp(QUAL.okG/qualK(),22.5,24);
+// (edits218) V: the time between two pictures as this browser shows them; hush: nothing is drawn while the question is put (hn frames of it, hc of them slow all the same); tw: frames on end that
+// took two sixtieths; l2: the size as they began; l60: the size for sixty a second, while it shows thirty; top: the largest size then; fa: quick frames seen since; pbAt: when it may be asked
+// again, pb and pn: how often the answer was the card, the browser
+const qualK=()=>QUAL.V*0.06;
+function qualBeatSet(V){ const Q=QUAL, s=Q.sl, was=Q.V; Q.V=V; Q.hush=Q.tw=Q.pw=Q.fa=Q.vt=0; if(Math.abs(V-was)<1) return; const slow=V>20;
+  if(slow){ Q.l60=Math.min(Q.lvl,Q.l2); Q.top=Math.max(0,(Q.base>=0?Math.min(Q.l60,Q.base):Q.l60)-1); } else Q.top=0;
+  // what was learned at the other beat says nothing at this one; the card's clock had told the truth
+  Q.okG=Q.odd=Q.easy=Q.chk=Q.fail=Q.block=0; Q.un=-1; Q.wait=6; Q.no=[]; Q.S.length=0; s.s=s.a=s.n=s.k=s.t=0; if(CLK.e) CLK.on=true; CLK.m.length=CLK.s.length=0; CLK.ms=0; Q.pbAt=Q.clock+30; Q.pn=0; if(slow) Q.pb=0; Q.tr+=slow?'<30>':'<60>';
+  const l=slow?Q.l60:Math.max(Q.lvl,Q.l60); if(l!==Q.lvl) qualSet(l); }
+// has the view stood still for a while? (then nobody sees that the picture did)
+function qualStill(dt){ const Q=QUAL, p=player||cam, k=cam.yaw*7+cam.pitch*13+(p.x||0)+(p.z||0)*3; if(Math.abs(k-Q.sk)>2e-3){ Q.sk=k; Q.st=0; } else Q.st+=dt; return Q.st>0.35; }
+// once a frame, before all else: true while the question is put
+function qualBeat(ms,own){ const Q=QUAL, dt=Math.min(ms,250)/1000, still=qualStill(dt);
+  if(Q.hush){ if(++Q.hn>1){   // (the first may still wait for the picture before it)
+      if(ms<27){ const back=Q.V>20; Q.hush=Q.tw=0; Q.pb=Math.min(Q.pb+1,5); Q.pbAt=Q.clock+15*2**Q.pb; if(back) qualBeatSet(1000/60); return true; }
+      if(own<14.5&&ms<60) Q.hc++; if(Q.hc>1){ Q.hush=0; Q.pbAt=Q.clock+Math.min(120,30*2**Q.pn++); if(Q.V<20) qualBeatSet(1000/30); return true; } }
+    if(Q.hn>6){ Q.hush=0; Q.pbAt=Q.clock+5; Q.tw=0; } return true; }
+  if(Q.V<20){ if(ms<=29) Q.tw=Q.pw=0; else if(ms<38&&own<14.5&&!Q.tw++) Q.l2=Q.lvl;
+    if(Q.tw>29&&Q.clock>=Q.pbAt){ Q.pw+=dt; if(still||Q.pw>1.2){ Q.hush=1; Q.hn=Q.hc=0; Q.pw=0; } } return false; }
+  // shown thirty: two quick frames within two seconds and it is over; with nothing quick to be seen (a picture made for thirty may take that long) it is asked again now and then
+  Q.vt+=dt; Q.fa=Math.max(0,Q.fa-dt*0.5); if(ms<27&&(Q.fa+=1)>1.2){ qualBeatSet(1000/60); return false; }
+  if(Q.vt>12&&!Q.said){ Q.said=1; note(BEAT_SAY); }
+  if(Q.clock>=Q.pbAt&&(still||Q.clock>Q.pbAt+60)){ Q.hush=1; Q.hn=Q.hc=0; } return false; }
+// the charger in or out, or back from another page (the browser's own settings): asked at once
+const qualAsk=()=>{ if(!document.hidden) QUAL.pbAt=Math.min(QUAL.pbAt,QUAL.clock-58); };
+document.addEventListener('visibilitychange',qualAsk); window.addEventListener('focus',qualAsk);
+try{ if(navigator.getBattery) navigator.getBattery().then(b=>b.addEventListener('chargingchange',qualAsk)).catch(()=>{}); }catch(e){}
+const BEAT_SAY='Battery saver? Your browser shows only 30 pictures a second';
+function pauseBeat(){ const e=$('beat'); e.hidden=QUAL.V<20; e.textContent=BEAT_SAY; }
 function qualityTick(ms,own=0,pic=0){
   if(!running||document.hidden) return;
-  const Q=QUAL, s=Q.sl; if(!$('mapview').hidden){ s.s=s.a=s.n=s.k=s.t=Q.longN=0; return; }
+  const Q=QUAL, s=Q.sl; if(!$('mapview').hidden){ Q.hush=0; s.s=s.a=s.n=s.k=s.t=Q.longN=0; return; }
   // a single long frame (loading, a tab left and come back to) says nothing; frames that keep coming that slow do, from the sixth
-  const long=ms>250; Q.longN=long?Q.longN+1:0; if(long&&Q.longN<6){ s.s=s.a=s.n=s.k=s.t=0; return; }
-  const dt=Math.min(ms,1000)/1000, m=long?Math.min(ms,1000):Math.min(ms,100), ml=Math.min(ms,1000), told=CLK.on&&CLK.seen>5, G=told?CLK.ms:0;
+  const long=ms>250; Q.longN=long?Q.longN+1:0; if(long) Q.hush=0; if(long&&Q.longN<6){ s.s=s.a=s.n=s.k=s.t=0; return; }
+  const dt=Math.min(ms,1000)/1000, m=long?Math.min(ms,1000):Math.min(ms,100), ml=Math.min(ms,1000), told=CLK.on&&CLK.seen>5, G=told?CLK.ms:0, K=qualK();
+  if(!long&&Q.clock>3&&(!window.__noBench||Q.asks)&&qualBeat(ms,own)){ Q.clock+=dt; return; }   // (a check that plays its frames 33 ms apart is no battery saver)
   if(Q.clock<(told?6:12)){ Q.clock+=dt; Q.ema=lerp(Q.ema,m,0.05); return; }   // nor do a world's first seconds
   Q.clock+=dt; if(Q.block>0) Q.block-=dt; Q.tri+=((POST.tri||0)-Q.tri)/60;
   // the game's own work: longer than a sixtieth without the wait for the card, and the frame no longer than that explains. While the card tells of time to spare
   // no late frame is the picture's, unless one in four is: then that clock tells nonsense and is not asked again
-  const V=1000/60, late=ms>22, w=own-Math.max(0,pic-Q.picMax)+Q.over, work=w>V&&ms<=Math.ceil(w/V)*V+6&&!qualOver(G), spare=G>0&&G<10; if(late) work?Q.nw++:Q.np++;
+  const V=Q.V, late=ms>22*K, w=own-Math.max(0,pic-Q.picMax)+Q.over, work=w>V&&ms<=Math.ceil(w/V)*V+6&&!qualOver(G), spare=G>0&&G<10*K; if(late) work?Q.nw++:Q.np++;
   if(spare){ Q.odd+=((late&&!work?1:0)-Q.odd)/120; if(Q.odd>0.25){ CLK.on=false; Q.odd=0; } }
   s.s+=dt; s.a++; if(!late||!work&&!spare){ Q.ema=lerp(Q.ema,m,long?0.25:0.05); s.n++; s.t+=ml; if(late) s.k++;
     // a size on trial that makes most frames late is given up within half a second (a card takes a quarter of one to get up to speed)
@@ -29474,7 +29505,8 @@ function qualityTick(ms,own=0,pic=0){
 function qualBack(k){ const Q=QUAL; Q.un=-1; Q.uf++; Q.no[Q.lvl]=(Q.no[Q.lvl]||0)+1; Q.wait=clamp(Q.wait*k,k<2?20:45,300); Q.ft=Q.tri; Q.downAt=Q.clock; qualSet(Q.lvl+1); }
 // every half second: is the picture too heavy, has it room, did the last step help?
 function qualSlot(q,G){
-  const Q=QUAL, S=Q.S, N=Q.steps.length-1, heavy=qualHeavy(q), low=Q.base>=0&&!(q.k>q.n*0.25)?Math.min(N,Q.base+2):N;   // (the smallest size to try: two under the one timed at the start, where not most frames are late)
+  if(QUAL.tw>14&&QUAL.V<20&&QUAL.clock>=QUAL.pbAt-1) return;   // (edits218) is it the browser? The answer first
+  const Q=QUAL, K=qualK(), S=Q.S, N=Q.steps.length-1, heavy=qualHeavy(q), low=Q.base>=0&&!(q.k>q.n*0.25)?Math.min(N,Q.base+2):N;   // (the smallest size to try: two under the one timed at the start, where not most frames are late)
   if(G>0&&!q.k&&q.n>=20) Q.okG=Math.max(Q.okG*0.999,G);
   if(Q.un>=0){ if(++Q.un>1&&q.k||q.k>7){ Q.um++; if(heavy) Q.uh++; } if(Q.uh>=2||Q.um>=4){ qualBack(Q.uh>=2?2:1.5); return; } if(Q.un<9) return; Q.un=-1; }
   // a view with a quarter fewer triangles than where the larger size failed: that failure tells little here
@@ -29497,16 +29529,16 @@ function qualSlot(q,G){
   const L=S.filter(qualTells), l4=L.slice(-4), young=Q.clock<30, plain=l4.filter(qualHeavy).length>=(young?4:3)||L.length>1&&L.slice(-2).every(q=>q.k>=q.n*0.8), some=!young&&L.filter(qualLate).length>=8;
   if((plain||some)&&Q.lvl<low&&Q.block<=0){ const B=plain?l4:L, sum=f=>B.reduce((a,q)=>a+q[f],0), n=Math.max(1,sum('n')); Q.p0=sum('k')/n; Q.was=sum('t')/n; Q.ta=Q.tn=Q.tm=Q.tt=0; Q.chk=1; Q.byG=qualOver(G);
     // (two steps at once under about 22 frames a second; as many as it takes, where the card's clock tells)
-    let l=Math.min(low,Q.lvl+(Q.ema>45?2:1)); if(G>0) while(l<low&&clkAt(l)>qualFit()) l++; Q.jump=l-Q.lvl;
+    let l=Math.min(low,Q.lvl+(Q.ema>45*K?2:1)); if(G>0) while(l<low&&clkAt(l)>qualFit()) l++; Q.jump=l-Q.lvl;
     // had it not long stepped up to this size, it is tried less often; else soon again
     Q.no[Q.lvl]=(Q.no[Q.lvl]||0)+1; Q.wait=Q.clock-Q.upAt<60&&Q.upL===Q.lvl?clamp(Q.wait*2,45,300):Q.wait>300?Q.wait:8; Q.ft=Math.max(Q.tri,POST.tri||0); Q.downAt=Q.clock; qualSet(l); return; }
   // room to spare: as many seconds without a late frame as `wait` says (two, where the card tells of plenty; a minute at first, where that size was timed as too
   // heavy behind the loading card), and the next larger size is on trial for four
   let tn=0, ta=0; for(const o of S){ tn+=o.n; ta+=o.a; }   // (edits210: do most frames of the last six seconds tell of the picture?)
   if(q.n) Q.easy=q.k?Math.max(0,Q.easy-(heavy?4:q.k>2?1.5:0.5)):Q.easy+q.s;
-  if(Q.lvl>0&&!Q.chk&&Q.easy>=(G>0&&clkAt(Q.lvl-1)<10.5?2:Q.bench&&Q.bench.ms[Q.lvl-1]>17&&!Q.no[Q.lvl-1]?Math.max(60,Q.wait):Q.wait)&&(tn>ta*0.6||G>0&&clkAt(Q.lvl-1)<=qualFit())){ Q.upAt=Q.clock; Q.upL=Q.lvl-1; Q.un=Q.uh=Q.um=Q.ur=Q.uf0=0; Q.ups++; qualSet(Q.lvl-1); return; }
+  if(Q.lvl>Q.top&&!Q.chk&&Q.easy>=(G>0&&clkAt(Q.lvl-1)<10.5*K?2:Q.bench&&Q.bench.ms[Q.lvl-1]>17*K&&!Q.no[Q.lvl-1]?Math.max(60,Q.wait):Q.wait)&&(tn>ta*0.6||G>0&&clkAt(Q.lvl-1)<=qualFit())){ Q.upAt=Q.clock; Q.upL=Q.lvl-1; Q.un=Q.uh=Q.um=Q.ur=Q.uf0=0; Q.ups++; qualSet(Q.lvl-1); return; }
   // a size held for half a minute is remembered for the next visit: a smaller one than before only if the next larger was tried and found too heavy
-  if(!Q.chk&&Q.clock-Math.max(Q.upAt,Q.downAt)>30){ if(Q.lvl<Q.base){ Q.base=Q.lvl; Q.kept=-1; } if(Q.kept!==Q.lvl&&(Q.kept<0||Q.lvl<Q.kept||Q.no[Q.lvl-1])) qualKeep(); } }
+  if(!Q.chk&&Q.V<20&&Q.clock-Math.max(Q.upAt,Q.downAt)>30){ if(Q.lvl<Q.base){ Q.base=Q.lvl; Q.kept=-1; } if(Q.kept!==Q.lvl&&(Q.kept<0||Q.lvl<Q.kept||Q.no[Q.lvl-1])) qualKeep(); } }
 // (edits167) CLK: the card's own clock. e: the browser's way to it; f: the picture being timed; live: timed and not read yet; m, s: the last five readings at this
 // size, ms, of pictures without the shadows drawn anew and with (shK: the share that are); ms: a picture's time by the middle ones; pa: its parts
 const CLK={on:false,e:undefined,n:0,seen:0,f:null,live:null,m:[],s:[],shK:0.5,ms:0,cur:null,pa:null,paL:-1,fn:0};
@@ -29536,7 +29568,7 @@ function applyQuality(){
   pixK=k; outK=[2,2,2,2,1.5,1.25,1.1][QUAL.lvl]||1; texSharp(QUAL.lvl<2?6:QUAL.lvl<5?4:2); resize();
   if(sun.shadow.mapSize.x!==sm){ sun.shadow.mapSize.set(sm,sm); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } renderer.shadowMap.needsUpdate=true; }
 }
-function qualKeep(){ QUAL.kept=QUAL.lvl; try{ localStorage.setItem('realmstead.qual6',QUAL.lvl+','+QUAL.base); }catch(e){} }   // (edits141) a new key: the old one held sizes sunk for late frames that were not the picture's
+function qualKeep(){ QUAL.kept=QUAL.lvl; try{ localStorage.setItem('realmstead.qual7',QUAL.lvl+','+QUAL.base); }catch(e){} }   // (edits141) a new key: the old one held sizes sunk for late frames that were not the picture's
 // (edits88) The drawing size a first visit starts at (the owner, 20 December: "It's literally unplayable because it's so
 // choppy and so laggy"; friends join by link, each of them on a first visit). The steps above began a first visit at full
 // size, left a world's first 12 s alone and then stepped down a step or two every six seconds or so: on a laptop whose
@@ -29565,10 +29597,10 @@ function qualBench(meas){ const t00=performance.now(); if(!meas){ meas=qualMeasu
   if(QUAL.lvl!==best){ QUAL.lvl=best; applyQuality(); } QUAL.base=best;
   QUAL.bench={t0,ms,lvl:best,cut,drain:+(t1-t00).toFixed(1),took:+(performance.now()-t1).toFixed(1)}; return best; }
 function qualStart(){ if(window.__noBench||QUAL.bench) return;
-  let v=null; try{ v=localStorage.getItem('realmstead.qual6'); }catch(e){} if(v!==null) return;
+  let v=null; try{ v=localStorage.getItem('realmstead.qual7'); }catch(e){} if(v!==null) return;
   try{ qualBench(); }catch(e){ console.error(e); } }
 
-try{ for(const k of ['','2','3','4','5']) localStorage.removeItem('realmstead.qual'+k); const v=(localStorage.getItem('realmstead.qual6')||'').split(',').map(Number), n=QUAL.steps.length; if(v[1]>=0&&v[1]<n) QUAL.base=v[1]|0; if(v[0]>0&&v[0]<n){ QUAL.lvl=v[0]|0; QUAL.kept=QUAL.lvl; applyQuality(); } }catch(e){}
+try{ for(const k of ['','2','3','4','5','6']) localStorage.removeItem('realmstead.qual'+k); const v=(localStorage.getItem('realmstead.qual7')||'').split(',').map(Number), n=QUAL.steps.length; if(v[1]>=0&&v[1]<n) QUAL.base=v[1]|0; if(v[0]>0&&v[0]<n){ QUAL.lvl=v[0]|0; QUAL.kept=QUAL.lvl; applyQuality(); } }catch(e){}
 let last=performance.now(), mapFrameN=0;
 function frame(now){ const _fm0=performance.now(); JOB.t0=_fm0; JOB.te=0; JOB.end=0;
   if(botHold){ last=now; requestAnimationFrame(frame); return; }
@@ -31297,12 +31329,12 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:217,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:218,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
     cores:navigator.hardwareConcurrency||0,
-    bl:QUAL.bench?QUAL.bench.lvl:-1,bt:QUAL.bench?Math.round(QUAL.bench.t0):0,min:q(iv,0),p10:q(iv,0.1),   // (edits88)
+    bl:QUAL.bench?QUAL.bench.lvl:-1,bv:Math.round(QUAL.V),bt:QUAL.bench?Math.round(QUAL.bench.t0):0,min:q(iv,0),p10:q(iv,0.1),   // (edits88)
     pic:q(pic,0.5),pic90:q(pic,0.9),nw:QUAL.nw,np:QUAL.np,base:QUAL.base,dc:POST.dc||0,tri:Math.round((POST.tri||0)/1000),gp:CLK.on?[CLK.ms,CLK.m.length?clkMid(CLK.m):0,CLK.s.length?clkMid(CLK.s):0,QUAL.okG].map(v=>Math.round(v*10)/10):0,tr:QUAL.tr,wa:WATR.on?1:0,pa:CLK.on&&CLK.pa?CLK.pa.map(v=>Math.round(v*10)/10):0,ups:[QUAL.ups,QUAL.uf,Math.round(QUAL.wait)],dw:DRW.a.map(v=>Math.round(v*10)/10),bm:QUAL.bench?QUAL.bench.ms:0,seg};   // (edits173: gp, a picture's time by the card's own clock: in all, without shadows, with, and the most told while all was on time; tr: late frames each half second and the sizes; wa: water in view)
     // (edits141) the drawing's time; late frames the work explains, and the rest; what is drawn (tri in thousands); a frame's longest parts
   QUAL.nw=QUAL.np=QUAL.ups=QUAL.uf=0; QUAL.tr='';

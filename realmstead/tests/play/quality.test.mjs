@@ -30,6 +30,8 @@ async function world(ctx, { draw = false } = {}) {
   await page.evaluate(() => { document.getElementById('seed').value = '4242'; });
   await page.evaluate(d => { window.__noDraw = !d; document.getElementById('start').click(); }, draw);
   for (let k = 0; k < 60; k++) { await page.evaluate(() => window.__pump(20, 33)); if (await page.evaluate(() => !document.getElementById('hud').hidden && !!realmstead.player)) break; }
+  // (edits218) while the game asks whether the browser or the card is the limit it draws nothing (`QUAL.hush`): then a frame costs these machines the game's own work and no more
+  await page.evaluate(() => { const R = realmstead, T = R.qualityTick, V = 1000 / 60; R.QUAL.asks = 1; R.qualityTick = (d, own = 0, pic = 0) => { if (R.QUAL.hush) { d = Math.min(d, Math.max(1, Math.ceil((own - pic + 1.5) / V)) * V); pic = 0; } return T(d, own, pic); }; });
   await page.evaluate(() => { let sh = false; window.__tell = ms => { const R = realmstead; if (R.clkTake.length > 2) return R.clkTake(ms * 0.7, ms * 0.2, ms * 0.2); sh = !sh; R.clkTake(ms * (sh ? 1.1 : 0.9), sh); }; });
   return page;
 }
@@ -58,7 +60,7 @@ test('a machine drawing 28 frames a second steps down until frames come in about
   // 36 ms at full size, 27.7 at 0.85, 20.7 at 0.7
   const r = await play(page, 90, '6+30*pr*pr');
   assert.ok(r.lvl >= 2 && r.lvl <= 3, 'settles where frames are quick: ' + JSON.stringify(r));
-  const saved = await page.evaluate(() => localStorage.getItem('realmstead.qual6'));
+  const saved = await page.evaluate(() => localStorage.getItem('realmstead.qual7'));
   assert.equal(parseInt(saved), r.lvl, 'the level is remembered: ' + saved);
   await page.close();
   page = await world(ctx);
@@ -70,7 +72,7 @@ test('a machine drawing 28 frames a second steps down until frames come in about
 
 test('a machine with room to spare climbs back to full size from a remembered small one', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await ctx.addInitScript(INIT);
-  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual6', '4,-1'); } catch (e) { } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual7', '4,-1'); } catch (e) { } });
   const page = await world(ctx);
   assert.equal(await page.evaluate(() => realmstead.QUAL.lvl), 4);
   const r = await play(page, 120, '16.7');
@@ -225,7 +227,7 @@ const card = (page, secs, G, own, from) => page.evaluate(([secs, G, own, from]) 
   let t = 0, n = 0, s = 2463534242, was = Q.lvl, late = 0; const at = {}, steps = [], heavy = { n: 0, ms: 0 }; const u = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967295 * 2 - 1; };
   while (t < secs * 1000) { const x = g(R.POST.pr, t / 1000) * (1 + 0.1 * u()), w = o(t / 1000) * (1 + 0.2 * u()), d = Math.ceil(Math.max(x, w + 1.5) / V - 1e-9) * V; if (++n % 20 === 0) __tell(x);
     R.qualityTick(d, w, Math.min(w, 4)); t += d; at[Q.lvl] = (at[Q.lvl] || 0) + d; if (d > 1.5 * V) late++; if (x > V) heavy.ms += d; if (Q.lvl !== was) { steps.push([Math.round(t / 1000), was, Q.lvl]); was = Q.lvl; } }
-  for (const k in at) at[k] = +(at[k] / t).toFixed(3); return { lvl: Q.lvl, at, steps, late: +(late / n).toFixed(3), heavy: +(heavy.ms / t).toFixed(3), kept: localStorage.getItem('realmstead.qual6') };
+  for (const k in at) at[k] = +(at[k] / t).toFixed(3); return { lvl: Q.lvl, at, steps, late: +(late / n).toFixed(3), heavy: +(heavy.ms / t).toFixed(3), kept: localStorage.getItem('realmstead.qual7') };
 }, [secs, G, own, from]);
 const M1_SCREEN = { viewport: { width: 1600, height: 902 }, deviceScaleFactor: 1.8 };
 
@@ -406,19 +408,19 @@ test('and from a small size it is back at that one within a minute, in spite of 
 });
 
 test('a smaller size is remembered for the next visit only once the next larger was tried and was too heavy', async () => {
-  const ctx = await browser.newContext(M1_SCREEN); await ctx.addInitScript(INIT); await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual6', '3,3'); } catch (e) { } });
+  const ctx = await browser.newContext(M1_SCREEN); await ctx.addInitScript(INIT); await ctx.addInitScript(() => { try { localStorage.setItem('realmstead.qual7', '3,3'); } catch (e) { } });
   const page = await world(ctx);
   // sunk a size for whatever reason, forty seconds there with every frame on time, the larger not tried yet; then a card that is late at the larger one
-  const r = await page.evaluate(() => { const R = realmstead, Q = R.QUAL, V = 1000 / 60, kept = () => localStorage.getItem('realmstead.qual6'), out = { first: Q.lvl, was: kept() }; Q.lvl = 4; Q.base = 3; Q.kept = 3; R.applyQuality(); Q.wait = 200; Q.easy = 0; Q.clock = 40;
+  const r = await page.evaluate(() => { const R = realmstead, Q = R.QUAL, V = 1000 / 60, kept = () => localStorage.getItem('realmstead.qual7'), out = { first: Q.lvl, was: kept() }; Q.lvl = 4; Q.base = 3; Q.kept = 3; R.applyQuality(); Q.wait = 200; Q.easy = 0; Q.clock = 40;
     const go = secs => { for (let t = 0; t < secs * 1000;) { const d = R.POST.pr > 0.8 ? 2 * V : V; R.qualityTick(d, 5, 2); t += d; } }; go(40); out.then = kept(); out.lvl = Q.lvl; Q.wait = 2; go(50); out.last = kept(); out.lvlLast = Q.lvl; return out; });
   console.log(JSON.stringify(r)); assert.equal(r.first, 3); assert.equal(r.lvl, 4); assert.equal(r.then, r.was, 'nothing learned of the larger size, nothing remembered: ' + JSON.stringify(r));
   assert.equal(r.lvlLast, 4); assert.equal(r.last, '4,3', 'the larger was too heavy: now it is');
   await ctx.close();
 });
 
-test('sizes sunk for hold-ups, or grown on the game’s own long work, by the choosers before this one are forgotten', async () => {
-  const ctx = await browser.newContext(M1_SCREEN); await ctx.addInitScript(INIT); await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('once')) { sessionStorage.setItem('once', '1'); localStorage.setItem('realmstead.qual4', '5,3'); localStorage.setItem('realmstead.qual5', '1,1'); } } catch (e) { } });
+test('sizes sunk for hold-ups or a battery saver, or grown on the game’s own long work, by the choosers before this one are forgotten', async () => {
+  const ctx = await browser.newContext(M1_SCREEN); await ctx.addInitScript(INIT); await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('once')) { sessionStorage.setItem('once', '1'); localStorage.setItem('realmstead.qual4', '5,3'); localStorage.setItem('realmstead.qual5', '1,1'); localStorage.setItem('realmstead.qual6', '6,3'); } } catch (e) { } });
   const page = await world(ctx);
-  const r = await page.evaluate(() => ({ lvl: realmstead.QUAL.lvl, old: localStorage.getItem('realmstead.qual4') || localStorage.getItem('realmstead.qual5') }));
+  const r = await page.evaluate(() => ({ lvl: realmstead.QUAL.lvl, old: localStorage.getItem('realmstead.qual4') || localStorage.getItem('realmstead.qual5') || localStorage.getItem('realmstead.qual6') }));
   assert.deepEqual(r, { lvl: 0, old: null }); await ctx.close();
 });
