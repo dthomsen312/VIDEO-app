@@ -348,7 +348,7 @@
     guitar.setCapo(song.capo, Math.max(...Songs.chordsIn(song).flatMap((id) => CHORDS[id].frets.filter((f) => f !== 'x'))));
     $('time').hidden = !on; $('time').className = 'song'; $('time').firstElementChild.style.transform = `scaleX(${player.done.filter(Boolean).length / player.bars.length || (demo ? player.bar / player.bars.length : 0)})`;
     const nid = now.next || (player.bars[player.bar + 1] || player.bars[0]).chords[0];
-    $('next').hidden = nid === now.chord; if (!$('next').hidden && renderSong.nid !== nid + prefs.lefty) { $('nextpic').innerHTML = Guitar.mini(CHORDS[nid], prefs.lefty); renderSong.nid = nid + prefs.lefty; }
+    $('next').hidden = nid === now.chord || on || rolling; if (!$('next').hidden && renderSong.nid !== nid + prefs.lefty) { $('nextpic').innerHTML = Guitar.mini(CHORDS[nid], prefs.lefty); renderSong.nid = nid + prefs.lefty; }
     guitar.set({ chord: c, fingers: null, picture: prefs.hand, pluck: null, from: null, like: null, ask: null, plain: false, talk: rolling || (on && demo) ? 'show' : false, lift: false,
       count: counting ? Math.min(song.beats, song.beats + Math.floor(now.slot / 2) + 1) : null });
     $('lap').classList.remove('rest'); $('nextword').textContent = 'Next';
@@ -366,7 +366,8 @@
     $('tapeplay').textContent = rolling ? 'Stop the record' : 'Play with the record';
     if (withTape) { $('tapespeed').textContent = `${Math.round(tape.speed * 100)}%`; const key = tape.url; if (rolling && $('chart').dataset.tape !== key) { $('chart').dataset.tape = key; $('chart').innerHTML = tapeLine(); } }
     if (!rolling && $('chart').dataset.tape) { delete $('chart').dataset.tape; paintChart(); return renderSong(); }
-    if (rolling) document.querySelectorAll('#chart button').forEach((b) => { const here = !now.off && +b.dataset.line === now.k; b.className = here ? 'now' : ''; if (here && renderSong.line !== now.k) { renderSong.line = now.k; b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
+    if (rolling) { document.querySelectorAll('#chart button').forEach((b) => (b.className = !now.off && +b.dataset.line === now.k ? 'now' : '')); lane(tape.url, tape.line.map((l) => song.sections[l.section].bars[l.bar]), now.off ? -1 : now.k, now.seg); $('songsettings').hidden = $('songcontrols').hidden = true; }
+    else if (on) lane(Songs.slug(song), player.bars.map((b) => b.chords.join(' ')), counting && !player.bar ? -1 : player.bar, now.seg, demo ? [] : player.done);
     paintStrip(now.slot);
   }
   const paintStrip = (slot) => [...$('strip').children].forEach((d, i) => d.classList.toggle('now', i === slot));
@@ -408,7 +409,7 @@
       if ((prefs.click || now.slot < 0) && ((now.slot % 2) + 2) % 2 === 0) { clickSound(now.slot === 0 || now.slot === -song.strum.length); }
       render();
     }
-    swing(now);
+    swing(now); along(now);
     if (!demo && mic === 'on') {
       analyser.getFloatTimeDomainData(buf); meter(buf);
       const got = heardChord(t, song); if (!got) return;
@@ -510,6 +511,7 @@
     const st = teacher.stroke, c = CHORDS[st.chord], out = teacher.miss(); act.pending = []; shake();
     if (v.hint && v.hint.string !== undefined) guitar.mend(v.hint, c); else guitar.strike([0, 1, 2, 3, 4, 5], 1, 'bad');
     say(out === 'miss' ? hintText(v.hint, c) : "We'll come back to that one.");
+    if (out === 'miss' && teacher.misses === 4) { ear.expect(null); rest(1300, () => show([st.chord], teacher.slow, () => { const at = teacher.k; turn(); teacher.k = at; cueStroke(); })); return; }   // stuck: watch it once more
     if (out === 'step') teachStep(); else if (out === 'moved') { guitar.mend(); cueStroke(); }
   }
 
@@ -583,7 +585,7 @@
   // The loop as a row of cards, one for each bar, with a runner along the bottom.
   function paintLoop(bar, seg, picture) {
     const s = teacher.step, all = Teach.loopOf(song.sections[s.part].bars), key = all.join('|') + s.part + prefs.lefty, from = s.at || 0;
-    if (paintLoop.key !== key || !$('loop').children.length) { paintLoop.key = key; $('loop').innerHTML = all.map((b) => { const ids = b.split(' '); return `<div class="n${ids.length}">${ids.map((id) => `<span>${CHORDS[id].name}${Guitar.mini(CHORDS[id], prefs.lefty)}</span>`).join('')}<i></i></div>`; }).join('') + '<em aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-3-5.700M17 2v5h-5"/></svg></em>'; }
+    if (paintLoop.key !== key || !$('loop').children.length) { paintLoop.key = key; $('loop').classList.remove('lane'); $('loop').innerHTML = all.map(barCard).join('') + '<em aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-3-5.700M17 2v5h-5"/></svg></em>'; }
     const single = s.kind === 'stroke' || s.strumOnly, learned = new Set(teacher.steps.slice(0, teacher.i).filter((x) => x.kind === 'bar').map((x) => x.bars[0]));
     [...$('loop').children].forEach((d, i) => {
       if (d.tagName === 'EM') return; const k = i - from, inside = !single && k >= 0 && k < s.bars.length;
@@ -608,8 +610,7 @@
     const counting = now && slot < 0 && teacher.timed && !showing;
     guitar.set({ chord: c, fingers: null, picture: prefs.hand && picture, pluck: null, from: from ? CHORDS[from] : null, like: null, ask: null, plain: false, talk: showing ? 'show' : false, lift: false, count: counting ? Math.min(song.beats, song.beats + Math.floor(slot / 2) + 1) : null });
     if (st) guitar.set({ pick: st.up ? 'up' : 'strum' }); else if (!now) guitar.set({ pick: null });
-    const after = now ? now.next : teacher.list.slice(teacher.k).map((x) => x.chord).find((x) => x !== id);
-    $('next').hidden = !after || after === id || !picture || s.strumOnly; $('nextword').textContent = 'Next'; if (!$('next').hidden) { $('nextpic').innerHTML = Guitar.mini(CHORDS[after], prefs.lefty); renderSong.nid = null; }
+    $('next').hidden = true;
     fingerKey(picture && c); picks(null); $('lap').classList.remove('rest'); $('time').hidden = true;
     for (const k of ['tuner', 'controls', 'stripnote', 'chart', 'songcontrols', 'songsettings', 'tapecontrols']) $(k).hidden = true;
     for (const k of ['strip', 'trail', 'teachcontrols']) $(k).hidden = false;
@@ -629,13 +630,13 @@
   const titled = (w) => [w.title, w.artist, w.year].filter(Boolean).join(' · ');
   function openRecorder(want, s = null, line = '') {
     if (rec) dropMedia();
-    rec = { want, song: s, bars: [], phase: 'choose' }; $('recorder').hidden = false; $('recname').textContent = titled(want);
+    rec = { want, song: s, bars: [], phase: 'choose' }; $('recorder').hidden = false; $('stage').hidden = $('songs').hidden = true; $('recname').textContent = titled(want);
     $('found').innerHTML = s ? loopCards(s) : ''; $('found').hidden = !s; recSay(line || (s ? "Play me the record and I'll match the chords, the key and the speed to it." : "Play it to me and I'll work out the chords by ear."));
     paintRec(); $('finder').scrollIntoView({ block: 'start' });
   }
   const recSay = (text) => ($('recsay').textContent = text);
   function dropMedia() { if (rec && rec.media && rec.media.state !== 'inactive') { rec.media.onstop = null; rec.media.stop(); } if (rec) rec.media = null; }
-  function closeRecorder() { dropMedia(); if (rec && rec.worker) rec.worker.terminate(); rec = null; $('recorder').hidden = true; }
+  function closeRecorder() { dropMedia(); if (rec && rec.worker) rec.worker.terminate(); rec = null; $('recorder').hidden = true; $('stage').hidden = false; $('songs').hidden = view !== 'songs'; }
   function loopCards(s) {                                   // each part of the song as its row of shapes
     return s.sections.map((p) => `<div class="part"><h3>${esc(p.name)}</h3><div class="shapes">${Teach.loopOf(p.bars).slice(0, 8).map((b) => `<div class="n${b.split(' ').length}">${b.split(' ').map((id) => `<span>${CHORDS[id].name}${Guitar.mini(CHORDS[id], prefs.lefty)}</span>`).join('')}</div>`).join('')}</div></div>`).join('') + (s.capo ? `<p class="fact"><b>Capo ${s.capo}</b></p>` : '');
   }
@@ -739,7 +740,7 @@
     if (tape.on && from === null) { stopTape(); render(); return; }
     if (player && player.on) stopSong();
     const el = $('tape'); if (from !== null) el.currentTime = Math.max(0, from - 0.05); el.playbackRate = tape.speed; el.preservesPitch = true;
-    tape.on = true; tape.last = -1; el.play().catch(() => { tape.on = false; say("The record won't play here.", 'warn'); render(); }); say(''); render();
+    tape.on = true; tape.last = -1; el.play().catch(() => { tape.on = false; say("The record won't play here.", 'warn'); render(); }); say(''); render(); $('stage').scrollIntoView({ block: 'start' });
   }
   function tapeAt() {                                        // which stroke of which bar is sounding now
     const b = tape.beats, pos = $('tape').currentTime; let lo = 0, hi = b.length - 1; if (!b.length || pos < b[0].at) return null;
@@ -748,10 +749,20 @@
     const list = song.sections[as.section].bars[as.bar].split(' '), part = (as.beat + frac) / song.beats, seg = Math.min(list.length - 1, Math.floor(part * list.length)), after = b.slice(lo - tape.shift, lo - tape.shift + 9).map((q) => song.sections[q.section].bars[q.bar].split(' ')[0]).find((id) => id !== list[seg]);
     return { ...as, part, seg, chord: list[seg], next: list[seg + 1] || after || list[seg], slot: Math.floor(part * song.strum.length) };
   }
+  // Every bar as a card, sliding past under the guitar. k: the bar being played, or -1.
+  function lane(id, bars, k, seg, done = []) {
+    const box = $('loop'), key = id + bars.length + prefs.lefty; box.hidden = false;
+    if (paintLoop.key !== key || !box.classList.contains('lane')) { paintLoop.key = key; box.classList.add('lane'); box.innerHTML = `<div class="belt">${bars.map(barCard).join('')}</div>`; }
+    const belt = box.firstElementChild, d = belt.children[Math.max(0, k)];
+    [...belt.children].forEach((c, i) => { c.className = `n${c.querySelectorAll('span').length} ${i === k ? 'now' : i < k ? 'past' : ''} ${done[i] ? 'known' : ''}`; [...c.querySelectorAll('span')].forEach((sp, j) => (sp.className = i === k && j === seg ? 'on' : '')); if (i !== k) c.querySelector('i').style.transform = ''; });
+    if (d) belt.style.transform = `translateX(${Math.min(0, box.clientWidth * 0.24 - d.offsetLeft).toFixed(0)}px)`;
+  }
+  const barCard = (bar) => { const ids = bar.split(' '); return `<div class="n${ids.length}">${ids.map((id) => `<span>${CHORDS[id].name}${Guitar.mini(CHORDS[id], prefs.lefty)}</span>`).join('')}<i></i></div>`; };
+  function along(now) { const d = document.querySelector('#loop .belt .now i'); if (d) d.style.transform = `scaleX(${Math.max(0, Math.min(1, now.part)).toFixed(3)})`; }
   function tapeTick() {
     if ($('tape').ended) { stopTape(); render(); return; }
     const now = tapeAt(), key = now ? now.k * 100 + now.slot : -1;
-    if (now) swing(now); else guitar.view.pick = null;
+    if (now) { swing(now); along(now); } else guitar.view.pick = null;
     if (key !== tape.last) { tape.last = key; renderSong(); }
   }
   function tapeLine() {

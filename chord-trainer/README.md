@@ -15,9 +15,17 @@ listening**. After that your hands can stay on the guitar.
   short progression.
 - **Voice**: says each chord's name as you play it, plays the chords back while
   you rest, and plays the pattern back when a level ends. Say the names with it.
-- **Songs**: built-in easy versions with a strum pattern, or type any song and
-  Claude works out the chords. "Wait until I get each bar" holds the song until
-  the right chord is heard.
+- **Songs**: 25 built-in easy versions, or type a title, artist and year and
+  Claude looks up the chords. Then it can check them against the record: play the
+  song near the device, or open a music file. It finds the beat, the key (as a
+  capo) and which bar is sounding when. With no chart to go on, it writes one from
+  the sound alone.
+- **Teach me** takes a song apart. Any shapes you haven't met come first. Then you
+  hear the loop, learn the strum one stroke at a time, then each bar stroke by
+  stroke, then bars joined up, then the loop faster, then from memory, then the
+  whole song. It starts slowly enough to think and slows down again if you miss.
+- **Play along** waits on each bar until it hears the right chord. **Play with the
+  record** keeps the pictures in step with a record you have played it.
 - **Tuner**: runs at the start of a session. The listening depends on it.
 - **Left-handed**: mirrors every picture.
 
@@ -49,6 +57,13 @@ The song is accepted with or without the capo on.
 Two things are not to scale, so the fingers stay readable: the neck is drawn
 bigger than the body, and it meets the body sooner than on a real guitar.
 
+Learning a song adds a few more:
+
+- The strum is a row of arrows that light up in turn and turn green as you play.
+- The loop is a row of cards, one shape per bar, with a runner along the bottom.
+  In time with music the cards slide past under the guitar.
+- The way through the song is a row of small pictures you can tap.
+
 ## Running and testing
 
 ```bash
@@ -70,6 +85,9 @@ build step and nothing to install.
 | `listen.js` | Chord check, single-string check, tuner, strum detection |
 | `coach.js` | What to ask next, when to help, rest, review or move up |
 | `songs.js` | Built-in songs, the request to Claude, the play-along clock |
+| `teach.js` | The steps of a song lesson and when each is done |
+| `record.js` | Beat, chords and key of a record, and lining it up with a chart |
+| `record-worker.js` | Runs `record.js` off the page |
 | `guitar.js` | The moving parts: strings, finger dots, pick, corrections |
 | `art.js` | The painted guitar behind them |
 | `speaker.js` | Says chord names, on the audio clock |
@@ -94,6 +112,29 @@ lands under the voice can be missed.
 
 When a chord is wrong it names a finger only if the sound points to one. That is
 a best guess and is sometimes the wrong finger.
+
+## How the record listening was checked
+
+On 12 made-up songs played by software instruments (drums, bass, guitar, melody):
+
+- With the right chart it found the right key 12 times out of 12, clean or with
+  the sound of a phone speaker in a room added. The bars landed in the right place
+  in 11 of 12 clean and 10 of 12 with the room added. If they land a beat out, the
+  two **beat** buttons shift them.
+- It turned down 21 of 24 wrong charts. The other three share most of their chords
+  with the right one.
+- Writing a chart with nothing to go on, the chord was right 88 to 100% of the time.
+- Silence, hiss, a hum and 40 seconds of talking were all refused.
+
+On 30 real solo guitar recordings (GuitarSet) it named the plain major or minor
+chord right about two thirds of the time: over 80% on rock, less on jazz and funk.
+**It has not been tried on commercial records**, so expect it to be weaker on
+dense mixes, songs that change speed, and anything with unusual chords.
+
+It can't hear a strumming pattern in a record. The strum comes from the chart or is
+a suggestion, and the page says so. In a lesson it hears that you strummed and
+when, but not whether it was down or up. In simulated playing it heard 99% of
+strums, and in real recordings about 80% of them.
 
 ## Why it teaches this way
 

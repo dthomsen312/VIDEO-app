@@ -336,9 +336,11 @@
   // Everything the page wants to know about a record: does the chart fit it, and
   // what chart would the record itself suggest?
   async function study(raw, rate, { song = null, known = [], tell = null } = {}) {
-    const h = await hear(raw, rate, { hint: song ? song.bpm : 0, tell }); if (!h || !musical(h)) return null;
-    const own = song ? match(song, h) : null, made = chart(h, { known }), fit = made && match(made, h);
+    let h = await hear(raw, rate, { hint: song ? song.bpm : 0, tell }); if (!h || !musical(h)) return null;
+    let made = chart(h, { known }), fit = made && match(made, h); const own = song ? match(song, h) : null;
     const fits = !!own && (!fit || own.worth > fit.worth - 0.45) && own.agree * own.covered > 0.5 && own.breaks < 0.25;
+    // The wrong chart brings the wrong speed with it. Listen again without the hint.
+    if (song && !fits) { h = (await hear(raw, rate, { tell })) || h; made = chart(h, { known }); fit = made && match(made, h); }
     return { seconds: h.seconds, cents: h.cents, own, made: made && { ...made, capo: fit.up <= 7 ? fit.up : made.capo }, fit, fits };
   }
 

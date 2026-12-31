@@ -13,3 +13,7 @@ This app is for someone who learns through pictures and patterns, not text.
 - Plucking and strumming are shown over the sound hole, never on the neck.
 - Anything the app plays through the speaker in a lesson goes through `tell()`
   in `app.js`, so the microphone doesn't mistake it for playing.
+- In a song lesson the current stroke, the current bar and what comes next must all
+  be visible without scrolling, and the guitar must not move when they change.
+- Say where chords came from: looked up, checked against a record, or worked out by
+  listening. Never claim to have heard a strum pattern in a record.

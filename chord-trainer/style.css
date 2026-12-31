@@ -156,7 +156,7 @@ output { min-width: 3.2em; }
 #strip .now svg { stroke: var(--dark); }
 #strip .miss.now { background: none; color: var(--ink); box-shadow: inset 0 0 0 3px var(--line); }
 #strip .miss.now svg { stroke: var(--ink); }
-#songcontrols { padding-block-start: 12px; }
+#songcontrols, #tapecontrols { padding-block-start: 12px; }
 #stripnote { color: var(--soft); font-size: 15px; padding-block-start: 8px; }
 #chart { padding-block-start: 18px; }
 #chart h3 { margin: 12px 0 6px; font-size: 16px; }
@@ -248,7 +248,7 @@ output { min-width: 3.2em; }
 #trail .title { font-weight: 800; padding-inline: 4px; }
 #loop { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 12px; align-items: center; }
 #loop[hidden] { display: none; }
-#loop > div { position: relative; display: flex; gap: 5px; padding: 8px 9px 13px; border-radius: 14px; background: var(--panel); opacity: .45; overflow: hidden; }
+#loop:not(.lane) > div { position: relative; display: flex; gap: 5px; padding: 8px 9px 13px; border-radius: 14px; background: var(--panel); opacity: .45; overflow: hidden; }
 #loop span { width: 96px; }
 #loop .n2 span { width: 74px; }
 #loop .n3 span, #loop .n4 span { width: 58px; font-size: 16px; }
@@ -260,6 +260,12 @@ output { min-width: 3.2em; }
 #loop .got { outline: 4px solid var(--good); }
 #loop .bad { outline: 4px solid var(--bad); }
 #loop .blank .mini { opacity: .06; }
+#loop.lane { flex-wrap: nowrap; overflow: hidden; padding-block: 16px 4px; }
+#loop .belt { display: flex; gap: 8px; transition: transform .35s ease-out; }
+#loop .belt > div { position: relative; flex: none; display: flex; gap: 5px; padding: 8px 9px 13px; border-radius: 14px; background: var(--panel); overflow: hidden; }
+#loop .belt > .now { outline-offset: -4px; }
+#loop .belt > .past { opacity: .35; }
+#loop .belt > .known { background: #24523f; }
 #loop i { position: absolute; inset: auto 0 0; height: 6px; background: var(--ink); transform: scaleX(0); transform-origin: left; }
 #loop em svg { width: 34px; height: 34px; fill: none; stroke: var(--soft); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 #strip .hit { background: #24523f; }
@@ -294,7 +300,7 @@ dd a { white-space: nowrap; }
   #recorder { grid-template-columns: 1fr; gap: 12px; }
   .turntable { width: 150px; margin-inline: auto; }
   .shapes span { width: 74px; } .shapes .n2 span { width: 58px; }
-  #loop { gap: 5px; } #loop > div { padding: 6px 6px 11px; }
+  #loop { gap: 5px; } #loop:not(.lane) > div, #loop .belt > div { padding: 6px 6px 11px; }
   #loop span { width: 66px; font-size: 16px; } #loop .n2 span { width: 52px; }
   .dots text, .trail text { font-size: 14px; }
   .names text { font-size: 12px; }
