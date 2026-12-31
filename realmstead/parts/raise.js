@@ -8,14 +8,16 @@
 const RSE={on:true,all:false,still:false,none:false,L:[],v:-1,n:-1,t:0,end:0,mine:new Map()};   // (on: off, all stands at once; all: also in the older checks' way of playing; still, none: for checks)
 const RSE_T={hut:180,florist:240,market:240,bakery:300,healer:300,library:300,mint:360,school:360,chapel:420,barracks:480,warroom:480};
 const rseOf=t=>t&&t[0]==='~'?t.slice(1):t, rseTime=id=>RSE_T[id]||(SETD[id]?id==='s_tavern'?480:300:0), rseWay=id=>rseTime(id)>0, rseNow=()=>!RSE.on||AIM.near&&!RSE.all;
-for(const id of [...Object.keys(RSE_T),...Object.keys(SETD)]){ const k='~'+id; STRUCT[k]={name:STRUCT[id].name,hp:Math.round(STRUCT[id].hp/2)}; BSIZE[k]=BSIZE[id]; if(SET_DOOR.has(id)) SET_DOOR.add(k); if(SET_ROW.has(id)) SET_ROW.add(k); }
+for(const id of [...Object.keys(RSE_T),...Object.keys(SETD)]){ const k='~'+id; STRUCT[k]={name:STRUCT[id].name,hp:Math.round(STRUCT[id].hp/2)}; BSIZE[k]=BSIZE[id]; if(SET_DOOR.has(id)) SET_DOOR.add(k); if(SET_ROW.has(id)) SET_ROW.add(k); if(DISTRICT_TYPES.has(id)) DISTRICT_TYPES.add(k); }
 // how far it is, in words and as a small bar
 const rsePct=s=>Math.floor(clamp(1-s.rz/s.rn,0,0.99)*100)+' %', rseSay=s=>esc(STRUCT[s.type].name)+' · '+rsePct(s)+'<span class="hp"><i style="width:'+(clamp(1-s.rz/s.rn,0,1)*100).toFixed(0)+'%;background:#d8ae57"></i></span>';
-// out of a saved world or from the host: sound numbers only. The host's count is taken up unless it is a moment behind your own page's
-const rseClean=d=>{ if(typeof d.type!=='string'||d.type[0]!=='~') return {}; const rn=clamp(+d.rn||rseTime(rseOf(d.type))||300,10,2000); return {rn,rz:clamp(typeof d.rz==='number'?d.rz:rn,0,rn),rr:clamp(+d.rr||0,0,12),hutN:d.hutN?clamp(d.hutN|0,2,3):undefined}; };
-function rseTold(s,d){ s.rr=clamp(+d.rr||0,0,12); const z=clamp(d.rz,0.02,s.rn); if(z<s.rz||z>s.rz+4) s.rz=z; rseDraw(s); }
+// out of a saved world or from the host: sound numbers only. A friend's page that is a little ahead of the host's count waits for it (s.ra: by how many seconds of work), it never goes back
+const rseClean=d=>{ if(typeof d.type!=='string'||d.type[0]!=='~') return {}; const rn=clamp(+d.rn||rseTime(rseOf(d.type))||300,10,2000); return {rn,rz:clamp(typeof d.rz==='number'?d.rz:rn,0,rn),rr:clamp(+d.rr||0,0,12),hutN:d.hutN?clamp(d.hutN|0,2,3):undefined,pk:clamp(+d.pk||1,0.2,1)}; };
+function rseTold(s,d){ s.rr=clamp(+d.rr||0,0,12); const z=clamp(d.rz,0.02,s.rn), a=z-s.rz; if(a<0||a>15){ s.rz=z; s.ra=0; } else s.ra=a; rseDraw(s); }
 const rseSites=()=>{ if(RSE.v!==structVer||RSE.n!==structs.length){ RSE.v=structVer; RSE.n=structs.length; RSE.L=structs.filter(s=>s.rz!==undefined); } return RSE.L; };
-function rseBegin(owner,fac,d){ const T=rseTime(d.type); return addStruct('~'+d.type,d.x,d.z,{owner,fac,face:d.face!==undefined?+d.face:undefined,rot:d.rot||0,rn:T,rz:T,rr:0,hutN:d.type==='hut'?clamp(d.hutN||2,2,3):undefined}); }
+function rseBegin(owner,fac,d){ const T=rseTime(d.type); return addStruct('~'+d.type,d.x,d.z,{owner,fac,face:d.face!==undefined?+d.face:undefined,rot:d.rot||0,rn:T,rz:T,rr:0,pk:clamp(+d.pk||1,0.2,1),hutN:d.type==='hut'?clamp(d.hutN||2,2,3):undefined}); }
+// (struck down it gives back half of what was really paid for it, and as much of the other half as is not used up)
+function rseBack(s,cost){ const q=0.5+0.5*clamp(s.rz/s.rn,0,1), o={}; for(const k in cost) o[k]=Math.floor(cost[k]*q*(cost.firm&&k==='coins'?1:s.pk||1)); return o; }
 // how far a place is from a site's walls (0 or less: inside)
 function rseOff(s,x,z){ const R=s.rg, c=Math.cos(s.ry||0), n=Math.sin(s.ry||0), dx=x-s.x, dz=z-s.z, u=Math.abs(dx*c-dz*n)-(R?R.w:4)/2, v=Math.abs(dx*n+dz*c)-(R?R.d:4)/2; return u>0||v>0?Math.hypot(Math.max(u,0),Math.max(v,0)):Math.max(u,v); }
 
@@ -82,13 +84,14 @@ function rseMesh(s){
   const id=rseOf(s.type), ry=s.face!==undefined?s.face:s.rot?Math.PI/2:0, g=new THREE.Group(), fake=()=>({type:id,x:s.x,z:s.z,y:s.y,rot:s.rot,face:s.face,id:s.id,fac:s.fac,owner:s.owner,workers:[],lvl:1,hp:1,maxHp:1,_hid:[90001,90002,90003],_ghost:1}), q=fake(), sq=houseSeq, B=BSIZE[id];
   let K=null, W=null, h=null, C, E=null, y0=0; s.roofs=s.inner=s.mini=s.small=s.stations=null; s.ramps=undefined; s.floors=undefined;
   if(player&&Math.hypot(s.x-player.x,s.z-player.z)<160) mdwRedo(s.x,s.z,footR(id)+1);
-  if(BUILT[id]){ K=builtKit(q,new THREE.Group(),ry); BUILT[id](q,K,new THREE.Group()); h=K.mini.houses[0]||null; C=K.cols; if(K.ramps.length){ s.floors=[]; s.ramps=K.ramps; } if(h){ y0=h.y-s.y; E=homeEaves(h); } }
+  if(BUILT[id]){ K=builtKit(q,new THREE.Group(),ry); BUILT[id](q,K,new THREE.Group()); s.bare=q.bare||null; h=K.mini.houses[0]||null; C=K.cols; if(K.ramps.length){ s.floors=[]; s.ramps=K.ramps; } if(h){ y0=h.y-s.y; E=homeEaves(h); } }
   else { const b=W=buildWorkMesh(new THREE.Group(),q,ry), c=Math.cos(ry), n=Math.sin(ry); if(!GROUND_SKIP.has(id)) groundBB(b,q,ry); C=b.cols.map(w=>({x:s.x+w.x*c+w.z*n,z:s.z-w.x*n+w.z*c,rot:ry+w.rot,hx:w.hx,hz:w.hz,br:Math.hypot(w.hx,w.hz)+1.2,house:true})); }
   houseSeq=sq; const top=h?h.y+FLOOR_TOP():0;
-  // from the first its footing holds you, as high as its floor; its walls from the moment the posts stand
+  // from the first its footing holds you, as high as its floor; its walls from the moment the posts stand (the shell alone: the hearth, the beds and tables come with the building), what stands before its front (a counter) with the last of the work
   const own=h?C.filter(w=>w.own):C, low=h?own.filter(w=>w.lo===undefined||w.lo<top).map(w=>Object.assign({},w,{lo:undefined,hi:top,walk:true})):[];
+  const shell=h?own.filter(w=>w.lo===undefined&&w.hi===undefined&&Math.min(w.hx,w.hz)<0.2):own, fore=h?own.filter(w=>{ const c=Math.cos(h.ry), n=Math.sin(h.ry), x=w.x-h.x, z=w.z-h.z; return Math.abs(x*c-z*n)>h.w/2+0.1||Math.abs(x*n+z*c)>h.d/2+0.1; }).filter(w=>!shell.includes(w)):[];
   let far=10.95; for(const c of C) far=Math.max(far,Math.hypot(c.x-s.x,c.z-s.z)+(c.br||3)+0.5); s.big=far*far; s.tall=5+Math.abs(y0);
-  s.rg={mesh:null,U:null,h,w:h?h.w:B[0]-0.4,d:h?h.d:B[1]-0.4,E:E===null?3:E,low,all:own,k:-1,yard:null,wood:null,ring:null}; s.cols=low;
+  s.rg={mesh:null,U:null,h,w:h?h.w:B[0]-0.4,d:h?h.d:B[1]-0.4,E:E===null?3:E,low,all:shell,last:shell.concat(fore),k:-1,yard:null,wood:null,ring:null}; s.cols=low;
   g.position.set(s.x,s.y,s.z); g.rotation.y=ry; scene.add(g); s.group=g; s.ry=ry; s.rj=rseWork(s,g,K,W,fake,ry,y0,E,h); }
 // its stacks and its pieces, made in the frames after the click, a little in each (rseMake; rseWhole: all of it now)
 function* rseWork(s,g,K,W,fake,ry,y0,E,h){
@@ -116,7 +119,7 @@ function* rseYard(s,g,fake,ry,y0){
 // as much of it as the work has come to
 function rseDraw(s,quiet){
   const R=s.rg; if(!R||!R.U) return; const f=clamp(1-s.rz/s.rn,0,1), U=R.U; let k=Math.max(0,R.k); while(k<U.length&&U[k].t<=f) k++; while(k>1&&U[k-1].t>f) k--; if(k===R.k) return;
-  const more=R.k>=0&&k>R.k, st=U[k-1].st; R.mesh.geometry.setDrawRange(0,U[k-1].e); R.mesh._still=null; R.k=k; const c=st===0?R.low:R.all; if(s.cols!==c) s.cols=c;
+  const more=R.k>=0&&k>R.k, st=U[k-1].st; R.mesh.geometry.setDrawRange(0,U[k-1].e); R.mesh._still=null; R.k=k; const c=st===0?R.low:st<6?R.all:R.last; if(s.cols!==c) s.cols=c;
   if(R.yard){ let b=0, e=0; for(const [v,o] of R.yard.E){ if(v<=f) b=o; e=o; } const G=R.yard.m.geometry; if(G.drawRange.start!==b){ G.setDrawRange(b,e-b); R.yard.m._still=null; } R.yard.m.visible=b<e; }
   if(R.wood){ const v=st>=2&&st<6; if(R.wood.m.visible!==v) R.wood.m.visible=v; }
   if(more&&!quiet) rseLaid(s,U[k-1]); }
@@ -125,23 +128,24 @@ function rseLaid(s,u){ const p=rotL(s.x,s.z,s.ry,u.x,u.z), d=player?Math.hypot(p
 
 // ---- the work ----
 function rseTick(dt){
-  rseMake(); const L=rseSites(); if(!L.length&&!RSE.mine.size){ if(player&&player.rsb) rseStop(); return; } const host=!net.guest(); RSE.t-=dt; const beat=RSE.t<=0; if(beat) RSE.t=0.5;
-  for(const s of L.slice()){ let r=s.rr||0; if(host){ r=rseCrew(s,beat); if(Math.abs(r-(s.rr||0))>0.05) s.rr=r; } if(RSE.still) continue; s.rz=Math.max(host?0:0.02,s.rz-r*dt); rseDraw(s); }
+  rseMake(); const L=rseSites(); if(!L.length&&!RSE.mine.size){ if(player&&player.rsb) rseStop(); if(RSE.pup){ RSE.pup=false; rsePuppets(L); } return; } const host=!net.guest(); RSE.t-=dt; const beat=RSE.t<=0; if(beat) RSE.t=0.5;
+  for(const s of L.slice()){ let r=s.rr||0; if(host){ r=rseCrew(s,beat); if(Math.abs(r-(s.rr||0))>0.05) s.rr=r; } if(RSE.still) continue; if(!host&&s.ra>0){ s.ra-=r*dt; continue; } s.rz=Math.max(host?0:0.02,s.rz-r*dt); rseDraw(s); }
   rseHelp(dt); if(beat){ rseMine(); if(!host) rsePuppets(L); }
   if(host&&!RSE.still) for(const s of L.slice()) if(s.rz<=0&&structs.includes(s)) rseDone(s); }
 // it stands: the site goes, the building itself is set down (its people come with it, its shop opens)
 function rseDone(s){ const d={type:rseOf(s.type),x:s.x,z:s.z,face:s.face,rot:s.rot||0,hutN:s.hutN,nc:true}, o=s.owner, f=s.fac; for(const m of s.rc||[]) rseLeave(m,s); s.rc=null; removeStruct(s); return buildFor(o,f,d,true); }
 // your own: told when it is done (on every page by itself: the site is gone and the building is there)
-function rseMine(){ const M=RSE.mine; for(const s of rseSites()) if(s.owner===MY_ID&&!M.has(s.id)) M.set(s.id,{id:rseOf(s.type),x:s.x,z:s.z});
-  for(const [i,o] of M){ const q=structById.get(i); if(q&&q.rz!==undefined) continue; const s=structs.find(q=>q.type===o.id&&Math.hypot(q.x-o.x,q.z-o.z)<0.05); if(!s&&(o.n=(o.n||0)+1)<12) continue; M.delete(i); if(!s||s.owner!==MY_ID||s.fac!==player.fac) continue; const b=ALLB.find(b=>b.id===o.id), c=(facById[s.fac]||{color:'#ffc95e'}).color; sfx('quest',0.6); burst(s.x,s.y+2,s.z,'#d8c49a',18);
-      if(SETD[o.id]){ SDN.news.add(shopKey(s.x,s.z)); SHOPR.t=0; } else note(b.name+' built'+(b.slots>0?'. Idle villagers will take the jobs here.':''),c); } }
+function rseMine(){ const M=RSE.mine; for(const s of rseSites()) if(s.owner===MY_ID&&!M.has(s.id)) { M.set(s.id,{id:rseOf(s.type),x:s.x,z:s.z}); if(SETD[rseOf(s.type)]) SDN.news.add(shopKey(s.x,s.z)); }
+  for(const [i,o] of M){ const q=structById.get(i); if(q&&q.rz!==undefined) continue; const s=structs.find(q=>q.type===o.id&&Math.hypot(q.x-o.x,q.z-o.z)<0.05); if(!s&&(o.n=(o.n||0)+1)<12) continue; M.delete(i); if(!s||s.owner!==MY_ID||s.fac!==player.fac){ SDN.news.delete(shopKey(o.x,o.z)); continue; } addXp('building',3); const b=ALLB.find(b=>b.id===o.id), c=(facById[s.fac]||{color:'#ffc95e'}).color; sfx('quest',0.6); burst(s.x,s.y+2,s.z,'#d8c49a',18);
+      if(SETD[o.id]) SHOPR.t=0; else note(b.name+' built'+(b.slots>0?'. Idle villagers will take the jobs here.':''),c); } }
 // what its people do in a second. Far from everyone two do it by the clock; near, whoever stands at its walls with a hammer
 function rseCrew(s,beat){
-  if(RSE.none) return 0; const near=nearestHuman(s.x,s.z).d, C=s.rc||(s.rc=[]); if(near>(C.length?130:112)){ if(C.length){ for(const m of C) if(!m.dead){ if(m.bhire){ m.dead=true; scene.remove(m.rig.g); } else rseLeave(m,s); } C.length=0; } return 2; }
+  if(RSE.none) return 0; const near=nearestHuman(s.x,s.z).d, C=s.rc||(s.rc=[]), F=facById[s.fac]; for(let i=C.length-1;i>=0;i--) if(C[i].fac!==s.fac||!F||F.fallen){ if(!C[i].dead) rseLeave(C[i]); C.splice(i,1); } if(!F||F.fallen) return 0;   // (a realm that is no more builds nothing)
+  if(near>(C.length?130:112)){ if(C.length){ for(const m of C) if(!m.dead){ if(m.bhire){ m.dead=true; scene.remove(m.rig.g); } else rseLeave(m,s); } C.length=0; } return 2; }
   if(beat){ for(let i=C.length-1;i>=0;i--) if(C[i].dead||C[i].bld!==s.id) C.splice(i,1);
     // up to four of your own with nothing to do; hired hands make it two
-    if(C.length<4){ let b=null, bd=80; for(const m of mobs){ if(m.kind!=='villager'||m.dead||m.fac!==s.fac||m.job||m.bld||m.hiredUntil||m.hiredFrom||m.traffic||m.envoy||m.threat||m.hidden||m.captive||m.jailed||m.role==='traveler'||m.role==='driver') continue; const d=Math.hypot(m.x-s.x,m.z-s.z); if(d<bd){ bd=d; b=m; } } if(b) rseTake(b,s); }
-    if(C.length<2){ const p=rseFrom(s,near); if(p){ const m=spawnUnit('villager',s.fac,p[0],p[1],'builder',{traffic:true,bhire:true}); m.name='Builder'; m.bu=p[2]; rseTake(m,s); } } }
+    let b=null; if(C.length<4){ let bd=80; for(const m of mobs){ if(m.kind!=='villager'||m.dead||m.fac!==s.fac||m.job||m.bld||m.hiredUntil||m.hiredFrom||m.traffic||m.envoy||m.threat||m.hidden||m.captive||m.jailed||m.role==='traveler'||m.role==='driver') continue; const d=Math.hypot(m.x-s.x,m.z-s.z); if(d<bd){ bd=d; b=m; } } if(b) rseTake(b,s); }
+    if(!b&&C.length<2){ const p=rseFrom(s,near); if(p){ const m=spawnUnit('villager',s.fac,p[0],p[1],'builder',{traffic:true,bhire:true}); m.name='Builder'; m.bu=p[2]; rseTake(m,s); } } }
   let n=0; for(const m of C) if(!m.dead&&(m.atw||m.bst>2)) n++; return Math.max(n,0.35); }
 function rseTake(m,s){ m.bld=s.id; m.atw=0; m.bst=0; m.bt=null; m.cpath=null; if(!m.toolMesh){ m.toolMesh=armMesh('hammer'); (m.ppl?m.ppl.handR:m.rig.handR).add(m.toolMesh); m.bham=true; } (s.rc||(s.rc=[])).push(m); }
 // a hired one goes off and is gone at the end of the way; one of yours is free again
@@ -153,23 +157,32 @@ function rseFrom(s,near){ const R=rseRing(s); if(near>62&&R.n){ const i=(R.a+Mat
   const e=camera.matrixWorld.elements, H=humans(); let best=null, bs=-1e9; for(let i=0;i<20;i++){ const a=i*0.314+Math.random()*0.2, r=rand(30,42), x=s.x+Math.sin(a)*r, z=s.z+Math.cos(a)*r, g=groundAt(x,z); if(g<0.9||slopeAt(x,z)>0.7||CITIES.length&&cityBlocks(x,z,0.8)) continue; let d=1e9; for(const h of H) d=Math.min(d,Math.hypot(h.x-x,h.z-z)); if(d<18) continue;
     const dx=x-camera.position.x, dz=z-camera.position.z, l=Math.hypot(dx,dz)||1, f=-(dx*e[8]+dz*e[10])/l, v=(f<0.45?20:0)+Math.min(d,40)*0.2-Math.abs(g-s.y)-(s.fac&&beyondWalls(s.fac,x,z)?6:0)+Math.random()*3; if(v>bs){ bs=v; best=[x,z,undefined]; } }
   return best||(R.n?[R.L[R.a][0],R.L[R.a][1],R.a]:null); }
-// the way round its walls, a step apart: the longest stretch of it where someone can stand
+// the way round its walls, a step apart: the longest stretch of it where someone can stand, to the last (what will stand before the front counts from the first)
 function rseRing(s){
-  const R=s.rg; if(R.ring&&R.ring.v===structVer) return R.ring; const w=R.w/2+0.82, d=R.d/2+0.82, per=4*(w+d), N=Math.max(14,Math.round(per/1.05)), L=[], ok=[], e={x:0,z:0,r:0.4,fac:s.fac};
+  const R=s.rg; if(R.ring&&R.ring.v===structVer) return R.ring; const was=s.cols; s.cols=R.last||was; const w=R.w/2+0.82, d=R.d/2+0.82, per=4*(w+d), N=Math.max(14,Math.round(per/1.05)), L=[], ok=[], e={x:0,z:0,r:0.4,fac:s.fac};
   for(let i=0;i<N;i++){ let u=(i+0.5)/N*per, x, z, f; if(u<2*w){ x=-w+u; z=d; f=Math.PI; } else if((u-=2*w)<2*d){ x=w; z=d-u; f=-Math.PI/2; } else if((u-=2*d)<2*w){ x=w-u; z=-d; f=0; } else { u-=2*w; x=-w; z=-d+u; f=Math.PI/2; } const p=rotL(s.x,s.z,s.ry,x,z), g=groundAt(p[0],p[1]); L.push([p[0],p[1],s.ry+f]); e.x=p[0]; e.z=p[1]; e.y0=g; e.y=undefined; pushOut(e,2); ok.push(g>0.4&&Math.abs(g-s.y)<2.2&&Math.hypot(e.x-p[0],e.z-p[1])<0.12); }
-  let a=0, n=0; for(let i=0;i<N;i++){ if(!ok[i]||ok[(i+N-1)%N]&&ok.some(v=>!v)) continue; let k=0; while(k<N&&ok[(i+k)%N]) k++; if(k>n){ n=k; a=i; } if(k===N) break; } return R.ring={L,a,n,v:structVer}; }
-// one of its builders: walks up to its walls, along them to a place, hammers there a while, then goes to the next
+  let a=0, n=0; for(let i=0;i<N;i++){ if(!ok[i]||ok[(i+N-1)%N]&&ok.some(v=>!v)) continue; let k=0; while(k<N&&ok[(i+k)%N]) k++; if(k>n){ n=k; a=i; } if(k===N) break; } s.cols=was; return R.ring={L,a,n,v:structVer}; }
+// one of its builders: walks up to its walls, along them to a place, hammers there a while, then goes to the next. Along the walls he goes by the line itself (each of its places is free, rseRing), with nobody
+// on his way: people who squeezed past one another there pushed each other over the footing, and stood in the house when its walls went up
 function rseAI(m,dt){
   const s=structById.get(m.bld); if(!s||!s.rg||m.job){ rseLeave(m,s); return m.role==='traveler'; } const R=rseRing(s), N=R.L.length; if(!R.n){ m.atw=1; m.moving=false; return true; }
-  if(m.bu===undefined){ let b=0, bd=1e9; for(let k=0;k<R.n;k++){ const i=(R.a+k)%N, q=R.L[i], d=(q[0]-m.x)**2+(q[1]-m.z)**2; if(d<bd){ bd=d; b=i; } } bd=Math.sqrt(bd); const q=R.L[b]; m.atw=0; if(bd<0.8){ m.bu=b; return true; } if(bd>25&&commute(m,q[0],q[1],2.6,dt)) return true; moveMob(m,q[0],q[1],bd>9?3.3:2,dt); if(m.stuck>5){ m.stuck=0; m.bst++; if(m.bst>2) m.bu=b; } return true; }
-  const k0=(m.bu-R.a+N)%N; if(k0>=R.n){ m.bu=undefined; return true; }
-  if(!m.bt||simT>m.bt.end){ let k=k0; for(let i=0;i<8;i++){ k=Math.floor(Math.random()*R.n); if(Math.abs(k-k0)>1&&Math.abs(k-k0)<11&&!(s.rc||[]).some(o=>o!==m&&o.bt&&Math.abs(o.bt.k-k)<3)) break; } m.bt={k,end:simT+rand(12,22)}; }
-  if(k0!==m.bt.k&&!(m.bst>2)){ const i=(m.bu+(R.n===N&&(m.bt.k-k0+N)%N>N/2||R.n!==N&&m.bt.k<k0?N-1:1))%N, q=R.L[i], d=Math.hypot(q[0]-m.x,q[1]-m.z); m.atw=d<3?m.atw:0; if(d<0.45) m.bu=i; else { moveMob(m,q[0],q[1],1.7,dt); if(m.stuck>3){ m.stuck=0; m.bst++; m.bt.k=k0; } } return true; }
-  const q=R.L[m.bu]; if(Math.hypot(q[0]-m.x,q[1]-m.z)>0.8&&!(m.bst>2)){ moveMob(m,q[0],q[1],1.7,dt); if(m.stuck>3){ m.stuck=0; m.bst++; } return true; }
-  m.cpath=null; m.moving=false; m.atw=1; m.face=q[2]; m.workT=(m.workT||0)-dt; if(m.workT<=0){ m.workT=rand(0.7,1.25); m.swing=1; rseKnock(m.x+Math.sin(q[2])*0.7,m.y+1.25,m.z+Math.cos(q[2])*0.7); } return true; }
+  if(m.bu===undefined){ const O=rseOthers(s,R,m); let b=0, bd=1e9; for(let k=0;k<R.n;k++){ const i=(R.a+k)%N, q=R.L[i], d=Math.hypot(q[0]-m.x,q[1]-m.z)+(O.some(o=>rseApart(R,o,k)<3)?6:0); if(d<bd){ bd=d; b=i; } } const q=R.L[b]; bd=Math.hypot(q[0]-m.x,q[1]-m.z); m.atw=0; if(bd<0.8){ m.bu=b; m.bt=null; m.stuck=0; return true; } if(bd>25&&commute(m,q[0],q[1],2.6,dt)) return true; moveMob(m,q[0],q[1],bd>9?3.3:2,dt); if(m.stuck>5){ m.stuck=0; m.bst++; if(m.bst>2) m.bu=b; } return true; }
+  const k0=(m.bu-R.a+N)%N, q=R.L[m.bu], off=Math.hypot(q[0]-m.x,q[1]-m.z); if(k0>=R.n||off>2.4&&!(m.bst>2)){ m.bu=undefined; return true; }
+  m.cpath=null; m.atw=1; if(!m.bt||simT>m.bt.end) m.bt=rseNext(s,R,m,k0);
+  if(!(m.bst>2)&&(k0!==m.bt.k||off>0.3)){ const go=k0!==m.bt.k, i=go?(m.bu+m.bt.v+N)%N:m.bu, p=R.L[i], dx=p[0]-m.x, dz=p[1]-m.z, d=Math.hypot(dx,dz), st=Math.min(d,1.7*dt); if(d>0.001){ m.x+=dx/d*st; m.z+=dz/d*st; m.face=Math.atan2(dx,dz); m.walk+=st; } m.moving=true; m.speedNow=1.7; if(d-st<0.05) m.bu=i;
+    // (somebody stands there, you perhaps: he takes the place where he is, or goes the other way)
+    if(d>=(m.bl||0)-st*0.3) m.stuck+=dt; else m.stuck=Math.max(0,m.stuck-dt); m.bl=d; if(m.stuck>1){ m.stuck=0; m.bl=0; m.bt=go?{k:k0,v:0,end:simT+rand(5,9)}:null; if(!go){ m.bt=rseNext(s,R,m,k0); if(!m.bt.v) m.bt={k:(k0+1)%R.n,v:1,end:simT+6}; } } return true; }
+  m.moving=false; m.face=q[2]; m.workT=(m.workT||0)-dt; if(m.workT<=0){ m.workT=rand(0.7,1.25); m.swing=1; rseKnock(m.x+Math.sin(q[2])*0.7,m.y+1.25,m.z+Math.cos(q[2])*0.7); } return true; }
+// the places the others hold or are bound for, counted from the ring's first; how many places lie between two
+function rseOthers(s,R,m){ const N=R.L.length, O=[]; for(const o of s.rc||[]) if(o!==m&&!o.dead&&o.bu!==undefined){ O.push((o.bu-R.a+N)%N); if(o.bt) O.push(o.bt.k); } return O; }
+const rseApart=(R,a,b)=>{ const N=R.L.length, d=Math.abs(a-b); return R.n===N?Math.min(d,N-d):d; };
+// where he hammers next: two to ten places on, with none of the others between or within three of it; else where he is
+function rseNext(s,R,m,k0){ const N=R.L.length, all=R.n===N, O=rseOthers(s,R,m), end=simT+rand(12,22);
+  for(let i=0;i<12;i++){ const v=Math.random()<0.5?-1:1, n=2+Math.floor(Math.random()*9), k=all?(k0+v*n+N*2)%N:k0+v*n; if(k<0||k>=R.n) continue; if(O.some(o=>{ const d=all?((o-k0)*v+N*2)%N:(o-k0)*v; return d>0&&d<n+3; })) continue; return {k,v,end}; }
+  return {k:k0,v:0,end}; }
 function rseKnock(x,y,z){ const d=player?Math.hypot(x-player.x,z-player.z):99; if(d>40) return; sfxAt('chop',x,z,0.22); if(d<18) burst(x,y,z,'#b89a70',2); }
 // (a friend's page: whoever the host says works at a site holds a hammer)
-function rsePuppets(L){ const S=new Set(L.map(s=>s.id)); for(const m of mobs){ if(m.kind!=='villager'||m.dead) continue; const w=S.has(m.jobId); if(w&&!m.toolMesh&&m.rig){ m.toolMesh=armMesh('hammer'); (m.ppl?m.ppl.handR:m.rig.handR).add(m.toolMesh); m.bham=true; } else if(!w&&m.bham&&m.toolMesh){ if(m.toolMesh.parent) m.toolMesh.parent.remove(m.toolMesh); m.toolMesh=null; m.bham=false; } } }
+function rsePuppets(L){ const S=new Set(L.map(s=>s.id)); for(const m of mobs){ if(m.kind!=='villager'||m.dead) continue; const w=S.has(m.jobId); if(w&&!m.toolMesh&&m.rig){ m.toolMesh=armMesh('hammer'); (m.ppl?m.ppl.handR:m.rig.handR).add(m.toolMesh); m.bham=true; RSE.pup=true; } else if(!w&&m.bham&&m.toolMesh){ if(m.toolMesh.parent) m.toolMesh.parent.remove(m.toolMesh); m.toolMesh=null; m.bham=false; } } }
 
 // ---- you lend a hand ----
 const RSE_ME=3;

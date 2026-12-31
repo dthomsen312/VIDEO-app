@@ -223,6 +223,7 @@ ed('edits214.py')   # a town's stable made whole: horses inside their boxes, str
 ed('edits215.py')   # the light lies on the thing you look at and nothing else; a felled trunk fits its stump; no trunk dissolving before your eyes (parts/aimlight.js)
 ed('edits216.py')   # small bridges that meet their path at both ends, real stairs up a realm's wall, signposts, willows (parts/bridgeway.js, wallstair.js, signpost.js, willow.js)
 ed('edits221.py')   # shops you buy and set down where you look, turned as you like, that sell and earn; your houses, bakery, school ... the same way (parts/setdown.js)
+ed('edits224.py')   # builders raise what you set down, piece by piece, and you may hammer along (parts/raise.js)
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]:

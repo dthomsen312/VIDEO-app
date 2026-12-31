@@ -30,7 +30,8 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `climb.js` your place in the world: points, seven steps, how people greet you. `shops.js` shops you buy, stock and grow.
 - `build.js`, `build2.js` what you build yourself, of the towns' own parts (`BUILT`, `FITS`, the kit `builtKit`); the towns' smithies and chapels too.
 - `setdown.js` shops one buys and sets down, and every building that asks only for room: where it goes, turning, the preview (`SETD`, `setWay`, `setSpot`, `setBad`, `setGhost`), the towns they make for the towns' code (`OWNT`, `setTowns`, `own:true`), who holds them (`docs/owntown.md`; a new
-  such shop: `SET_KIND`; a new building one sets down: `SETF`, with a front also `SET_ROW`).
+  such shop: `SET_KIND`; a new building one sets down: `SETF`, with a front also `SET_ROW`). `raise.js` the building site it is first, a structure of kind `'~'+id` (`rseOf`), its pieces in the order of the work (`rsePlan`), its builders,
+  you hammering along (`RSE`, `RSE_T`: which kinds and how long; `rseNow()`: all stands at once, so in the tests' pages).
 - `square.js` the stands on a town's square and its market stalls (`squareParts`, `squareSet`, `squareHold`, `stallParts`). `halls.js` the market hall and its stands (`hallStands`, `stallKind`). `guild.js` the guild hall (`guildParts`, `guildSet`; `glassy(h)`: homes and guild halls, with real glass and walls that fold away). `furn.js` a home's furniture: what stands where, how it is drawn, the hearth, someone asleep. Benches and tool racks: `edits182.py` (`benchSet`, `rackSet`, `homeAll` = a home's pieces and its workshop's). `goods.js` what shops and stalls set out, their signs and workshops. `tools.js` tools left standing about in towns (`tlHome`, `tlOut`). `yard.js` what stands round a town: hay, carts, fences, tents, the lists, the mill, statues. `roofs.js` roofs, eaves and their boards, door hoods, windows in roofs; how far each roof reaches past its neighbours. `crowd.js` everyone past the nearest twelve as real figures, a body in one draw. `arms.js` crowns, helms, shields, weapons, tools and how soldiers hold them (`necks.js`: collars). `hands.js` your own hands in first person. `windows.js` glass you see through, the light in others' rooms, who sees you through a window. `path.js` goals, level-ups, treasure, combat feel. `meadow.js`, `forest.js`, `water.js`, `art.js`, `post.js` the look.
   `quality.js` the picture's size, chosen in play (`edits218.py`: a browser that shows only thirty a second, `QUAL.V`); `gather.js` the frames gathered on the canvas (changed by `edits207.py`). `plates.js` the names over shops and stands, laid on the finished picture (`plateSprite`, `platesDraw`). `flow.js` the rivers' current round the camera, for the water's ripples. `ground.glsl` what the ground looks like, near and far, `leaf.glsl` leaves,
   `farland.js` the land past the loaded squares, out to the horizon. `surface.glsl` what walls, tiles, brick and timber look like
@@ -91,7 +92,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Which to run for a change (then whatever else the change touches):
   - war, guards, troops, conquest, raids, sieges: war, rung, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,
     fieldbattle, warroom, content; online troops, conquest, raiders, ladder, warroom, content.
-  - economy, workers, settlers, building: setdown, setshops, built, works, grounded, newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
+  - economy, workers, settlers, building: setdown, setshops, raise, crew, built, works, grounded, newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
     timespeed, pasture, bakery, content, shops, nowait, tycoon; online pasture, content, shops, tycoon.
   - your own stable, your horses, what they do when left: stable, stablelook, creatures, pasture, stations, inns; online stable, pasture.
   - what can be taken from shelves, stalls, homes: stock, goods, furniture, beds, shops; online stock.
@@ -112,7 +113,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - teaching, menus, the path: teach, ladder, nowait, solo, stations, rung (the rival one can always catch: `LOWR`); `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,
-  `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `setdown`, `doors`, `stock`, `stable`, `tycoon`, `wagons`, `castle`).
+  `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `setdown`, `raise`, `doors`, `stock`, `stable`, `tycoon`, `wagons`, `castle`).
 - Server alone: `cd server && npm test`. The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.
 

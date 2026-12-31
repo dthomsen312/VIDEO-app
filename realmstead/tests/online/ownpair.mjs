@@ -1,6 +1,6 @@
 // Two friends in one world, each with a first fire of their own raised to the Hearth and riches enough to build: how the checks of what one sets down
 // on one's own land in a shared world begin (setdown, raise). openPair(port, more) gives the server, the browser, the host's page A and the friend's B, their
-// realms' ids and their own; close(P) shuts all of it. In both pages are the hands of a player (`window.__S`, tests/play/ownhelp.mjs) and `window.__fire`.
+// realms' ids and their own; close(P) shuts all of it. Nothing hurts either of them meanwhile (a wolf cost the host all his timber once). In both pages are the hands of a player (`window.__S`, tests/play/ownhelp.mjs) and `window.__fire`.
 import { startServer, chromium, ARGS, openPlayer, closePlayer, playWithFriends, inWorld, until, newUid } from './harness.mjs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
@@ -47,7 +47,7 @@ export async function openPair(port, { raise = false } = {}) {
   // both their fires at the Hearth
   for (const [p, f] of [[A, RA], [B, RB]]) { await until(p, f => realmstead.towers.some(t => t.fac === f), { arg: f, timeout: 30000 });
     for (let k = 0; k < 2; k++) { await ev(p, f => { const R = realmstead, t = R.towers.find(t => t.fac === f), N = R.TIERS[t.tier + 1]; for (const c in N.cost) R.give(c, N.cost[c]); R.upgradeTower(t); }, f); await until(p, ([f, k]) => realmstead.towers.find(t => t.fac === f).tier > k, { arg: [f, k], timeout: 30000 }); }
-    await p.evaluate(HELP); await p.evaluate(on => { if (__S.get('RSE')) __E('RSE').on = on; }, raise); await ev(p, f => { window.__fire = realmstead.towers.find(t => t.fac === f); __S.rich(); __S.rank(100); }, f); }
+    await p.evaluate(HELP); await p.evaluate(on => { if (__S.get('RSE')) __E('RSE').on = on; __E('hurtPlayer=function(){}'); }, raise); await ev(p, f => { window.__fire = realmstead.towers.find(t => t.fac === f); __S.rich(); __S.rank(100); }, f); }
   return { srv, browser, A, B, RA, RB, uA, uB };
 }
 export async function close({ srv, browser, A, B }) { for (const p of [A, B]) if (p) await closePlayer(p).catch(() => {}); if (browser) await browser.close(); if (srv) srv.stop(); }

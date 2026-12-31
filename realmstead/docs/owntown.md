@@ -7,7 +7,7 @@ villagers build it over a few minutes; helping makes it faster). "Buildings and 
 turned as one likes, and houses of one's own from walls, doors, windows, stairs and roofs.
 
 ## The parts, in the order they ship
-1. **Set down, turn, raise, move** (`parts/edits221.py`, `parts/setdown.js`, `tests/play/setdown.test.mjs`): the page "Town" of the build
+1. **Set down, turn** (`edits221`, `parts/setdown.js`; live), **raise** (`edits224`, `parts/raise.js`), **move and take down** (`edits225`): the page "Town" of the build
    wheel; the building itself as a pale model before you; the mouse wheel turns it; builders raise it piece by piece; move it, take it down.
 2. **The bank** (`edits219`), **signs** (`edits220`), **worn paths** (`edits222`).
 3. **An own town holds what its ruler sets down** (a new Town Square lays out no streets and homes of its own; notice board, trading
@@ -19,10 +19,12 @@ turned as one likes, and houses of one's own from walls, doors, windows, stairs 
 - **Where it goes**: where you look, up to 26 m off, on a half-metre grid (works that need their own place, walls and fires keep the old
   two-metre grid at arm's length). First its door faces you; once turned it keeps its heading.
 - **Turning**: the mouse wheel, five degrees for every 33 points of scroll, so a mouse's notch gives fifteen and a trackpad turns it smoothly.
-- **Who builds**: two hired builders walk in with each site and leave when it stands, so nobody is ever stuck for want of villagers; two of
-  your own people without work join them. Each gives one second of work a second, you three while you hammer (E, until you step away).
-- **How long**: a house 100 seconds of one builder's work, a shop 150, a big building 220 to 300 (two builders halve it, you and they
-  make it a fifth).
+- **Who builds**: up to four of your own people without work within 80 m; hired builders who walk in and leave when it stands make it at
+  least two, so nobody is ever stuck for want of villagers. Each gives one second of work a second, you three while you hammer (E, until
+  you step away). Where nobody is near, two do it by the clock.
+- **How long**: a house 180 seconds of one builder's work, a market or a flower shop 240, a shop, bakery, healer or library 300, a tavern,
+  chapel, barracks or war room 420 to 480 (two builders halve it, you and they make it a fifth). Farm, stable, pasture, statue, training
+  yard, mines and mills still stand at once.
 - **A site** holds nobody's work, sells nothing and has no door yet; it can be hit and lost like any building. It stands as far raised when a
   world is loaded or a friend comes in.
 - **What a shop costs**: its worth in coins as in the towns, and its timber and stone. **What it brings**: what such a shop brings in a village,
