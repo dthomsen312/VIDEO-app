@@ -83,13 +83,14 @@ test('a town drawn by what shows of it is the same picture, from streets, roofs,
 });
 
 test('shadows drawn a quarter a frame are those drawn at once: at rest, as you walk, as things come, move and go', { timeout: 600000 }, async () => {
-  const r = await page.evaluate(async () => { const L = __L, R = realmstead, E = __E, T = E('THREE'), out = {}, wait = ms => new Promise(r => setTimeout(r, ms)); await L.go(-104.2, 1129.1, -2.27 + Math.PI); L.pin(3); for (let i = 0; i < 14; i++) { L.run(1); await wait(160); }
+  const r = await page.evaluate(async () => { const L = __L, R = realmstead, E = __E, T = E('THREE'), out = {}, wait = ms => new Promise(r => setTimeout(r, ms)); if (E('typeof WSH') === 'object') E('WSH').on = false;   // (the trees by the shapes you see, both times: edits213's plainer ones are woods.test's)
+    await L.go(-104.2, 1129.1, -2.27 + Math.PI); L.pin(3); for (let i = 0; i < 14; i++) { L.run(1); await wait(160); }
     out.rest = L.shade(); out.still = E('SHC').ready.L.length;
     // a box of two metres comes, stands, moves on and goes
     const B = new T.Mesh(new T.BoxBufferGeometry(2, 2, 2), new T.MeshLambertMaterial()), x = L.at[0] + 6, z = L.at[1] + 6; B.castShadow = true; B.position.set(x, R.groundAt(x, z) + 1, z); R.scene.add(B); L.run(1); out.come = L.shade(); L.run(8); await wait(1800); L.run(12); out.kept = E('SHC').ready.L.includes(B); out.stands = L.shade();
     B.position.x += 5; L.run(1); out.sets = L.shade(); L.run(9); out.moved = L.shade(); await wait(1800); L.run(12); R.scene.remove(B); L.run(9); out.gone = L.shade();
     // you walk 6 m, 10 cm a frame
-    const a = [], b = L.at.slice(); for (let i = 0; i < 60; i++) { L.at[0] = b[0] - Math.sin(b[2]) * 0.1 * i; L.at[1] = b[1] - Math.cos(b[2]) * 0.1 * i; L.run(1); if (i % 7 === 6) a.push(L.shade().differ); } out.walk = Math.max(...a); out.box = E('SHC').ready.sb; L.pin(6); return out; });
+    const a = [], b = L.at.slice(); for (let i = 0; i < 60; i++) { L.at[0] = b[0] - Math.sin(b[2]) * 0.1 * i; L.at[1] = b[1] - Math.cos(b[2]) * 0.1 * i; L.run(1); if (i % 7 === 6) a.push(L.shade().differ); } out.walk = Math.max(...a); out.box = E('SHC').ready.sb; L.pin(6); if (E('typeof WSH') === 'object') E('WSH').on = true; return out; });
   console.log(J(r));
   assert.ok(r.rest.full > 20 && r.still > 20, 'there is something in it: ' + J(r)); assert.ok(r.rest.differ <= 0.02, 'at rest'); assert.ok(r.come.differ <= 0.02, 'what comes has its shadow in the same frame'); assert.ok(r.kept && r.stands.differ <= 0.02, 'what stands is kept');
   assert.ok(r.sets.differ <= 0.6, 'what sets off has its new one at once, the old one for a blink'); assert.ok(r.moved.differ <= 0.02, 'and ten frames on nothing of the old'); assert.ok(r.gone.differ <= 0.02, 'what goes takes it along'); assert.ok(r.walk <= 0.25, 'walking: ' + r.walk);
