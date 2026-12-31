@@ -31,7 +31,9 @@ r("    if(strong){ if(rare) Object.assign(x,{odd:{size:'wagon',find:rare}});", "
 cut("const WN=1800, wGeo=new THREE.BufferGeometry()", "function updateWeather(dt){\n", rd('rain.js'))
 cut("  wPts.visible=weather.amt>0.02&&!(player&&player.under);\n", "\n// ================= saving =================\n", "  rainTick(dt);\n}\n")
 r("platesDraw(); if(CLK.f) clkTo(null);", "rainDraw(); platesDraw(); if(CLK.f) clkTo(null);", 2)
-r("render(0.001); render(0.001); platesWarm(); }", "render(0.001); render(0.001); platesWarm(); rainWarm(); }")
+r("render(0.001); render(0.001); platesWarm(); }", "MDW.all=true; render(0.001); render(0.001); platesWarm(); rainWarm(); }")
+# (a square of land that gets its colours in one of these two frames has its grass laid again at once, not in the first frames of play)
+r("LSPR.M.visible=false; LSPR.g.instanceCount=LSPR.n; furnWarm(false);", "MDW.all=false; LSPR.M.visible=false; LSPR.g.instanceCount=LSPR.n; furnWarm(false);")
 # how wet the land is: earth, paving and roofs darken in the rain and shine a little; water stands on bare flat ground
 r("uFrame:{value:0}};\n", "uFrame:{value:0},uWet:{value:0}};\n")
 r("Object.assign(sh.uniforms,{uFine:TEXU.uFine,uCloud:PAINTU.cloud,", "Object.assign(sh.uniforms,{uFine:TEXU.uFine,uWet:TEXU.uWet,uCloud:PAINTU.cloud,")
