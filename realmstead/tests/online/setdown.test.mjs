@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { startServer, chromium, ARGS, openPlayer, closePlayer, playWithFriends, inWorld, until, newUid, sleep } from './harness.mjs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
+import { HELP } from '../play/ownhelp.mjs';
 
 const INIT = join(dirname(fileURLToPath(import.meta.url)), '..', 'init.js'), J = v => JSON.stringify(v);
 let srv, browser, A, B, RA, RB, K1;
@@ -29,31 +30,6 @@ async function openDoor(url, { uid, name, path = '/' }) {
   });
   return openPlayer(browser, url, { context: ctx, path });
 }
-// (what the play test tests/play/setdown.test.mjs has)
-const HELP = () => {
-  const R = realmstead, E = __E, S = window.__S = {};
-  S.get = n => { try { return E(n); } catch { return undefined; } };
-  S.noon = () => { R.setTime(Math.floor(R.time) + 0.27); const w = R.weather; w.kind = 'clear'; w.until = R.time + 1; w.amt = 0; };
-  S.put = (x, z) => { const P = R.player, y = R.groundAt(x, z); for (const k in R.keys) R.keys[k] = false; Object.assign(P, { x, z, y, vx: 0, vy: 0, vz: 0, peakY: y, lpx: undefined, hp: 100, food: 100, warm: 100, sit: null }); };
-  S.key = c => { window.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c, bubbles: true, cancelable: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code: c, key: c, bubbles: true })); };
-  S.fp = on => { const C = E('CAMV'); C.fp = !!on; C.always = false; R.cam.dist = on ? 0.01 : 6; __pump(40, 16.7); };
-  // out of your own eyes at a point of the ground
-  S.look = (x, z) => { const P = R.player, y = R.groundAt(x, z), d = Math.hypot(x - P.x, z - P.z); R.cam.yaw = Math.atan2(x - P.x, z - P.z); R.cam.pitch = Math.atan2(P.y + 1.82 - y, d) + 0.35; P.face = R.cam.yaw; };
-  S.wheel = dy => E('cvs').dispatchEvent(new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true }));
-  S.click = () => { E('primary')(); __pump(2, 16.7); };
-  S.rank = n => { const own = window.__own || (window.__own = S.get('standWays')); window.__sw = n === null ? own : () => ({ work: n, trade: 0, land: 0, service: 0, war: 0, renown: 0 }); E('standWays=window.__sw'); E('STAND.at=-1e9'); };
-  S.rich = () => { const I = E('inv'); for (const k of ['wood', 'stone', 'planks', 'bricks', 'iron', 'clay', 'fiber', 'grain']) I[k] = 900; I.coins = 9000; };
-  // the clock put forward by part of a day, with the shops told of it
-  S.days = d => { R.setTime(R.time + d); E('shopTick(9)'); };
-  S.mine = () => E('structs').filter(s => s.type.slice(0, 2) === 's_');
-  S.acts = () => E('getActions')().map(a => ({ key: a.key, label: a.label, ok: a.ok }));
-  S.rec = k => JSON.parse(JSON.stringify(E('colony').shops[k] || null));
-  // level, dry, open land inside your own, `half` metres clear every way: places for a building, the nearest to the fire first; nothing that is there within `off` metres
-  S.lots = (half, off = 0, d0 = 14) => { const t = window.__fire, out = []; for (let d = d0; d < t.r - 4; d += 2) for (let a = 0; a < 6.28; a += 0.2) { const x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d, h = R.groundAt(x, z); if (h < 1.5 || E('onRoad')(x, z, half) || E('ownerAt')(x, z) !== R.player.fac) continue; let w = 0; for (let b = 0; b < 6.28; b += 0.52) for (const q of [0.5, 1]) w = Math.max(w, Math.abs(R.groundAt(x + Math.cos(b) * half * q, z + Math.sin(b) * half * q) - h)); if (w > 0.8 || E('structs').some(s => s !== t && Math.hypot(s.x - x, s.z - z) < half + off)) continue; out.push({ x, z, w }); } return out; };
-  // that building set down by hand: chosen in the wheel, looked at from `d` metres to the south, turned by so many degrees, clicked
-  S.set = (id, x, z, turn = 0, from = 0, d = 11) => { const P = R.player, n = E('structs').length; S.put(x + Math.sin(from) * d, z + Math.cos(from) * d); P.build = id; __pump(2, 16.7); S.look(x, z); __pump(3, 16.7); if (turn) { S.wheel(turn / 5 * 33.4); } __pump(9, 16.7); const p = E('placementSpot')(id), say = document.getElementById('target').innerText; S.click(); const L = E('structs'); return { p: { x: p.x, z: p.z, face: p.face, ok: p.ok, why: p.why }, say, s: p.ok && L.slice(n).find(s => s.type === id) || null }; };
-};
-
 // what a page knows of a shop: whose it is, the building, and the owner's own record of it
 const shop = (p, k) => ev(p, k => { const E = __E, o = E('SHOPS')[k], q = (E('colony').shops || {})[k], s = E('setBy')(k); return { o: o || null, rec: q ? { lv: q.lv, pd: q.pd, t: q.t } : null, at: s ? [s.set.type, s.set.x, s.set.z, s.set.face, s.set.fac] : null, coins: E('inv').coins || 0 }; }, k);
 
