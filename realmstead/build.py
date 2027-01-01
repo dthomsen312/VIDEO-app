@@ -247,7 +247,7 @@ ed('edits252.py')   # each part of a frame runs on its own: no fault can stop th
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]:
-    if f not in STEPS: ed(f)
+    if f not in STEPS: STEPS.insert(STEPS.index('edits252.py'),f)   # (before the guard round all steps, which stays last)
 
 # What each file made of the page is kept (in .build/, not in git; RS_CACHE=0: not), under a name made of all it was made from: a build goes on after the last file
 # before which nothing has changed, in a second or two instead of half a minute. Kept: the page's text, the edits files' own names, their functions as text.

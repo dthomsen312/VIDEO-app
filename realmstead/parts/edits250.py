@@ -46,3 +46,5 @@ if 'const PLMK=' in s and 'const PROP=' in s:
     r("cost:Object.assign({},W.cost.all)","cost:pltSum(W.cost.all,pltCost(p))")
     r("beds=n('bed'), area=","beds=pltBeds(p), area=")
 r("    if(h&&FPON){ SEE.cutY.value=1e6; SEE.cutN.value.set(-1,-1,-1); cutDress(null); cutRings([]); } }\n","    if(h&&FPON){ SEE.cutY.value=1e6; SEE.cutN.value.set(-1,-1,-1); cutDress(null); cutRings([]); } }\n  if(BLP.on) blpCut();\n")
+# Build in the view sets the house down where it was drawn, by the way everything goes that one buys
+r("function setSpot(id){\n","function setSpot(id){ if(BLP.fix&&BLP.fix.id===id) return BLP.fix;\n")
