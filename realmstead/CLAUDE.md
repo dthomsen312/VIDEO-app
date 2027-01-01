@@ -32,6 +32,8 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `setdown.js` shops one buys and sets down, and every building that asks only for room: where it goes, turning, the preview (`SETD`, `setWay`, `setSpot`, `setBad`, `setGhost`), the towns they make for the towns' code (`OWNT`, `setTowns`, `own:true`), who holds them (`docs/owntown.md`; a new
   such shop: `SET_KIND`; a new building one sets down: `SETF`, with a front also `SET_ROW`). `raise.js` the building site it is first, a structure of kind `'~'+id` (`rseOf`), its pieces in the order of the work (`rsePlan`), its builders,
   you hammering along (`RSE`, `RSE_T`: which kinds and how long; `rseNow()`: all stands at once, so in the tests' pages).
+- `rammer.js` the ground made level and firm before anything is raised on it (a site's `lv`, `lvgStrike`, `lvgPlan`, `lvgDone`).
+- `posts.js` posts, lamps and rails of real timber (`pstRod`, `pstLamp`, `pstFence`).
 - `bag.js` your bag, the page of all you carry (`bagList`, `renderBag`; I opens it, the goals go away with Y).
 - `ownland.js` the open land round a player's own Town Square (`t.open`, `owlOpen`, `owlR`, `owlReach`), the square at the fire (`owlSquare`: well, benches; `owlFire`: the great fire of the higher stages), the stands one buys and sets down (`OWK`, `owlStand`, a station's `spot`), one's own towns in the towns' code (`owlTown`, `cityBy`).
 - `bank.js` the bank, a building of its own kind (`h.kind==='bank'`, `c.bank`; `bankPlan(h)` where everything is, `isHome(h)` = a home or the bank in a home's place; `homeU(h)`, `homeV(h)` half of the width and depth of the walls that stand, never `h.w/2`; a `townSpots(c)` entry with `in` is a place inside a house).
@@ -97,7 +99,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
 - Which to run for a change (then whatever else the change touches):
   - war, guards, troops, conquest, raids, sieges: war, rung, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,
     fieldbattle, warroom, content; online troops, conquest, raiders, ladder, warroom, content.
-  - economy, workers, settlers, building: setdown, setshops, raise, crew, owntown, bank, signs, built, works, grounded, newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
+  - economy, workers, settlers, building: setdown, setshops, rammer, raise, crew, owntown, bank, signs, built, works, grounded, newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
     timespeed, pasture, bakery, content, shops, nowait, tycoon; online pasture, content, shops, tycoon.
   - your own stable, your horses, what they do when left, tied or led: stable, tether, stablelook, creatures, pasture, stations, inns; online stable, tether, pasture.
   - what can be taken from shelves, stalls, homes: stock, goods, furniture, beds, shops; online stock.
@@ -118,7 +120,7 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   - teaching, menus, the path: teach, ladder, nowait, solo, stations, rung (the rival one can always catch: `LOWR`); `tests/climb/run.mjs` plays the path from nothing with a clock on each reward.
 - Online (each file starts `wrangler dev` on its own port; `RS_PUBLIC=<dir>` serves another build), one file at a time,
   pvp alone: `node --test --test-concurrency=1 tests/online/join.test.mjs` (also `troops`, `away`, `blip`, `host`, `pvp`,
-  `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `setdown`, `raise`, `owntown`, `tether`, `wearpath`, `doors`, `stock`, `stable`, `tycoon`, `wagons`, `castle`).
+  `roads`, `motion`, `conquest`, `raiders`, `dig`, `ladder`, `towns`, `pasture`, `content`, `warroom`, `shops`, `setdown`, `rammer`, `raise`, `owntown`, `tether`, `wearpath`, `doors`, `stock`, `stable`, `tycoon`, `wagons`, `castle`).
 - Server alone: `cd server && npm test`. The live site: `node tests/online/live-smoke.mjs https://realmstead.realmstead-server.workers.dev`.
 - `realmstead.bots.run({seed:4242,tests:['spawn','shop','roads','layout','save']})` in the console runs the game's own playtests.
 

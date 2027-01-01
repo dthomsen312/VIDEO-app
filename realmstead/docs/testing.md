@@ -409,6 +409,12 @@ with mouse events, gigabytes of them while a check keeps the page busy (found 29
   its place; the notice board, guild table, trading post and coach stand one sets down and what each opens; saved and loaded the same; an enemy army comes in by a gate; an older world's grown town stays and grows). Online
   `owntown.test.mjs` (5 checks, port 8832: a friend's fire raised opens the same land, with the same wall and well, on both pages; their notice board gives them work and can be read by the host, also when the two stand in one
   place; their market is a trading post for both; the host's own as the friend sees it).
+- Posts of real timber (edits230): `posts.test.mjs` (11 checks: no post a plain stick any more, bent, tapering, cracked, darker at its foot; lamps hang from their arms; fences' rails sit in their posts; flags fly from their
+  poles; what holds you is as thick as what you see; few shapes, shared, and plain ones far away).
+- Level ground before you build (edits232): `rammer.test.mjs` (12 checks, two to three minutes: what you set down is a plot with stakes, a cord and one level; a blow moves the earth a little and firms it; 20 to 40 blows for a
+  shop, on slopes too, level within a centimetre, with a bank people walk; ground under other things stays; bare earth, no grass, only where it was stamped; the tool, made and taken, its ring and line; the builders after it;
+  villagers stamp along from a Town Square; loose ground elsewhere; saved and loaded the same; how one holds and drops it; what a blow costs). Online `rammer.test.mjs` (4 checks: a friend's plot stamped by the friend, level and
+  firm alike on both pages, the tool in the friend's hands; along with the host on the host's plot; a page told anew).
 - Your bag (edits242): `bag.test.mjs` (8 checks, about a minute: one card for each thing you have with how many of it, none for what you have not; every kind of good; it follows what changes while it is open; food eaten there,
   the one you choose; a tool taken in hand, worn kit, finds, eggs, keys; its card under Tab, its keys, the goals on Y; all of it on a laptop's screen without scrolling; what it costs, open and shut).
 - The bank: `bank.test.mjs` (12, about three minutes; `SEED=2024` for another world). Every town but a village has one, in a home's place, homes and who lives in them as they were; in at the door and to the counter on foot, E there
