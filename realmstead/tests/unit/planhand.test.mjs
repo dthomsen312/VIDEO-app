@@ -99,3 +99,29 @@ test('up the stair and down again; over the rail of the floor above one does not
   const H = hand(plnBook().tavern), W = plnWork(H.p), st = W.stairs[0], D = [[0, -1], [1, 0], [0, 1], [-1, 0]][st.turn]; assert.ok(st, 'the tavern has a stair'); const me = { x: st.foot[0] - D[0] * 0.3, z: st.foot[1] - D[1] * 0.3, y: 0 }; walk(W, me, D[0], D[1], 1.5); assert.ok(Math.abs(me.y - 3) < 0.05, 'on the floor above ' + J(me) + J(st));
   walk(W, me, -D[0], -D[1], 1.6); assert.ok(me.y < 0.05, 'and down ' + J(me)); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = W.rooms.find(q => q.s === 1), m = { x: u.mx, z: u.mz, y: 3 }; walk(W, m, x, z, 6); assert.ok(m.y > 2.9 || W.stairs.some(q => m.x > q.r[0] * 0.5 - 0.4 && m.x < (q.r[0] + q.r[2]) * 0.5 + 0.4 && m.z > q.r[1] * 0.5 - 0.4 && m.z < (q.r[1] + q.r[3]) * 0.5 + 0.4), 'up here the walls hold ' + J([x, z, m])); }
 });
+
+// ---- where a thing goes: on the floor, flat on it, on a wall, on a piece with a top, from a beam ----
+const SZ = { bed: [1.1, 1.95, 0, 1, 0, 0.62], table: [1.8, 0.72, 0, 0.77, 0, 0.77], chest: [0.8, 0.44, 0, 0.53, 0, 0.53], shelves: [1.3, 0.42, 0, 1.95, 0, 0], rug: [1, 1.5, 1, 0.02, 0, 0], picture: [1, 0.05, 2, 0.8, 1.2, 0], hanging: [2.4, 0.08, 2, 2.2, 0.3, 0], candle: [0.1, 0.1, 3, 0.33, 0, 0], jug: [0.16, 0.16, 3, 0.31, 0, 0], crown: [0.9, 1, 4, 1, 1.62, 0] };
+const furnish = () => { const H = hand(); H.size = k => SZ[k] || [1, 0.6]; tool(H, 'room'); drag(H, [2, 2], [8, 7]); return H; }, kinds = H => H.p.f.map(f => f[1]).sort().join(' '), f0 = (H, k) => H.p.f.find(f => f[1] === k), word = (H, x, z) => { at(H, x, z); const a = plhAct(H); return a && a.no ? a.no[0] : a && a.q ? '' : null; };
+
+test('a picture hangs on the wall: over a chest, not over tall shelves, not before a window, not in the middle of the room', () => {
+  const H = furnish(); tool(H, 'open', 'w'); assert.equal(click(H, 5, 2), null); tool(H, 'thing', 'shelves'); assert.equal(click(H, 3, 2.3), null); tool(H, 'thing', 'chest'); assert.equal(click(H, 7, 2.3), null); tool(H, 'thing', 'picture');
+  assert.equal(click(H, 7, 2.4), null); const p = f0(H, 'picture'); assert.equal(p[4], 0, 'its face to the room'); assert.ok(p[3] * 0.25 < 2.4, 'at the wall: ' + J(p)); assert.equal(word(H, 5, 4.5), 'No wall'); assert.equal(word(H, 3, 2.3), 'Taken', 'the shelves stand there'); assert.equal(word(H, 7, 2.3), 'Taken', 'another picture hangs there');
+  at(H, 5, 2.3); const a = plhAct(H); assert.ok(a.no || Math.abs(a.acts.at(-1)[3] * 0.25 - 5) > 0.9, 'it makes room for the window: ' + J(a.no || a.acts)); assert.equal(click(H, 7.8, 4.5), null); assert.equal(H.p.f.filter(f => f[1] === 'picture')[1][4], 18, 'on the east wall it looks west');
+  tool(H, 'thing', 'chest'); assert.equal(click(H, 7.7, 4.5), null, 'a chest goes under it'); tool(H, 'thing', 'shelves'); H.at = [0, 0]; plhUndo(H); assert.equal(word(H, 7.7, 4.5), 'Taken', 'tall shelves do not');
+});
+
+test('no window is cut where a hanging hangs, and none hangs on a wall one sees over', () => {
+  const H = furnish(); tool(H, 'thing', 'hanging'); assert.equal(click(H, 5, 2.3), null); tool(H, 'open', 'w'); at(H, 5, 2); const a = plhAct(H); assert.ok(a.no || Math.abs(a.acts.at(-1)[3] * 0.25 - 5) > 1.5, J(a.no || a.acts)); tool(H, 'wall', 'w'); assert.equal(drag(H, [8, 5], [2, 5]), null); tool(H, 'wall', 'h'); assert.equal(click(H, 6, 5), null); assert.equal(H.p.s[0].e[0][4], 'h'); tool(H, 'thing', 'picture'); assert.equal(word(H, 6, 5.1), 'No wall'); assert.equal(word(H, 6, 6.9), 'No wall' === word(H, 6, 5.1) ? '' : 'x', 'but the house’s own wall will do');
+});
+
+test('a candle stands on a table, moves with it, turns with it and goes away with it; on the bare floor it does not stand', () => {
+  const H = furnish(); tool(H, 'thing', 'candle'); assert.equal(word(H, 5, 5), 'In the air'); tool(H, 'thing', 'table'); assert.equal(click(H, 4, 4.5), null); tool(H, 'thing', 'candle'); assert.equal(click(H, 4.5, 4.5), null); assert.equal(word(H, 4.5, 4.5), 'Taken'); tool(H, 'thing', 'jug'); assert.equal(click(H, 3.5, 4.5), null); assert.equal(kinds(H), 'candle jug table');
+  const d = k => { const a = f0(H, k), t = f0(H, 'table'); return [(a[2] - t[2]) * 0.25, (a[3] - t[3]) * 0.25]; }, d0 = d('candle'), n = H.back.length; tool(H, 'thing', 'table'); assert.equal(drag(H, [4, 4.5], [6, 5.5]), null); assert.equal(kinds(H), 'candle jug table'); assert.deepEqual(d('candle'), d0, 'the candle came along'); assert.equal(H.back.length, n + 1, 'one step back');
+  const t = f0(H, 'table'); assert.equal(click(H, t[2] * 0.25, t[3] * 0.25 + 0.25, { x: true }), null); assert.equal(kinds(H), ''); plhUndo(H); assert.equal(kinds(H), 'candle jug table'); const c = f0(H, 'candle'); assert.equal(click(H, c[2] * 0.25, c[3] * 0.25, { x: true }), null); assert.equal(kinds(H), 'jug table', 'what lies on top first');
+  tool(H, 'thing', 'candle'); tool(H, 'thing', 'shelves'); assert.equal(click(H, 3, 2.3), null); tool(H, 'thing', 'candle'); assert.equal(word(H, 3, 2.3), 'In the air', 'the shelves have no top to stand it on');
+});
+
+test('a crown of candles hangs over the table; a rug lies under it', () => {
+  const H = furnish(); tool(H, 'thing', 'table'); click(H, 5, 4.5); tool(H, 'thing', 'crown'); assert.equal(click(H, 5, 4.5), null); assert.equal(word(H, 5.2, 4.5), 'Taken'); tool(H, 'thing', 'rug'); assert.equal(click(H, 5, 4.5), null); assert.equal(kinds(H), 'crown rug table'); tool(H, 'thing', 'shelves'); H.spin = 0; assert.equal(word(H, 5, 4.9), 'Taken');
+});

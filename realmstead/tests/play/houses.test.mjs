@@ -303,6 +303,7 @@ test('a street lamp\'s light is a lantern: framed glass with a roof over it and 
     const d0 = c => Math.hypot(c.x - P.x, c.z - P.z);
     // a lamp's glass (the points of the glowing meshes within r of its post) and what rays at it meet first: from above
     // and below its middle, toward each of its four upright edges and toward the middle of each face
+    // ('post': the glass is free, but its own timber stands between it and somebody who comes from there; a lantern hangs beside its post)
     const judge = (glows, T, x, z, r) => {
       const pts = []; for (const m of glows) { const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { V.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (Math.hypot(V.x - x, V.z - z) < r) pts.push(V.clone()); } }
       if (!pts.length) return null;
@@ -316,7 +317,8 @@ test('a street lamp\'s light is a lantern: framed glass with a roof over it and 
         below: first(new THREE.Vector3(cx, y0 - 0.5, cz), new THREE.Vector3(0, 1, 0)),
         edges: c4.map(p => { const ex = p.x - cx, ez = p.z - cz, L = Math.hypot(ex, ez); return first(new THREE.Vector3(cx + ex / L * 0.6, ym, cz + ez / L * 0.6), new THREE.Vector3(-ex, 0, -ez)); }),
         faces: c4.map(p => { const q = c4.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[1];
-          const mx = (p.x + q.x) / 2 - cx, mz = (p.z + q.z) / 2 - cz, L = Math.hypot(mx, mz); return first(new THREE.Vector3(cx + mx / L * 0.6, ym, cz + mz / L * 0.6), new THREE.Vector3(-mx, 0, -mz)); }) }; };
+          const mx = (p.x + q.x) / 2 - cx, mz = (p.z + q.z) / 2 - cz, L = Math.hypot(mx, mz), at = d => first(new THREE.Vector3(cx + mx / L * d, ym, cz + mz / L * d), new THREE.Vector3(-mx, 0, -mz));
+          const near = at(L + 0.05); return near === 'glass' && at(0.6) !== 'glass' ? 'post' : near; }) }; };
     let SLM = null;
     // the street lamps of the three towns nearest the start
     for (const c of R.cities.filter(c => c.mesh && (c.decor || []).some(o => o.k === 'lamp')).sort((a, b) => d0(a) - d0(b)).slice(0, 3)) {
@@ -334,7 +336,7 @@ test('a street lamp\'s light is a lantern: framed glass with a roof over it and 
   console.log('lamps', r.town.length, r.fire.length, JSON.stringify(r.town.slice(0, 2)), JSON.stringify(r.fire.slice(0, 2)));
   assert.ok(r.town.length >= 6 && !r.town.some(o => o.noGlow), 'too few street lamps to judge: ' + JSON.stringify(r.town).slice(0, 300));
   assert.ok(r.fire.length >= 3, 'too few lamps round the fires to judge: ' + JSON.stringify(r.fire).slice(0, 300));
-  const bare = o => o.none || o.corners !== 4 || o.above === 'glass' || o.below === 'glass' || o.edges.some(e => e !== 'frame') || o.faces.some(e => e !== 'glass');
+  const bare = o => o.none || o.corners !== 4 || o.above === 'glass' || o.below === 'glass' || o.edges.some(e => e !== 'frame') || o.faces.some(e => e !== 'glass' && e !== 'post') || o.faces.filter(e => e === 'post').length > 2;
   assert.deepEqual(r.town.filter(bare).slice(0, 4), [], 'street lamps whose glass is bare: not roofed, not closed below, not framed at its corners, or hidden at its faces');
   assert.deepEqual(r.fire.filter(bare).slice(0, 4), [], 'lamps round a fire whose light is a bare globe, not a lantern');
 });
