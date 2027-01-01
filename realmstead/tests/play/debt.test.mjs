@@ -26,7 +26,7 @@ const HELP = () => {
   S.hit = () => E('HURTS').filter(h => /bank/i.test(h.cause)).reduce((a, h) => a + h.dmg, 0);
   // a town at peace with you that has this house; you stand in it, there (its own frame, metres from its middle)
   S.peace = f => R.cities.find(c => c.t && c.t.fac !== P.fac && !E('hostileToPlayer')(c.t.fac) && c.houses.some(f));
-  S.inside = (h, lx, lz, up) => { const p = E('rotL')(h.x, h.z, h.ry, lx, lz), y = h.y + 0.16 + (up || 0) * 2.8; Object.assign(P, { x: p[0], z: p[1], y, peakY: y, lpx: undefined, vx: 0, vz: 0, vy: 0 }); S.play(0.5); return P.inHouse === h && Math.abs(P.y - y) < 0.7; };
+  S.inside = (h, lx, lz, up) => { const p = E('rotL')(h.x, h.z, h.ry, lx, lz), y = h.y + 0.16 + (up || 0) * 2.8; Object.assign(P, { x: p[0], z: p[1], y, peakY: y, lpx: undefined, vx: 0, vz: 0, vy: 0 }); S.play(0.5); S.why = [P.inHouse ? P.inHouse.shop || P.inHouse.kind : null, +(P.y - y).toFixed(2), h.hid || 0, +(P.x - p[0]).toFixed(2), +(P.z - p[1]).toFixed(2), P.alive ? 1 : 0, P.sit ? 1 : 0]; return !!P.inHouse && Math.hypot(P.inHouse.x - h.x, P.inHouse.z - h.z) < 0.5 && Math.abs(P.y - y) < 0.7; };   // (by its place: a town built afresh while you play has new houses in the old places)
 };
 before(async () => {
   G = await openOwn(); ({ page, ev } = G); await page.evaluate(HELP);
@@ -109,10 +109,10 @@ test('saved and loaded, the hunt goes on: as many as were left, and the next gan
 });
 
 test('a house is no hiding place: they come in by the door, leap the table you stand behind, and take the stair when you are upstairs', { timeout: 300000 }, async () => {
-  const r = await ev(() => { const S = __S, R = realmstead, P = R.player, E = __E, o = []; const c = S.peace(h => h.shop === 'tavern'), T = c.houses.find(h => h.shop === 'tavern'), W = c.houses.find(h => h.kind === 'house' && !h.shop && (h.fl || 1) === 1);
+  const r = await ev(() => { const S = __S, R = realmstead, P = R.player, E = __E, o = []; const c = S.peace(h => h.shop === 'tavern'), T = c.houses.find(h => h.shop === 'tavern'), spots = h => [[0, 0], [h.w / 2 - 1.3, 1.4 - h.d / 2], [1.4 - h.w / 2, h.d / 2 - 1.4]], W = c.houses.filter(h => h.kind === 'house' && !h.shop && (h.fl || 1) === 1).slice(0, 12).find(h => spots(h).some(([x, z]) => S.inside(h, x, z, 0)));
     S.clean(); S.clock(Math.floor(R.time) + 1.27); S.put(c.anchor.x, c.anchor.z); S.play(6);
-    for (const [n, h, up, A] of [['tavern, between its tables', T, 0, [[0, 0]]], ['tavern, upstairs', T, 1, [[T.w / 2 - 1.5, T.d / 2 - 1.5], [T.w / 2 - 1.5, 0], [T.w / 2 - 1.6, 1.6 - T.d / 2]]], ['a home', W, 0, [[0, 0], [W.w / 2 - 1.3, 1.4 - W.d / 2], [1.4 - W.w / 2, W.d / 2 - 1.4]]]]) {
-      S.clean(); S.noise(); if (!A.some(([x, z]) => S.inside(h, x, z, up))) { o.push([n, 'no place to stand']); continue; } const x = P.x, z = P.z; S.lend(100); E('colony').loan.due = R.time - 0.001; E('HURTS').length = 0; const t = S.play(70, () => { P.x = x; P.z = z; return S.hit() < 1; }); o.push([n, t, S.men().map(m => [+Math.hypot(m.x - x, m.z - z).toFixed(1), +(m.y - P.y).toFixed(1), m.inH === h])]); }
+    for (const [n, h, up, A] of [['tavern, between its tables', T, 0, [[0, 0]]], ['tavern, upstairs', T, 1, [[T.w / 2 - 1.5, T.d / 2 - 1.5], [T.w / 2 - 1.5, 0], [T.w / 2 - 1.6, 1.6 - T.d / 2]]], ['a home', W, 0, spots(W)]]) {
+      S.clean(); S.noise(); if (!A.some(([x, z]) => S.inside(h, x, z, up))) { o.push([n, 'no place to stand', S.why]); continue; } const x = P.x, z = P.z; S.lend(100); E('colony').loan.due = R.time - 0.001; E('HURTS').length = 0; const t = S.play(70, () => { P.x = x; P.z = z; return S.hit() < 1; }); o.push([n, t, S.men().map(m => [+Math.hypot(m.x - x, m.z - z).toFixed(1), +(m.y - P.y).toFixed(1), m.inH === h])]); }
     S.clean(); return o; });
   console.log('# ' + JSON.stringify(r)); for (const [n, t] of r) assert.ok(t < 70, n + ': ' + JSON.stringify(r));
 });
@@ -121,7 +121,7 @@ test('in the greatest city they come along its streets, and up to whichever floo
   const r = await ev(() => { const S = __S, R = realmstead, P = R.player, E = __E, o = []; const c = R.cities.filter(c => c.t && !E('hostileToPlayer')(c.t.fac)).sort((a, b) => b.R - a.R)[0], H = f => c.houses.find(h => h.kind === 'house' && !h.shop && !h.hall && (h.fl || 1) >= f);
     S.clean(); S.clock(Math.floor(R.time) + 1.27); S.put(c.anchor.x, c.anchor.z); S.play(6); const M = (h, q) => [[h.w / 2 - 1.5, h.d / 2 - 1.5], [h.w / 2 - 1.5, 0], [0, 0], [h.w / 2 - 1.6, 1.6 - h.d / 2], [0, h.d / 2 - 1.5]];
     for (const [n, h, up, A] of [['tavern', c.houses.find(h => h.shop === 'tavern'), 0, [[0, 0]]], ['bank', c.bank, 0, [[0, 2], [1.5, 2], [-1.5, 2]]], ['a home’s upper floor', H(2), 1], ['a tall house’s top floor', H(3), 2]]) { if (!h) { o.push([n, 'none']); continue; }
-      S.clean(); S.noise(); if (!(A || M(h)).some(([x, z]) => S.inside(h, x, z, up))) { o.push([n, 'no place to stand']); continue; } const x = P.x, z = P.z; S.lend(100); E('colony').loan.due = R.time - 0.001; E('HURTS').length = 0; const t = S.play(60, () => { P.x = x; P.z = z; return S.hit() < 1; }); o.push([n, t, S.men().map(m => [+Math.hypot(m.x - x, m.z - z).toFixed(1), +(m.y - P.y).toFixed(1), m.inH === h])]); }
+      S.clean(); S.noise(); if (!(A || M(h)).some(([x, z]) => S.inside(h, x, z, up))) { o.push([n, 'no place to stand', S.why]); continue; } const x = P.x, z = P.z; S.lend(100); E('colony').loan.due = R.time - 0.001; E('HURTS').length = 0; const t = S.play(60, () => { P.x = x; P.z = z; return S.hit() < 1; }); o.push([n, t, S.men().map(m => [+Math.hypot(m.x - x, m.z - z).toFixed(1), +(m.y - P.y).toFixed(1), m.inH === h])]); }
     S.clean(); return o; });
   console.log('# ' + JSON.stringify(r)); for (const [n, t] of r) if (t !== 'none') assert.ok(t < 60, n + ': ' + JSON.stringify(r));
 });
@@ -129,6 +129,12 @@ test('in the greatest city they come along its streets, and up to whichever floo
 test('the screen says what you owe while they are after you, and the bank’s page does not call your savings safe then', { timeout: 120000 }, async () => {
   const r = await ev(() => { const S = __S, R = realmstead, E = __E, o = {}; S.clean(); S.put(...__A); S.noise(); __pump(10, 16.7); const chip = () => { S.play(1.2); __pump(12, 16.7); const e = document.getElementById('owechip'); return !e || e.hidden ? null : e.textContent.replace(/\s+/g, ' ').trim(); }; o.none = chip(); S.lend(100); o.lent = chip(); const C = E('colony'); const page = () => E('bankCards')(R.cities[0]).map(c => typeof c === 'string' ? c : c.h || '').join(' ').replace(/<[^>]+>/g, ' '); o.safe0 = /Always safe/.test(page()); C.loan.due = R.time - 0.001; S.play(2); o.late = chip(); o.owe = C.loan.owe; o.page = page(); o.over = /Overdue/.test(o.page) && /Taken if you don/.test(o.page); o.safe1 = /Always safe/.test(o.page); E('inv').coins = 900; E('bankDo')('repay', 0); o.paid = chip(); o.page = undefined; S.clean(); return o; });
   console.log('# ' + JSON.stringify(r)); assert.equal(r.none, null); assert.equal(r.lent, null, 'nothing on the screen for a loan that is not due'); assert.ok(r.late && r.late.includes(String(r.owe)), 'the sum: ' + r.late); assert.ok(r.over && !r.safe1, 'overdue, and savings not safe'); assert.equal(r.paid, null, 'gone once you paid');
+});
+
+test('a page that hands the world on to another player forgets whom it hunted: each debtor tells the new one', { timeout: 120000 }, async () => {
+  const r = await ev(() => { const S = __S, E = __E, o = {}; S.clean(); S.put(...__A); S.noise(); S.lend(100); const C = E('colony'), D = E('DBT'); C.loan.due = realmstead.time - 0.001; S.play(1); D.H.set('u_friend00000000', Object.assign({}, [...D.H.values()][0], { uid: 'u_friend00000000', u: 'u_friend00000000' })); o.had = D.H.size;
+    E('becomeGuest')(); o.left = [D.H.size, D.q.length]; E('becomeHost')(); __pump(40, 50); o.mine = D.H.size; S.clean(); return o; });
+  console.log('# ' + JSON.stringify(r)); assert.equal(r.had, 2, 'two debtors known'); assert.deepEqual(r.left, [0, 0], 'none any more'); assert.equal(r.mine, 1, 'its own debt is hunted again once it runs the world again');
 });
 
 test('it costs next to nothing, twenty men on your heels too; no errors', { timeout: 180000 }, async () => {

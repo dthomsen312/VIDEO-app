@@ -163,7 +163,7 @@ test('people treat you by it: a Stranger goes ungreeted and is moved along by a 
   console.log(JSON.stringify(r));
   assert.ok(!r.none, 'the steps are in the game');
   for (const k of ['stranger', 'guard', 'burgher', 'notable', 'noble', 'sovereign']) assert.ok(!r[k].nobody && !r[k].nospot, k + ': someone to meet: ' + JSON.stringify(r[k]));
-  assert.ok(!r.stranger.kinds.length && r.stranger.lean - r.stranger.rest < 0.12, 'nobody greets a Stranger: ' + JSON.stringify(r.stranger));
+  assert.ok(!r.stranger.kinds.length && !r.stranger.says.length && r.stranger.lean < 0.28, 'nobody greets a Stranger (one who waits with folded arms leans back, and stood upright before): ' + JSON.stringify(r.stranger));
   assert.ok(r.guard.says.includes('Move along.'), 'a guard moves a Stranger along: ' + JSON.stringify(r.guard));
   for (const k of ['stranger', 'guard', 'burgher', 'notable', 'noble', 'sovereign']) assert.ok(r[k].off < 0.5, k + ': the figure stands where the person does: ' + JSON.stringify(r[k]));
   assert.deepEqual(r.burgher.kinds, ['nod']); assert.deepEqual(r.notable.kinds, ['dip']); assert.deepEqual(r.noble.kinds, ['bow']); assert.deepEqual(r.sovereign.kinds, ['deep']);

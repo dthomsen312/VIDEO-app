@@ -52,8 +52,9 @@ before(async () => {
       if (shade) rd.shadowMap.needsUpdate = true; rd.setRenderTarget(rt); rd.clear(); rd.info.autoReset = false; rd.info.reset(); try { rd.render(R.scene, cam); } finally { if (S) { S.in = false; E('hidEnd')(); S.on = true; } } H.drawn = rd.info.render.triangles; rd.info.autoReset = true; rd.readRenderTargetPixels(rt, 0, 0, W, D, px); rd.setRenderTarget(t0); cam.aspect = as; cam.updateProjectionMatrix(); return px; };
     // how many dots differ at all, and where the first few are (H.few: where two pieces of a wall meet a dot now and then lets through what is behind it, which may be another thing now)
     H.few = 4;
-    H.differ = (a, b) => { let n = 0; const at = []; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 2 || Math.abs(a[i + 1] - b[i + 1]) > 2 || Math.abs(a[i + 2] - b[i + 2]) > 2) { n++; if (at.length < 3) at.push([i / 4 % W, Math.floor(i / 4 / W)]); } return { n, at }; };
-    H.pair = (...v) => { const A = H.shot(false, ...v), a = H.drawn, B = H.shot(true, ...v); return { ...H.differ(A, B), whole: Math.round(a / 1000), drawn: Math.round(H.drawn / 1000) }; };
+    H.differ = (a, b, c) => { let n = 0; const at = [], far = (p, q, i) => Math.abs(p[i] - q[i]) > 2 || Math.abs(p[i + 1] - q[i + 1]) > 2 || Math.abs(p[i + 2] - q[i + 2]) > 2; for (let i = 0; i < a.length; i += 4) if (far(a, b, i) && (!c || far(c, b, i))) { n++; if (at.length < 3) at.push([i / 4 % W, Math.floor(i / 4 / W)]); } return { n, at }; };
+    // (where they differ the whole picture is taken once more: what was missing in the one between two whole ones is missing; a few dots of a first picture differ from every later one)
+    H.pair = (...v) => { const A = H.shot(false, ...v), a = H.drawn, B = H.shot(true, ...v), b = H.drawn; let q = H.differ(A, B); if (q.n) q = H.differ(A, B, H.shot(false, ...v)); return { ...q, whole: Math.round(a / 1000), drawn: Math.round(b / 1000) }; };
     H.eye = (x, z, up = 1.7) => R.floorAt(x, R.groundAt(x, z) + 1, z) + up;
   });
 });

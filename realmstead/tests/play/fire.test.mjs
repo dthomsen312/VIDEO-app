@@ -52,16 +52,19 @@ test('a realm\'s fire burns as fire, not paper cones: its flames not drawn in a 
     // the glow round the flames is not the flames: left out of both pictures
     const halo = f1.children.filter(c => c.userData.halo); for (const h of halo) h.visible = false;
     const c = new T.Vector3(); f1.getWorldPosition(c); const k = t.flameScale || 1;
-    const C = R.camera.clone(); C.position.set(c.x + 3.2 * k, c.y, c.z + 1.2 * k); C.up.set(0, 1, 0); C.lookAt(c); C.updateMatrixWorld();
-    const { W, H, A, B } = shoot(C, [f1, f2], []); for (const h of halo) h.visible = true;
-    const bins = new Map(); let n = 0;
-    for (let i = 0; i < W * H; i++) { const o = i * 4; if (Math.abs(A[o] - B[o]) + Math.abs(A[o + 1] - B[o + 1]) + Math.abs(A[o + 2] - B[o + 2]) < 24) continue;
-      n++; const key = (A[o] >> 4) * 256 + (A[o + 1] >> 4) * 16 + (A[o + 2] >> 4); bins.set(key, (bins.get(key) || 0) + 1); }
+    const C = R.camera.clone(); C.up.set(0, 1, 0);
+    // (looked at from four sides, the one that shows the most of them: a post, a tent or rising ground may stand before the eye)
+    let bins = new Map(), n = 0;
+    for (const [u, v] of [[3.2, 1.2], [-3.2, 1.2], [1.2, -3.2], [-1.2, 3.2]]) { C.position.set(c.x + u * k, c.y + 0.1, c.z + v * k); C.lookAt(c); C.updateMatrixWorld(); const { W, H, A, B } = shoot(C, [f1, f2], []), m = new Map(); let q = 0;
+      for (let i = 0; i < W * H; i++) { const o = i * 4; if (Math.abs(A[o] - B[o]) + Math.abs(A[o + 1] - B[o + 1]) + Math.abs(A[o + 2] - B[o + 2]) < 24) continue;
+        q++; const key = (A[o] >> 4) * 256 + (A[o + 1] >> 4) * 16 + (A[o + 2] >> 4); m.set(key, (m.get(key) || 0) + 1); }
+      if (q > n) { n = q; bins = m; } } for (const h of halo) h.visible = true;
     const top = [...bins.values()].sort((a, b) => b - a), top3 = (top[0] || 0) + (top[1] || 0) + (top[2] || 0);
     return { tier: t.tier, at: [Math.round(t.x), Math.round(t.z)], n, colours: bins.size, flat: +(top3 / Math.max(1, n)).toFixed(3) };
   }, SHOOT);
   console.log('flames', JSON.stringify(r));
-  assert.ok(!r.unlit && r.n > 300, 'a lit fire\'s flames were drawn (' + JSON.stringify(r) + ')');
+  // (which realm's fire burns nearest the start is chance: a campfire's flames cover about 230 points of this small picture, a Hearth's about 410)
+  assert.ok(!r.unlit && r.n > 150, 'a lit fire\'s flames were drawn (' + JSON.stringify(r) + ')');
   assert.ok(r.flat < 0.45, 'the flames drawn in a few flat colours: ' + Math.round(r.flat * 100) + '% of their points in their three commonest');
   assert.deepEqual(errors, []);
 });

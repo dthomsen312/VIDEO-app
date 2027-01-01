@@ -1,0 +1,120 @@
+// The first new goods and where they come from (edits229, parts/brew.js; the owner on 31 December: "I want there to be more options in terms of building
+// and resources, and just a ton of options in terms of how the player can play, what they can construct, the resources that they have"). Honey from
+// hives, grapes from a vineyard, hops from a hop garden, beer and wine from a brewery, a cake of honey: what each place looks like, what it gives and
+// when, what the goods are good for, and that no town pays more for them than it asks.
+// Run: serve a build (python3 -m http.server 8125 -d realmstead/public), then
+//      URL=http://127.0.0.1:8125/ node --test --test-concurrency=1 realmstead/tests/play/brew.test.mjs
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openBuilt } from './builthelp.mjs';
+
+const URL = process.env.URL || 'http://127.0.0.1:8125/', J = v => JSON.stringify(v), WANT = ['hives', 'vineyard', 'hopyard', 'brewery'], GARD = WANT.slice(1, 3);
+let page, browser, errors = [], have = [];
+const need = (...L) => assert.deepEqual(L.filter(k => !have.includes(k)), [], 'places that are not there to build');
+before(async () => {
+  const html = await (await fetch(URL)).text(); have = WANT.filter(k => html.includes("newPlace('" + k + "'"));
+  ({ page, browser, errors } = await openBuilt({ list: [...have, 'farm', 'hut'].map(k => [k, k]), lot: 34, nx: 3, nz: 2 }));
+  await page.evaluate(() => {
+    const R = realmstead, E = __E, B = __B;
+    // a day of the year: 0 spring, 1 summer, 2 autumn, 3 winter, and how far through it; at that hour (0.25: noon)
+    B.when = (s, k, h) => { R.setTime(12 * 3 + Math.floor((s + k) * 3) + (h === undefined ? 0.25 : h)); E('updateSeason')(); const w = R.weather; w.kind = 'clear'; w.until = R.time + 1; w.amt = 0; };
+    // what is drawn on a place: how many leaves, how many of its fruit
+    B.look = s => { const o = { leaf: 0, fruit: 0 }; E('goodsLook')(s, 1); s.group.traverse(m => { if (m.isInstancedMesh && m.userData.what && m.visible) o[m.userData.what] += m.count; }); return o; };
+    B.put = (x, z) => { const P = R.player, y = R.groundAt(x, z); Object.assign(P, { x, z, y, vx: 0, vy: 0, vz: 0, peakY: y, lpx: undefined, hp: 100, food: 100, warm: 100 }); };
+    B.offers = () => E('getActions')().filter(a => a.key === 'E');
+    // a realm of one's own round the places, with a Town Square and people
+    B.realm = () => { const P = R.player; if (B.t) return B.t; const s = B.s.hut, x = s.x + 14, z = s.z + 12; B.put(x + 3, z + 3); R.give('wood', 20); const n0 = R.towers.length; P.build = 'torch'; R.cam.pitch = 0.5; for (let k = 0; k < 8 && R.towers.length === n0; k++) { R.cam.yaw += 0.8; R.tryPlace('torch'); R.step(4, 1 / 30); } P.build = null; const t = R.towers.find(t => t.fac === P.fac); while (t.tier < 3) { const N = R.TIERS[t.tier + 1]; for (const k in N.cost) R.give(k, N.cost[k]); R.upgradeTower(t); } B.t = t; t.fuel = 1e6; for (const k in B.s) B.s[k].fac = P.fac; return t; };
+    B.crew = (s, n) => { s.workers = []; for (let i = 0; i < n; i++) { const m = R.spawnUnit('villager', R.player.fac, s.x + 3 + i, s.z + 8); m.job = s; m.working = true; s.workers.push(m); } };
+    B.idle = () => { for (const s of E('structs')) for (const m of s.workers || []) { m.dead = true; R.scene.remove(m.rig.g); } for (const s of E('structs')) if (s.workers) s.workers = []; E('mobs=mobs.filter(m=>!m.dead)'); };
+  });
+}, { timeout: 400000 });
+after(async () => { if (browser) await browser.close(); });
+
+test('the hives, the vineyard, the hop garden and the brewery are no plain shapes, stand level on a slope with nothing through anything, and are made in a few milliseconds', { timeout: 400000 }, async () => {
+  need(...WANT); const r = await page.evaluate(L => ({ plain: __B.plain().out, cuts: __B.cuts().out, slope: __B.slope(L, 0.21, 0.36), behind: __B.behind(L).out, soil: __B.soil(L), cost: (() => { let a; for (let i = 0; i < 3; i++) { a = __B.cost(); a.slow = a.slow.filter(k => a.cost[k][4] > 7); if (!a.slow.length) break; } return a; })() }), WANT);   // (slow: the median of five over 9 ms, and the least of them over 7; up to three times, for the machine may be busy with something else)
+  console.log(J(r.cost.cost)); assert.deepEqual(r.plain, {}, 'plain shapes'); assert.deepEqual(r.cuts, [], 'one thing through another'); assert.deepEqual([r.slope.air, r.slope.under, r.slope.step], [[], [], []], 'on a slope'); assert.ok(r.slope.posts > 20, 'uprights looked at ' + r.slope.posts);
+  assert.deepEqual(r.behind, [], 'a back one looks through'); assert.deepEqual(Object.entries(r.soil).filter(([, q]) => q.under > 0.03).map(([k, q]) => k + ' ' + q.under), [], 'earth under the land');
+  assert.deepEqual([r.cost.slow, r.cost.heavy, r.cost.calls, r.cost.kept].map(L => L.filter(k => WANT.includes(k))), [[], [], [], []], 'slow, heavy, many pieces, shapes kept: ' + J(r.cost.cost));
+});
+
+test('hives fill by themselves, twice as fast where something blooms, to six; E takes the honey; a few bees fly there by day, none at night or in the rain', { timeout: 200000 }, async () => {
+  need('hives'); const r = await page.evaluate(() => { const B = __B, E = __E, R = realmstead, P = R.player, out = {}, s = B.s.hives, tick = E('tyTick'); B.realm(); B.when(1, 0.1); s.fac = P.fac;
+    const day = (x, z) => { const h = E('addStruct')('hives', x, z, { fac: P.fac, owner: E('MY_ID'), face: 0, workers: [] }); for (let i = 0; i < 25; i++) tick(); const n = h.store; for (let i = 0; i < 60; i++) tick(); const top = h.store; E('removeStruct')(h); return [n, top]; };
+    // a place without a flower within 25 m, the same with a vineyard beside it
+    let q = null; for (let r = 60; r < 900 && !q; r += 20) for (let a = 0; a < 6.28 && !q; a += 0.3) { const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; if (R.groundAt(x, z) > 1.5 && !E('bloomsBy')(x, z)) q = [x, z]; } out.bare = day(...q); const v = E('addStruct')('vineyard', q[0] + 14, q[1], { fac: P.fac, owner: E('MY_ID'), face: 0, workers: [] }); out.near = day(...q); E('removeStruct')(v); B.when(3, 0.4); out.winter = day(...q)[0]; B.when(1, 0.1);
+    // taken by hand
+    const h0 = E('inv').honey || 0; B.stand(s, 0, 1.5, Math.PI); s.store = 4; const A = B.offers(); out.say = A.map(a => a.say || a.label); if (A[0]) A[0].run(); out.got = (E('inv').honey || 0) - h0; out.left = s.store; out.again = B.offers().filter(a => /honey/i.test(a.say || a.label)).length;
+    const bees = () => { R.step(20, 1 / 30); return E('beesSeen')(); }; out.bees = bees(); B.when(1, 0.1, 0.75); out.night = bees(); B.when(1, 0.1); R.weather.kind = 'rain'; R.weather.amt = 1; R.weather.until = R.time + 1; out.rain = bees(); B.when(1, 0.1); B.put(s.x + 40, s.z); out.far = bees(); return out; });
+  assert.ok(r.near[0] >= 4 && r.near[0] <= 6, 'a day beside a vineyard: ' + J(r)); assert.ok(r.bare[0] / r.near[0] > 0.4 && r.bare[0] / r.near[0] < 0.6, 'half as fast without blossoms: ' + J(r)); assert.deepEqual([r.bare[1], r.near[1]], [6, 6], 'full at six'); assert.ok(r.winter / r.near[0] > 0.4 && r.winter / r.near[0] < 0.6, 'nothing blooms in winter ' + r.winter);
+  assert.deepEqual([r.say.length, r.got, r.left, r.again], [1, 4, 0, 0], J(r)); assert.match(r.say[0], /honey/i); assert.ok(r.bees > 3 && r.bees <= 12, 'bees ' + r.bees); assert.deepEqual([r.night, r.rain, r.far], [0, 0, 0], 'bees by night, in the rain, far off');
+});
+
+test('vines and hops are bare in winter and green in spring, their fruit hangs there as much as there is to pick, and people who work there pick it', { timeout: 200000 }, async () => {
+  need(...GARD); const r = await page.evaluate(L => { const B = __B, E = __E, out = {}; B.realm(); for (const k of L) { const s = B.s[k], o = out[k] = {}; s.store = 0; B.when(3, 0.3); o.winter = B.look(s); B.when(0, 0.5); o.spring = B.look(s); B.when(1, 0.95); s.store = 30; o.full = B.look(s); s.store = 10; o.third = B.look(s); s.store = 0; o.none = B.look(s);
+      // left alone it ripens; with one at work the store of the realm fills, by the day about what its card says
+      B.when(2, 0.1); s.workers = []; const G = k === 'vineyard' ? 'grapes' : 'hops'; for (let i = 0; i < 50; i++) E('tyTick')(); o.ripe = s.store; B.crew(s, 1); const st = { [G]: 0 }; let tot = 0; for (let i = 0; i < 75; i++) { E('tyTick')(); E('runWork')(s, 1, st, E('colony').stats, E('colony').tech); if (i === 24) tot = st[G]; } o.day = (st[G] - tot) / 2; o.says = E('tyDay')(s, { n: 1 })[G]; o.kept = s.store; B.when(3, 0.3); for (let i = 0; i < 25; i++) E('tyTick')(); const c0 = st[G]; for (let i = 0; i < 25; i++) { E('tyTick')(); E('runWork')(s, 1, st, E('colony').stats, E('colony').tech); } o.cold = st[G] - c0; o.why = s.status; B.idle(); } return out; }, GARD);
+  for (const k in r) { const q = r[k], F = 'the ' + k + ' ' + J(q); assert.deepEqual([q.winter.leaf, q.winter.fruit], [0, 0], F); assert.ok(q.spring.leaf > 10 && q.spring.fruit === 0, F); assert.ok(q.full.fruit > 30 && Math.abs(q.third.fruit / q.full.fruit - 1 / 3) < 0.08 && q.none.fruit === 0, F); assert.ok(q.ripe > 20, 'it ripens: ' + F); assert.ok(q.day > 8 && Math.abs(q.day / q.says - 1) < 0.2, 'a day’s picking as its card says: ' + F); assert.ok(q.kept < q.ripe, 'what is picked is gone: ' + F); assert.ok(q.cold < q.says * 0.05 && /winter/i.test(q.why), 'little in winter: ' + F); }
+});
+
+test('a brewery makes beer of grain and hops or wine of grapes, as its card says, and nothing of nothing; its barrels fill with the store, and it smokes while it works', { timeout: 200000 }, async () => {
+  need('brewery'); const r = await page.evaluate(() => { const B = __B, E = __E, out = {}, s = B.s.brewery; B.realm(); B.when(1, 0.5); B.crew(s, 1); const C = E('colony'), run = (st, n) => { s.acc = {}; for (let i = 0; i < n; i++) E('runWork')(s, 1, st, C.stats, C.tech); return st; };
+    out.beer = run({ grain: 90, hops: 30 }, 25); out.sb = s.status; out.smoke = E('plumeLit')(s); out.none = run({ grain: 90, grapes: 30 }, 25); out.sn = s.status; out.still = E('plumeLit')(s);
+    // its page: two cards of what it makes; the other one pressed
+    E('openSite')(s); const el = document.getElementById('site-body'), cards = () => [...el.querySelectorAll('[data-ty^="make"]')].map(b => [b.dataset.ty, b.classList.contains('on')]); out.cards = cards(); const w = el.querySelector('[data-ty="make1"]'); if (w) { w.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); w.click(); } out.after = cards(); out.mk = s.mk; E('hideOverlay')('site');
+    out.wine = run({ grapes: 30, grain: 90, hops: 30 }, 25); s.mk = undefined;
+    const inv = E('inv'), was = [inv.beer, inv.wine]; inv.beer = 0; inv.wine = 0; E('goodsLook')(s, 1); const n = () => s.mini.houses[0]._fm.filter(p => p.k === 'cask' && p.rx && !p.off).length; out.empty = n(); inv.beer = 60; E('goodsLook')(s, 1); out.stocked = n(); [inv.beer, inv.wine] = was; B.idle(); return out; });
+  const d = (a, b) => Math.round(a - b); assert.ok(r.beer.beer > 20 && d(90, r.beer.grain) === d(30, r.beer.hops) * 3 && Math.abs(r.beer.beer - d(30, r.beer.hops) * 3) <= 3, 'three grain and a sack of hops, three of beer: ' + J(r.beer)); assert.ok(r.wine.wine >= 7 && Math.abs(r.wine.wine * 3 - d(30, r.wine.grapes)) <= 3 && r.wine.grain === 90 && r.wine.hops === 30, 'three grapes, one of wine: ' + J(r.wine));
+  assert.ok(!r.none.beer && !r.none.wine && r.none.grain === 90 && /hops/i.test(r.sn), 'never of nothing: ' + J([r.none, r.sn])); assert.deepEqual([r.smoke, r.still], [true, false], 'smoke while it works: ' + r.sb + ' | ' + r.sn); assert.deepEqual([r.cards, r.after, r.mk], [[['make0', true], ['make1', false]], [['make0', false], ['make1', true]], 1], 'its cards'); assert.deepEqual([r.empty, r.stocked], [0, 9], 'barrels in its rack');
+});
+
+test('a honey cake is baked of honey, flour and an egg, and for five minutes running lasts half as long again; one help at a time', { timeout: 200000 }, async () => {
+  const r = await page.evaluate(() => { const B = __B, E = __E, R = realmstead, P = R.player, inv = E('inv'), out = {}, c = E('CRAFT').find(q => q.id === 'honeycake'); if (!c) return null; const f = B.t || B.realm(); B.when(1, 0.5); B.put(f.x + 3, f.z + 3); f.fuel = 1e5; out.cost = Object.assign({}, c.cost); Object.assign(inv, { honey: 2, flour: 2, eggs: 1, honeycake: 0, beer: 0, wine: 0, bread: 0, cooked: 0, berries: 0, grapes: 0 }); E('craft')(c); out.made = inv.honeycake; out.left = [inv.honey, inv.flour, inv.eggs];
+    // so much hunger a second of running, on level ground in the open
+    const run = () => { const s = B.s.farm; B.put(s.x + 12, s.z + 14); P.food = 90; let t = 0; for (let i = 0; i < 150; i++) { if (i % 50 === 0) { const y = P.food; B.put(s.x + 12, s.z + 14); P.food = y; } R.cam.yaw = 1.2; R.keys.KeyW = true; R.keys.ShiftLeft = true; R.step(1, 1 / 30); t++; } R.keys.KeyW = R.keys.ShiftLeft = false; R.step(5, 1 / 30); return (90 - P.food) / t; };
+    out.plain = run(); P.food = 95; E('eat')(); out.gone = inv.honeycake; out.aid = P.aid && [P.aid.k, Math.round(P.aid.t)]; out.sweet = run(); const el = document.getElementById('aid'); out.shown = !!el && !el.hidden; inv.beer = 1; P.food = 95; E('eat')(); out.next = P.aid && P.aid.k; P.aid.t = 0.2; R.step(20, 1 / 30); out.over = P.aid || null; out.hid = !el || el.hidden;
+    Object.assign(inv, { honey: 1, honeycake: 1, beer: 1, wine: 1 }); P.food = 40; const B4 = ['honey', 'honeycake', 'beer', 'wine'], L = E('bagList')().map(q => q.k); out.bag = B4.filter(k => L.includes('b-' + k)).length; E('bagEat')('wine'); out.chose = [P.aid && P.aid.k, ...B4.map(k => inv[k])]; P.aid = null; return out; });
+  assert.ok(r, 'there is no honey cake to bake'); assert.deepEqual(r.cost, { honey: 2, flour: 2, eggs: 1 }); assert.deepEqual([r.made, r.left, r.gone, r.aid], [1, [0, 0, 0], 0, ['honeycake', 300]], J(r)); assert.ok(r.plain / r.sweet > 1.4 && r.plain / r.sweet < 1.6, 'running costs ' + r.plain + ', with the cake ' + r.sweet); assert.deepEqual([r.shown, r.next, r.over, r.hid], [true, 'beer', null, true], J(r)); assert.deepEqual([r.bag, r.chose], [4, ['wine', 1, 1, 1, 0]], 'in the bag, and the one you choose: ' + J(r));
+});
+
+test('beer and wine make a feast and an evening at the tavern gladder, a mug makes a blow hurt a tenth less, and the third within a minute makes the view sway', { timeout: 200000 }, async () => {
+  const r = await page.evaluate(() => { const B = __B, E = __E, R = realmstead, P = R.player, inv = E('inv'), out = {}; if (!E('RES_NAME').beer) return null; B.realm(); B.when(1, 0.5); const F = E('facById')[P.fac], C = E('courtState')(); inv.coins = 5000;
+    const joy = (k, beer) => { F.cu = {}; C.feastDay = -1; C.mood = 50; inv.beer = beer; inv.wine = 0; E('tyCure')(k); const m = [C.mood - 50, beer - inv.beer, E('tyMind')(P.fac)[1]]; for (const s of E('structs').filter(s => s.type === 'feast')) E('removeStruct')(s); return m; }; out.dry = joy('feast', 0); out.wet = joy('feast', 80); out.dryT = joy('tav', 0); out.wetT = joy('tav', 80);
+    const hit = () => { P.hp = 100; P.god = 0; P.armor = 0; E('hurtPlayer')(20, 'x'); const d = 100 - P.hp; P.hp = 100; return d; }; P.aid = null; out.hurt = hit(); E('BRW').SW.length = 0; P.food = 95; inv.beer = 5; inv.honeycake = 0; E('eat')(); out.firm = hit(); const sway = () => { let v = 0; for (let i = 0; i < 60; i++) { R.step(1, 1 / 30); v = Math.max(v, Math.abs(E('swayNow')())); } return v; }; out.one = sway(); P.food = 95; E('eat')(); P.food = 95; E('eat')(); out.three = sway(); for (let i = 0; i < 90; i++) R.step(10, 1 / 10); out.late = sway(); return out; });
+  assert.ok(r, 'there is no beer'); assert.ok(r.wet[0] > r.dry[0] && r.wet[1] > 0 && r.wet[2] > r.dry[2], 'a feast without and with beer (joy, mugs, what they think of it): ' + J(r)); assert.ok(r.wetT[0] > r.dryT[0] && r.wetT[1] > 0, 'an evening at the tavern: ' + J(r)); assert.ok(r.dry[1] === 0);
+  assert.ok(Math.abs(r.firm / r.hurt - 0.9) < 0.01, 'a blow ' + r.hurt + ', after a mug ' + r.firm); assert.ok(r.one === 0 && r.three > 0.004 && r.three < 0.06 && r.late === 0, 'swaying after one, after three, later: ' + J([r.one, r.three, r.late]));
+});
+
+test('a brewery’s day is worth a third to two thirds more than the same people earn at a farm and a mill; no town pays more for the new goods than it asks; wine is dear where no vines grow', { timeout: 200000 }, async () => {
+  need('brewery', 'vineyard', 'hopyard'); const r = await page.evaluate(() => { const B = __B, E = __E, R = realmstead, V = E('VALUE'), day = E('tyDay'), out = { gain: [], n: 0 }; B.realm(); B.when(1, 0.7); const S = B.s, mk = (type, o) => Object.assign({ type, fac: R.player.fac, id: 9e6, x: S.hut.x, z: S.hut.z, workers: [], field: true, irrigated: false, current: 2 }, o), one = (s, n) => day(s, { n }), C0 = E('colony'), year = (s, k) => { const st = {}, W = s.workers; s.acc = {}; s.store = 0; s.workers = [{ working: true }]; for (let d = 0; d < 12; d++) for (let i = 0; i < 25; i++) { B.when(Math.floor(d / 3), (d % 3 + 0.02) / 3, i / 25); E('goodsHour')(); E('runWork')(s, 1, st, C0.stats, C0.tech); } B.when(1, 0.7); s.workers = W; return st[k] / 12; };
+    // people a day of the chain asks for, and what it is worth: a farm hand's, a vine dresser's and a hop picker's mean day of a whole year
+    // on ordinary land, and on good farmland, which bears more of all three
+    out.k = []; out.days = []; const mill = one(mk('watermill'), 1), b = one(Object.assign({}, S.brewery, { mk: undefined }), 1), w = one(Object.assign({}, S.brewery, { mk: 1 }), 1), was0 = [S.farm.field, S.hopyard.field, S.vineyard.field];
+    for (const f of [false, true]) { S.farm.field = S.hopyard.field = S.vineyard.field = f; const farm = year(S.farm, 'grain'), hop = year(S.hopyard, 'hops'), vine = year(S.vineyard, 'grapes'), a = (mill.flour * V.flour) / (1 + -mill.grain / farm), beer = (b.beer * V.beer) / (1 + -b.grain / farm + -b.hops / hop), wine = (w.wine * V.wine) / (1 + -w.grapes / vine); out.days.push([farm, hop, vine, a, beer, wine].map(v => +v.toFixed(1))); out.k.push(+(beer / a).toFixed(2), +(wine / a).toFixed(2)); }
+    [S.farm.field, S.hopyard.field, S.vineyard.field] = was0;
+    // buying and selling in one town, by the fairest dealer there is, over and over
+    const L = E('NEWG') ? Object.keys(E('NEWG')) : [], C = R.cities, step = E('STEPS'), was = step.map(s => s.mg); for (const s of step) s.mg = Math.min(...was); for (const c of C) for (const k of L) { if (E('buyPrice')(c, k) < E('sellPrice')(c, k)) out.gain.push(k); let coins = 0; for (let i = 0; i < 12; i++) { coins -= E('buyPrice')(c, k); E('nudgePrice')(c, k, 1.04); } for (let i = 0; i < 12; i++) { coins += E('sellPrice')(c, k); E('nudgePrice')(c, k, 0.96); } if (coins > 0) out.gain.push(k + ' ' + coins); if (c.pm) delete c.pm[k]; out.n++; } step.forEach((s, i) => { s.mg = was[i]; });
+    const p = k => C.map(c => [E('vinesBy')(c), E('priceOf')(c, k)]), mean = L => L.reduce((a, v) => a + v, 0) / Math.max(1, L.length), W = p('wine'); out.wine = [mean(W.filter(q => q[0]).map(q => q[1])), mean(W.filter(q => !q[0]).map(q => q[1])), W.filter(q => q[0]).length, W.length].map(v => +v.toFixed(1)); return out; });
+  console.log(J(r)); for (const k of r.k) assert.ok(k >= 1.3 && k <= 1.67, 'beer and wine against flour, on ordinary land and on good: ' + J(r)); assert.ok(r.n >= 40); assert.deepEqual(r.gain, [], 'coins from nothing'); assert.ok(r.wine[2] > 0 && r.wine[2] < r.wine[3] && r.wine[1] > r.wine[0] * 1.35, 'wine where vines grow, and elsewhere: ' + J(r.wine));
+});
+
+test('the brewery’s page promises only what it makes, whatever its tools, hours and mood', { timeout: 200000 }, async () => {
+  need('brewery'); const r = await page.evaluate(() => { const B = __B, E = __E, s = B.s.brewery, out = { odd: [], n: 0 }; B.realm(); B.when(1, 0.5); B.crew(s, 1); const names = E('RES_NAME'); for (const mk of [undefined, 1]) { s.mk = mk; for (const hr of [undefined, 0, 1, 2, 3]) for (const up of [undefined, ...Object.keys(E('TY').TOP)]) for (const n of [1, 2]) { let d; try { d = E('tyDay')(s, { n, hr, up }); } catch (e) { continue; } out.n++; for (const k in d) if (!names[k] && k !== 'coins' && !out.odd.includes(k)) out.odd.push(k); } } s.mk = undefined; B.idle(); return out; });
+  console.log(J(r)); assert.ok(r.n >= 20, 'days looked at ' + r.n); assert.deepEqual(r.odd, [], 'what no one can have');
+});
+
+test('hurt, F takes bread or cooked meat before a mug; hungry, honey before beer; whole and full, the treat', { timeout: 200000 }, async () => {
+  const r = await page.evaluate(() => { const E = __E, P = realmstead.player, I = E('inv'), L = ['bread', 'cooked', 'berries', 'veg', 'mushrooms', 'eggs', 'milk', 'meat', 'fish', 'honey', 'grapes', 'beer', 'wine', 'honeycake'], was = {}; for (const k of L) was[k] = I[k]; const one = (hp, food, have) => { for (const k of L) I[k] = have[k] || 0; P.hp = hp; P.food = food; P.aid = null; E('BRW').SW.length = 0; E('eat')(); return L.filter(k => I[k] < (have[k] || 0)).join(); };
+    const out = { hurt: one(50, 95, { bread: 2, beer: 2 }), meat: one(50, 95, { cooked: 2, wine: 2 }), nothing: one(50, 95, { beer: 2 }), hungry: one(100, 40, { honey: 2, beer: 2 }), fruit: one(100, 40, { grapes: 2, honeycake: 2 }), full: one(100, 95, { bread: 2, beer: 2 }) }; for (const k of L) I[k] = was[k]; P.hp = 100; P.food = 100; P.aid = null; return out; });
+  assert.deepEqual(r, { hurt: 'bread', meat: 'cooked', nothing: 'beer', hungry: 'honey', fruit: 'grapes', full: 'beer' });
+});
+
+test('a world with all of it comes back as it was, a friend’s page is told the same, and an old world loads', { timeout: 200000 }, async () => {
+  need(...WANT); const r = await page.evaluate(L => { const B = __B, E = __E, R = realmstead, inv = E('inv'); B.realm(); B.when(2, 0.2); const S = B.s; S.hives.store = 4.5; S.vineyard.store = 17; if (S.hopyard) S.hopyard.store = 8; if (S.brewery) S.brewery.mk = 1; Object.assign(inv, { honey: 3, grapes: 5, hops: 2, beer: 7, wine: 4, honeycake: 1 }); R.player.aid = { k: 'honeycake', t: 100 }; const see0 = () => L.forEach(k => E('goodsLook')(E('structs').find(s => s.type === k), 1)); see0();
+    const see = Q => L.map(k => { const s = Q.find(s => s.type === k); return s && [k, Math.round((s.store || 0) * 10) / 10, s.mk || 0]; }), goods = () => ['honey', 'grapes', 'hops', 'beer', 'wine', 'honeycake'].filter(k => E('NEWG')[k]).map(k => E('inv')[k]), out = { was: [see(E('structs')), goods()] };
+    // what goes to a friend's page: the whole of a building, then what has changed
+    const f = L.map(k => { const s = E('structs').find(s => s.type === k), full = JSON.parse(JSON.stringify(E('structFull')(s))), up = JSON.parse(JSON.stringify(E('structUpd')(s))), a = E('structSig')(s), st = s.store, mk = s.mk; if (k === 'brewery') s.mk = undefined; else s.store = st - 2; const b = E('structSig')(s); s.store = st; s.mk = mk; return [k, Math.round((full.store || 0) * 10) / 10, full.mk || 0, k === 'brewery' ? (up.mk || 0) : Math.round((up.store || 0) * 10) / 10, a !== b]; }); out.friend = f;
+    const d = JSON.parse(JSON.stringify(E('serialize')())); E('loadGame')(d); __pump(3, 16.7); see0(); out.now = [see(E('structs')), goods()]; out.aid = R.player.aid && R.player.aid.k; const old = JSON.parse(JSON.stringify(d)); old.structs = old.structs.filter(s => !L.includes(s.type)); for (const k of ['honey', 'grapes', 'hops', 'beer', 'wine', 'honeycake']) delete old.inv[k]; for (const s of old.structs) delete s.mk; E('loadGame')(old); __pump(3, 16.7); out.old = E('structs').some(s => s.type === 'farm') && goods().every(v => !v || v === 0); return out; }, WANT);
+  assert.deepEqual(r.now, r.was); assert.equal(r.aid, 'honeycake'); assert.deepEqual(r.friend.map(q => q[4]), WANT.map(() => true), 'a change is told: ' + J(r.friend)); assert.deepEqual(r.friend.map(q => q.slice(0, 4)), [['hives', 4.5, 0, 4.5], ['vineyard', 17, 0, 17], ['hopyard', 8, 0, 8], ['brewery', 3, 1, 1]].slice(0, WANT.length)); assert.equal(r.old, true, 'an old world');
+});
+
+test('no errors', () => { assert.deepEqual(errors, []); });

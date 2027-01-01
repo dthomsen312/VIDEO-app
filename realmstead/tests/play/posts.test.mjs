@@ -103,7 +103,8 @@ test('the wood is seen to be wood: cracks run along it, much of it is still in i
   // (0 split along a seam: a crack; 1 whole; 2 bark; 3 a sawn end)
   const has = (L, k) => L.filter(q => q[0].includes(k)).length / Math.max(1, L.length), cols = L => new Set(L.map(q => q[1])).size;
   console.log('# skins', J({ lamps: r.lamps.length, crack: has(r.lamps, '0'), bark: has(r.lamps, '2'), cols: cols(r.lamps), posts: r.posts.length, pcrack: has(r.posts, '0'), pbark: has(r.posts, '2'), pcols: cols(r.posts) }));
-  assert.ok(r.lamps.length > 20 && has(r.lamps, '0') > 0.7 && has(r.lamps, '2') > 0.4 && cols(r.lamps) >= 3, 'lamp posts without a crack or a scrap of bark: ' + J(r.lamps.slice(0, 6)));
+  // (the two forked ones stand in their bark as far as the fork: no crack is seen there)
+  assert.ok(r.lamps.length > 20 && r.lamps.every(q => /[02]/.test(q[0])) && has(r.lamps, '0') > 0.5 && has(r.lamps, '2') > 0.4 && cols(r.lamps) >= 3, 'lamp posts without a crack or a scrap of bark: ' + J(r.lamps.slice(0, 6)));
   assert.ok(r.posts.length > 40 && has(r.posts, '0') > 0.6 && has(r.posts, '2') > 0.3 && cols(r.posts) >= 3, 'fence posts without a crack or a scrap of bark: ' + J(r.posts.slice(0, 6)));
 });
 
@@ -117,6 +118,27 @@ test('the finger posts on the roads and the post of a hanging sign are hewn, not
   const r = await ev(() => { const G = __G, R = realmstead, E = __E, out = { road: [], sign: [] }, grp = new THREE.Group(), s = R.spawn; for (let i = 0; i < 8; i++) { const x = s.x + i * 7.3, z = s.z - i * 5.1; E('signMake')(grp, x, R.groundAt(x, z), z, [{ text: 'Oakford', hx: 1, hz: 0 }, { text: 'Mill End', hx: 0.6, hz: 0.8 }]); } const L = grp.children.filter(m => m.isMesh && m.castShadow); for (const m of L) { m.updateMatrixWorld(true); const x = m.position.x, z = m.position.z, T = G.near(m, x, z, 0.2, true), l = G.look(T, m.position.y + 0.3, m.position.y + 1.05), b = G.box(T); out.road.push(l && [l.bend, l.turn, l.ring, +(G.ground(x, z, 0.1) - b[1]).toFixed(2)]); }
     for (const h of [2.8, 3.2, 3.6]) { const Q = E('signPost')(h, 0.3).filter(q => q[2] >= 2 && q[2] < 2.5 && !q[0].userData.near), T = [].concat(...Q.map(q => [...G.tris({ g: q[0], m: new THREE.Matrix4() })])); const l = G.look(T, 0.3, h - 0.9); out.sign.push(l && [l.bend, l.turn, l.ring]); } return out; });
   console.log('# signs', J(r)); assert.ok(r.road.length >= 5 && r.road.every(q => q && q[1] > 0.006 && q[2] > 0.14 && q[3] >= 0.35), 'on the roads: ' + J(r.road)); assert.ok(r.sign.every(q => q && q[0] > 0.004 && q[1] > 0.006), 'before a shop: ' + J(r.sign));
+});
+
+test('what stalls, boards, racks and yards stand on is worked by hand too: cracked or in its bark, and neither ruled nor turned', { timeout: 600000 }, async () => {
+  const r = await ev(() => { const G = __G, E = __E, I = new THREE.Matrix4(), out = []; // [its name, where one of its uprights stands, between which heights]
+    for (const [n, x, z, a, b] of [['SQ.stall', 1, 0.5, 0.3, 1.6], ['SQ.board', 1.13, 0, 0.2, 1.9], ['SQ.rail', 0.98, -0.36, 0.1, 0.95], ['WELLG.frame', 0.95, 0, 1, 2.1], ['YD.tiltpost', 0, 0, 0.1, 1.2], ['YD.lych', 1.03, 0, 0.2, 1.4], ['YD.rack', 0.9, 0, 0.2, 1.3], ['YD.quint', 0, 0, 0.95, 2], ['YD.dumwood', 0, 0, 0.7, 1.4], ['YD.crow', 0, 0, 0.1, 1.4], ['YD.bannerpole', 0, 0, 0.3, 4.5], ['YD.maypole', 0, 0, 0.3, 6.4], ['YD27.post', 0, 0, 0.2, 1.7]]) {
+      const g = E(n)(), T = G.tris({ g, m: I }), S = []; for (let i = 0; i < T.length; i += 9) { let ok = true; for (let k = 0; k < 9; k += 3) if (Math.abs(T[i + k] - x) > 0.16 || Math.abs(T[i + k + 2] - z) > 0.16) ok = false; if (ok) S.push(...T.slice(i, i + 9)); }
+      const w = g.userData.wd, K = new Set(); if (w) for (const v of w.s) K.add(Math.floor(Math.round((v - 2) * 32768) / 4096)); const l = G.look(S, a, b); out.push([n, l ? l.bend : 0, l ? l.turn : 0, K.has(0) || K.has(2)]); }
+    return out; });
+  console.log('# frames', J(r)); assert.ok(r.every(q => q[3]), 'neither a crack nor bark: ' + J(r.filter(q => !q[3]).map(q => q[0]))); assert.ok(r.every(q => q[1] > 0.0012 || q[2] > 0.03), 'as if ruled: ' + J(r.filter(q => !(q[1] > 0.0012 || q[2] > 0.03))));
+  const tall = { 'YD.bannerpole': 0.03, 'YD.maypole': 0.04 }; assert.ok(r.every(q => !(tall[q[0]] > q[1])), 'a tall pole straight as a pipe: ' + J(r.filter(q => tall[q[0]] > q[1]))); // (five and seven metres: a bend one sees from across the square)
+});
+
+test('what one builds oneself stands on such posts, and a stall’s go on down to the ground where it falls away', { timeout: 600000 }, async () => {
+  const r = await ev(() => { const G = __G, R = realmstead, E = __E, s = R.spawn, out = {}, mk = (type, f) => { const o = { type, x: s.x + 6, z: s.z + 6, y: R.groundAt(s.x + 6, s.z + 6), ry: 0, id: 990001, lvl: 1, hp: 100 }; return f(o); };
+    out.post = mk('woodstore', o => { const g = new THREE.Group(), K = E('builtKit')(o, g, 0); K.thing(); K.post(0, 0, K.gy(0, 0) + 2.2, 0.15, '#6f5a45'); K.done(); const T = G.near(g, 0, 0, 0.3), b = G.box(T), l = G.look(T, b[1] + 0.6, b[4] - 0.2); return { look: l && { bend: l.bend, turn: l.turn }, low: +(K.gy(0, 0) - b[1]).toFixed(2), high: +(b[4] - K.gy(0, 0)).toFixed(3) }; });
+    // a stall and the legs under it: every corner of a post's foot is a corner of its leg
+    const I = new THREE.Matrix4(), pts = (g, y) => { const T = G.tris({ g, m: I }), S = new Set(); for (let i = 0; i < T.length; i += 3) if (Math.abs(T[i + 1] - y) < 0.002 && Math.abs(Math.abs(T[i]) - 1) < 0.06 && Math.abs(Math.abs(T[i + 2]) - 0.5) < 0.06) S.add(Math.round(T[i] * 200) + ',' + Math.round(T[i + 2] * 200)); return S; };
+    const a = pts(E('SQ.stall')(), 0.08), b = pts(E('stallLegs')(0.6), 0.08); out.legs = { post: a.size, leg: b.size, both: [...a].filter(k => b.has(k)).length };
+    return out; });
+  console.log('# built', J(r)); assert.ok(r.post.look && (r.post.look.bend > 0.0012 || r.post.look.turn > 0.03) && r.post.low >= 0.35 && Math.abs(r.post.high - 2.2) < 0.02, 'a shed’s post: ' + J(r.post));
+  assert.ok(r.legs.post >= 16 && r.legs.both > r.legs.post * 0.8, 'a stall’s posts and its legs: ' + J(r.legs));
 });
 
 test('it holds you where you see it: a fire’s lamp posts and flag poles stop you at their wood, and a step beside them you pass', { timeout: 600000 }, async () => {

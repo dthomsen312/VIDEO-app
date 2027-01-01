@@ -41,7 +41,7 @@ r("if((m.role==='army'?d-Math.hypot(goalX-m.x,goalZ-m.z)","if((m.role==='army'||
 r("      if(b.sepI<=a.sepI) continue; const dx=a.x-b.x,dz=a.z-b.z,d2=dx*dx+dz*dz;","      if(b.sepI<=a.sepI||a.stw||b.stw) continue; const dx=a.x-b.x,dz=a.z-b.z,d2=dx*dx+dz*dz;")
 # on the screen
 r("name=m.kind==='soldier'?facById[m.fac].name+' soldier'+","name=m.collector?(m.elite?'The bank’s captain':'The bank’s man')+(m.debt===MY_ID?' · hostile':''):m.kind==='soldier'?facById[m.fac].name+' soldier'+")
-r("  knActs(acts);\n","  knActs(acts); dbtActs(acts);\n")
+r("knActs(acts);","knActs(acts); dbtActs(acts);")
 r("if(m.enemy===player||m.chasing>0){ const d=","if(m.enemy===player||m.chasing>0||m.debt===MY_ID){ const d=")
 r("#barchip[hidden]{display:none}","#barchip[hidden],#owechip[hidden]{display:none}#owechip{background:var(--glass);border:1.5px solid rgba(255,120,90,.6);border-radius:999px;color:#fff;font:700 13.5px var(--body);padding:4px 12px 4px 9px;display:flex;align-items:center;gap:6px;white-space:nowrap}#owechip svg{width:17px;height:17px}#owechip b{color:#ffd479;font-variant-numeric:tabular-nums}")
 # friends: the host moves the men who hunt a friend; the friend's page knows whose they are
@@ -50,3 +50,5 @@ r("    if(!facById[fac]) return null;\n    m=spawnUnit(kind,fac,x,z,'patrol');",
 r("    if(kind==='soldier'&&Array.isArray(ex)&&ex[0]&&!m.troop){","    if(m.collector&&Array.isArray(ex)) m.debt=ex[3]?String(ex[3]):undefined;   // (edits241)\n    if(kind==='soldier'&&Array.isArray(ex)&&ex[0]&&!m.troop){")
 r("  if(d.op==='thief'){ const f=facById[d.f2];","  if(d.op==='dbt'){ dbtAsk(uid,d); return; }   // (edits241)\n  if(d.op==='thief'){ const f=facById[d.f2];")
 r("    case 'give': {\n      const c={};","    case 'dbt': dbtTold(d); return;   // (edits241)\n    case 'give': {\n      const c={};")
+# a page that hands the world on to another player forgets whom it hunted: each debtor's page tells the new host within twelve seconds
+r("function becomeGuest(){\n  net.isHost=false;","function becomeGuest(){\n  net.isHost=false; dbtReset();")

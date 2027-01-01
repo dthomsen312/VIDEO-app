@@ -63,6 +63,12 @@ test('a thing turns its back to the wall, is turned by the wheel, lifted and set
   const n = H.p.f.length, b = H.back.length; assert.equal(drag(H, [5, 5], [6.1, 5.9]), null); assert.equal(H.p.f.length, n); assert.equal(H.back.length, b + 1); assert.ok(H.p.f.some(f => f[1] === 'table' && Math.abs(f[2] * 0.25 - 6) <= 0.26)); assert.equal(click(H, 4, 6.7, { x: true }), null); assert.equal(H.p.f.length, n - 1); assert.equal(click(H, 12, 12)[0], 'No room');
 });
 
+test('before a doorway nothing stands, on neither side; a door finds its place beside what stands there', () => {
+  const H = hand(); H.size = k => ({ bed: [1.1, 2.1], table: [1.8, 0.8], chest: [1.1, 0.6], rug: [1.6, 1.2, true] })[k]; tool(H, 'room'); drag(H, [2, 2], [6, 8]); drag(H, [6, 2], [10, 8]); tool(H, 'open', 'd'); assert.equal(click(H, 4, 8), null); assert.equal(click(H, 6, 5), null); tool(H, 'thing', 'table');
+  assert.equal(click(H, 4, 7.4)[0], 'Blocked', 'not before the street door'); assert.equal(click(H, 5.4, 5)[0], 'Blocked', 'nor before the one within'); assert.equal(click(H, 6.8, 5)[0], 'Blocked', 'nor behind it'); assert.equal(H.p.f.length, 0); assert.equal(click(H, 4, 3), null, 'at the other end of the room it may'); tool(H, 'thing', 'rug'); assert.equal(click(H, 4, 7.2), null, 'a rug lies there');
+  tool(H, 'thing', 'chest'); assert.equal(click(H, 8, 7.8), null); tool(H, 'open', 'd'); assert.equal(click(H, 8, 8), null); const o = opens(H).at(-1); assert.ok(Math.abs(o[1] * 0.25 - 8) > 0.99, 'not behind the chest: ' + J(o)); tool(H, 'open', 'w'); click(H, 4, 2); assert.deepEqual(opens(H).at(-1).slice(0, 3), [0, 16, 8], 'a window minds none of it');
+});
+
 test('what a wall is made of, room by room or all of it; C takes up what lies under the hand', () => {
   const H = hand(); tool(H, 'room'); drag(H, [2, 2], [6, 6]); drag(H, [6, 2], [10, 6]); tool(H, 'look', 'brick'); assert.equal(click(H, 3, 3), null); const W = plnWork(H.p); assert.equal(W.walls.filter(w => w.make === 'brick').length > 0 && W.walls.some(w => w.make === 'frame'), true); assert.equal(click(H, 3, 3, { wide: true }), null); assert.ok(plnWork(H.p).walls.every(w => w.make === 'brick'));
   tool(H, 'open', 'W'); click(H, 4, 6); tool(H, 'room'); at(H, 4, 6.1); plhPick(H); assert.deepEqual([H.tool, H.kind.open], ['open', 'W']); at(H, 8, 4); plhPick(H); assert.deepEqual([H.tool, H.kind.look], ['look', 'brick']);

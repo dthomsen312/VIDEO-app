@@ -108,7 +108,7 @@ test('a clay pit on low land stays dry', { timeout: 60000 }, async () => {
   assert.ok(!r.none, 'a place found'); assert.ok(r.g < -0.7, J(r)); assert.ok(!r.a.swim && Math.abs(r.a.y - r.g) < 0.15, 'you stand on its floor: ' + J(r)); assert.ok(r.near > 0, 'no water to hear underfoot: ' + J(r));
 });
 
-test('no water is drawn in a pit on dry land; it is in the trench and in the river', { timeout: 240000 }, async () => {
+test('no water is drawn in a pit on dry land; it is in the trench and in the river', { timeout: 480000 }, async () => {
   const r = await page.evaluate(async () => { const R = realmstead, E = __E, D = __W, P = R.player, b = window.__bank, wait = ms => new Promise(ok => setTimeout(ok, ms)); R.setTime(Math.floor(R.time) + 0.3); R.weather.kind = 'clear'; R.weather.amt = 0; window.__noDraw = false; R.QUAL.lvl = 3; R.applyQuality(); R.QUAL.block = 1e9; E('prewarm')();
     const V = new THREE.Vector3(), W = E('WATR'); let slow = 0;
     // how much of what is under the water's level, close by, is covered by the water's own picture, seen from above

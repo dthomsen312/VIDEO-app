@@ -91,9 +91,12 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   `behind.test.mjs` (what is behind you costs nothing, 8 tests, about two minutes, in a realm grown for 46 minutes: people in the finest figures and animals out of the picture neither shown nor moved, whoever is seen or throws a
   shadow into it always; the picture the same to the dot with all of them there; an animal, a wagon, a robbed wagon as you turn round; walls and buildings asked for by the point against the plain way of asking; the sun asked of
   four a frame; who walks far behind you comes as far; how many places a frame works out),
-  `lendhand.test.mjs` (somebody asks you for help, 7 tests, about two minutes: within 40 s of your first step into a town, before you, turned to you, the basket taken up out of your sight; five apples picked up one by one with E and
-  what they give you for it; a lost child at your side, never in a wall, with their own again; a sack in both your arms at half your pace, set down on the way and by the door; left alone it is seen to and costs you nothing; one at
-  a time, six a day, no kind twice, none by night or riding or chased; under 0.03 ms a frame. `only(kind)` says which may come, `into()` arrives so that nobody asks yet),
+  `lendhand.test.mjs` (somebody asks you for help, 11 tests, about three minutes: within 40 s of your first step into a town, before you, turned to you, a hand higher than the shoulder, a glance at the apples, not a word; the
+  light on the very apple; a hand held out in thanks; a lost child, also one that comes up behind you, at your side, never in a wall, with their own again; a sack in both your arms at half your pace, set down on the way and by
+  the door; whoever asks, every apple, the sack and whoever waits in nobody's way, worked out by plain geometry, up to 20 places and 24 doors a town, in four towns great and small; left alone it is seen to and costs you nothing;
+  a man and a woman with a load pass between the figures close by and the far ones eleven times and more, no motion missing, nor when the far ones have none for a load; somebody ten metres before you counts as seen with the view
+  in your own eyes, 8 m and 16 m behind you; one at a time, no kind twice, none by night or riding or chased; under 0.03 ms a frame. `only(kind)` says which may come, `into()` arrives so that nobody asks yet) A world loaded with
+  the sack in your arms leaves nothing of it in the air,
   `guild.test.mjs` (a town's guild hall, 5 tests, about 20 seconds: worked parts of at least five stuffs, no plain shape, 5,000 to 34,000 triangles, no face wound against its own direction, the chapels' round window too; no two faces in one plane;
   through every window one sees, its glass is drawn near you; its things neither float nor cut, what one sees holds one, the way to the counter is free; by night candles and a fire within, light on the street, a lit row of rooms),
   `halls.test.mjs` (a town's market hall, 7 tests, about 20 seconds: worked parts of at least three stuffs, 3,000 to 22,000 triangles; no two faces in one plane; no look through the back of a face from outside or within, the guild hall too; its stands are open shops of the trades the square
@@ -409,14 +412,36 @@ with mouse events, gigabytes of them while a check keeps the page busy (found 29
   its place; the notice board, guild table, trading post and coach stand one sets down and what each opens; saved and loaded the same; an enemy army comes in by a gate; an older world's grown town stays and grows). Online
   `owntown.test.mjs` (5 checks, port 8832: a friend's fire raised opens the same land, with the same wall and well, on both pages; their notice board gives them work and can be read by the host, also when the two stand in one
   place; their market is a trading post for both; the host's own as the friend sees it).
-- Posts of real timber (edits230): `posts.test.mjs` (11 checks: no post a plain stick any more, bent, tapering, cracked, darker at its foot; lamps hang from their arms; fences' rails sit in their posts; flags fly from their
-  poles; what holds you is as thick as what you see; few shapes, shared, and plain ones far away).
+- Posts, poles and lamp standards: `posts.test.mjs` (13 checks, about 25 seconds). A post bends, thins and is no circle; no two neighbours alike (lamps, posts, rails); cracks and bark; feet a third of a metre in the ground on
+  any slope, stones round them; the lantern plumb and its light in its glass; a flag's spar; finger posts and sign posts; you are held by the wood you see; weight and draws; the uprights of stalls, boards, racks and yards bend
+  and are cracked; a shed's post; a stall's post goes on into its leg.
 - Level ground before you build (edits232): `rammer.test.mjs` (12 checks, two to three minutes: what you set down is a plot with stakes, a cord and one level; a blow moves the earth a little and firms it; 20 to 40 blows for a
   shop, on slopes too, level within a centimetre, with a bank people walk; ground under other things stays; bare earth, no grass, only where it was stamped; the tool, made and taken, its ring and line; the builders after it;
   villagers stamp along from a Town Square; loose ground elsewhere; saved and loaded the same; how one holds and drops it; what a blow costs). Online `rammer.test.mjs` (4 checks: a friend's plot stamped by the friend, level and
   firm alike on both pages, the tool in the friend's hands; along with the host on the host's plot; a page told anew).
+- Walls one sets down and what a realm's wall is made of: `walls2.test.mjs` (20 checks, about 2 minutes; everything measured on the triangles drawn: points, rows, corners, slopes, the same boxes and prices, triangles and draws
+  near and far; timber at the Town Square, the three cards, half-way stone by the gate and timber beyond, iron and the height under the portcullis, the same colliders for each make, no hole and nothing twice, no more triangles
+  than the old single wall and four draws for each make in view, blows and odds, saves, older worlds, who may order). Two pieces at one place are drawn and hold; a friend's held button orders one piece a place; an order during
+  the sorting of the pieces disturbs nothing; a builder who stood stuck walks on to the next stretch.
+- The new goods and their places (edits229): `brew.test.mjs` (the new goods and their places, 9 tests, about a minute and a half: no plain shapes, nothing through anything, on a slope, what each costs; hives fill, twice as fast
+  beside flowers, E, bees; vines and hops through the year, picking; the brewery's two recipes, its page, casks, smoke; the honey cake; beer and wine at a feast, in the tavern, against blows, the swaying view; a brewery's day
+  against a farm's and a mill's on ordinary and on good land, no coins from nothing, wine dear without vines; saved, told to friends, an old world). The brewery's page names goods only; what F takes first, hurt, hungry and full
+  (11 checks in all).
+- The bank's men after an unpaid loan (edits241): `debt.test.mjs` (13 checks, four to eight minutes: a word the day before, then three men out of sight; they never lose you, on foot or on horseback; after you alone, no harm to
+  bystanders, your guards help; more every twenty minutes; paying ends it, at the bank or to a man's face; killed by them all your money is gone and the debt settled, any other death settles nothing; saved and loaded; no hiding
+  place in a tavern, behind its table, upstairs, in a home; along the streets and up every stair of the greatest city; what the screen says; a page that hands the world on forgets whom it hunted; what it costs). Online
+  `debt.test.mjs` (4 checks, port 8838: a friend's overdue loan brings the same men on both pages, after the friend alone; the host strikes one down and the loan counts two; paid on one page, gone on both; killed by them it is
+  the friend's money).
 - Your bag (edits242): `bag.test.mjs` (8 checks, about a minute: one card for each thing you have with how many of it, none for what you have not; every kind of good; it follows what changes while it is open; food eaten there,
   the one you choose; a tool taken in hand, worn kit, finds, eggs, keys; its card under Tab, its keys, the goals on Y; all of it on a laptop's screen without scrolling; what it costs, open and shut).
+- Each tool its own work, the land shaped by hand (edits245): `toolwork.test.mjs` (13 checks, three to five minutes; its hands in `spadehelp.mjs`: every tool on every thing of the land; damage in the owner's order; left digs,
+  right lays down, one for one, nothing without dirt, held down, the roll with other tools; a hill of seventy, rounded, no step, walked up from eight sides; a pit three metres deep walked out of six ways, no water; bare earth
+  grown over after three days, earth and grass and never rock; houses, roads and others' land keep their ground; the rammer flattens both; a stump lit, out in a few strokes, no hole, grass as round it, nothing grows back, loaded
+  too; a dug grove saved and loaded with every tree the same; few words, what a stroke costs, by the quickest quarter of thirty; earth laid on rock comes up again with the shovel and holds no ore; what grew where you dig is told
+  to friends as gone for good). Online `toolwork.test.mjs` (6 checks, port 8844: a friend's pit and heap the same on both pages, dirt in the friend's bag alone; the host's on the friend's page; nobody digs in another's land; a
+  stump out on both, nothing grows there again; plants the friend digs away far from the host gone for the host too).
+- What a realm's wall is made of, with two players (edits233): online `walls2.test.mjs` (4 checks, port 8850: a friend's new Town Square is walled in timber on both pages; they order stone, they alone pay, it goes up at the same
+  pace on both and stands in stone; nobody orders another realm's, nor two at once). Honey, beer and wine with two players (edits229): online `brew.test.mjs` (6 checks, port 8868).
 - The bank: `bank.test.mjs` (12, about three minutes; `SEED=2024` for another world). Every town but a village has one, in a home's place, homes and who lives in them as they were; in at the door and to the counter on foot, E there
   opens its page; blocks, bars, the strongroom's gate, nothing of it beyond the home's old wall; no two faces in one plane, none the wrong way, nothing floats or cuts, its triangles at three distances against the homes beside it; from
   afar no line of sight passes through it (rays at what the town always draws), its glass, its light and the walls that sink are where its walls stand; the banker by day, the lamps by night; one's own at 0, 30 and 77 degrees and on a

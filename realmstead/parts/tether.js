@@ -25,7 +25,9 @@ function tthKeep(c,x0,z0,R){
   for(const o of c.outsk||[]){ const r={bench:0.55,dbench:0.6,bed:0.95,sacks:0.9,barrels:0.7}[o.t]; if(r&&Math.abs(o.x-x0)+Math.abs(o.z-z0)<R*1.5) for(const u of [-0.7,0,0.7]) at({x:o.x,z:o.z,ry:o.ry||0},u,0,r); }
   return K; }
 // the ways wagons take through it: from each gate to the square, and from gate to gate
-function tthMain(c){ if(c._tthM&&c._tthN===c.nodes) return c._tthM; const L=[], G=(c.gates||[]).filter(g=>g.ring!=='inner'), go=(a,b)=>{ const p=cityRoute(c,a.x,a.z,b.x,b.z); if(p.length>1) L.push([a].concat(p)); }; if(c.nodes&&c.nodes.length){ for(const g of G) go(g,c.anchor); for(let i=0;i+1<G.length;i++) go(G[i],G[i+1]); } c._tthN=c.nodes; return c._tthM=L; }
+function* tthMainGen(c){ if(c._tthM&&c._tthN===c.nodes) return c._tthM; const L=[], W=[], N=c.nodes, G=(c.gates||[]).filter(g=>g.ring!=='inner'); if(N&&N.length){ for(const g of G) W.push([g,c.anchor]); for(let i=0;i+1<G.length;i++) W.push([G[i],G[i+1]]); }
+  for(const [a,b] of W){ const p=cityRoute(c,a.x,a.z,b.x,b.z); if(p.length>1) L.push([a].concat(p)); yield; } c._tthN=N; return c._tthM=L; }   // (a way a step: in the capital each takes a while)
+function tthMain(c){ const G=tthMainGen(c); let r; do r=G.next(); while(!r.done); return r.value; }
 // may a post stand here, and its horses before it? K: what must stay free (tthKeep); o.sq: on the square's edge, its rail may stand on the paving
 function tthFits(c,x,z,ry,n,one,K,o){
   const hw=one?0.5:n*TTH.W/2+0.04, L=one?0.12:n*TTH.W/2+0.06, cs=Math.cos(ry), sn=Math.sin(ry), W=(a,b)=>[x+a*cs+b*sn,z-a*sn+b*cs], z1=TTH.D+1.2;
@@ -48,7 +50,7 @@ const tthCid=c=>Math.round(c.x)+'_'+Math.round(c.z);
 // a town's own: at the tavern, the saddler's, by the stable's stand on the square, at a few shops, outside each gate
 function* tthTownGen(c){
   const L=[], id=tthCid(c), V=(h,k)=>hash2(Math.round(h.x*7),Math.round(h.z*7),k), old=c._tth?c._tth.L:null, far=(p,r)=>!L.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<r);
-  if(!c.houses||!c.houses.length) return L; townSpots(c); squareHold(c); yield;
+  if(!c.houses||!c.houses.length) return L; townSpots(c); squareHold(c); yield; yield* tthMainGen(c);
   const add=(p,k,t,h)=>{ if(!p) return null; p.k='t'+id+'.'+k; p.t=t; p.c=c; p.h=h||null; p.y=groundAt(p.x,p.z); L.push(p); return p; };
   // (one that stood before the town was laid out again stays where it is while its ground is free)
   const keep=function*(k,h,ns,o){ const w=old&&old.find(p=>p.k==='t'+id+'.'+k); if(w){ const K=tthKeep(c,w.x,w.z,9); yield; if(tthFits(c,w.x,w.z,w.ry,w.n,w.one,K,{sq:w.sq})) return {x:w.x,z:w.z,ry:w.ry,n:w.n,one:w.one}; } return yield* tthSeek(c,h,ns,o); };
