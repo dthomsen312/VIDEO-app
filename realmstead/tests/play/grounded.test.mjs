@@ -80,7 +80,7 @@ before(async () => {
         const yb = box.min.y, h = box.max.y - box.min.y, cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2, hx = (box.max.x - box.min.x) / 2, hz = (box.max.z - box.min.z) / 2;
         const e = Mw.elements, bb = p.g.boundingBox, C0 = bb.getCenter(new THREE.Vector3()), S = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5), Sa = [S.x, S.y, S.z];
         const wa = [0, 1, 2].map(k => new THREE.Vector3(e[4 * k], e[4 * k + 1], e[4 * k + 2]).multiplyScalar(Sa[k]));
-        const t = p.g.type, solid = t === 'BoxGeometry' || t === 'CylinderGeometry', kL = [0, 1, 2].sort((a, b) => wa[b].length() - wa[a].length())[0];
+        const t = p.g.type, pole = h > 1.5 && h > 6 * Math.max(2 * hx, 2 * hz), solid = pole || t === 'BoxGeometry' || t === 'CylinderGeometry', kL = [0, 1, 2].sort((a, b) => wa[b].length() - wa[a].length())[0];
         const gs = [];
         if (solid && Math.abs(wa[kL].y) / wa[kL].length() > 0.57) {   // standing or leaning: its lower end
           const [ka, kb] = [0, 1, 2].filter(k => k !== kL), sg = wa[kL].y > 0 ? -1 : 1, far = t === 'CylinderGeometry' ? 0.65 : 0.85;
