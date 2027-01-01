@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const src = fs.readFileSync(new URL('../../parts/plan.js', import.meta.url), 'utf8');
-const { PLN, plnNew, plnClean, plnWork, plnCan, plnDo, plnBook } = new Function(src + '\nreturn { PLN, plnNew, plnClean, plnWork, plnCan, plnDo, plnBook };')();
+const { PLN, plnNew, plnClean, plnWork, plnCan, plnDo, plnBook, plnShift, plnMiddle } = new Function(src + '\nreturn { PLN, plnNew, plnClean, plnWork, plnCan, plnDo, plnBook, plnShift: typeof plnShift === "function" ? plnShift : null, plnMiddle: typeof plnMiddle === "function" ? plnMiddle : null };')();
 const J = JSON.stringify, near = (a, b, e = 1e-6) => Math.abs(a - b) <= e, draw = (acts, p = plnNew('frame', 1)) => acts.reduce((q, a) => { const no = plnCan(q, a); assert.equal(no, null, 'refused: ' + J(a) + ' ' + J(no)); return plnDo(q, a); }, p);
+const J2 = o => JSON.parse(J(o));
 const freeze = o => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 const inPoly = (P, x, z) => { let s = 0; for (let i = 0; i < P.length; i++) { const [ax, az] = P[i], [bx, bz] = P[(i + 1) % P.length], c = (bx - ax) * (z - az) - (bz - az) * (x - ax); if (Math.abs(c) < 1e-9) continue; if (!s) s = Math.sign(c); else if (Math.sign(c) !== s) return false; } return true; };
 const cells = (W, s) => { const o = new Map(); for (const r of W.rooms.filter(r => r.s === s)) for (const f of W.floors.filter(f => f.s === s && f.id === r.id)) for (const [x, z, w, d] of f.rects) for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) o.set((x + i) + ',' + (z + j), r.id); return o; };
@@ -92,6 +93,14 @@ test('acts give a new plan and leave the old one; a wall pushed takes its door a
 test('four ready houses can be raised as they are', () => {
   const B = plnBook(); assert.deepEqual(Object.keys(B), ['cottage', 'longhouse', 'shophouse', 'tavern']); for (const [n, p] of Object.entries(B)) { const W = plnWork(p); assert.ok(W.ok, n + ' ' + J(W.err)); roofWhole(p, W, n); wallsWhole(p, W, n); assert.ok(W.rooms.every(r => r.reach), n); assert.deepEqual(plnClean(JSON.parse(J(p))), p, n + ' is already tidy'); assert.ok(J(p).length < (n === 'tavern' ? 1900 : 1100), n + ' ' + J(p).length); }
   assert.equal(B.tavern.s.length, 2); assert.ok(B.tavern.s[1].r.length >= 3);
+});
+
+test('moved on its plot it is the same house; never off the plot; set in the middle it stands on whole metres', () => {
+  assert.ok(plnShift && plnMiddle, 'there is a way to move a plan');
+  for (const [k, p0] of Object.entries(plnBook())) { const p = freeze(p0), W = plnWork(p), q = plnShift(p, 6, 4), V = plnWork(q), R = o => o.roofs.flatMap(r => r.faces.map(f => f.poly.length)).join();
+    assert.ok(V.ok, k); assert.equal(J(plnShift(q, -6, -4)), J(p), k + ' and back'); assert.equal(J(V.cost), J(W.cost)); assert.equal(J(V.size), J(W.size)); assert.equal(V.rooms.length, W.rooms.length); W.rooms.forEach((r, i) => assert.ok(near(V.rooms[i].x0, r.x0 + 3) && near(V.rooms[i].z0, r.z0 + 2) && V.rooms[i].id === r.id)); assert.equal(R(V), R(W)); assert.equal(J(V.walls.map(w => w.open)), J(W.walls.map(w => w.open)));
+    assert.equal(plnShift(p, 40, 0), p, 'not off the plot'); assert.equal(plnShift(p, -200, 0), p); const m = plnMiddle(p), M = plnWork(m), x0 = Math.min(...M.rooms.map(r => r.x0)), x1 = Math.max(...M.rooms.map(r => r.x1)), z0 = Math.min(...M.rooms.map(r => r.z0)), z1 = Math.max(...M.rooms.map(r => r.z1)); assert.ok(Math.abs((x0 + x1) / 2 - 12) <= 0.5 && Math.abs((z0 + z1) / 2 - 12) <= 0.5, k + ' ' + J([x0, x1, z0, z1])); assert.ok(Number.isInteger(m.s[0].r[0][1] / 2 - p.s[0].r[0][1] / 2) && Number.isInteger(m.s[0].r[0][2] / 2 - p.s[0].r[0][2] / 2)); assert.equal(plnMiddle(m), m); assert.ok(plnClean(J2(m))); }
+  const e = plnNew('frame', 3); assert.equal(plnMiddle(e), e); assert.equal(plnShift(e, 2, 2), e);
 });
 
 test('a thousand houses drawn at random: no crash, no open roof, no window over a post; drawn back step by step they are the same', () => {

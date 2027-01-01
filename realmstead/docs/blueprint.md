@@ -7,9 +7,10 @@ buildings that the player can walk into, like any of the taverns or the banks. .
 
 ## 1. In short
 
-You stamp a piece of ground flat (edits232, the rammer). You unroll a plan over it and draw rooms by dragging; walls, posts, roof, gables and steps make themselves, in the towns'
-own style. You step inside at eye height before one coin is spent. What you can pay for is raised by your builders, room by room, while you hammer along (edits224); the rest stays
-pegged out in string on the ground until you can pay for it. Then you furnish it, and people use it by what stands in it: a bed makes a bedroom, a counter and a shelf a shop.
+You unroll a plan over the land before you ("Your own", a card on the wheel's Town page) and draw rooms by dragging; walls, posts, roof, gables and steps make themselves, in the towns'
+own style. You step inside at eye height before one coin is spent. Build: the house becomes a marked plot where you drew it; you stamp the ground flat (edits232, the rammer), and your builders
+raise it while you hammer along (edits224). Later: what you can pay for first, room by room; the rest stays pegged out in string on the ground until you can pay for it. Then you furnish it, and
+people use it by what stands in it: a bed makes a bedroom, a counter and a shelf a shop.
 
 One maker makes every house: a drawn plan comes out of the same walls, timbers, windows, doors, stairs, rafters and signs as the towns' houses. The test of it: the towns' cottage,
 shop, tavern and bank written down as plans, built, and set beside the originals.
@@ -20,16 +21,16 @@ shop, tavern and bank written down as plans, built, and set beside the originals
 |---|---|---|---|
 | A | the plan: data, rules, rooms, walls, roof, cost, work | `parts/plan.js`, no THREE, no page; `tests/unit/plan.test.mjs` runs it in node | - |
 | B | the maker: a plan's work list becomes parts, colliders, floors, stairs, doors, windows, lamps | `parts/planmake.js` | A |
-| C | the view: the eye above the plot, seven tools, keys, sums, stepping inside | `parts/planview.js` | A |
+| C | the view: the mouse and the keys on a plan (`parts/planhand.js`, no page; `tests/unit/planhand.test.mjs`), the eye above the plot, what stands on the table, the bars (`parts/planview.js`; `tests/play/planview.test.mjs`) | both, joined by `edits250.py` | A |
 | D | furniture and what a room is for | `parts/planuse.js` | A, B, the props (edits235) |
 | E | the world: paid and raised room by room, saved, sent to friends | `parts/planworld.js` | A, B, raise.js |
 
-The order of going live: B with four ready plans (cottage, longhouse, shop-house, tavern) as buildings one can choose; then C; then D; E grows with each. Nothing is joined that
-cannot be walked through.
+The order of going live: B with four ready plans (cottage, longhouse, shop-house, tavern: `plnBook()`) as buildings one can choose, and C; then D; E grows with each. Nothing is joined that
+cannot be walked through. Done: A, C's two halves. At work: B.
 
 ## 3. The plan (part A)
 
-Half-metre cells. A storey is a map from cells to rooms, written as rectangles laid one over the other (a later one covers an earlier; room 0 takes away). Walls are not
+Half-metre cells. A storey is a map from cells to rooms, written as rectangles that do not overlap, in the order of the rooms. Walls are not
 written down: they stand wherever two different rooms meet, or a room and the outside. What differs from that, and what is set into walls, is listed.
 
 ```
@@ -43,7 +44,8 @@ storey  = { r:[[id,x,z,w,d], ...],          rooms, in cells, from the plot's nor
             m:{id:make} }
 thing   = [storey, kind, x2, z2, turn]       quarter metres; turn in 15 degrees
 ```
-`dir` 0: the wall runs along x; 1: along z. Ids of rooms are small numbers that stay with a room as it grows (what is paid and raised hangs on them).
+`dir` 0: the wall runs along x; 1: along z. Ids of rooms are small numbers, each used once in the whole plan, that stay with a room as it grows (what is paid and raised hangs on them). A stair's turn: 0 climbs
+toward -z, 1 +x, 2 +z, 3 -x. A thing looks along (sin, cos) of its turn: with its back to the north wall 0, the west 6, the south 12, the east 18.
 
 Everything else is worked out by `plnWork(plan)` and never stored:
 
@@ -57,49 +59,53 @@ work = { ok, err:[[word, storey, x, z], ...],
   chimneys:[{ x,z, y0,y1 }], size:{ w,d,h }, cost:{ byRoom, all }, work (seconds of one builder) }
 ```
 
-Sizes: 3.0 m from floor to floor; outer walls 0.20 (frame, board), 0.50 (rubble, stone, iron), 0.25 (brick); inner walls 0.12; a door 0.95 x 2.1, a gate 1.4 x 2.5, a window
-0.9 x 1.2 with its sill at 1.0, a tall one 1.2 x 1.6, a shop opening 2.0 x 1.3 with its sill at 0.9. Openings keep 0.3 m from corners, ends and one another. A straight stair is
-2 cells wide and 7 long with 15 rises and needs 0.8 m free at foot and head; a ladder takes 2 x 2 cells.
+Sizes: 3.0 m from floor to floor; outer walls 0.20 (frame, board), 0.50 (rubble, stone, iron), 0.25 (brick); inner walls 0.12; a door 0.95 x 2.1 (`d`), a gate 1.4 x 2.5 (`g`), an arch 1.6 x 2.4 (`a`), a window
+0.9 x 1.2 with its sill at 1.0 (`w`), a tall one 1.2 x 1.6 (`W`), a slit 0.25 x 0.9 (`n`), a shop opening 2.0 x 1.3 with its sill at 0.9 (`s`): `PLN.OPEN`. Openings keep 0.3 m from corners, ends and one another. A straight stair is
+2 cells wide and 7 long with 14 rises and leaves 5 of them open above; a ladder takes 2 x 2 cells.
 
 Rules (`plnCan(plan, act)` says yes, or one word and where): a room is at least 2 x 2 m and at most 14 m a side; an upper room stands over rooms below, or juts out by one cell at most;
-spans over 6 m get a post of their own (they are given, never asked for); two storeys and a roof room, three from a City Centre; the whole plan within 24 x 24 m, 32 x 32 m from a Town
-Square; stone never stands on timber. Before it can be raised it needs a door to the outside, and every room a way to that door. The words: Steep, Water, Road, Theirs, Taken,
-Blocked, High, No door.
+spans over 6 m get a post of their own (they are given, never asked for); two storeys, three from a City Centre; the whole plan within 24 x 24 m; stone never stands on timber. Before it can be raised it needs
+a door to the outside, and every room a way to that door. The words: Small, Big, Too far, In the air, Too heavy, High, Too many, Taken, Blocked, No wall, No room, No door, and the land's own (`setBad`).
 
-**The roof makes itself.** The cells of a storey that no upper room covers are cut into wings (rectangles, the largest first, each grown as far as its cells reach); each wing wider than
-2.5 m carries a pitched roof, its ridge along its longer side; over 9 m wide, two ridges side by side; a wing of less depth against a higher wall leans on it. Where wings meet, the higher
-of their slopes counts: valleys and cross gables come out by themselves. Every wall of the storey rises to the underside of what is over it, so a gable is a wall like any other.
-Eaves stand out 0.45 m, gables 0.35 m.
+**The roof makes itself.** Of the cells of a storey that no upper room covers, all the largest rectangles are wings; each carries a pitched roof with its slopes along its longer side (over 9 m wide two pairs of
+them), and at every place the highest of all counts: valleys and cross gables come out by themselves. An end against the open air is a gable, unless a wider wing's eaves pass along that wall. A strip against a
+higher wall leans on it (at most 2.5 m deep, 0.9 m high) or runs into it with its ridge; what would fall toward a higher wall is cut beside it. Every wall rises to the underside of what is over it, so a gable
+is a wall like any other. Eaves stand out 0.45 m, gables 0.35 m.
 
-**Acts.** A plan is changed only by acts, small lists that can be undone, sent and checked: `['room',s,x,z,w,d,id]`, `['cut',s,x,z,w,d]`, `['grow',s,id,side,by]`, `['move',s,id,dx,dz]`, `['edge',s,dir,x,z,len,kind]`,
-`['open',s,dir,x2,z2,kind,flip]`, `['shut',s,i]`, `['stair',s,kind,x,z,turn]`, `['make',s,id,make]`, `['roof',key,value]`, `['put',s,kind,x2,z2,turn]`, `['take',i]`. `plnDo(plan, act)` gives the new plan and never changes the old one.
+**Acts.** A plan is changed only by acts, small lists that can be undone, sent and checked: `['room',s,x,z,w,d(,id)]` (an id: added to that room), `['lay',s,[[x,z,w,d], ...],id]` (several at once; id 0 a new room,
+-1 takes away), `['cut',s,x,z,w,d]`, `['push',s,dir,x,z,len,by]` (a stretch of wall moved), `['move',s,id,dx,dz]`, `['edge',s,dir,x,z,len,kind]`,
+`['open',s,dir,x2,z2,kind,flip]`, `['shut',s,i]`, `['stair',s,kind,x,z,turn]`, `['down',s,i]`, `['make',s,id,make]` (id 0: the whole plan), `['roof',key,value]`, `['put',s,kind,x2,z2,turn]`, `['take',i]`. `plnDo(plan, act)` gives the new plan and never changes the old one.
 
 **Strangers' plans.** `plnClean(anything)` gives a plan with known kinds and clamped numbers, at most 40 rooms, 200 openings, 400 things, or null.
 
 ## 4. The maker (part B)
 
-`plnMake(work, style, dice)` gives parts for `mergeIdx`, colliders, ramps, floors, doors, windows, lamps, in the frame of the plot; a style is what the towns' houses carry (wall, beam, roof,
+**A plan is a kind of building** like a bakery or a mint (`plmKind(plan)`, its id made of the plan's own content): setting down, the preview, the plot to be stamped, builders, the repair hammer, war and taking down
+all work by kind and need nothing new; a world saves the plans its kinds need, and a friend is told of a plan before the first building of it.
+
+`plmMake(plan, style, dice)` gives parts for `mergeIdx`, colliders, ramps, floors, doors, windows, lamps, in the frame of the plot; a style is what the towns' houses carry (wall, beam, roof,
 shutter colours, timber pattern). It uses the towns' own pieces: wall skins with their plaster, studs 0.6 to 0.9 m apart and braces by the house's own dice, sills and plinths, `doorShape`,
 window frames and leads, `roofOf`'s coverings with their undersides, rafters and tie beams, stairs as in `parts/tavern.js`. Two storeys and five rooms: at most 30,000 triangles near, under 3,000 far.
 It hands the rest of the game a record as `K.house` does, so that doors open, windows glow, people walk in, the roof folds away for the eye inside, thieves and fire know it.
 
 ## 5. The view (part C)
 
-E on stamped ground ("Plan"), or the wheel's card. The eye rises in half a second to 14 m, looking down at 50 degrees; the world goes on. Pale walls at full height under a pale roof; the thing in hand is
-drawn real. Tab: down to eye height, walk through the pale house, Tab back. Seven tools on the keys 1 to 7: room, wall, door and window, stair, roof, things, look. Pictures only; words only for a room's use, the sums ("62 / 40",
+The card "Your own". The eye rises in half a second to 14 m, looking down at 50 degrees; the world goes on, and you stand where you stood. The plan lies as a table of 24 x 24 m over the highest ground before you (so
+nothing pokes through), the trees of the place step aside meanwhile. What one drags stands there at once as it would be, its walls cut at the breast. The drawing is kept with the world (`pth().pl`). Tab: down to eye height, walk through the pale house, Tab back. Seven tools on the keys 1 to 7: room, wall, door and window, stair, roof, things, look. Pictures only; words only for a room's use, the sums ("62 / 40",
 red where it is short, at most four lines) and Build.
 
 | Key or hand | Does |
 |---|---|
 | press, drag, let go | uses the tool; right button or Esc lets go undone |
+| room | on free ground a new room; from inside a room it grows; on a wall: pushes it; Alt moves the whole room |
 | Shift | the whole room, wall or run |
 | X held | takes away what is under the pointer |
 | C | takes its look and tool into the hand |
 | wheel, two fingers | nearer, farther; with a thing in hand: turns it by 15 degrees |
-| drag outside the plot | swings the view; WASD moves it, Q and E turn it by 45 degrees |
+| right button, or a drag beside the plot | swings the view; WASD moves it, Q and E turn it by 45 degrees |
 | R, F | a storey up, down |
 | Tab | step inside, back up |
-| T, G, L | walls down / cut / up; grid or free; noon, dusk, night |
+| T, G | walls cut or whole with their roof; a grid of metres or of half metres |
 | Z, Shift+Z | undo, redo |
 | Enter | Build; Esc leaves |
 
