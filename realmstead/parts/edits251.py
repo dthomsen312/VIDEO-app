@@ -23,6 +23,8 @@ r("E.box('#2c2723',0,-0.004,0.262,-0.004,0.004,-0.137,0.137,0.001,sgAt(s*0.19,0.
   "E.box('#2c2723',0,-0.004+i*0.0532,0.262,i*0.005-0.003,i*0.005+0.004,-0.141,0.141,0.001,sgAt(s*0.19,0.128,0,s<0?0:Math.PI,0,0).multiply(new THREE.Matrix4().makeRotationZ(0.855)));")
 # the hanging end of the weaver's bolt is a finger narrower than the roll and hangs clear of its front
 r("yFill(0,8,8,i=>[-X+i*X/4,-0.60+0.012*Math.cos(i*1.9)]).concat([[X,y],[-X,y]]),0.007,{e:0.002,z:0.081}", "yFill(0,8,8,i=>[(i/4-1)*(X-0.007),-0.60+0.012*Math.cos(i*1.9)]).concat([[X-0.007,y],[0.007-X,y]]),0.007,{e:0.002,z:0.0845}")
+# the chapel's altar cloth, turned with its fall to the back (edits235), ended flush with the slab under it: it reaches a finger over its edge
+if "on(CLOTH_S,clothG(),'#ddd2bc',0,F+1.096,z,0);" in s: r("on(CLOTH_S,clothG(),'#ddd2bc',0,F+1.096,z,0);","on(CLOTH_S,clothG(),'#ddd2bc',0,F+1.096,z+0.008,0);")
 # and its stripes and its fringe with it: the stripes a good hair over the cloth on both sides, the fringe in the thick of it
 r("for(const z of [0.0900,0.0720])","for(const z of [0.0936,0.0754])")
 r("-0.645,-0.597+0.012*Math.cos(i*0.4),0.0785,0.0825,0)","-0.645,-0.597+0.012*Math.cos(i*0.4),0.0825,0.0865,0)")

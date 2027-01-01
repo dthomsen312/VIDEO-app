@@ -36,6 +36,11 @@ replacements, each checked by count: `r(a,b,n=1)`, `cut(a,b,new)`) and writes `p
 - `posts.js` every wooden post, pole and lamp standard (`pstLamp`, `pstFence`, `pstRail`, `pstSpar`, `pstSign`, `pstFinger`; for what you build yourself `K.post`, `K.pole`; a thing of sticks worked by hand: `pstWood` in place of `yWood`).
 - `brew.js` honey, grapes, hops, beer and wine and their places. **A new good or place is one line each** (`newGood`, `newPlace`; `NEWG`, `NEWP`); `hewnRod`, `bentL` hand-hewn timber, `growSet` plants in rows.
 - `walls2.js` the walls one sets down (`SWL`, `swlPiece`) and what the wall round a player's land is made of (`t.wmk` 1 timber, 2 stone, 3 iron-bound; `SWR`, `swrBuild`, `swrCards`).
+- `flowers.js` wild flowers and everything picked by hand (`FLWK` the kinds, new ones only at its end: saved worlds count by it; `FLWH` where and when; `flwPick`, `flwAt`, `flwNear(x,z,r)`; planted ones `FLW.P`).
+- `mend.js` the repair hammer and what a damaged building has lost (`MND`, `s.mnd`, `mndNeed` what it takes, `mndBlow`, `mndStrike`, `mndMake` which pieces, `mndHold` what keeps its stones, `mndSet` gone and back, `mndMan` villagers; `s.brn` soot; walls one builds: `walls2.js`).
+- `bank2.js` the bank as a house (`bankPlan(h)` every place in it; `bankLock`, `h.bga`, `h.bgt` its gates and strongboxes: whoever writes them is right; `bankBehind`; `bkNum` a painted wall's surface).
+- `heist.js` robbing it (`HST`, `hstWhen`, `hstCaught`, `hstEx(realm)` banished for life; `F.law[uid].x`; `KIT.pick`).
+- `props.js` the second pack of real things (`PROPS` the table: group, on, size, cost, light, does; `propHome(h)`, `propCastle`; made by `art-tools/props.py`).
 - `debt.js` the bank's men after an unpaid loan (`DBT`, `dbtHunts`, `dbtMind`; `m.debt` = whom a man is after).
 - `spade.js` each tool its own work (`TWK`, `twkOf`, `twkMay`) and the land shaped by hand (`MOU`, `mouWork`: earth laid or dug and how it slides; `mouMoved`; `mouG(x,z)` the land as it was made; `mouRoot` a plant or stump out for good).
 - `bag.js` your bag, the page of all you carry (`bagList`, `renderBag`; I opens it, the goals go away with Y).
@@ -93,7 +98,7 @@ through `net.req` → `hostReq`. The world is saved in the Durable Object as `wo
 
 ## Testing
 Tests need Node 22, Playwright and Chromium. They serve a build and drive real pages (`tests/init.js` gives
-`__pump(n,dt)` and sets `__noBench`; `window.__noDraw=true` skips drawing). What each file checks: `docs/testing.md`.
+`__pump(n,dt)` and sets `__noBench`; what a frame catches counts there as an error of the page; `window.__noDraw=true` skips drawing). What each file checks: `docs/testing.md`.
 - Serve a build (`python3 -m http.server 8125 -d public`, or a side build's folder with an `art` link to `public/art`), then
   `node tests/run.mjs -j 3 --url http://127.0.0.1:8125/ war conquest guards` runs play test files (names in `tests/play`)
   three at a time and the timing-sensitive ones alone after them, one line a file, logs in a folder (`--logs`). One file:
@@ -103,9 +108,10 @@ Tests need Node 22, Playwright and Chromium. They serve a build and drive real p
   daily, walk, forestlay, mtnlay, roadlay, regions, garbage, townwork, dots; partly landobjs, farland, folk and online motion.
 - Which to run for a change (then whatever else the change touches):
   - a loan not paid back: debt, bank; online debt.
+  - the bank and robbing it: bank, bank2, heist, known, counters; online heist.
   - war, guards, troops, conquest, raids, sieges: war, rung, conquest, raiders, guards, squads, exposed, death, siegeladder, garrison,
     fieldbattle, warroom, content; online troops, conquest, raiders, ladder, warroom, content.
-  - economy, workers, settlers, building: setdown, setshops, rammer, raise, crew, owntown, brew, bank, signs, built, works, grounded, newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
+  - economy, workers, settlers, building: setdown, setshops, rammer, raise, crew, owntown, brew, bank, bank2, heist, props, signs, flush, steady, built, works, grounded, newcomers, woodcut, exposed, ladder, trade, sawbench, drymill, lumbersite, solo,
     timespeed, pasture, bakery, content, shops, nowait, tycoon; online pasture, content, shops, tycoon.
   - your own stable, your horses, what they do when left, tied or led: stable, tether, stablelook, creatures, pasture, stations, inns; online stable, tether, pasture.
   - what can be taken from shelves, stalls, homes: stock, goods, furniture, beds, shops; online stock.

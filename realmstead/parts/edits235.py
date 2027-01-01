@@ -1,0 +1,32 @@
+# edits235: a second pack of real things for houses, streets and churches (parts/props.js; the pack: art-tools/props.py, public/art/props*)
+r("// ================= title & boot =================\n",rd('props.js')+"\n// ================= title & boot =================\n")
+# ---- drawn with the furniture's own round ---- (their queues are cleared, marked and drawn where the furniture's are)
+r("keepTick(dt); castleTick(dt); hearthFires(dt);","keepTick(dt); castleTick(dt); hearthFires(dt); propTick(dt);")
+r("  for(const k of F.ids) F.q[k].length=0;\n","  for(const k of F.ids) F.q[k].length=0; propClear();\n")
+r("for(const p of stkSee(h,'h',homeAll(h))){ if(p.off||Math.abs(p.L-l)>1","for(const p of propWith(h,stkSee(h,'h',homeAll(h)))){ if(p.off||Math.abs(p.L-l)>1")
+r("for(const p of stkSee(o,'h',homeAll(o))){ if(p.off||p.sm&&far>7)","for(const p of propWith(o,stkSee(o,'h',homeAll(o)))){ if(p.off||p.sm&&far>7)")
+r("  for(const k of F.ids) F.ns[k]=F.low?0:F.q[k].length;\n","  for(const k of F.ids) F.ns[k]=F.low?0:F.q[k].length; propMark();\n")
+r(" imSend(m.instanceMatrix,n); imSend(m.instanceColor,n); }\n}\n// behind the loading card"," imSend(m.instanceMatrix,n); imSend(m.instanceColor,n); }\n  propDraw(P); }\n// behind the loading card")
+r("if(COVER[k]) return FURN.shape[k]=coverShape(k);","if(PROPS[k]&&PROP.J&&PROP.J[k]) return FURN.shape[k]=propRead(k,0); if(COVER[k]) return FURN.shape[k]=coverShape(k);")
+r("function furnWarm(on){ if(!FURN.mat) return; FURN.warm=on;","function furnWarm(on){ if(!FURN.mat) return; FURN.warm=on; propWarm(on);")
+r("if(g){ all(g); tlNear(g,P,see); }","if(g){ all(g); tlNear(g,P,see); propNear(g,P,late); }")
+r("<72) all(s.mini);","<72){ all(s.mini); propNear(s.mini,P,late); }")
+# ---- their light ----
+r("  L.sort((a,b)=>a[0]-b[0]); const far=L.length>6?L[6][0]:1e9;","  propLamps(h,l,L,U); L.sort((a,b)=>a[0]-b[0]); const far=L.length>6?L[6][0]:1e9;")
+r("const own=player&&player.inHouse, F=FURN.q; if(F) for(const k of ['candle','lantern'])","const own=player&&player.inHouse, F=FURN.q; propFlames(put,P); if(F) for(const k of ['candle','lantern'])")
+r("for(const m of SHOPM.values()) if(m.g) near(m._lmp);","for(const m of SHOPM.values()) if(m.g) near(m._lmp); propScan(near);")
+# ---- what they hold you by: marked as furniture's bumps are ----
+r("function houseWalls(h,main){\n","function houseWalls(h,main){ const L=houseWall0(h,main); return main?L:L.concat(propBumps(h)); }\nfunction houseWall0(h,main){\n")
+# ---- crowns of candles for the wooden wheels: the taverns of walled towns, the guild halls ----
+r("y=2.06; PSURF=2; put(B,tavWheelG(),","y=2.06; if(propHung(h,t.x,z,2.73,0.68)) continue; PSURF=2; put(B,tavWheelG(),")
+r("const y=3.05, top=g-0.31; on(2,tavWheelG(),GLD.dark,","const y=3.05, top=g-0.31, q=propHung(h,x,z,4.62,1.5); if(q){ on(0.3,CGEO.cyl8,GLD.iron,x,(q+top)/2-0.01,z,0,0.011,top-q+0.02,0.011,H); continue; } on(2,tavWheelG(),GLD.dark,")
+# ---- churches: what stands on a cathedral's altar is of the pack now (a chapel keeps the font it had: the scanned one reads as a tied sack from a few metres); two rods for the crowns over the nave ----
+r("  put(B,fb,0,2.2,-d/2+1.6,0,0.12,1.4,0.12,'#e2b33a'); put(B,fb,0,2.55,-d/2+1.6,0,0.7,0.12,0.1,'#e2b33a');\n  for(const sx of [-1,1]) for(let k=0;k<3;k++){ put(B,fb,sx*(0.7+k*0.35),1.6,-d/2+1.4,0,0.07,0.35,0.07,'#f4ecd8'); put(B,fb,sx*(0.7+k*0.35),1.82,-d/2+1.4,0,0.05,0.08,0.05,'#ffcf5a'); }\n","  for(const z of PRNAVE) put(B,CGEO.cyl8,0,(PRNAVE.y+g-0.1)/2,-d/2+z,0,0.014,g-0.1-PRNAVE.y,0.014,'#3a3632');\n")
+# (the altar cloth's long fall goes behind: before it hangs the frontal)
+r("on(CLOTH_S,clothG(),'#ddd2bc',0,F+1.096,z,Math.PI);","on(CLOTH_S,clothG(),'#ddd2bc',0,F+1.096,z,0);")
+# ---- castles ----
+r("if(CASNEW[U]){ CASNEW[U](HF); return P; }","if(CASNEW[U]){ CASNEW[U](HF); propCastle(U,HF,P); return P; }")
+r("if(CASADD[U]) CASADD[U](HF); return P; }","if(CASADD[U]) CASADD[U](HF); propCastle(U,HF,P); return P; }")
+# (what stands on a room's floor and came with this is marked, as furniture's bumps are)
+r("const o={lo:p.y-0.1,hi:p.y+p.h,rm:id}","const o={lo:p.y-0.1,hi:p.y+p.h,rm:id,fx:PROPS[p.k]?1:undefined}")
+r("pr:b.pr,rm:b.rm,lo:","pr:b.pr,rm:b.rm,fx:b.fx,lo:")

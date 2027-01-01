@@ -1,0 +1,66 @@
+# edits243: one can rob a bank, if one is very good (parts/heist.js). Once a day the banker goes out for two minutes; two letter locks; seen = banished from that realm for life.
+X=rd('heist.js')
+if 'cage:' not in s:
+    # (until the bank with its fence is joined, edits231: a gate without a leaf where its passage is, the guild's chest as the till, the strongroom's as the trove)
+    r("gate:{x:-0.47,w:0.94,z:zf-0.12,h:2.12},seat:","gate:{x:-0.47,w:0.94,z:zf-0.12,h:2.12},cage:{x:U-0.96,w:0.94,z:zc,h:2.3},till:{x:(U+SW)/2,y:0.62,z:-V+0.42,ry:0},trove:{x:-SW+0.82,y:0.62,z:-V+0.36,ry:0.05},seat:")
+    r("function bankSafe(e,h){","function bankLock(h,i){ const P=bankPlan(h), G=i?P.gate:P.cage, p=bankAt(h,G.x+G.w/2,G.z+0.1); return {x:p[0],y:h.y+FLOOR_TOP()+1.15,z:p[1],ry:h.ry}; }\nfunction bankSafe(e,h){")
+    r("vgate:w[8]?1:undefined}); } c.bank=h;","vgate:w[8]?1:undefined}); } { const G=bankPlan(h).cage, p=bankAt(h,G.x+G.w/2,G.z); addCol(c,{x:p[0],z:p[1],rot:h.ry,hx:G.w/2+0.02,hz:0.05,house:true,own:h,hi:h.y+2.4,fx:1,vgate:2,under:1}); } c.bank=h;")
+    X=X.replace("/*hold*/","for(const w of c.cols) if(w.vgate&&w.own===h){ if(w.x0===undefined) w.x0=w.x; w.x=(h.bga||[0,0])[w.vgate===1?1:0]>0.5?1e6:w.x0; }")
+X=X.replace("/*hold*/","")
+r("function pushOut(",X+"\nfunction pushOut(")
+# the lock on the screen
+r('<div id="eye23" hidden></div>','<div id="eye23" hidden></div><div id="hst" hidden></div>')
+r("#banner.bad .bt{color:#ff7a5c}","""#hst{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(940px,96vw);transform:translateX(-50%);pointer-events:none}#hst[hidden]{display:none}#hst .hv{display:block;width:100%;height:auto;overflow:visible}body.hsto #hotbar,body.hsto #cross,body.hsto #aim,body.hsto #vitals,body.hsto #prompt{visibility:hidden}
+#hst .hl{opacity:.38}#hst .hr.on .hl{opacity:1}#hst .hs{fill:#1a0f03}#hst .hs .ho{fill:#c79a45}#hst .hw{fill:#c4b184}#hst .hw .ho{fill:#15110b}#hst .hw.hg{fill:#241703}#hst .hw.hg .ho{fill:#ffd35e}#hst .hp{fill:#ffc93f}#hst .hq{fill:none;stroke:#d8c69a;stroke-width:1.5}#hst .hn{fill:#5a4c33}
+#hst .hfl{transform-origin:44px 0;animation:hstf .9s ease-in-out infinite alternate}@keyframes hstf{0%{transform:scale(.94,1) skewX(-2deg)}50%{transform:scale(1,.93) skewX(1.5deg)}100%{transform:scale(.96,1.05) skewX(-1deg)}}
+#hst .he{position:absolute;left:38.8%;top:-5.5%;width:5.4%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;display:grid;place-items:center;background:#14110b;border:1.5px solid #b98f3c}#hst .he svg{width:64%;height:64%}#hst .he.e1{border-color:#e8923c}#hst .he.e1 svg{filter:hue-rotate(28deg) brightness(1.25)}#hst .he.e2{border-color:#ff5a3c;box-shadow:0 0 14px rgba(255,70,40,.8)}
+#banner.bad .bt{color:#ff7a5c}""")
+r("function aimTick(dt){ const off=!running||","function aimTick(dt){ const off=!!HST.P||!running||")
+r("  if(AIM.open){ if(e.button===0) aimDown(); else aimShut(); return; }\n  lookGrab();","  if(HST.P){ lookGrab(); if(e.button===0) hstPull(); else hstShut(); return; }   // (edits243)\n  if(AIM.open){ if(e.button===0) aimDown(); else aimShut(); return; }\n  lookGrab();")
+r("const s=Math.sign(e.deltaY); if(AIM.open){ aimMove(s); return; }","const s=Math.sign(e.deltaY); if(HST.P){ hstTurn(HST.P.sel,s); return; } if(AIM.open){ aimMove(s); return; }")
+r("  const c=e.code;\n  if(c==='Escape'){ if(botOn)","  const c=e.code; if(hstKeyed(c,e)) return;   // (edits243)\n  if(c==='Escape'){ if(botOn)")
+# what E offers in there; nobody at the counter; the door
+r("giveBackAction(acts); stkLoose(acts); AIM.th='out';","giveBackAction(acts); stkLoose(acts); hstActs(acts); AIM.th='out';")
+r("  else if(stn&&TOWN_KIND[stn.kind]&&(!stn.spot||stn.city)){","  else if(hstAway(stn)) acts.push({of:stn,key:'',label:'Back soon',ok:false});   // (edits243)\n  else if(stn&&TOWN_KIND[stn.kind]&&(!stn.spot||stn.city)){")
+r("function doorRest(d,t){ const H=d.hrs,","function doorRest(d,t){ if(hstRest(d)) return 0; const H=d.hrs,")
+r("function doorSet(d,to,quiet,way){ if(d.to===to&&!d.auto) return;","function doorSet(d,to,quiet,way){ if(d.to===to&&!d.auto||to&&!quiet&&hstBar(d)) return;")
+r("&&L[0].k==='front') doorPass(L[0],0.9); }","&&L[0].k==='front'&&!hstHush(h)) doorPass(L[0],0.9); }")
+r("function doorPass(d,t,q){ if(d.to>0.5&&!d.auto){ return; }","function doorPass(d,t,q){ if(d.to>0.5&&!d.auto||q&&hstBar(d)){ return; }")
+r("||doorAt(); if(!d) return; AIM.th=d; const open=d.to>0.5;","||doorAt(); if(!d) return; AIM.th=d; const open=d.to>0.5; if(!open&&hstBar(d)){ acts.push({key:'',label:'Barred',ok:false}); return; }")
+r("if(player.inHouse&&player.inHouse.kind==='bank') bankSafe(player,player.inHouse);","if(player.inHouse&&player.inHouse.kind==='bank'&&!hstFree(player.inHouse)) bankSafe(player,player.inHouse);")
+# the banker on his errand; who comes to look; the guard afterwards
+r("function ctrAI(m,dt){ const K=m.kp,","function ctrAI(m,dt){ if(m.kp.kind==='bank'&&m.kp.h&&hstAI(m,dt)) return; const K=m.kp,")
+r("m.y=mobY(m); c.folk.push(m); return m; }\n// twice a second","if(K.kind==='bank'&&K.h&&hstC(K.h)) hstSet(m); m.y=mobY(m); c.folk.push(m); return m; }\n// twice a second")
+r(".map(K=>[Math.hypot(K.x-px,K.z-pz)-(K.h?0:16),K])",".map(K=>{ const o=hstSpot(K); return [Math.hypot(o.x-px,o.z-pz)-(o.h?0:16),K]; })")
+r("||!free&&ctrSeen(K.x,K.z,K.h?13:25)) continue;","||!free&&(o=>ctrSeen(o.x,o.z,o.h?13:25))(hstSpot(K))) continue;")
+r("const talkOk=m=>m.kind==='citizen'&&","const talkOk=m=>m.kind==='citizen'&&!m.hst&&!m.hsv&&")
+r("  dayAI(m,dt);   // (edits202)","  if(m.hsv&&hstCome(m,dt)) return; dayAI(m,dt);   // (edits202, edits243)")
+r("G=L.filter(m=>m.job==='guard'&&!m.st27&&!m.nw), S=drillers27(c)","G=L.filter(m=>m.job==='guard'&&!m.st27&&!m.nw&&!m.hsg), S=drillers27(c)")
+# banished for life: x in a realm's record of you
+r("if(r&&(r.w>0||r.b>0)){ F.law[uid]={w:0,b:LAW_S}; return 2; }","if(r&&r.x) return 2; if(r&&(r.w>0||r.b>0)){ F.law[uid]={w:0,b:LAW_S}; return 2; }")
+r("say23(m,'Thief!',2.4)); sfx('alarm23'); if(net.active&&!net.isHost){ hunt23(); return; }","say23(m,'Thief!',2.4)); sfx('alarm23'); if(k===3){ hstOut(F); return; } if(net.active&&!net.isHost){ hunt23(); return; }")
+r("if(!HEAT.on){ banner(barred(MY_ID,F.id)?'Driven out':'Wanted',F.name,'bad'); sfx('alarm23'); }","if(!HEAT.on){ if(!LAW.life) banner(barred(MY_ID,F.id)?'Driven out':'Wanted',F.name,'bad'); sfx('alarm23'); }")
+r("b:Math.ceil((r.b||0)/15)*15,g:r.g>0?Math.ceil(r.g):0}; n++; }","b:Math.ceil((r.b||0)/15)*15,g:r.g>0?Math.ceil(r.g):0,x:r.x?1:undefined}; n++; }")
+r("b=Math.round(r.b||0); if(w>0||b>0){ o[u]={w,b}; n++; }","b=Math.round(r.b||0); if(w>0||b>0){ o[u]=r.x?{w,b,x:1}:{w,b}; n++; }")
+r("b=clamp(+r.b||0,0,LAW_S); if(w>0||b>0){ o[u]={w,b}; n++; }","b=clamp(+r.b||0,0,LAW_S); if(w>0||b>0){ o[u]=r.x===1&&b>0?{w,b:LAW_S,x:1}:{w,b}; n++; }")
+r("if(r.b>0) r.b=Math.max(0,r.b-d);","if(r.x){ if(host&&(F.fallen||F.ruler===u)) r.b=0; } else if(r.b>0) r.b=Math.max(0,r.b-d);")
+r("if(me&&r.b>0&&!F.fallen&&(!bar||","if(me&&r.b>0&&!F.fallen&&(!r.x||hstLand(F))&&(!bar||")
+r("m=bar?Math.ceil(bar.r.b/60):0, k=bar?","m=bar?bar.r.x?'for life':Math.ceil(bar.r.b/60)+' min':'', k=bar?")
+r("'</span><b>'+m+' min</b>'","'</span><b>'+m+'</b>'")
+r("if(!F||!(d.k===1||d.k===2)) return;","if(!F||![1,2,3].includes(d.k)) return;")
+r("F.law[MY_ID]=d.k===1?{w:LAW_S,b:0}:{w:0,b:LAW_S};","if(d.k===3) hstBan(F,MY_ID); else if(!(F.law[MY_ID]&&F.law[MY_ID].x)) F.law[MY_ID]=d.k===1?{w:LAW_S,b:0}:{w:0,b:LAW_S};")
+r("function takeBack(){ tthBack();","function takeBack(){ tthBack(); hstBack();")
+r("  if(grudgeOf(f,MY_ID)>time){ note(f.name+' will not accept you","  if(grudgeOf(f,MY_ID)>time||hstEx(o)){ note(f.name+' will not accept you")
+r("!isFounded(facById[o])&&!hostileToPlayer(o)) acts.push({key:'P',","!isFounded(facById[o])&&!hostileToPlayer(o)&&!hstEx(o)) acts.push({key:'P',")
+# the tools, over a tavern's bar after dark
+r("  ride:{at:'stable',ic:'saddle',n:['Good saddle',","  pick:{at:'hst',ic:'key',n:['Bent picks','Listening horn','Master’s picks'],fx:n=>['','One true ring','Signs out of place','Two signs fewer'][n],w:'',c:[{coins:60,iron:8},{coins:180,silver:8},{coins:450,steel:12}]},\n  ride:{at:'stable',ic:'saddle',n:['Good saddle',")
+r("  if(stn.shop==='stable'&&!s) tthSale(add);","  if(bar&&hstDusk()) for(const q of hstCards()) add('pick',q,q.st==='lock'?'? · Rank: '+q.why[1]:q.n+' · '+q.v,q.up&&(()=>kitUp(q.up)));   // (edits243)\n  if(stn.shop==='stable'&&!s) tthSale(add);")
+# kept, sent, asked
+r("keepReset(null); stkReset(null);","keepReset(null); stkReset(null); hstReset(null);")
+r("stk:STK.m, chron:","stk:STK.m, hst:HST.m, chron:")
+r("keepReset(d.keep,d.finds); stkReset(d.stk);","keepReset(d.keep,d.finds); stkReset(d.stk); hstReset(d.hst);")
+r("keepSend(full); stkSend(full);","keepSend(full); stkSend(full); hstSend(full);")
+r("  if(d.op==='stk'){ if(uid!==MY_ID) stkAsk(d,uid); return; }","  if(d.op==='stk'){ if(uid!==MY_ID) stkAsk(d,uid); return; }\n  if(d.op==='hst'){ if(uid!==MY_ID) hstDo(d,uid); return; }   // (edits243)")
+r("case 'stk': stkTold(d.m); return;","case 'stk': stkTold(d.m); return; case 'hst': HST.m=hstClean(d.m); return;")
+r("    case 'law': lawTold(d); return;","    case 'hst': hstTold(d); return;   // (edits243)\n    case 'law': lawTold(d); return;")
+r("bedsTick(dt); stkTick(dt); stumpTick(dt);","bedsTick(dt); stkTick(dt); stumpTick(dt); hstTick(dt);")

@@ -237,6 +237,13 @@ ed('edits233.py')   # real walls in timber, stone and iron-bound stone, and the 
 ed('edits241.py')   # the bank's men after an unpaid loan (parts/debt.js)
 ed('edits242.py')   # your bag: one card for each thing you carry, with how many of it (parts/bag.js)
 ed('edits245.py')   # each tool its own work; the shovel digs (left) and lays dirt down (right), stumps come out (parts/spade.js)
+ed('edits235.py')   # a second pack of real things in homes, taverns, churches, castles (parts/props.js, public/art/props*)
+ed('edits231.py')   # the bank after pictures of real ones, its iron grille (parts/bank2.js)
+ed('edits243.py')   # one can rob the bank, if one is very good (parts/heist.js)
+ed('edits246.py')   # flowers and plants picked by hand, kept, planted again (parts/flowers.js)
+ed('edits247.py')   # the repair hammer; buildings show their damage (parts/mend.js)
+ed('edits251.py')   # no two faces on one level: what flush.test.mjs found on older buildings
+ed('edits252.py')   # each part of a frame runs on its own: no fault can stop the picture (stays LAST: it puts a guard round the steps of all before it)
 # (new edits files go above this line) RS_EXTRA=edits113.py,edits114.py: apply new edits files after the last, for a
 # side build that leaves this file as it is (with RS_OUT, to test a new edit without touching public/)
 for f in [x.strip() for x in os.environ.get('RS_EXTRA','').split(',') if x.strip()]:

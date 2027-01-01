@@ -64,6 +64,7 @@ test('work, goods, money, horses and the guild each have one spot in every town,
     __none(); __noon(); __inv({ coins: 500, wood: 9 }); const out = { towns: 0, spots: {}, mixed: [], tabs: 0, n: {} };
     const OWN = { board: ['take', 'drop', 'hand'], market: ['buy', 'buy5', 'sell', 'sellall', 'crate', 'crsell'], bank: ['bank', 'loan'], coach: ['horse', 'cart', 'coach'], guild: ['learn', 'hire', 'shopbuy'] };
     for (const c of __E('CITIES')) { out.towns++; for (const k in OWN) { const L = __E('cityStations')(c).filter(s => s.kind === k); const q = out.spots[k] || (out.spots[k] = {}); q[L.length] = (q[L.length] || 0) + 1; if (!L.length) { (out.none || (out.none = [])).push(k + ' ' + c.kind); continue; }
+      __noon(); if (k === 'bank') realmstead.setTime(Math.floor(realmstead.time) + 0.1);   // (half past eight: later in the day the banker is out for two minutes, edits243)
       __spot(c, k); const e = __E('getActions')().find(a => a.key === 'E'); if (!e) { out.mixed.push('no E at the ' + k + ' of ' + c.name); continue; } e.run(); const B = [...document.querySelectorAll('#town-body button')]; out.n[k] = (out.n[k] || 0) + B.length; out.tabs += document.querySelectorAll('#town [data-ttab]').length;
       for (const b of B) for (const a of Object.keys(b.dataset)) if (a !== 'n' && a !== 'on' && !OWN[k].includes(a)) out.mixed.push(k + ' has ' + a); __none(); } }
     out.mixed = [...new Set(out.mixed)]; return out;

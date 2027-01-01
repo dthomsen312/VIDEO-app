@@ -436,6 +436,17 @@ with mouse events, gigabytes of them while a check keeps the page busy (found 29
   the friend's money).
 - Your bag (edits242): `bag.test.mjs` (8 checks, about a minute: one card for each thing you have with how many of it, none for what you have not; every kind of good; it follows what changes while it is open; food eaten there,
   the one you choose; a tool taken in hand, worn kit, finds, eggs, keys; its card under Tab, its keys, the goals on Y; all of it on a laptop's screen without scrolling; what it costs, open and shut).
+- Steady frames: `steady.test.mjs` (edits252, 4 checks, about four minutes: a town's gardens laid out anew while their earth is being raked, a step that fails keeps none of the others from being done, the half-minute report says
+  which, and in up to three buildings of every sort in every town somebody stands by day and by night and no part of a frame fails).
+- `tests/play/mend.test.mjs` (edits247, about four minutes): the hammer is made from the bag and has its slot; what it takes and how many blows, by kind and by health; goods go as the health comes, none left: nothing; pieces
+  gone at 80, 50, 20 %: more each time, the same again after a load and for the same number, nothing open, nothing in the air, no back of a face seen, nothing fastened before a hole; exactly as before once whole; near the blow
+  first; soot; the glass of a window near you; only the sixteen nearest after a siege; the walls' own three steps; villagers mend under 60 % in peace; nothing is harmed by it; what it costs in time and draws.
+  `tests/online/mend.test.mjs` (port 8842, `MEND_PORT`): a friend hammers his own house, both pages see the same pieces gone and back, his goods go, the host's house is not his to mend. - Which to run: economy, building: play
+  `mend`; online `mend`.
+- Flowers and bushes (edits246): `flowers.test.mjs` (14 checks, about three minutes: E and the bare hand's click pick a bush, flax, wild wheat, mushrooms and a flower in one press, without a blow; fifteen kinds, their heights
+  and triangles; where and when each grows; drifts, and as many as before; feet on the ground, earth dug or moved; draws in the richest meadow; the bag's cards; planting, its limits, saved and loaded, built over; winter and
+  spring; the player's guide says pick). Online `flowers.test.mjs` (8 checks, about four minutes: planted by one, seen by the other; only on one's own realm's land and from close by, by the host's word, who goes by where the
+  friend last said to be, so also while the host's page is hidden; picked wild ones gone for both; a list gone astray mended; who comes back finds them).
 - Each tool its own work, the land shaped by hand (edits245): `toolwork.test.mjs` (13 checks, three to five minutes; its hands in `spadehelp.mjs`: every tool on every thing of the land; damage in the owner's order; left digs,
   right lays down, one for one, nothing without dirt, held down, the roll with other tools; a hill of seventy, rounded, no step, walked up from eight sides; a pit three metres deep walked out of six ways, no water; bare earth
   grown over after three days, earth and grass and never rock; houses, roads and others' land keep their ground; the rammer flattens both; a stump lit, out in a few strokes, no hole, grass as round it, nothing grows back, loaded
@@ -450,6 +461,17 @@ with mouse events, gigabytes of them while a check keeps the page busy (found 29
   slope, the villager in and out again; one set down by hand, turned with the wheel, seen whole before it stands, a home beside it in the line of its front, then raised by builders: a site without a counter, footing, walls, roof, the
   small things last, no piece in the air, nobody caged in it, and then the bank; the same home at every step of a growing capital; after saving and loading; nobody is left behind the strongroom's gate, neither who saved in that home nor
   who stood where a bank was built.
+- The new bank (edits231): `bank2.test.mjs` (12, three to six minutes by the machine's load; `SEED=2024` for another world). Every town's: stones a mason can lift in courses nowhere level, windows deep in the wall, merlons
+  before tiles; no bare wall inside, painted beams over one, bricks underfoot; on foot through hall, counter, stair, upper room and back, in the bank all the while; the strongroom's door with three locks, chests, sacks, plate; a
+  hearth on each floor that burns, light of its own; the grille: iron from wall to wall, the wicket's size, one sees through it, nobody past it on foot, at a jump, off the counter or the stair; whoever a gate falls to on is set
+  down before the house; the gates and lids stand where `h.bga`, `h.bgt` say, the rings cut out of the leaf too, nothing of them drawn from 75 m; E at the wicket, set free from behind a shut gate only; the banker of one's own
+  bank and its owner through the gate; at every size of home a town's bank may take (230 of them, and one's own) a door that has to move aside keeps off the stair and the desk, no side of the rail lies in the plane of a step,
+  and at two dozen of them grille, stair, wheels of candles, strongboxes, chests and stools keep out of each other; what it costs near, from the square's edge and from afar; one that is built, on a slope and in its stages.
+- Robbing the bank (edits243): `heist.test.mjs` (22 checks, 4 to 9 minutes: the errand in every town, second by second; the locks tell the truth for every word; some ten thousand robberies played by a quick player and by a
+  perfect one, with the table printed; the panel's keys; till and chest once; seen: for life, saved and loaded; unseen: the cry, the guard, three days; the noise; the night; one's own realm; the tools; the cost); with friends
+  `tests/online/heist.test.mjs` (4, about 4 minutes: asked for every pull, the word never on the friend's page, till and find once, only the one who was seen, nonsense refused).
+- The second pack of things: `props.test.mjs` (each kind near and slim, its size, foot and flame, the tongues of fire at their own places; nothing in walls, doors or each other in ten towns' homes, taverns, guild halls and
+  barracks, in chapels, the cathedral and two castles; the crowns' light and flames by night; the draws in a tavern and in the streets). By name pattern: `cressets` the castles, `chapels` the churches, `crown` taverns and light.
 - The signs of the trades: `signs.test.mjs` (15, about 140 seconds). Three towns: each shop, tavern, smithy, hall, bank and inn has one sign of its own trade, about a metre large; 2.6 m clear; it cuts through no wall, roof, awning,
   lantern, tree or other sign (real triangles); no two outlines alike at 32 x 32, and the far shape keeps the near one's; no two faces in one plane, no back to look into, in all 39, the arms and the post; hooks reach the arm; a post
   holds you and stands in nobody's way; what one builds, and a town's house set down on one's own land, at any turn; each shop, workplace and bank that one sets down has the sign of its trade, no door step or flower stands in its post,
