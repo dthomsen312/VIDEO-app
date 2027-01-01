@@ -2400,3 +2400,10 @@ of the code you are about to touch; add one for each new edits file.
   half columns that bears the bowl, from the Grand Beacon on one of two storeys with blind arches below and the realm's cloths above, 0.45 m higher with each stage; what holds you are its steps (posts with `walk`) and the pier.
   Its place is kept free of trees, stones, flowers and buildings (`owlPave`, `clearArea`; `setBad` keeps the room from the Hearth on). One looks past a friend who stands in one's own place (`aimBoxes`: under 0.36 m), who took E
   from the thing before both. The tests' pages keep the generated town (`owlOn()`: off while `AIM.near`, unless `OWL.all`).
+- **edits242** (the owner, 31 December: "invent a way so that the player can look inside their inventory and see what they have of each thing. If they don't have anything of that item, don't even show the item, but only show the
+  inventory that they do have multiples, or that they do have singles of.") *your bag*, `parts/bag.js`: the page `#bag`, opened and shut with I, the first card under Tab. `bagList()` makes one card for each thing there is
+  (`tcard`): food, materials, riches, tools, what you wear (`KIT`), rare finds, dragon's eggs by their colour, keys of realms; each with its picture, its name and how many, under a heading of its kind; what you have none of has
+  no card, and a bag with nothing in it says "Empty". Food has a button "Eat" (`bagEat`: `eat()` takes the best food there is, so all other food is out of its sight for that moment; the hunger stands beside the title), a tool
+  "Hold" (`bagHold`: it is in your hand and the page shut). New goods show up by themselves: food through `NEWG[k].eat`, all else through `RES`. It is drawn again by `renderRes`, while it is open. The goods on the screen's row
+  show none that you have not got either (before, wood, stone and coins stood there with a nought), and end with the bag's picture and its letter. The goals at the top (edits174: put away with the letter I) are put away and
+  brought back with Y now, where nothing you look at asks for that key.

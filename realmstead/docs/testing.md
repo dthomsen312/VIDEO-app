@@ -409,6 +409,8 @@ with mouse events, gigabytes of them while a check keeps the page busy (found 29
   its place; the notice board, guild table, trading post and coach stand one sets down and what each opens; saved and loaded the same; an enemy army comes in by a gate; an older world's grown town stays and grows). Online
   `owntown.test.mjs` (5 checks, port 8832: a friend's fire raised opens the same land, with the same wall and well, on both pages; their notice board gives them work and can be read by the host, also when the two stand in one
   place; their market is a trading post for both; the host's own as the friend sees it).
+- Your bag (edits242): `bag.test.mjs` (8 checks, about a minute: one card for each thing you have with how many of it, none for what you have not; every kind of good; it follows what changes while it is open; food eaten there,
+  the one you choose; a tool taken in hand, worn kit, finds, eggs, keys; its card under Tab, its keys, the goals on Y; all of it on a laptop's screen without scrolling; what it costs, open and shut).
 - The bank: `bank.test.mjs` (12, about three minutes; `SEED=2024` for another world). Every town but a village has one, in a home's place, homes and who lives in them as they were; in at the door and to the counter on foot, E there
   opens its page; blocks, bars, the strongroom's gate, nothing of it beyond the home's old wall; no two faces in one plane, none the wrong way, nothing floats or cuts, its triangles at three distances against the homes beside it; from
   afar no line of sight passes through it (rays at what the town always draws), its glass, its light and the walls that sink are where its walls stand; the banker by day, the lamps by night; one's own at 0, 30 and 77 degrees and on a

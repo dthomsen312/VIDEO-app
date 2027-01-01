@@ -495,6 +495,10 @@ button.tc.can[data-on],.tgrid button.tc.can:hover,.tcol button.tc.can:hover{bord
 .tr .pic{width:34px;height:34px}.tr .pic svg{width:100%;height:100%;display:block}.tr .n{font:800 18px/1.1 var(--display);color:#cfc4ae;min-width:0}.tr.has .n{color:#fff}.tr .n small{display:block;font:800 13px/1.2 var(--body);color:#8df07a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tr .hv{text-align:right;font:800 20px var(--body);color:#6f675a;font-variant-numeric:tabular-nums}.tr.has .hv{color:#fff}
 .tb{display:flex;gap:6px;justify-content:flex-end}.tb button{height:37px;border-radius:11px;border:1.5px solid rgba(255,205,95,.6);background:rgba(255,205,95,.12);color:#ffe3a0;font:800 18px/1 var(--body);font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;gap:6px;flex:1;padding:0 6px;cursor:pointer}.tb .q5{flex:0 0 52px;font-size:16px}.tb.sl button{border-color:rgba(141,205,110,.55);background:rgba(127,190,95,.13);color:#c9efb0}.tb button.no{opacity:.3;cursor:default}
 .tr.hd{background:none;padding:0 9px;margin:9px 0 -4px;align-items:end}.tr.hd:nth-child(-n+2){margin-top:0}.tnm{grid-column:1/3;font:800 20px/1.1 var(--display);color:var(--gold)}.tr.hd .tb,.tr.hd .hv{font:800 14px/1.1 var(--body);color:var(--muted);justify-content:center}.tr.hd .hv{text-align:right}
+/* the bag */
+#bag .sheet{max-height:calc(100vh - 48px);display:flex;flex-direction:column}#bag .sheet-head{flex-wrap:nowrap;align-items:center}#bag-title{flex:1;display:flex;align-items:center;gap:14px;font:800 32px/1 var(--display);min-width:0}#bag-title span{display:flex;align-items:center;gap:14px}#bag-title span svg{width:44px;height:44px;flex:none}#bag-title em{margin-left:auto;margin-right:6px;display:flex;align-items:center;gap:8px;font:800 26px/1 var(--body);color:#ffb13d;font-variant-numeric:tabular-nums}#bag-title em svg{width:28px;height:28px}
+#bag-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;grid-auto-rows:max-content;align-content:start;overflow:auto;min-height:0;padding:4px 6px 6px 4px;scrollbar-width:thin}#bag-body .tc{min-height:0;padding:8px 6px 8px;gap:2px;border-radius:14px}#bag-body .tc .pic{width:44px;height:44px}#bag-body .tc .pic svg,#bag-body .tc .pic .ri{width:44px;height:44px}#bag-body .tc .n{font-size:16px;max-width:100%;overflow-wrap:anywhere}#bag-body .tc .v{font-size:23px;color:#fff}#bag-body .tc .s{font-size:13.5px}#bag-body .tc .go{min-height:30px;font-size:16px;border-radius:9px}#bag-body .tc .cost{display:none}#bag-body .tc.can .go:not(:disabled){box-shadow:0 3px 0 #8f5d0c}#bag-body .tc[data-n]::before{left:6px;top:6px;min-width:20px;height:20px;font-size:12.5px}#bag-body.none{display:grid;place-items:center;min-height:180px;font:800 24px var(--display);color:var(--muted)}
+#res .bagk{margin-left:auto;opacity:.9}#res .bagk svg{width:21px;height:21px}#res .bagk kbd{font-size:11px;padding:1px 6px;margin:0}
 /* your rank, at the guild */
 .trank{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:12px 20px;border-radius:18px;border:2px solid rgba(255,205,95,.4);background:linear-gradient(90deg,#332814,#15120c)}.stp{display:flex;align-items:center;gap:10px;color:var(--gold)}.stp svg{width:48px;height:48px}.stp b{font:800 26px/1 var(--display);color:#fff}.stp.nx{color:#8d8474}.stp.nx b{color:#b8ad98;font-size:22px}.trank .mid{flex:1;display:flex;align-items:center;gap:12px;min-width:80px}.trank .mid em{font:800 17px var(--body);color:var(--gold);white-space:nowrap}.trank .tcb{height:13px;flex:1;width:auto}.trank .op{display:flex;gap:7px;flex-wrap:wrap}.trank .op i{font:800 15px var(--body);color:#ffe3a0;border:1.5px solid rgba(255,205,95,.35);border-radius:999px;padding:4px 12px}
 /* a counter with few cards is a small panel; the card the arrows or the mouse are on; how many you carry; how the dice fell */
@@ -586,6 +590,7 @@ button.tc.can[data-on],.tgrid button.tc.can:hover,.tcol button.tc.can:hover{bord
 <section id="site" class="overlay" hidden><div class="sheet" style="max-width:980px"><div class="sheet-head"><h2 id="site-title"></h2><button class="btn" data-close="site">Close <kbd>Esc</kbd></button></div><div id="site-body"></div></div></section>
 <section id="keep" class="overlay" hidden><div class="sheet"><div class="sheet-head"><h2 id="keep-title"></h2><button class="btn" data-close="keep">Close <kbd>E</kbd></button></div><div id="keep-body"></div></div></section>
 <section id="shop" class="overlay" hidden><div class="sheet" style="max-width:1180px"><div class="sheet-head"><h2 id="shop-title">Shop</h2><button class="btn" data-close="shop">Close <kbd>E</kbd></button></div><div id="shop-body"></div></div></section>
+<section id="bag" class="overlay" hidden><div class="sheet" style="max-width:1240px"><div class="sheet-head"><h2 id="bag-title">Your bag</h2><button class="btn" data-close="bag">Close <kbd>I</kbd></button></div><div id="bag-body"></div></div></section>
 <section id="place" class="overlay" hidden><div class="sheet" style="max-width:860px"><div class="sheet-head"><h2>Your place</h2><button class="btn" data-close="place">Close <kbd>L</kbd></button></div><div id="place-body"></div></div></section>
 <section id="realm" class="overlay" hidden>
   <div class="sheet">
@@ -28304,13 +28309,13 @@ function aimHand(o,k){ if(k==='mob') return [aimMob(o)]; if(k==='avatar') return
 function aimLess(){ if(AIM.near) return; const now=performance.now(), k=player?player.sel+'|'+(player.build||'')+'|'+TOOLS.map(t=>t==='hand'||inv[t]>0?1:0).join(''):''; if(k!==AIM.hbk){ AIM.hbk=k; AIM.hb=now; } const m=!!player&&!player.build&&now-AIM.hb>3500; if(m!==AIM.hbm){ AIM.hbm=m; $('hotbar').classList.toggle('less',m); } }
 
 // ---- one menu for all the rest, on Tab: each with its letter, which opens it without the menu too ----
-const MENU2=()=>[...MENUS,...(player.fac?[['J','Court','<path d="M4 18h16l1.500-10-5 3.500L12 5l-4.500 6.500L2.500 8z" fill="currentColor"/><path d="M4 21h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',()=>toggleOverlay('court')]]:[]),
+const MENU2=()=>[['I','Bag',BAG.pic,()=>toggleOverlay('bag')],...MENUS,...(player.fac?[['J','Court','<path d="M4 18h16l1.500-10-5 3.500L12 5l-4.500 6.500L2.500 8z" fill="currentColor"/><path d="M4 21h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',()=>toggleOverlay('court')]]:[]),
   ['L','Your place','<path d="M3 21v-4h5v-5h5V7h5V3h3v18z" fill="currentColor"/>',()=>toggleOverlay('place')],
   ...($('giftbtn').hidden?[]:[['N','Gift','<path d="M3 9h18v4H3zM5 14h6v7H5zM13 14h6v7h-6z" fill="currentColor"/><path d="M12 9C7 9 6 3 9 3c2 0 3 3 3 6 0-3 1-6 3-6 3 0 2 6-3 6z" fill="none" stroke="currentColor" stroke-width="2"/>',()=>{ hideOverlay('menu'); openGift(); },1]]),
   ...(menuArmy()?[['Tab','Battle','<path d="M4 3l9 9-2 2L2 5zM20 3l-9 9 2 2 9-9zM6 15l3 3-4 4-2-2zM18 15l-3 3 4 4 2-2z" fill="currentColor"/>',()=>{ hideOverlay('menu'); bmToggle(); }]]:[])];
 const menuArmy=()=>!!player.fac&&playerRules()&&mobs.some(m=>m.myTroop&&!m.dead);
 function menuTab(){ if(AIM.near||BM.open){ bmToggle(); return; } if(!$('menu').hidden){ hideOverlay('menu'); if(menuArmy()) bmToggle(); else requestLock(); return; }
-  if(anyOverlay()){ for(const id of ['keep','site','guide','wheel','realm','colony','mapview','town','court','place','shop','stable']) if(!$(id).hidden){ hideOverlay(id); requestLock(); } return; }
+  if(anyOverlay()){ for(const id of ['bag','keep','site','guide','wheel','realm','colony','mapview','town','court','place','shop','stable']) if(!$(id).hidden){ hideOverlay(id); requestLock(); } return; }
   const L=MENU2(), B=$('menu-body'); B.style.setProperty('--n',L.length>8?5:4); B.innerHTML=L.map((m,i)=>'<button data-i="'+i+'"'+(m[4]?' class="hot"':'')+'><svg viewBox="0 0 24 24">'+m[2]+'</svg>'+m[1]+'<kbd>'+m[0]+'</kbd></button>').join('');
   B.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>L[+b.dataset.i][3]())); showOverlay('menu'); }
 // ================= what is taken is gone (edits190) =================
@@ -28990,7 +28995,8 @@ const GUIDE=[
   <tr><td><kbd>1</kbd> to <kbd>9</kbd>, or the arrows and <kbd>Enter</kbd></td><td>The cards of the panel that is open</td></tr>
   <tr><td><kbd>Tab</kbd> twice</td><td>Battle map, once you have troops: time slows; click a squad, right-click ground to move or enemies to attack</td></tr>
   <tr><td><kbd>F</kbd></td><td>Eat</td></tr>
-  <tr><td><kbd>I</kbd></td><td>Put the goals at the top away, or bring them back</td></tr>
+  <tr><td><kbd>I</kbd></td><td>Your bag: all you carry</td></tr>
+  <tr><td><kbd>Y</kbd></td><td>Put the goals at the top away, or bring them back</td></tr>
   <tr><td><kbd>T</kbd></td><td>Speed up time (single player)</td></tr>
   <tr><td><kbd>Enter</kbd></td><td>Chat, in the shared world</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Pause, save, clay effects on or off</td></tr></table>
@@ -29007,7 +29013,7 @@ function renderGuide(){
 const cam={yaw:0,pitch:0.32,dist:8};
 const keys={};
 let mouseDown=false, locked=false, dragging=false;
-function anyOverlay(){ return ['keep','menu','site','title','guide','wheel','realm','colony','mapview','pause','death','town','court','gift','place','shop','stable'].some(id=>!$(id).hidden); }
+function anyOverlay(){ return ['bag','keep','menu','site','title','guide','wheel','realm','colony','mapview','pause','death','town','court','gift','place','shop','stable'].some(id=>!$(id).hidden); }
 const LOOKM={free:false,out:false,t:-1e9,on:null};
 const lookPlay=()=>running&&!paused&&!BM.open&&!!player&&player.alive&&!anyOverlay();
 function lookGrab(){ LOOKM.out=false; if(locked||!lookPlay()) return; const n=performance.now(); if(n-LOOKM.t<500) return; LOOKM.t=n; requestLock(); }
@@ -29045,7 +29051,7 @@ window.addEventListener('keydown',e=>{
   if(!running) return;
   const c=e.code;
   if(c==='Escape'){ if(botOn){ BOTS.stop(); } if(BM.open){ bmClose(); return; } if(OW.open){ owClose(false); return; } if(AIM.open){ aimShut(); return; }
-    for(const id of ['menu','site','gift','guide','wheel','realm','colony','mapview','town','court','place','shop','stable','keep']) if(!$(id).hidden){ hideOverlay(id); requestLock(); return; }
+    for(const id of ['bag','menu','site','gift','guide','wheel','realm','colony','mapview','town','court','place','shop','stable','keep']) if(!$(id).hidden){ hideOverlay(id); requestLock(); return; }
     if(player.build){ player.build=null; buildHotbar(); return; }
     if(!$('pause').hidden){ resume(); return; }
     if($('death').hidden) pauseGame();
@@ -29061,7 +29067,7 @@ window.addEventListener('keydown',e=>{
   if(c==='KeyK'){ toggleOverlay('colony'); return; }
   if(c==='KeyM'){ toggleOverlay('mapview'); return; }
   if(c==='KeyH'){ toggleOverlay('guide'); return; }
-  if(c==='KeyI'&&!anyOverlay()){ goalsSet(!GOALS.off); return; }   // (edits174)
+  if(c==='KeyI'){ if(!e.repeat) toggleOverlay('bag'); return; }   // (edits242)
   if(c==='KeyJ'){ toggleOverlay('court'); return; }
   if(c==='KeyL'){ toggleOverlay('place'); return; }   // (edits143; edits181: always and only your place in the world)
   if(c==='Tab'){ e.preventDefault(); if(!e.repeat) menuTab(); return; }
@@ -29076,12 +29082,13 @@ window.addEventListener('keydown',e=>{
   if(c==='KeyZ'&&!e.repeat) cycleSquad();
   if(c==='KeyT'&&net.active){ note('Time is shared by everyone in this world.','#d8ae57'); }
   else if(c==='KeyT'){ timeSpeed=timeSpeed===1?10:timeSpeed===10?60:1; note(timeSpeed===1?'Time flows normally.':'Time runs '+timeSpeed+'× faster.','#d8ae57'); }
-  if(!AIM.near){ if(c==='KeyE'){ if(!e.repeat) aimDown(); } else if(['KeyU','KeyG','KeyX','KeyP','KeyY'].includes(c)&&!e.repeat&&!aimKey(c.slice(3))){ if(c==='KeyP') pledge(); else if(c==='KeyX') dash(); } }
+  if(!AIM.near){ if(c==='KeyE'){ if(!e.repeat) aimDown(); } else if(['KeyU','KeyG','KeyX','KeyP','KeyY'].includes(c)&&!e.repeat&&!aimKey(c.slice(3))){ if(c==='KeyP') pledge(); else if(c==='KeyX') dash(); else if(c==='KeyY') goalsSet(!GOALS.off); } }
   else if(['KeyE','KeyU','KeyG','KeyX','KeyP','KeyY'].includes(c)&&!e.repeat){
     const k=c.slice(3), a=getActions().find(a=>a.key===k);
     if(a&&a.run){ if(a.ok) a.run(); else floatText('You can’t do that yet'); }
     else if(k==='P') pledge();
     else if(k==='X') dash();
+    else if(k==='Y') goalsSet(!GOALS.off);
   }
   if(c==='Space'||c==='Tab') e.preventDefault();
 });
@@ -29090,11 +29097,11 @@ function pauseGame(){ paused=true; pauseBeat(); if(document.pointerLockElement) 
 function resume(){ paused=false; hideOverlay('pause'); requestLock(); }
 
 // ================= overlays =================
-function showOverlay(id){ $(id).hidden=false; if(id==='keep') renderKeep(); if(id==='court') setTimeout(renderCourt,0); if(id==='place') renderPlace(); if(id==='shop') renderShop(); if(id==='site') renderSite(); if(id==='stable') stableDraw(); if(id==='realm') setTimeout(farSection,0); if(document.pointerLockElement) document.exitPointerLock(); for(const k in keys) keys[k]=false; mouseDown=false; if(id==='guide') renderGuide(); if(id==='realm') renderRealm(); if(id==='mapview'){ renderLegend(); BIGMAP.follow=true; } if(id==='colony') renderColony(); }
+function showOverlay(id){ $(id).hidden=false; if(id==='bag'){ TCV.on=null; renderBag(); } if(id==='keep') renderKeep(); if(id==='court') setTimeout(renderCourt,0); if(id==='place') renderPlace(); if(id==='shop') renderShop(); if(id==='site') renderSite(); if(id==='stable') stableDraw(); if(id==='realm') setTimeout(farSection,0); if(document.pointerLockElement) document.exitPointerLock(); for(const k in keys) keys[k]=false; mouseDown=false; if(id==='guide') renderGuide(); if(id==='realm') renderRealm(); if(id==='mapview'){ renderLegend(); BIGMAP.follow=true; } if(id==='colony') renderColony(); }
 function hideOverlay(id){ $(id).hidden=true; }
-function toggleOverlay(id){ if(!$(id).hidden){ hideOverlay(id); requestLock(); return; } for(const o of ['menu','site','wheel','realm','colony','mapview','place','shop','town','court','stable','keep']) if(o!==id) $(o).hidden=true; if(!$('pause').hidden||!$('death').hidden) return; showOverlay(id); }
+function toggleOverlay(id){ if(!$(id).hidden){ hideOverlay(id); requestLock(); return; } for(const o of ['bag','menu','site','wheel','realm','colony','mapview','place','shop','town','court','stable','keep']) if(o!==id) $(o).hidden=true; if(!$('pause').hidden||!$('death').hidden) return; showOverlay(id); }
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{ hideOverlay(b.dataset.close); requestLock(); }));
-for(const id of ['menu','realm','colony','mapview','wheel','town','court','place','shop','stable']) $(id).addEventListener('mousedown',e=>{ if(e.target===$(id)||e.target===$('wheel-box')){ hideOverlay(id); requestLock(); } });
+for(const id of ['bag','menu','realm','colony','mapview','wheel','town','court','place','shop','stable']) $(id).addEventListener('mousedown',e=>{ if(e.target===$(id)||e.target===$('wheel-box')){ hideOverlay(id); requestLock(); } });
 // colony panel: colony, research, skills and trade
 let ptab='path';
 document.querySelectorAll('[data-ptab]').forEach(b=>b.addEventListener('click',()=>{ ptab=b.dataset.ptab; renderColony(); }));
@@ -29312,8 +29319,8 @@ function buildHotbar(){
 }
 function renderRes(){
   // show the basics always, everything else once you have some
-  const now=performance.now(); $('res').innerHTML=RES.concat('fish').filter(r=>r==='wood'||r==='stone'||r==='coins'||(inv[r]||0)>0).map(r=>'<span class="r'+(now-(RESUP[r]||-1e9)<160?' up':'')+'" title="'+RES_NAME[r]+'">'+resIc(r)+(inv[r]||0)+'</span>').join('');
-  renderWheel();
+  const now=performance.now(); $('res').innerHTML=RES.concat('fish').filter(r=>(inv[r]||0)>=1).map(r=>'<span class="r'+(now-(RESUP[r]||-1e9)<160?' up':'')+'" title="'+RES_NAME[r]+'">'+resIc(r)+Math.floor(inv[r]||0)+'</span>').join('')+'<span class="bagk">'+IC(BAG.pic)+'<kbd>I</kbd></span>';
+  if(!$('bag').hidden) renderBag(); renderWheel();
 }
 function note(text,color,big){
   if(big) sfx('chime');
@@ -29373,7 +29380,7 @@ function updateHUD(dt){
     if(hint) lines.push('<div class="card">'+esc(hint)+'</div>');
   }
   const html=lines.join(''); if(html!==lastPromptHtml){ $('prompt').innerHTML=html; lastPromptHtml=html; }
-  { const big=['menu','site','guide','realm','colony','mapview','town','court','wheel','gift','place','shop','stable','keep'].some(id=>!$(id).hidden), hud=$('hud'); if(hud.dataset.b!==(big?'1':'0')){ hud.dataset.b=big?'1':'0'; hud.style.visibility=big?'hidden':''; } }   // (v122) a full panel owns the screen: the play HUD steps aside while one is open
+  { const big=['bag','menu','site','guide','realm','colony','mapview','town','court','wheel','gift','place','shop','stable','keep'].some(id=>!$(id).hidden), hud=$('hud'); if(hud.dataset.b!==(big?'1':'0')){ hud.dataset.b=big?'1':'0'; hud.style.visibility=big?'hidden':''; } }   // (v122) a full panel owns the screen: the play HUD steps aside while one is open
   if(locked||dragging) lookSeen=true; $('look').hidden=locked||anyOverlay()||lookSeen||lookT>6; if(running&&!paused) lookT+=1/60;   // (v117) a hint for the first seconds only, out of the middle of the picture
   drawNotes();
 }
@@ -32773,7 +32780,7 @@ function pathHud(){
   const el=$('goals'); if(!el||!player) return; const p=pth(), c=PT.cur, now=performance.now(), lit=now-PT.flashT<900;
   let h='', g=c&&c.g, need=null;
   if(g){ const t=val(g.t), n=g.n!==undefined?val(g.n):0, v=n?Math.min(n,Math.max(0,g.v()||0)):0, L=c.C.g.filter(q=>goalOn(c.C,q)), i=L.filter(q=>p.done[q.id]).length; need=g.need&&!n?g.need():null;
-    h='<div class="gi">'+(PIC[g.ic]||GIC.star)+'</div><div class="gb"><div class="gc">'+c.C.n+' <i>'+i+'/'+L.length+'</i></div><div class="gt">'+(g.key?'<kbd>'+g.key+'</kbd>':'')+esc(t)+(n?' <em>'+v+'/'+n+'</em>':'')+'</div>'+(n?'<div class="gp"><i style="width:'+(v/n*100).toFixed(1)+'%"></i></div>':'')+(need?'<div class="gn">'+costChips(need,true)+'</div>':g.how?'<div class="gn">'+g.how.map(q=>'<span class="cc" title="'+q[1]+'"><span class="ri">'+(PIC[q[0]]||GIC[q[0]])+'</span>+'+q[2]+'</span>').join('')+'</div>':'')+'</div><div class="gr">'+resIc('coins')+g.rw[0]+'</div><button id="goalx" title="Put the goals away" aria-label="Put the goals away"><kbd>I</kbd><b>✕</b></button>'; }
+    h='<div class="gi">'+(PIC[g.ic]||GIC.star)+'</div><div class="gb"><div class="gc">'+c.C.n+' <i>'+i+'/'+L.length+'</i></div><div class="gt">'+(g.key?'<kbd>'+g.key+'</kbd>':'')+esc(t)+(n?' <em>'+v+'/'+n+'</em>':'')+'</div>'+(n?'<div class="gp"><i style="width:'+(v/n*100).toFixed(1)+'%"></i></div>':'')+(need?'<div class="gn">'+costChips(need,true)+'</div>':g.how?'<div class="gn">'+g.how.map(q=>'<span class="cc" title="'+q[1]+'"><span class="ri">'+(PIC[q[0]]||GIC[q[0]])+'</span>+'+q[2]+'</span>').join('')+'</div>':'')+'</div><div class="gr">'+resIc('coins')+g.rw[0]+'</div><button id="goalx" title="Put the goals away" aria-label="Put the goals away"><kbd>Y</kbd><b>✕</b></button>'; }
   const lv='<b>'+p.l+'</b>', k=h+'|'+p.l+'|'+p.xp+'|'+p.pk+'|'+lit+'|'+GOALS.off; if(k===PT.hud) return; PT.hud=k;
   el.hidden=!g||GOALS.off; el.innerHTML=h; el.classList.toggle('lit',lit);
   const R=$('lv'); R.style.setProperty('--p',(p.xp/lvNeed(p.l)*100).toFixed(1)+'%'); R.firstElementChild.innerHTML=lv; $('giftbtn').hidden=!p.pk||!giftList().length;
@@ -33109,7 +33116,7 @@ function fmLabel(){ $('fps-toggle').textContent='Frame meter: '+(FM.on?'on':'off
 $('fps-toggle').addEventListener('click',()=>{ FM.on=!FM.on; FM.last=-1; FM.shown=0; FM.iv.length=FM.cpu.length=FM.t.length=0; try{ localStorage.setItem('realmstead.fps',FM.on?'on':'off'); }catch(e){} fmLabel(); });
 fmLabel();
 // (edits174) the goals shown or put away, and how wide you see
-function goalsSet(off){ GOALS.off=off; try{ localStorage.setItem('realmstead.goals',off?'off':'on'); }catch(e){} PT.due=0; PT.hud=''; if(off) PT.at=null; $('goals-toggle').textContent='Goals: '+(off?'off':'on'); if(running&&player){ pathHud(); if(off&&!anyOverlay()) floatText('Goals put away · I'); } }
+function goalsSet(off){ GOALS.off=off; try{ localStorage.setItem('realmstead.goals',off?'off':'on'); }catch(e){} PT.due=0; PT.hud=''; if(off) PT.at=null; $('goals-toggle').textContent='Goals: '+(off?'off':'on'); if(running&&player){ pathHud(); if(off&&!anyOverlay()) floatText('Goals put away · Y'); } }
 $('goals-toggle').textContent='Goals: '+(GOALS.off?'off':'on'); $('goals-toggle').addEventListener('click',()=>goalsSet(!GOALS.off));
 $('goals').addEventListener('mousedown',e=>{ if(e.target.closest('#goalx')){ e.stopPropagation(); e.preventDefault(); goalsSet(true); } });
 { const f=$('fov'), show=()=>{ $('fov-v').textContent=VIEWA.v+'°'; }; f.value=VIEWA.v; show(); f.addEventListener('input',()=>{ VIEWA.v=clamp(+f.value||VIEWA.def,VIEWA.min,VIEWA.max); show(); try{ localStorage.setItem('realmstead.fov',String(VIEWA.v)); }catch(e){} }); }
@@ -33138,7 +33145,7 @@ function perfTick(now){
   const q=(a,p)=>Math.round(a[Math.min(a.length-1,Math.floor(a.length*p))]*10)/10;
   let hitch=0; for(const x of iv) if(x>50) hitch++;
   const mem=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):0;
-  const o={k:'perf',b:225,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
+  const o={k:'perf',b:242,n:iv.length,p50:q(iv,0.5),p90:q(iv,0.9),p99:q(iv,0.99),max:Math.round(iv[iv.length-1]),hitch,
     cpu:q(cpu,0.5),cpu90:q(cpu,0.9),lvl:QUAL.lvl,pr:Math.round(POST.pr*100)/100,out:Math.round(renderer.getPixelRatio()*100)/100,ema:Math.round(QUAL.ema*10)/10,
     w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio||1,gpu:perfGpu(),fx:POST.on?1:0,grass:MDW.on?1:0,
     mp:net.active?(net.isHost?'host':'guest'):'solo',np:net.active?1+MP.avatars.size:1,mobs:mobs.length,structs:structs.length,heap:mem,
@@ -33646,7 +33653,7 @@ function tcDraw(box,L,num){
   for(const [k,e] of M) if(!seen.has(k)){ e.el.remove(); M.delete(k); } }
 // ---- the keys of a panel: 1 to 9 press its cards; the arrows go from one to the next and Enter presses the one they are on (the mouse
 // moves that mark too); E, which opened it, shuts it ----
-const tcPan=()=>['keep','site','town','shop','wheel','stable'].find(i=>!$(i).hidden), tcBox=id=>$(id==='wheel'?'w-items':id+'-body'), tcBtns=(id,all)=>[...tcBox(id).querySelectorAll('button:not(:disabled):not(.no)'+(all?'':':not(.give)'))];
+const tcPan=()=>['bag','keep','site','town','shop','wheel','stable'].find(i=>!$(i).hidden), tcBox=id=>$(id==='wheel'?'w-items':id+'-body'), tcBtns=(id,all)=>[...tcBox(id).querySelectorAll('button:not(:disabled):not(.no)'+(all?'':':not(.give)'))];
 // the mark is kept as what the card does ([data-buy="wood"]), so that it stays on it however the panel is drawn again
 const tcSel=b=>{ const a=[...b.attributes].find(a=>/^data-(?!n$|on$)/.test(a.name)); return a?'['+a.name+'="'+a.value+'"]':null; }, tcMid=b=>{ const r=b.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2]; };
 function tcMark(id,b){ if(b) TCV.on=tcSel(b); const e=b||(TCV.on?tcBox(id).querySelector(TCV.on):null); if(e===TCV.el&&(!e||e.hasAttribute('data-on'))) return; if(TCV.el) TCV.el.removeAttribute('data-on'); TCV.el=e; if(e){ e.setAttribute('data-on',''); TCV.xy=tcMid(e); } }
@@ -33659,7 +33666,7 @@ function cardKeys(c,e){
   if(/^Digit[1-9]$/.test(c)) go(box.querySelector('[data-n="'+c.slice(5)+'"]')); else if(c==='Enter'||c==='NumpadEnter') go(TCV.el&&box.contains(TCV.el)?TCV.el:null);
   else if(/^Arrow/.test(c)) tcMove(id,c==='ArrowRight'?1:c==='ArrowLeft'?-1:0,c==='ArrowDown'?1:c==='ArrowUp'?-1:0); else if(c==='KeyE'){ if(!e.repeat){ hideOverlay(id); requestLock(); } } else return c==='Space'; return true; }
 $('stable-body').addEventListener('click',stableClick);
-for(const id of ['site','town','shop','wheel','stable','keep']) tcBox(id).addEventListener('mousemove',e=>{ if(!e.movementX&&!e.movementY) return; const b=e.target.closest('button'); if(b&&!b.disabled&&!b.classList.contains('no')&&b!==TCV.el) tcMark(id,b); });   // (a mouse at rest moves nothing: a panel that opens under it begins at its first card)
+for(const id of ['site','town','shop','wheel','stable','keep','bag']) tcBox(id).addEventListener('mousemove',e=>{ if(!e.movementX&&!e.movementY) return; const b=e.target.closest('button'); if(b&&!b.disabled&&!b.classList.contains('no')&&b!==TCV.el) tcMark(id,b); });   // (a mouse at rest moves nothing: a panel that opens under it begins at its first card)
 // ---- what a town has, and so where each thing is had in it ----
 // a thing sold in two trades is sold by the first of them the town has (no: the trades that sell it instead)
 function townHas(c,kind){ if(!c||!c.houses) return false; if(c._kH!==c.houses||c._kN!==c.houses.length||c._kS!==c.stalls){ c._kH=c.houses; c._kN=c.houses.length; c._kS=c.stalls; c._kinds=new Set(shopList(c).map(s=>s.kind)); for(const h of c.houses) if(h.shop) c._kinds.add(h.shop); } return c._kinds.has(kind); }
@@ -34445,6 +34452,35 @@ function owlBars(id,x,z,ry,R){ const F=(x,z,f,w,d)=>[x+Math.sin(f)*(d/2+0.65),z+
   for(const s of structs){ const q=OWK[s.type]; if(!q&&!me||Math.abs(s.x-x)>24||Math.abs(s.z-z)>24) continue; if(q&&rectsMeet(R,F(s.x,s.z,s.ry||0,q.w,q.d),0)) return 'Keep the front of it clear'; const r=me&&setRect(s); if(r&&rectsMeet(me,r,0)) return 'Its front needs room'; } return ''; }
 // a town by its number: those of the land as ever, your own ones below nothing (their fire's)
 const cityBy=i=>+i<=-2?(ownTowns(),OWNT.of.get(-2-i))||null:CITIES[i];
+
+// ================= your bag: all you carry (edits242) =================
+// (the owner, 31 December: "I also want you to invent a way so that the player can look inside their inventory and see what they have of each thing. If they don't
+// have anything of that item, don't even show the item, but only show the inventory that they do have multiples, or that they do have singles of.") I opens it, or
+// the first card under Tab: one card for each thing there is, with how many of it, and nothing that you have none of. Food is eaten there, the kind you choose; a
+// tool is taken in hand. It is drawn again whenever what you carry changes (renderRes, buildHotbar), and not at all while it is shut.
+const BAG={pic:'<path d="M8 8V5.500a4 4 0 0 1 8 0V8" fill="none" stroke="#7a5432" stroke-width="2"/><path d="M5 8.500h14l1.500 11a2.200 2.200 0 0 1-2.200 2.500H5.700a2.200 2.200 0 0 1-2.200-2.500z" fill="#a86c3a"/><path d="M4.800 9.500 5 8.500h14l.2 1c0 4-3 6-7.200 6s-7.200-2-7.200-6z" fill="#c58a4e"/><path d="M10.600 13.800h2.800v3.600h-2.800z" fill="#e2ab3c"/>',rich:['coins','gold','silver'],hold:['hatchet','pickaxe','sword','shovel','rammer'],wear:['gear','glider']};
+CIC.satchel=BAG.pic; CIC.bagegg='<path d="M12 2c4 0 7 7 7 12a7 7 0 0 1-14 0C5 9 8 2 12 2z" fill="COL"/><path d="M8 11l3 2 2-3 3 3" stroke="#ffe7a8" stroke-width="1.500" fill="none" stroke-linejoin="round"/>';
+const bagN=k=>Math.floor((inv[k]||0)+1e-6), bagFood=()=>[...new Set(POUCH_FOOD.concat(typeof NEWG==='undefined'?[]:Object.keys(NEWG).filter(k=>NEWG[k].eat)))];
+// the food you point at: eat() takes the best there is, so all other food is out of its sight for that moment
+function bagEat(k){ if(!(bagN(k)>0)||!player.alive) return; const away={}; for(const f of bagFood()) if(f!==k&&inv[f]){ away[f]=inv[f]; inv[f]=0; } try{ eat(); } finally{ for(const f in away) inv[f]=away[f]; } renderRes(); }
+function bagHold(k){ const i=TOOLS.indexOf(k); if(i<0||!(inv[k]>0)) return; if(player.rsb) rseStop(); player.sel=i; player.build=null; buildHotbar(); hideOverlay('bag'); requestLock(); }
+function bagList(){
+  const out=[], F=bagFood(), all=[...new Set(RES.concat('fish'))], head=(id,n)=>out.push(tcHead(id,n)), good=(k,o)=>out.push(tcard(Object.assign({id:'b-'+k,ic:resIc(k),n:RES_NAME[k]||k,v:bagN(k),st:'own2'},o)));
+  const some=(id,n,L,f)=>{ if(L.length){ head(id,n); L.forEach(f); } };
+  some('food','Food',F.filter(k=>bagN(k)>0),k=>good(k,{b:'Eat',st:'can',a:{'data-eat':k}}));
+  some('mat','Materials',all.filter(k=>!F.includes(k)&&!BAG.rich.includes(k)&&bagN(k)>0),k=>good(k));
+  some('rich','Riches',BAG.rich.filter(k=>bagN(k)>0),k=>good(k));
+  const now=curTool(), tool=k=>k==='pickaxe'&&inv.pickaxe>=2?'ipick':k;
+  some('tool','Tools',BAG.hold.concat(BAG.wear).filter(k=>inv[k]>0),k=>{ const q=tool(k), h=BAG.hold.includes(k), o={id:'b-'+k,ic:ICONS[q],n:TOOL_NAME[q]||(k==='gear'?'Climbing gear':'Paraglider'),v:1,st:'own2'}; out.push(tcard(h&&(now!==k||player.build)?Object.assign(o,{b:'Hold',st:'can',a:{'data-hold':k}}):Object.assign(o,h?{cl:'mine',x:'<span class="s">In hand</span>'}:null))); });
+  some('wear','Worn',Object.keys(KIT).filter(k=>kit(k)>0),k=>{ const n=kit(k); out.push(tcard({id:'b-kit-'+k,ic:cic(KIT[k].ic),n:KIT[k].n[n-1],v:KIT[k].fx(n),s:KIT[k].w,st:'own2'})); });
+  const eggs={}; for(const e of colony&&colony.eggs||[]) eggs[e]=(eggs[e]||0)+1; const E=Object.keys(eggs), S=findsMine(), Y=factions.filter(f=>f.keyHeld&&!f.fallen&&!rulesFac(f.id));
+  if(E.length+S.length+Y.length){ head('rare','Rare'); for(const e of E){ const D=DRAGON_COLS[e]; if(D) out.push(tcard({id:'b-egg'+e,ic:IC(CIC.bagegg.replace('COL',D.a)),n:D.name+' egg',v:eggs[e],st:'own2'})); }
+    for(const k of S) out.push(tcard({id:'b-f-'+k,ic:cic('cup'),n:FINDS[k].n,v:1,st:'own2'})); for(const f of Y) out.push(tcard({id:'b-key-'+f.id,ic:cic('key'),n:'Key of '+f.name.replace(/^The /,'the '),v:1,st:'own2'})); }
+  return out; }
+function renderBag(){ const el=$('bag-body'); if(!el||$('bag').hidden||!player) return; const L=bagList(), f=Math.round(player.food||0), h='<span>'+IC(CIC.satchel)+'Your bag</span><em title="Hunger">'+IC('<path d="M14 3c4 0 7 3 7 7s-3 6-6 6l-4 4-3-3 3-4c0-4 0-10 3-10z" fill="#ffb13d"/><circle cx="7" cy="20" r="2.200" fill="#fff0d6"/><circle cx="4.600" cy="17.600" r="2" fill="#fff0d6"/>')+f+'</em>';
+  if(BAG.t!==h) $('bag-title').innerHTML=BAG.t=h; el.classList.toggle('none',!L.length); if(!L.length){ el.textContent='Empty'; el._tc=null; TCV.el=null; return; }
+  tcDraw(el,tcFlow(el,L)); tcMark('bag'); if(!TCV.el||!el.contains(TCV.el)) tcFirst('bag'); }
+$('bag-body').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; if(b.dataset.eat) bagEat(b.dataset.eat); else if(b.dataset.hold) bagHold(b.dataset.hold); });
 
 // ================= title & boot =================
 function newSeed(){ return (Math.random()*999999)|0; }
