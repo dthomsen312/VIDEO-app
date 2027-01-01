@@ -38,7 +38,7 @@ BUILT.stable=(s,K,g)=>{
   // its stone foot, and a sill along it
   { const S=wallShape(), lo=(u0,u1,v)=>{ let m=9; for(let i=0;i<=8;i++) m=Math.min(m,G(u0+(u1-u0)*i/8,v)); return m-0.35; }, lz=u=>{ let m=9; for(let i=0;i<=5;i++) m=Math.min(m,G(u,z0+d*i/5+0.1)); return m-0.35; };
     S.box(x0-0.19,x1+0.19,lo(x0,x1,z0),F,z0-0.2,z0+0.17,'b'); for(const e of [-1,1]){ const u=e<0?x0:x1; S.box(u-(e<0?0.19:0.17),u+(e<0?0.17:0.19),lz(u),F,z0+0.17,z1+0.19,'bk'); } K.P(RUBBLE_S,S.geo('stabfoot'+n),'#8b857b'); }
-  K.beam([x0-0.12,F+0.05,z0+0.02],[x1+0.12,F+0.05,z0+0.02],0.17,0.1,c); for(const u of [x0,x1]) K.beam([u,F+0.05,z0+0.1],[u,F+0.05,z1-0.08],0.17,0.1,c,'az');
+  K.beam([x0-0.12,F+0.05,z0+0.039],[x1+0.12,F+0.05,z0+0.039],0.178,0.1,c); for(const u of [x0,x1]) K.beam([u,F+0.05,z0+0.1],[u,F+0.05,z1-0.08],0.17,0.1,c,'az');
   // walls of upright boards behind and at the sides, rails behind them; a window over each box's back
   const up=(px,pz,y0,y1,wx,wz,k)=>K.timber(k%5===2?'#7d6f5e':k%7===3?'#96866f':old).stick([px,y0,pz],[px,y1,pz],wx,wz,k), run=(L,f)=>{ const m=Math.round(L/0.236), e=L/m; for(let i=0;i<m;i++) f(-L/2+(i+0.5)*e,e-0.012,i); }, W0=hi+1.52, W1=hi+2.12, wins=A.x.slice(0,n);
   K.lamp(-0.55,z1+0.09,H-3.0);

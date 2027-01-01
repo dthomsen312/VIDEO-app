@@ -100,11 +100,8 @@ test('nothing in it is a bare block or floats, sinks or cuts through anything el
     if (r.cost) assert.deepEqual([r.cost.slow, r.cost.heavy, r.cost.calls, r.cost.kept], [[], [], [], []], 'ms, triangles, pieces drawn, shapes kept: ' + J(r.cost));
     const s = await o.page.evaluate(() => __B.slope(['one', 'three']));
     assert.ok(s.slopes.length && s.posts > 10, 'a slope with posts on it ' + J([s.slopes, s.posts])); assert.deepEqual(s.air, [], 'posts in the air');
-    // no two faces in one plane, closer than 5 mm, facing the same way (the haystack beside the smaller ones is the game's own, edits177: in one of its kinds two straws at the tip do)
-    const f = await o.page.evaluate(() => { const B = __B, out = []; for (const k of ['one', 'three']) { const L = []; B.tris(B.s[k], (t, i, A, m) => { const a = t[1].clone().sub(t[0]), b = t[2].clone().sub(t[0]), n = a.cross(b), ar = n.length() / 2; if (ar < 0.004 || m.material.transparent) return; n.normalize(); const c = t[0].clone().add(t[1]).add(t[2]).multiplyScalar(1 / 3); if (k === 'one' && Math.hypot(c.x - 5.05, c.z + 1.7) < 1.6) return; L.push({ n: n.clone(), d: n.dot(t[0]), c, t: t.map(v => v.clone()) }); });
-      const G = new Map(), key = q => [Math.round(q.n.x * 20), Math.round(q.n.y * 20), Math.round(q.n.z * 20), Math.round(q.d * 40)].join(); for (const q of L) { const e = key(q); (G.get(e) || G.set(e, []).get(e)).push(q); }
-      const inT = (p, q) => { const [a, b, c] = q.t, s = (u, v) => v.clone().sub(u).cross(p.clone().sub(u)).dot(q.n); return s(a, b) > 1e-4 && s(b, c) > 1e-4 && s(c, a) > 1e-4; };
-      for (const Q of G.values()) for (let i = 0; i < Q.length && out.length < 12; i++) for (let j = 0; j < Q.length; j++) if (i !== j && Q[i].n.dot(Q[j].n) > 0.999 && Math.abs(Q[j].n.dot(Q[i].c) - Q[j].d) < 0.0045 && inT(Q[i].c, Q[j])) { out.push(k + ' at ' + Q[i].c.toArray().map(v => v.toFixed(2)).join(',') + ' facing ' + Q[i].n.toArray().map(v => v.toFixed(1)).join(',')); break; } } return out; });
+    // no two faces in one plane, closer than 5 mm, facing the same way (builthelp's level: what lies under another piece's skin is not seen; flush.test does this for every kind at several places)
+    const f = await o.page.evaluate(() => ['one', 'two', 'three'].flatMap(k => __B.level(__B.s[k]).map(t => k + ': ' + t)));
     assert.deepEqual(f, [], 'two faces on one level');
   } finally { if (b2) await b2.close(); }
   assert.deepEqual(bad, [], 'errors');
