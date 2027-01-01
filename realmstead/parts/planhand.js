@@ -89,3 +89,12 @@ function plhLargest(T){ const E=new Map(), cut=new Set(), seen=new Uint8Array(43
 // takes up what lies under the hand: its tool and its kind
 function plhPick(H){ const [x,z]=H.at, p=H.p, s=H.s; if(!p.s[s]) return; let i=plhThingAt(H,x,z); if(i>=0){ plhTool(H,'thing',p.f[i][1]); return; } i=plhOpenAt(H,x,z); if(i>=0){ plhTool(H,'open',p.s[s].o[i][3]); return; } const t=plhStairAt(H,x,z); if(t){ const v=p.s[t[0]].t[t[1]]; plhTool(H,'stair',v[0]); H.turn=v[3]; return; }
   const h=plhWall(H,x,z,PLH.ON); if(h&&h[0].kind){ plhTool(H,'wall',h[0].kind); return; } const id=plhId(plnShape(p).M[s],x,z); if(id) plhTool(H,'look',p.s[s].m[id]||p.m); }
+
+// ---- walking through a house that is only drawn ----
+// One step: walls, half walls and rails hold one (a hand's breadth beside a door one slips in), a door, a gate and an arch let one through, stairs are climbed, and where
+// no floor is one comes down. W: plnWork(plan); me: {x,z,y} in the plan's metres, y over the ground floor
+function plhWalk(W,me,dx,dz){ const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/0.1)), R=0.3; for(let i=0;i<n;i++){ me.x+=dx/n; me.z+=dz/n;
+    for(let k=0;k<2;k++) for(const w of W.walls){ if(w.kind==='o'||me.y<w.y0-1.7||me.y>w.y0+2.4) continue; const a=w.dir?w.z0:w.x0, b=w.dir?w.z1:w.x1, c=w.dir?w.x0:w.z0, r=w.th/2+R, u=w.dir?me.z:me.x, v=(w.dir?me.x:me.z)-c; if(Math.abs(v)>=r||u<=a-r||u>=b+r) continue; const at=u-a, o=w.open.find(o=>PLN.WAY.includes(o.kind)&&at>o.u0-0.1&&at<o.u1+0.1); let du=0, dv=0;
+      if(o){ du=Math.max(o.u0+R,Math.min(o.u1-R,at))-at; } else { const e=u<a?u-a:u>b?u-b:0, d=Math.hypot(e,v); if(d>=r) continue; if(e&&d>0.01){ du=e/d*(r-d); dv=v/d*(r-d); } else dv=(v<0?-r:r)-v; } if(w.dir){ me.z+=du; me.x+=dv; } else { me.x+=du; me.z+=dv; } }
+    let h=0; const up=me.y+0.5, cx=me.x*2, cz=me.z*2, in1=r=>cx>=r[0]&&cx<r[0]+r[2]&&cz>=r[1]&&cz<r[1]+r[3]; for(const f of W.floors) if(f.s&&f.s*PLN.FL<=up&&f.s*PLN.FL>h&&f.rects.some(in1)&&!(f.holes||[]).some(in1)) h=f.s*PLN.FL;
+    for(const q of W.stairs) if(in1(q.r)){ const t=q.turn===0?q.r[1]+q.r[3]-cz:q.turn===1?cx-q.r[0]:q.turn===2?cz-q.r[1]:q.r[0]+q.r[2]-cx, y=(q.s+Math.min(1,t/(q.turn&1?q.r[2]:q.r[3])))*PLN.FL; if(y<=up&&y>h) h=y; } me.y+=Math.max(-0.16,Math.min(0.16,h-me.y)); } return me; }
