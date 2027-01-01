@@ -84,3 +84,5 @@ r("respawnList.push(o); writeObj(o); burst(o.x,o.y+(isWoody(o.t)?2:0.6),o.z,","r
 
 X=rd('flowers.js')
 r("// ================= title & boot =================\n",X+"\n// ================= title & boot =================\n")
+# the grass beside the wild flowers is laid anew where it was laid before they were known: behind the loading card all of it at once, not in the first frames of play
+r("while(M.redo.length&&c<150)","while(M.redo.length&&c<(M.all?1e9:150))")
